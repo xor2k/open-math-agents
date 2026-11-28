@@ -1,0 +1,46 @@
+import Mathlib
+
+namespace OMA.S_wp_hadamard_s_maximal_determinant_problem
+
+open Matrix
+
+/-- An `n × n` `{1,-1}` matrix: every entry equals `1` or `-1`. -/
+def IsPM1 {n : ℕ} (M : Matrix (Fin n) (Fin n) ℤ) : Prop :=
+  ∀ i j, M i j = 1 ∨ M i j = -1
+
+/-- An `n × n` `{0,1}` matrix: every entry equals `0` or `1`. -/
+def IsZeroOne {n : ℕ} (M : Matrix (Fin n) (Fin n) ℤ) : Prop :=
+  ∀ i j, M i j = 0 ∨ M i j = 1
+
+/-- `D(n)`: the largest determinant of an `n × n` `{1,-1}` matrix. The determinant of such a
+matrix is an integer, so the maximum is taken of its absolute value, as a natural number; the set
+is finite (finitely many `{1,-1}` matrices), so this supremum is a maximum. -/
+noncomputable def D (n : ℕ) : ℕ :=
+  sSup {d : ℕ | ∃ M : Matrix (Fin n) (Fin n) ℤ, IsPM1 M ∧ d = Int.natAbs M.det}
+
+/-- The analogous maximum for `{0,1}` matrices of size `n` (the source's equivalent problem). -/
+noncomputable def D01 (n : ℕ) : ℕ :=
+  sSup {d : ℕ | ∃ M : Matrix (Fin n) (Fin n) ℤ, IsZeroOne M ∧ d = Int.natAbs M.det}
+
+lemma gram_diagonal {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ} (hM : IsPM1 M)
+    (i : Fin n) : (M * M.transpose) i i = n := by
+  rw [Matrix.mul_apply]
+  simp only [Matrix.transpose_apply]
+  calc
+    ∑ j : Fin n, M i j * M i j = ∑ _j : Fin n, (1 : ℤ) := by
+      apply Finset.sum_congr rfl
+      intro j _
+      rcases hM i j with h | h <;> simp [h]
+    _ = n := by simp
+
+lemma gram_mod_two {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ} (hM : IsPM1 M)
+    (i j : Fin n) : ((M * M.transpose) i j : ZMod 2) = n := by
+  have entry (a b : Fin n) : (M a b : ZMod 2) = 1 := by
+    rcases hM a b with h | h
+    · simp [h]
+    · rw [h]
+      decide
+  rw [Matrix.mul_apply, Int.cast_sum]
+  simp [entry, Matrix.transpose_apply]
+
+end OMA.S_wp_hadamard_s_maximal_determinant_problem
