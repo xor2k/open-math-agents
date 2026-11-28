@@ -73,4 +73,36 @@ lemma gram_mod_four {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ} (hM : IsPM1 M)
         rw [hi, hj] <;> decide
     _ = _ := by simp [Finset.sum_sub_distrib, Finset.sum_add_distrib]
 
+lemma gram_trace {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ} (hM : IsPM1 M) :
+    (M * M.transpose).trace = (n : ℤ) ^ 2 := by
+  simp [Matrix.trace, Matrix.diag, gram_diagonal hM, pow_two]
+
+lemma gram_trace_square_lb {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ}
+    (hM : IsPM1 M) (hn : n % 2 = 1) :
+    (n : ℤ) * ((n : ℤ) ^ 2 + n - 1) ≤ ((M * M.transpose) ^ 2).trace := by
+  let G := M * M.transpose
+  have hsym : G.transpose = G := by simp [G, Matrix.transpose_mul]
+  rw [show M * M.transpose = G by rfl, show G ^ 2 = G * G by rw [pow_two], Matrix.trace]
+  calc
+    (n : ℤ) * ((n : ℤ) ^ 2 + n - 1) =
+        ∑ _i : Fin n, ((n : ℤ) ^ 2 + n - 1) := by simp <;> ring
+    _ ≤ ∑ i : Fin n, (G * G).diag i := by
+      apply Finset.sum_le_sum
+      intro i _
+      rw [Matrix.diag_apply, Matrix.mul_apply, ← Finset.add_sum_erase _ _ (Finset.mem_univ i)]
+      have hdiag : G i i = n := gram_diagonal hM i
+      rw [hdiag, ← pow_two]
+      have htail :
+          ∑ j ∈ (Finset.univ.erase i), (1 : ℤ) ≤
+            ∑ j ∈ (Finset.univ.erase i), G i j * G j i := by
+        apply Finset.sum_le_sum
+        intro j _
+        have heq : G j i = G i j := congrFun (congrFun hsym i) j
+        rw [heq, ← pow_two]
+        exact gram_square_ge_one_of_odd hM hn i j
+      simp only [Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ i),
+        Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one] at htail
+      have hn0 : 0 < n := by omega
+      omega
+
 end OMA.S_wp_hadamard_s_maximal_determinant_problem
