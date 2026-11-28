@@ -43,4 +43,34 @@ lemma gram_mod_two {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ} (hM : IsPM1 M)
   rw [Matrix.mul_apply, Int.cast_sum]
   simp [entry, Matrix.transpose_apply]
 
+lemma gram_square_ge_one_of_odd {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ}
+    (hM : IsPM1 M) (hn : n % 2 = 1) (i j : Fin n) :
+    1 ≤ ((M * M.transpose) i j) ^ 2 := by
+  have hmod := (ZMod.intCast_eq_intCast_iff' ((M * M.transpose) i j) (n : ℤ) 2).mp
+    (by simpa using gram_mod_two hM i j)
+  have hne : (M * M.transpose) i j ≠ 0 := by
+    intro hz
+    rw [hz] at hmod
+    omega
+  rcases lt_or_gt_of_ne hne with h | h
+  · have hle : (M * M.transpose) i j ≤ -1 := by omega
+    nlinarith [sq_nonneg ((M * M.transpose) i j + 1)]
+  · have hle : 1 ≤ (M * M.transpose) i j := by omega
+    nlinarith [sq_nonneg ((M * M.transpose) i j - 1)]
+
+lemma gram_mod_four {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ} (hM : IsPM1 M)
+    (i j : Fin n) :
+    ((M * M.transpose) i j : ZMod 4) =
+      (∑ k : Fin n, (M i k : ZMod 4)) + (∑ k : Fin n, (M j k : ZMod 4)) - n := by
+  rw [Matrix.mul_apply, Int.cast_sum]
+  simp only [Matrix.transpose_apply, Int.cast_mul]
+  calc
+    ∑ k : Fin n, (M i k : ZMod 4) * (M j k : ZMod 4) =
+        ∑ k : Fin n, ((M i k : ZMod 4) + (M j k : ZMod 4) - 1) := by
+      apply Finset.sum_congr rfl
+      intro k _
+      rcases hM i k with hi | hi <;> rcases hM j k with hj | hj <;>
+        rw [hi, hj] <;> decide
+    _ = _ := by simp [Finset.sum_sub_distrib, Finset.sum_add_distrib]
+
 end OMA.S_wp_hadamard_s_maximal_determinant_problem
