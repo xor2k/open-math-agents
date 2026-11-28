@@ -1,0 +1,317 @@
+aist-apn-x3-trace-ccz-permutation	DROP	open conjecture, n=26 open
+aist-hebbian-antihebbian-global-stability	DROP	open conjecture, ODE dynamics
+aist-plane-six-colourings-second-distance	DROP	open, plane colouring geometry
+aist-rank-3x3-matrix-multiplication	DROP	open problem
+aist-real-grothendieck-constant	DROP	open, heavy functional analysis
+burdzy-brownian-trace-inner-points-totally-disconnected	DROP	open, Brownian motion topology
+burdzy-concatenated-bounded-brownian-pieces	DROP	open, heavy probability
+burdzy-efficient-coupling-acute-triangles	DROP	open, heavy probability/PDE
+burdzy-fleming-viot-lipschitz-nonextinction	DROP	open, heavy probability/PDE
+mo-100816	DROP	open growth-rate question
+mo-102644	DROP	heavy theory hyperbolic actions
+mo-102742	DROP	differential geometry, open
+mo-104573	DROP	big list of open problems
+mo-105722	DROP	status request
+mo-116947	DROP	soft question
+mo-118545	DROP	soft big-list question
+mo-120922	DROP	open problem, topology
+mo-129605	DROP	general topology, cardinal arguments
+mo-130316	DROP	settled only via Baker theory
+mo-133771	DROP	open, arithmetic geometry
+mo-136157	DROP	operator theory, open
+mo-137884	DROP	open research problem polyhedra
+mo-137906	DROP	operator theory, open
+mo-141744	DROP	perfect cuboid, open
+mo-143695	DROP	vague, unanswered, OPN
+mo-146261	DROP	heavy model theory, open
+mo-147407	DROP	needs 1-2-3 theorem (Keusch), long
+mo-149815	DROP	heavy theory, L-functions
+mo-158039	DROP	soft question, Riemann zeros
+mo-164983	DROP	soft question
+mo-171803	DROP	open packing geometry
+mo-172047	DROP	heavy topology, open
+mo-179206	DROP	complexity reduction, imprecise
+mo-179898	DROP	heavy topology
+mo-186534	DROP	open random packing
+mo-187680	DROP	proof explanation, heavy
+mo-189431	DROP	percolation, heavy probability
+mo-191191	DROP	big list open problems
+mo-1975	DROP	differential geometry, heavy
+mo-198082	DROP	soft question, list
+mo-204361	DROP	Banach spaces list
+mo-209190	DROP	big list open problems
+mo-217567	DROP	imprecise, CFT-motivated, open
+mo-218508	DROP	Erdős open problem, measure
+mo-218884	DROP	open geometry problem
+mo-219594	DROP	survey of progress
+mo-220235	DROP	soft question, Hodge
+mo-226580	DROP	heavy logic, open
+mo-229999	DROP	complexity question
+mo-2328	DROP	heavy representation theory
+mo-239355	DROP	profinite topology, heavy
+mo-239671	DROP	heavy group theory, open
+mo-243149	DROP	open problem, perfect numbers
+mo-2460	DROP	big list
+mo-251145	DROP	soft complexity question
+mo-257015	DROP	big list
+mo-257494	DROP	imprecise calculus question
+mo-259278	DROP	imprecise tetration analysis
+mo-277495	DROP	heavy differential geometry
+mo-277570	DROP	limit cycles, heavy ODE
+mo-279555	DROP	heavy algebra, open
+mo-282394	DROP	Hadamard conjecture, open
+mo-282596	DROP	characterization, heavy analysis
+mo-283476	DROP	open Riemannian geometry
+mo-283568	DROP	heavy geometry
+mo-288450	DROP	soft complexity question
+mo-2897	DROP	Zauner SIC conjecture, open
+mo-291868	DROP	big list
+mo-298194	DROP	imprecise lattice probability
+mo-301691	DROP	Baer*-rings, heavy theory
+mo-302598	DROP	speculative, Conway 99-graph
+mo-306499	DROP	open, vague multi-question
+mo-307620	DROP	Iwasawa theory, heavy
+mo-308587	DROP	RH-related, open
+mo-310919	DROP	open, odd perfect numbers
+mo-315051	DROP	heavy descriptive set theory
+mo-315664	DROP	measure theory, open-ended
+mo-316075	DROP	heavy analysis, imprecise
+mo-316543	DROP	Sobolev spaces, open
+mo-320282	DROP	open conjecture
+mo-321267	DROP	big list open problems
+mo-322598	DROP	big list of open problems
+mo-324214	DROP	big list
+mo-325899	DROP	heavy symmetric functions
+mo-327040	DROP	PDE, soft question
+mo-330350	DROP	Erdős–Faber–Lovász, deep
+mo-333087	DROP	soft question, heavy theory
+mo-333425	DROP	heavy dynamics, open
+mo-335820	DROP	heavy geometry, research
+mo-335960	DROP	reference request
+mo-341313	DROP	soft question, knots
+mo-341362	DROP	status question knot tables
+mo-345680	DROP	higher category theory
+mo-345913	DROP	soft, logic
+mo-348055	DROP	knot theory, heavy
+mo-348733	DROP	Collatz related, open
+mo-350270	DROP	soft heuristic question
+mo-353150	DROP	open conjecture, symmetric functions
+mo-354011	DROP	open, union-closed reformulation
+mo-354324	DROP	status question, open conjecture
+mo-355567	DROP	Banach spaces, heavy
+mo-364078	DROP	heuristic, Collatz, open
+mo-375607	DROP	soft big list
+mo-376217	DROP	heuristic conjecture, open
+mo-377606	DROP	big list of open problems
+mo-378730	DROP	open, abc-type problem
+mo-380876	DROP	soft question
+mo-381214	DROP	open, Erdos-Ulam related
+mo-391898	DROP	construction question, imprecise
+mo-392994	DROP	algorithmic, elliptic curves
+mo-394427	DROP	open knot theory
+mo-400809	DROP	open, inscribed square
+mo-401358	DROP	heavy theory, Shimura varieties
+mo-402208	DROP	algorithmic, twin primes
+mo-403372	DROP	open prime conjectures
+mo-406096	DROP	odd perfect numbers, open
+mo-412276	DROP	reference/soft, Collatz
+mo-413272	DROP	speculative series question
+mo-416389	DROP	soft question
+mo-420253	DROP	soft P vs NP
+mo-420327	DROP	soft connection question
+mo-421186	DROP	open asymptotic, Goldbach
+mo-425498	DROP	open opaque set problem
+mo-425925	DROP	open Diophantine equation
+mo-430672	DROP	soft question
+mo-431810	DROP	operator spectra, heavy
+mo-435725	DROP	algorithm, not a theorem
+mo-437377	DROP	soft survey question
+mo-445553	DROP	open, abc variant
+mo-454329	DROP	soft research direction
+mo-455750	DROP	heavy category theory, open
+mo-458564	DROP	open ring theory
+mo-459658	DROP	research directions, soft
+mo-462557	DROP	open bounds, covering trails
+mo-462981	DROP	big list
+mo-4672	DROP	algebraic geometry, imprecise
+mo-468737	DROP	algorithm idea, imprecise
+mo-472479	DROP	logic, open
+mo-473957	DROP	imprecise dynamics, no answer
+mo-475326	DROP	big list of open problems
+mo-480443	DROP	Banach-valued integrals status
+mo-480839	DROP	heavy algebraic geometry
+mo-484182	DROP	real algebraic geometry survey
+mo-484782	DROP	status request, heavy
+mo-485389	DROP	vague, Collatz
+mo-496319	DROP	open union-closed conjecture
+mo-497102	DROP	open homological conjectures
+mo-498138	DROP	soft question
+mo-503553	DROP	status, Witten genus
+mo-510194	DROP	heavy set theory
+mo-510717	DROP	imprecise research question
+mo-513661	DROP	soft question
+mo-513707	DROP	unsettled torsion question
+mo-516812	DROP	open, all bases
+mo-6690	DROP	survey question
+mo-8724	DROP	heavy theory, Bogomolov
+mo-8729	DROP	heavy topology
+mse-1054560	DROP	open prime conjectures
+mse-1141526	DROP	heavy geometric group theory
+mse-1244240	DROP	soft question
+mse-1259182	DROP	big list Banach spaces
+mse-1294014	DROP	soft logic question
+mse-1402023	DROP	unsettled, odd perfect numbers
+mse-1457065	DROP	soft, heavy theory
+mse-1463216	DROP	open asymptotics, unanswered
+mse-1464339	DROP	computation status request
+mse-1477788	DROP	soft question, talk prep
+mse-1482881	DROP	vague expository analytic NT
+mse-1494496	DROP	soft question
+mse-1542692	DROP	software/reference request
+mse-1558028	DROP	homotopy theory, heavy
+mse-1697145	DROP	open conjecture
+mse-1726236	DROP	open (RH-related) asymptotics
+mse-1730882	DROP	big list of open problems
+mse-1731766	DROP	imprecise special case, lonely runner
+mse-1737737	DROP	programming question
+mse-1795112	DROP	soft definitional question
+mse-1804411	DROP	heuristic, probabilistic, imprecise
+mse-1817572	DROP	representation theory, heavy
+mse-1971626	DROP	status, open conjecture
+mse-2003625	DROP	unanswered asymptotic question
+mse-2012619	DROP	naming question, soft
+mse-2014146	DROP	constructive logic, meta
+mse-2045783	DROP	Giuga conjecture, open
+mse-2049089	DROP	open packing, huge search
+mse-2066932	DROP	conjecture, heavy special functions
+mse-2069657	DROP	table completion, hypergeometric
+mse-2076778	DROP	computational, not settled
+mse-2077302	DROP	imprecise optimization, unanswered
+mse-2084716	DROP	hypergeometric identities, heavy analysis
+mse-2136608	DROP	soft question
+mse-2148523	DROP	open factorial products
+mse-22106	DROP	reference request
+mse-2269073	DROP	open, analytic number theory
+mse-2270159	DROP	open conjectures, Moebius
+mse-2271294	DROP	complexity theory
+mse-2279379	DROP	Collatz survey
+mse-2280024	DROP	game strategy, imprecise
+mse-2285471	DROP	Chaitin constant, open
+mse-2302051	DROP	heavy topos theory
+mse-2304557	DROP	open, only numerics
+mse-2347403	DROP	conditional, imprecise
+mse-2378141	DROP	soft, direct integrals
+mse-2493889	DROP	speculative, open
+mse-2494916	DROP	soft question, CFSG
+mse-2577336	DROP	closed form search, heavy
+mse-2580732	DROP	soft definitional question
+mse-2581541	DROP	Collatz, unanswered
+mse-2633765	DROP	algebraic geometry, heavy
+mse-2668341	DROP	soft, dynamics
+mse-2728171	DROP	heavy topos theory
+mse-2861089	DROP	soft question
+mse-2886597	DROP	odd perfect numbers, open
+mse-2903100	DROP	open, twin primes density
+mse-2908755	DROP	imprecise probability model, unanswered
+mse-2944333	DROP	Collatz cycles, open
+mse-2960850	DROP	open, odd perfect numbers
+mse-2993076	DROP	imprecise, Penrose tiling
+mse-2994725	DROP	soft category theory
+mse-3089560	DROP	soft terminology question
+mse-3131506	DROP	soft list question
+mse-3134700	DROP	open asymptotic conjecture
+mse-3142145	DROP	proof check, heavy
+mse-3145465	DROP	P vs NP crank
+mse-3163862	DROP	imprecise, factoring-related
+mse-3230707	DROP	open, sexy primes
+mse-3257042	DROP	open special function identity
+mse-3268475	DROP	Collatz, imprecise
+mse-3385196	DROP	soft, abc speculation
+mse-3398377	DROP	proof verification, vague
+mse-3477463	DROP	physics, not math claim
+mse-3506375	DROP	soft Collatz question
+mse-3550096	DROP	minimal counterexample unknown, heavy
+mse-3566870	DROP	open union-closed conjecture
+mse-3589121	DROP	unanswered group conjecture, heavy
+mse-3611711	DROP	big list of open problems
+mse-3616238	DROP	soft question
+mse-3626640	DROP	historical, computational
+mse-3626667	DROP	odd perfect numbers, open
+mse-3630788	DROP	big list of open problems
+mse-3676029	DROP	algebraic geometry, soft
+mse-3683851	DROP	open Grimm conjecture
+mse-3692582	DROP	status question, heavy
+mse-3707101	DROP	soft research request
+mse-3713941	DROP	big list
+mse-3775949	DROP	big list
+mse-3834247	DROP	Lehmer totient, open
+mse-3839696	DROP	odd perfect numbers, open
+mse-3867716	DROP	big list
+mse-3880570	DROP	big list
+mse-4013811	DROP	open sieve question
+mse-4157573	DROP	open, odd perfect numbers
+mse-4170595	DROP	hypothetical odd perfect, open
+mse-4185558	DROP	soft open question
+mse-4191460	DROP	odd perfect numbers, open
+mse-4191843	DROP	unsettled geometry conjecture
+mse-4226512	DROP	soft question
+mse-4238053	DROP	Erdos-Straus, open
+mse-4248961	DROP	big list of open problems
+mse-4250823	DROP	soft, derived categories
+mse-4263930	DROP	hypothetical odd perfect, open
+mse-4265002	DROP	odd perfect numbers, open
+mse-4269988	DROP	odd perfect numbers, open
+mse-4325531	DROP	soft, set theory measure
+mse-4361332	DROP	imprecise envelope question
+mse-4498168	DROP	open Diophantine equation
+mse-4499061	DROP	soft question, perfect numbers
+mse-4507749	DROP	open closed forms
+mse-4551928	DROP	open Thompson problem
+mse-4655227	DROP	open packing, status
+mse-4690736	DROP	information theory, open
+mse-4740065	DROP	no content, 99-graph
+mse-4750578	DROP	technique request, imprecise
+mse-4767550	DROP	open union-closed variant
+mse-4781908	DROP	algorithmic/complexity question
+mse-4782732	DROP	status question, Helfgott
+mse-4805933	DROP	soft question
+mse-4847208	DROP	soft complexity question
+mse-4848183	DROP	open optimality, geometry
+mse-4857428	DROP	soft, gamma function
+mse-4891945	DROP	soft, open conjectures
+mse-4906692	DROP	Flint Hills, open
+mse-4932316	DROP	big list
+mse-4932367	DROP	soft logic question
+mse-4934709	DROP	open, unanswered
+mse-4937560	DROP	open conjecture, geometry
+mse-4945262	DROP	stable homotopy, heavy
+mse-4946715	DROP	open divergence, unanswered
+mse-4968637	DROP	open-ended ODE construction
+mse-4969667	DROP	open, Dickson conjecture
+mse-4973515	DROP	soft non-math
+mse-5011086	DROP	Collatz, imprecise
+mse-5038841	DROP	Collatz variant, open
+mse-5042704	DROP	algorithmic, representation theory
+mse-5091826	DROP	heavy operator theory
+mse-5094186	DROP	heuristic prime gaps, open
+mse-5095518	DROP	open, p-adic dynamics
+mse-5102549	DROP	Jordan curves, heavy topology
+mse-5109464	DROP	heavy arithmetic geometry
+mse-5113277	DROP	PDE soft question
+mse-5116875	DROP	heavy topology
+mse-5129856	DROP	open probabilistic bound
+mse-5131524	DROP	historical soft question
+mse-5133875	DROP	unanswered, open
+mse-69180	DROP	construction puzzle, unsettled
+mse-69325	DROP	design constructions, mixed open
+mse-74502	DROP	heavy set-theoretic topology
+mse-89895	DROP	imprecise convex analysis
+wpc-3sum-conjecture	DROP	open complexity conjecture
+wpc-bloch-kato-l-values	DROP	open, heavy theory
+wpc-generalized-ramanujan	DROP	open, heavy theory
+wpc-hilbert-twelfth-problem	DROP	open, heavy theory
+wpc-homological-mirror-symmetry	DROP	heavy theory, open
+wpc-langlands-functoriality	DROP	open, heavy theory
+wpc-local-langlands	DROP	open, heavy theory
+wpc-mumford-tate-conjecture	DROP	open, heavy theory
+wpc-thomas-yau-conjecture	DROP	heavy theory, open
