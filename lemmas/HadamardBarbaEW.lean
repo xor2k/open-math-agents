@@ -1,5 +1,153 @@
 import Mathlib
 
+open MeasureTheory Set
+open scoped Interval
+
+namespace BarbaScalar
+
+private lemma denom_pos {x t : ℝ} (hx : 0 < x) (ht : t ∈ Icc (0 : ℝ) 1) :
+    0 < 1 + t * (x - 1) := by
+  by_cases h : 1 ≤ x
+  · nlinarith [mul_nonneg ht.1 (sub_nonneg.mpr h)]
+  · nlinarith [mul_nonneg (sub_nonneg.mpr ht.2) (sub_nonneg.mpr (le_of_not_ge h))]
+
+private noncomputable def J (x : ℝ) : ℝ :=
+  ∫ t in (0 : ℝ)..1, t / (1 + t * (x - 1))
+
+private lemma integrable_J {x : ℝ} (hx : 0 < x) :
+    IntervalIntegrable (fun t : ℝ => t / (1 + t * (x - 1))) volume 0 1 := by
+  apply ContinuousOn.intervalIntegrable
+  rw [uIcc_of_le (by norm_num)]
+  exact continuous_id.continuousOn.div (by fun_prop) (fun _ ht => (denom_pos hx ht).ne')
+
+private lemma J_anti {x b : ℝ} (hx : 0 < x) (hxb : x ≤ b) : J b ≤ J x := by
+  apply intervalIntegral.integral_mono_on (by norm_num) (integrable_J (hx.trans_le hxb))
+    (integrable_J hx)
+  intro t ht
+  exact div_le_div_of_nonneg_left ht.1 (denom_pos hx ht)
+    (by nlinarith [mul_nonneg ht.1 (sub_nonneg.mpr hxb)])
+
+private lemma J_nonneg {x : ℝ} (hx : 0 < x) : 0 ≤ J x := by
+  apply intervalIntegral.integral_nonneg (by norm_num)
+  intro t ht
+  exact div_nonneg ht.1 (denom_pos hx ht).le
+
+private lemma log_with_J {x : ℝ} (hx : 0 < x) :
+    Real.log x = (x - 1) - (x - 1) ^ 2 * J x := by
+  have hi : IntervalIntegrable (fun t : ℝ => (x - 1) ^ 2 * (t / (1 + t * (x - 1))))
+      volume 0 1 := (integrable_J hx).const_mul _
+  have hd (t : ℝ) (ht : t ∈ uIcc (0 : ℝ) 1) :
+      HasDerivAt (fun y : ℝ => y * (x - 1) - Real.log (1 + y * (x - 1)))
+        ((x - 1) ^ 2 * (t / (1 + t * (x - 1)))) t := by
+    rw [uIcc_of_le (by norm_num)] at ht
+    have hz := (denom_pos hx ht).ne'
+    have hl : HasDerivAt (fun y : ℝ => y * (x - 1)) (x - 1) t := by
+      simpa using (hasDerivAt_id t).mul_const (x - 1)
+    convert hl.sub ((hl.const_add 1).log hz) using 1 <;> try rfl
+    change (x - 1) ^ 2 * (t / (1 + t * (x - 1))) = x - 1 - (x - 1) / (1 + t * (x - 1))
+    set d := 1 + t * (x - 1)
+    field_simp [show d ≠ 0 from hz]
+    unfold d
+    ring
+  have hh := intervalIntegral.integral_eq_sub_of_hasDerivAt hd hi
+  rw [intervalIntegral.integral_const_mul] at hh
+  change (x - 1) ^ 2 * J x = _ at hh
+  simp only [one_mul, zero_mul, add_zero, Real.log_one, sub_self, sub_zero] at hh
+  rw [show 1 + (x - 1) = x by ring] at hh
+  linarith
+
+lemma log_quadratic {x b : ℝ} (hx : 0 < x) (hxb : x ≤ b) :
+    Real.log x ≤ (x - 1) - (x - 1) ^ 2 * J b := by
+  rw [log_with_J hx]
+  exact sub_le_sub_left (mul_le_mul_of_nonneg_left (J_anti hx hxb) (sq_nonneg _)) _
+
+lemma log_sum_bound {m : ℕ} (y : Fin m → ℝ) {B : ℝ} (hB : 1 ≤ B)
+    (hy : ∀ i, 0 < y i) (hs : ∑ i, (y i - 1) = B - 1)
+    (hq : (B - 1) ^ 2 ≤ ∑ i, (y i - 1) ^ 2) : ∑ i, Real.log (y i) ≤ Real.log B := by
+  have hBp : 0 < B := by linarith
+  by_cases h : ∃ i, B < y i
+  · obtain ⟨i, hi⟩ := h
+    have hiu : i ∈ (Finset.univ : Finset (Fin m)) := Finset.mem_univ _
+    have hrest : ∑ j ∈ Finset.univ.erase i, Real.log (y j) ≤
+        ∑ j ∈ Finset.univ.erase i, (y j - 1) :=
+      Finset.sum_le_sum (fun j _ => Real.log_le_sub_one_of_pos (hy j))
+    have hlogs := Real.log_le_sub_one_of_pos (div_pos (hy i) hBp)
+    rw [Real.log_div (hy i).ne' hBp.ne'] at hlogs
+    have hbig : y i / B - 1 ≤ y i - B := by
+      have hh : y i / B ≤ y i - B + 1 := by
+        apply (div_le_iff₀ hBp).2
+        nlinarith [mul_nonneg (sub_nonneg.mpr hB) (sub_nonneg.mpr hi.le)]
+      linarith
+    rw [← Finset.sum_erase_add _ _ hiu] at hs ⊢
+    linarith
+  · push Not at h
+    calc
+      ∑ i, Real.log (y i) ≤ ∑ i, ((y i - 1) - (y i - 1)^2 * J B) :=
+        Finset.sum_le_sum (fun i _ => log_quadratic (hy i) (h i))
+      _ = B - 1 - (∑ i, (y i - 1)^2) * J B := by
+        rw [Finset.sum_sub_distrib, ← Finset.sum_mul, hs]
+      _ ≤ Real.log B := by
+        rw [log_with_J hBp]
+        exact sub_le_sub_left (mul_le_mul_of_nonneg_right hq (J_nonneg hBp)) _
+
+theorem product_bound {m : ℕ} (hm : 0 < m) (a c : ℝ) (hc : 0 < c) (hca : c < a)
+    (v : Fin m → ℝ) (hv : ∀ i, 0 ≤ v i) (hs : ∑ i, v i = (m : ℝ) * a)
+    (hq : (m : ℝ) * (a^2 + ((m : ℝ) - 1)*c^2) ≤ ∑ i, v i ^ 2) :
+    ∏ i, v i ≤ (a + ((m : ℝ) - 1)*c)*(a-c)^(m-1) := by
+  let A := a - c
+  let B := 1 + (m : ℝ) * c / A
+  have hA : 0 < A := sub_pos.mpr hca
+  have hmR : (0 : ℝ) < m := by exact_mod_cast hm
+  have hB : 1 ≤ B := by dsimp [B]; linarith [show 0 ≤ (m : ℝ) * c / A by positivity]
+  have hBp : 0 < B := by linarith
+  have hBA : B * A = a + ((m : ℝ) - 1)*c := by
+    dsimp [B]
+    field_simp [hA.ne']
+    dsimp [A]
+    ring
+  suffices ∏ i, (v i / A) ≤ B by
+    have hp : ∏ i, v i / A = (∏ i, v i) / A ^ m := by simp [Finset.prod_div_distrib]
+    rw [hp, div_le_iff₀ (pow_pos hA _)] at this
+    have hpow : A ^ m = A * A ^ (m - 1) := by
+      calc
+        A ^ m = A ^ ((m - 1) + 1) := congrArg (A ^ ·) (by omega)
+        _ = _ := by rw [pow_succ, mul_comm]
+    rw [hpow, ← mul_assoc, hBA] at this
+    exact this
+  by_cases hz : ∃ i, v i = 0
+  · obtain ⟨i, hi⟩ := hz
+    rw [Finset.prod_eq_zero (Finset.mem_univ i) (by simp [hi])]
+    exact hBp.le
+  · push Not at hz
+    have hpos (i : Fin m) : 0 < v i / A := div_pos (lt_of_le_of_ne (hv i) (Ne.symm (hz i))) hA
+    have hS : ∑ i, (v i / A - 1) = B - 1 := by
+      rw [Finset.sum_sub_distrib, ← Finset.sum_div, hs]
+      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one]
+      dsimp [B]
+      field_simp [hA.ne']
+      dsimp [A]
+      ring
+    have hQ : (B-1)^2 ≤ ∑ i, (v i / A - 1)^2 := by
+      have hexp : ∑ i, (v i - A)^2 = (∑ i, (v i)^2) - 2*A*((m : ℝ)*a) + (m : ℝ)*A^2 := by
+        simp_rw [show ∀ x : ℝ, (x-A)^2 = (x^2 - (2*A)*x) + A^2 by intro x; ring]
+        rw [Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, hs]
+        simp
+      have hnum : ((m : ℝ)*c)^2 ≤ ∑ i, (v i-A)^2 := by
+        rw [hexp]
+        dsimp [A]
+        nlinarith only [hq]
+      have hdiv : B-1 = (m : ℝ)*c/A := by dsimp [B]; ring
+      rw [hdiv, div_pow]
+      simp_rw [show ∀ x : ℝ, x / A - 1 = (x - A) / A by intro x; rw [sub_div, div_self hA.ne'], div_pow]
+      rw [← Finset.sum_div]
+      exact div_le_div_of_nonneg_right hnum (sq_nonneg A)
+    have hlog := log_sum_bound (fun i => v i / A) hB hpos hS hQ
+    rw [← Real.log_prod (fun i _ => (hpos i).ne')] at hlog
+    exact (Real.log_le_log_iff (Finset.prod_pos fun i _ => hpos i) hBp).mp hlog
+
+end BarbaScalar
+
+
 namespace OMA.S_wp_hadamard_s_maximal_determinant_problem
 
 open Matrix
@@ -150,5 +298,70 @@ lemma gram_eigenvalue_data {n : ℕ} {M : Matrix (Fin n) (Fin n) ℤ}
     change (C.mapMatrix (M * M.transpose)).det = _
     rw [← C.map_det, Matrix.det_mul, Matrix.det_transpose, map_mul, ← pow_two]
     rfl
+
+lemma D_le_of_det_le {n : ℕ} {bound : ℝ} (hb : 0 ≤ bound)
+    (h : ∀ M : Matrix (Fin n) (Fin n) ℤ, IsPM1 M → (M.det.natAbs : ℝ) ≤ bound) :
+    (D n : ℝ) ≤ bound := by
+  have hn : D n ≤ ⌊bound⌋₊ := by
+    unfold D
+    apply csSup_le
+    · exact ⟨_, ⟨fun _ _ => 1, fun _ _ => Or.inl rfl, rfl⟩⟩
+    · rintro _ ⟨M, hM, rfl⟩
+      exact Nat.le_floor (h M hM)
+  exact (Nat.cast_le.mpr hn).trans (Nat.floor_le hb)
+
+lemma barba_of_det_square {n : ℕ} (hn : 0 < n)
+    (h : ∀ M : Matrix (Fin n) (Fin n) ℤ, IsPM1 M →
+      (M.det : ℝ) ^ 2 ≤ (2 * (n : ℝ) - 1) * ((n : ℝ) - 1) ^ (n - 1)) :
+    (D n : ℝ) ≤ Real.sqrt ((2 : ℝ) * n - 1) *
+      ((n : ℝ) - 1) ^ (((n : ℝ) - 1) / 2) := by
+  have hnR : (1 : ℝ) ≤ n := by exact_mod_cast hn
+  have ha : 0 ≤ (n : ℝ) - 1 := by linarith
+  have hb : 0 ≤ 2 * (n : ℝ) - 1 := by linarith
+  let bound := Real.sqrt (2 * (n : ℝ) - 1) * ((n : ℝ) - 1) ^ (((n : ℝ) - 1) / 2)
+  have hn1 : ((n - 1 : ℕ) : ℝ) = (n : ℝ) - 1 := by simpa using (Nat.cast_sub hn : ((n - 1 : ℕ) : ℝ) = (n : ℝ) - ((1 : ℕ) : ℝ))
+  have hs : bound ^ 2 = (2 * (n : ℝ) - 1) * ((n : ℝ) - 1) ^ (n - 1) := by
+    unfold bound
+    rw [mul_pow, Real.sq_sqrt hb]
+    congr 1
+    calc
+      (((n : ℝ) - 1) ^ (((n : ℝ) - 1) / 2)) ^ (2 : ℕ) =
+          ((n : ℝ) - 1) ^ ((((n : ℝ) - 1) / 2) * (2 : ℝ)) := by
+        rw [Real.rpow_mul ha, Real.rpow_two]
+      _ = ((n : ℝ) - 1) ^ ((n : ℝ) - 1) := by
+        congr 1
+        ring
+      _ = ((n : ℝ) - 1) ^ (n - 1) := by rw [← hn1, Real.rpow_natCast]
+  change (D n : ℝ) ≤ bound
+  have hbnd : 0 ≤ bound := by dsimp [bound]; positivity
+  apply D_le_of_det_le hbnd
+  intro M hM
+  apply (sq_le_sq₀ (by positivity) hbnd).mp
+  rw [hs]
+  have hcast : (M.det.natAbs : ℝ) = |(M.det : ℝ)| := by
+    rw [← Int.cast_natCast, Int.natCast_natAbs, Int.cast_abs]
+  rw [hcast, sq_abs]
+  exact h M hM
+
+theorem barba_bound :
+    ∀ n : ℕ, 0 < n → n % 2 = 1 →
+      (D n : ℝ) ≤ Real.sqrt ((2 : ℝ) * n - 1) *
+        ((n : ℝ) - 1) ^ (((n : ℝ) - 1) / 2) := by
+  intro n hn ho
+  apply barba_of_det_square hn
+  intro M hM
+  obtain ⟨eigs, hnonneg, hsum, hsq, hprod⟩ := gram_eigenvalue_data hM ho
+  rw [← hprod]
+  by_cases h : n = 1
+  · subst n
+    simp only [Fin.sum_univ_one, Nat.cast_one, one_pow] at hsum
+    norm_num [Fin.prod_univ_one, hsum]
+  have hn2 : (1 : ℝ) < n := by exact_mod_cast (show 1 < n by omega)
+  have hs : (∑ i, eigs i) = (n : ℝ) * n := by simpa only [pow_two] using hsum
+  have hq : (n : ℝ) * ((n : ℝ)^2 + ((n : ℝ)-1)*1^2) ≤ ∑ i, eigs i ^ 2 := by
+    convert hsq using 1; ring
+  have hbound := BarbaScalar.product_bound hn (n : ℝ) 1 (by norm_num) hn2
+    eigs hnonneg hs hq
+  convert hbound using 1; ring
 
 end OMA.S_wp_hadamard_s_maximal_determinant_problem
