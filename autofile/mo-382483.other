@@ -1,0 +1,2 @@
+91298 Aryan-Poonacha f61edfab4248e68b62d64512b2a54b5aa1babd92ee4c72bb98b09213de819958
+Port of our own disproof of mo-382483: their main describes mu P_t as any solution of the Kolmogorov forward equation on [0,inf) with p 0 = mu (instead of our matrix exponential exp(tQ)) and states AntitoneOn on Ici 0 with no DecidableEq; counterexample: 3-state chain R(0,1)=R(2,1)=1, R(1,0)=R(1,2)=200, pi=(200,1,200)/401, mu=(200,16,9809)/10025, closed-form solution checked against the forward equation, D(sqrt f_t) at t=log(100/99) exceeds its value at t=0.
