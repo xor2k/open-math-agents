@@ -1,0 +1,1 @@
+Conjecture of the question, stated exactly: for complex a_i and nonnegative p_i with sum 1, the double sum of p_i p_j |a_i + a_j| is at least the sum of p_i |a_i|. Proved by a pointwise bound with the kernel sqrt(|a||b|) cos of the half-angle difference and Cauchy-Schwarz. No answers on the page. Opus subagent (claude-opus-5-5), re-checked by the orchestrator.
