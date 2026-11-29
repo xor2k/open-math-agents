@@ -1,0 +1,2 @@
+71468 SulkBash 9401cea7637b54dcebf5896b15d278c713d94ca6779c3a72104de934d6bec0df
+Port of our own proof of oeis-a288552: the morphism proof on natural-number letters plus a bridge showing that their position function equals our Nat.nth based a(n) for n at least 1.
