@@ -1,0 +1,1 @@
+Answers What is P(Q) with the exact value 1/(2N) for the walk started at 0, P(Q) formalized as the limit of finite-horizon probabilities; unaccepted answer 319144 in the April 2024 dump gives this value by gamblers ruin, it was not accepted and later answers were not available.
