@@ -1,0 +1,1 @@
+Yes, the sum is the same for every bouncing Dyck path of length n, namely F(2n+1) minus 1, proved by induction using removal of the first row and column and the case of two equal rows; the page had no answers in the April 2024 dump, so none were accepted and later answers were not available.
