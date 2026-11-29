@@ -1,0 +1,1 @@
+Disproof of the merged statement, no defect used: the entry conjectures a(n) ~ exp(4(n-1)/21) for the record indices of the Pillai function, but consecutive records eventually satisfy a(n+1) <= 9a(n)/8 while exp(4/21) > 9/8; the fit also fails numerically (301 records below 2*10^8). Produced by an Opus subagent (claude-opus-5-5), re-checked by the orchestrator.
