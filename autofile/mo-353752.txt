@@ -1,0 +1,1 @@
+Second question of the post, stated exactly: does mu_E satisfy the triangle inequality. Disproved for E the scalar matrices (mu_E is then the spectral radius): A = [[1/10,1],[0,1/10]], B its transpose. The first question (upper semicontinuity, true by the answer of Fedor Petrov on the page) is not stated. Opus subagent (claude-opus-5-5), read and re-checked by the orchestrator.
