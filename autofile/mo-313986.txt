@@ -1,0 +1,1 @@
+False: SL(2,3) is solvable of derived length 3 and its monomial irreducible characters have degrees exactly 1 and 3, as in the unaccepted answer 314010 of the April 2024 dump; answers after April 2024 were not available.
