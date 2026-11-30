@@ -1,0 +1,9 @@
+mo-489707 (PR 132886): DROPPED (no Lean file). Solution believed true on paper, but needs Brouwer.
+Paper proof: if 0 is not in K, a weak neighbourhood given by f_1..f_m and eps misses K; the
+minimizer map is norm-to-weak continuous; g(c) = (f_i(x(lambda Q(c))))_i is continuous on R^m,
+never inside the eps-box, and for large lambda never a nonnegative multiple of c on the unit sphere
+(min <= 0 plus bound (b)), so g is homotopic to -id on the sphere yet extends to the ball without
+zeros: contradicts Brouwer degree.
+Converse: main implies the no-retraction theorem for every m (E = R^m x l2, K = sphere x 0,
+T = (v(phi1), phi2) with v = retraction inside the ball, identity outside). So Brouwer's theorem
+in all finite dimensions, absent from Mathlib, is unavoidable.

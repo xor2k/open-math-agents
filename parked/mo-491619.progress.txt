@@ -1,0 +1,12 @@
+mo-491619 (PR 125255): PARKED. Solution (every Borel A carries such a topology); believed true, not fully verified.
+Route: A is good if some second countable locally compact Hausdorff Y has an injective lower
+semicontinuous g : Y -> R with range A (transport the topology; rays become open).
+PROVED in proof.lean: transport, countable sets are good, disjoint unions of good sets are good
+(incl. local compactness of a sum), the set of non-left-condensation points is countable, choice of
+a countable left-dense label set D, and the final assembly.
+MISSING lusin_souslin_min: every Borel B in R is the image of a closed F in Baire space under a
+continuous map injective on F that attains a minimum on every cylinder of positive length
+(refined Lusin-Souslin, Kechris 7.9 and 13.7; Mathlib has only the converse direction).
+MISSING coding: Cantor-space compactification of the tree with new end points labelled by fresh
+points of D just below the cylinder minima, making the extended map injective and lower
+semicontinuous; then B together with D is good. Both lemmas are stated precisely in proof.lean.
