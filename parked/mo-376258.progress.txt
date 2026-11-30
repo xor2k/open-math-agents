@@ -1,0 +1,43 @@
+mo-376258 (PR 148511, romechenko)  PARKED  -- direction: SOLUTION (statement true)
+
+Fair reading: yes. The statement asks for one TM2 machine computing, for every rational Weierstrass
+equation with nonzero discriminant, the Euler-product coefficients (= newform q-expansion by
+modularity). The trace convention p - #affine points of the reduced minimal model (singular point
+counted) gives a_p correctly in all cases: good, split mult. (+1), nonsplit (-1), additive (0).
+Recurrence with correction p at good and 0 at bad primes is the right Hecke recurrence.
+Live page: comments only (count points over F_p for a_p; Sage E.newform(); Pari ellan / mffromell).
+Truth: true by a classical argument (Tate's algorithm or bounded search for p-minimal models,
+point counting mod p, recurrence). No numerical evidence involved.
+
+What compiles (proof.lean, sorry only in two lemmas; draft check: ./draft.sh <this dir>, which
+concatenates statement.lean and the proof body into draft.lean and runs lake env lean):
+  - aFin, the candidate function: 0 on singular equations, else multiplicative extension of b,
+    where b p k is the Hecke recurrence from tr = traceAt and cor = localCorrection.
+  - all arithmetic clauses of main are PROVED: a(W,0)=0, a(W,1)=1, multiplicativity on coprime
+    arguments (factorization + Finsupp.prod_add_index_of_disjoint), a(W,p)=traceAt, recurrence.
+  - tm2_transport (proved): a TM2Computable id id g machine with g (encodeInput x) = encodeInt (f x)
+    gives TM2Computable encodeInput encodeInt f.
+
+MISSING (exactly two lemmas, both sorry):
+ 1. tm2_of_computable (g : List Bool -> List Bool) (hg : Computable g) :
+        Nonempty (Turing.TM2Computable (id : List Bool -> List Bool) id g)
+    Pure computability theory. Mathlib has Turing.PartrecToTM2 (ToPartrec.lean: tr, tr_eval,
+    tr_supports, codeSupp) simulating ToPartrec.Code on List N, but no bridge to the FinTM2 /
+    TM2Computable structure: needed are restriction of the label type Lambda' to the finite set
+    codeSupp (FinTM2 needs Fintype labels/states), a TM2 prelude converting the Bool input stack
+    into the List N stack layout of PartrecToTM2, and a postlude converting back, plus
+    Code for g from Computable g (Nat.Partrec.Code / ToPartrec.Code.exists_code).
+ 2. aFin_computable : exists g : List Bool -> List Bool, Computable g and
+        forall x : Input, g (encodeInput x) = encodeInt (aFin x)
+    Number theory. Route: decode the bit string, test Delta = 0 over Q exactly, factor n, for each
+    prime p | n compute a p-minimal integral model (Tate's algorithm, or search over integral
+    changes of variables u,r,s,t with p-adic order of u bounded via ord_p Delta / 12), reduce mod p,
+    count affine solutions over ZMod p (identify ResidueField of Z_p with ZMod p), test the reduced
+    discriminant, run the recurrence. Must prove: the count does not depend on the chosen minimal
+    model (any two minimal models differ by a change of variables with unit u, reductions are
+    isomorphic and have equally many affine points) and the computed model is minimal in the sense
+    of WeierstrassCurve.IsMinimal. Mathlib lacks Tate's algorithm and every computability result
+    about rationals in a Primcodable coding beyond Denumerable instances.
+Estimate: lemma 1 is a sizeable but finite Mathlib engineering job (days); lemma 2 is larger.
+Time used: about 10 of the 30 minute box; parked because both open lemmas need theory Mathlib
+plainly lacks (Partrec to FinTM2 bridge, Tate's algorithm / computable minimal models).

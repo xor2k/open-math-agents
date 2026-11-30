@@ -1,0 +1,59 @@
+mo-470136 (PR 119097, statement sha dd6dac1d5c6d15b60eab584445a6c9808cae13861dd563f0ea70b481f6aa0395) - PARKED at the 20 minute box.
+
+Verdict: SOLUTION (the statement is true). Monte Carlo with 4e6 samples: (a,b) = (1,0.5) 0.821 < 1; (1.5,1) 0.331 < 0.444;
+(2,0.1) 0.2496 < 0.25; (3,2) 0.083 < 0.111; for b = 0 the empirical values match 1/a^2 (0.4447 vs 0.4444, 0.1112 vs 0.1111).
+
+Route:
+ 1. Pointwise: for x, y, z at least 0 and c = a + b i with a at least 1, |z^c| = z^a and |x^c + y^c| is at most |x^c| + |y^c|
+    = x^a + y^a, so the complex event is contained in the real event Event (a : C). PROVED (holds_mono, event_mono).
+ 2. Measure reduction: volume E + volume D is at most volume R for a measurable D inside R and disjoint from E
+    (no measurability of E needed), volume D > 0, volume R at most (2 pi)^3 / a^2, hence prob a b < 1/a^2. PROVED (OMA.solution).
+ 3. MISSING LEMMA real_formula: volume {theta in [0,2pi)^3 | Event (a : C) theta} is at most ENNReal.ofReal ((2 pi)^3 / a^2)
+    for real a at least 1. This is the known result of the linked MathOverflow question (P(x^a + y^a at least z^a) = 1/a^2
+    for a random inscribed triangle); it is exactly the statement own prob at b = 0. Needs: reduction of the three uniform
+    angles to the uniform distribution of the triangle angles (A, B, C) on the simplex A + B + C = pi (chords are 2 sin of the
+    half arcs), and the evaluation of the resulting 2-dimensional integral; no paper proof of the 1/a^2 value was written here.
+ 4. MISSING LEMMA strict_set: a measurable set D of positive volume inside the real event on which the complex event fails.
+    Plan: pick a point theta* with x < y < z strictly (so the if-branch of Event is locally constant), z^a strictly between
+    |x^c + y^c| and x^a + y^a; |x^c + y^c|^2 = x^(2a) + y^(2a) + 2 x^a y^a cos(b log(y/x)), so choose y/x with
+    b log(y/x) = pi (then |x^c + y^c| = y^a - x^a) and z slightly larger than y; all functions are continuous at theta*, so an
+    open ball around theta* (inside the open box) works; open sets are measurable and have positive volume.
+
+What compiles: S/port119097/proof.lean compiles against the statement; the only sorries are real_formula and strict_set
+(plus the statement own sorry). Estimate for a prover: strict_set 1 to 2 hours; real_formula is the main work (a paper proof
+of the 1/a^2 formula is needed first, then a change of variables in Lean).
+Fair reading: matches the header (experimental claim of the asker, stated for a at least 1 and b > 0, ties of measure zero);
+the question is newer than the April 2024 dump and the live page was not seen.
+
+==========================================================================================
+UPDATE (claude-opus-5-5, finish pass, 14:07 to 14:20 UTC). STILL PARKED (box), but:
+ * strict_set is now PROVED (helpers norm_cpow_sum, holds_real_iff, holds_cpx_iff, chord_cont,
+   good_t, point_facts). Point: theta* = (pi/2 - t, pi/2 + t, 3 pi/2), chords x = 2 sin t and
+   y = z = 2 cos(t/2), t in (0, pi/3] chosen by the intermediate value theorem with
+   b log(cos(t/2)/sin t) = pi; then |x^c + y^c| = y^a - x^a < z^a < x^a + y^a; six strict
+   inequalities (both branches z = y or z = C of Event) persist on a ball around theta*.
+ * proof.lean COMPILES; the ONLY sorry is real_formula.
+
+PAPER PROOF of real_formula (found in this pass; exact value 1/a^2):
+ 1. For three points on the circle let alpha, beta, gamma be the arcs between consecutive points
+    (alpha + beta + gamma = 2 pi) and A, B, C = alpha/2, beta/2, gamma/2 the inscribed angles,
+    A + B + C = pi. The chord opposite to the arc gamma is 2 sin C (|sin((s-t)/2)| = sin(arc/2)
+    for either arc between s and t). For theta uniform on [0, 2 pi)^3 the pair (A, B) is uniform on
+    the open simplex T = {A, B > 0, A + B < pi} (fix theta_0 by translation invariance; the 3!
+    orderings of the other two contribute equally; the map to the arcs is linear unimodular).
+ 2. By symmetry restrict to T_C = {C > A, C > B} (one third of T; ties have measure zero). There
+    z = 2 sin C, {x, y} = {2 sin A, 2 sin B}, and the real event is sin^a A + sin^a B >= sin^a C.
+ 3. KEY: Phi(A, B) = (u, v) = (log sin C - log sin A, log sin C - log sin B), C = pi - A - B, has
+    Jacobian determinant (cot A + cot C)(cot B + cot C) - cot^2 C
+      = cot A cot B + cot B cot C + cot C cot A = 1   (identity for A + B + C = pi),
+    Phi is injective on T_C (the side ratios determine the similarity class) and maps T_C onto
+    S = {u, v > 0, e^-u + e^-v > 1} (strict triangle inequality; surjective by constructing the
+    triangle with sides 1, e^-u, e^-v), so Phi preserves area.
+ 4. The event on T_C is Phi^-1 of S_a = {u, v >= 0, e^(-a u) + e^(-a v) >= 1} = (1/a) S_1 (up to
+    boundary, and S_1 = closure of S). Hence area(event on T_C) = area(S)/a^2 = area(T_C)/a^2 and
+    P = 1/a^2 exactly (equality, only the upper bound is needed). Check: a = 2 gives P(acute) = 1/4.
+    (Alternative to surjectivity: area(S) = sum 1/k^2 = pi^2/6 = area(T_C).)
+LEAN ROUTE: measure_image_eq_integral_abs_det_fderiv_smul (or lintegral_image_eq_lintegral_abs_
+det_fderiv_mul) for Phi on T_C with det = 1; scaling volume((1/a) S) = volume(S)/a^2
+(Measure.addHaar_smul); the reduction of step 1 (translation in theta_0, the six orderings and
+the if-branches of Event) is the bulk of the bookkeeping. Estimated a few hundred lines.

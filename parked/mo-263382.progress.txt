@@ -1,0 +1,33 @@
+mo-263382 (PR 146526, synrize)  PARKED  -- direction: SOLUTION (statement true)
+
+Fair reading: yes (the 1 in X issue is handled by requiring only non-identity elements to
+survive, the obvious intent). No dump answer; comments on the live page were not seen.
+Truth: true, classical: surface groups of genus g > 1 are fully residually free
+(G. Baumslag 1962 for doubles of free groups, B. Baumslag 1967), plus Nielsen-Schreier.
+
+What compiles: proof.lean (statement-proof format, OMA.solution), sorry ONLY in
+  lemma fullyResiduallyFree (g : N) (hg : 1 < g) (X : Finset (SurfaceGroup g)) :
+      exists phi : SurfaceGroup g ->* FreeGroup (Fin 2), forall x in X, x != 1 -> phi x != 1
+Proved in the file:
+  - testGen_rel / comm1_ne: [y_1, z_1] is non-trivial in the presented group (map
+    y_1, z_1, y_2, z_2 to a, b, b, a, the rest to 1; the relator goes to [a,b][b,a] = 1).
+  - finite_of_fg: a finitely generated free group has a finite basis (count homs to ZMod 2).
+  - comm_of_le_one: free groups of rank at most 1 are commutative.
+  - subgroup_free: a f.g. non-abelian subgroup of F_2 is isomorphic to F_n with n > 1
+    (Mathlib's subgroupIsFreeOfIsFree = Nielsen-Schreier).
+  - assembly: apply the missing lemma to X with [y_1,z_1] added; the image of phi is f.g.
+    and non-abelian; corestrict and compose with the iso to F_n.
+Check a draft with: S/port148511/draft.sh S/port146526 (concatenates statement and proof body).
+
+Missing theory (why parked): Mathlib has no big powers lemma (Baumslag) for free groups, no
+identification of this PresentedGroup with the amalgamated product
+F(y_1,z_1,..) *_{<c>} F(..) (Monoid.PushoutI exists with normal forms, but the isomorphism with
+the one-relator presentation and the cancellation argument are not there), and no residual
+freeness results at all. Route for the next team: for g = 2 (and the same way for g > 2)
+write S_g as the double D = A *_{u = u'} A' with A free on y_1, z_1, ..., u = the product of the
+first half of the commutators (not a proper power); the maps D -> A that are identity on A and
+send A' to A by conjugation with u^m (composed with the identification A' = A) are injective on
+any finite set for large m by the big powers lemma (a reduced alternating word in A and u^m
+conjugates is non-trivial when m is large). Estimate: several days of Lean.
+Time used: about 10 minutes of the 30 minute box; parked because the remaining lemma is a
+theory Mathlib plainly lacks (residual freeness / big powers).
