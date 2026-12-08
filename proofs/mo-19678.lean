@@ -1,118 +1,146 @@
 import OMAStatements.S_mo_19678
+import Mathlib
+
+namespace OMA_Helpers
 
 open OMA.S_mo_19678
 
-namespace OMA.P_mo_19678
-
-def E : Subring (ℕ → ℤ) where
-  carrier := {f | ∃ N c, ∀ n ≥ N, f n = c}
-  zero_mem' := ⟨0, 0, fun _ _ => rfl⟩
-  one_mem' := ⟨0, 1, fun _ _ => rfl⟩
+private def paired : Subring (ℕ × Bool → ℤ) where
+  carrier := {f | ∃ N : ℕ, ∀ n ≥ N, f (n, false) = f (n, true)}
+  zero_mem' := ⟨0, fun _ _ => rfl⟩
+  one_mem' := ⟨0, fun _ _ => rfl⟩
   add_mem' := by
-    rintro f g ⟨N, c, hf⟩ ⟨M, d, hg⟩
-    refine ⟨max N M, c+d, fun n hn => ?_⟩
-    change f n + g n = c+d
-    rw [hf n (by omega), hg n (by omega)]
+    rintro f g ⟨M, hM⟩ ⟨N, hN⟩
+    refine ⟨max M N, fun n hn => ?_⟩
+    change f (n, false) + g (n, false) = f (n, true) + g (n, true)
+    rw [hM n (le_trans (le_max_left _ _) hn), hN n (le_trans (le_max_right _ _) hn)]
   mul_mem' := by
-    rintro f g ⟨N, c, hf⟩ ⟨M, d, hg⟩
-    refine ⟨max N M, c*d, fun n hn => ?_⟩
-    change f n * g n = c*d
-    rw [hf n (by omega), hg n (by omega)]
+    rintro f g ⟨M, hM⟩ ⟨N, hN⟩
+    refine ⟨max M N, fun n hn => ?_⟩
+    change f (n, false) * g (n, false) = f (n, true) * g (n, true)
+    rw [hM n (le_trans (le_max_left _ _) hn), hN n (le_trans (le_max_right _ _) hn)]
   neg_mem' := by
-    rintro f ⟨N, c, hf⟩
-    refine ⟨N, -c, fun n hn => ?_⟩
-    change -f n = -c
-    rw [hf n hn]
+    rintro f ⟨N, hN⟩
+    exact ⟨N, fun n hn => congrArg Neg.neg (hN n hn)⟩
 
-def e (n : ℕ) : E :=
-  ⟨fun m => if m = n then 1 else 0,
-    ⟨n+1, 0, fun m hm => if_neg (by omega)⟩⟩
+private abbrev R := ↥paired
 
-lemma e_mul (m n : ℕ) (h : m ≠ n) : e m * e n = 0 := by
+private def delta (i : ℕ × Bool) : R :=
+  ⟨fun j => if j = i then 1 else 0, by
+    refine ⟨i.1 + 1, fun n hn => ?_⟩
+    have hne (b : Bool) : (n, b) ≠ i := by
+      intro h
+      have := congrArg Prod.fst h
+      omega
+    exact (if_neg (hne false)).trans (if_neg (hne true)).symm⟩
+
+private theorem delta_mul (i j : ℕ × Bool) (h : i ≠ j) :
+    delta i * delta j = 0 := by
   apply Subtype.ext
   funext k
-  change (if k = m then (1 : ℤ) else 0) * (if k = n then 1 else 0) = 0
-  by_cases hk : k = m
-  · simp [hk, h]
+  change (if k = i then (1 : ℤ) else 0) * (if k = j then 1 else 0) = 0
+  by_cases hk : k = i
+  · subst k
+    simp [h]
   · simp [hk]
 
-def ev (n : ℕ) : E →+* ℤ where
-  toFun f := f.val n
-  map_one' := rfl
-  map_zero' := rfl
-  map_mul' := fun _ _ => rfl
-  map_add' := fun _ _ => rfl
+private def I : Ideal R := Ideal.span (Set.range delta)
 
-def pt (n : ℕ) : PrimeSpectrum E :=
-  ⟨RingHom.ker (ev n), RingHom.ker_isPrime (ev n)⟩
+private theorem delta_mem (i : ℕ × Bool) : delta i ∈ I :=
+  Ideal.subset_span ⟨i, rfl⟩
 
-lemma pt_mem (n : ℕ) (a : E) : a ∈ (pt n).asIdeal ↔ a.val n = 0 :=
+private theorem basic_subset (i : ℕ × Bool) :
+    (PrimeSpectrum.basicOpen (delta i) : Set (PrimeSpectrum R)) ⊆ U I := by
+  intro p hp h
+  exact (PrimeSpectrum.mem_basicOpen _ _).mp hp (h (delta_mem i))
+
+private theorem exists_delta {p : PrimeSpectrum R} (hp : p ∈ U I) :
+    ∃ i, delta i ∉ p.asIdeal := by
+  by_contra! h
+  exact hp (Ideal.span_le.mpr (by rintro _ ⟨i, rfl⟩; exact h i))
+
+private theorem other_delta_mem {p : PrimeSpectrum R} {i j : ℕ × Bool}
+    (hi : delta i ∉ p.asIdeal) (hij : i ≠ j) : delta j ∈ p.asIdeal := by
+  have hmul : delta i * delta j ∈ p.asIdeal := by rw [delta_mul i j hij]; exact p.asIdeal.zero_mem
+  exact ((p.isPrime.mul_mem_iff_mem_or_mem).mp hmul).resolve_left hi
+
+private noncomputable def sectionValue (p : PrimeSpectrum R) :
+    Localization.AtPrime p.asIdeal := by
+  classical
+  exact if ∃ n : ℕ, delta (n, true) ∉ p.asIdeal then 1 else 0
+
+private theorem section_true {p : PrimeSpectrum R} {n : ℕ}
+    (h : delta (n, true) ∉ p.asIdeal) : sectionValue p = 1 := by
+  classical
+  simp [sectionValue, show ∃ m : ℕ, delta (m, true) ∉ p.asIdeal from ⟨n, h⟩]
+
+private theorem section_false {p : PrimeSpectrum R} {n : ℕ}
+    (h : delta (n, false) ∉ p.asIdeal) : sectionValue p = 0 := by
+  classical
+  have hnone : ¬ ∃ m : ℕ, delta (m, true) ∉ p.asIdeal := by
+    rintro ⟨m, hm⟩
+    exact hm (other_delta_mem h (by simp))
+  simp [sectionValue, hnone]
+
+private theorem section_regular : IsRegularOn (U I) sectionValue := by
+  intro p hp
+  obtain ⟨⟨n, b⟩, hn⟩ := exists_delta hp
+  refine ⟨PrimeSpectrum.basicOpen (delta (n, b)), PrimeSpectrum.isOpen_basicOpen,
+    (PrimeSpectrum.mem_basicOpen _ _).mpr hn, basic_subset (n, b), ?_⟩
+  cases b
+  · refine ⟨0, 1, fun q hq => ⟨q.isPrime.one_notMem, ?_⟩⟩
+    simp [section_false ((PrimeSpectrum.mem_basicOpen _ _).mp hq)]
+  · refine ⟨1, 1, fun q hq => ⟨q.isPrime.one_notMem, ?_⟩⟩
+    simp [section_true ((PrimeSpectrum.mem_basicOpen _ _).mp hq)]
+
+private def coord (i : ℕ × Bool) : R →+* ℤ :=
+  (Pi.evalRingHom (fun _ : ℕ × Bool => ℤ) i).comp paired.subtype
+
+private def point (i : ℕ × Bool) : PrimeSpectrum R :=
+  ⟨RingHom.ker (coord i), RingHom.ker_isPrime (coord i)⟩
+
+private theorem point_mem {i : ℕ × Bool} {a : R} :
+    a ∈ (point i).asIdeal ↔ coord i a = 0 :=
   RingHom.mem_ker
 
-lemma e_not_mem (n : ℕ) : e n ∉ (pt n).asIdeal := by
-  rw [pt_mem]
-  simp [e]
+private theorem delta_not_mem_point (i : ℕ × Bool) : delta i ∉ (point i).asIdeal := by
+  rw [point_mem]
+  change (if i = i then (1 : ℤ) else 0) ≠ 0
+  simp
 
-lemma unique_e (p : PrimeSpectrum E) {m n : ℕ}
-    (hm : e m ∉ p.asIdeal) (hn : e n ∉ p.asIdeal) : m = n := by
-  by_contra h
-  exact (p.isPrime.mem_or_mem_of_mul_eq_zero (e_mul m n h)).elim hm hn
+private theorem point_open (i : ℕ × Bool) : point i ∈ U I :=
+  basic_subset i ((PrimeSpectrum.mem_basicOpen _ _).mpr (delta_not_mem_point i))
 
-def J : Ideal E := Ideal.span (Set.range e)
+private theorem coord_eq_of_map_eq (i : ℕ × Bool) {a b : R}
+    (h : algebraMap R (Localization.AtPrime (point i).asIdeal) a =
+      algebraMap R (Localization.AtPrime (point i).asIdeal) b) : coord i a = coord i b := by
+  obtain ⟨t, ht⟩ := (IsLocalization.eq_iff_exists (point i).asIdeal.primeCompl _).mp h
+  have ht0 : coord i (t : R) ≠ 0 :=
+    fun hz => (Ideal.mem_primeCompl_iff.mp t.property) (point_mem.mpr hz)
+  have he := congrArg (coord i) ht
+  simp only [map_mul] at he
+  exact mul_left_cancel₀ ht0 he
 
-lemma in_U (p : PrimeSpectrum E) (n : ℕ) (h : e n ∉ p.asIdeal) : p ∈ U J := by
-  intro hj
-  exact h (hj (Ideal.subset_span ⟨n, rfl⟩))
+private theorem counterexample :
+    ¬ ∃ a s : R, s ∈ invertibleOn I ∧ ∀ p ∈ U I,
+      algebraMap R (Localization.AtPrime p.asIdeal) s * sectionValue p =
+        algebraMap R (Localization.AtPrime p.asIdeal) a := by
+  rintro ⟨a, s, hs, h⟩
+  obtain ⟨n, hn⟩ := a.property
+  have hleft := h (point (n, false)) (point_open (n, false))
+  rw [section_false (delta_not_mem_point (n, false)), mul_zero, ← map_zero (algebraMap R _)]
+    at hleft
+  have hright := h (point (n, true)) (point_open (n, true))
+  rw [section_true (delta_not_mem_point (n, true)), mul_one] at hright
+  have hzero : coord (n, false) a = 0 := by
+    simpa using (coord_eq_of_map_eq (n, false) hleft).symm
+  have heq : coord (n, false) a = coord (n, true) a := hn n le_rfl
+  have hs0 : coord (n, true) s = 0 :=
+    (coord_eq_of_map_eq (n, true) hright).trans (heq.symm.trans hzero)
+  exact hs (point (n, true)) (point_open (n, true)) (point_mem.mpr hs0)
 
-end OMA.P_mo_19678
-
-open OMA.P_mo_19678
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_19678.main := by
-  classical
-  intro H
-  let σ : ∀ p : PrimeSpectrum E, Localization.AtPrime p.asIdeal :=
-    fun p => if ∃ n : ℕ, n % 2 = 0 ∧ e n ∉ p.asIdeal then 1 else 0
-  have hs (p : PrimeSpectrum E) (n : ℕ) (h : e n ∉ p.asIdeal) :
-      σ p = if n % 2 = 0 then 1 else 0 := by
-    by_cases hn : n % 2 = 0
-    · simp [σ, hn, show ∃ m : ℕ, m % 2 = 0 ∧ e m ∉ p.asIdeal from ⟨n, hn, h⟩]
-    · have hno : ¬ ∃ m : ℕ, m % 2 = 0 ∧ e m ∉ p.asIdeal := by
-        rintro ⟨m, hm, hm'⟩
-        exact hn (unique_e p hm' h ▸ hm)
-      simp [σ, hn, hno]
-  have hr : IsRegularOn (U J) σ := by
-    intro p hp
-    have hex : ∃ n, e n ∉ p.asIdeal := by
-      by_contra hh
-      push_neg at hh
-      exact hp (Ideal.span_le.mpr (by rintro _ ⟨n, rfl⟩; exact hh n))
-    obtain ⟨n, hn⟩ := hex
-    refine ⟨PrimeSpectrum.basicOpen (e n), (PrimeSpectrum.basicOpen _).isOpen,
-      (PrimeSpectrum.mem_basicOpen _ _).2 hn, ?_, (if n % 2 = 0 then 1 else 0), 1, ?_⟩
-    · intro q hq
-      exact in_U q n ((PrimeSpectrum.mem_basicOpen _ _).1 hq)
-    · intro q hq
-      refine ⟨(Ideal.ne_top_iff_one _).mp q.isPrime.ne_top, ?_⟩
-      rw [hs q n ((PrimeSpectrum.mem_basicOpen _ _).1 hq)]
-      by_cases hh : n % 2 = 0 <;> simp [hh]
-  obtain ⟨a, s, hs', ha⟩ := H E J σ hr
-  have hU (n : ℕ) : pt n ∈ U J := in_U _ _ (e_not_mem n)
-  have hzero (n : ℕ) (hn : n % 2 ≠ 0) : a.val n = 0 := by
-    have heq := ha (pt n) (hU n)
-    rw [hs (pt n) n (e_not_mem n), if_neg hn, mul_zero] at heq
-    apply (pt_mem n a).mp
-    apply (IsLocalization.AtPrime.to_map_mem_maximal_iff (Localization.AtPrime (pt n).asIdeal) (pt n).asIdeal a).mp
-    rw [← heq]
-    exact Ideal.zero_mem _
-  have hnonzero (n : ℕ) (hn : n % 2 = 0) : a.val n ≠ 0 := by
-    have heq := ha (pt n) (hU n)
-    rw [hs (pt n) n (e_not_mem n), if_pos hn, mul_one] at heq
-    have hu := (IsLocalization.AtPrime.isUnit_to_map_iff (Localization.AtPrime (pt n).asIdeal) (pt n).asIdeal s).2 (hs' _ (hU n))
-    rw [heq] at hu
-    intro haz
-    exact (IsLocalization.AtPrime.isUnit_to_map_iff (Localization.AtPrime (pt n).asIdeal) (pt n).asIdeal a).1 hu ((pt_mem n a).2 haz)
-  obtain ⟨N, c, hc⟩ := a.property
-  apply hnonzero (2*N) (by omega)
-  rw [hc (2*N) (by omega), ← hc (2*N+1) (by omega)]
-  exact hzero (2*N+1) (by omega)
+  intro h
+  exact OMA_Helpers.counterexample (h _ _ _ OMA_Helpers.section_regular)
