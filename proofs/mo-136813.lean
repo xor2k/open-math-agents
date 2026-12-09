@@ -1,11 +1,13 @@
 import OMAStatements.S_mo_136813
+import Mathlib
 
-open OMA.S_mo_136813
+open OMA.S_mo_136813 hiding Ultrafilter
+open OMA.S_mo_136813 renaming Ultrafilter → UF
 
-namespace OMA.P_mo_136813
+namespace OMA_Helpers
 
-def discrete (A : Type) : TopSpace where
-  X := A
+def disc (α : Type) : TopSpace where
+  X := α
   IsClosed _ := True
   closed_empty := trivial
   closed_univ := trivial
@@ -13,156 +15,177 @@ def discrete (A : Type) : TopSpace where
   closed_inter _ _ := trivial
   closed_sInter _ _ := trivial
 
-theorem map_ext {A B : TopSpace} (f g : ContMap A B)
-    (h : ∀ x, f.toFun x = g.toFun x) : f = g := by
-  cases f
-  cases g
-  congr
-  exact funext h
+theorem contExt {A B : TopSpace} (f g : ContMap A B) (h : f.toFun = g.toFun) : f = g := by
+  cases f; cases g; cases h; rfl
 
-theorem bool_const {Y : TopSpace} (hY : IsT1 Y) (f : ContMap indiscreteBool Y) :
-    ∀ b, f.toFun b = f.toFun false := by
-  have h := f.cont (fun y => y = f.toFun false) (hY (f.toFun false))
-  rcases h with h | h
-  · exact h
-  · exact False.elim (h false rfl)
+theorem maxExt {I : Type} {X : I → TopSpace} {U : UF I} {p q : MaxFilter X U}
+    (h : p.mem = q.mem) : p = q := by
+  cases p; cases q; cases h; rfl
 
-def bool_equiv (Y : TopSpace) (hY : IsT1 Y) :
+theorem const_cont (Y : TopSpace) (hY : IsT1 Y) (f : ContMap indiscreteBool Y) (b : Bool) :
+    f.toFun b = f.toFun true := by
+  rcases f.cont (fun y => y = f.toFun true) (hY _) with h | h
+  · exact h b
+  · exact absurd rfl (h true)
+
+def contEquiv (Y : TopSpace) (hY : IsT1 Y) :
     ContMap indiscreteBool Y ≃ ContMap unitSpace Y where
-  toFun f := ⟨fun _ => f.toFun false, fun _ _ => trivial⟩
-  invFun f := ⟨fun _ => f.toFun (), fun F _ => by
-    by_cases h : F (f.toFun ())
-    · exact Or.inl (fun _ => h)
-    · exact Or.inr (fun _ => h)⟩
-  left_inv f := map_ext _ _ (fun b => (bool_const hY f b).symm)
-  right_inv f := map_ext _ _ (fun x => by cases x; rfl)
+  toFun f := ⟨fun _ => f.toFun true, fun _ _ => trivial⟩
+  invFun g := ⟨fun _ => g.toFun (), fun F _ => by
+    by_cases h : F (g.toFun ())
+    · exact Or.inl fun _ => h
+    · exact Or.inr fun _ => h⟩
+  left_inv f := contExt _ _ (funext fun b => (const_cont Y hY f b).symm)
+  right_inv g := contExt _ _ (funext fun u => rfl)
 
-theorem mem_bool {I : Type} (U : Ultrafilter I)
-    (p : MaxFilter (fun _ : I => indiscreteBool) U) (F : ClosedFam (fun _ : I => indiscreteBool)) :
-    p.mem F ↔ U.sets (fun i => (F i).1 false) := by
-  have hsame (i : I) (b : Bool) : (F i).1 b ↔ (F i).1 false := by
-    rcases (F i).2 with h | h
-    · exact ⟨fun _ => h false, fun _ => h b⟩
-    · exact ⟨fun hb => False.elim (h b hb), fun hf => False.elim (h false hf)⟩
-  constructor
-  · intro hm
-    rcases U.ultra (fun i => (F i).1 false) with h | h
-    · exact h
-    · have he : latEq U F famBot := U.upward h (fun i hi b =>
-        ⟨fun hb => hi ((hsame i b).1 hb), False.elim⟩)
-      exact False.elim (p.bot_not_mem (p.respects he hm))
-  · intro h
-    exact p.respects (show latEq U famTop F from
-      U.upward h (fun i hi b => ⟨fun _ => (hsame i b).2 hi, fun _ => trivial⟩)) p.top_mem
+theorem kolm_disc (α : Type) (a b : α) (h : kolmRel (disc α) a b) : a = b :=
+  ((h (fun y => y = a) trivial).1 rfl).symm
 
-def single {I : Type} {X : I → TopSpace} (hX : ∀ i, IsT1 (X i))
-    (x : ∀ i, (X i).X) : ClosedFam X :=
-  fun i => ⟨fun y => y = x i, hX i (x i)⟩
+def kolmEquiv (α : Type) : KolmQuot (disc α) ≃ α where
+  toFun q := Quot.lift (r := kolmRel (disc α)) id (fun a b h => kolm_disc α a b h) q
+  invFun a := Quot.mk _ a
+  left_inv q := by
+    refine Quot.inductionOn (r := kolmRel (disc α)) q ?_
+    intro a
+    rfl
+  right_inv a := rfl
 
-def point {I : Type} {X : I → TopSpace} (U : Ultrafilter I)
-    (hX : ∀ i, IsT1 (X i)) (x : ∀ i, (X i).X) : MaxFilter X U where
+def ptFilter {I : Type} {X : I → TopSpace} (U : UF I) (hX : ∀ i, IsT1 (X i))
+    (x : ∀ i, (X i).X) : MaxFilter X U where
   mem F := U.sets (fun i => (F i).1 (x i))
-  respects h hF := U.upward (U.inter_mem h hF) (fun i hi => (hi.1 (x i)).1 hi.2)
+  respects {F G} h hm := by
+    have h' : U.sets (fun i => ∀ a, (F i).1 a ↔ (G i).1 a) := h
+    exact U.upward (U.inter_mem h' hm) (fun i hi => (hi.1 (x i)).1 hi.2)
   top_mem := U.univ_mem
   bot_not_mem := U.empty_not_mem
-  upward hF h := U.upward (U.inter_mem hF h) (fun i hi => hi.2 (x i) hi.1)
+  upward {F G} hm h := by
+    have h' : U.sets (fun i => ∀ a, (F i).1 a → (G i).1 a) := h
+    exact U.upward (U.inter_mem h' hm) (fun i hi => hi.1 _ hi.2)
   meet_mem hF hG := U.inter_mem hF hG
-  maximal F h := by
-    refine ⟨single hX x, ?_, ?_⟩
+  maximal F hF := by
+    refine ⟨fun i => ⟨fun a => a = x i, hX i (x i)⟩, ?_, ?_⟩
     · exact U.upward U.univ_mem (fun i _ => rfl)
-    · rcases U.ultra (fun i => (F i).1 (x i)) with hf | hf
-      · exact False.elim (h hf)
-      · exact U.upward hf (fun i hi y =>
-          ⟨fun hy => hi (hy.2 ▸ hy.1), False.elim⟩)
+    · show U.sets (fun i => ∀ a, ((F i).1 a ∧ a = x i) ↔ False)
+      rcases U.ultra (fun i => (F i).1 (x i)) with h | h
+      · exact absurd h hF
+      · refine U.upward h ?_
+        intro i hi a
+        exact ⟨fun h2 => hi (h2.2 ▸ h2.1), fun h => h.elim⟩
 
-theorem max_ext {I : Type} {X : I → TopSpace} {U : Ultrafilter I}
-    (p q : MaxFilter X U) (h : ∀ F, p.mem F ↔ q.mem F) : p = q := by
-  cases p
-  cases q
-  congr
-  exact funext (fun F => propext (h F))
+def ptQ {I : Type} {X : I → TopSpace} (U : UF I) (hX : ∀ i, IsT1 (X i)) :
+    Quot (@prodEq I X U) → MaxFilter X U :=
+  Quot.lift (ptFilter U hX) (fun x y h => by
+    apply maxExt
+    funext F
+    apply propext
+    constructor
+    · intro hm
+      have hm' : U.sets (fun i => (F i).1 (x i)) := hm
+      exact U.upward (U.inter_mem h hm') (fun i hi => by rw [← hi.1]; exact hi.2)
+    · intro hm
+      have hm' : U.sets (fun i => (F i).1 (y i)) := hm
+      exact U.upward (U.inter_mem h hm') (fun i hi => by rw [hi.1]; exact hi.2))
 
-theorem point_eq {I : Type} {X : I → TopSpace} (U : Ultrafilter I)
-    (hX : ∀ i, IsT1 (X i)) (x y : ∀ i, (X i).X) (h : prodEq U x y) :
-    point U hX x = point U hX y := by
-  apply max_ext
-  intro F
-  constructor
-  · intro hf
-    exact U.upward (U.inter_mem h hf) (fun i hi => hi.1 ▸ hi.2)
-  · intro hf
-    exact U.upward (U.inter_mem h hf) (fun i hi => hi.1.symm ▸ hi.2)
+theorem ptQ_inj {I : Type} {X : I → TopSpace} (U : UF I) (hX : ∀ i, IsT1 (X i)) :
+    ∀ a b, ptQ U hX a = ptQ U hX b → a = b := by
+  intro a b
+  refine Quot.inductionOn a (fun x => Quot.inductionOn b (fun y => ?_))
+  intro h
+  have h' : ptFilter U hX x = ptFilter U hX y := h
+  apply Quot.sound
+  show U.sets (fun i => x i = y i)
+  rcases U.ultra (fun i => x i = y i) with h1 | h1
+  · exact h1
+  · exfalso
+    have hx : (ptFilter U hX x).mem (fun i => ⟨fun a => a = x i, hX i (x i)⟩) :=
+      U.upward U.univ_mem (fun i _ => rfl)
+    have hy : U.sets (fun i => y i = x i) := by
+      rw [h'] at hx; exact hx
+    exact U.empty_not_mem (U.upward (U.inter_mem hy h1) (fun i hi => hi.2 hi.1.symm))
 
-def pointQuot {I : Type} {X : I → TopSpace} (U : Ultrafilter I)
-    (hX : ∀ i, IsT1 (X i)) : Quot (@prodEq I X U) → MaxFilter X U :=
-  Quot.lift (point U hX) (fun x y h => point_eq U hX x y h)
-
-theorem pointQuot_inj {I : Type} {X : I → TopSpace} (U : Ultrafilter I)
-    (hX : ∀ i, IsT1 (X i)) (a b : Quot (@prodEq I X U))
-    (h : pointQuot U hX a = pointQuot U hX b) : a = b := by
-  induction a using Quot.inductionOn with
-  | _ x =>
-    induction b using Quot.inductionOn with
-    | _ y =>
-      apply Quot.sound
-      have hm : (point U hX y).mem (single hX x) := by
-        change point U hX x = point U hX y at h
-        rw [← h]
-        exact U.upward U.univ_mem (fun i _ => rfl)
-      exact U.upward hm (fun i hi => hi.symm)
-
-def kolmEquiv (P : TopSpace) (hP : IsT1 P) : KolmQuot P ≃ P.X where
-  toFun := Quot.lift id (fun x y h => ((h (fun z => z = x) (hP x)).1 rfl).symm)
-  invFun := Quot.mk _
-  left_inv q := by induction q using Quot.inductionOn; rfl
-  right_inv _ := rfl
-
-def natFilter (q : Ultrafilter Nat) : MaxFilter (fun _ : Nat => discreteNat) (principalUF 0) where
-  mem F := q.sets (F 0).1
-  respects h hf := q.upward hf (fun i hi => (h i).1 hi)
-  top_mem := q.univ_mem
-  bot_not_mem := q.empty_not_mem
-  upward hf h := q.upward hf h
-  meet_mem hf hg := q.inter_mem hf hg
-  maximal F h := by
-    refine ⟨fun i => ⟨fun k => ¬ (F i).1 k, trivial⟩, ?_, ?_⟩
-    · exact (q.ultra (F 0).1).resolve_left h
-    · exact fun k => ⟨fun hk => hk.2 hk.1, False.elim⟩
-
-theorem tails (q : Ultrafilter Nat) (hn : ∀ n, ¬ q.sets (fun k => k = n)) :
-    ∀ n, q.sets (fun k => n ≤ k) := by
+theorem lt_not_mem (q : UF Nat) (hq : ∀ n, ¬ q.sets (fun k => k = n)) :
+    ∀ n, ¬ q.sets (fun k => k < n) := by
   intro n
   induction n with
-  | zero => exact q.upward q.univ_mem (fun k _ => Nat.zero_le k)
+  | zero =>
+    intro h
+    exact q.empty_not_mem (q.upward h (fun k hk => absurd hk (Nat.not_lt_zero k)))
   | succ n ih =>
-    exact q.upward (q.inter_mem ih ((q.ultra (fun k => k = n)).resolve_left (hn n)))
-      (fun k hk => Nat.succ_le_of_lt (Nat.lt_of_le_of_ne hk.1 (Ne.symm hk.2)))
+    intro h
+    rcases q.ultra (fun k => k < n) with h1 | h1
+    · exact ih h1
+    · refine hq n (q.upward (q.inter_mem h h1) (fun k hk => ?_))
+      obtain ⟨a, b⟩ := hk
+      have a' : k < n + 1 := a
+      have b' : ¬ k < n := b
+      show k = n
+      omega
 
-end OMA.P_mo_136813
+def pFilter (q : UF Nat) : MaxFilter (fun _ : Nat => discreteNat) (principalUF 0) where
+  mem F := q.sets (fun k => (F 0).1 k)
+  respects {F G} h hm := q.upward hm (fun k hk => (h k).1 hk)
+  top_mem := q.univ_mem
+  bot_not_mem := q.empty_not_mem
+  upward {F G} hm h := q.upward hm (fun k hk => h k hk)
+  meet_mem hF hG := q.inter_mem hF hG
+  maximal F hF :=
+    ⟨fun _ => ⟨fun k => ¬ (F 0).1 k, trivial⟩, (q.ultra _).resolve_left hF,
+      fun k => ⟨fun h => h.2 h.1, fun h => h.elim⟩⟩
 
-open OMA.P_mo_136813
+end OMA_Helpers
 
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_136813.main := by
   refine ⟨?_, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
   · intro I X U
-    exact ⟨discrete (MaxFilter X U), Equiv.refl _, fun _ => trivial, fun _ => trivial⟩
+    exact ⟨disc (MaxFilter X U), Equiv.refl _, fun _ => trivial, fun _ => trivial⟩
   · intro Y hY
-    exact ⟨bool_equiv Y hY⟩
+    exact ⟨contEquiv Y hY⟩
   · rintro ⟨f, g, h⟩
-    have he : f.toFun false = f.toFun true := by cases f.toFun false; cases f.toFun true; rfl
-    have hf := congrArg g.toFun he
-    rw [h false, h true] at hf
-    cases hf
+    have h1 := h true
+    have h2 := h false
+    have e : f.toFun true = f.toFun false := rfl
+    rw [e, h2] at h1
+    exact absurd h1 (by simp)
   · intro I U p q
-    exact max_ext p q (fun F => (mem_bool U p F).trans (mem_bool U q F).symm)
+    have key : ∀ (r : MaxFilter (fun _ : I => indiscreteBool) U) (F : ClosedFam (fun _ : I => indiscreteBool)),
+        r.mem F ↔ U.sets (fun i => ∀ b, (F i).1 b) := by
+      intro r F
+      constructor
+      · intro hm
+        rcases U.ultra (fun i => ∀ b, (F i).1 b) with h | h
+        · exact h
+        · exfalso
+          apply r.bot_not_mem
+          apply r.respects _ hm
+          show U.sets (fun i => ∀ x, (F i).1 x ↔ False)
+          refine U.upward h ?_
+          intro i hi x
+          rcases (F i).2 with h1 | h1
+          · exact (hi h1).elim
+          · exact ⟨fun hx => (h1 x hx).elim, fun h => h.elim⟩
+      · intro h
+        refine r.respects (F := famTop) (G := F) ?_ r.top_mem
+        exact U.upward h (fun i hi x => ⟨fun _ => hi x, fun _ => trivial⟩)
+    apply maxExt
+    funext F
+    exact propext ((key p F).trans (key q F).symm)
   · intro I X U hX
-    let P := discrete (Quot (@prodEq I X U))
-    let W := discrete (MaxFilter X U)
-    have hp : IsT1 P := fun _ => trivial
-    exact ⟨P, W, Equiv.refl _, Equiv.refl _, ⟨pointQuot U hX, fun _ _ => trivial⟩,
-      hp, ⟨kolmEquiv P hp⟩, pointQuot_inj U hX,
-      fun f => ⟨fun q => f.toFun (kolmEquiv P hp q), fun _ => rfl⟩⟩
-  · intro q hn
-    refine ⟨natFilter q, tails q hn, ?_⟩
-    intro x
-    exact ⟨cofiniteFam (x 0 + 1), tails q hn _, Nat.not_succ_le_self _⟩
+    refine ⟨disc (Quot (@prodEq I X U)), disc (MaxFilter X U), Equiv.refl _, Equiv.refl _,
+      ⟨ptQ U hX, fun _ _ => trivial⟩, ?_, ?_, ?_, ?_⟩
+    · exact fun _ => trivial
+    · exact ⟨kolmEquiv _⟩
+    · exact ptQ_inj U hX
+    · intro f
+      exact ⟨Quot.lift f.toFun (fun a b h => congrArg f.toFun (kolm_disc _ a b h)), fun x => rfl⟩
+  · intro q hq
+    refine ⟨pFilter q, ?_, ?_⟩
+    · intro n
+      have h1 := (q.ultra (fun k => k < n)).resolve_left (lt_not_mem q hq n)
+      exact q.upward h1 (fun k hk => by
+        have hk' : ¬ k < n := hk
+        show n ≤ k
+        omega)
+    · intro x
+      exact ⟨fun _ => ⟨fun k => k ≠ x 0, trivial⟩, (q.ultra _).resolve_left (hq (x 0)),
+        fun h => h rfl⟩
