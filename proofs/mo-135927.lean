@@ -1,152 +1,65 @@
 import OMAStatements.S_mo_135927
 import Mathlib
+open MeasureTheory OMA.S_mo_135927 Filter
+open scoped Topology ENNReal
+private abbrev E := Space 1
+private noncomputable def v (t : ℝ) : E := EuclideanSpace.single 0 t
+private lemma approxP (n : ℕ) : ∃ p q : ℤ, (2*(p:ℝ)+1) - Real.sqrt 2 * (2*(q:ℝ)+1) = (1-Real.sqrt 2)*(3-2*Real.sqrt 2)^n := by
+  induction n with
+  | zero => exact ⟨0,0,by simp⟩
+  | succ n ih =>
+    obtain ⟨p,q,h⟩ := ih
+    refine ⟨3*p+4*q+3,2*p+3*q+2, ?_⟩
+    rw [pow_succ, ← mul_assoc, ← h]
+    push_cast
+    nlinarith only [Real.sq_sqrt (by norm_num : (0:ℝ) ≤ 2), congrArg (fun z : ℝ => z*(q:ℝ)) (Real.sq_sqrt (by norm_num : (0:ℝ) ≤ 2))]
+private noncomputable def m (a : ℝ) : Measure E := (4:ℝ≥0∞)⁻¹ • (Measure.dirac (v 1) + Measure.dirac (-v 1) + Measure.dirac (v a) + Measure.dirac (-v a))
+private instance (a : ℝ) : IsProbabilityMeasure (m a) := ⟨by
+  simp only [m,Measure.smul_apply,Measure.add_apply,Measure.dirac_apply_of_mem,Set.mem_univ, smul_eq_mul]
+  norm_num
+  exact ENNReal.inv_mul_cancel (by norm_num) (by norm_num)⟩
+private lemma reflm (a : ℝ) : Measure.map (fun x : E => -x) (m a) = m a := by
+  simp [m, Measure.map_smul, Measure.map_add, measurable_neg, Measure.map_dirac, add_comm, add_assoc, add_left_comm]
+private lemma oddCos (p : ℤ) (z : ℝ) : Real.cos ((2*(p:ℝ)+1)*Real.pi + z) = -Real.cos z := by
+  rw [show (2*(p:ℝ)+1)*Real.pi + z = (z+Real.pi)+p*(2*Real.pi) by ring, Real.cos_add_int_mul_two_pi, Real.cos_add_pi]
+private lemma lowerB (b : ℝ) (h : ∀ t : ℝ, b ≤ (Real.cos (2*Real.pi*t)+Real.cos (2*Real.pi*t*Real.sqrt 2))/2) : b ≤ -1 := by
+  let e := fun n : ℕ => (1-Real.sqrt 2)*(3-2*Real.sqrt 2)^n
+  have sq := Real.sq_sqrt (by norm_num : (0:ℝ) ≤ 2)
+  have he : Tendsto e atTop (𝓝 0) := by
+    simpa [e] using (tendsto_const_nhds (x := 1-Real.sqrt 2)).mul (tendsto_pow_atTop_nhds_zero_of_lt_one (by nlinarith [Real.sqrt_nonneg 2] : 0 ≤ 3-2*Real.sqrt 2) (by nlinarith [Real.sqrt_nonneg 2] : 3-2*Real.sqrt 2 < 1))
+  have hc := Real.continuous_cos.continuousAt.tendsto.comp ((tendsto_const_nhds (x := -Real.pi)).mul he)
+  apply le_of_tendsto_of_tendsto' (tendsto_const_nhds (x := b)) (show Tendsto (fun n => (-1 - Real.cos (-Real.pi * e n))/2) atTop (𝓝 (-1)) by convert ((tendsto_const_nhds (x := (-1:ℝ))).sub hc).div_const 2 using 1 <;> norm_num)
+  intro n
+  obtain ⟨p,q,hpq⟩ := approxP n
+  specialize h ((2*q+1)/2)
+  rwa [show 2*Real.pi*((2*(q:ℝ)+1)/2) = (2*(q:ℝ)+1)*Real.pi+0 by ring, oddCos, Real.cos_zero, show ((2*(q:ℝ)+1)*Real.pi+0)*Real.sqrt 2 = (2*(p:ℝ)+1)*Real.pi + (-Real.pi*e n) by dsimp [e]; rw [← hpq]; ring, oddCos, ← sub_eq_add_neg] at h
+private lemma calcM (a : ℝ) (x : E) : transform (m a) x = (Real.cos (2 * Real.pi * x 0) + Real.cos (2 * Real.pi * x 0 * a))/2 := by
+  let f := fun y : E => Real.cos (2 * Real.pi * inner ℝ x y)
+  have hd (y : E) : Integrable f (Measure.dirac y) := integrable_dirac (by simp)
+  unfold transform m
+  change (∫ y, f y ∂_) = _
+  rw [integral_smul_measure, integral_add_measure (((hd _).add_measure (hd _)).add_measure (hd _)) (hd _), integral_add_measure ((hd _).add_measure (hd _)) (hd _), integral_add_measure (hd _) (hd _)]
+  simp [f,v,EuclideanSpace.inner_single_right] <;> ring
 
-namespace OMA.P135927
-
-noncomputable def F (t : ℝ) : ℝ := Real.cos (2 * Real.pi * t) + Real.cos (2 * Real.pi * (√2 * t))
-
-lemma F_gt (t : ℝ) : -2 < F t := by
-  unfold F
-  by_contra hc
-  have h1 := Real.neg_one_le_cos (2 * Real.pi * t)
-  have h2 := Real.neg_one_le_cos (2 * Real.pi * (√2 * t))
-  have e1 : Real.cos (2 * Real.pi * t) = -1 := by linarith
-  have e2 : Real.cos (2 * Real.pi * (√2 * t)) = -1 := by linarith
-  obtain ⟨k, hk⟩ := Real.cos_eq_neg_one_iff.mp e1
-  obtain ⟨m, hm⟩ := Real.cos_eq_neg_one_iff.mp e2
-  have hpi := Real.pi_pos
-  have hk' : (1 + 2 * (k : ℝ)) = 2 * t := by
-    have : (1 + 2 * (k : ℝ) - 2 * t) * Real.pi = 0 := by linarith
-    rcases mul_eq_zero.mp this with h | h
-    · linarith
-    · linarith
-  have hm' : (1 + 2 * (m : ℝ)) = 2 * (√2 * t) := by
-    have : (1 + 2 * (m : ℝ) - 2 * (√2 * t)) * Real.pi = 0 := by linarith
-    rcases mul_eq_zero.mp this with h | h
-    · linarith
-    · linarith
-  have hne : (1 + 2 * k : ℤ) ≠ 0 := by omega
-  have hirr := irrational_sqrt_two.mul_intCast hne
-  apply hirr.ne_int (1 + 2 * m)
-  push_cast
-  rw [hk', hm']
-  ring
-
-lemma F_approx (ε : ℝ) (hε : 0 < ε) : ∃ t, F t < -2 + ε := by
-  have hd : Dense (AddSubgroup.closure {√2, (1 : ℝ)} : Set ℝ) :=
-    dense_addSubgroupClosure_pair_iff.mpr (by simpa using irrational_sqrt_two)
-  set c : ℝ := (1 - √2) / 2
-  set δ : ℝ := min 1 (ε / 32)
-  have hδ : 0 < δ := lt_min one_pos (by linarith)
-  obtain ⟨z, hz, hcz⟩ := Metric.mem_closure_iff.mp (hd.closure_eq ▸ Set.mem_univ c) δ hδ
-  obtain ⟨k, m, rfl⟩ := AddSubgroup.mem_closure_pair.mp hz
-  simp only [zsmul_eq_mul, mul_one] at hcz ⊢
-  refine ⟨k + 1 / 2, ?_⟩
-  set e : ℝ := (k : ℝ) * √2 + m - c
-  have he : |e| < δ := by
-    rw [Real.dist_eq, abs_sub_comm] at hcz; exact hcz
-  have c1 : Real.cos (2 * Real.pi * (k + 1 / 2)) = -1 :=
-    Real.cos_eq_neg_one_iff.mpr ⟨k, by ring⟩
-  have c2 : Real.cos (2 * Real.pi * (√2 * (k + 1 / 2))) = - Real.cos (2 * Real.pi * e) := by
-    have : 2 * Real.pi * (√2 * (k + 1 / 2)) = (2 * Real.pi * e + Real.pi) - (m : ℝ) * (2 * Real.pi) := by
-      simp only [e, c]; ring
-    rw [this, Real.cos_sub_int_mul_two_pi, Real.cos_add_pi]
-  have c3 := Real.one_sub_sq_div_two_le_cos (x := 2 * Real.pi * e)
-  unfold F
-  rw [c1, c2]
-  have hpi := Real.pi_lt_four
-  have hpi0 := Real.pi_pos
-  have he2 : e ^ 2 < δ ^ 2 := by
-    have := abs_nonneg e
-    rw [← sq_abs]; nlinarith
-  have hδ1 : δ ≤ 1 := min_le_left _ _
-  have hδ2 : δ ≤ ε / 32 := min_le_right _ _
-  have hpe : (2 * Real.pi * e) ^ 2 ≤ 64 * e ^ 2 := by
-    have : Real.pi ^ 2 ≤ 16 := by nlinarith
-    have := sq_nonneg e
-    nlinarith
-  nlinarith
-
-
-
-open MeasureTheory
-
-noncomputable def p (c : ℝ) : EuclideanSpace ℝ (Fin 1) := EuclideanSpace.single 0 c
-
-noncomputable def μ : Measure (EuclideanSpace ℝ (Fin 1)) :=
-  (4 : ENNReal)⁻¹ • (Measure.dirac (p 1) + Measure.dirac (-p 1) +
-    Measure.dirac (p √2) + Measure.dirac (-p √2))
-
-lemma μ_prob : IsProbabilityMeasure μ := by
-  constructor
-  simp only [μ, Measure.smul_apply, Measure.add_apply, measure_univ, smul_eq_mul]
-  rw [show (1 + 1 + 1 + 1 : ENNReal) = 4 by norm_num]
-  exact ENNReal.inv_mul_cancel (by norm_num) (by norm_num)
-
-lemma inner_p (ξ : EuclideanSpace ℝ (Fin 1)) (c : ℝ) : inner ℝ ξ (p c) = c * ξ 0 := by
-  simp [p, EuclideanSpace.inner_single_right]
-
-lemma transform_eq (ξ : EuclideanSpace ℝ (Fin 1)) :
-    OMA.S_mo_135927.transform μ ξ = F (ξ 0) / 2 := by
-  have hf : Continuous fun x : EuclideanSpace ℝ (Fin 1) =>
-      Real.cos (2 * Real.pi * inner ℝ ξ x) := by fun_prop
-  have hi : ∀ a, Integrable (fun x : EuclideanSpace ℝ (Fin 1) =>
-      Real.cos (2 * Real.pi * inner ℝ ξ x)) (Measure.dirac a) :=
-    fun a => integrable_dirac enorm_lt_top
-  unfold OMA.S_mo_135927.transform μ
-  rw [integral_smul_measure, integral_add_measure (((hi _).add_measure (hi _)).add_measure (hi _)) (hi _),
-    integral_add_measure ((hi _).add_measure (hi _)) (hi _),
-    integral_add_measure (hi _) (hi _)]
-  rw [integral_dirac, integral_dirac, integral_dirac, integral_dirac]
-  simp only [inner_neg_right, inner_p, F, mul_neg, Real.cos_neg, smul_eq_mul]
-  rw [ENNReal.toReal_inv, one_mul]
-  have : (4 : ENNReal).toReal = 4 := by norm_num
-  rw [this]
-  ring
-
-end OMA.P135927
-
-
-open MeasureTheory in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_135927.main) := by
   intro h
-  have := OMA.P135927.μ_prob
-  set P : Set (EuclideanSpace ℝ (Fin 1)) := Metric.closedBall 0 2 with hP
-  have hs2 : √2 ≤ 2 := by
-    have := Real.sq_sqrt (show (0 : ℝ) ≤ 2 by norm_num)
-    nlinarith [Real.sqrt_nonneg 2]
-  have hmem : ∀ c : ℝ, |c| ≤ 2 → OMA.P135927.p c ∉ Pᶜ ∧ -OMA.P135927.p c ∉ Pᶜ := by
-    intro c hc
-    simp [hP, OMA.P135927.p, hc]
-  have hsupp : OMA.P135927.μ Pᶜ = 0 := by
-    have hms : MeasurableSet Pᶜ := Metric.isClosed_closedBall.measurableSet.compl
-    obtain ⟨a1, a2⟩ := hmem 1 (by norm_num)
-    obtain ⟨b1, b2⟩ := hmem √2 (by rw [abs_of_nonneg (Real.sqrt_nonneg 2)]; exact hs2)
-    simp only [OMA.P135927.μ, Measure.smul_apply, Measure.add_apply,
-      Measure.dirac_apply' _ hms, Set.indicator_of_notMem a1, Set.indicator_of_notMem a2,
-      Set.indicator_of_notMem b1, Set.indicator_of_notMem b2]
-    simp
-  have hrefl : Measure.map (fun x : EuclideanSpace ℝ (Fin 1) => -x) OMA.P135927.μ =
-      OMA.P135927.μ := by
-    simp only [OMA.P135927.μ]
-    rw [Measure.map_smul, Measure.map_add _ _ measurable_neg, Measure.map_add _ _ measurable_neg,
-      Measure.map_add _ _ measurable_neg, Measure.map_dirac' measurable_neg,
-      Measure.map_dirac' measurable_neg, Measure.map_dirac' measurable_neg,
-      Measure.map_dirac' measurable_neg, neg_neg, neg_neg]
-    congr 1
-    abel
-  have hint : (interior P).Nonempty :=
-    ⟨0, mem_interior.mpr ⟨Metric.ball 0 2, Metric.ball_subset_closedBall, Metric.isOpen_ball,
-      Metric.mem_ball_self two_pos⟩⟩
-  have hsymm : ∀ x, x ∈ P ↔ -x ∈ P := by
-    intro x; simp [hP]
-  obtain ⟨ξ, hξ⟩ := h 1 P (isCompact_closedBall 0 2) (convex_closedBall 0 2) hint hsymm
-    OMA.P135927.μ hsupp hrefl
-  obtain ⟨t, ht⟩ := OMA.P135927.F_approx (OMA.P135927.F (ξ 0) + 2)
-    (by linarith [OMA.P135927.F_gt (ξ 0)])
-  have := hξ (OMA.P135927.p t)
-  rw [OMA.P135927.transform_eq, OMA.P135927.transform_eq] at this
-  have hp : (OMA.P135927.p t) 0 = t := by simp [OMA.P135927.p]
-  rw [hp] at this
-  linarith
-
+  let a := Real.sqrt 2
+  let P := Metric.closedBall (0:E) 2
+  have hs : m a Pᶜ = 0 := by
+    have ha : |a| ≤ 2 := by dsimp [a]; rw [abs_of_nonneg (Real.sqrt_nonneg _)]; norm_num
+    simp [m,P,Measure.add_apply,Measure.smul_apply,Measure.dirac_apply', measurableSet_closedBall.compl, Metric.mem_closedBall, dist_zero_right,v,ha]
+  obtain ⟨x,hx⟩ := h 1 P (isCompact_closedBall ..) (convex_closedBall ..) ⟨0, interior_mono Metric.ball_subset_closedBall (by simp [Metric.isOpen_ball.interior_eq])⟩ (by simp [P,Metric.mem_closedBall]) (m a) hs (reflm a)
+  simp only [calcM] at hx
+  have hb := lowerB ((Real.cos (2*Real.pi*x 0)+Real.cos (2*Real.pi*x 0*a))/2) (fun t => by simpa [v] using hx (v t))
+  have hc : Real.cos (2*Real.pi*x 0) = -1 := by linarith [Real.neg_one_le_cos (2*Real.pi*x 0*a), Real.neg_one_le_cos (2*Real.pi*x 0)]
+  have hd : Real.cos (2*Real.pi*x 0*a) = -1 := by linarith [Real.neg_one_le_cos (2*Real.pi*x 0*a)]
+  obtain ⟨k,hk⟩ := Real.cos_eq_neg_one_iff.mp hc
+  obtain ⟨j,hj⟩ := Real.cos_eq_neg_one_iff.mp hd
+  apply irrational_sqrt_two
+  refine ⟨((2*j+1:ℚ)/(2*k+1)), ?_⟩
+  push_cast
+  have hn : 2*(k:ℝ)+1 ≠ 0 := by exact_mod_cast (show 2*k+1 ≠ 0 by omega)
+  apply (div_eq_iff hn).2
+  apply mul_left_cancel₀ Real.pi_ne_zero
+  change Real.pi * (2*(j:ℝ)+1) = Real.pi * (a*(2*(k:ℝ)+1))
+  linear_combination hj - a*hk

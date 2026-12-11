@@ -1119,7 +1119,8 @@ jq -e '.files | length > 0' <<< "$ans" > /dev/null || {
   why=$(jq -r '.note // empty | strings | gsub("[[:cntrl:]]"; " ") | .[0:300]' <<< "$ans" 2> /dev/null) || why=""
   [[ -z $why ]] || log "the site's claim answer: $why"
   # (split claim: an answer that may stand for a lost first answer's repeat (the site's reason, or not live) is marked,
-  # so the claim step neither tries again nor reports the claim empty: such a repeat can hide files this claim holds)
+  # so the claim step never reports the claim empty (such a repeat can hide files this claim holds): it tries again
+  # with a fresh claim id if there is time, leaving this one as it is, else leaves the lane to the loop (batch-pr.yml))
   # (also an answer that came after a retry of the claim request: the first may still be taking files on the site; and
   # anything but a plain empty answer, live with an empty list of files: the claim step tries again only after that)
   if [[ $SPLIT == claim ]] && { [[ -n $why || -e $BC/claim.retried ]] ||

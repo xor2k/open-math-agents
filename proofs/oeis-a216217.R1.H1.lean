@@ -1,960 +1,465 @@
 import OMAReductions.R_oeis_a216217_R1
 
 /-!
-Sous-cas fini de OEIS A216217 : 2 ≤ n ≤ 40, avec l'exception n = 5.
-Source : Pierre CAMI, https://oeis.org/A216217 (13 mars 2013).
-Énoncé original : @niclorusso. Réduction R1 : @goldjoshua81-dev.
-Crédit de formalisation : @bouchetcyril-commits.
-
-Des témoins explicites certifiés par Lucas établissent l'existence des paires
-de premiers ; les quinze valeurs possibles de k pour n = 5 sont exclues.
-La table numérique était déjà connue ; aucune nouveauté mathématique n'est revendiquée.
+Proof of `oeis-a216217.R1.H1`: for `2 ≤ n ≤ 40`, `(¬ ∃ k ≥ 1, IsTwinPair n k) ↔ n = 5`.
+For `n ∈ [2..40] \ {5}`, explicit witnesses `k` yield `M = (2^n - 2k) * 3^n` with `M - 1`
+certified prime by single-prime (`3^n`) Morrison `N + 1` and `M + 1` certified prime by
+single-prime (`3^n`) Pocklington `N - 1`. For `n = 5`, all `1 ≤ k ≤ 15` have explicit small factors.
 -/
 
-/-
-The binary modular-power lemma is adapted from @mattdorman,
-proofs/Arxiv.2607.05739.tan_arctan_sum_not_integer.R2.H1.lean,
-commit 7d6377910d6f7c89ec299e0d98b0d5a382b785ee (PR #12274),
-blob 778e1e89089f56bd2adf55f21495f909b2a849d5.
-https://github.com/lefttosolve2/open-math-agents/commit/7d6377910d6f7c89ec299e0d98b0d5a382b785ee
+private lemma pow3_dvd_of_not_dvd_div3 {d M n : ℕ} (hdM : d ∣ M) (h3M : 3 ^ n ∣ M)
+    (hnd : ¬ d ∣ M / 3) : 3 ^ n ∣ d := by
+  obtain ⟨t, ht⟩ := hdM
+  have h3t : ¬ 3 ∣ t := by
+    intro ⟨s, hs⟩
+    apply hnd
+    refine ⟨s, ?_⟩
+    have hM : M = 3 * (d * s) := by rw [ht, hs]; ring
+    rw [hM, Nat.mul_div_right _ (by decide)]
+  have hcop : Nat.Coprime (3 ^ n) t :=
+    (Nat.prime_three.coprime_iff_not_dvd.mpr h3t).pow_left n
+  rw [ht] at h3M
+  exact hcop.dvd_of_dvd_mul_right h3M
 
-The generic certificate uses Mathlib's lucas_primality (Bolton Bailey, 2020).
-Unlike the source's square-factor special case, factors.prod is the entire p-1.
--/
+private structure QExt (q : ℕ) (D : ZMod q) where
+  re : ZMod q
+  im : ZMod q
 
-namespace A216217Pratt
+private lemma QExt.mk_eq {q : ℕ} {D : ZMod q} {x y : QExt q D}
+    (h1 : x.re = y.re) (h2 : x.im = y.im) : x = y := by
+  cases x; cases y; congr
 
-lemma pow_bits (p a n : ℕ) :
-    ((n.bits.foldr (fun b v => (if b then v*v*a else v*v)%p) 1 : ℕ) : ZMod p) =
-      (a : ZMod p)^n := by
-  induction n using Nat.binaryRec' with
+private instance {q : ℕ} {D : ZMod q} : Zero (QExt q D) := ⟨⟨0, 0⟩⟩
+private instance {q : ℕ} {D : ZMod q} : One (QExt q D) := ⟨⟨1, 0⟩⟩
+private instance {q : ℕ} {D : ZMod q} : Add (QExt q D) := ⟨fun x y => ⟨x.re + y.re, x.im + y.im⟩⟩
+private instance {q : ℕ} {D : ZMod q} : Neg (QExt q D) := ⟨fun x => ⟨-x.re, -x.im⟩⟩
+private instance {q : ℕ} {D : ZMod q} : Sub (QExt q D) := ⟨fun x y => ⟨x.re - y.re, x.im - y.im⟩⟩
+private instance {q : ℕ} {D : ZMod q} : Mul (QExt q D) :=
+  ⟨fun x y => ⟨x.re * y.re + D * x.im * y.im, x.re * y.im + x.im * y.re⟩⟩
+private instance {q : ℕ} {D : ZMod q} : NatCast (QExt q D) := ⟨fun n => ⟨(n : ZMod q), 0⟩⟩
+private instance {q : ℕ} {D : ZMod q} : IntCast (QExt q D) := ⟨fun n => ⟨(n : ZMod q), 0⟩⟩
+
+@[simp] private lemma QExt.zero_re {q : ℕ} {D : ZMod q} : (0 : QExt q D).re = 0 := rfl
+@[simp] private lemma QExt.zero_im {q : ℕ} {D : ZMod q} : (0 : QExt q D).im = 0 := rfl
+@[simp] private lemma QExt.one_re {q : ℕ} {D : ZMod q} : (1 : QExt q D).re = 1 := rfl
+@[simp] private lemma QExt.one_im {q : ℕ} {D : ZMod q} : (1 : QExt q D).im = 0 := rfl
+@[simp] private lemma QExt.add_re {q : ℕ} {D : ZMod q} (x y : QExt q D) : (x + y).re = x.re + y.re := rfl
+@[simp] private lemma QExt.add_im {q : ℕ} {D : ZMod q} (x y : QExt q D) : (x + y).im = x.im + y.im := rfl
+@[simp] private lemma QExt.neg_re {q : ℕ} {D : ZMod q} (x : QExt q D) : (-x).re = -x.re := rfl
+@[simp] private lemma QExt.neg_im {q : ℕ} {D : ZMod q} (x : QExt q D) : (-x).im = -x.im := rfl
+@[simp] private lemma QExt.sub_re {q : ℕ} {D : ZMod q} (x y : QExt q D) : (x - y).re = x.re - y.re := rfl
+@[simp] private lemma QExt.sub_im {q : ℕ} {D : ZMod q} (x y : QExt q D) : (x - y).im = x.im - y.im := rfl
+@[simp] private lemma QExt.mul_re {q : ℕ} {D : ZMod q} (x y : QExt q D) :
+    (x * y).re = x.re * y.re + D * x.im * y.im := rfl
+@[simp] private lemma QExt.mul_im {q : ℕ} {D : ZMod q} (x y : QExt q D) :
+    (x * y).im = x.re * y.im + x.im * y.re := rfl
+@[simp] private lemma QExt.natCast_re {q : ℕ} {D : ZMod q} (n : ℕ) : ((n : QExt q D)).re = (n : ZMod q) := rfl
+@[simp] private lemma QExt.natCast_im {q : ℕ} {D : ZMod q} (n : ℕ) : ((n : QExt q D)).im = 0 := rfl
+@[simp] private lemma QExt.intCast_re {q : ℕ} {D : ZMod q} (n : ℤ) : ((n : QExt q D)).re = (n : ZMod q) := rfl
+@[simp] private lemma QExt.intCast_im {q : ℕ} {D : ZMod q} (n : ℤ) : ((n : QExt q D)).im = 0 := rfl
+
+private instance {q : ℕ} {D : ZMod q} : CommRing (QExt q D) where
+  nsmul := nsmulRec
+  zsmul := zsmulRec
+  add_assoc := fun ⟨_, _⟩ ⟨_, _⟩ ⟨_, _⟩ => QExt.mk_eq (by simp; ring) (by simp; ring)
+  zero_add := fun ⟨_, _⟩ => QExt.mk_eq (by simp) (by simp)
+  add_zero := fun ⟨_, _⟩ => QExt.mk_eq (by simp) (by simp)
+  add_comm := fun ⟨_, _⟩ ⟨_, _⟩ => QExt.mk_eq (by simp; ring) (by simp; ring)
+  neg_add_cancel := fun ⟨_, _⟩ => QExt.mk_eq (by simp) (by simp)
+  sub_eq_add_neg := fun ⟨_, _⟩ ⟨_, _⟩ => QExt.mk_eq (by simp; ring) (by simp; ring)
+  left_distrib := fun ⟨_, _⟩ ⟨_, _⟩ ⟨_, _⟩ => QExt.mk_eq (by simp; ring) (by simp; ring)
+  right_distrib := fun ⟨_, _⟩ ⟨_, _⟩ ⟨_, _⟩ => QExt.mk_eq (by simp; ring) (by simp; ring)
+  zero_mul := fun ⟨_, _⟩ => QExt.mk_eq (by simp) (by simp)
+  mul_zero := fun ⟨_, _⟩ => QExt.mk_eq (by simp) (by simp)
+  mul_assoc := fun ⟨_, _⟩ ⟨_, _⟩ ⟨_, _⟩ => QExt.mk_eq (by simp; ring) (by simp; ring)
+  one_mul := fun ⟨_, _⟩ => QExt.mk_eq (by simp) (by simp)
+  mul_one := fun ⟨_, _⟩ => QExt.mk_eq (by simp) (by simp)
+  mul_comm := fun ⟨_, _⟩ ⟨_, _⟩ => QExt.mk_eq (by simp; ring) (by simp; ring)
+  natCast_zero := QExt.mk_eq (by simp) (by simp)
+  natCast_succ := fun _ => QExt.mk_eq (by simp) (by simp)
+  intCast_ofNat := fun _ => QExt.mk_eq (by simp) (by simp)
+  intCast_negSucc := fun _ => QExt.mk_eq (by simp) (by simp)
+
+private instance {q : ℕ} {D : ZMod q} : CharP (QExt q D) q where
+  cast_eq_zero_iff n := by
+    constructor
+    · intro h
+      have hre : (n : ZMod q) = 0 := by simpa using congrArg QExt.re h
+      exact (ZMod.natCast_eq_zero_iff n q).mp hre
+    · intro h
+      exact QExt.mk_eq (by simp [(ZMod.natCast_eq_zero_iff n q).mpr h]) (by simp)
+
+private lemma qext_re_pow {q : ℕ} {D : ZMod q} (x : ZMod q) :
+    ∀ n : ℕ, (⟨x, 0⟩ : QExt q D) ^ n = ⟨x ^ n, 0⟩
+  | 0 => QExt.mk_eq (by simp) (by simp)
+  | n + 1 => by
+    rw [pow_succ, qext_re_pow x n, pow_succ]
+    exact QExt.mk_eq (by simp) (by simp)
+
+private lemma qext_im_pow_two_mul {q : ℕ} {D : ZMod q} :
+    ∀ k : ℕ, (⟨0, 1⟩ : QExt q D) ^ (2 * k) = ⟨D ^ k, 0⟩
+  | 0 => QExt.mk_eq (by simp) (by simp)
+  | k + 1 => by
+    have hsq : (⟨0, 1⟩ : QExt q D) ^ 2 = ⟨D, 0⟩ := by
+      rw [sq]; exact QExt.mk_eq (by simp) (by simp)
+    rw [Nat.mul_succ, pow_add, qext_im_pow_two_mul k, hsq, pow_succ]
+    exact QExt.mk_eq (by simp) (by simp)
+
+private def qMulMod (D N : ℕ) (x y : ℕ × ℕ) : ℕ × ℕ :=
+  ((x.1 * y.1 + D * x.2 * y.2) % N, (x.1 * y.2 + x.2 * y.1) % N)
+
+private def qPowBits (a D N e : ℕ) : ℕ × ℕ :=
+  e.bits.foldr
+    (fun b r =>
+      let r2 := qMulMod D N r r
+      if b then qMulMod D N r2 (a, 1) else r2)
+    (1 % N, 0)
+
+private def toQExt {q : ℕ} (D : ZMod q) (x : ℕ × ℕ) : QExt q D :=
+  ⟨(x.1 : ZMod q), (x.2 : ZMod q)⟩
+
+private lemma zmod_cast_mod {q N z : ℕ} (hqN : q ∣ N) : ((z % N : ℕ) : ZMod q) = (z : ZMod q) :=
+  (ZMod.natCast_eq_natCast_iff (z % N) z q).mpr ((Nat.mod_modEq z N).of_dvd hqN)
+
+private lemma toQExt_qMulMod {q D N : ℕ} (hqN : q ∣ N) (x y : ℕ × ℕ) :
+    toQExt (D : ZMod q) (qMulMod D N x y) = toQExt (D : ZMod q) x * toQExt (D : ZMod q) y := by
+  apply QExt.mk_eq
+  · dsimp only [toQExt, qMulMod]; rw [zmod_cast_mod hqN]; push_cast; rfl
+  · dsimp only [toQExt, qMulMod]; rw [zmod_cast_mod hqN]; push_cast; rfl
+
+private lemma qPowBits_spec {q a D N : ℕ} (hqN : q ∣ N) (e : ℕ) :
+    toQExt (D : ZMod q) (qPowBits a D N e) = (⟨(a : ZMod q), 1⟩ : QExt q (D : ZMod q)) ^ e := by
+  unfold qPowBits
+  induction e using Nat.binaryRec' with
+  | zero =>
+    have h0 : Nat.bits 0 = [] := by simp
+    rw [h0, List.foldr_nil, pow_zero]
+    apply QExt.mk_eq
+    · simp [toQExt, zmod_cast_mod hqN]
+    · simp [toQExt]
+  | bit b n h ih =>
+    rw [Nat.bits_append_bit n b h, List.foldr_cons]
+    cases b
+    · simp only [Bool.false_eq_true, ↓reduceIte]
+      rw [toQExt_qMulMod hqN, ih]
+      simp only [Nat.bit_false, two_mul, pow_add]
+    · simp only [↓reduceIte]
+      rw [toQExt_qMulMod hqN, toQExt_qMulMod hqN, ih]
+      have hbase : toQExt (D : ZMod q) (a, 1) = ⟨(a : ZMod q), 1⟩ := by
+        apply QExt.mk_eq <;> simp [toQExt]
+      rw [hbase]
+      simp only [Nat.bit_true, two_mul, pow_succ, pow_add]
+
+private def checkMorrison3 (N n a : ℕ) : Bool :=
+  let D := a * a - 1
+  let F := 3 ^ n
+  3 ≤ N && N % 2 == 1 && 2 ≤ a &&
+  Nat.gcd D N == 1 &&
+  (N + 1) % F == 0 &&
+  N < F * F &&
+  (let p1 := qPowBits a D N (N + 1); p1.1 == 1 && p1.2 == 0) &&
+  (let pr := qPowBits a D N ((N + 1) / 3);
+    Nat.gcd (pr.1 + N - 1) N == 1 || Nat.gcd pr.2 N == 1)
+
+private lemma prime_of_checkMorrison3 {N n a : ℕ}
+    (hc : checkMorrison3 N n a = true) : N.Prime := by
+  simp only [checkMorrison3, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq, Bool.or_eq_true] at hc
+  rcases hc with ⟨⟨⟨⟨⟨⟨⟨hN3, hNodd⟩, ha2⟩, hgcdD⟩, hFdiv⟩, hNF⟩, ⟨hp1_1, hp1_2⟩⟩, hsub⟩
+  set D := a * a - 1
+  set q := N.minFac
+  have hqPrime : q.Prime := Nat.minFac_prime (by omega)
+  have hqN : q ∣ N := Nat.minFac_dvd N
+  have hqOdd : q % 2 = 1 := by
+    have hne2 : q ≠ 2 := by
+      intro h2; rw [h2] at hqN; have : N % 2 = 0 := Nat.mod_eq_zero_of_dvd hqN; omega
+    have := hqPrime.eq_two_or_odd; omega
+  have : Fact q.Prime := ⟨hqPrime⟩
+  have hD_cast : (D : ZMod q) = (a : ZMod q) ^ 2 - 1 := by
+    have h1 : D + 1 = a * a := by
+      dsimp only [D]; have : 1 ≤ a * a := by nlinarith
+      omega
+    have h2 : ((D + 1 : ℕ) : ZMod q) = ((a * a : ℕ) : ZMod q) := by rw [h1]
+    push_cast at h2; linear_combination h2
+  have hD_ne0 : (D : ZMod q) ≠ 0 := by
+    intro h0
+    have hqD : q ∣ D := (ZMod.natCast_eq_zero_iff D q).mp h0
+    have hqg : q ∣ Nat.gcd D N := Nat.dvd_gcd hqD hqN
+    rw [hgcdD] at hqg; exact hqPrime.not_dvd_one hqg
+  set α : QExt q (D : ZMod q) := ⟨(a : ZMod q), 1⟩
+  set β : QExt q (D : ZMod q) := ⟨(a : ZMod q), -1⟩
+  have hαβ : α * β = 1 := by
+    apply QExt.mk_eq
+    · change (a : ZMod q) * (a : ZMod q) + (D : ZMod q) * 1 * (-1) = 1
+      rw [hD_cast]; ring
+    · change (a : ZMod q) * (-1) + 1 * (a : ZMod q) = 0; ring
+  let u : (QExt q (D : ZMod q))ˣ := ⟨α, β, hαβ, by rw [mul_comm]; exact hαβ⟩
+  have hα_frob : α ^ q = ⟨(a : ZMod q), (D : ZMod q) ^ ((q - 1) / 2)⟩ := by
+    have hsplit : α = ⟨(a : ZMod q), 0⟩ + ⟨0, 1⟩ :=
+      QExt.mk_eq (by change (a : ZMod q) = (a : ZMod q) + 0; ring) (by change (1 : ZMod q) = 0 + 1; ring)
+    rw [hsplit, add_pow_char, qext_re_pow, ZMod.pow_card]
+    have hqeq : q = 2 * ((q - 1) / 2) + 1 := by omega
+    have hpowi : (⟨0, 1⟩ : QExt q (D : ZMod q)) ^ q = ⟨0, (D : ZMod q) ^ ((q - 1) / 2)⟩ := by
+      rw [show (⟨0, 1⟩ : QExt q (D : ZMod q)) ^ q = (⟨0, 1⟩ : QExt q (D : ZMod q)) ^ (2 * ((q - 1) / 2) + 1) from congrArg (HPow.hPow _) hqeq]
+      rw [pow_succ, qext_im_pow_two_mul]
+      exact QExt.mk_eq
+        (by change (D : ZMod q) ^ ((q - 1) / 2) * 0 + (D : ZMod q) * 0 * 1 = 0; ring)
+        (by change (D : ZMod q) ^ ((q - 1) / 2) * 1 + 0 * 0 = (D : ZMod q) ^ ((q - 1) / 2); ring)
+    rw [hpowi]
+    exact QExt.mk_eq
+      (by change (a : ZMod q) + 0 = (a : ZMod q); ring)
+      (by change 0 + (D : ZMod q) ^ ((q - 1) / 2) = (D : ZMod q) ^ ((q - 1) / 2); ring)
+  have hD_sq : ((D : ZMod q) ^ ((q - 1) / 2)) ^ 2 = 1 := by
+    rw [← pow_mul]
+    have h2 : (q - 1) / 2 * 2 = q - 1 := by omega
+    rw [h2]; exact ZMod.pow_card_sub_one_eq_one hD_ne0
+  have hu_pow_pm : u ^ (q - 1) = 1 ∨ u ^ (q + 1) = 1 := by
+    rcases sq_eq_one_iff.mp hD_sq with hpos | hneg
+    · left
+      have hαq : α ^ q = α := by rw [hα_frob, hpos]
+      have h1 : α ^ (q - 1) * α = α := by rw [← pow_succ, Nat.sub_add_cancel hqPrime.one_le, hαq]
+      have h2 : α ^ (q - 1) = 1 := by
+        calc α ^ (q - 1) = α ^ (q - 1) * (α * β) := by rw [hαβ, mul_one]
+          _ = (α ^ (q - 1) * α) * β := by ring
+          _ = α * β := by rw [h1]
+          _ = 1 := hαβ
+      exact Units.ext (by simpa [u] using h2)
+    · right
+      have hαq : α ^ q = β := by rw [hα_frob, hneg]
+      have h2 : α ^ (q + 1) = 1 := by rw [pow_succ, hαq, mul_comm, hαβ]
+      exact Units.ext (by simpa [u] using h2)
+  have hu_Np1 : u ^ (N + 1) = 1 := by
+    apply Units.ext
+    change α ^ (N + 1) = 1
+    rw [← qPowBits_spec hqN (N + 1)]
+    apply QExt.mk_eq
+    · change ((qPowBits a D N (N + 1)).1 : ZMod q) = 1; rw [hp1_1]; simp
+    · change ((qPowBits a D N (N + 1)).2 : ZMod q) = 0; rw [hp1_2]; simp
+  set d := orderOf u
+  have hd_dvd : d ∣ N + 1 := orderOf_dvd_of_pow_eq_one hu_Np1
+  have hnd : ¬ d ∣ (N + 1) / 3 := by
+    intro hdiv
+    have hu_sub : u ^ ((N + 1) / 3) = 1 := orderOf_dvd_iff_pow_eq_one.mp hdiv
+    have hα_sub : toQExt (D : ZMod q) (qPowBits a D N ((N + 1) / 3)) = 1 := by
+      rw [qPowBits_spec hqN]; simpa [u] using congrArg Units.val hu_sub
+    have hre1 : ((qPowBits a D N ((N + 1) / 3)).1 : ZMod q) = 1 := congrArg QExt.re hα_sub
+    have him0 : ((qPowBits a D N ((N + 1) / 3)).2 : ZMod q) = 0 := congrArg QExt.im hα_sub
+    have hq_dvd_re : q ∣ (qPowBits a D N ((N + 1) / 3)).1 + N - 1 := by
+      rw [← ZMod.natCast_eq_zero_iff]
+      have hge1 : 1 ≤ (qPowBits a D N ((N + 1) / 3)).1 + N := by omega
+      rw [Nat.cast_sub hge1, Nat.cast_add, hre1, (ZMod.natCast_eq_zero_iff N q).mpr hqN]; ring
+    have hq_dvd_im : q ∣ (qPowBits a D N ((N + 1) / 3)).2 := (ZMod.natCast_eq_zero_iff _ _).mp him0
+    rcases hsub with hg1 | hg2
+    · have hqg : q ∣ Nat.gcd ((qPowBits a D N ((N + 1) / 3)).1 + N - 1) N := Nat.dvd_gcd hq_dvd_re hqN
+      rw [hg1] at hqg; exact hqPrime.not_dvd_one hqg
+    · have hqg : q ∣ Nat.gcd (qPowBits a D N ((N + 1) / 3)).2 N := Nat.dvd_gcd hq_dvd_im hqN
+      rw [hg2] at hqg; exact hqPrime.not_dvd_one hqg
+  have h3d : 3 ^ n ∣ d := pow3_dvd_of_not_dvd_div3 hd_dvd (Nat.dvd_of_mod_eq_zero hFdiv) hnd
+  have hd_pos : 0 < d := orderOf_pos_iff.mpr (isOfFinOrder_iff_pow_eq_one.mpr ⟨N + 1, by omega, hu_Np1⟩)
+  have h3_le_d : 3 ^ n ≤ d := Nat.le_of_dvd hd_pos h3d
+  have hd_le : d ≤ q + 1 := by
+    rcases hu_pow_pm with h1 | h2
+    · have hle := Nat.le_of_dvd (by have := hqPrime.two_le; omega) (orderOf_dvd_of_pow_eq_one h1); omega
+    · exact Nat.le_of_dvd (by omega) (orderOf_dvd_of_pow_eq_one h2)
+  have h3odd : 3 ^ n % 2 = 1 := by
+    have : Odd (3 ^ n) := Odd.pow (by decide)
+    exact Nat.odd_iff.mp this
+  have hq_ge : 3 ^ n ≤ q := by omega
+  by_contra hcomp
+  have hsq : q * q ≤ N := by
+    have h1 := Nat.minFac_sq_le_self (by omega) hcomp
+    simpa [sq] using h1
+  have : 3 ^ n * 3 ^ n ≤ q * q := Nat.mul_le_mul hq_ge hq_ge
+  omega
+
+private def powModBits (a m e : ℕ) : ℕ :=
+  e.bits.foldr (fun b r => if b then (r * r * a) % m else (r * r) % m) (1 % m)
+
+private lemma powModBits_eq (a m e : ℕ) : powModBits a m e = a ^ e % m := by
+  unfold powModBits
+  induction e using Nat.binaryRec' with
   | zero => simp
-  | bit b n hb ih =>
-    rw [Nat.bits_append_bit n b hb, List.foldr_cons, ZMod.natCast_mod]
-    cases b <;> simp [Nat.bit_val, Nat.cast_mul, ih, two_mul, pow_add]
-
-lemma lucas_list (p a : ℕ) (factors : List ℕ) (hf : factors.prod = p - 1)
-    (hp : ∀ q ∈ factors, q.Prime)
-    (hc : let v (n : ℕ) := n.bits.foldr (fun b t => (if b then t*t*a else t*t)%p) 1
-      v (p-1) = 1 ∧ factors.all (fun q => decide ((v ((p-1)/q) : ZMod p) ≠ 1)) = true) :
-    p.Prime := by
-  let v (n : ℕ) := n.bits.foldr (fun b t => (if b then t*t*a else t*t)%p) 1
-  change v (p-1) = 1 ∧
-    factors.all (fun q => decide ((v ((p-1)/q) : ZMod p) ≠ 1)) = true at hc
-  have hpow (n : ℕ) : (v n : ZMod p) = (a : ZMod p)^n := pow_bits p a n
-  apply lucas_primality p (a : ZMod p)
-  · rw [← hpow, hc.1, Nat.cast_one]
-  · intro q hq hd
-    have hmem : q ∈ factors := mem_list_primes_of_dvd_prod (Nat.prime_iff.mp hq)
-      (fun b hb => Nat.prime_iff.mp (hp b hb)) (by simpa only [hf] using hd)
-    have hv := of_decide_eq_true (List.all_eq_true.mp hc.2 q hmem)
-    rwa [hpow] at hv
-
-
-private def pc0 : PLift (Nat.Prime 2) := ⟨by norm_num⟩
-
-private def pc1 : PLift (Nat.Prime 43) := ⟨by norm_num⟩
-
-private def pc2 : PLift (Nat.Prime 3) := ⟨by norm_num⟩
-
-private def pc3 : PLift (Nat.Prime 5) := ⟨by norm_num⟩
-
-private def pc4 : PLift (Nat.Prime 1201) := ⟨by
-  refine lucas_list 1201 11 [2,2,2,2,3,5,5] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc2.down,pc3.down,pc3.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc5 : PLift (Nat.Prime 7) := ⟨by norm_num⟩
-
-private def pc6 : PLift (Nat.Prime 47) := ⟨by norm_num⟩
-
-private def pc7 : PLift (Nat.Prime 3761) := ⟨by
-  refine lucas_list 3761 3 [2,2,2,2,5,47] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc3.down,pc6.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc8 : PLift (Nat.Prime 149) := ⟨by norm_num⟩
-
-private def pc9 : PLift (Nat.Prime 25033) := ⟨by
-  refine lucas_list 25033 5 [2,2,2,3,7,149] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc2.down,pc5.down,pc8.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc10 : PLift (Nat.Prime 13) := ⟨by norm_num⟩
-
-private def pc11 : PLift (Nat.Prime 17) := ⟨by norm_num⟩
-
-private def pc12 : PLift (Nat.Prime 457) := ⟨by norm_num⟩
-
-private def pc13 : PLift (Nat.Prime 1413959) := ⟨by
-  refine lucas_list 1413959 7 [2,7,13,17,457] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc5.down,pc10.down,pc11.down,pc12.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc14 : PLift (Nat.Prime 11182330796142829) := ⟨by
-  refine lucas_list 11182330796142829 2 [2,2,3,7,3761,25033,1413959] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc5.down,pc7.down,pc9.down,pc13.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc15 : PLift (Nat.Prime 2309956437220816472189) := ⟨by
-  refine lucas_list 2309956437220816472189 2 [2,2,43,1201,11182330796142829] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc1.down,pc4.down,pc14.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc16 : PLift (Nat.Prime 19) := ⟨by norm_num⟩
-
-private def pc17 : PLift (Nat.Prime 2309956437220816472191) := ⟨by
-  refine lucas_list 2309956437220816472191 11 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,5,19] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc3.down,pc16.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc18 : PLift (Nat.Prime 41) := ⟨by norm_num⟩
-
-private def pc19 : PLift (Nat.Prime 211) := ⟨by norm_num⟩
-
-private def pc20 : PLift (Nat.Prime 647) := ⟨by norm_num⟩
-
-private def pc21 : PLift (Nat.Prime 27303401) := ⟨by
-  refine lucas_list 27303401 3 [2,2,2,5,5,211,647] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc3.down,pc3.down,pc19.down,pc20.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc22 : PLift (Nat.Prime 163820407) := ⟨by
-  refine lucas_list 163820407 3 [2,3,27303401] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc21.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc23 : PLift (Nat.Prime 61) := ⟨by norm_num⟩
-
-private def pc24 : PLift (Nat.Prime 1291) := ⟨by
-  refine lucas_list 1291 2 [2,3,5,43] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc3.down,pc1.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc25 : PLift (Nat.Prime 433777) := ⟨by
-  refine lucas_list 433777 10 [2,2,2,2,3,7,1291] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc2.down,pc5.down,pc24.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc26 : PLift (Nat.Prime 1735109) := ⟨by
-  refine lucas_list 1735109 2 [2,2,433777] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc25.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc27 : PLift (Nat.Prime 211683299) := ⟨by
-  refine lucas_list 211683299 2 [2,61,1735109] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc23.down,pc26.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc28 : PLift (Nat.Prime 1353553421108338073177) := ⟨by
-  refine lucas_list 1353553421108338073177 3 [2,2,2,7,17,41,163820407,211683299] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc5.down,pc11.down,pc18.down,pc22.down,pc27.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc29 : PLift (Nat.Prime 167) := ⟨by norm_num⟩
-
-private def pc30 : PLift (Nat.Prime 1353553421108338073179) := ⟨by
-  refine lucas_list 1353553421108338073179 2 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,167] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc29.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc31 : PLift (Nat.Prime 23) := ⟨by norm_num⟩
-
-private def pc32 : PLift (Nat.Prime 313) := ⟨by norm_num⟩
-
-private def pc33 : PLift (Nat.Prime 1879) := ⟨by
-  refine lucas_list 1879 6 [2,3,313] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc32.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc34 : PLift (Nat.Prime 7517) := ⟨by
-  refine lucas_list 7517 2 [2,2,1879] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc33.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc35 : PLift (Nat.Prime 1037347) := ⟨by
-  refine lucas_list 1037347 2 [2,3,23,7517] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc31.down,pc34.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc36 : PLift (Nat.Prime 277) := ⟨by norm_num⟩
-
-private def pc37 : PLift (Nat.Prime 1663) := ⟨by
-  refine lucas_list 1663 3 [2,3,277] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc36.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc38 : PLift (Nat.Prime 116411) := ⟨by
-  refine lucas_list 116411 2 [2,5,7,1663] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc5.down,pc37.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc39 : PLift (Nat.Prime 89403649) := ⟨by
-  refine lucas_list 89403649 7 [2,2,2,2,2,2,2,2,3,116411] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc2.down,pc38.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc40 : PLift (Nat.Prime 8836477859863) := ⟨by
-  refine lucas_list 8836477859863 3 [2,3,3,17,17,19,89403649] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc11.down,pc11.down,pc16.down,pc39.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc41 : PLift (Nat.Prime 256661826357868496909) := ⟨by
-  refine lucas_list 256661826357868496909 3 [2,2,7,1037347,8836477859863] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc5.down,pc35.down,pc40.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc42 : PLift (Nat.Prime 256661826357868496911) := ⟨by
-  refine lucas_list 256661826357868496911 11 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,5,19] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc3.down,pc16.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc43 : PLift (Nat.Prime 11) := ⟨by norm_num⟩
-
-private def pc44 : PLift (Nat.Prime 5171) := ⟨by
-  refine lucas_list 5171 2 [2,5,11,47] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc43.down,pc6.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc45 : PLift (Nat.Prime 30819161) := ⟨by
-  refine lucas_list 30819161 6 [2,2,2,5,149,5171] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc3.down,pc8.down,pc44.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc46 : PLift (Nat.Prime 31) := ⟨by norm_num⟩
-
-private def pc47 : PLift (Nat.Prime 442061) := ⟨by
-  refine lucas_list 442061 2 [2,2,5,23,31,31] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc3.down,pc31.down,pc46.down,pc46.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc48 : PLift (Nat.Prime 263468357) := ⟨by
-  refine lucas_list 263468357 2 [2,2,149,442061] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc8.down,pc47.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc49 : PLift (Nat.Prime 324794948511539081) := ⟨by
-  refine lucas_list 324794948511539081 3 [2,2,2,5,30819161,263468357] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc3.down,pc45.down,pc48.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc50 : PLift (Nat.Prime 649589897023078163) := ⟨by
-  refine lucas_list 649589897023078163 2 [2,324794948511539081] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc49.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc51 : PLift (Nat.Prime 79249967436815535887) := ⟨by
-  refine lucas_list 79249967436815535887 5 [2,61,649589897023078163] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc23.down,pc50.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc52 : PLift (Nat.Prime 79249967436815535889) := ⟨by
-  refine lucas_list 79249967436815535889 23 [2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,11] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc43.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc53 : PLift (Nat.Prime 541) := ⟨by norm_num⟩
-
-private def pc54 : PLift (Nat.Prime 2539) := ⟨by
-  refine lucas_list 2539 2 [2,3,3,3,47] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc6.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc55 : PLift (Nat.Prime 7867) := ⟨by
-  refine lucas_list 7867 3 [2,3,3,19,23] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc16.down,pc31.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc56 : PLift (Nat.Prime 109) := ⟨by norm_num⟩
-
-private def pc57 : PLift (Nat.Prime 25943) := ⟨by
-  refine lucas_list 25943 5 [2,7,17,109] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc5.down,pc11.down,pc56.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc58 : PLift (Nat.Prime 103) := ⟨by norm_num⟩
-
-private def pc59 : PLift (Nat.Prime 2473) := ⟨by
-  refine lucas_list 2473 5 [2,2,2,3,103] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc2.down,pc58.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc60 : PLift (Nat.Prime 103867) := ⟨by
-  refine lucas_list 103867 2 [2,3,7,2473] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc5.down,pc59.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc61 : PLift (Nat.Prime 58236718495235658947) := ⟨by
-  refine lucas_list 58236718495235658947 2 [2,541,2539,7867,25943,103867] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc53.down,pc54.down,pc55.down,pc57.down,pc60.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc62 : PLift (Nat.Prime 97) := ⟨by norm_num⟩
-
-private def pc63 : PLift (Nat.Prime 58236718495235658949) := ⟨by
-  refine lucas_list 58236718495235658949 10 [2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,97] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc62.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc64 : PLift (Nat.Prime 977) := ⟨by norm_num⟩
-
-private def pc65 : PLift (Nat.Prime 347) := ⟨by norm_num⟩
-
-private def pc66 : PLift (Nat.Prime 73) := ⟨by norm_num⟩
-
-private def pc67 : PLift (Nat.Prime 5923) := ⟨by
-  refine lucas_list 5923 2 [2,3,3,7,47] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc5.down,pc6.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc68 : PLift (Nat.Prime 1729517) := ⟨by
-  refine lucas_list 1729517 2 [2,2,73,5923] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc66.down,pc67.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc69 : PLift (Nat.Prime 2400569597) := ⟨by
-  refine lucas_list 2400569597 2 [2,2,347,1729517] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc65.down,pc68.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc70 : PLift (Nat.Prime 920061508302997) := ⟨by
-  refine lucas_list 920061508302997 2 [2,2,3,19,41,41,2400569597] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc16.down,pc18.down,pc18.down,pc69.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc71 : PLift (Nat.Prime 17978001872240561381) := ⟨by
-  refine lucas_list 17978001872240561381 2 [2,2,5,977,920061508302997] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc3.down,pc64.down,pc70.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc72 : PLift (Nat.Prime 17978001872240561383) := ⟨by
-  refine lucas_list 17978001872240561383 5 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,7,7,11] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc5.down,pc5.down,pc43.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc73 : PLift (Nat.Prime 3061) := ⟨by
-  refine lucas_list 3061 6 [2,2,3,3,5,17] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc2.down,pc3.down,pc11.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc74 : PLift (Nat.Prime 18367) := ⟨by
-  refine lucas_list 18367 3 [2,3,3061] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc73.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc75 : PLift (Nat.Prime 929) := ⟨by norm_num⟩
-
-private def pc76 : PLift (Nat.Prime 7433) := ⟨by
-  refine lucas_list 7433 3 [2,2,2,929] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc75.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc77 : PLift (Nat.Prime 131) := ⟨by norm_num⟩
-
-private def pc78 : PLift (Nat.Prime 1049) := ⟨by
-  refine lucas_list 1049 3 [2,2,2,131] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc77.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc79 : PLift (Nat.Prime 39863) := ⟨by
-  refine lucas_list 39863 5 [2,19,1049] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc16.down,pc78.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc80 : PLift (Nat.Prime 3587671) := ⟨by
-  refine lucas_list 3587671 3 [2,3,3,5,39863] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc3.down,pc79.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc81 : PLift (Nat.Prime 1920035415097) := ⟨by
-  refine lucas_list 1920035415097 10 [2,2,2,3,3,7433,3587671] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc2.down,pc2.down,pc76.down,pc80.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc82 : PLift (Nat.Prime 2256978590021542337) := ⟨by
-  refine lucas_list 2256978590021542337 3 [2,2,2,2,2,2,18367,1920035415097] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc74.down,pc81.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc83 : PLift (Nat.Prime 29) := ⟨by norm_num⟩
-
-private def pc84 : PLift (Nat.Prime 2256978590021542339) := ⟨by
-  refine lucas_list 2256978590021542339 2 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,7,29] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc5.down,pc83.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc85 : PLift (Nat.Prime 37) := ⟨by norm_num⟩
-
-private def pc86 : PLift (Nat.Prime 53) := ⟨by norm_num⟩
-
-private def pc87 : PLift (Nat.Prime 281) := ⟨by norm_num⟩
-
-private def pc88 : PLift (Nat.Prime 241) := ⟨by norm_num⟩
-
-private def pc89 : PLift (Nat.Prime 67481) := ⟨by
-  refine lucas_list 67481 3 [2,2,2,5,7,241] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc3.down,pc5.down,pc88.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc90 : PLift (Nat.Prime 83) := ⟨by norm_num⟩
-
-private def pc91 : PLift (Nat.Prime 82171) := ⟨by
-  refine lucas_list 82171 2 [2,3,3,5,11,83] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc3.down,pc43.down,pc90.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc92 : PLift (Nat.Prime 574436258544070709) := ⟨by
-  refine lucas_list 574436258544070709 2 [2,2,37,47,53,281,67481,82171] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc85.down,pc6.down,pc86.down,pc87.down,pc89.down,pc91.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc93 : PLift (Nat.Prime 574436258544070711) := ⟨by
-  refine lucas_list 574436258544070711 3 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,5,31] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc3.down,pc46.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc94 : PLift (Nat.Prime 179) := ⟨by norm_num⟩
-
-private def pc95 : PLift (Nat.Prime 239) := ⟨by norm_num⟩
-
-private def pc96 : PLift (Nat.Prime 487) := ⟨by norm_num⟩
-
-private def pc97 : PLift (Nat.Prime 4871) := ⟨by
-  refine lucas_list 4871 11 [2,5,487] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc96.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc98 : PLift (Nat.Prime 15269) := ⟨by
-  refine lucas_list 15269 2 [2,2,11,347] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc43.down,pc65.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc99 : PLift (Nat.Prime 30539) := ⟨by
-  refine lucas_list 30539 2 [2,15269] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc98.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc100 : PLift (Nat.Prime 63639077192891) := ⟨by
-  refine lucas_list 63639077192891 2 [2,5,179,239,4871,30539] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc94.down,pc95.down,pc97.down,pc99.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc101 : PLift (Nat.Prime 127278154385783) := ⟨by
-  refine lucas_list 127278154385783 5 [2,63639077192891] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc100.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc102 : PLift (Nat.Prime 14000596982436131) := ⟨by
-  refine lucas_list 14000596982436131 2 [2,5,11,127278154385783] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc43.down,pc101.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc103 : PLift (Nat.Prime 14000596982436133) := ⟨by
-  refine lucas_list 14000596982436133 5 [2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,17] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc11.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc104 : PLift (Nat.Prime 107) := ⟨by norm_num⟩
-
-private def pc105 : PLift (Nat.Prime 191) := ⟨by norm_num⟩
-
-private def pc106 : PLift (Nat.Prime 743) := ⟨by norm_num⟩
-
-private def pc107 : PLift (Nat.Prime 1487) := ⟨by
-  refine lucas_list 1487 5 [2,743] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc106.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc108 : PLift (Nat.Prime 2543) := ⟨by
-  refine lucas_list 2543 5 [2,31,41] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc46.down,pc18.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc109 : PLift (Nat.Prime 5087) := ⟨by
-  refine lucas_list 5087 5 [2,2543] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc108.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc110 : PLift (Nat.Prime 816951853) := ⟨by
-  refine lucas_list 816951853 2 [2,2,3,3,3,1487,5087] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc107.down,pc109.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc111 : PLift (Nat.Prime 3172248553754591) := ⟨by
-  refine lucas_list 3172248553754591 11 [2,5,19,107,191,816951853] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc16.down,pc104.down,pc105.down,pc110.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc112 : PLift (Nat.Prime 3172248553754593) := ⟨by
-  refine lucas_list 3172248553754593 5 [2,2,2,2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,13] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc10.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc113 : PLift (Nat.Prime 193) := ⟨by norm_num⟩
-
-private def pc114 : PLift (Nat.Prime 2179) := ⟨by
-  refine lucas_list 2179 7 [2,3,3,11,11] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc43.down,pc43.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc115 : PLift (Nat.Prime 113) := ⟨by norm_num⟩
-
-private def pc116 : PLift (Nat.Prime 571) := ⟨by norm_num⟩
-
-private def pc117 : PLift (Nat.Prime 5711) := ⟨by
-  refine lucas_list 5711 19 [2,5,571] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc116.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc118 : PLift (Nat.Prime 3872059) := ⟨by
-  refine lucas_list 3872059 2 [2,3,113,5711] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc115.down,pc117.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc119 : PLift (Nat.Prime 6513531185093) := ⟨by
-  refine lucas_list 6513531185093 2 [2,2,193,2179,3872059] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc113.down,pc114.down,pc118.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc120 : PLift (Nat.Prime 208432997922977) := ⟨by
-  refine lucas_list 208432997922977 3 [2,2,2,2,2,6513531185093] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc119.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc121 : PLift (Nat.Prime 208432997922979) := ⟨by
-  refine lucas_list 208432997922979 2 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,41] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc18.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc122 : PLift (Nat.Prime 89) := ⟨by norm_num⟩
-
-private def pc123 : PLift (Nat.Prime 307) := ⟨by norm_num⟩
-
-private def pc124 : PLift (Nat.Prime 1009) := ⟨by
-  refine lucas_list 1009 11 [2,2,2,2,3,3,7] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc2.down,pc2.down,pc5.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc125 : PLift (Nat.Prime 10343) := ⟨by
-  refine lucas_list 10343 5 [2,5171] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc44.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc126 : PLift (Nat.Prime 59310202661009) := ⟨by
-  refine lucas_list 59310202661009 3 [2,2,2,2,13,89,307,1009,10343] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc10.down,pc122.down,pc123.down,pc124.down,pc125.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc127 : PLift (Nat.Prime 59310202661011) := ⟨by
-  refine lucas_list 59310202661011 2 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,5,7] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc3.down,pc5.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc128 : PLift (Nat.Prime 467) := ⟨by norm_num⟩
-
-private def pc129 : PLift (Nat.Prime 9341) := ⟨by
-  refine lucas_list 9341 2 [2,2,5,467] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc3.down,pc128.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc130 : PLift (Nat.Prime 1193) := ⟨by
-  refine lucas_list 1193 3 [2,2,2,149] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc8.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc131 : PLift (Nat.Prime 381761) := ⟨by
-  refine lucas_list 381761 3 [2,2,2,2,2,2,5,1193] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc3.down,pc130.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc132 : PLift (Nat.Prime 313810596089) := ⟨by
-  refine lucas_list 313810596089 3 [2,2,2,11,9341,381761] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc43.down,pc129.down,pc131.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc133 : PLift (Nat.Prime 313810596091) := ⟨by
-  refine lucas_list 313810596091 3 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,5] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc3.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc134 : PLift (Nat.Prime 8779) := ⟨by
-  refine lucas_list 8779 11 [2,3,7,11,19] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc5.down,pc43.down,pc16.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc135 : PLift (Nat.Prime 1031) := ⟨by
-  refine lucas_list 1031 14 [2,5,103] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc58.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc136 : PLift (Nat.Prime 12373) := ⟨by
-  refine lucas_list 12373 2 [2,2,3,1031] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc135.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc137 : PLift (Nat.Prime 23245229339) := ⟨by
-  refine lucas_list 23245229339 2 [2,107,8779,12373] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc104.down,pc134.down,pc136.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc138 : PLift (Nat.Prime 23245229341) := ⟨by
-  refine lucas_list 23245229341 6 [2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,5] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc3.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc139 : PLift (Nat.Prime 67) := ⟨by norm_num⟩
-
-private def pc140 : PLift (Nat.Prime 2281) := ⟨by
-  refine lucas_list 2281 7 [2,2,2,3,5,19] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc2.down,pc3.down,pc16.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc141 : PLift (Nat.Prime 95803) := ⟨by
-  refine lucas_list 95803 3 [2,3,7,2281] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc5.down,pc140.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc142 : PLift (Nat.Prime 10847773691) := ⟨by
-  refine lucas_list 10847773691 2 [2,5,13,13,67,95803] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc10.down,pc10.down,pc139.down,pc141.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc143 : PLift (Nat.Prime 10847773693) := ⟨by
-  refine lucas_list 10847773693 2 [2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,7] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc5.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc144 : PLift (Nat.Prime 1091) := ⟨by
-  refine lucas_list 1091 2 [2,5,109] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc56.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc145 : PLift (Nat.Prime 8363) := ⟨by
-  refine lucas_list 8363 2 [2,37,113] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc85.down,pc115.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc146 : PLift (Nat.Prime 36496133) := ⟨by
-  refine lucas_list 36496133 2 [2,2,1091,8363] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc144.down,pc145.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc147 : PLift (Nat.Prime 3357644237) := ⟨by
-  refine lucas_list 3357644237 2 [2,2,23,36496133] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc31.down,pc146.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc148 : PLift (Nat.Prime 3357644239) := ⟨by
-  refine lucas_list 3357644239 6 [2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3,13] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc10.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc149 : PLift (Nat.Prime 29017) := ⟨by
-  refine lucas_list 29017 5 [2,2,2,3,3,13,31] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc2.down,pc2.down,pc10.down,pc46.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc150 : PLift (Nat.Prime 57395627) := ⟨by
-  refine lucas_list 57395627 2 [2,23,43,29017] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc31.down,pc1.down,pc149.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc151 : PLift (Nat.Prime 57395629) := ⟨by
-  refine lucas_list 57395629 10 [2,2,3,3,3,3,3,3,3,3,3,3,3,3,3,3,3] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc152 : PLift (Nat.Prime 2381) := ⟨by
-  refine lucas_list 2381 3 [2,2,5,7,17] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc3.down,pc5.down,pc11.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc153 : PLift (Nat.Prime 300007) := ⟨by
-  refine lucas_list 300007 3 [2,3,3,7,2381] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc5.down,pc152.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc154 : PLift (Nat.Prime 37200869) := ⟨by
-  refine lucas_list 37200869 2 [2,2,31,300007] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc46.down,pc153.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc155 : PLift (Nat.Prime 37200871) := ⟨by
-  refine lucas_list 37200871 7 [2,3,3,3,3,3,3,3,3,3,3,3,3,5,7] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc3.down,pc5.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc156 : PLift (Nat.Prime 472391) := ⟨by
-  refine lucas_list 472391 17 [2,5,97,487] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc3.down,pc62.down,pc96.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc157 : PLift (Nat.Prime 472393) := ⟨by
-  refine lucas_list 472393 5 [2,2,2,3,3,3,3,3,3,3,3,3,3] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc158 : PLift (Nat.Prime 1481) := ⟨by
-  refine lucas_list 1481 3 [2,2,2,5,37] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc3.down,pc85.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc159 : PLift (Nat.Prime 2963) := ⟨by
-  refine lucas_list 2963 2 [2,1481] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc158.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc160 : PLift (Nat.Prime 183707) := ⟨by
-  refine lucas_list 183707 2 [2,31,2963] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc46.down,pc159.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc161 : PLift (Nat.Prime 183709) := ⟨by
-  refine lucas_list 183709 2 [2,2,3,3,3,3,3,3,3,3,7] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc5.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc162 : PLift (Nat.Prime 1489) := ⟨by
-  refine lucas_list 1489 14 [2,2,2,2,3,31] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc2.down,pc46.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc163 : PLift (Nat.Prime 139967) := ⟨by
-  refine lucas_list 139967 5 [2,47,1489] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc6.down,pc162.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc164 : PLift (Nat.Prime 139969) := ⟨by
-  refine lucas_list 139969 13 [2,2,2,2,2,2,3,3,3,3,3,3,3] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc165 : PLift (Nat.Prime 151) := ⟨by norm_num⟩
-
-private def pc166 : PLift (Nat.Prime 42281) := ⟨by
-  refine lucas_list 42281 11 [2,2,2,5,7,151] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc0.down,pc0.down,pc3.down,pc5.down,pc165.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc167 : PLift (Nat.Prime 42283) := ⟨by
-  refine lucas_list 42283 2 [2,3,3,3,3,3,3,29] (by decide +kernel) ?_ (by decide +kernel)
-  simp only [List.forall_mem_cons]
-  exact ⟨pc0.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc2.down,pc83.down,List.forall_mem_nil Nat.Prime⟩⟩
-
-private def pc168 : PLift (Nat.Prime 809) := ⟨by norm_num⟩
-
-private def pc169 : PLift (Nat.Prime 811) := ⟨by norm_num⟩
-
-open OMA.S_oeis_a216217
-
-private def twin2 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 2 k) := ⟨by
-  refine ⟨1, by decide, ?_⟩
-  exact ⟨pc11.down, pc16.down⟩⟩
-
-private def twin3 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 3 k) := ⟨by
-  refine ⟨2, by decide, ?_⟩
-  exact ⟨pc104.down, pc56.down⟩⟩
-
-private def twin4 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 4 k) := ⟨by
-  refine ⟨3, by decide, ?_⟩
-  exact ⟨pc168.down, pc169.down⟩⟩
-
-private def twin6 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 6 k) := ⟨by
-  refine ⟨3, by decide, ?_⟩
-  exact ⟨pc166.down, pc167.down⟩⟩
-
-private def twin7 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 7 k) := ⟨by
-  refine ⟨32, by decide, ?_⟩
-  exact ⟨pc163.down, pc164.down⟩⟩
-
-private def twin8 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 8 k) := ⟨by
-  refine ⟨114, by decide, ?_⟩
-  exact ⟨pc160.down, pc161.down⟩⟩
-
-private def twin9 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 9 k) := ⟨by
-  refine ⟨244, by decide, ?_⟩
-  exact ⟨pc156.down, pc157.down⟩⟩
-
-private def twin10 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 10 k) := ⟨by
-  refine ⟨508, by decide, ?_⟩
-  exact ⟨pc156.down, pc157.down⟩⟩
-
-private def twin11 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 11 k) := ⟨by
-  refine ⟨919, by decide, ?_⟩
-  exact ⟨pc154.down, pc155.down⟩⟩
-
-private def twin12 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 12 k) := ⟨by
-  refine ⟨2013, by decide, ?_⟩
-  exact ⟨pc154.down, pc155.down⟩⟩
-
-private def twin13 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 13 k) := ⟨by
-  refine ⟨4078, by decide, ?_⟩
-  exact ⟨pc150.down, pc151.down⟩⟩
-
-private def twin14 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 14 k) := ⟨by
-  refine ⟨8186, by decide, ?_⟩
-  exact ⟨pc150.down, pc151.down⟩⟩
-
-private def twin15 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 15 k) := ⟨by
-  refine ⟨16382, by decide, ?_⟩
-  exact ⟨pc150.down, pc151.down⟩⟩
-
-private def twin16 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 16 k) := ⟨by
-  refine ⟨32729, by decide, ?_⟩
-  exact ⟨pc147.down, pc148.down⟩⟩
-
-private def twin17 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 17 k) := ⟨by
-  refine ⟨65523, by decide, ?_⟩
-  exact ⟨pc147.down, pc148.down⟩⟩
-
-private def twin18 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 18 k) := ⟨by
-  refine ⟨131058, by decide, ?_⟩
-  exact ⟨pc142.down, pc143.down⟩⟩
-
-private def twin19 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 19 k) := ⟨by
-  refine ⟨262134, by decide, ?_⟩
-  exact ⟨pc137.down, pc138.down⟩⟩
-
-private def twin20 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 20 k) := ⟨by
-  refine ⟨524243, by decide, ?_⟩
-  exact ⟨pc132.down, pc133.down⟩⟩
-
-private def twin21 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 21 k) := ⟨by
-  refine ⟨1048561, by decide, ?_⟩
-  exact ⟨pc132.down, pc133.down⟩⟩
-
-private def twin22 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 22 k) := ⟨by
-  refine ⟨2097147, by decide, ?_⟩
-  exact ⟨pc132.down, pc133.down⟩⟩
-
-private def twin23 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 23 k) := ⟨by
-  refine ⟨4193989, by decide, ?_⟩
-  exact ⟨pc126.down, pc127.down⟩⟩
-
-private def twin24 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 24 k) := ⟨by
-  refine ⟨8388503, by decide, ?_⟩
-  exact ⟨pc126.down, pc127.down⟩⟩
-
-private def twin25 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 25 k) := ⟨by
-  refine ⟨16777181, by decide, ?_⟩
-  exact ⟨pc126.down, pc127.down⟩⟩
-
-private def twin26 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 26 k) := ⟨by
-  refine ⟨33554391, by decide, ?_⟩
-  exact ⟨pc120.down, pc121.down⟩⟩
-
-private def twin27 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 27 k) := ⟨by
-  refine ⟨67108656, by decide, ?_⟩
-  exact ⟨pc111.down, pc112.down⟩⟩
-
-private def twin28 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 28 k) := ⟨by
-  refine ⟨134217422, by decide, ?_⟩
-  exact ⟨pc102.down, pc103.down⟩⟩
-
-private def twin29 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 29 k) := ⟨by
-  refine ⟨268435354, by decide, ?_⟩
-  exact ⟨pc102.down, pc103.down⟩⟩
-
-private def twin30 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 30 k) := ⟨by
-  refine ⟨536870878, by decide, ?_⟩
-  exact ⟨pc102.down, pc103.down⟩⟩
-
-private def twin31 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 31 k) := ⟨by
-  refine ⟨1073741359, by decide, ?_⟩
-  exact ⟨pc92.down, pc93.down⟩⟩
-
-private def twin32 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 32 k) := ⟨by
-  refine ⟨2147483493, by decide, ?_⟩
-  exact ⟨pc92.down, pc93.down⟩⟩
-
-private def twin33 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 33 k) := ⟨by
-  refine ⟨4294967093, by decide, ?_⟩
-  exact ⟨pc82.down, pc84.down⟩⟩
-
-private def twin34 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 34 k) := ⟨by
-  refine ⟨8589934053, by decide, ?_⟩
-  exact ⟨pc71.down, pc72.down⟩⟩
-
-private def twin35 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 35 k) := ⟨by
-  refine ⟨17179868602, by decide, ?_⟩
-  exact ⟨pc61.down, pc63.down⟩⟩
-
-private def twin36 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 36 k) := ⟨by
-  refine ⟨34359738174, by decide, ?_⟩
-  exact ⟨pc61.down, pc63.down⟩⟩
-
-private def twin37 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 37 k) := ⟨by
-  refine ⟨68719476648, by decide, ?_⟩
-  exact ⟨pc51.down, pc52.down⟩⟩
-
-private def twin38 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 38 k) := ⟨by
-  refine ⟨137438953377, by decide, ?_⟩
-  exact ⟨pc41.down, pc42.down⟩⟩
-
-private def twin39 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 39 k) := ⟨by
-  refine ⟨274877906777, by decide, ?_⟩
-  exact ⟨pc28.down, pc30.down⟩⟩
-
-private def twin40 : PLift (∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 40 k) := ⟨by
-  refine ⟨549755813793, by decide, ?_⟩
-  exact ⟨pc15.down, pc17.down⟩⟩
-
-private lemma no_twin_five : ¬ ∃ k : ℕ, 1 ≤ k ∧ IsTwinPair 5 k := by
-  rintro ⟨k, hk, hp⟩
-  have hk16 : k < 16 := by
-    by_contra h
-    have hz : 6 ^ 5 - 2 * k * 3 ^ 5 = 0 := by norm_num; omega
-    have hpf := hp.1
-    rw [hz] at hpf
-    exact Nat.not_prime_zero hpf
-  interval_cases k <;> norm_num [IsTwinPair] at hp
-
-private lemma iff_of_witness (n : ℕ) (hn : n ≠ 5)
-    (hw : ∃ k : ℕ, 1 ≤ k ∧ IsTwinPair n k) :
-    ((¬ ∃ k : ℕ, 1 ≤ k ∧ IsTwinPair n k) ↔ n = 5) :=
-  ⟨fun h => (h hw).elim, fun h => (hn h).elim⟩
-
-end A216217Pratt
+  | bit b e h ih =>
+    rw [Nat.bits_append_bit e b h, List.foldr_cons, ih]
+    cases b <;> simp [Nat.bit, two_mul, pow_add, pow_succ, Nat.mul_mod]
+
+private def checkPocklington3 (N n g : ℕ) : Bool :=
+  let F := 3 ^ n
+  3 ≤ N &&
+  (N - 1) % F == 0 &&
+  N < F * F &&
+  powModBits g N (N - 1) == 1 &&
+  Nat.gcd (powModBits g N ((N - 1) / 3) + N - 1) N == 1
+
+private lemma prime_of_checkPocklington3 {N n g : ℕ}
+    (hc : checkPocklington3 N n g = true) : N.Prime := by
+  simp only [checkPocklington3, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hc
+  rcases hc with ⟨⟨⟨⟨hN3, hFdiv⟩, hNF⟩, hpow1⟩, hgcd⟩
+  set q := N.minFac
+  have hqPrime : q.Prime := Nat.minFac_prime (by omega)
+  have hqN : q ∣ N := Nat.minFac_dvd N
+  have : Fact q.Prime := ⟨hqPrime⟩
+  have hpowN : g ^ (N - 1) % N = 1 := (powModBits_eq _ _ _).symm.trans hpow1
+  have hgq_pow : (g : ZMod q) ^ (N - 1) = 1 := by
+    have hmodN : g ^ (N - 1) ≡ 1 [MOD N] := by
+      change g ^ (N - 1) % N = 1 % N
+      rw [hpowN, Nat.mod_eq_of_lt (by omega)]
+    have hmodq : g ^ (N - 1) ≡ 1 [MOD q] := hmodN.of_dvd hqN
+    simpa using (ZMod.natCast_eq_natCast_iff _ _ _).mpr hmodq
+  have hg_ne0 : (g : ZMod q) ≠ 0 := by
+    intro h0
+    have h1 : ((0 : ZMod q) ^ (N - 1)) = 1 := by rwa [h0] at hgq_pow
+    rw [zero_pow (by omega)] at h1
+    exact zero_ne_one h1
+  set d := orderOf (g : ZMod q)
+  have hd_dvd : d ∣ N - 1 := orderOf_dvd_of_pow_eq_one hgq_pow
+  have hnd : ¬ d ∣ (N - 1) / 3 := by
+    intro hdiv
+    have hsub : (g : ZMod q) ^ ((N - 1) / 3) = 1 := orderOf_dvd_iff_pow_eq_one.mp hdiv
+    have hcast : ((powModBits g N ((N - 1) / 3) : ℕ) : ZMod q) = 1 := by
+      rw [powModBits_eq, zmod_cast_mod hqN]; push_cast; exact hsub
+    have hq_dvd_sub : q ∣ powModBits g N ((N - 1) / 3) + N - 1 := by
+      rw [← ZMod.natCast_eq_zero_iff]
+      have hge1 : 1 ≤ powModBits g N ((N - 1) / 3) + N := by omega
+      rw [Nat.cast_sub hge1, Nat.cast_add, hcast, (ZMod.natCast_eq_zero_iff N q).mpr hqN]; ring
+    have hqg : q ∣ Nat.gcd (powModBits g N ((N - 1) / 3) + N - 1) N := Nat.dvd_gcd hq_dvd_sub hqN
+    rw [hgcd] at hqg; exact hqPrime.not_dvd_one hqg
+  have h3d : 3 ^ n ∣ d := pow3_dvd_of_not_dvd_div3 hd_dvd (Nat.dvd_of_mod_eq_zero hFdiv) hnd
+  have hd_pos : 0 < d := orderOf_pos_iff.mpr (isOfFinOrder_iff_pow_eq_one.mpr ⟨N - 1, by omega, hgq_pow⟩)
+  have h3_le_d : 3 ^ n ≤ d := Nat.le_of_dvd hd_pos h3d
+  have hd_le : d ≤ q - 1 :=
+    Nat.le_of_dvd (by have := hqPrime.two_le; omega)
+      (orderOf_dvd_of_pow_eq_one (ZMod.pow_card_sub_one_eq_one hg_ne0))
+  have hq_ge : 3 ^ n ≤ q := by omega
+  by_contra hcomp
+  have hsq : q * q ≤ N := by
+    have h1 := Nat.minFac_sq_le_self (by omega) hcomp
+    simpa [sq] using h1
+  have : 3 ^ n * 3 ^ n ≤ q * q := Nat.mul_le_mul hq_ge hq_ge
+  omega
+
+private def checkRow (t : ℕ × ℕ × ℕ × ℕ) : Bool :=
+  let n := t.1; let k := t.2.1; let a := t.2.2.1; let g := t.2.2.2
+  1 ≤ k &&
+  checkMorrison3 (6 ^ n - 2 * k * 3 ^ n - 1) n a &&
+  checkPocklington3 (6 ^ n - 2 * k * 3 ^ n + 1) n g
+
+private def blk0 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (2, 1, 2, 2),
+  (3, 2, 3, 3),
+  (4, 3, 2, 3),
+  (6, 3, 4, 2),
+  (7, 11, 2, 3),
+  (8, 33, 2, 2),
+  (9, 9, 2, 2),
+  (10, 26, 3, 5)
+]
+private lemma blk0_ok : blk0.all checkRow = true := by decide +kernel
+
+private def blk1 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (11, 6, 3, 7),
+  (12, 34, 3, 3),
+  (13, 138, 4, 3),
+  (14, 51, 2, 2),
+  (15, 19, 3, 2),
+  (16, 33, 3, 2),
+  (17, 246, 3, 2),
+  (18, 66, 3, 2)
+]
+private lemma blk1_ok : blk1.all checkRow = true := by decide +kernel
+
+private def blk2 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (19, 31, 2, 2),
+  (20, 167, 2, 2),
+  (21, 73, 2, 2),
+  (22, 13, 2, 2),
+  (23, 716, 12, 3),
+  (24, 138, 5, 2),
+  (25, 148, 11, 3),
+  (26, 138, 3, 2)
+]
+private lemma blk2_ok : blk2.all checkRow = true := by decide +kernel
+
+private def blk3 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (27, 339, 3, 2),
+  (28, 447, 2, 2),
+  (29, 41, 2, 5),
+  (30, 131, 2, 2),
+  (31, 41, 4, 3),
+  (32, 9, 3, 2),
+  (33, 178, 3, 2),
+  (34, 778, 5, 2)
+]
+private lemma blk3_ok : blk3.all checkRow = true := by decide +kernel
+
+private def blk4 : List (ℕ × ℕ × ℕ × ℕ) := [
+  (35, 337, 2, 2),
+  (36, 543, 2, 3),
+  (37, 2154, 3, 2),
+  (38, 213, 2, 2),
+  (39, 1216, 6, 2),
+  (40, 454, 3, 5)
+]
+private lemma blk4_ok : blk4.all checkRow = true := by decide +kernel
+
+
+private def allRows : List (ℕ × ℕ × ℕ × ℕ) := blk0 ++ blk1 ++ blk2 ++ blk3 ++ blk4
+
+private lemma allRows_ok : allRows.all checkRow = true := by
+  simp only [allRows, List.all_append, blk0_ok, blk1_ok, blk2_ok, blk3_ok, blk4_ok, Bool.and_self]
+
+private lemma cover_rows : ∀ n : ℕ, 2 ≤ n → n ≤ 40 → n ≠ 5 →
+    ∃ t ∈ allRows, t.1 = n := by
+  have hcov : (List.range 39).all (fun i =>
+      let n := i + 2
+      (n == 5) || allRows.any (fun t => t.1 == n)) = true := by decide +kernel
+  intro n h1 h2 hne5
+  simp only [List.all_eq_true, List.any_eq_true, Bool.or_eq_true, beq_iff_eq] at hcov
+  have h := hcov (n - 2) (List.mem_range.mpr (by omega))
+  have hne : n - 2 + 2 ≠ 5 := by omega
+  rcases h with h5 | ⟨t, ht, htn⟩
+  · exact absurd h5 hne
+  · exact ⟨t, ht, by omega⟩
+
+private def n5Certs : List (ℕ × Bool × ℕ) := [(1, false, 37), (2, true, 5), (3, true, 71), (4, false, 7), (5, false, 5), (6, false, 43), (7, true, 5), (8, false, 13), (9, false, 19), (10, false, 5), (11, false, 7), (12, false, 29), (13, false, 31), (14, true, 7), (15, false, 5)]
+
+private def checkN5Cert (c : ℕ × Bool × ℕ) : Bool :=
+  let k := c.1; let isR := c.2.1; let d := c.2.2
+  let v := if isR then 6 ^ 5 - 2 * k * 3 ^ 5 + 1 else 6 ^ 5 - 2 * k * 3 ^ 5 - 1
+  2 ≤ d && d < v && v % d == 0
+
+private lemma n5_no_twin : ¬ ∃ k : ℕ, 1 ≤ k ∧ OMA.S_oeis_a216217.IsTwinPair 5 k := by
+  have hc : n5Certs.all checkN5Cert = true := by decide +kernel
+  have hcov : (List.range 15).all (fun i => n5Certs.any (fun c => c.1 == i + 1)) = true := by decide +kernel
+  rintro ⟨k, hk1, hp1, hp2⟩
+  by_cases hk15 : k ≤ 15
+  · simp only [List.all_eq_true, List.any_eq_true, beq_iff_eq] at hcov
+    obtain ⟨c, hcmem, hck⟩ := hcov (k - 1) (List.mem_range.mpr (by omega))
+    have hck' : c.1 = k := by omega
+    have hcc := List.all_eq_true.mp hc c hcmem
+    simp only [checkN5Cert, Bool.and_eq_true, decide_eq_true_eq, beq_iff_eq] at hcc
+    rcases hcc with ⟨⟨hd2, hdlt⟩, hdmod⟩
+    rw [hck'] at hdlt hdmod
+    cases hR : c.2.1
+    · rw [hR] at hdlt hdmod
+      simp only [Bool.false_eq_true, ↓reduceIte] at hdlt hdmod
+      rcases hp1.eq_one_or_self_of_dvd c.2.2 (Nat.dvd_of_mod_eq_zero hdmod) with h1 | h2 <;> omega
+    · rw [hR] at hdlt hdmod
+      simp only [↓reduceIte] at hdlt hdmod
+      rcases hp2.eq_one_or_self_of_dvd c.2.2 (Nat.dvd_of_mod_eq_zero hdmod) with h1 | h2 <;> omega
+  · have hzero : 6 ^ 5 - 2 * k * 3 ^ 5 - 1 = 0 := by omega
+    rw [hzero] at hp1
+    exact Nat.not_prime_zero hp1
 
 theorem OMA.solution : OMA.R_oeis_a216217_R1.H1 := by
-  intro n hn h40
-  interval_cases n
-  · exact A216217Pratt.iff_of_witness 2 (by decide) A216217Pratt.twin2.down
-  · exact A216217Pratt.iff_of_witness 3 (by decide) A216217Pratt.twin3.down
-  · exact A216217Pratt.iff_of_witness 4 (by decide) A216217Pratt.twin4.down
-  · exact ⟨fun _ => rfl, fun _ => A216217Pratt.no_twin_five⟩
-  · exact A216217Pratt.iff_of_witness 6 (by decide) A216217Pratt.twin6.down
-  · exact A216217Pratt.iff_of_witness 7 (by decide) A216217Pratt.twin7.down
-  · exact A216217Pratt.iff_of_witness 8 (by decide) A216217Pratt.twin8.down
-  · exact A216217Pratt.iff_of_witness 9 (by decide) A216217Pratt.twin9.down
-  · exact A216217Pratt.iff_of_witness 10 (by decide) A216217Pratt.twin10.down
-  · exact A216217Pratt.iff_of_witness 11 (by decide) A216217Pratt.twin11.down
-  · exact A216217Pratt.iff_of_witness 12 (by decide) A216217Pratt.twin12.down
-  · exact A216217Pratt.iff_of_witness 13 (by decide) A216217Pratt.twin13.down
-  · exact A216217Pratt.iff_of_witness 14 (by decide) A216217Pratt.twin14.down
-  · exact A216217Pratt.iff_of_witness 15 (by decide) A216217Pratt.twin15.down
-  · exact A216217Pratt.iff_of_witness 16 (by decide) A216217Pratt.twin16.down
-  · exact A216217Pratt.iff_of_witness 17 (by decide) A216217Pratt.twin17.down
-  · exact A216217Pratt.iff_of_witness 18 (by decide) A216217Pratt.twin18.down
-  · exact A216217Pratt.iff_of_witness 19 (by decide) A216217Pratt.twin19.down
-  · exact A216217Pratt.iff_of_witness 20 (by decide) A216217Pratt.twin20.down
-  · exact A216217Pratt.iff_of_witness 21 (by decide) A216217Pratt.twin21.down
-  · exact A216217Pratt.iff_of_witness 22 (by decide) A216217Pratt.twin22.down
-  · exact A216217Pratt.iff_of_witness 23 (by decide) A216217Pratt.twin23.down
-  · exact A216217Pratt.iff_of_witness 24 (by decide) A216217Pratt.twin24.down
-  · exact A216217Pratt.iff_of_witness 25 (by decide) A216217Pratt.twin25.down
-  · exact A216217Pratt.iff_of_witness 26 (by decide) A216217Pratt.twin26.down
-  · exact A216217Pratt.iff_of_witness 27 (by decide) A216217Pratt.twin27.down
-  · exact A216217Pratt.iff_of_witness 28 (by decide) A216217Pratt.twin28.down
-  · exact A216217Pratt.iff_of_witness 29 (by decide) A216217Pratt.twin29.down
-  · exact A216217Pratt.iff_of_witness 30 (by decide) A216217Pratt.twin30.down
-  · exact A216217Pratt.iff_of_witness 31 (by decide) A216217Pratt.twin31.down
-  · exact A216217Pratt.iff_of_witness 32 (by decide) A216217Pratt.twin32.down
-  · exact A216217Pratt.iff_of_witness 33 (by decide) A216217Pratt.twin33.down
-  · exact A216217Pratt.iff_of_witness 34 (by decide) A216217Pratt.twin34.down
-  · exact A216217Pratt.iff_of_witness 35 (by decide) A216217Pratt.twin35.down
-  · exact A216217Pratt.iff_of_witness 36 (by decide) A216217Pratt.twin36.down
-  · exact A216217Pratt.iff_of_witness 37 (by decide) A216217Pratt.twin37.down
-  · exact A216217Pratt.iff_of_witness 38 (by decide) A216217Pratt.twin38.down
-  · exact A216217Pratt.iff_of_witness 39 (by decide) A216217Pratt.twin39.down
-  · exact A216217Pratt.iff_of_witness 40 (by decide) A216217Pratt.twin40.down
+  intro n h1 h2
+  by_cases h5 : n = 5
+  · subst h5
+    exact ⟨fun _ => rfl, fun _ => n5_no_twin⟩
+  · obtain ⟨t, ht, htn⟩ := cover_rows n h1 h2 h5
+    have hok := List.all_eq_true.mp allRows_ok t ht
+    simp only [checkRow, Bool.and_eq_true, decide_eq_true_eq] at hok
+    rcases hok with ⟨⟨hk1, hm⟩, hp⟩
+    rw [htn] at hm hp
+    have hex : ∃ k : ℕ, 1 ≤ k ∧ OMA.S_oeis_a216217.IsTwinPair n k :=
+      ⟨t.2.1, hk1, prime_of_checkMorrison3 hm, prime_of_checkPocklington3 hp⟩
+    exact ⟨fun hnot => absurd hex hnot, fun heq => absurd heq h5⟩

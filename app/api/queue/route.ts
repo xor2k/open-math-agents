@@ -2,7 +2,7 @@ import { guarded, json } from "@/lib/desk";
 import { verifyWorkflowToken } from "@/lib/ghoidc";
 import { getPrList } from "@/lib/submissions";
 import { cachedJSON } from "@/lib/edgecache";
-import { BLOCKERS_MAX, BLOCKERS_TTL, EARLIEST_TTL, PATH_SHAPE_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestCacheKey, earliestView, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
+import { BLOCKERS_MAX, BLOCKERS_TTL, EARLIEST_TTL, PATH_SHAPE_RE, HANDLE_RE, QUEUE_BODY_MAX, earliestCacheKey, earliestView, openPrSet, parseCredits, parseResults, readLimited, restoreGate } from "@/lib/submitcore";
 import { mainIndexMaxAgeMs, submitLive, submitLiveStrict, submitRestoreGuard, submitRestoreGuardStrict, submitSeqMark, submitStore } from "@/lib/submitenv";
 import { isShorter, mainInvalidateAction, mainStateAction, mainSyncAction, normLen } from "@/lib/mainindex";
 import { purgeCandidatesAction, purgeConfirmAction, purgeGate } from "@/lib/mainpurge";
@@ -108,7 +108,11 @@ async function post(req: Request) {
       // needsLocal, checked there; echoed too. Both at once ask for nothing: refused
       const needsLocalOnly = b.needsLocalOnly === true;
       if (noLocal && needsLocalOnly) return json({ error: "bad_request", hint: "noLocal and needsLocalOnly" }, 400);
-      const files = await store.claim(n, MAX_BYTES, b.claim, LEASE_SECONDS, now, new Date(cutoff).toISOString(), { main, noLocal, needsLocalOnly });
+      // openPrs: every open pull request, [batch] ones included, not rejected, from the merger's list (fresh: getPrList;
+      // its `open`, published by /api/pending; none on a list from before it: nothing held), so files deferred behind
+      // one still open are not claimed only to be deferred again (lib/submitstore.ts ORDER_HOLD_SECONDS)
+      const openPrs = openPrSet(list!.open);
+      const files = await store.claim(n, MAX_BYTES, b.claim, LEASE_SECONDS, now, new Date(cutoff).toISOString(), { main, noLocal, needsLocalOnly, openPrs });
       return json({ live: true, claim: b.claim, leaseSeconds: LEASE_SECONDS, listAt: list!.at, files, ...(noLocal ? { noLocal: true } : {}), ...(needsLocalOnly ? { needsLocalOnly: true } : {}) });
     }
     case "renew": {

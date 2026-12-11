@@ -1,392 +1,284 @@
 import OMAStatements.S_mo_456991
 import Mathlib
 
-namespace OMA.S_mo_456991
+namespace OMA.MO456991
+open OMA.S_mo_456991 MeasureTheory Filter Topology
+open scoped BoundedContinuousFunction NNReal
 
-open MeasureTheory Filter Topology
-open scoped ENNReal NNReal
+section gen
+variable {X : Type} [MetricSpace X] [MeasurableSpace X] [BorelSpace X]
 
-private lemma measure_eq_of_toSignedMeasure_eq {X : Type} [MeasurableSpace X]
-    {μ ν : Measure X} [IsFiniteMeasure μ] [IsFiniteMeasure ν]
-    (h : μ.toSignedMeasure = ν.toSignedMeasure) : μ = ν := by
-  ext s hs
-  have hsEq : μ.toSignedMeasure s = ν.toSignedMeasure s := congrArg (fun m : SignedMeasure X => m s) h
-  rw [Measure.toSignedMeasure_apply_measurable hs, Measure.toSignedMeasure_apply_measurable hs] at hsEq
-  exact (ENNReal.toReal_eq_toReal_iff' (measure_ne_top μ s) (measure_ne_top ν s)).1 hsEq
+lemma integrable_bdd (f : X → ℝ) (hf : LipschitzWith 1 f) (C : ℝ) (hC : ∀ x, |f x| ≤ C)
+    (ν : Measure X) [IsFiniteMeasure ν] : Integrable f ν :=
+  Integrable.of_bound hf.continuous.aestronglyMeasurable C
+    (Eventually.of_forall (fun x => by rw [Real.norm_eq_abs]; exact hC x))
 
-private lemma totalVariation_sub_le {X : Type} [MeasurableSpace X] (μ ν : SignedMeasure X) :
-    (μ - ν).totalVariation ≤ μ.totalVariation + ν.totalVariation := by
-  rw [SignedMeasure.totalVariation_eq_variation, SignedMeasure.totalVariation_eq_variation,
-    SignedMeasure.totalVariation_eq_variation]
-  apply VectorMeasure.variation_le_of_forall_enorm_le
-  intro s _
-  calc ‖(μ - ν) s‖ₑ = ‖μ s - ν s‖ₑ := rfl
-    _ ≤ ‖μ s‖ₑ + ‖ν s‖ₑ := enorm_sub_le
-    _ ≤ μ.variation s + ν.variation s :=
-        add_le_add
-          (by rw [← SignedMeasure.totalVariation_eq_variation]; exact SignedMeasure.enorm_le_totalVariation μ s)
-          (by rw [← SignedMeasure.totalVariation_eq_variation]; exact SignedMeasure.enorm_le_totalVariation ν s)
-    _ = (μ.variation + ν.variation) s := rfl
-
-private lemma integrable_sub_of_mem_M {X : Type} [MetricSpace X] [MeasurableSpace X] [BorelSpace X]
-    {x₀ : X} {μ ν : SignedMeasure X} (hμ : μ ∈ M x₀) (hν : ν ∈ M x₀)
-    {f : X → ℝ} (hf_lip : LipschitzWith 1 f) (hf0 : f x₀ = 0) :
-    Integrable f (μ - ν).toJordanDecomposition.posPart ∧
-      Integrable f (μ - ν).toJordanDecomposition.negPart := by
-  have hbound : ∀ x : X, ‖f x‖ₑ ≤ ENNReal.ofReal (dist x x₀) := by
-    intro x
-    have h1 : dist (f x) (f x₀) ≤ dist x x₀ := by
-      simpa using hf_lip.dist_le_mul x x₀
-    rw [hf0, Real.dist_eq, sub_zero] at h1
-    rw [Real.enorm_eq_ofReal_abs]
-    exact ENNReal.ofReal_le_ofReal h1
-  have hlint : ∫⁻ x, ‖f x‖ₑ ∂(μ - ν).totalVariation < ⊤ := by
-    calc ∫⁻ x, ‖f x‖ₑ ∂(μ - ν).totalVariation
-        ≤ ∫⁻ x, ENNReal.ofReal (dist x x₀) ∂(μ - ν).totalVariation := lintegral_mono hbound
-      _ ≤ ∫⁻ x, ENNReal.ofReal (dist x x₀) ∂(μ.totalVariation + ν.totalVariation) :=
-          lintegral_mono' (totalVariation_sub_le μ ν) le_rfl
-      _ = (∫⁻ x, ENNReal.ofReal (dist x x₀) ∂μ.totalVariation) +
-            (∫⁻ x, ENNReal.ofReal (dist x x₀) ∂ν.totalVariation) :=
-          lintegral_add_measure _ _ _
-      _ ≤ 1 + 1 := add_le_add hμ.2.2.2 hν.2.2.2
-      _ < ⊤ := by norm_num
-  have hint_tv : Integrable f (μ - ν).totalVariation := ⟨hf_lip.continuous.aestronglyMeasurable, hlint⟩
-  have htv : (μ - ν).totalVariation =
-      (μ - ν).toJordanDecomposition.posPart + (μ - ν).toJordanDecomposition.negPart := rfl
-  rw [htv] at hint_tv
-  exact ⟨hint_tv.left_of_add_measure, hint_tv.right_of_add_measure⟩
-
-private lemma sInt_sub_triangle {X : Type} [MetricSpace X] [MeasurableSpace X] [BorelSpace X]
-    {x₀ : X} {u v μ : SignedMeasure X} (hu : u ∈ M x₀) (hv : v ∈ M x₀) (hμ : μ ∈ M x₀)
-    {f : X → ℝ} (hf_lip : LipschitzWith 1 f) (hf0 : f x₀ = 0) :
-    sInt (u - v) f = sInt (u - μ) f + sInt (v - μ) (-f) := by
-  have h_uv := integrable_sub_of_mem_M hu hv hf_lip hf0
-  have h_uμ := integrable_sub_of_mem_M hu hμ hf_lip hf0
-  have h_vμ := integrable_sub_of_mem_M hv hμ hf_lip hf0
-  have hmeas_eq :
-      (u - v).toJordanDecomposition.posPart +
-        (u - μ).toJordanDecomposition.negPart +
-        (v - μ).toJordanDecomposition.posPart =
-      (u - v).toJordanDecomposition.negPart +
-        (u - μ).toJordanDecomposition.posPart +
-        (v - μ).toJordanDecomposition.negPart := by
-    apply measure_eq_of_toSignedMeasure_eq
-    simp only [Measure.toSignedMeasure_add]
-    have h1 : (u - v).toJordanDecomposition.posPart.toSignedMeasure -
-        (u - v).toJordanDecomposition.negPart.toSignedMeasure = u - v :=
-      SignedMeasure.toSignedMeasure_toJordanDecomposition (u - v)
-    have h2 : (u - μ).toJordanDecomposition.posPart.toSignedMeasure -
-        (u - μ).toJordanDecomposition.negPart.toSignedMeasure = u - μ :=
-      SignedMeasure.toSignedMeasure_toJordanDecomposition (u - μ)
-    have h3 : (v - μ).toJordanDecomposition.posPart.toSignedMeasure -
-        (v - μ).toJordanDecomposition.negPart.toSignedMeasure = v - μ :=
-      SignedMeasure.toSignedMeasure_toJordanDecomposition (v - μ)
-    have hdiff : ((u - v).toJordanDecomposition.posPart.toSignedMeasure +
-        (u - μ).toJordanDecomposition.negPart.toSignedMeasure +
-        (v - μ).toJordanDecomposition.posPart.toSignedMeasure) -
-      ((u - v).toJordanDecomposition.negPart.toSignedMeasure +
-        (u - μ).toJordanDecomposition.posPart.toSignedMeasure +
-        (v - μ).toJordanDecomposition.negPart.toSignedMeasure) = 0 := by
-      calc _ = ((u - v).toJordanDecomposition.posPart.toSignedMeasure -
-              (u - v).toJordanDecomposition.negPart.toSignedMeasure) -
-            ((u - μ).toJordanDecomposition.posPart.toSignedMeasure -
-              (u - μ).toJordanDecomposition.negPart.toSignedMeasure) +
-            ((v - μ).toJordanDecomposition.posPart.toSignedMeasure -
-              (v - μ).toJordanDecomposition.negPart.toSignedMeasure) := by abel
-        _ = (u - v) - (u - μ) + (v - μ) := by rw [h1, h2, h3]
-        _ = 0 := by abel
-    exact sub_eq_zero.1 hdiff
-  have hint_eq := congrArg (fun m : Measure X => ∫ x, f x ∂m) hmeas_eq
-  rw [integral_add_measure (h_uv.1.add_measure h_uμ.2) h_vμ.1,
-      integral_add_measure h_uv.1 h_uμ.2,
-      integral_add_measure (h_uv.2.add_measure h_uμ.1) h_vμ.2,
-      integral_add_measure h_uv.2 h_uμ.1] at hint_eq
+/-- Linearity of the signed integral in the measure, for bounded Lipschitz integrands. -/
+lemma sInt_sub (s₁ s₂ : SignedMeasure X) (f : X → ℝ) (hf : LipschitzWith 1 f) (C : ℝ)
+    (hC : ∀ x, |f x| ≤ C) : sInt (s₁ - s₂) f = sInt s₁ f - sInt s₂ f := by
+  have I : ∀ (ν : Measure X) [IsFiniteMeasure ν], Integrable f ν :=
+    fun ν _ => integrable_bdd f hf C hC ν
+  have h1 := SignedMeasure.toSignedMeasure_toJordanDecomposition (s₁ - s₂)
+  have h2 := SignedMeasure.toSignedMeasure_toJordanDecomposition s₁
+  have h3 := SignedMeasure.toSignedMeasure_toJordanDecomposition s₂
+  simp only [JordanDecomposition.toSignedMeasure] at h1 h2 h3
+  have key : ((s₁ - s₂).toJordanDecomposition.posPart + s₁.toJordanDecomposition.negPart
+        + s₂.toJordanDecomposition.posPart).toSignedMeasure
+      = ((s₁ - s₂).toJordanDecomposition.negPart + s₁.toJordanDecomposition.posPart
+        + s₂.toJordanDecomposition.negPart).toSignedMeasure := by
+    rw [Measure.toSignedMeasure_add, Measure.toSignedMeasure_add, Measure.toSignedMeasure_add,
+      Measure.toSignedMeasure_add]
+    have h4 : (s₁ - s₂).toJordanDecomposition.posPart.toSignedMeasure
+        - (s₁ - s₂).toJordanDecomposition.negPart.toSignedMeasure
+        = (s₁.toJordanDecomposition.posPart.toSignedMeasure
+            - s₁.toJordanDecomposition.negPart.toSignedMeasure)
+          - (s₂.toJordanDecomposition.posPart.toSignedMeasure
+            - s₂.toJordanDecomposition.negPart.toSignedMeasure) := by
+      rw [h1, h2, h3]
+    rw [← sub_eq_zero] at h4 ⊢
+    rw [← h4]
+    abel
+  have key' := (Measure.toSignedMeasure_eq_toSignedMeasure_iff).mp key
+  have e1 : ∫ x, f x ∂((s₁ - s₂).toJordanDecomposition.posPart + s₁.toJordanDecomposition.negPart
+        + s₂.toJordanDecomposition.posPart)
+      = ∫ x, f x ∂(s₁ - s₂).toJordanDecomposition.posPart
+        + ∫ x, f x ∂s₁.toJordanDecomposition.negPart
+        + ∫ x, f x ∂s₂.toJordanDecomposition.posPart := by
+    rw [integral_add_measure (I _) (I _), integral_add_measure (I _) (I _)]
+  have e2 : ∫ x, f x ∂((s₁ - s₂).toJordanDecomposition.negPart + s₁.toJordanDecomposition.posPart
+        + s₂.toJordanDecomposition.negPart)
+      = ∫ x, f x ∂(s₁ - s₂).toJordanDecomposition.negPart
+        + ∫ x, f x ∂s₁.toJordanDecomposition.posPart
+        + ∫ x, f x ∂s₂.toJordanDecomposition.negPart := by
+    rw [integral_add_measure (I _) (I _), integral_add_measure (I _) (I _)]
+  rw [key'] at e1
   unfold sInt
-  have hneg1 : ∫ x, (-f) x ∂(v - μ).toJordanDecomposition.posPart =
-      -∫ x, f x ∂(v - μ).toJordanDecomposition.posPart := integral_neg f
-  have hneg2 : ∫ x, (-f) x ∂(v - μ).toJordanDecomposition.negPart =
-      -∫ x, f x ∂(v - μ).toJordanDecomposition.negPart := integral_neg f
-  rw [hneg1, hneg2]
   linarith
 
-private lemma two_dirac_innerRegular {X : Type} [MetricSpace X] [MeasurableSpace X] [BorelSpace X]
-    (a b : X) (c : ℝ≥0) :
-    ((c : ℝ≥0∞) • Measure.dirac a + (c : ℝ≥0∞) • Measure.dirac b).InnerRegular := by
-  refine ⟨fun s hs r hr => ?_⟩
-  by_cases ha : a ∈ s <;> by_cases hb : b ∈ s
-  · refine ⟨{a, b}, ?_, isCompact_singleton.union isCompact_singleton, ?_⟩
-    · intro x hx
-      rcases hx with rfl | rfl <;> assumption
-    · have hmeas : MeasurableSet ({a, b} : Set X) := (measurableSet_singleton a).union (measurableSet_singleton b)
-      simpa [Measure.add_apply, Measure.smul_apply, Measure.dirac_apply' _ hs,
-        Measure.dirac_apply' _ hmeas, ha, hb] using hr
-  · refine ⟨{a}, Set.singleton_subset_iff.2 ha, isCompact_singleton, ?_⟩
-    have hba : b ∉ ({a} : Set X) := by
-      intro h; exact hb (Set.mem_singleton_iff.1 h ▸ ha)
-    simpa [Measure.add_apply, Measure.smul_apply, Measure.dirac_apply' _ hs,
-      Measure.dirac_apply' _ (measurableSet_singleton a), ha, hb, hba] using hr
-  · refine ⟨{b}, Set.singleton_subset_iff.2 hb, isCompact_singleton, ?_⟩
-    have hab : a ∉ ({b} : Set X) := by
-      intro h; exact ha (Set.mem_singleton_iff.1 h ▸ hb)
-    simpa [Measure.add_apply, Measure.smul_apply, Measure.dirac_apply' _ hs,
-      Measure.dirac_apply' _ (measurableSet_singleton b), ha, hb, hab] using hr
-  · simp [Measure.add_apply, Measure.smul_apply, Measure.dirac_apply' _ hs, ha, hb] at hr
+lemma innerRegular_dirac (a : X) : (Measure.dirac a).InnerRegular := by
+  constructor
+  intro U hU r hr
+  by_cases ha : a ∈ U
+  · refine ⟨{a}, Set.singleton_subset_iff.mpr ha, isCompact_singleton, ?_⟩
+    rwa [Measure.dirac_apply_of_mem (Set.mem_singleton a), ← Measure.dirac_apply_of_mem ha]
+  · rw [Measure.dirac_apply' a hU, Set.indicator_of_notMem ha] at hr
+    simp at hr
 
-private noncomputable def twoPointSM {X : Type} [MeasurableSpace X] (c : ℝ≥0) (a b : X) :
-    SignedMeasure X :=
-  have _ : IsFiniteMeasure ((c : ℝ≥0∞) • Measure.dirac a) := ⟨by simp⟩
-  have _ : IsFiniteMeasure ((c : ℝ≥0∞) • Measure.dirac b) := ⟨by simp⟩
-  ((c : ℝ≥0∞) • Measure.dirac a).toSignedMeasure - ((c : ℝ≥0∞) • Measure.dirac b).toSignedMeasure
-
-private lemma twoPointSM_jordan {X : Type} [MetricSpace X] [MeasurableSpace X] [BorelSpace X]
-    (c : ℝ≥0) {a b : X} (hab : a ≠ b) :
-    (twoPointSM c a b).toJordanDecomposition.posPart = (c : ℝ≥0∞) • Measure.dirac a ∧
-      (twoPointSM c a b).toJordanDecomposition.negPart = (c : ℝ≥0∞) • Measure.dirac b := by
-  have _ : IsFiniteMeasure ((c : ℝ≥0∞) • Measure.dirac a) := ⟨by simp⟩
-  have _ : IsFiniteMeasure ((c : ℝ≥0∞) • Measure.dirac b) := ⟨by simp⟩
-  have hmut : ((c : ℝ≥0∞) • Measure.dirac a).MutuallySingular ((c : ℝ≥0∞) • Measure.dirac b) := by
+/-- The Jordan decomposition `c δ_a - c δ_b`. -/
+noncomputable def jd (a b : X) (hab : a ≠ b) (c : ℝ≥0) : JordanDecomposition X where
+  posPart := c • Measure.dirac a
+  negPart := c • Measure.dirac b
+  mutuallySingular := by
     refine ⟨{b}, measurableSet_singleton b, ?_, ?_⟩
-    · simp [Measure.dirac_apply' _ (measurableSet_singleton b), hab]
-    · simp [Measure.dirac_apply' _ (measurableSet_singleton b).compl]
-  let jd : JordanDecomposition X :=
-    { posPart := (c : ℝ≥0∞) • Measure.dirac a
-      negPart := (c : ℝ≥0∞) • Measure.dirac b
-      mutuallySingular := hmut }
-  have hjd : (twoPointSM c a b).toJordanDecomposition = jd := by
-    apply JordanDecomposition.toSignedMeasure_injective
-    rw [SignedMeasure.toSignedMeasure_toJordanDecomposition]
-    rfl
-  rw [hjd]
-  exact ⟨rfl, rfl⟩
+    · simp [Measure.dirac_apply' a (measurableSet_singleton b), hab]
+    · simp [Measure.dirac_apply' b (measurableSet_singleton b).compl]
 
-private lemma twoPointSM_mem_M {X : Type} [MetricSpace X] [MeasurableSpace X] [BorelSpace X]
-    {x₀ : X} (c : ℝ≥0) {a : X} (ha : a ≠ x₀)
-    (hc1 : (2 : ℝ≥0∞) * (c : ℝ≥0∞) ≤ 1)
-    (hc2 : (c : ℝ≥0∞) * ENNReal.ofReal (dist a x₀) ≤ 1) :
-    twoPointSM c a x₀ ∈ M x₀ := by
-  obtain ⟨hpos, hneg⟩ := twoPointSM_jordan c ha
-  have htv : (twoPointSM c a x₀).totalVariation =
-      (c : ℝ≥0∞) • Measure.dirac a + (c : ℝ≥0∞) • Measure.dirac x₀ := by
-    change (twoPointSM c a x₀).toJordanDecomposition.posPart +
-      (twoPointSM c a x₀).toJordanDecomposition.negPart = _
-    rw [hpos, hneg]
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · rw [htv]
-    exact two_dirac_innerRegular a x₀ c
-  · unfold twoPointSM
-    simp
-  · rw [htv]
-    simp only [Measure.add_apply, Measure.smul_apply, smul_eq_mul,
-      Measure.dirac_apply' _ MeasurableSet.univ, Set.indicator_univ, Pi.one_apply, mul_one]
-    rwa [← two_mul]
-  · rw [htv, lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure,
-      lintegral_dirac' _ (by fun_prop), lintegral_dirac' _ (by fun_prop)]
-    simpa [dist_self] using hc2
+/-- The signed measure `c (δ_a - δ_b)`. -/
+noncomputable def uu (a b : X) (hab : a ≠ b) (c : ℝ≥0) : SignedMeasure X :=
+  (jd a b hab c).toSignedMeasure
 
-private lemma sInt_twoPointSM_sub {X : Type} [MetricSpace X] [MeasurableSpace X] [BorelSpace X]
-    {x₀ a b : X} (ha : a ≠ x₀) (hb : b ≠ x₀) (ca cb : ℝ≥0)
-    (hca1 : (2 : ℝ≥0∞) * (ca : ℝ≥0∞) ≤ 1) (hca2 : (ca : ℝ≥0∞) * ENNReal.ofReal (dist a x₀) ≤ 1)
-    (hcb1 : (2 : ℝ≥0∞) * (cb : ℝ≥0∞) ≤ 1) (hcb2 : (cb : ℝ≥0∞) * ENNReal.ofReal (dist b x₀) ≤ 1)
-    {f : X → ℝ} (hf_lip : LipschitzWith 1 f) (hf0 : f x₀ = 0) :
-    sInt (twoPointSM ca a x₀ - twoPointSM cb b x₀) f = (ca : ℝ) * f a - (cb : ℝ) * f b := by
-  have hu : twoPointSM ca a x₀ ∈ M x₀ := twoPointSM_mem_M ca ha hca1 hca2
-  have hv : twoPointSM cb b x₀ ∈ M x₀ := twoPointSM_mem_M cb hb hcb1 hcb2
-  have hzero : (0 : SignedMeasure X) ∈ M x₀ := by
-    have h0 : (0 : SignedMeasure X).totalVariation = 0 := by
-      rw [SignedMeasure.totalVariation_eq_variation]; simp
-    refine ⟨?_, by simp, by simp [h0], by simp [h0]⟩
-    rw [h0]
-    exact ⟨fun _ _ r hr => by simp at hr⟩
-  have htri := sInt_sub_triangle hu hv hzero hf_lip hf0
-  simp only [sub_zero] at htri
-  rw [htri]
-  obtain ⟨hpos_a, hneg_a⟩ := twoPointSM_jordan ca ha
-  obtain ⟨hpos_b, hneg_b⟩ := twoPointSM_jordan cb hb
+lemma uu_jd (a b : X) (hab : a ≠ b) (c : ℝ≥0) :
+    (uu a b hab c).toJordanDecomposition = jd a b hab c :=
+  JordanDecomposition.toJordanDecomposition_toSignedMeasure _
+
+lemma sInt_uu (a b : X) (hab : a ≠ b) (c : ℝ≥0) (f : X → ℝ) :
+    sInt (uu a b hab c) f = c * f a - c * f b := by
   unfold sInt
-  rw [hpos_a, hneg_a, hpos_b, hneg_b]
-  simp only [integral_smul_measure, ENNReal.coe_toReal, integral_dirac, hf0, Pi.neg_apply,
-    smul_eq_mul, mul_zero, sub_zero, mul_neg]
-  ring
+  rw [uu_jd]
+  simp only [jd]
+  rw [integral_smul_nnreal_measure, integral_smul_nnreal_measure, integral_dirac, integral_dirac]
+  simp [NNReal.smul_def]
 
-private lemma not_KRCompact_real : ¬ KRCompact ℝ (0 : ℝ) := by
-  intro hcomp
-  let c : ℕ → ℝ≥0 := fun n => ⟨1 / (2 * ((n : ℝ) + 1)), by positivity⟩
-  have hc_coe : ∀ n : ℕ, (c n : ℝ) = 1 / (2 * ((n : ℝ) + 1)) := fun _ => rfl
-  let u : ℕ → SignedMeasure ℝ := fun n => twoPointSM (c n) ((n : ℝ) + 1) 0
-  have hbound_c : ∀ m : ℕ, (2 : ℝ≥0∞) * (c m : ℝ≥0∞) ≤ 1 ∧
-      (c m : ℝ≥0∞) * ENNReal.ofReal (dist ((m : ℝ) + 1) (0 : ℝ)) ≤ 1 := by
-    intro m
-    refine ⟨?_, ?_⟩
-    · have hreal : (2 : ℝ) * (c m : ℝ) ≤ 1 := by
-        rw [hc_coe]
-        have hpos : (0 : ℝ) < (m : ℝ) + 1 := by positivity
-        field_simp
+lemma uu_mem (a b : X) (hab : a ≠ b) (c : ℝ≥0) (x₀ : X) (h2c : 2 * (c : ℝ) ≤ 1)
+    (hmom : (c : ℝ) * dist a x₀ + c * dist b x₀ ≤ 1) : uu a b hab c ∈ M x₀ := by
+  have hc2 : (c : ENNReal) + c ≤ 1 := by
+    have : ((c + c : ℝ≥0) : ENNReal) ≤ ((1 : ℝ≥0) : ENNReal) := by
+      rw [ENNReal.coe_le_coe]
+      have : ((c + c : ℝ≥0) : ℝ) ≤ ((1 : ℝ≥0) : ℝ) := by push_cast; linarith
+      exact_mod_cast this
+    simpa using this
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · unfold SignedMeasure.totalVariation
+    rw [uu_jd]
+    simp only [jd]
+    have := innerRegular_dirac a
+    have := innerRegular_dirac b
+    infer_instance
+  · unfold uu JordanDecomposition.toSignedMeasure
+    simp [jd, measureReal_def]
+  · unfold SignedMeasure.totalVariation
+    rw [uu_jd]
+    simp only [jd]
+    simpa using hc2
+  · unfold SignedMeasure.totalVariation
+    rw [uu_jd]
+    simp only [jd]
+    rw [lintegral_add_measure, lintegral_smul_measure, lintegral_smul_measure, lintegral_dirac,
+      lintegral_dirac]
+    have h1 : (c • ENNReal.ofReal (dist a x₀) + c • ENNReal.ofReal (dist b x₀) : ENNReal)
+        = ENNReal.ofReal ((c : ℝ) * dist a x₀ + c * dist b x₀) := by
+      rw [ENNReal.ofReal_add (by positivity) (by positivity),
+        ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_mul (by positivity)]
+      simp [ENNReal.smul_def]
+    rw [h1]
+    exact ENNReal.ofReal_le_one.mpr hmom
+
+/-- A sequence in `M` without KR-Cauchy subsequences refutes compactness. -/
+lemma not_compact (x₀ : X) (u : ℕ → SignedMeasure X) (hu : ∀ n, u n ∈ M x₀)
+    (hsep : ∀ φ : ℕ → ℕ, StrictMono φ → ∀ A : ℕ, ∃ n ≥ A, ∃ m ≥ A, ∃ f : X → ℝ,
+      LipschitzWith 1 f ∧ f x₀ = 0 ∧ (∃ C, ∀ x, |f x| ≤ C) ∧
+      1 / 4 ≤ sInt (u (φ n)) f - sInt (u (φ m)) f) : ¬ KRCompact X x₀ := by
+  intro h
+  obtain ⟨μ, -, φ, hφ, hlim⟩ := h u hu
+  have hpos : (0 : EReal) < ((1 / 16 : ℝ) : EReal) := by
+    exact_mod_cast (by norm_num : (0 : ℝ) < 1 / 16)
+  have hev := (tendsto_order.mp hlim).2 _ hpos
+  obtain ⟨A, hA⟩ := eventually_atTop.mp hev
+  obtain ⟨n, hn, m, hm, f, hf, hf0, ⟨C, hC⟩, hsepf⟩ := hsep φ hφ A
+  have b1 : sInt (u (φ n)) f - sInt μ f < 1 / 16 := by
+    have h1 : ((sInt (u (φ n) - μ) f : ℝ) : EReal) ≤ KR x₀ (u (φ n) - μ) :=
+      le_iSup (fun g : {f : X → ℝ // LipschitzWith 1 f ∧ f x₀ = 0} =>
+        ((sInt (u (φ n) - μ) g.1 : ℝ) : EReal)) ⟨f, hf, hf0⟩
+    have h2 := lt_of_le_of_lt h1 (hA n hn)
+    rw [EReal.coe_lt_coe_iff] at h2
+    rwa [sInt_sub _ _ f hf C hC] at h2
+  have b2 : sInt μ f - sInt (u (φ m)) f < 1 / 16 := by
+    have hnf : LipschitzWith 1 (fun x => - f x) := hf.neg
+    have hnC : ∀ x, |(fun x => - f x) x| ≤ C := by
+      intro x; simpa using hC x
+    have h1 : ((sInt (u (φ m) - μ) (fun x => - f x) : ℝ) : EReal) ≤ KR x₀ (u (φ m) - μ) :=
+      le_iSup (fun g : {f : X → ℝ // LipschitzWith 1 f ∧ f x₀ = 0} =>
+        ((sInt (u (φ m) - μ) g.1 : ℝ) : EReal)) ⟨fun x => - f x, hnf, by simp [hf0]⟩
+    have h2 := lt_of_le_of_lt h1 (hA m hm)
+    rw [EReal.coe_lt_coe_iff] at h2
+    rw [sInt_sub _ _ _ hnf C hnC] at h2
+    have e : ∀ s : SignedMeasure X, sInt s (fun x => - f x) = - sInt s f := by
+      intro s
+      unfold sInt
+      rw [integral_neg, integral_neg]
+      ring
+    rw [e, e] at h2
+    linarith
+  linarith
+
+end gen
+
+/-- The measures `(δ_{n+2} - δ_0) / (n+2)` on the real line. -/
+noncomputable def uR (n : ℕ) : SignedMeasure ℝ :=
+  uu ((n : ℝ) + 2) 0 (by positivity) (1 / ((n : ℝ≥0) + 2))
+
+lemma coe_c (n : ℕ) : ((1 / ((n : ℝ≥0) + 2) : ℝ≥0) : ℝ) = 1 / ((n : ℝ) + 2) := by
+  push_cast; rfl
+
+lemma coe_half : ((1 / 2 : ℝ≥0) : ℝ) = 1 / 2 := by
+  push_cast; rfl
+
+lemma not_compact_real : ¬ KRCompact ℝ 0 := by
+  apply not_compact 0 uR
+  · intro n
+    apply uu_mem
+    · have h : (2 : ℝ) ≤ (n : ℝ) + 2 := by have := Nat.cast_nonneg (α := ℝ) n; linarith
+      rw [coe_c]
+      rw [mul_one_div, div_le_one (by positivity)]
+      exact h
+    · rw [coe_c]
+      have hp : (0 : ℝ) < (n : ℝ) + 2 := by positivity
+      rw [dist_self, Real.dist_eq, sub_zero, abs_of_pos hp, mul_zero, add_zero,
+        one_div_mul_cancel hp.ne']
+  · intro φ hφ A
+    have hmA : φ (2 * φ A + 2 + A) ≥ 2 * φ A + 2 + A := hφ.id_le _
+    refine ⟨A, le_refl A, 2 * φ A + 2 + A, by omega, fun x => min ‖x‖ ((φ A : ℝ) + 2),
+      lipschitzWith_one_norm.min_const _, ?_, ⟨(φ A : ℝ) + 2, ?_⟩, ?_⟩
+    · have : (0 : ℝ) ≤ (φ A : ℝ) + 2 := by positivity
+      simp [this]
+    · intro x
+      have h0 : (0 : ℝ) ≤ (φ A : ℝ) + 2 := by positivity
+      rw [abs_of_nonneg (le_min (norm_nonneg x) h0)]
+      exact min_le_right _ _
+    · unfold uR
+      rw [sInt_uu, sInt_uu]
+      have hpA : (0 : ℝ) < (φ A : ℝ) + 2 := by positivity
+      have hpm : (0 : ℝ) < (φ (2 * φ A + 2 + A) : ℝ) + 2 := by positivity
+      have hge : 2 * ((φ A : ℝ) + 2) ≤ (φ (2 * φ A + 2 + A) : ℝ) + 2 := by
+        have : (2 * φ A + 2 + A : ℕ) ≤ φ (2 * φ A + 2 + A) := hmA
+        have h' : ((2 * φ A + 2 + A : ℕ) : ℝ) ≤ (φ (2 * φ A + 2 + A) : ℝ) := by exact_mod_cast this
+        push_cast at h'
+        have := Nat.cast_nonneg (α := ℝ) A
         linarith
-      exact_mod_cast (show (2 : ℝ≥0) * c m ≤ 1 from hreal)
-    · have hdist : dist ((m : ℝ) + 1) (0 : ℝ) = (m : ℝ) + 1 := by
-        rw [Real.dist_eq, sub_zero, abs_of_pos (by positivity)]
-      rw [hdist]
-      have hreal : (c m : ℝ) * ((m : ℝ) + 1) = 1 / 2 := by
-        rw [hc_coe]
-        have hpos : (0 : ℝ) < (m : ℝ) + 1 := by positivity
-        field_simp
-      rw [← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_mul (NNReal.coe_nonneg _), hreal]
+      rw [coe_c, coe_c]
+      simp only [norm_zero]
+      rw [Real.norm_of_nonneg hpA.le, Real.norm_of_nonneg hpm.le, min_self,
+        min_eq_left (by positivity : (0 : ℝ) ≤ (φ A : ℝ) + 2),
+        min_eq_right (by linarith : (φ A : ℝ) + 2 ≤ (φ (2 * φ A + 2 + A) : ℝ) + 2)]
+      have h1 : 1 / ((φ A : ℝ) + 2) * ((φ A : ℝ) + 2) = 1 := one_div_mul_cancel hpA.ne'
+      have h2 : 1 / ((φ (2 * φ A + 2 + A) : ℝ) + 2) * ((φ A : ℝ) + 2) ≤ 1 / 2 := by
+        rw [one_div_mul_eq_div, div_le_iff₀ hpm]
+        linarith
+      rw [h1]
+      linarith
+
+/-- The indicator sequences in the space of bounded sequences. -/
+noncomputable def ev (n : ℕ) : ℕ →ᵇ ℝ :=
+  BoundedContinuousFunction.ofNormedAddCommGroupDiscrete (fun k => if k = n then 1 else 0) 1
+    (by intro x; split_ifs <;> simp)
+
+lemma ev_apply (n k : ℕ) : ev n k = if k = n then 1 else 0 := rfl
+
+lemma ev_mem (n : ℕ) : ev n ∈ Metric.closedBall (0 : ℕ →ᵇ ℝ) 1 := by
+  rw [Metric.mem_closedBall, dist_zero_right, BoundedContinuousFunction.norm_le zero_le_one]
+  intro x
+  rw [ev_apply]
+  split_ifs <;> simp
+
+lemma not_compact_ball : ¬ (∀ (E : Type) [NormedAddCommGroup E] [NormedSpace ℝ E]
+    [CompleteSpace E] [MeasurableSpace E] [BorelSpace E],
+    KRCompact (Metric.closedBall (0 : E) 1) ⟨0, Metric.mem_closedBall_self zero_le_one⟩) := by
+  intro h
+  let _ : MeasurableSpace (ℕ →ᵇ ℝ) := borel _
+  have : BorelSpace (ℕ →ᵇ ℝ) := ⟨rfl⟩
+  have h' := h (ℕ →ᵇ ℝ)
+  revert h'
+  have hne : ∀ n, (⟨ev n, ev_mem n⟩ : Metric.closedBall (0 : ℕ →ᵇ ℝ) 1)
+      ≠ ⟨0, Metric.mem_closedBall_self zero_le_one⟩ := by
+    intro n hn
+    have h1 := congrArg (fun x : Metric.closedBall (0 : ℕ →ᵇ ℝ) 1 => (x.1 : ℕ →ᵇ ℝ) n) hn
+    simp [ev_apply] at h1
+  apply not_compact _ (fun n => uu ⟨ev n, ev_mem n⟩ ⟨0, Metric.mem_closedBall_self zero_le_one⟩
+    (hne n) (1 / 2))
+  · intro n
+    apply uu_mem
+    · rw [coe_half]
       norm_num
-  have hu : ∀ n : ℕ, u n ∈ M (0 : ℝ) := fun n =>
-    twoPointSM_mem_M (c n) (by positivity) (hbound_c n).1 (hbound_c n).2
-  obtain ⟨μ, hμ, φ, hφ_mono, hφ_tend⟩ := hcomp u hu
-  have h_small : ∀ᶠ k in atTop, KR (0 : ℝ) (u (φ k) - μ) < ((1 / 16 : ℝ) : EReal) := by
-    have hlt : (0 : EReal) < ((1 / 16 : ℝ) : EReal) := by
-      exact_mod_cast (by norm_num : (0 : ℝ) < 1 / 16)
-    exact hφ_tend.eventually (Iio_mem_nhds hlt)
-  rw [Filter.eventually_atTop] at h_small
-  obtain ⟨N, hN⟩ := h_small
-  let k1 : ℕ := N
-  let k2 : ℕ := max N (2 * φ k1 + 3)
-  have hk1 : KR (0 : ℝ) (u (φ k1) - μ) < ((1 / 16 : ℝ) : EReal) := hN k1 le_rfl
-  have hk2 : KR (0 : ℝ) (u (φ k2) - μ) < ((1 / 16 : ℝ) : EReal) := hN k2 (le_max_left _ _)
-  have hφ_ge : 2 * φ k1 + 3 ≤ φ k2 := le_trans (le_max_right N (2 * φ k1 + 3)) (hφ_mono.id_le k2)
-  let f : ℝ → ℝ := fun x => max 0 (x - ((φ k1 : ℝ) + 1))
-  have hf_lip : LipschitzWith 1 f := by
-    refine LipschitzWith.of_dist_le_mul fun x y => ?_
-    simp only [NNReal.coe_one, one_mul, Real.dist_eq, f]
-    have h1 := le_abs_self (x - y)
-    have h2 := neg_le_abs (x - y)
-    rw [abs_le]
-    rcases le_total 0 (x - ((φ k1 : ℝ) + 1)) with hx | hx <;>
-      rcases le_total 0 (y - ((φ k1 : ℝ) + 1)) with hy | hy
-    · rw [max_eq_right hx, max_eq_right hy]; constructor <;> linarith
-    · rw [max_eq_right hx, max_eq_left hy]; constructor <;> linarith
-    · rw [max_eq_left hx, max_eq_right hy]; constructor <;> linarith
-    · rw [max_eq_left hx, max_eq_left hy]; constructor <;> linarith
-  have hf0 : f 0 = 0 := by
-    dsimp only [f]
-    apply max_eq_left
-    linarith
-  have hfneg_lip : LipschitzWith 1 (-f) := hf_lip.neg
-  have hfneg0 : (-f) 0 = 0 := by simp [hf0]
-  have h1 : ((sInt (u (φ k2) - μ) f : ℝ) : EReal) ≤ KR (0 : ℝ) (u (φ k2) - μ) :=
-    le_iSup (fun g : {g : ℝ → ℝ // LipschitzWith 1 g ∧ g 0 = 0} =>
-      ((sInt (u (φ k2) - μ) g.1 : ℝ) : EReal)) ⟨f, hf_lip, hf0⟩
-  have h2 : ((sInt (u (φ k1) - μ) (-f) : ℝ) : EReal) ≤ KR (0 : ℝ) (u (φ k1) - μ) :=
-    le_iSup (fun g : {g : ℝ → ℝ // LipschitzWith 1 g ∧ g 0 = 0} =>
-      ((sInt (u (φ k1) - μ) g.1 : ℝ) : EReal)) ⟨-f, hfneg_lip, hfneg0⟩
-  have h1R : sInt (u (φ k2) - μ) f < 1 / 16 := by exact_mod_cast (lt_of_le_of_lt h1 hk2)
-  have h2R : sInt (u (φ k1) - μ) (-f) < 1 / 16 := by exact_mod_cast (lt_of_le_of_lt h2 hk1)
-  have htri : sInt (u (φ k2) - u (φ k1)) f =
-      sInt (u (φ k2) - μ) f + sInt (u (φ k1) - μ) (-f) :=
-    sInt_sub_triangle (hu (φ k2)) (hu (φ k1)) hμ hf_lip hf0
-  have hval : sInt (u (φ k2) - u (φ k1)) f =
-      (c (φ k2) : ℝ) * f ((φ k2 : ℝ) + 1) - (c (φ k1) : ℝ) * f ((φ k1 : ℝ) + 1) :=
-    sInt_twoPointSM_sub (by positivity) (by positivity) (c (φ k2)) (c (φ k1))
-      (hbound_c (φ k2)).1 (hbound_c (φ k2)).2 (hbound_c (φ k1)).1 (hbound_c (φ k1)).2 hf_lip hf0
-  have hf_k1 : f ((φ k1 : ℝ) + 1) = 0 := by simp [f]
-  have hf_k2 : f ((φ k2 : ℝ) + 1) = (φ k2 : ℝ) - (φ k1 : ℝ) := by
-    dsimp only [f]
-    have hle : (φ k1 : ℝ) ≤ (φ k2 : ℝ) := by exact_mod_cast (by omega : φ k1 ≤ φ k2)
-    rw [max_eq_right (by linarith)]
-    ring
-  rw [hf_k1, hf_k2, mul_zero, sub_zero] at hval
-  have hlower : 1 / 4 ≤ (c (φ k2) : ℝ) * ((φ k2 : ℝ) - (φ k1 : ℝ)) := by
-    rw [hc_coe]
-    have hgeR : 2 * (φ k1 : ℝ) + 3 ≤ (φ k2 : ℝ) := by exact_mod_cast hφ_ge
-    have hpos : (0 : ℝ) < 2 * ((φ k2 : ℝ) + 1) := by positivity
-    rw [one_div_mul_eq_div, le_div_iff₀ hpos]
-    linarith
-  linarith
-
-private abbrev BSpace : Type := BoundedContinuousFunction ℕ ℝ
-
-private lemma not_KRCompact_ball [MeasurableSpace BSpace] [BorelSpace BSpace] :
-    ¬ KRCompact (Metric.closedBall (0 : BSpace) 1) ⟨0, Metric.mem_closedBall_self zero_le_one⟩ := by
-  intro hcomp
-  let e : ℕ → Metric.closedBall (0 : BSpace) 1 := fun n =>
-    ⟨BoundedContinuousFunction.mkOfBound
-        ⟨fun m : ℕ => if m = n then (1 : ℝ) else 0, continuous_of_discreteTopology⟩
-        1 (fun x y => by
-          change dist (if x = n then (1 : ℝ) else 0) (if y = n then (1 : ℝ) else 0) ≤ 1
-          split_ifs <;> norm_num),
-      by
-        rw [Metric.mem_closedBall, dist_zero_right]
-        exact (BoundedContinuousFunction.norm_le zero_le_one).2 fun m => by
-          change ‖if m = n then (1 : ℝ) else 0‖ ≤ 1
-          split_ifs <;> norm_num⟩
-  let x0 : Metric.closedBall (0 : BSpace) 1 := ⟨0, Metric.mem_closedBall_self zero_le_one⟩
-  have he_ne : ∀ n : ℕ, e n ≠ x0 := by
-    intro n hEq
-    have hv := congrArg (fun p : Metric.closedBall (0 : BSpace) 1 => p.1 n) hEq
-    change (if n = n then (1 : ℝ) else 0) = 0 at hv
-    simp at hv
-  let c : ℝ≥0 := ⟨1 / 2, by norm_num⟩
-  let u : ℕ → SignedMeasure (Metric.closedBall (0 : BSpace) 1) := fun n => twoPointSM c (e n) x0
-  have hc1 : (2 : ℝ≥0∞) * (c : ℝ≥0∞) ≤ 1 := by
-    have : (2 : ℝ≥0) * c = 1 := by
-      apply NNReal.eq
-      change (2 : ℝ) * (1 / 2 : ℝ) = 1
+    · rw [coe_half]
+      rw [dist_self, Subtype.dist_eq]
+      have := Metric.mem_closedBall.mp (ev_mem n)
+      linarith
+  · intro φ hφ A
+    refine ⟨A, le_refl A, A + 1, by omega,
+      fun x => (x.1 : ℕ →ᵇ ℝ) (φ A), ?_, ?_, ⟨1, ?_⟩, ?_⟩
+    · apply LipschitzWith.mk_one
+      intro x y
+      rw [Subtype.dist_eq]
+      exact BoundedContinuousFunction.dist_coe_le_dist (φ A)
+    · rfl
+    · intro x
+      have h1 := BoundedContinuousFunction.norm_coe_le_norm (x.1 : ℕ →ᵇ ℝ) (φ A)
+      have h2 := Metric.mem_closedBall.mp x.2
+      rw [dist_zero_right] at h2
+      rw [Real.norm_eq_abs] at h1
+      linarith
+    · rw [sInt_uu, sInt_uu]
+      have hneq : φ A ≠ φ (A + 1) := (hφ (Nat.lt_succ_self A)).ne
+      rw [coe_half]
+      simp only [ev_apply, if_pos, if_neg hneq, BoundedContinuousFunction.coe_zero,
+        Pi.zero_apply]
       norm_num
-    exact_mod_cast this.le
-  have hc2 : ∀ n : ℕ, (c : ℝ≥0∞) * ENNReal.ofReal (dist (e n) x0) ≤ 1 := by
-    intro n
-    have hd : dist (e n) x0 ≤ 1 := Metric.mem_closedBall.1 (e n).2
-    calc (c : ℝ≥0∞) * ENNReal.ofReal (dist (e n) x0)
-        ≤ (c : ℝ≥0∞) * ENNReal.ofReal 1 := by gcongr
-      _ = (c : ℝ≥0∞) := by simp
-      _ ≤ 1 := by exact_mod_cast (show c ≤ 1 by change (1 / 2 : ℝ) ≤ 1; norm_num)
-  have hu : ∀ n : ℕ, u n ∈ M x0 := fun n => twoPointSM_mem_M c (he_ne n) hc1 (hc2 n)
-  obtain ⟨μ, hμ, φ, hφ_mono, hφ_tend⟩ := hcomp u hu
-  have h_small : ∀ᶠ k in atTop, KR x0 (u (φ k) - μ) < ((1 / 8 : ℝ) : EReal) := by
-    have hlt : (0 : EReal) < ((1 / 8 : ℝ) : EReal) := by
-      exact_mod_cast (by norm_num : (0 : ℝ) < 1 / 8)
-    exact hφ_tend.eventually (Iio_mem_nhds hlt)
-  rw [Filter.eventually_atTop] at h_small
-  obtain ⟨N, hN⟩ := h_small
-  let k1 : ℕ := N
-  let k2 : ℕ := N + 1
-  have hk1 : KR x0 (u (φ k1) - μ) < ((1 / 8 : ℝ) : EReal) := hN k1 le_rfl
-  have hk2 : KR x0 (u (φ k2) - μ) < ((1 / 8 : ℝ) : EReal) := hN k2 (Nat.le_succ N)
-  have hφ_ne : φ k1 ≠ φ k2 := ne_of_lt (hφ_mono (Nat.lt_succ_self N))
-  let f : Metric.closedBall (0 : BSpace) 1 → ℝ := fun p => p.1 (φ k2)
-  have hf_lip : LipschitzWith 1 f := by
-    refine LipschitzWith.of_dist_le_mul fun p q => ?_
-    simp only [NNReal.coe_one, one_mul, f]
-    exact BoundedContinuousFunction.dist_coe_le_dist (φ k2)
-  have hf0 : f x0 = 0 := rfl
-  have hfneg_lip : LipschitzWith 1 (-f) := hf_lip.neg
-  have hfneg0 : (-f) x0 = 0 := by simp [hf0]
-  have h1 : ((sInt (u (φ k2) - μ) f : ℝ) : EReal) ≤ KR x0 (u (φ k2) - μ) :=
-    le_iSup (fun g : {g : Metric.closedBall (0 : BSpace) 1 → ℝ // LipschitzWith 1 g ∧ g x0 = 0} =>
-      ((sInt (u (φ k2) - μ) g.1 : ℝ) : EReal)) ⟨f, hf_lip, hf0⟩
-  have h2 : ((sInt (u (φ k1) - μ) (-f) : ℝ) : EReal) ≤ KR x0 (u (φ k1) - μ) :=
-    le_iSup (fun g : {g : Metric.closedBall (0 : BSpace) 1 → ℝ // LipschitzWith 1 g ∧ g x0 = 0} =>
-      ((sInt (u (φ k1) - μ) g.1 : ℝ) : EReal)) ⟨-f, hfneg_lip, hfneg0⟩
-  have h1R : sInt (u (φ k2) - μ) f < 1 / 8 := by exact_mod_cast (lt_of_le_of_lt h1 hk2)
-  have h2R : sInt (u (φ k1) - μ) (-f) < 1 / 8 := by exact_mod_cast (lt_of_le_of_lt h2 hk1)
-  have htri : sInt (u (φ k2) - u (φ k1)) f =
-      sInt (u (φ k2) - μ) f + sInt (u (φ k1) - μ) (-f) :=
-    sInt_sub_triangle (hu (φ k2)) (hu (φ k1)) hμ hf_lip hf0
-  have hval : sInt (u (φ k2) - u (φ k1)) f = (c : ℝ) * f (e (φ k2)) - (c : ℝ) * f (e (φ k1)) :=
-    sInt_twoPointSM_sub (he_ne (φ k2)) (he_ne (φ k1)) c c hc1 (hc2 (φ k2)) hc1 (hc2 (φ k1)) hf_lip hf0
-  have hfk2 : f (e (φ k2)) = 1 := by change (if φ k2 = φ k2 then (1 : ℝ) else 0) = 1; simp
-  have hfk1 : f (e (φ k1)) = 0 := by change (if φ k2 = φ k1 then (1 : ℝ) else 0) = 0; simp [hφ_ne.symm]
-  rw [hfk2, hfk1] at hval
-  have hc_val : (c : ℝ) = 1 / 2 := rfl
-  linarith
 
-private theorem main_disproof :
-    ¬ ((∀ (X : Type) [MetricSpace X] [MeasurableSpace X] [BorelSpace X] [LocallyCompactSpace X]
-        (x₀ : X), KRCompact X x₀) ∨
-      (∀ (E : Type) [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-        [MeasurableSpace E] [BorelSpace E],
-        KRCompact (Metric.closedBall (0 : E) 1) ⟨0, Metric.mem_closedBall_self zero_le_one⟩) ∨
-      (∀ (E : Type) [NormedAddCommGroup E] [NormedSpace ℝ E] [CompleteSpace E]
-        [MeasurableSpace E] [BorelSpace E], KRCompact E 0)) := by
-  rintro (h1 | h2 | h3)
-  · exact not_KRCompact_real (h1 ℝ 0)
-  · let _ : MeasurableSpace BSpace := borel BSpace
-    have _ : BorelSpace BSpace := ⟨rfl⟩
-    exact not_KRCompact_ball (h2 BSpace)
-  · exact not_KRCompact_real (h3 ℝ)
+end OMA.MO456991
 
-end OMA.S_mo_456991
-
-theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_456991.main) := OMA.S_mo_456991.main_disproof
+open OMA.S_mo_456991 OMA.MO456991 in
+theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_456991.main) := by
+  rintro (h | h | h)
+  · exact not_compact_real (h ℝ 0)
+  · exact not_compact_ball h
+  · exact not_compact_real (h ℝ)

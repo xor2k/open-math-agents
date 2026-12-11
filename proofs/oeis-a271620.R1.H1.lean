@@ -1,211 +1,115 @@
 import OMAReductions.R_oeis_a271620_R1
-import Mathlib
+import Mathlib.Tactic
+
+/-!
+The zero family from N. B. Ho, Three-Pile Sharing Nim, Theorem 2
+(arXiv:1506.06961). We work directly with labelled piles and an arbitrary
+function satisfying the mex rule. Every option admits a reply with smaller spread.
+-/
+-- Credit: @DTitovAI
 
 open OMA.S_oeis_a271620
 
-namespace OMA.P_oeis_a271620_R1_H1
+private def GoodGap (d : ℕ) : Prop :=
+  d = 0 ∨ ∃ k j : ℕ, d = 2 ^ (2 * k) * (2 * j + 1)
 
-def Zd (d : ℕ) : Prop := Even (padicValNat 2 d)
+private lemma four_good {n : ℕ} (h : GoodGap n) : GoodGap (4 * n) := by
+  rcases h with rfl | ⟨k, j, rfl⟩
+  · exact Or.inl rfl
+  · refine Or.inr ⟨k + 1, j, ?_⟩
+    rw [show 2 * (k + 1) = 2 * k + 2 by omega, pow_add]
+    ring
 
-theorem zd_double {e : ℕ} (he : e ≠ 0) : padicValNat 2 (2 * e) = padicValNat 2 e + 1 := by
-  rw [padicValNat.mul (by norm_num) he, padicValNat.self (by norm_num)]
-  omega
-
-theorem zd_contra {e : ℕ} (h2 : Zd (2 * e)) (h1 : Zd e) (he : e ≠ 0) : False := by
-  unfold Zd at h1 h2
-  rw [zd_double he, Nat.even_add_one] at h2
-  exact h2 h1
-
-theorem zd_congr {x y : ℕ} (h : Zd x) (e : x = y) : Zd y := e ▸ h
-
-theorem zd_split {d : ℕ} (h : ¬ Zd d) : ∃ u, d = 2 * u ∧ u ≠ 0 ∧ Zd u := by
-  have hd : d ≠ 0 := by
-    rintro rfl
-    exact h (by simp [Zd])
-  have hv : 1 ≤ padicValNat 2 d := by
-    by_contra hc
-    exact h (by unfold Zd; rw [show padicValNat 2 d = 0 by omega]; exact ⟨0, rfl⟩)
-  have hdvd : 2 ∣ d := dvd_of_one_le_padicValNat hv
-  obtain ⟨u, rfl⟩ := hdvd
-  have hu : u ≠ 0 := by rintro rfl; simp at hd
-  refine ⟨u, rfl, hu, ?_⟩
-  unfold Zd at h ⊢
-  rw [zd_double hu, Nat.even_add_one] at h
-  exact not_not.mp h
-
-def Zc (p : Position) : Prop :=
-  (p 0 = p 1 ∧ Zd (p 2 - p 0 + (p 0 - p 2))) ∨
-  (p 0 = p 2 ∧ Zd (p 1 - p 0 + (p 0 - p 1))) ∨
-  (p 1 = p 2 ∧ Zd (p 0 - p 1 + (p 1 - p 0)))
-
-def Zs (p : Position) : Prop :=
-  ∃ i j l : Fin 3, i ≠ j ∧ i ≠ l ∧ j ≠ l ∧ p i = p j ∧ Zd (p l - p i + (p i - p l))
-
-theorem zs_zc {p : Position} (h : Zs p) : Zc p := by
-  obtain ⟨i, j, l, hij, hil, hjl, he, hz⟩ := h
-  unfold Zc
-  fin_cases i <;> fin_cases j <;> fin_cases l <;>
-    simp only [ne_eq, Fin.reduceFinMk, Fin.isValue, Fin.zero_eta, Fin.mk_one] at hij hil hjl he hz ⊢ <;>
-    first
-    | exact absurd trivial hij
-    | exact absurd trivial hil
-    | exact absurd trivial hjl
-    | exact Or.inl ⟨by omega, zd_congr hz (by omega)⟩
-    | exact Or.inr (Or.inl ⟨by omega, zd_congr hz (by omega)⟩)
-    | exact Or.inr (Or.inr ⟨by omega, zd_congr hz (by omega)⟩)
-
-theorem move_values {p q : Position} (h : IsMove p q) :
-    ∃ k, 0 < k ∧
-      ((p 1 + 2 * k ≤ p 0 ∧ q 0 = p 0 - k ∧ q 1 = p 1 + k ∧ q 2 = p 2) ∨
-       (p 2 + 2 * k ≤ p 0 ∧ q 0 = p 0 - k ∧ q 2 = p 2 + k ∧ q 1 = p 1) ∨
-       (p 0 + 2 * k ≤ p 1 ∧ q 1 = p 1 - k ∧ q 0 = p 0 + k ∧ q 2 = p 2) ∨
-       (p 2 + 2 * k ≤ p 1 ∧ q 1 = p 1 - k ∧ q 2 = p 2 + k ∧ q 0 = p 0) ∨
-       (p 0 + 2 * k ≤ p 2 ∧ q 2 = p 2 - k ∧ q 0 = p 0 + k ∧ q 1 = p 1) ∨
-       (p 1 + 2 * k ≤ p 2 ∧ q 2 = p 2 - k ∧ q 1 = p 1 + k ∧ q 0 = p 0)) := by
-  obtain ⟨i, j, hij, k, hk, hb, hi, hj, hl⟩ := h
-  refine ⟨k, hk, ?_⟩
-  fin_cases i <;> fin_cases j
-  · exact absurd rfl hij
-  · exact Or.inl ⟨hb, hi, hj, hl 2 (by decide) (by decide)⟩
-  · exact Or.inr (Or.inl ⟨hb, hi, hj, hl 1 (by decide) (by decide)⟩)
-  · exact Or.inr (Or.inr (Or.inl ⟨hb, hi, hj, hl 2 (by decide) (by decide)⟩))
-  · exact absurd rfl hij
-  · exact Or.inr (Or.inr (Or.inr (Or.inl ⟨hb, hi, hj, hl 0 (by decide) (by decide)⟩)))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inl ⟨hb, hi, hj, hl 1 (by decide) (by decide)⟩))))
-  · exact Or.inr (Or.inr (Or.inr (Or.inr (Or.inr ⟨hb, hi, hj, hl 0 (by decide) (by decide)⟩))))
-  · exact absurd rfl hij
-
-theorem energy_lt {p q : Position} (h : IsMove p q) :
-    q 0 ^ 2 + q 1 ^ 2 + q 2 ^ 2 < p 0 ^ 2 + p 1 ^ 2 + p 2 ^ 2 := by
-  obtain ⟨k, hk, hc⟩ := move_values h
-  have key : ∀ x y k : ℕ, 0 < k → y + 2 * k ≤ x → (x - k) ^ 2 + (y + k) ^ 2 < x ^ 2 + y ^ 2 := by
-    intro x y k hk hxy
-    obtain ⟨z, rfl⟩ : ∃ z, x = z + k := ⟨x - k, by omega⟩
-    rw [Nat.add_sub_cancel]
-    nlinarith
-  rcases hc with ⟨b, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩ |
-      ⟨b, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩ <;> rw [h1, h2, h3] <;> have := key _ _ k hk b <;> omega
-
-theorem no_zero_to_zero {p q : Position} (h : IsMove p q) (hp : Zc p) (hq : Zc q) : False := by
-  obtain ⟨k, hk, hc⟩ := move_values h
-  unfold Zc at hp hq
-  rcases hp with ⟨e1, z1⟩ | ⟨e1, z1⟩ | ⟨e1, z1⟩ <;>
-  rcases hq with ⟨e2, z2⟩ | ⟨e2, z2⟩ | ⟨e2, z2⟩ <;>
-  rcases hc with ⟨b, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩ |
-      ⟨b, h1, h2, h3⟩ | ⟨b, h1, h2, h3⟩ <;>
-  first
-  | omega
-  | exact zd_contra (zd_congr z1 (by omega)) z2 (by omega)
-
-def mv (p : Position) (i j : Fin 3) (k : ℕ) : Position :=
-  fun l => if l = i then p i - k else if l = j then p j + k else p l
-
-theorem mv_move {p : Position} {i j : Fin 3} {k : ℕ} (hij : i ≠ j) (hk : 0 < k)
-    (hb : p j + 2 * k ≤ p i) : IsMove p (mv p i j k) := by
-  refine ⟨i, j, hij, k, hk, hb, by simp [mv], by simp [mv, Ne.symm hij], ?_⟩
-  intro l hli hlj
-  simp [mv, hli, hlj]
-
-theorem mv_i (p : Position) (i j : Fin 3) (k : ℕ) : mv p i j k i = p i - k := by simp [mv]
-
-theorem mv_j (p : Position) {i j : Fin 3} (k : ℕ) (hij : i ≠ j) : mv p i j k j = p j + k := by
-  simp [mv, Ne.symm hij]
-
-theorem mv_l (p : Position) {i j l : Fin 3} (k : ℕ) (hli : l ≠ i) (hlj : l ≠ j) :
-    mv p i j k l = p l := by simp [mv, hli, hlj]
-
-theorem sorted_move (p : Position) {x y z : Fin 3} (hxy : x ≠ y) (hxz : x ≠ z) (hyz : y ≠ z)
-    (h1 : p x ≤ p y) (h2 : p y ≤ p z) (hn : ¬ Zs p) : ∃ q, IsMove p q ∧ Zs q := by
-  have hyx := Ne.symm hxy
-  have hzx := Ne.symm hxz
-  have hzy := Ne.symm hyz
-  by_cases hs : p x = p y
-  · have hz : ¬ Zd (p z - p x + (p x - p z)) := fun hz => hn ⟨x, y, z, hxy, hxz, hyz, hs, hz⟩
-    obtain ⟨u, hu, hu0, hzu⟩ := zd_split hz
-    refine ⟨mv p z y u, mv_move hzy (by omega) (by omega), y, z, x, hyz, hyx, hzx, ?_, ?_⟩
-    · rw [mv_i, mv_j _ _ hzy]; omega
-    · refine zd_congr hzu ?_
-      rw [mv_j _ _ hzy, mv_l _ _ hxz hxy]; omega
-  by_cases ht : p y = p z
-  · have hz : ¬ Zd (p x - p y + (p y - p x)) := fun hz => hn ⟨y, z, x, hyz, hyx, hzx, ht, hz⟩
-    obtain ⟨u, hu, hu0, hzu⟩ := zd_split hz
-    refine ⟨mv p y x u, mv_move hyx (by omega) (by omega), x, y, z, hxy, hxz, hyz, ?_, ?_⟩
-    · rw [mv_i, mv_j _ _ hyx]; omega
-    · refine zd_congr hzu ?_
-      rw [mv_j _ _ hyx, mv_l _ _ hzy hzx]; omega
-  by_cases hd : Zd ((p z - p y) - (p y - p x) + ((p y - p x) - (p z - p y)))
-  · by_cases hst : p y - p x ≤ p z - p y
-    · refine ⟨mv p z x (p y - p x), mv_move hzx (by omega) (by omega), x, y, z, hxy, hxz, hyz,
-        ?_, ?_⟩
-      · rw [mv_j _ _ hzx, mv_l _ _ hyz hyx]; omega
-      · refine zd_congr hd ?_
-        rw [mv_j _ _ hzx, mv_i]; omega
-    · refine ⟨mv p z x (p z - p y), mv_move hzx (by omega) (by omega), y, z, x, hyz, hyx, hzx,
-        ?_, ?_⟩
-      · rw [mv_i, mv_l _ _ hyz hyx]; omega
-      · refine zd_congr hd ?_
-        rw [mv_j _ _ hzx, mv_l _ _ hyz hyx]; omega
-  · obtain ⟨u, hu, hu0, hzu⟩ := zd_split hd
-    by_cases hst : p y - p x ≤ p z - p y
-    · refine ⟨mv p z x (p y - p x + u), mv_move hzx (by omega) (by omega), x, z, y, hxz, hxy,
-        hzy, ?_, ?_⟩
-      · rw [mv_i, mv_j _ _ hzx]; omega
-      · refine zd_congr hzu ?_
-        rw [mv_j _ _ hzx, mv_l _ _ hyz hyx]; omega
-    · refine ⟨mv p z x (p z - p y + u), mv_move hzx (by omega) (by omega), x, z, y, hxz, hxy,
-        hzy, ?_, ?_⟩
-      · rw [mv_i, mv_j _ _ hzx]; omega
-      · refine zd_congr hzu ?_
-        rw [mv_j _ _ hzx, mv_l _ _ hyz hyx]; omega
-
-theorem exists_zero_move {p : Position} (hn : ¬ Zc p) : ∃ q, IsMove p q ∧ Zc q := by
-  have hs : ¬ Zs p := fun h => hn (zs_zc h)
-  have key : ∃ q, IsMove p q ∧ Zs q := by
-    rcases le_total (p 0) (p 1) with a | a <;> rcases le_total (p 1) (p 2) with b | b <;>
-      rcases le_total (p 0) (p 2) with c | c
-    all_goals first
-      | exact sorted_move p (x := 0) (y := 1) (z := 2) (by decide) (by decide) (by decide) (by omega) (by omega) hs
-      | exact sorted_move p (x := 0) (y := 2) (z := 1) (by decide) (by decide) (by decide) (by omega) (by omega) hs
-      | exact sorted_move p (x := 1) (y := 0) (z := 2) (by decide) (by decide) (by decide) (by omega) (by omega) hs
-      | exact sorted_move p (x := 1) (y := 2) (z := 0) (by decide) (by decide) (by decide) (by omega) (by omega) hs
-      | exact sorted_move p (x := 2) (y := 0) (z := 1) (by decide) (by decide) (by decide) (by omega) (by omega) hs
-      | exact sorted_move p (x := 2) (y := 1) (z := 0) (by decide) (by decide) (by decide) (by omega) (by omega) hs
-  obtain ⟨q, hm, hq⟩ := key
-  exact ⟨q, hm, zs_zc hq⟩
-
-theorem zero_iff (g : Position → ℕ) (hg : IsGrundy g) :
-    ∀ n : ℕ, ∀ p : Position, p 0 ^ 2 + p 1 ^ 2 + p 2 ^ 2 = n → (g p = 0 ↔ Zc p) := by
-  intro n
+private lemma gap_cases (n : ℕ) : GoodGap n ∨ ∃ e, n = 2 * e ∧ GoodGap e := by
   induction n using Nat.strong_induction_on with
-  | _ n ih =>
-    intro p hp
-    have ihq : ∀ q, IsMove p q → (g q = 0 ↔ Zc q) := fun q hm =>
-      ih _ (hp ▸ energy_lt hm) q rfl
-    constructor
-    · intro h0
-      by_contra hn
-      obtain ⟨q, hm, hq⟩ := exists_zero_move hn
-      have := (hg p).1 q hm
-      rw [h0] at this
-      exact this ((ihq q hm).2 hq)
-    · intro hz
-      have hmem : (0 : ℕ) ∈ {m : ℕ | ∀ q : Position, IsMove p q → g q ≠ m} := by
-        intro q hm h0
-        exact no_zero_to_zero hm hz ((ihq q hm).1 h0)
-      have := (hg p).2 hmem
-      omega
+  | h n ih =>
+    by_cases hn : n = 0
+    · exact Or.inl (Or.inl hn)
+    rcases Nat.even_or_odd n with ⟨m, hm⟩ | ⟨m, hm⟩
+    · rcases ih m (by omega) with h | ⟨e, he, h⟩
+      · exact Or.inr ⟨m, by omega, h⟩
+      · rw [show n = 4 * e by omega]
+        exact Or.inl (four_good h)
+    · exact Or.inl (Or.inr ⟨0, m, by simpa using hm⟩)
 
-theorem zd_value (k j : ℕ) : Zd (2 ^ (2 * k) * (2 * j + 1)) := by
-  unfold Zd
-  rw [padicValNat.mul (by positivity) (by omega), padicValNat.prime_pow,
-    padicValNat.eq_zero_of_not_dvd (by omega)]
-  exact ⟨k, by ring⟩
+private lemma good_half {d s : ℕ} (hd : GoodGap d) (hs : 0 < s) (he : d = 2 * s) :
+    ∃ t, s = 2 * t ∧ GoodGap t := by
+  rcases hd with h | ⟨k, j, hk⟩
+  · omega
+  cases k with
+  | zero => simp at hk; omega
+  | succ k =>
+    refine ⟨2 ^ (2 * k) * (2 * j + 1), ?_, Or.inr ⟨k, j, rfl⟩⟩
+    rw [show 2 * (k + 1) = 2 * k + 2 by omega, pow_add] at hk
+    nlinarith
 
-end OMA.P_oeis_a271620_R1_H1
+/-- For three distinct piles match one extreme to the middle, or equalize
+the two extremes. In the boundary case the previous move split a good gap. -/
+private lemma reply_sizes (x y z d : ℕ) (hd : GoodGap d)
+    (hxy : x ≤ y) (hyz : y ≤ z) (hxz : x < z) (hlt : z < x + d)
+    (hint : (x < y ∧ y < z) ∨ d = 2 * (z - x)) :
+    ∃ t a e : ℕ, 0 < t ∧ x + 2 * t ≤ z ∧ e < d ∧ GoodGap e ∧
+      (x + t = a ∨ x + t = a + e) ∧ (y = a ∨ y = a + e) ∧
+      (z - t = a ∨ z - t = a + e) := by
+  by_cases h : x = y ∨ y = z
+  · obtain ⟨t, ht, hg⟩ := good_half hd (show 0 < z - x by omega) (by omega)
+    rcases h with h | h
+    · refine ⟨t, x, t, ?_, ?_, ?_, hg, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨t, x + t, t, ?_, ?_, ?_, hg, ?_, ?_, ?_⟩ <;> omega
+  by_cases hle : y - x ≤ z - y
+  · rcases gap_cases (z - y - (y - x)) with hg | ⟨e, he, hg⟩
+    · refine ⟨y - x, y, _, ?_, ?_, ?_, hg, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨y - x + e, y, e, ?_, ?_, ?_, hg, ?_, ?_, ?_⟩ <;> omega
+  · rcases gap_cases (y - x - (z - y)) with hg | ⟨e, he, hg⟩
+    · refine ⟨z - y, x + (z - y), _, ?_, ?_, ?_, hg, ?_, ?_, ?_⟩ <;> omega
+    · refine ⟨z - y + e, y - e, e, ?_, ?_, ?_, hg, ?_, ?_, ?_⟩ <;> omega
 
-open OMA.P_oeis_a271620_R1_H1 in
+private lemma reply (q : Position) (i j k : Fin 3) (hij : i ≠ j) (hik : i ≠ k)
+    (hjk : j ≠ k) (d : ℕ) (hd : GoodGap d)
+    (hij' : q i ≤ q j) (hjk' : q j ≤ q k) (hik' : q i < q k)
+    (hlt : q k < q i + d) (hint : (q i < q j ∧ q j < q k) ∨ d = 2 * (q k - q i)) :
+    ∃ r : Position, IsMove q r ∧ ∃ a e, e < d ∧ GoodGap e ∧
+      ∀ l, r l = a ∨ r l = a + e := by
+  obtain ⟨t, a, e, ht, ht', he, hg, hi, hj, hk⟩ :=
+    reply_sizes (q i) (q j) (q k) d hd hij' hjk' hik' hlt hint
+  let r : Position := fun l => if l = i then q i + t else if l = k then q k - t else q l
+  refine ⟨r, ⟨k, i, hik.symm, t, ht, ht', by simp [r, hik.symm], by simp [r],
+    fun l hlk hli => by simp [r, hli, hlk]⟩, a, e, he, hg, ?_⟩
+  have cover : ∀ i j k : Fin 3, i ≠ j → i ≠ k → j ≠ k →
+      ∀ l : Fin 3, l = i ∨ l = j ∨ l = k := by decide
+  intro l
+  rcases cover i j k hij hik hjk l with rfl | rfl | rfl
+  · simpa [r] using hi
+  · simpa [r, hij.symm, hjk] using hj
+  · simpa [r, hik.symm] using hk
+
+private lemma zero_on_pair (g : Position → ℕ) (hg : IsGrundy g) (d : ℕ)
+    (hd : GoodGap d) (a : ℕ) (p : Position) (hp : ∀ l, p l = a ∨ p l = a + d) :
+    g p = 0 := by
+  induction d using Nat.strong_induction_on generalizing a p with
+  | h d ih =>
+    apply Nat.le_zero.mp
+    apply (hg p).2
+    intro q hm
+    obtain ⟨i, j, hij, t, ht, ht', hi, hj, rest⟩ := hm
+    have third : ∀ i j : Fin 3, i ≠ j → ∃ k : Fin 3, k ≠ i ∧ k ≠ j := by decide
+    obtain ⟨k, hki, hkj⟩ := third i j hij
+    have hk := rest k hki hkj
+    have pi := hp i
+    have pj := hp j
+    have back : ∃ r : Position, IsMove q r ∧ ∃ b e, e < d ∧ GoodGap e ∧
+        ∀ l, r l = b ∨ r l = b + e := by
+      rcases hp k with h | h
+      · exact reply q k j i hkj hki hij.symm d hd
+          (by omega) (by omega) (by omega) (by omega) (by omega)
+      · exact reply q j i k hij.symm hkj.symm hki.symm d hd
+          (by omega) (by omega) (by omega) (by omega) (by omega)
+    obtain ⟨r, hr, b, e, he, good, paired⟩ := back
+    intro hzero
+    exact (hg q).1 r hr ((ih e he good b r paired).trans hzero.symm)
+
 theorem OMA.solution : OMA.R_oeis_a271620_R1.H1 := by
   intro g hg k j
-  refine (zero_iff g hg _ _ rfl).2 (Or.inl ⟨rfl, ?_⟩)
-  refine zd_congr (zd_value k j) ?_
-  simp
+  apply zero_on_pair g hg _ (Or.inr ⟨k, j, rfl⟩) 0
+  intro i
+  fin_cases i <;> simp

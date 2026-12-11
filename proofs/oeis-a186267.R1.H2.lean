@@ -1,78 +1,92 @@
 import OMAReductions.R_oeis_a186267_R1
 
-/-! To test a divisor `m` in a prescribed phase, use one of `m, 2*m, 3*m`.
-Their residues cover all phases when `3 ∤ m`. When `3 ∣ m`, the offset and
-the tested number determine the phase, except for `t+6`, where the previously
-proved primality of `t` excludes that divisor. -/
-
-namespace PeriodicTrialDivision
 open OMA.S_oeis_a186267
 
-private theorem threeResidues : ∀ a b r : Fin 3, (b = 0 → a = r) →
-    ∃ k : Fin 3, ((k.val+1)*b.val+r.val)%3 = a.val := by decide
+namespace OMA.A186267
 
-private theorem chooseTest (t m r : ℕ) (hm : 0 < m) (hr : r < 3) (hsize : 3*m < t)
-    (hz : m%3 = 0 → t%3 = r) :
-    ∃ j, 1 ≤ j ∧ j ≤ 3*m ∧ m ∣ j ∧ (t-j+1+2)%3 = r := by
-  let a : Fin 3 := ⟨t%3, Nat.mod_lt _ (by decide)⟩
-  let b : Fin 3 := ⟨m%3, Nat.mod_lt _ (by decide)⟩
-  let c : Fin 3 := ⟨r, hr⟩
-  obtain ⟨k, hk⟩ := threeResidues a b c (fun h => Fin.ext (hz (congrArg Fin.val h)))
-  let j := (k.val+1)*m
-  have hk3 : k.val+1 ≤ 3 := by have := k.isLt; omega
-  have hj : j ≤ 3*m := Nat.mul_le_mul_right m hk3
-  have hjt : j ≤ t := by omega
-  have hdiv : m ∣ j := ⟨k.val+1, Nat.mul_comm _ _⟩
-  have he : Nat.ModEq 3 ((k.val+1)*(m%3)+r) t := hk
-  have hsum : Nat.ModEq 3 (j+r) t :=
-    (((Nat.mod_modEq m 3).symm.mul_left (k.val+1)).add_right r).trans he
-  have hsub : Nat.ModEq 3 (t-j) r := by
-    apply Nat.ModEq.add_left_cancel' j
-    rw [show j + (t-j) = t by omega]
-    exact hsum.symm
-  change (t-j)%3 = r%3 at hsub
-  refine ⟨j, Nat.mul_pos (by omega) hm, hj, hdiv, ?_⟩
-  rw [show t-j+1+2 = (t-j)+3 by omega, Nat.add_mod_right, hsub, Nat.mod_eq_of_lt hr]
+private def offsets : Fin 3 → ℕ := ![0, 2, 6]
 
-private theorem phase_value (k r : ℕ) (hr : r < 3) (h : (k+2)%3 = r) :
-    f k = (![-1,1,5] : Fin 3 → ℤ) ⟨r,hr⟩ := by
+private theorem phase_value {k : ℕ} {r : Fin 3} (hr : (k + 2) % 3 = r.val) :
+    f k + 1 = (offsets r : ℤ) := by
+  have hindex : (⟨(k + 2) % 3, Nat.mod_lt _ (by decide)⟩ : Fin 3) = r := Fin.ext hr
   unfold f
-  exact congrArg (fun x : Fin 3 => (![-1,1,5] : Fin 3 → ℤ) x) (Fin.ext h)
+  rw [hindex]
+  fin_cases r <;> decide
 
-theorem triple : OMA.R_oeis_a186267_R1.H2 := by
-  intro t ht length tests
-  have primeOffset (d r : ℕ) (hd6 : d ≤ 6) (hr : r < 3)
-      (value : (![-1,1,5] : Fin 3 → ℤ) ⟨r,hr⟩ + 1 = (d : ℤ))
-      (compatible : 3 ∣ t+d → t%3 = r) : (t+d).Prime := by
+theorem prime_triple (t : ℕ) (ht : 7 ≤ t) (hbound : 3 * Nat.sqrt (t + 6) < t)
+    (hcop : ∀ j : ℕ, 1 ≤ j → j ≤ 3 * Nat.sqrt (t + 6) →
+      j.Coprime (((t - j + 1 : ℕ) : ℤ) + f (t - j + 1)).natAbs) :
+    t.Prime ∧ (t + 2).Prime ∧ (t + 6).Prime := by
+  have exclude {d j : ℕ} {r : Fin 3} (hd : 2 ≤ d) (hj : 1 ≤ j)
+      (hjb : j ≤ 3 * Nat.sqrt (t + 6)) (hr : (t - j) % 3 = r.val)
+      (hdj : d ∣ j) (hdt : d ∣ t + offsets r) : False := by
+    have hshift := phase_value (k := t - j + 1) (r := r) (by omega)
+    have hval : (((t - j + 1 : ℕ) : ℤ) + f (t - j + 1)).natAbs = t + offsets r - j := by
+      have heq : ((t - j + 1 : ℕ) : ℤ) + f (t - j + 1) =
+          ((t + offsets r - j : ℕ) : ℤ) := by omega
+      rw [heq, Int.natAbs_natCast]
+    have h := hcop j hj hjb
+    rw [hval] at h
+    have hdiv := Nat.dvd_gcd hdj (Nat.dvd_sub hdt hdj)
+    rw [h.gcd_eq_one] at hdiv
+    exact (by omega : ¬ d ≤ 1) (Nat.le_of_dvd (by decide) hdiv)
+  have hthree : 3 ≤ 3 * Nat.sqrt (t + 6) := by
+    have := Nat.sqrt_pos.mpr (show 0 < t + 6 by omega)
+    omega
+  -- The three candidates avoid 3 precisely when t has residue 2.
+  have htmod : t % 3 = 2 := by
+    rcases (show t % 3 = 0 ∨ t % 3 = 1 ∨ t % 3 = 2 by omega) with h0 | h1 | h2
+    · exfalso
+      apply exclude (d := 3) (j := 3) (r := 0) (by decide) (by decide) hthree
+        (by change (t - 3) % 3 = 0; omega) (dvd_refl _)
+      change 3 ∣ t + 0
+      omega
+    · exfalso
+      apply exclude (d := 3) (j := 3) (r := 1) (by decide) (by decide) hthree
+        (by change (t - 3) % 3 = 1; omega) (dvd_refl _)
+      change 3 ∣ t + 2
+      omega
+    · exact h2
+  have prime_at (r : Fin 3) : (t + offsets r).Prime := by
+    have hro : offsets r ≤ 6 := by fin_cases r <;> decide
     apply Nat.prime_def_le_sqrt.mpr
     refine ⟨by omega, ?_⟩
-    intro m hm hsmall hmd
-    have hb : m ≤ Nat.sqrt (t+6) := hsmall.trans (Nat.sqrt_le_sqrt (by omega))
-    obtain ⟨j, hpos, hbound, hmj, phase⟩ := chooseTest t m r (by omega) hr (by omega)
-      (fun hzero => compatible ((Nat.dvd_of_mod_eq_zero hzero).trans hmd))
-    have hc := tests j hpos (by omega)
-    have hs : f (t-j+1) + 1 = (d : ℤ) := by rw [phase_value _ r hr phase]; exact value
-    have he : (((t-j+1 : ℕ) : ℤ) + f (t-j+1)) = ((t+d-j : ℕ) : ℤ) := by omega
-    rw [he, Int.natAbs_natCast] at hc
-    have hcommon := Nat.dvd_gcd hmj (Nat.dvd_sub hmd hmj)
-    rw [show j.gcd (t+d-j) = 1 from hc] at hcommon
-    have := Nat.le_of_dvd (by decide : 0 < 1) hcommon
-    omega
-  have h0 : t.Prime := by
-    simpa using primeOffset 0 0 (by decide) (by decide) (by decide) (fun hd => by
-      simpa using Nat.mod_eq_zero_of_dvd hd)
-  refine ⟨h0, primeOffset 2 1 (by decide) (by decide) (by decide) ?_,
-    primeOffset 6 2 (by decide) (by decide) (by decide) ?_⟩
-  · intro hd
-    have h := Nat.mod_eq_zero_of_dvd hd
-    rw [Nat.add_mod] at h
-    have := Nat.mod_lt t (by decide : 0 < 3)
-    omega
-  · intro hd
-    have h := Nat.mod_eq_zero_of_dvd hd
-    have ht3 : t%3 = 0 := by simpa [Nat.add_mod] using h
-    rcases (Nat.dvd_prime h0).mp (Nat.dvd_of_mod_eq_zero ht3) with h | h <;> omega
+    intro d hd hs hdiv
+    have hdb : d ≤ Nat.sqrt (t + 6) :=
+      hs.trans (Nat.sqrt_le_sqrt (by omega))
+    have hdm : d % 3 ≠ 0 := by
+      intro hz
+      have h3 := (Nat.dvd_of_mod_eq_zero hz).trans hdiv
+      fin_cases r <;> simp [offsets] at h3 <;> omega
+    -- Multiples d, 2d and 3d cover all three phases when d is not a multiple of 3.
+    have hcases : (t - d) % 3 = r.val ∨ (t - 2 * d) % 3 = r.val ∨
+        (t - 3 * d) % 3 = r.val := by
+      have hlast : (t - 3 * d) % 3 = 2 := by omega
+      rcases (show d % 3 = 1 ∨ d % 3 = 2 by omega) with hd₁ | hd₂
+      · fin_cases r
+        · right; left
+          change (t - 2 * d) % 3 = 0
+          omega
+        · left
+          change (t - d) % 3 = 1
+          omega
+        · exact Or.inr (Or.inr hlast)
+      · fin_cases r
+        · left
+          change (t - d) % 3 = 0
+          omega
+        · right; left
+          change (t - 2 * d) % 3 = 1
+          omega
+        · exact Or.inr (Or.inr hlast)
+    rcases hcases with h₁ | h₂ | h₃
+    · exact exclude hd (by omega) (by omega) h₁ (dvd_refl d) hdiv
+    · exact exclude hd (by omega) (by omega) h₂ (dvd_mul_left d 2) hdiv
+    · exact exclude hd (by omega) (by omega) h₃ (dvd_mul_left d 3) hdiv
+  exact ⟨by simpa [offsets] using prime_at 0, by simpa [offsets] using prime_at 1,
+    by simpa [offsets] using prime_at 2⟩
 
-end PeriodicTrialDivision
+end OMA.A186267
 
-theorem OMA.solution : OMA.R_oeis_a186267_R1.H2 := PeriodicTrialDivision.triple
+theorem OMA.solution : OMA.R_oeis_a186267_R1.H2 := OMA.A186267.prime_triple
+

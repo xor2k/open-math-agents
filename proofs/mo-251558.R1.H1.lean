@@ -867,40 +867,6 @@ theorem trail_graph (G : SimpleGraph V) : ∀ {a b : V} (w : G.Walk a b), w.IsTr
       have : ∀ x y z : ZMod 2, y + z + x + y = x + z := by decide
       exact this _ _ _
 
-/-- **mo-251558 when the graph of the edges off the path is connected.** Let `P` be an `s`-`t`
-path of `G` with `s ≠ t` such that every edge of `G` off `P` joins a vertex of `P` to a vertex
-outside `P`. If the graph `G` minus the edges of `P` is connected, then `G` has a longer `s`-`t`
-path. (No assumption on degrees is needed in this case.) -/
-theorem longer_path_of_connected (G : SimpleGraph V) (s t : V) (P : G.Walk s t) (hst : s ≠ t)
-    (hP : P.IsPath)
-    (hbip : ∀ u v, G.Adj u v → s(u, v) ∉ P.edges → (u ∈ P.support ↔ v ∉ P.support))
-    (hconn : (G.deleteEdges {e | e ∈ P.edges}).Connected) :
-    ∃ Q : G.Walk s t, Q.IsPath ∧ P.length < Q.length := by
-  classical
-  obtain ⟨H0, h1, h2, h3⟩ := trail_graph G P hP.isTrail
-  obtain ⟨H, h4, h5, h6⟩ := flip_list G (G.deleteEdges {e | e ∈ P.edges})
-    (SimpleGraph.deleteEdges_le _) {e | e ∈ P.edges}
-    (fun x y hxy => ((SimpleGraph.deleteEdges_adj).mp hxy).2) hconn s P.support H0 h1
-    (fun e he => (h2 e).mpr he)
-  refine longer_path_of_parity G s t P hst hP hbip H h4 (fun e he => h5 e he) ?_ ?_ ?_
-  · intro v hv hvs hvt
-    have := h6 v hvs
-    rw [h3 v, if_neg hvs, if_neg hvt, List.count_eq_one_of_mem hP.support_nodup hv] at this
-    rw [← ZMod.natCast_eq_one_iff_odd, this]
-    simp
-  · have := h6 t hst.symm
-    rw [h3 t, if_neg hst.symm, if_pos rfl,
-      List.count_eq_one_of_mem hP.support_nodup P.end_mem_support] at this
-    rw [← ZMod.natCast_eq_zero_iff_even, this]
-    simp [two_zero]
-  · intro v hv
-    have hvs : v ≠ s := fun h => hv (h ▸ P.start_mem_support)
-    have hvt : v ≠ t := fun h => hv (h ▸ P.end_mem_support)
-    have := h6 v hvs
-    rw [h3 v, if_neg hvs, if_neg hvt, List.count_eq_zero_of_not_mem hv] at this
-    rw [← ZMod.natCast_eq_zero_iff_even, this]
-    simp
-
 open Classical in
 /-- Parities can be flipped on a set `T` (not containing `s`) as soon as every component of `B`
 that does not contain `s` meets `T` in an even number of vertices. -/
@@ -1007,48 +973,6 @@ theorem flip_set (G B : SimpleGraph V) (hBG : B ≤ G) (E : Set (Sym2 V))
           · subst hvy
             simp [hyT, hvx]
           · simp [hvx, hvy, Finset.mem_erase]
-
-open Classical in
-/-- **mo-251558 under a parity condition on the components.** Let `P` be an `s`-`t` path of `G`
-with `s ≠ t` such that every edge of `G` off `P` joins a vertex of `P` to a vertex outside `P`,
-and let `B` be `G` minus the edges of `P`. If every connected component of `B` that does not
-contain `s` contains an even number of vertices of `P`, then `G` has a longer `s`-`t` path. -/
-theorem longer_path_of_component_parity (G : SimpleGraph V) (s t : V) (P : G.Walk s t)
-    (hst : s ≠ t) (hP : P.IsPath)
-    (hbip : ∀ u v, G.Adj u v → s(u, v) ∉ P.edges → (u ∈ P.support ↔ v ∉ P.support))
-    (hpar : ∀ x, ¬ (G.deleteEdges {e | e ∈ P.edges}).Reachable x s →
-      Even ((P.support.toFinset.erase s).filter
-        (fun y => (G.deleteEdges {e | e ∈ P.edges}).Reachable x y)).card) :
-    ∃ Q : G.Walk s t, Q.IsPath ∧ P.length < Q.length := by
-  obtain ⟨H0, h1, h2, h3⟩ := trail_graph G P hP.isTrail
-  have key := flip_set G (G.deleteEdges {e | e ∈ P.edges})
-    (SimpleGraph.deleteEdges_le _) {e | e ∈ P.edges}
-    (fun x y hxy => ((SimpleGraph.deleteEdges_adj).mp hxy).2) s
-    (P.support.toFinset.erase s).card (P.support.toFinset.erase s) rfl
-    (Finset.notMem_erase s _)
-  obtain ⟨H, h4, h5, h6⟩ := key (by
-    intro x hx
-    convert hpar x hx) H0 h1 (fun e he => (h2 e).mpr he)
-  refine longer_path_of_parity G s t P hst hP hbip H h4 (fun e he => h5 e he) ?_ ?_ ?_
-  · intro v hv hvs hvt
-    have := h6 v hvs
-    rw [h3 v, if_neg hvs, if_neg hvt,
-      if_pos (Finset.mem_erase.mpr ⟨hvs, List.mem_toFinset.mpr hv⟩)] at this
-    rw [← ZMod.natCast_eq_one_iff_odd, this]
-    simp
-  · have := h6 t hst.symm
-    rw [h3 t, if_neg hst.symm, if_pos rfl,
-      if_pos (Finset.mem_erase.mpr ⟨hst.symm, List.mem_toFinset.mpr P.end_mem_support⟩)] at this
-    rw [← ZMod.natCast_eq_zero_iff_even, this]
-    simp [two_zero]
-  · intro v hv
-    have hvs : v ≠ s := fun h => hv (h ▸ P.start_mem_support)
-    have hvt : v ≠ t := fun h => hv (h ▸ P.end_mem_support)
-    have := h6 v hvs
-    rw [h3 v, if_neg hvs, if_neg hvt,
-      if_neg (fun h => hv (List.mem_toFinset.mp (Finset.mem_of_mem_erase h)))] at this
-    rw [← ZMod.natCast_eq_zero_iff_even, this]
-    simp
 
 open Classical in
 /-- Two free vertices: parities can be flipped on a set `T` as soon as every component of `B`

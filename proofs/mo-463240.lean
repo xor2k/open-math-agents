@@ -15,9 +15,8 @@ open OMA.S_mo_463240
 lemma indep_iff (z w : ℂ) (hz : z ≠ 0) : IndependentOfLog z w ↔ ∃ n : ℤ, w = (n : ℂ) := by
   constructor
   · intro h
-    have hb : Complex.exp (Complex.log z + 2 * Real.pi * Complex.I) = z := by
-      rw [Complex.exp_add, Complex.exp_log hz, Complex.exp_two_pi_mul_I, mul_one]
-    have h1 := h (Complex.log z) (Complex.log z + 2 * Real.pi * Complex.I) (Complex.exp_log hz) hb
+    have h1 := h (Complex.log z) (Complex.log z + 2 * Real.pi * Complex.I) (Complex.exp_log hz)
+      (by simp [Complex.exp_add, Complex.exp_log hz])
     rw [mul_add, Complex.exp_add] at h1
     have h2 : Complex.exp (w * (2 * Real.pi * Complex.I)) = 1 :=
       (mul_right_eq_self₀.1 h1.symm).resolve_right (Complex.exp_ne_zero _)
@@ -34,3 +33,4 @@ theorem OMA.solution : type_of% @OMA.S_mo_463240.main := by
   obtain ⟨n, hn⟩ := (indep_iff z _ hz).1 h
   have him := congrArg Complex.im hn
   simp at him
+

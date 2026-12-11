@@ -12,13 +12,11 @@ private noncomputable def seqn (a : K) : ExtData where
   frob := shear a
   incl := LinearMap.inl K K K
   proj := LinearMap.snd K K K
-  inj := by intro x y h; exact congrArg Prod.fst h
-  surj := by intro y; exact ⟨(0,y), rfl⟩
-  exact_seq := by ext v; constructor
-                  · rintro ⟨x,rfl⟩; rfl
-                  · intro h; exact ⟨v.1, Prod.ext rfl (show 0 = v.2 from h.symm)⟩
+  inj := fun x y h => congrArg Prod.fst h
+  surj := fun y => ⟨(0,y), rfl⟩
+  exact_seq := LinearMap.range_inl K K K
   incl_equiv := by intro x; apply Prod.ext <;> simp [shear]
-  proj_equiv := by intro v; rfl
+  proj_equiv := fun _ => rfl
 
 theorem OMA.solution : type_of% @OMA.S_mo_464097.main := by
   refine ⟨fun i => seqn (if i then 1 else 0), ?_, ?_⟩
@@ -29,4 +27,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_464097.main := by
     have p : (s 1).2 = 1 := hs 1
     have q := congrArg Prod.fst (hf 1)
     change (s 1).1 + 1 * (s 1).2 = (s 1).1 at q
-    simp [p] at q
+    simp [shear, p] at q
+

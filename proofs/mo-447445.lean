@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_447445
-import Mathlib
 
 namespace OMA.P_mo_447445
 
@@ -7,10 +6,8 @@ open OMA.S_mo_447445
 
 theorem chs (a : ℚ) (k : ℕ) :
     Ring.choose a (k + 1) * ((k : ℚ) + 1) = Ring.choose a k * (a - k) := by
-  rw [Ring.choose_eq_smul, Ring.choose_eq_smul, descPochhammer_succ_right,
-    ← Polynomial.aeval_eq_smeval, ← Polynomial.aeval_eq_smeval]
-  simp only [map_mul, map_sub, Polynomial.aeval_X, map_natCast, smul_eq_mul,
-    Nat.factorial_succ, Nat.cast_mul]
+  simp only [Ring.choose_eq_smul, descPochhammer_succ_right, ← Polynomial.aeval_eq_smeval,
+    map_mul, map_sub, Polynomial.aeval_X, map_natCast, smul_eq_mul, Nat.factorial_succ, Nat.cast_mul]
   have h1 : ((k : ℚ) + 1) ≠ 0 := by positivity
   have h2 : ((k.factorial : ℕ) : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero k
   push_cast

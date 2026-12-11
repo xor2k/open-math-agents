@@ -1,110 +1,108 @@
 import OMAStatements.S_mo_89496
 import Mathlib
-open scoped lp
-namespace OMA.S_mo_89496
 
-theorem part1 (E ι : Type) [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
-      (T : E →L[ℝ] E) (b : HilbertBasis ι ℝ E) (a : ι → ℝ)
-      (hT : IsSelfAdjoint T) (h : ∀ i, T (b i) = a i • b i) :
+open scoped lp
+
+namespace MO89496Aux
+open OMA.S_mo_89496
+
+lemma part1 : ∀ (E ι : Type) [NormedAddCommGroup E] [InnerProductSpace ℝ E] [CompleteSpace E]
+      (T : E →L[ℝ] E) (b : HilbertBasis ι ℝ E) (a : ι → ℝ),
+      IsSelfAdjoint T → (∀ i, T (b i) = a i • b i) →
       (Submodule.span ℝ (b '' {i | 0 < a i})).topologicalClosure = positiveSpace T := by
-  have hsym : (T : E →ₗ[ℝ] E).IsSymmetric :=
-    ContinuousLinearMap.isSelfAdjoint_iff_isSymmetric.mp hT
-  have hb : ∀ i, 0 < a i → b i ∈ (Submodule.span ℝ (b '' {i | 0 < a i})).topologicalClosure :=
-    fun i hi => Submodule.le_topologicalClosure _ (Submodule.subset_span ⟨i, hi, rfl⟩)
+  intro E ι _ _ _ T b a hT hb
   apply le_antisymm
   · apply Submodule.topologicalClosure_mono
     rw [Submodule.span_le]
     rintro _ ⟨i, hi, rfl⟩
-    have : b i ∈ LinearMap.ker (T.toLinearMap - (a i) • LinearMap.id) := by
-      simp [h]
-    exact (le_iSup (fun c : {a : ℝ // 0 < a} => LinearMap.ker
-      (T.toLinearMap - (c : ℝ) • LinearMap.id)) ⟨a i, hi⟩) this
-  · refine Submodule.topologicalClosure_minimal _ ?_ (Submodule.isClosed_topologicalClosure _)
-    refine iSup_le fun c => ?_
-    intro x hx
-    have hx' : T x = (c : ℝ) • x := by
-      have := LinearMap.mem_ker.mp hx
-      simpa [sub_eq_zero] using this
-    have hs := b.hasSum_repr x
-    refine (Submodule.isClosed_topologicalClosure _).mem_of_tendsto hs
-      (Filter.Eventually.of_forall fun s => Submodule.sum_mem _ fun i _ => ?_)
-    by_cases hi : a i = c
-    · exact Submodule.smul_mem _ _ (hb i (hi ▸ c.2))
-    · have h1 : (c : ℝ) * inner ℝ (b i) x = a i * inner ℝ (b i) x := by
-        have := hsym (b i) x
-        simp only [ContinuousLinearMap.coe_coe, h, hx', inner_smul_left, inner_smul_right] at this
-        simpa using this.symm
-      have h2 : inner ℝ (b i) x = 0 := by
-        have : ((c : ℝ) - a i) * inner ℝ (b i) x = 0 := by linarith
-        rcases mul_eq_zero.mp this with h3 | h3
-        · exact absurd (by linarith) hi
-        · exact h3
-      simp [HilbertBasis.repr_apply_apply, h2]
+    apply Submodule.mem_iSup_of_mem ⟨a i, hi⟩
+    simp [LinearMap.mem_ker, hb i]
+  · rw [← Submodule.orthogonal_orthogonal_eq_closure]
+    apply Submodule.topologicalClosure_minimal _ _ (Submodule.isClosed_orthogonal _)
+    apply iSup_le
+    rintro ⟨l, hl⟩ x hx
+    simp only [LinearMap.mem_ker, LinearMap.sub_apply, LinearMap.smul_apply, LinearMap.id_apply,
+      ContinuousLinearMap.coe_coe, sub_eq_zero] at hx
+    rw [Submodule.mem_orthogonal]
+    intro y hy
+    rw [← b.tsum_inner_mul_inner y x]
+    have key : ∀ i, inner ℝ y (b i) * inner ℝ (b i) x = 0 := by
+      intro i
+      by_cases hi : 0 < a i
+      · have : b i ∈ Submodule.span ℝ (b '' {i | 0 < a i}) :=
+          Submodule.subset_span ⟨i, hi, rfl⟩
+        have h0 := (Submodule.mem_orthogonal _ _).mp hy _ this
+        rw [real_inner_comm] at h0
+        simp [h0]
+      · have h1 : inner ℝ (T (b i)) x = inner ℝ (b i) (T x) := hT.isSymmetric _ _
+        rw [hb i, hx, inner_smul_left, inner_smul_right] at h1
+        simp at h1
+        rcases h1 with h | h
+        · exfalso; linarith [not_lt.mp hi]
+        · simp [h]
+    simp [key]
 
+noncomputable def std : HilbertBasis ℕ ℝ ℓ²(ℕ, ℝ) := HilbertBasis.ofRepr (LinearIsometryEquiv.refl ℝ _)
 
+lemma memw : Memℓp (fun n : ℕ => (1/2 : ℝ) ^ n) 2 := by
+  apply memℓp_gen
+  have : (fun n : ℕ => ‖(1/2 : ℝ) ^ n‖ ^ (2 : ENNReal).toReal) = fun n => (1/4 : ℝ) ^ n := by
+    ext n
+    rw [show (2 : ENNReal).toReal = ((2 : ℕ) : ℝ) by simp, Real.rpow_natCast]
+    rw [norm_pow, Real.norm_eq_abs, abs_of_pos (by norm_num), ← pow_mul, mul_comm, pow_mul]
+    norm_num
+  rw [this]
+  exact summable_geometric_of_lt_one (by norm_num) (by norm_num)
 
-theorem part2 : ∃ (ι κ : Type) (b : HilbertBasis ι ℝ ℓ²(ℕ, ℝ)) (b' : HilbertBasis κ ℝ ℓ²(ℕ, ℝ)),
-      Submodule.span ℝ (Set.range b) ≠ Submodule.span ℝ (Set.range b') := by
-  have hw : Memℓp (fun n : ℕ => ((1/2 : ℝ))^n) 2 := by
-    rw [memℓp_gen_iff (by simp)]
-    simp only [ENNReal.toReal_ofNat, Real.norm_eq_abs]
-    have : (fun n : ℕ => |((1/2 : ℝ))^n| ^ (2:ℝ)) = fun n : ℕ => ((1/4 : ℝ))^n := by
-      funext n
-      rw [abs_of_pos (by positivity), ← Real.rpow_natCast, ← Real.rpow_mul (by norm_num)]
-      rw [mul_comm, Real.rpow_mul (by norm_num)]
-      simp [one_div, inv_pow]
-      norm_num
-    rw [this]
-    exact summable_geometric_of_lt_one (by norm_num) (by norm_num)
-  set w : ℓ²(ℕ, ℝ) := ⟨_, hw⟩ with hwdef
-  let b : HilbertBasis ℕ ℝ ℓ²(ℕ, ℝ) := HilbertBasis.ofRepr (LinearIsometryEquiv.refl ℝ ℓ²(ℕ, ℝ))
-  refine ⟨ℕ, ℕ, b, HilbertBasis.ofRepr (Submodule.reflection (ℝ ∙ w)).symm, ?_⟩
-  intro heq
-  have hmem : (HilbertBasis.ofRepr (Submodule.reflection (ℝ ∙ w)).symm) 0 ∈ Submodule.span ℝ (Set.range b) := by
-    rw [heq]; exact Submodule.subset_span ⟨0, rfl⟩
-  have fin : ∀ f ∈ Submodule.span ℝ (Set.range b), ∃ N : ℕ, ∀ n ≥ N, f n = 0 := by
-    intro f hf
-    refine Submodule.span_induction ?_ ?_ ?_ ?_ hf
-    · rintro _ ⟨i, rfl⟩
-      refine ⟨i+1, fun n hn => ?_⟩
-      have hb : b i = lp.single 2 i (1:ℝ) := by
-        rw [← HilbertBasis.repr_symm_single]; rfl
-      rw [hb]
-      have hne : n ≠ i := by omega
-      simp [lp.single_apply, hne]
-    · exact ⟨0, fun n _ => by simp⟩
-    · rintro x y _ _ ⟨N, hN⟩ ⟨M, hM⟩
-      exact ⟨max N M, fun n hn => by simp [hN n (le_of_max_le_left hn), hM n (le_of_max_le_right hn)]⟩
-    · rintro c x _ ⟨N, hN⟩
-      exact ⟨N, fun n hn => by simp [hN n hn]⟩
-  obtain ⟨N, hN⟩ := fin _ hmem
-  have e0 : (HilbertBasis.ofRepr (Submodule.reflection (ℝ ∙ w)).symm : ℕ → ℓ²(ℕ, ℝ)) 0
-      = Submodule.reflection (ℝ ∙ w) (lp.single 2 0 (1:ℝ)) := by
-    rw [← HilbertBasis.repr_symm_single]; rfl
-  have := hN (N+1) (by omega)
-  rw [e0, Submodule.reflection_apply] at this
-  first
-    | rw [Submodule.starProjection_singleton] at this
-    | rw [Submodule.orthogonalProjection_singleton] at this
-    | rw [orthogonalProjection_singleton] at this
-  have hie : inner ℝ w (lp.single 2 0 (1:ℝ)) = 1 := by
-    rw [lp.inner_single_right]; simp [hwdef]
-  have hwn : 0 < ‖w‖ := by
-    rw [norm_pos_iff]; intro h
-    have := congrArg (fun f : ℓ²(ℕ, ℝ) => (f : ℕ → ℝ) 0) h
-    simp [hwdef] at this
-  rw [hie, two_smul] at this
-  try simp only [RCLike.ofReal_real_eq_id, id] at this
-  simp only [lp.coeFn_sub, lp.coeFn_add, lp.coeFn_smul, Pi.sub_apply, Pi.add_apply,
-    Pi.smul_apply, smul_eq_mul] at this
-  have h3 : (lp.single 2 0 (1:ℝ) : ℕ → ℝ) (N+1) = 0 := by simp [lp.single_apply]
-  have h4 : (w : ℕ → ℝ) (N+1) = (1/2)^(N+1) := rfl
-  rw [h3, h4] at this
-  have : 0 < 1 / ‖w‖ ^ 2 * (1/2:ℝ)^(N+1) := by positivity
+noncomputable def w : ℓ²(ℕ, ℝ) := ⟨fun n : ℕ => (1/2 : ℝ) ^ n, memw⟩
+
+lemma w_not_mem : w ∉ Submodule.span ℝ (Set.range std) := by
+  intro h
+  rw [Finsupp.mem_span_range_iff_exists_finsupp] at h
+  obtain ⟨c, hc⟩ := h
+  obtain ⟨N, hN⟩ := Infinite.exists_notMem_finset c.support
+  have h1 := std.orthonormal.inner_right_finsupp c N
+  rw [Finsupp.linearCombination_apply, hc, ← std.repr_apply_apply] at h1
+  rw [Finsupp.notMem_support_iff] at hN
+  rw [hN] at h1
+  have : std.repr w N = (1/2 : ℝ) ^ N := rfl
+  rw [this] at h1
+  have : (0 : ℝ) < (1/2) ^ N := by positivity
   linarith
 
-end OMA.S_mo_89496
+lemma w_ne : w ≠ 0 := by
+  intro h
+  have : (w : ℕ → ℝ) 0 = 0 := by rw [h]; rfl
+  have h2 : (w : ℕ → ℝ) 0 = 1 := by show (1/2 : ℝ) ^ 0 = 1; simp
+  rw [h2] at this; norm_num at this
 
-theorem OMA.solution : type_of% @OMA.S_mo_89496.main := by
-  refine ⟨fun E ι _ _ _ T b a hT h => OMA.S_mo_89496.part1 E ι T b a hT h, ?_⟩
-  exact OMA.S_mo_89496.part2
+noncomputable def v : ℓ²(ℕ, ℝ) := ‖w‖⁻¹ • w
+
+lemma v_norm : ‖std 0‖ = ‖v‖ := by
+  rw [std.orthonormal.1 0, v, norm_smul, norm_inv, norm_norm, inv_mul_cancel₀ (norm_ne_zero_iff.mpr w_ne)]
+
+noncomputable def R : ℓ²(ℕ, ℝ) ≃ₗᵢ[ℝ] ℓ²(ℕ, ℝ) := (ℝ ∙ (std 0 - v))ᗮ.reflection
+
+noncomputable def b' : HilbertBasis ℕ ℝ ℓ²(ℕ, ℝ) := HilbertBasis.ofRepr (R.trans std.repr)
+
+lemma b'0 : b' 0 = v := by
+  classical
+  rw [← b'.repr_symm_single]
+  show (R.trans std.repr).symm (lp.single 2 0 1) = v
+  rw [LinearIsometryEquiv.symm_trans, LinearIsometryEquiv.trans_apply, std.repr_symm_single, R, Submodule.reflection_symm]
+  exact Submodule.reflection_sub v_norm
+
+lemma part2 : ∃ (ι κ : Type) (b : HilbertBasis ι ℝ ℓ²(ℕ, ℝ)) (b' : HilbertBasis κ ℝ ℓ²(ℕ, ℝ)),
+      Submodule.span ℝ (Set.range b) ≠ Submodule.span ℝ (Set.range b') := by
+  refine ⟨ℕ, ℕ, std, b', fun h => w_not_mem ?_⟩
+  have hv : v ∈ Submodule.span ℝ (Set.range b') := Submodule.subset_span ⟨0, b'0⟩
+  rw [← h] at hv
+  have : w = ‖w‖ • v := by
+    rw [v, smul_smul, mul_inv_cancel₀ (norm_ne_zero_iff.mpr w_ne), one_smul]
+  rw [this]
+  exact Submodule.smul_mem _ _ hv
+
+end MO89496Aux
+
+theorem OMA.solution : type_of% @OMA.S_mo_89496.main :=
+  ⟨MO89496Aux.part1, MO89496Aux.part2⟩

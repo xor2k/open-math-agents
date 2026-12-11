@@ -5,11 +5,8 @@ import Mathlib
   constructor
   · rintro ⟨hx,hy⟩
     obtain ⟨b,hb⟩ := hg x hx
-    have h : - (q y + q b) = t • x := by
-      rw [hb] at hy
-      calc
-        -(q y + q b) = t • x - (q y + (t • x + q b)) := by abel
-        _ = t • x := by rw [hy, sub_zero]
+    have h : - (q y + q b) = t • x :=
+      neg_eq_iff_add_eq_zero.mpr (by rw [hb] at hy; rw [← hy]; abel)
     let u := t⁻¹ • (-(y+b))
     have hu : q u = x := by
       change q (t⁻¹ • (-(y+b))) = x
@@ -18,11 +15,7 @@ import Mathlib
     have hz : q z = 0 := by
       have he := hc u
       rw [hu] at he
-      change q (y - f u) = 0
-      rw [map_sub]
-      calc
-        q y - q (f u) = (q y + g x) - (q (f u) + g x) := by abel
-        _ = 0 := by rw [hy, he, sub_self]
+      simp [z, map_sub, eq_neg_of_add_eq_zero_left hy, eq_neg_of_add_eq_zero_left he]
     obtain ⟨a,ha⟩ := hf z hz
     refine ⟨u + s⁻¹ • z, -(s⁻¹ • a), ?_, ?_⟩
     · simp [hz, hu]
@@ -31,3 +24,4 @@ import Mathlib
       abel
   · rintro ⟨u,v,rfl,rfl⟩
     exact ⟨hq u, by simp [hp, hc]⟩
+

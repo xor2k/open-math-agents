@@ -12,11 +12,7 @@ namespace OMA.P104523
 open OMA.S_mo_104523
 
 lemma mem_plus (x : Fin 8 → ℤ) (hx : x ∈ Lplus (AddEquiv.neg (Fin 8 → ℤ))) : x = 0 := by
-  have h : -x - x = 0 := hx
-  funext i
-  have := congrFun h i
-  simp only [Pi.sub_apply, Pi.neg_apply, Pi.zero_apply] at this ⊢
-  omega
+  exact neg_eq_self.mp (sub_eq_zero.mp hx)
 
 lemma mem_minus (x : Fin 8 → ℤ) : x ∈ Lminus (AddEquiv.neg (Fin 8 → ℤ)) := by
   show -x + x = 0

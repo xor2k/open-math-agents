@@ -1,185 +1,90 @@
 import OMAStatements.S_mo_383213
 import Mathlib
-
-namespace W293Arith
-
-def Zar {n : ℕ} (X : Set (Matrix.GeneralLinearGroup (Fin n) ℚ)) : Prop :=
-  ∃ S : Set (MvPolynomial (Fin n × Fin n) ℚ), ∀ g : Matrix.GeneralLinearGroup (Fin n) ℚ,
-    g ∈ X ↔ ∀ p ∈ S,
-      MvPolynomial.eval (fun ij : Fin n × Fin n => (g : Matrix (Fin n) (Fin n) ℚ) ij.1 ij.2) p = 0
-
-theorem zar_inter {n : ℕ} {X Y : Set (Matrix.GeneralLinearGroup (Fin n) ℚ)}
-    (hX : Zar X) (hY : Zar Y) : Zar (X ∩ Y) := by
-  obtain ⟨S, hS⟩ := hX
-  obtain ⟨T, hT⟩ := hY
-  refine ⟨S ∪ T, fun g => ?_⟩
-  rw [Set.mem_inter_iff, hS, hT]
+open OMA.S_mo_383213 MvPolynomial
+private abbrev MatG (n : ℕ) := Matrix.GeneralLinearGroup (Fin n) ℚ
+private noncomputable def entryDiff {n} (a b : MatG n) (i j : Fin n) : MvPolynomial (Fin n × Fin n) ℚ :=
+  (∑ k, X (i,k) * C (a.val k j)) - ∑ k, C (b.val i k) * X (k,j)
+private lemma entryTest {n} (a b g : MatG n) :
+    (∀ i j, eval (fun ij : Fin n × Fin n => g.val ij.1 ij.2) (entryDiff a b i j) = 0) ↔ g*a = b*g := by
+  simp only [entryDiff, map_sub, map_sum, map_mul, eval_X, eval_C, sub_eq_zero]
   constructor
-  · rintro ⟨h1, h2⟩ p (hp | hp)
-    · exact h1 p hp
-    · exact h2 p hp
-  · intro h
-    exact ⟨fun p hp => h p (Or.inl hp), fun p hp => h p (Or.inr hp)⟩
-
-theorem zar_iInter {n : ℕ} {ι : Type*} (X : ι → Set (Matrix.GeneralLinearGroup (Fin n) ℚ))
-    (h : ∀ i, Zar (X i)) : Zar (⋂ i, X i) := by
-  choose S hS using h
-  refine ⟨⋃ i, S i, fun g => ?_⟩
-  rw [Set.mem_iInter]
+  · intro h; apply Units.ext; apply Matrix.ext; exact h
+  · intro h i j; exact congrArg (fun u : MatG n => u.val i j) h
+private lemma normAlg {n} (K : Subgroup (MatG n)) [Finite K] : IsAlgebraicOverQ (Subgroup.normalizer (K : Set (MatG n))) := by
+  classical
+  letI := Fintype.ofFinite K
+  let e := fun (g : MatG n) (ij : Fin n × Fin n) => g.val ij.1 ij.2
+  let t := fun (a : K) (f : K → Fin n × Fin n) => ∏ b : K, entryDiff a b (f b).1 (f b).2
+  refine ⟨{p | ∃ a f, p = t a f}, ?_⟩
+  intro g
+  change _ ↔ ∀ p, (∃ a f, p = t a f) → eval (e g) p = 0
   constructor
   · intro hg p hp
-    obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
-    exact (hS i g).mp (hg i) p hi
-  · intro hg i
-    exact (hS i g).mpr fun p hp => hg p (Set.mem_iUnion.mpr ⟨i, hp⟩)
-
-theorem zar_union {n : ℕ} {X Y : Set (Matrix.GeneralLinearGroup (Fin n) ℚ)}
-    (hX : Zar X) (hY : Zar Y) : Zar (X ∪ Y) := by
-  obtain ⟨S, hS⟩ := hX
-  obtain ⟨T, hT⟩ := hY
-  refine ⟨Set.image2 (· * ·) S T, fun g => ?_⟩
-  rw [Set.mem_union, hS, hT]
-  constructor
-  · rintro (h | h) _ ⟨p, hp, q, hq, rfl⟩
-    · simp [h p hp]
-    · simp [h q hq]
-  · intro h
-    by_contra hc
-    push_neg at hc
-    obtain ⟨⟨p, hp, hp0⟩, ⟨q, hq, hq0⟩⟩ := hc
-    have := h (p * q) ⟨p, hp, q, hq, rfl⟩
-    rw [map_mul] at this
-    exact mul_ne_zero hp0 hq0 this
-
-theorem zar_empty {n : ℕ} : Zar (∅ : Set (Matrix.GeneralLinearGroup (Fin n) ℚ)) :=
-  ⟨{1}, fun g => by simp⟩
-
-theorem zar_biUnion {n : ℕ} {ι : Type*} (X : ι → Set (Matrix.GeneralLinearGroup (Fin n) ℚ))
-    (h : ∀ i, Zar (X i)) (s : Finset ι) : Zar (⋃ i ∈ s, X i) := by
+    obtain ⟨a,f,rfl⟩ := hp
+    have hb := ((Subgroup.mem_normalizer_iff.mp hg) a).mp a.property
+    let b : K := ⟨_,hb⟩
+    have h : g*a.val = b.val*g := by simp [b, mul_assoc]
+    simp only [t, map_prod]
+    apply Finset.prod_eq_zero (i := b) (f := fun c : K => eval (e g) (entryDiff a c (f c).1 (f c).2)) (Finset.mem_univ b)
+    change eval (fun ij : Fin n × Fin n => g.val ij.1 ij.2) (entryDiff a.val b.val (f b).1 (f b).2) = 0
+    exact (entryTest (n := n) a.val b.val g).2 h (f b).1 (f b).2
+  · intro hp
+    have hh (a : K) : ∃ b : K, g*a.val = b.val*g := by
+      by_contra! hn
+      have hn' (b : K) := mt (entryTest a b g).mp (hn b)
+      push_neg at hn'
+      choose i j hij using hn'
+      let f := fun b => (i b,j b)
+      have hz := hp _ ⟨a,f,rfl⟩
+      simp only [t, map_prod, Finset.prod_eq_zero_iff] at hz
+      obtain ⟨b,_,hb⟩ := hz
+      exact hij b hb
+    choose F hF using hh
+    have hi : Function.Injective F := by
+      intro a b h; apply Subtype.ext; apply mul_left_cancel (a := g); rw [hF,hF,h]
+    have hs := Finite.surjective_of_injective hi
+    intro a
+    constructor
+    · intro ha; have he := congrArg (· * g⁻¹) (hF ⟨a,ha⟩); simp only [mul_inv_cancel_right] at he; rw [he]; exact (F ⟨a,ha⟩).property
+    · intro ha; obtain ⟨b,hb⟩ := hs ⟨_,ha⟩; have h := hF b; rw [hb] at h; change g*b.val = g*a*g⁻¹*g at h; simp [mul_assoc] at h; exact h ▸ b.property
+private lemma intersectAlg {n} {A B : Subgroup (MatG n)} (a : IsAlgebraicOverQ A) (b : IsAlgebraicOverQ B) : IsAlgebraicOverQ (A ⊓ B) := by
+  obtain ⟨S,hS⟩ := a; obtain ⟨T,hT⟩ := b
+  exact ⟨S ∪ T, fun g => by simp only [Subgroup.mem_inf,hS,hT, Set.mem_union]; grind⟩
+private lemma restrictIndex {D : Type} [Group D] (A B N : Subgroup D) (h : A.relIndex B ≠ 0) : (A ⊓ N).relIndex (B ⊓ N) ≠ 0 := by
   classical
-  induction s using Finset.induction_on with
-  | empty => simpa using zar_empty
-  | insert a s ha ih =>
-    rw [Finset.set_biUnion_insert]
-    exact zar_union (h a) ih
-
-theorem zar_iUnion {n : ℕ} {ι : Type*} [Finite ι]
-    (X : ι → Set (Matrix.GeneralLinearGroup (Fin n) ℚ))
-    (h : ∀ i, Zar (X i)) : Zar (⋃ i, X i) := by
-  cases nonempty_fintype ι
-  have := zar_biUnion X h Finset.univ
-  simpa using this
-
-theorem zar_lin {n : ℕ} (A B : Matrix.GeneralLinearGroup (Fin n) ℚ) :
-    Zar {g : Matrix.GeneralLinearGroup (Fin n) ℚ | g * A = B * g} := by
-  refine ⟨Set.range (fun ij : Fin n × Fin n =>
-    (∑ k, MvPolynomial.X (ij.1, k) * MvPolynomial.C ((A : Matrix (Fin n) (Fin n) ℚ) k ij.2)) -
-      ∑ k, MvPolynomial.C ((B : Matrix (Fin n) (Fin n) ℚ) ij.1 k) * MvPolynomial.X (k, ij.2)),
-    fun g => ?_⟩
-  rw [Set.forall_mem_range]
-  have hev : ∀ i j : Fin n, MvPolynomial.eval (fun ij : Fin n × Fin n => (g : Matrix (Fin n) (Fin n) ℚ) ij.1 ij.2)
-      ((∑ k, MvPolynomial.X (i, k) * MvPolynomial.C ((A : Matrix (Fin n) (Fin n) ℚ) k j)) -
-        ∑ k, MvPolynomial.C ((B : Matrix (Fin n) (Fin n) ℚ) i k) * MvPolynomial.X (k, j)) =
-      ((g : Matrix (Fin n) (Fin n) ℚ) * A) i j - ((B : Matrix (Fin n) (Fin n) ℚ) * g) i j := by
-    intro i j
-    simp only [map_sub, map_sum, map_mul, MvPolynomial.eval_X, MvPolynomial.eval_C, Matrix.mul_apply]
-  show g * A = B * g ↔ _
-  rw [Units.ext_iff, Units.val_mul, Units.val_mul, Prod.forall]
-  simp only [hev, sub_eq_zero]
-  constructor
-  · intro h i j
-    rw [h]
-  · intro h
-    ext i j
-    exact h i j
-
-theorem mem_norm_of_finite {M : Type*} [Group M] (s : Set M) (hs : s.Finite) (g : M)
-    (h : ∀ x ∈ s, g * x * g⁻¹ ∈ s) : g ∈ Subgroup.normalizer s := by
-  rw [Subgroup.mem_set_normalizer_iff]
-  intro x
-  refine ⟨h x, fun hx => ?_⟩
-  have hb := (hs.injOn_iff_bijOn_of_mapsTo (f := fun y => g * y * g⁻¹) h).mp
-    (fun a _ b _ hab => by simpa using hab)
-  obtain ⟨y, hy, hyx⟩ := hb.surjOn hx
-  have : y = x := by simpa using hyx
-  exact this ▸ hy
-
-theorem comm_inf {M : Type*} [Group M] {A B : Subgroup M} (C : Subgroup M)
-    (h : A.Commensurable B) : (A ⊓ C).Commensurable (B ⊓ C) := by
-  have key : ∀ {A B : Subgroup M}, A.relIndex B ≠ 0 → (A ⊓ C).relIndex (B ⊓ C) ≠ 0 := by
-    intro A B hAB
-    apply Subgroup.relIndex_inf_ne_zero
-    · exact mt (Subgroup.relIndex_eq_zero_of_le_right inf_le_left) hAB
-    · rw [Subgroup.relIndex_eq_one.mpr inf_le_right]; exact one_ne_zero
-  exact ⟨key h.1, key h.2⟩
-
-end W293Arith
-
-open OMA.S_mo_383213 in
+  apply Subgroup.relIndex_inf_ne_zero
+  · haveI : (A.subgroupOf B).FiniteIndex := ⟨h⟩
+    let f := Subgroup.inclusion (inf_le_left : B ⊓ N ≤ B)
+    let T := A.subgroupOf B
+    change (T.comap f).index ≠ 0
+    let φ : ((B ⊓ N : Subgroup D) ⧸ T.comap f) → (B ⧸ T) := fun x => (f x.out : B)
+    haveI := Finite.of_injective φ (by
+      intro x y hh
+      have h1 : (f x.out)⁻¹ * f y.out ∈ T := QuotientGroup.eq.mp hh
+      have h2 : x.out⁻¹ * y.out ∈ T.comap f := by simpa only [Subgroup.mem_comap, map_inv,map_mul] using h1
+      have he := QuotientGroup.eq.mpr h2
+      simpa only [Quotient.out_eq] using he)
+    exact Subgroup.index_ne_zero_of_finite
+  · simp [Subgroup.relIndex_eq_one.mpr (inf_le_right : B ⊓ N ≤ N)]
 theorem OMA.solution : type_of% @OMA.S_mo_383213.main := by
-  intro Γ _ ⟨n, G, ⟨S, hS⟩, ι, hinj, hle, hcomm⟩ H hH
-  set H' := H.map ι with hH'def
-  have hHfin : (H : Set Γ).Finite := Set.finite_coe_iff.mp hH
-  have hH'fin : (H' : Set (Matrix.GeneralLinearGroup (Fin n) ℚ)).Finite := by
-    rw [hH'def, Subgroup.coe_map]; exact hHfin.image ι
-  set N := Subgroup.normalizer (H' : Set (Matrix.GeneralLinearGroup (Fin n) ℚ)) with hN
-  have key : ∀ γ : Γ, ι γ ∈ N ↔ γ ∈ Subgroup.normalizer (H : Set Γ) := by
-    intro γ
+  classical
+  intro Γ _ ⟨n,G,hG,i,hi,hle,hc⟩ H hfin
+  let K := H.map i
+  haveI : Finite K := Finite.of_surjective (i.subgroupMap H) (MonoidHom.subgroupMap_surjective i H)
+  let N := Subgroup.normalizer (K : Set (MatG n))
+  let M := Subgroup.normalizer (H : Set Γ)
+  have hm : N.comap i = M := by
+    ext x
+    change i x ∈ Subgroup.normalizer (H.map i : Set _) ↔ x ∈ Subgroup.normalizer (H : Set _)
+    simp only [Subgroup.mem_normalizer_iff]
     constructor
-    · intro hγ
-      rw [Subgroup.mem_set_normalizer_iff]
-      intro h
-      have := (Subgroup.mem_set_normalizer_iff.mp hγ) (ι h)
-      rw [← map_inv, ← map_mul, ← map_mul] at this
-      simpa only [SetLike.mem_coe, hH'def, Subgroup.mem_map_iff_mem hinj] using this
-    · intro hγ
-      apply W293Arith.mem_norm_of_finite _ hH'fin
-      intro x hx
-      obtain ⟨h, hh, rfl⟩ := Subgroup.mem_map.mp hx
-      rw [← map_inv, ← map_mul, ← map_mul]
-      exact Subgroup.mem_map_of_mem ι ((Subgroup.mem_set_normalizer_iff.mp hγ h).mp hh)
-  have hNchar : ∀ g : Matrix.GeneralLinearGroup (Fin n) ℚ, g ∈ N ↔
-      g ∈ ⋂ h : H', ⋃ h' : H', {g : Matrix.GeneralLinearGroup (Fin n) ℚ |
-        g * (h : Matrix.GeneralLinearGroup (Fin n) ℚ) = h' * g} := by
-    intro g
-    simp only [Set.mem_iInter, Set.mem_iUnion, Set.mem_setOf_eq]
-    constructor
-    · intro hg h
-      refine ⟨⟨g * h * g⁻¹, (Subgroup.mem_set_normalizer_iff.mp hg h).mp h.2⟩, ?_⟩
-      simp
-    · intro hg
-      apply W293Arith.mem_norm_of_finite _ hH'fin
-      intro x hx
-      obtain ⟨h', hh'⟩ := hg ⟨x, hx⟩
-      have : g * x * g⁻¹ = h' := by
-        rw [hh']; group
-      rw [this]; exact h'.2
-  refine ⟨n, G ⊓ N, ?_, ι.comp (Subgroup.normalizer (H : Set Γ)).subtype, ?_, ?_, ?_⟩
-  · have hZ : W293Arith.Zar ((G : Set _) ∩ ⋂ h : H', ⋃ h' : H',
-        {g : Matrix.GeneralLinearGroup (Fin n) ℚ |
-          g * (h : Matrix.GeneralLinearGroup (Fin n) ℚ) = h' * g}) := by
-      apply W293Arith.zar_inter ⟨S, hS⟩
-      apply W293Arith.zar_iInter
-      intro h
-      have : Finite H' := hH'fin.to_subtype
-      apply W293Arith.zar_iUnion
-      intro h'
-      exact W293Arith.zar_lin _ _
-    obtain ⟨T, hT⟩ := hZ
-    refine ⟨T, fun g => ?_⟩
-    rw [← hT, Subgroup.mem_inf, hNchar]
-    rfl
-  · exact hinj.comp Subtype.val_injective
-  · rintro _ ⟨⟨γ, hγ⟩, rfl⟩
-    exact ⟨hle ⟨γ, rfl⟩, (key γ).mpr hγ⟩
-  · have hr : (ι.comp (Subgroup.normalizer (H : Set Γ)).subtype).range = ι.range ⊓ N := by
-      ext x
-      constructor
-      · rintro ⟨⟨γ, hγ⟩, rfl⟩
-        exact ⟨⟨γ, rfl⟩, (key γ).mpr hγ⟩
-      · rintro ⟨⟨γ, rfl⟩, hx⟩
-        exact ⟨⟨γ, (key γ).mp hx⟩, rfl⟩
-    have hr2 : G ⊓ N ⊓ intPoints n = G ⊓ intPoints n ⊓ N := inf_right_comm _ _ _
-    rw [hr, hr2]
-    exact W293Arith.comm_inf N hcomm
-
+    · intro h y; have hh := h (i y); simpa only [← map_inv, ← map_mul, Subgroup.mem_map_iff_mem hi] using hh
+    · intro h y; constructor
+      · rintro ⟨a,ha,rfl⟩; exact ⟨_, (h a).mp ha, by simp⟩
+      · rintro ⟨a,ha,he⟩
+        have hy : i (x⁻¹*a*x) = y := by simp [he,mul_assoc]
+        refine ⟨_,(h (x⁻¹*a*x)).mpr (by simpa [mul_assoc] using ha),hy⟩
+  have hr : (i.comp M.subtype).range = i.range ⊓ N := by rw [MonoidHom.range_comp,Subgroup.range_subtype,← hm,Subgroup.map_comap_eq]
+  refine ⟨n,G ⊓ N,intersectAlg hG (normAlg K),i.comp M.subtype,hi.comp Subtype.val_injective,?_,?_⟩
+  · rw [hr]; exact inf_le_inf_right _ hle
+  · rw [hr, inf_right_comm G]; exact ⟨restrictIndex _ _ _ hc.1,restrictIndex _ _ _ hc.2⟩

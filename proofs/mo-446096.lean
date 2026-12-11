@@ -8,7 +8,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_446096.main := by
    have h (x : A) : (p:A)*t x = φ x - ψ x := by rw [hd, he]; dsimp [t]; ring
    constructor
    · intro x y
-     change q (t (x+y)) = q (t x) + q (t y)
+     change q (t (x+y)) = _
      rw [← map_add]; apply congrArg q; apply inj
      change (p:A)*t (x+y) = p*(t x+t y)
      rw [mul_add, h, h, h, map_add, map_add]; ring
@@ -17,7 +17,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_446096.main := by
        apply inj
        change (p:A)*t (x*y) = p*(φ x*t y + ψ y*t x)
        calc
-        _ = φ x * φ y - ψ x * ψ y := by rw [h, map_mul, map_mul]
+        _ = φ x * φ y - ψ x * ψ y := by simp [h]
         _ = φ x * ((p:A)*t y) + ψ y * ((p:A)*t x) := by rw [h,h]; ring
         _ = _ := by ring
      change q (t (x*y)) = _
@@ -33,7 +33,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_446096.main := by
    rw [hz] at h2
    have H := h 2
    have hpow : (2:ℤ)^1 < 2^p := pow_lt_pow_right₀ (by norm_num) hp.one_lt
-   norm_num at hpow
    rw [h2] at H
-   simp at H
    omega
+

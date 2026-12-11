@@ -19,16 +19,13 @@ lemma vv (p : R) : v p * v p = 1 := by
 def u (p : R) : Aˣ := ⟨v p,v p,vv p,vv p⟩
 def c (p : R) : Coc act := ⟨fun g => if g.toAdd = 0 then 1 else u p, by
   intro g h
-  have cases2 : ∀ x : K, x = 0 ∨ x = 1 := by decide
+  have hc : ∀ x : K, x = 0 ∨ x = 1 := by decide
   have hu : u p * u p = 1 := Units.ext (vv p)
   rw [map_act]
-  rcases cases2 g.toAdd with hg|hg <;> rcases cases2 h.toAdd with hh|hh <;> simp [hg, hh, hu, show (1:ZMod 2)+1=0 by decide]⟩
+  rcases hc g.toAdd with hg|hg <;> rcases hc h.toAdd with hh|hh <;> simp [hg, hh, hu, show (1:ZMod 2)+1=0 by decide]⟩
 def readClass : Quot (change act) → Aˣ := Quot.lift (fun c => c.val (Multiplicative.ofAdd 1)) (by
-  intro a b hab
-  obtain ⟨u,hu⟩ := hab
-  have h := hu (Multiplicative.ofAdd 1)
-  rw [map_act] at h
-  exact mul_right_cancel h.symm)
+  intro a b ⟨u, hu⟩
+  exact mul_right_cancel (hu _).symm)
 end
 end Counter
 open Counter
@@ -37,7 +34,7 @@ theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_444604.main) := by
   haveI := H K A G act
   have hi : Function.Injective (fun p : R => Quot.mk (change act) (c p)) := by
     intro p q e
-    have h := congrArg Counter.readClass e
-    have h' : u p = u q := by simpa [Counter.readClass,c] using h
+    have h' : u p = u q := by simpa [readClass, c] using congrArg readClass e
     exact congrArg (fun x : Aˣ => (x.val).snd) h'
   exact Infinite.not_finite (Finite.of_injective _ hi)
+

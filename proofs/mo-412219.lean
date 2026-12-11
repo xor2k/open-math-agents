@@ -1,32 +1,34 @@
 import OMAStatements.S_mo_412219
 import Mathlib
 
-open Classical in
+open OMA.S_mo_412219
+
 theorem OMA.solution : type_of% @OMA.S_mo_412219.main := by
+  classical
   intro G _
-  let c : G →* (G → G) :=
-    { toFun := fun g _ => g, map_one' := rfl, map_mul' := fun _ _ => rfl }
-  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_⟩
-  · exact Subtype.finite
-  · rw [Group.fg_iff_subgroup_fg]
-    obtain ⟨S, hS⟩ := h.out
-    refine ⟨S.image c ∪ {fun x : G => x}, ?_⟩
-    unfold OMA.S_mo_412219.E
-    rw [Finset.coe_union, Finset.coe_image, Finset.coe_singleton,
-      Subgroup.closure_union, Subgroup.closure_union, ← MonoidHom.map_closure, hS]
-    congr 1
-    have : Set.range (fun g : G => fun _ : G => g) = ((⊤ : Subgroup G).map c : Set (G → G)) := by
-      ext f; simp [c]
-    rw [this, Subgroup.closure_eq]
-  · intro f hf
-    have h1 : f.1 ≠ 1 := fun h' => hf (Subtype.ext h')
-    obtain ⟨x, hx⟩ := Function.ne_iff.mp h1
-    obtain ⟨N, hN, hNi, hfN⟩ := h _ hx
-    let ev : (OMA.S_mo_412219.E G) →* G := (Pi.evalMonoidHom (fun _ : G => G) x).comp (OMA.S_mo_412219.E G).subtype
-    refine ⟨N.comap ev, hN.comap ev, ⟨?_⟩, ?_⟩
-    · rw [Subgroup.index_comap]
-      intro h0
-      have := Subgroup.relIndex_dvd_index_of_normal (H := N) (K := ev.range)
-      rw [h0, zero_dvd_iff] at this
-      exact hNi.index_ne_zero this
-    · simpa [ev] using hfN
+  constructor
+  · intro h
+    infer_instance
+  constructor
+  · intro h
+    obtain ⟨s, hs, hf⟩ := Group.fg_iff.mp h
+    let c := Pi.constMonoidHom G G
+    apply (Group.fg_iff_subgroup_fg _).2
+    apply (Subgroup.fg_iff _).2
+    refine ⟨c '' s ∪ {id}, ?_, (hf.image c).union (Set.finite_singleton _)⟩
+    unfold E
+    rw [Subgroup.closure_union, Subgroup.closure_union, ← MonoidHom.map_closure, hs, ← MonoidHom.range_eq_map]
+    change c.range ⊔ _ = Subgroup.closure (c.range : Set (G → G)) ⊔ _
+    rw [Subgroup.closure_eq]
+    rfl
+  · intro h f hf
+    have hn : ∃ x, f.val x ≠ 1 := by
+      by_contra! he
+      exact hf (Subtype.ext (funext he))
+    obtain ⟨x, hx⟩ := hn
+    obtain ⟨N,hN,hi,hn⟩ := h _ hx
+    let p := (Pi.evalMonoidHom (fun _ : G => G) x).comp (E G).subtype
+    let q := (QuotientGroup.mk' N).comp p
+    refine ⟨q.ker, inferInstance, inferInstance, ?_⟩
+    change ¬ QuotientGroup.mk' N (f.val x) = 1
+    simpa using hn

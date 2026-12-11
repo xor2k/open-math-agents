@@ -1,102 +1,134 @@
 import OMAStatements.S_mo_410423
 import Mathlib
 
-namespace OMA.P410423
+namespace OMA.P_mo_410423
 
-noncomputable def coordsL (n : ℕ) : OMA.S_mo_410423.Square n →ₗ[ℝ] OMA.S_mo_410423.Coordinates n where
+open OMA.S_mo_410423
+open scoped Matrix.Norms.Frobenius
+
+variable {n : ℕ}
+
+/-- Real coordinates of a complex matrix. -/
+noncomputable def coordL (n : ℕ) : Square n →ₗ[ℝ] Coordinates n where
   toFun M := WithLp.toLp 2 (fun p => if p.1 then (M p.2.1 p.2.2).re else (M p.2.1 p.2.2).im)
   map_add' M N := by
-    ext p; rcases p with ⟨b, i, j⟩; cases b <;> simp
-  map_smul' r M := by
-    ext p; rcases p with ⟨b, i, j⟩; cases b <;> simp
+    ext p
+    simp only [PiLp.add_apply, Matrix.add_apply]
+    split_ifs <;> simp
+  map_smul' c M := by
+    ext p
+    simp only [PiLp.smul_apply, Matrix.smul_apply, RingHom.id_apply, smul_eq_mul]
+    split_ifs <;> simp
 
-open scoped Matrix.Norms.Frobenius in
-theorem coordsL_norm_sq (n : ℕ) (M : OMA.S_mo_410423.Square n) :
-    ‖coordsL n M‖ ^ 2 = ‖M‖ ^ 2 := by
-  rw [EuclideanSpace.real_norm_sq_eq, Matrix.frobenius_norm_def]
-  have hs : (0:ℝ) ≤ ∑ i, ∑ j, ‖M i j‖ ^ (2:ℝ) := by positivity
-  rw [← Real.sqrt_eq_rpow, Real.sq_sqrt hs]
-  simp only [coordsL, LinearMap.coe_mk, AddHom.coe_mk, Fintype.sum_prod_type, Fintype.sum_bool,
-    if_true, Bool.false_eq_true, if_false, Real.rpow_two]
+lemma frob_sq (M : Square n) : ‖M‖ ^ 2 = ∑ i, ∑ j, ‖M i j‖ ^ 2 := by
+  rw [Matrix.frobenius_norm_def, ← Real.sqrt_eq_rpow, Real.sq_sqrt (by positivity)]
+  simp only [Real.rpow_two]
+
+lemma coordL_norm (M : Square n) : ‖coordL n M‖ ^ 2 = ‖M‖ ^ 2 := by
+  rw [EuclideanSpace.real_norm_sq_eq, frob_sq, Fintype.sum_prod_type, Fintype.sum_bool,
+    Fintype.sum_prod_type, Fintype.sum_prod_type, ← Finset.sum_add_distrib]
+  refine Finset.sum_congr rfl fun i _ => ?_
   rw [← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl (fun i _ => ?_)
-  rw [← Finset.sum_add_distrib]
-  refine Finset.sum_congr rfl (fun j _ => ?_)
+  refine Finset.sum_congr rfl fun j _ => ?_
+  simp only [coordL, LinearMap.coe_mk, AddHom.coe_mk, PiLp.toLp_apply, if_true,
+    Bool.false_eq_true, if_false]
   rw [Complex.sq_norm, Complex.normSq_apply]
   ring
 
-noncomputable def commL (n : ℕ) (B : OMA.S_mo_410423.Square n) :
-    OMA.S_mo_410423.Square n →ₗ[ℝ] OMA.S_mo_410423.Square n where
-  toFun X := X * B - B * X
-  map_add' X Y := by simp only [add_mul, mul_add]; abel
-  map_smul' r X := by simp [smul_sub]
+/-- The commutator with `B`. -/
+noncomputable def commL (B : Square n) : Square n →ₗ[ℝ] Square n :=
+  LinearMap.mulRight ℝ B - LinearMap.mulLeft ℝ B
 
-theorem finrank_herm (n : ℕ) :
-    Module.finrank ℝ (OMA.S_mo_410423.HermitianSpace n) = n ^ 2 := by
-  let φ : (OMA.S_mo_410423.HermitianSpace n × OMA.S_mo_410423.HermitianSpace n) →ₗ[ℝ]
-      OMA.S_mo_410423.Square n :=
-    (selfAdjoint.submodule ℝ (OMA.S_mo_410423.Square n)).subtype ∘ₗ LinearMap.fst ℝ _ _ +
-      (Complex.I • (LinearMap.id : OMA.S_mo_410423.Square n →ₗ[ℝ] _)).restrictScalars ℝ ∘ₗ
-        (selfAdjoint.submodule ℝ (OMA.S_mo_410423.Square n)).subtype ∘ₗ LinearMap.snd ℝ _ _
-  have hφ : ∀ p, φ p = (p.1 : OMA.S_mo_410423.Square n) + Complex.I • (p.2 : OMA.S_mo_410423.Square n) :=
-    fun p => rfl
-  have inj : Function.Injective φ := by
-    rw [injective_iff_map_eq_zero]
-    rintro ⟨A, B⟩ h
-    rw [hφ] at h
-    have hA : star (A : OMA.S_mo_410423.Square n) = A := A.2
-    have hB : star (B : OMA.S_mo_410423.Square n) = B := B.2
-    have h2 := congrArg star h
-    simp only at h h2
-    rw [star_add, star_smul, hA, hB, star_zero, Complex.star_def, Complex.conj_I] at h2
-    have hB0 : (B : OMA.S_mo_410423.Square n) = 0 := by
-      have : (2 * Complex.I) • (B : OMA.S_mo_410423.Square n) = 0 := by
-        calc (2 * Complex.I) • (B : OMA.S_mo_410423.Square n)
-            = ((A : OMA.S_mo_410423.Square n) + Complex.I • (B : OMA.S_mo_410423.Square n)) -
-              ((A : OMA.S_mo_410423.Square n) + (-Complex.I) • (B : OMA.S_mo_410423.Square n)) := by
-              module
-          _ = 0 := by rw [h, h2, sub_zero]
-      exact (smul_eq_zero.mp this).resolve_left (by simp [Complex.I_ne_zero])
-    have hA0 : (A : OMA.S_mo_410423.Square n) = 0 := by
-      rw [hB0, smul_zero, add_zero] at h; exact h
-    exact Prod.ext (Subtype.ext hA0) (Subtype.ext hB0)
-  have surj : Function.Surjective φ := by
-    intro M
-    refine ⟨(⟨(1/2:ℝ) • (M + star M), ?_⟩, ⟨(1/2:ℝ) • (-Complex.I • (M - star M)), ?_⟩), ?_⟩
-    · show star ((1/2:ℝ) • (M + star M)) = (1/2:ℝ) • (M + star M)
-      rw [star_smul, star_add, star_star, star_trivial, add_comm]
-    · show star ((1/2:ℝ) • (-Complex.I • (M - star M))) = (1/2:ℝ) • (-Complex.I • (M - star M))
-      rw [star_smul, star_smul, star_sub, star_star, star_trivial, star_neg, Complex.star_def,
-        Complex.conj_I]
-      module
-    · rw [hφ]
-      simp only
-      match_scalars <;> ring_nf <;> simp [Complex.I_sq]; ring
-  let e := LinearEquiv.ofBijective φ ⟨inj, surj⟩
-  have h1 := e.finrank_eq
-  rw [Module.finrank_prod, Module.finrank_matrix, Complex.finrank_real_complex] at h1
-  simp only [Fintype.card_fin] at h1
-  rw [sq]
-  omega
+lemma commL_apply (B X : Square n) : commL B X = X * B - B * X := rfl
 
-end OMA.P410423
+/-- Coordinates of a Hermitian matrix. -/
+noncomputable def hermEquiv (n : ℕ) : HermitianSpace n ≃ₗ[ℝ] (Fin n × Fin n → ℝ) where
+  toFun X := fun p => if p.1 ≤ p.2 then ((X : Square n) p.1 p.2).re
+    else ((X : Square n) p.2 p.1).im
+  map_add' X Y := by
+    funext p
+    simp only [Submodule.coe_add, Matrix.add_apply, Pi.add_apply]
+    split_ifs <;> simp
+  map_smul' c X := by
+    funext p
+    simp only [Submodule.coe_smul, Matrix.smul_apply, RingHom.id_apply, Pi.smul_apply,
+      smul_eq_mul]
+    split_ifs <;> simp
+  invFun r := ⟨Matrix.of fun i j => if i = j then ((r (i, i) : ℝ) : ℂ)
+      else if i < j then ⟨r (i, j), r (j, i)⟩ else ⟨r (j, i), -r (i, j)⟩, by
+    change _ ∈ selfAdjoint (Square n)
+    rw [selfAdjoint.mem_iff]
+    ext i j
+    simp only [Matrix.star_apply, Matrix.of_apply]
+    rcases lt_trichotomy i j with h | h | h
+    · simp only [h.ne, h.ne', not_lt.mpr h.le, if_false, h, if_true]
+      apply Complex.ext <;> simp
+    · subst h; simp
+    · simp only [h.ne, h.ne', not_lt.mpr h.le, if_false, h, if_true]
+      apply Complex.ext <;> simp⟩
+  left_inv X := by
+    have hX : ∀ i j, (X : Square n) j i = star ((X : Square n) i j) := by
+      intro i j
+      have h : (X : Square n) ∈ selfAdjoint (Square n) := X.2
+      rw [selfAdjoint.mem_iff] at h
+      have := congrFun (congrFun h j) i
+      simp only [Matrix.star_apply] at this
+      exact this.symm
+    apply Subtype.ext
+    ext i j
+    simp only [Matrix.of_apply]
+    rcases lt_trichotomy i j with h | h | h
+    · have h' : ¬ j ≤ i := not_le.mpr h
+      simp only [h.ne, h.le, h, if_true, if_false, h']
+    · subst h
+      simp only [if_true, le_refl]
+      have h1 := hX i i
+      apply Complex.ext
+      · simp
+      · have := congrArg Complex.im h1
+        simp at this ⊢
+        linarith
+    · simp only [h.ne', not_lt.mpr h.le, if_false, h.le, if_true, not_le.mpr h]
+      have h1 := hX j i
+      apply Complex.ext
+      · have := congrArg Complex.re h1
+        simp at this ⊢
+        linarith
+      · have := congrArg Complex.im h1
+        simp at this ⊢
+        linarith
+  right_inv r := by
+    funext p
+    obtain ⟨i, j⟩ := p
+    simp only [Matrix.of_apply]
+    rcases lt_trichotomy i j with h | h | h
+    · simp [h.ne, h.le, h]
+    · subst h; simp
+    · simp [h.ne, h.ne', not_le.mpr h, not_lt.mpr h.le, h]
 
+end OMA.P_mo_410423
+
+open OMA.P_mo_410423 in
 open scoped Matrix.Norms.Frobenius in
 theorem OMA.solution : type_of% @OMA.S_mo_410423.main := by
   intro n A B α β hα hβ
-  refine ⟨OMA.P410423.finrank_herm n, ?_⟩
-  let S := (selfAdjoint.submodule ℝ (OMA.S_mo_410423.Square n)).subtype
-  let L : OMA.S_mo_410423.HermitianSpace n →ₗ[ℝ] OMA.S_mo_410423.Residual n :=
-    (WithLp.linearEquiv 2 ℝ (OMA.S_mo_410423.Coordinates n × OMA.S_mo_410423.Coordinates n)).symm.toLinearMap ∘ₗ
-      LinearMap.prod (Real.sqrt α • (OMA.P410423.coordsL n ∘ₗ S))
-        (Real.sqrt β • (OMA.P410423.coordsL n ∘ₗ OMA.P410423.commL n (B : OMA.S_mo_410423.Square n) ∘ₗ S))
-  refine ⟨L, WithLp.toLp 2 (Real.sqrt α • OMA.P410423.coordsL n (A : OMA.S_mo_410423.Square n), 0), ?_⟩
-  intro X
-  have e : L X - WithLp.toLp 2 (Real.sqrt α • OMA.P410423.coordsL n (A : OMA.S_mo_410423.Square n), 0) =
-      WithLp.toLp 2 (Real.sqrt α • OMA.P410423.coordsL n ((X : OMA.S_mo_410423.Square n) - A),
-        Real.sqrt β • OMA.P410423.coordsL n ((X : OMA.S_mo_410423.Square n) * B - B * X)) := by
-    rw [map_sub, smul_sub, ← WithLp.toLp_sub, Prod.mk_sub_mk, sub_zero]
-    rfl
-  rw [e, WithLp.prod_norm_sq_eq_of_L2]
-  simp only [WithLp.toLp_fst, WithLp.toLp_snd, norm_smul, mul_pow, Real.norm_eq_abs, sq_abs,
-    Real.sq_sqrt hα.le, Real.sq_sqrt hβ.le, OMA.P410423.coordsL_norm_sq]
+  refine ⟨?_, ?_⟩
+  · rw [(hermEquiv n).finrank_eq]
+    simp [sq]
+  · set S := selfAdjoint.submodule ℝ (OMA.S_mo_410423.Square n)
+    let L : OMA.S_mo_410423.HermitianSpace n →ₗ[ℝ] OMA.S_mo_410423.Residual n :=
+      (WithLp.linearEquiv 2 ℝ _).symm.toLinearMap ∘ₗ
+        LinearMap.prod (Real.sqrt α • (coordL n ∘ₗ S.subtype))
+          (Real.sqrt β • (coordL n ∘ₗ commL (B : OMA.S_mo_410423.Square n) ∘ₗ S.subtype))
+    refine ⟨L, WithLp.toLp 2 (Real.sqrt α • coordL n (A : OMA.S_mo_410423.Square n), 0),
+      fun X => ?_⟩
+    rw [WithLp.prod_norm_sq_eq_of_L2]
+    have h1 : (L X - WithLp.toLp 2 (Real.sqrt α • coordL n (A : OMA.S_mo_410423.Square n),
+        0)).fst = Real.sqrt α • coordL n ((X : OMA.S_mo_410423.Square n) - A) := by
+      simp [L, map_sub, smul_sub]
+    have h2 : (L X - WithLp.toLp 2 (Real.sqrt α • coordL n (A : OMA.S_mo_410423.Square n),
+        0)).snd = Real.sqrt β • coordL n ((X : OMA.S_mo_410423.Square n) * B - B * X) := by
+      simp [L, commL_apply]
+    rw [h1, h2, norm_smul, norm_smul, mul_pow, mul_pow, coordL_norm, coordL_norm,
+      Real.norm_eq_abs, Real.norm_eq_abs, sq_abs, sq_abs, Real.sq_sqrt hα.le,
+      Real.sq_sqrt hβ.le]

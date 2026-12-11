@@ -1,61 +1,47 @@
 import OMAStatements.S_mo_430389
-import Mathlib
 
+open OMA.S_mo_430389 hiding main
+open Filter Set
 
-open OMA.S_mo_430389 Filter in
-theorem OMA.W290.aux430 : type_of% @OMA.S_mo_430389.main := by
-  intro u f hu hlim
+theorem OMA.solution : type_of% @OMA.S_mo_430389.main := by
   classical
-  let S : I × I → Set ℕ := fun p =>
-    {N | ∀ m ≥ N, ∀ n ≥ N, dist (u m p.1) (u n p.1) ≤ p.2.val / 2}
-  have hSup : ∀ p N N', N ∈ S p → N ≤ N' → N' ∈ S p := by
-    intro p N N' hN hle m hm n hn
-    exact hN m (le_trans hle hm) n (le_trans hle hn)
-  have hSne : ∀ p : I × I, 0 < p.2.val → (S p).Nonempty := by
-    intro p hp
-    have hc : CauchySeq (fun n => u n p.1) := (hlim p.1).cauchySeq
-    rw [Metric.cauchySeq_iff] at hc
-    obtain ⟨N, hN⟩ := hc (p.2.val / 2) (by linarith)
-    exact ⟨N, fun m hm n hn => (hN m hm n hn).le⟩
-  refine ⟨fun p => if p.2.val = 0 then 0 else sInf (S p), ?_, ?_⟩
-  · intro p y hy
-    by_cases hp : p.2.val = 0
-    · simp [hp] at hy
-    · simp only [hp, if_false] at hy
-      have hpos : 0 < p.2.val := lt_of_le_of_ne p.2.2.1 (Ne.symm hp)
-      have hyS : y ∉ S p := fun h => absurd (Nat.sInf_le h) (not_le.mpr hy)
-      simp only [S, Set.mem_setOf_eq, not_forall, not_le] at hyS
-      obtain ⟨m, hm, n, hn, hmn⟩ := hyS
-      have hcont : Continuous (fun q : I × I => dist (u m q.1) (u n q.1) - q.2.val / 2) := by
-        have h1 : Continuous (fun q : I × I => u m q.1) := (hu m).comp continuous_fst
-        have h2 : Continuous (fun q : I × I => u n q.1) := (hu n).comp continuous_fst
-        have h3 : Continuous (fun q : I × I => q.2.val) := continuous_subtype_val.comp continuous_snd
-        exact (h1.dist h2).sub (h3.div_const 2)
-      have hcont2 : Continuous (fun q : I × I => q.2.val) := continuous_subtype_val.comp continuous_snd
-      have e1 : ∀ᶠ q in nhds p, 0 < dist (u m q.1) (u n q.1) - q.2.val / 2 :=
-        hcont.continuousAt.eventually (lt_mem_nhds (by linarith))
-      have e2 : ∀ᶠ q in nhds p, 0 < q.2.val :=
-        hcont2.continuousAt.eventually (lt_mem_nhds hpos)
-      filter_upwards [e1, e2] with q hq1 hq2
-      have hq0 : q.2.val ≠ 0 := ne_of_gt hq2
-      simp only [hq0, if_false]
-      have hmem : sInf (S q) ∈ S q := Nat.sInf_mem (hSne q hq2)
-      by_contra hcon
-      have hle : sInf (S q) ≤ y := not_lt.mp hcon
-      have hyq : y ∈ S q := hSup q _ _ hmem hle
-      have := hyq m hm n hn
-      linarith
+  intro u f hu hf
+  let P (z : I × I) (n : ℕ) : Prop := z.2.val = 0 ∨
+    ∀ i j : ℕ, n ≤ i → n ≤ j → dist (u i z.1) (u j z.1) ≤ z.2.val / 2
+  have ex (z : I × I) : ∃ n, P z n := by
+    by_cases h : z.2.val = 0
+    · exact ⟨0, Or.inl h⟩
+    have hz : 0 < z.2.val := lt_of_le_of_ne z.2.property.1 (Ne.symm h)
+    obtain ⟨n,hn⟩ := eventually_atTop.1 ((Metric.tendsto_nhds.1 (hf z.1)) (z.2.val / 4) (by positivity))
+    refine ⟨n, Or.inr (fun i j hi hj => ?_)⟩
+    have a := hn i hi; have b := hn j hj
+    linarith [dist_triangle_right (u i z.1) (u j z.1) (f z.1)]
+  let Ψ := fun z => Nat.find (ex z)
+  refine ⟨Ψ, ?_, ?_⟩
+  · apply lowerSemicontinuous_iff_isClosed_preimage.mpr
+    intro n
+    have heq : {z | Ψ z ≤ n} = {z : I × I | z.2.val = 0} ∪
+        ⋂ (i : ℕ) (_ : n ≤ i) (j : ℕ) (_ : n ≤ j), {z : I × I | dist (u i z.1) (u j z.1) ≤ z.2.val / 2} := by
+      ext z
+      simp only [Set.mem_setOf_eq,Set.mem_union,Set.mem_iInter]
+      constructor
+      · intro hn; rcases Nat.find_spec (ex z) with h|h
+        · exact Or.inl h
+        · exact Or.inr fun i hi j hj => h i j (hn.trans hi) (hn.trans hj)
+      · intro h; apply Nat.find_min' (ex z); rcases h with h|h
+        · exact Or.inl h
+        · exact Or.inr fun i j hi hj => h i hi j hj
+    change IsClosed {z | Ψ z ≤ n}
+    rw [heq]
+    apply IsClosed.union
+    · apply isClosed_eq <;> fun_prop
+    · apply isClosed_iInter; intro i; apply isClosed_iInter; intro _; apply isClosed_iInter; intro j; apply isClosed_iInter; intro _
+      apply isClosed_le
+      · exact ((hu i).comp continuous_fst).dist ((hu j).comp continuous_fst)
+      · fun_prop
   · intro x ε hε m hm
-    have hε0 : ε.val ≠ 0 := ne_of_gt hε
-    simp only [hε0, if_false] at hm
-    have hmem : sInf (S (x, ε)) ∈ S (x, ε) := Nat.sInf_mem (hSne (x, ε) hε)
-    have hmS : m ∈ S (x, ε) := hSup _ _ _ hmem hm
-    have hle : dist (u m x) (f x) ≤ ε.val / 2 := by
-      have ht : Tendsto (fun n => dist (u m x) (u n x)) atTop (nhds (dist (u m x) (f x))) :=
-        tendsto_const_nhds.dist (hlim x)
-      refine le_of_tendsto ht ?_
-      filter_upwards [eventually_ge_atTop m] with n hn
-      exact hmS m le_rfl n hn
-    linarith
-
-theorem OMA.solution : type_of% @OMA.S_mo_430389.main := OMA.W290.aux430
+    rcases Nat.find_spec (ex (x,ε)) with h|h
+    · exact (hε.ne' h).elim
+    · have ht : Tendsto (fun j => dist (u m x) (u j x)) atTop (nhds (dist (u m x) (f x))) := tendsto_const_nhds.dist (hf x)
+      have hle : dist (u m x) (f x) ≤ ε.val / 2 := le_of_tendsto ht (eventually_atTop.mpr ⟨Ψ (x,ε),fun j hj => h m j hm hj⟩)
+      linarith

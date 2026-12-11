@@ -1,171 +1,97 @@
 import OMAStatements.S_mo_267356
 import Mathlib
 
-theorem OMA.S267356.im_mob (a b c d : ℝ) (h : 0 < a * d - b * c) {z : ℂ} (hz : 0 < z.im) :
-    0 < ((a * z + b) / (c * z + d)).im := by
-  have hne : (c * z + d : ℂ) ≠ 0 := by
-    intro h0
-    have h1 := congrArg Complex.im h0
-    have h2 := congrArg Complex.re h0
-    simp at h1 h2
-    rcases h1 with h1 | h1
-    · subst h1
-      simp at h2
-      subst h2
-      simp at h
-    · linarith
-  have hpos : 0 < Complex.normSq (c * z + d) := Complex.normSq_pos.mpr hne
-  have key : ((a * z + b) / (c * z + d)).im = (a * d - b * c) * z.im / Complex.normSq (c * z + d) := by
-    rw [Complex.div_im]
-    simp
-    field_simp
-    ring
-  rw [key]
-  exact div_pos (mul_pos h hz) hpos
+private noncomputable def m (z : ℂ) (a b c d : ℝ) := ((a:ℂ)*z+b)/(c*z+d)
 
-theorem OMA.S267356.ne_of_im {c : ℝ} (hc : c ≠ 0) (d : ℝ) {z : ℂ} (hz : 0 < z.im) :
-    (c * z + d : ℂ) ≠ 0 := by
-  intro h0
-  have h1 := congrArg Complex.im h0
-  simp at h1
-  rcases h1 with h1 | h1
-  · exact hc h1
+private lemma dn {z : ℂ} (hz : 0 < z.im) {a b c d : ℝ} (h : 0 < a*d-b*c) : (c:ℂ)*z+d ≠ 0 := by
+  intro e
+  have hi := congrArg Complex.im e
+  have hr := congrArg Complex.re e
+  simp [Complex.add_im, Complex.mul_im] at hi
+  simp [Complex.add_re, Complex.mul_re] at hr
+  rcases hi with hc | hc
+  · simp [hc] at hr h
+    simp [hr] at h
   · linarith
 
+private lemma mp {z : ℂ} (hz : 0 < z.im) {a b c d : ℝ} (h : 0 < a*d-b*c) : 0 < (m z a b c d).im := by
+  unfold m
+  rw [Complex.div_im, ← sub_div]
+  apply div_pos _ (Complex.normSq_pos.mpr (dn hz h))
+  simp [Complex.add_im, Complex.add_re, Complex.mul_im, Complex.mul_re]
+  nlinarith [mul_pos h hz]
 
-open OMA.S267356 in
+private lemma tm {z : ℂ} (hz : 0 < z.im) {a b c d : ℝ} (h : 0 < a*d-b*c) : m z (a+c) (b+d) c d = m z a b c d + 1 := by
+  unfold m
+  push_cast
+  field_simp [dn hz h]
+  ring
+
+private lemma rm {z : ℂ} (hz : 0 < z.im) {a b c d : ℝ} (h : 0 < a*d-b*c) : m z a b (4*a+c) (4*b+d) = m z a b c d / (4*m z a b c d+1) := by
+  have h' : 0 < a*(4*b+d)-b*(4*a+c) := by linarith
+  have hn := dn hz h'
+  push_cast at hn
+  unfold m
+  push_cast
+  have hw : (4:ℂ) * m z a b c d + 1 ≠ 0 := by simpa using (dn (a:=1) (b:=0) (c:=4) (d:=1) (mp hz h) (by norm_num))
+  apply (div_eq_div_iff hn hw).2
+  rw [show (4*(a:ℂ)+c)*z+(4*(b:ℂ)+d) = 4*(a*z+b)+(c*z+d) by ring]
+  change (↑a*z+↑b)*(4*((↑a*z+↑b)/(↑c*z+↑d))+1) = ((↑a*z+↑b)/(↑c*z+↑d))*(4*(↑a*z+↑b)+(↑c*z+↑d))
+  generalize hy : (c:ℂ)*z+d = y
+  have yy : y ≠ 0 := hy ▸ dn hz h
+  field_simp [yy] <;> ring
+
+set_option maxHeartbeats 1600000 in
 theorem OMA.solution : type_of% @OMA.S_mo_267356.main := by
-  intro f hT hR z hz
-  set ζ := Complex.exp (2 * Real.pi * Complex.I / 8) with hζ
-  have hz5 : Complex.exp (10 * Real.pi * Complex.I / 8) = ζ ^ 5 := by
-    rw [hζ, ← Complex.exp_nat_mul]; congr 1; push_cast; ring
-  have hz2 : Complex.exp (4 * Real.pi * Complex.I / 8) = ζ ^ 2 := by
-    rw [hζ, ← Complex.exp_nat_mul]; congr 1; push_cast; ring
-  have hz3 : Complex.exp (6 * Real.pi * Complex.I / 8) = ζ ^ 3 := by
-    rw [hζ, ← Complex.exp_nat_mul]; congr 1; push_cast; ring
-  have hz8 : ζ ^ 8 = 1 := by
-    rw [hζ, ← Complex.exp_nat_mul]
-    rw [show ((8 : ℕ) : ℂ) * (2 * Real.pi * Complex.I / 8) = 2 * Real.pi * Complex.I by
-      push_cast; ring]
-    exact Complex.exp_two_pi_mul_I
-  have h4 : (4 * z + 1) ≠ 0 := by
-    have := ne_of_im (c := 4) (by norm_num) 1 hz; push_cast at this; exact this
-  have im3 : 0 < (3 * z).im := by simp; linarith
-  have imd3 : 0 < (z / 3).im := by simp; linarith
+  intro f ht hr z hz
+  let u := 2*(Real.pi:ℂ)*Complex.I/8
+  let q := Complex.exp u
+  have ep (n : ℕ) : Complex.exp ((n:ℂ)*2*Real.pi*Complex.I/8) = q^n := by
+    rw [← Complex.exp_nat_mul]; congr 1; dsimp [u]; ring
+  have h8 := ep 8
+  norm_num at h8
+  have hq : q^8 = 1 := by rw [← ep]; convert Complex.exp_two_pi_mul_I using 2 <;> norm_num <;> ring
+  have e5 : Complex.exp (10*Real.pi*Complex.I/8) = q^5 := by convert ep 5 using 2 <;> norm_num
+  have e2 : Complex.exp (4*Real.pi*Complex.I/8) = q^2 := by convert ep 2 using 2 <;> norm_num
+  have e3 : Complex.exp (6*Real.pi*Complex.I/8) = q^3 := by convert ep 3 using 2 <;> norm_num
+  let V := fun a b c d => f (m z a b c d)
+  have T (a b c d : ℝ) (h : 0 < a*d-b*c) : V (a+c) (b+d) c d = q*V a b c d := by exact (congrArg f (tm hz h)).trans (ht _ (mp hz h))
+  have R (a b c d : ℝ) (h : 0 < a*d-b*c) : V a b (4*a+c) (4*b+d) = q*V a b c d := by exact (congrArg f (rm hz h)).trans (hr _ (mp hz h))
+  have D : (4:ℂ)*z+1 ≠ 0 := by simpa using (dn (a:=1) (b:=0) (c:=4) (d:=1) hz (by norm_num))
+  unfold OMA.S_mo_267356.heckeG
+  rw [e5,e2,e3]
   constructor
-  · unfold OMA.S_mo_267356.heckeG
-    rw [hz5, hz2, hz3]
-    have e1 : f (3 * (z + 1)) = ζ ^ 3 * f (3 * z) := by
-      have a := hT (3 * z) im3
-      have b := hT (3 * z + 1) (by simp; linarith)
-      have c := hT (3 * z + 1 + 1) (by simp; linarith)
-      rw [show 3 * (z + 1) = 3 * z + 1 + 1 + 1 by ring, c, b, a]; ring
-    have e2 : f ((z + 1 + 2) / 3) = ζ * f (z / 3) := by
-      rw [show (z + 1 + 2) / 3 = z / 3 + 1 by ring]; exact hT _ imd3
-    rw [e1, e2, show (z + 1 + 1) / 3 = (z + 2) / 3 by ring]
-    linear_combination (-f ((z + 1) / 3)) * hz8
-  · unfold OMA.S_mo_267356.heckeG
-    rw [hz5, hz2, hz3]
-    have n1 : (z * 4 + 1) ≠ 0 := by
-      have := ne_of_im (c := 4) (by norm_num) (1) hz; push_cast at this
-      convert this using 1; ring
-    have n2 : (z * 4 - 1) ≠ 0 := by
-      have := ne_of_im (c := 4) (by norm_num) (-1) hz; push_cast at this
-      convert this using 1; ring
-    have n3 : (z * 4 + 3) ≠ 0 := by
-      have := ne_of_im (c := 4) (by norm_num) (3) hz; push_cast at this
-      convert this using 1; ring
-    have n4 : (z * 8 + 3) ≠ 0 := by
-      have := ne_of_im (c := 8) (by norm_num) (3) hz; push_cast at this
-      convert this using 1; ring
-    have n5 : (z * 8 + 1) ≠ 0 := by
-      have := ne_of_im (c := 8) (by norm_num) (1) hz; push_cast at this
-      convert this using 1; ring
-    have n6 : (z * 12 + 3) ≠ 0 := by
-      have := ne_of_im (c := 12) (by norm_num) (3) hz; push_cast at this
-      convert this using 1; ring
-    have iv0 : 0 < (-(z + 1) / (4 * z + 1)).im := by
-      have := im_mob (-1) (-1) (4) (1) (by norm_num) hz; push_cast at this
-      convert this using 2; ring
-    have t0 : (-(z + 1) / (4 * z + 1)) + 1 = 3 * (z / (4 * z + 1)) := by
-      first | (field_simp; ring) | field_simp
-    have r0 : (-(z + 1) / (4 * z + 1)) / (4 * (-(z + 1) / (4 * z + 1)) + 1) = (z + 1) / 3 := by
-      rw [show 4 * (-(z + 1) / (4 * z + 1)) + 1 = -3 / (4 * z + 1) by first | (field_simp; ring) | field_simp]
-      first | (field_simp; ring) | field_simp
-    have j0 : f (3 * (z / (4 * z + 1))) = f ((z + 1) / 3) := by
-      have a := hT _ iv0
-      have b := hR _ iv0
-      rw [t0] at a; rw [r0] at b; rw [a, b]
-    have ip1 : 0 < (z / (4 * z + 3)).im := by
-      have := im_mob (1) (0) (4) (3) (by norm_num) hz; push_cast at this
-      convert this using 2; ring
-    have ip2 : 0 < (z / (8 * z + 3)).im := by
-      have := im_mob (1) (0) (8) (3) (by norm_num) hz; push_cast at this
-      convert this using 2; ring
-    have rp0 : (z / 3) / (4 * (z / 3) + 1) = z / (4 * z + 3) := by
-      rw [show 4 * (z / 3) + 1 = (4 * z + 3) / 3 by first | (field_simp; ring) | field_simp]
-      first | (field_simp; ring) | field_simp
-    have rp1 : (z / (4 * z + 3)) / (4 * (z / (4 * z + 3)) + 1) = z / (8 * z + 3) := by
-      rw [show 4 * (z / (4 * z + 3)) + 1 = (8 * z + 3) / (4 * z + 3) by
-        have h' : 4 * z + 3 ≠ 0 := by rw [mul_comm]; exact n3
-        rw [mul_div_assoc', div_add_one h']; congr 1; ring]
-      first | (field_simp; ring) | field_simp
-    have rp2 : (z / (8 * z + 3)) / (4 * (z / (8 * z + 3)) + 1) = (z / (4 * z + 1)) / 3 := by
-      rw [show 4 * (z / (8 * z + 3)) + 1 = (12 * z + 3) / (8 * z + 3) by first | (field_simp; ring) | field_simp]
-      first | (field_simp; ring) | field_simp
-    have j1 : f ((z / (4 * z + 1)) / 3) = ζ ^ 3 * f (z / 3) := by
-      have a := hR _ imd3
-      have b := hR _ ip1
-      have c := hR _ ip2
-      rw [rp0] at a; rw [rp1] at b; rw [rp2] at c; rw [c, b, a]; ring
-    have ix1 : 0 < ((z - 1) / 3).im := by
-      have := im_mob (1) (-1) (0) (3) (by norm_num) hz; push_cast at this
-      convert this using 2; ring
-    have ix3 : 0 < (-3 * z / (4 * z - 1)).im := by
-      have := im_mob (-3) (0) (4) (-1) (by norm_num) hz; push_cast at this
-      convert this using 2; ring
-    have ix5 : 0 < (-(5 * z + 1) / (8 * z + 1)).im := by
-      have := im_mob (-5) (-1) (8) (1) (by norm_num) hz; push_cast at this
-      convert this using 2; ring
-    have tx1 : ((z - 1) / 3) + 1 = (z + 2) / 3 := by
-      first | (field_simp; ring) | field_simp
-    have rx1 : ((z - 1) / 3) / (4 * ((z - 1) / 3) + 1) = (z - 1) / (4 * z - 1) := by
-      rw [show 4 * ((z - 1) / 3) + 1 = (4 * z - 1) / 3 by first | (field_simp; ring) | field_simp]
-      first | (field_simp; ring) | field_simp
-    have tx3 : (-3 * z / (4 * z - 1)) + 1 = (z - 1) / (4 * z - 1) := by
-      first | (field_simp; ring) | field_simp
-    have rx3 : (-3 * z / (4 * z - 1)) / (4 * (-3 * z / (4 * z - 1)) + 1) = 3 * z / (8 * z + 1) := by
-      rw [show 4 * (-3 * z / (4 * z - 1)) + 1 = -(8 * z + 1) / (4 * z - 1) by
-        have h' : 4 * z - 1 ≠ 0 := by rw [mul_comm]; exact n2
-        rw [mul_div_assoc', div_add_one h', neg_div]; congr 1; ring]
-      first | (field_simp; ring) | field_simp
-    have tx5 : (-(5 * z + 1) / (8 * z + 1)) + 1 = 3 * z / (8 * z + 1) := by
-      first | (field_simp; ring) | field_simp
-    have rx5 : (-(5 * z + 1) / (8 * z + 1)) / (4 * (-(5 * z + 1) / (8 * z + 1)) + 1) = ((z / (4 * z + 1)) + 1) / 3 := by
-      rw [show 4 * (-(5 * z + 1) / (8 * z + 1)) + 1 = -(12 * z + 3) / (8 * z + 1) by first | (field_simp; ring) | field_simp]
-      first | (field_simp; ring) | field_simp
-    have j2 : f (((z / (4 * z + 1)) + 1) / 3) = f ((z + 2) / 3) := by
-      have a := hT _ ix1
-      have b := hR _ ix1
-      have c := hT _ ix3
-      have d := hR _ ix3
-      have e := hT _ ix5
-      have g := hR _ ix5
-      rw [tx1] at a; rw [rx1] at b; rw [tx3] at c; rw [rx3] at d; rw [tx5] at e; rw [rx5] at g
-      rw [g, ← e, d, ← c, b, ← a]
-    have iy2 : 0 < (-(3 * z + 1) / (12 * z + 3)).im := by
-      have := im_mob (-3) (-1) (12) (3) (by norm_num) hz; push_cast at this
-      convert this using 2; ring
-    have ry2 : (-(3 * z + 1) / (12 * z + 3)) / (4 * (-(3 * z + 1) / (12 * z + 3)) + 1) = 3 * z + 1 := by
-      rw [show 4 * (-(3 * z + 1) / (12 * z + 3)) + 1 = -1 / (12 * z + 3) by first | (field_simp; ring) | field_simp]
-      first | (field_simp; ring) | field_simp
-    have ty2 : (-(3 * z + 1) / (12 * z + 3)) + 1 = ((z / (4 * z + 1)) + 2) / 3 := by
-      first | (field_simp; ring) | field_simp
-    have j3 : f (((z / (4 * z + 1)) + 2) / 3) = ζ * f (3 * z) := by
-      have a := hT _ im3
-      have b := hR _ iy2
-      have c := hT _ iy2
-      rw [ry2] at b; rw [ty2] at c
-      rw [c, ← b, a]
-    rw [j0, j1, j2, j3]
-    linear_combination (-f ((z + 1) / 3)) * hz8
+  · have A := T 3 0 0 1 (by norm_num)
+    have B := T 3 1 0 1 (by norm_num)
+    have C := T 3 2 0 1 (by norm_num)
+    have E := T 1 0 0 3 (by norm_num)
+    norm_num at A B C E
+    suffices H : V 3 3 0 1 + V 1 1 0 3 + q^5*V 1 2 0 3 + q^2*V 1 3 0 3 = q^3*(V 3 0 0 1 + V 1 0 0 3 + q^5*V 1 1 0 3 + q^2*V 1 2 0 3) by
+      convert H using 1 <;> simp [V,m] <;> ring_nf
+    rw [C,B,A,E]; linear_combination -V 1 1 0 3 * hq
+  · have A := R 1 1 (-4) (-1) (by norm_num)
+    have B := T 1 1 (-4) (-1) (by norm_num)
+    have C := R 1 0 0 3 (by norm_num)
+    have E := R 1 0 4 3 (by norm_num)
+    have F := R 1 0 8 3 (by norm_num)
+    have G := T 1 (-1) 0 3 (by norm_num)
+    have H := R 1 (-1) 0 3 (by norm_num)
+    have J := T (-3) 0 4 (-1) (by norm_num)
+    have K := R (-3) 0 4 (-1) (by norm_num)
+    have L := T 5 1 (-8) (-1) (by norm_num)
+    have M := R 5 1 (-8) (-1) (by norm_num)
+    have N := T 3 0 0 1 (by norm_num)
+    have P := R 3 1 (-12) (-3) (by norm_num)
+    have S := T 3 1 (-12) (-3) (by norm_num)
+    norm_num at A B C E F G H J K L M N P S
+    suffices X : V (-3) 0 (-4) (-1) + V 1 0 12 3 + q^5*V 5 1 12 3 + q^2*V (-9) (-2) (-12) (-3) = q^3*(V 3 0 0 1 + V 1 0 0 3 + q^5*V 1 1 0 3 + q^2*V 1 2 0 3) by
+      have D1 : -(4:ℂ)*z + -1 ≠ 0 := by contrapose! D; linear_combination -D
+      have D2 : (12:ℂ)*z+3 ≠ 0 := by contrapose! D; linear_combination D / 3
+      have D3 : -(12:ℂ)*z + -3 ≠ 0 := by contrapose! D; linear_combination -D / 3
+      have x1 : f (3*(z/(4*z+1))) = V (-3) 0 (-4) (-1) := by apply congrArg f; norm_num [m]; ring_nf at D D1 ⊢; field_simp [D,D1] <;> ring
+      have x2 : f (z/(4*z+1)/3) = V 1 0 12 3 := by apply congrArg f; norm_num [m]; ring_nf at D D2 ⊢; field_simp [D,D2] <;> ring
+      have x3 : f ((z/(4*z+1)+1)/3) = V 5 1 12 3 := by apply congrArg f; norm_num [m]; ring_nf at D D2 ⊢; field_simp [D,D2] <;> ring
+      have x4 : f ((z/(4*z+1)+2)/3) = V (-9) (-2) (-12) (-3) := by apply congrArg f; norm_num [m]; ring_nf at D D3 ⊢; field_simp [D,D3] <;> ring
+      rw [x1,x2,x3,x4]; simpa [V,m] using X
+    rw [B,← A,F,E,C,M,← L,K,← J,H,← G,S,← P,N]
+    linear_combination -V 1 1 0 3 * hq

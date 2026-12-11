@@ -1,164 +1,149 @@
 import OMAStatements.S_mo_277956
 import Mathlib
 
-namespace OMA.P277956w
+open Set MeasureTheory
 
-open OMA.S_mo_277956 Set Real MeasureTheory
+namespace OMA.S_mo_277956.Pf
 
-theorem integ (x : ℝ) (hx : 0 < x) : IntegrableOn (fun t => Real.exp (-t) / t) (Ioi x) := by
-  have hg : IntegrableOn (fun t => Real.exp (-t) / x) (Ioi x) := by
-    have := (exp_neg_integrableOn_Ioi x one_pos).div_const x
-    simp only [neg_mul, one_mul] at this
-    exact this
-  refine hg.mono' ?_ ?_
-  · exact (ContinuousOn.div (by fun_prop) continuousOn_id
-      (fun t ht => (hx.trans ht).ne')).aestronglyMeasurable measurableSet_Ioi
-  · filter_upwards [ae_restrict_mem measurableSet_Ioi] with t ht
-    have ht' : 0 < t := hx.trans ht
-    rw [Real.norm_eq_abs, abs_of_pos (by positivity)]
-    exact div_le_div_of_nonneg_left (exp_pos _).le hx (le_of_lt ht)
+noncomputable def f (t : ℝ) : ℝ := Real.exp (-t) / t
 
-theorem E1_eq (x : ℝ) (hx : 0 < x) :
-    E1 x = E1 1 - ∫ t in (1 : ℝ)..x, Real.exp (-t) / t := by
-  have := intervalIntegral.integral_Ioi_sub_Ioi' (integ x hx) (integ 1 one_pos)
-  rw [intervalIntegral.integral_symm] at this
-  unfold E1
-  linarith
+theorem f_cont : ContinuousOn f (Ioi 0) := by
+  intro t ht
+  apply ContinuousAt.continuousWithinAt
+  unfold f
+  exact ((Real.continuous_exp.comp continuous_neg).continuousAt).div continuousAt_id
+    (ne_of_gt ht)
 
-theorem E1_deriv (x : ℝ) (hx : 0 < x) : HasDerivAt E1 (-(Real.exp (-x) / x)) x := by
-  have hcont : ContinuousOn (fun t => Real.exp (-t) / t) (Ioi 0) :=
-    ContinuousOn.div (by fun_prop) continuousOn_id (fun t ht => ne_of_gt ht)
-  have hII : IntervalIntegrable (fun t => Real.exp (-t) / t) volume 1 x := by
-    apply ContinuousOn.intervalIntegrable
-    apply hcont.mono
+theorem hint (a : ℝ) (ha : 0 < a) : IntegrableOn f (Ioi a) := by
+  have hb : IntegrableOn (fun t : ℝ => Real.exp (-t) / a) (Ioi a) :=
+    (integrableOn_exp_neg_Ioi a).div_const a
+  refine hb.mono' ?_ ?_
+  · exact (f_cont.mono (Ioi_subset_Ioi ha.le)).aestronglyMeasurable measurableSet_Ioi
+  · refine (ae_restrict_iff' measurableSet_Ioi).mpr (Filter.Eventually.of_forall ?_)
     intro t ht
-    rcases le_total 1 x with h | h
-    · rw [uIcc_of_le h] at ht; exact lt_of_lt_of_le one_pos ht.1
-    · rw [uIcc_of_ge h] at ht; exact lt_of_lt_of_le hx ht.1
-  have hD := intervalIntegral.integral_hasDerivAt_right hII
-    (hcont.stronglyMeasurableAtFilter isOpen_Ioi x hx)
-    (hcont.continuousAt (Ioi_mem_nhds hx))
-  have hD2 := hD.const_sub (E1 1)
-  apply hD2.congr_of_eventuallyEq
-  filter_upwards [Ioi_mem_nhds hx] with y hy
-  exact E1_eq y hy
+    have ht0 : 0 < t := ha.trans ht
+    unfold f
+    rw [Real.norm_eq_abs, abs_of_nonneg (div_nonneg (Real.exp_pos _).le ht0.le)]
+    exact div_le_div_of_nonneg_left (Real.exp_pos _).le ha (le_of_lt ht)
 
-theorem g_deriv (x : ℝ) (hx : 0 < x) :
-    HasDerivAt (fun y => E1 y - Real.exp (-y)) (-(Real.exp (-x) / x) + Real.exp (-x)) x := by
-  have h2 : HasDerivAt (fun y => Real.exp (-y)) (-Real.exp (-x)) x := by
-    have := (hasDerivAt_neg x).exp
-    simpa using this
-  have := (E1_deriv x hx).sub h2
-  rw [sub_neg_eq_add] at this
-  exact this
+theorem E1_eq (y : ℝ) : E1 y = ∫ t in Ioi y, f t := rfl
 
-theorem h_deriv (x : ℝ) (hx : 0 < x) :
-    HasDerivAt (fun y => y * E1 y) (E1 x - Real.exp (-x)) x := by
-  have := (hasDerivAt_id' x).mul (E1_deriv x hx)
-  have key : E1 x - Real.exp (-x) = 1 * E1 x + x * -(Real.exp (-x) / x) := by
-    rw [one_mul, mul_neg, mul_div_cancel₀ _ hx.ne', sub_eq_add_neg]
-  rw [key]
-  exact this
+theorem repr (y : ℝ) (hy : 0 < y) : E1 y = (∫ t in y..1, f t) + E1 1 := by
+  rw [E1_eq, E1_eq]
+  exact (intervalIntegral.integral_interval_add_Ioi (hint y hy) (hint 1 one_pos)).symm
 
-theorem g_cont (a b : ℝ) (ha : 0 < a) :
-    ContinuousOn (fun y => E1 y - Real.exp (-y)) (Icc a b) := fun y hy =>
-  (g_deriv y (lt_of_lt_of_le ha hy.1)).continuousAt.continuousWithinAt
+theorem deriv_E1 (y : ℝ) (hy : 0 < y) : HasDerivAt E1 (-(Real.exp (-y) / y)) y := by
+  have hcont : ContinuousOn f (uIcc y 1) :=
+    f_cont.mono (fun t ht => lt_of_lt_of_le (lt_min hy one_pos) ht.1)
+  have hd : HasDerivAt (fun u => ∫ t in u..1, f t) (-f y) y :=
+    intervalIntegral.integral_hasDerivAt_left (hcont.intervalIntegrable)
+      (f_cont.stronglyMeasurableAtFilter isOpen_Ioi y hy)
+      (f_cont.continuousAt (Ioi_mem_nhds hy))
+  have h2 := hd.add_const (E1 1)
+  refine h2.congr_of_eventuallyEq ?_
+  filter_upwards [Ioi_mem_nhds hy] with u hu using repr u hu
 
-theorem h_cont (a b : ℝ) (ha : 0 < a) :
-    ContinuousOn (fun y => y * E1 y) (Icc a b) := fun y hy =>
-  (h_deriv y (lt_of_lt_of_le ha hy.1)).continuousAt.continuousWithinAt
+theorem bound (y : ℝ) (hy : 0 < y) : E1 y ≤ Real.exp (-y) / y := by
+  rw [E1_eq]
+  have hb : IntegrableOn (fun t : ℝ => Real.exp (-t) / y) (Ioi y) :=
+    (integrableOn_exp_neg_Ioi y).div_const y
+  calc (∫ t in Ioi y, f t) ≤ ∫ t in Ioi y, Real.exp (-t) / y := by
+        refine setIntegral_mono_on (hint y hy) hb measurableSet_Ioi ?_
+        intro t ht
+        unfold f
+        exact div_le_div_of_nonneg_left (Real.exp_pos _).le hy (le_of_lt ht)
+    _ = Real.exp (-y) / y := by rw [integral_div, integral_exp_neg_Ioi]
 
-theorem g_anti (a b : ℝ) (ha : 0 < a) (hab : a < b) (hb : b ≤ 1) :
-    E1 b - Real.exp (-b) < E1 a - Real.exp (-a) := by
-  obtain ⟨c, hc, hcd⟩ := exists_hasDerivAt_eq_slope (fun y => E1 y - Real.exp (-y))
-    (fun y => -(Real.exp (-y) / y) + Real.exp (-y)) hab (g_cont a b ha)
-    (fun y hy => g_deriv y (ha.trans hy.1))
-  have hc0 : 0 < c := ha.trans hc.1
-  have hc1 : c < 1 := lt_of_lt_of_le hc.2 hb
-  have hneg : -(Real.exp (-c) / c) + Real.exp (-c) < 0 := by
-    have : Real.exp (-c) < Real.exp (-c) / c := by
-      rw [lt_div_iff₀ hc0]
-      have := exp_pos (-c)
-      nlinarith
+/-- h = E1 - exp(-x) -/
+noncomputable def h (y : ℝ) : ℝ := E1 y - Real.exp (-y)
+
+theorem deriv_h (y : ℝ) (hy : 0 < y) :
+    HasDerivAt h (-(Real.exp (-y) / y) + Real.exp (-y)) y := by
+  have h1 := deriv_E1 y hy
+  have h2 : HasDerivAt (fun y : ℝ => Real.exp (-y)) (-Real.exp (-y)) y := by
+    have := (hasDerivAt_neg y).exp
+    rwa [mul_neg_one] at this
+  show HasDerivAt (fun y => E1 y - Real.exp (-y)) _ y
+  exact (h1.sub h2).congr_deriv (by ring)
+
+theorem h_neg_of_gt_one (y : ℝ) (hy : 1 < y) : h y < 0 := by
+  have hb := bound y (by linarith)
+  have : Real.exp (-y) / y < Real.exp (-y) := by
+    rw [div_lt_iff₀ (by linarith)]
+    have := Real.exp_pos (-y)
+    nlinarith
+  unfold h; linarith
+
+theorem h_anti : StrictAntiOn h (Ioc 0 1) := by
+  refine strictAntiOn_of_hasDerivWithinAt_neg (convex_Ioc 0 1) ?_ ?_ ?_
+    (f' := fun y => -(Real.exp (-y) / y) + Real.exp (-y))
+  · intro y hy
+    exact (deriv_h y hy.1).continuousAt.continuousWithinAt
+  · intro y hy
+    rw [interior_Ioc] at hy
+    exact (deriv_h y hy.1).hasDerivWithinAt
+  · intro y hy
+    rw [interior_Ioc] at hy
+    have he := Real.exp_pos (-y)
+    have : Real.exp (-y) < Real.exp (-y) / y := by
+      rw [lt_div_iff₀ hy.1]
+      nlinarith [hy.2]
     linarith
-  rw [hcd, div_lt_iff₀ (sub_pos.2 hab)] at hneg
-  linarith
 
-theorem g_neg (x : ℝ) (hx : 1 ≤ x) : E1 x - Real.exp (-x) < 0 := by
-  have hx0 : 0 < x := lt_of_lt_of_le one_pos hx
-  have h1 : E1 (x + 1) - Real.exp (-(x + 1)) < 0 := by
-    have hy : 1 < x + 1 := by linarith
-    have hy0 : 0 < x + 1 := by linarith
-    have hle : E1 (x + 1) ≤ ∫ t in Ioi (x + 1), Real.exp (-t) / (x + 1) := by
-      have hg : IntegrableOn (fun t => Real.exp (-t) / (x + 1)) (Ioi (x + 1)) := by
-        have := (exp_neg_integrableOn_Ioi (x + 1) one_pos).div_const (x + 1)
-        simp only [neg_mul, one_mul] at this
-        exact this
-      apply setIntegral_mono_on (integ _ hy0) hg measurableSet_Ioi
-      intro t ht
-      exact div_le_div_of_nonneg_left (exp_pos _).le hy0 (le_of_lt ht)
-    rw [integral_div, integral_exp_neg_Ioi] at hle
-    have : Real.exp (-(x + 1)) / (x + 1) < Real.exp (-(x + 1)) := by
-      rw [div_lt_iff₀ hy0]
-      have := exp_pos (-(x + 1))
-      nlinarith
-    linarith
-  obtain ⟨c, hc, hcd⟩ := exists_hasDerivAt_eq_slope (fun y => E1 y - Real.exp (-y))
-    (fun y => -(Real.exp (-y) / y) + Real.exp (-y)) (by linarith : x < x + 1) (g_cont x (x + 1) hx0)
-    (fun y hy => g_deriv y (hx0.trans hy.1))
-  have hc0 : 0 < c := hx0.trans hc.1
-  have hc1 : 1 < c := lt_of_le_of_lt hx hc.1
-  have hpos : 0 < -(Real.exp (-c) / c) + Real.exp (-c) := by
-    have : Real.exp (-c) / c < Real.exp (-c) := by
-      rw [div_lt_iff₀ hc0]
-      have := exp_pos (-c)
-      nlinarith
-    linarith
-  rw [hcd, add_sub_cancel_left, div_one] at hpos
-  linarith
-
-theorem lt_one (x : ℝ) (hx : 0 < x) (h : E1 x = Real.exp (-x)) : x < 1 := by
+theorem root_le_one (x : ℝ) (hx : 0 < x) (hr : E1 x = Real.exp (-x)) : x ≤ 1 := by
   by_contra hc
-  have := g_neg x (le_of_not_gt hc)
-  rw [h, sub_self] at this
-  exact lt_irrefl _ this
+  push Not at hc
+  have := h_neg_of_gt_one x hc
+  unfold h at this
+  linarith
 
-end OMA.P277956w
+/-- phi = x * E1 x -/
+theorem deriv_phi (y : ℝ) (hy : 0 < y) :
+    HasDerivAt (fun x => x * E1 x) (h y) y := by
+  have := (hasDerivAt_id' y).mul (deriv_E1 y hy)
+  refine this.congr_deriv ?_
+  unfold h
+  field_simp
+  ring
 
-open OMA.S_mo_277956 OMA.P277956w in
+end OMA.S_mo_277956.Pf
+
+open OMA.S_mo_277956 OMA.S_mo_277956.Pf in
 theorem OMA.solution : type_of% @OMA.S_mo_277956.main := by
+  have hzero : ∀ x₀, 0 < x₀ → E1 x₀ = Real.exp (-x₀) → h x₀ = 0 := by
+    intro x₀ _ hr; unfold h; rw [hr]; ring
   refine ⟨?_, ?_⟩
-  · intro x₀ h0 he x hx
-    have h01 := lt_one x₀ h0 he
-    have hz : E1 x₀ - Real.exp (-x₀) = 0 := by rw [he, sub_self]
-    rcases lt_trichotomy x x₀ with h | h | h
-    · obtain ⟨c, hc, hcd⟩ := exists_hasDerivAt_eq_slope (fun y => y * E1 y)
-        (fun y => E1 y - Real.exp (-y)) h (h_cont x x₀ hx)
-        (fun y hy => h_deriv y (hx.trans hy.1))
-      have hgc : 0 < E1 c - Real.exp (-c) := by
-        have := g_anti c x₀ (hx.trans hc.1) hc.2 h01.le
-        linarith
-      rw [hcd, lt_div_iff₀ (sub_pos.2 h), zero_mul] at hgc
-      linarith
-    · rw [h]
-    · obtain ⟨c, hc, hcd⟩ := exists_hasDerivAt_eq_slope (fun y => y * E1 y)
-        (fun y => E1 y - Real.exp (-y)) h (h_cont x₀ x h0)
-        (fun y hy => h_deriv y (h0.trans hy.1))
-      have hgc : E1 c - Real.exp (-c) < 0 := by
-        rcases le_or_gt c 1 with h1 | h1
-        · have := g_anti x₀ c h0 hc.1 h1
+  · intro x₀ hx₀ hr x hx
+    have h1 := root_le_one x₀ hx₀ hr
+    have hz := hzero x₀ hx₀ hr
+    have hcont : ContinuousOn (fun x => x * E1 x) (Ioi 0) := fun y hy =>
+      (deriv_phi y hy).continuousAt.continuousWithinAt
+    rcases le_total x x₀ with hle | hle
+    · have hmono : MonotoneOn (fun x => x * E1 x) (Ioc 0 x₀) := by
+        refine monotoneOn_of_hasDerivWithinAt_nonneg (convex_Ioc 0 x₀)
+          (hcont.mono Ioc_subset_Ioi_self) ?_ ?_ (f' := h)
+        · intro y hy
+          rw [interior_Ioc] at hy
+          exact (deriv_phi y hy.1).hasDerivWithinAt
+        · intro y hy
+          rw [interior_Ioc] at hy
+          have := h_anti ⟨hy.1, by linarith [hy.2]⟩ ⟨hx₀, h1⟩ hy.2
           linarith
-        · exact g_neg c h1.le
-      rw [hcd, div_lt_iff₀ (sub_pos.2 h), zero_mul] at hgc
-      linarith
-  · intro x₀ x₁ h0 h1 he0 he1
-    have a0 := lt_one x₀ h0 he0
-    have a1 := lt_one x₁ h1 he1
-    rcases lt_trichotomy x₀ x₁ with h | h | h
-    · have := g_anti x₀ x₁ h0 h a1.le
-      rw [he0, he1] at this
-      simp at this
-    · exact h
-    · have := g_anti x₁ x₀ h1 h a0.le
-      rw [he0, he1] at this
-      simp at this
+      exact hmono ⟨hx, hle⟩ ⟨hx₀, le_rfl⟩ hle
+    · have hanti : AntitoneOn (fun x => x * E1 x) (Ici x₀) := by
+        refine antitoneOn_of_hasDerivWithinAt_nonpos (convex_Ici x₀)
+          (hcont.mono (Ici_subset_Ioi.mpr hx₀)) ?_ ?_ (f' := h)
+        · intro y hy
+          rw [interior_Ici] at hy
+          exact (deriv_phi y (hx₀.trans hy)).hasDerivWithinAt
+        · intro y hy
+          rw [interior_Ici] at hy
+          rcases le_or_gt y 1 with hy1 | hy1
+          · have := h_anti ⟨hx₀, h1⟩ ⟨hx₀.trans hy, hy1⟩ hy
+            linarith
+          · exact (h_neg_of_gt_one y hy1).le
+      exact hanti (mem_Ici.mpr le_rfl) (mem_Ici.mpr hle) hle
+  · intro x₀ x₁ hx₀ hx₁ hr₀ hr₁
+    have h0 := hzero x₀ hx₀ hr₀
+    have h1 := hzero x₁ hx₁ hr₁
+    exact h_anti.injOn ⟨hx₀, root_le_one x₀ hx₀ hr₀⟩ ⟨hx₁, root_le_one x₁ hx₁ hr₁⟩ (h0.trans h1.symm)

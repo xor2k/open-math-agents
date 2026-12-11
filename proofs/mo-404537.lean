@@ -1,56 +1,51 @@
 import OMAStatements.S_mo_404537
 import Mathlib
-open Matrix in
-theorem OMA.solution : type_of% @OMA.S_mo_404537.main := by
-  intro n F _ _ hn
-  classical
-  have : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
-  let H : Subgroup Fˣ := (powMonoidHom n : Fˣ →* Fˣ).range
-  let ψ : GL (Fin n) F →* Fˣ ⧸ H := (QuotientGroup.mk' H).comp GeneralLinearGroup.det
-  have hψ : ψ.comp (GeneralLinearGroup.scalar (Fin n)) = 1 := by
-    ext u
-    simp only [MonoidHom.comp_apply, MonoidHom.one_apply, ψ, GeneralLinearGroup.det_scalar,
-      Fintype.card_fin, QuotientGroup.mk'_apply, QuotientGroup.eq_one_iff]
-    exact ⟨u, rfl⟩
-  let φ := ProjGenLinGroup.lift ψ hψ
-  have hker : (ProjectiveSpecialLinearGroup.toPGL (n := Fin n) (R := F)).range = φ.ker := by
-    ext g
-    induction g using Matrix.ProjGenLinGroup.induction_on with | mk g =>
-    simp only [MonoidHom.mem_range, MonoidHom.mem_ker, φ, ProjGenLinGroup.lift_mk, ψ,
-      MonoidHom.comp_apply, QuotientGroup.mk'_apply, QuotientGroup.eq_one_iff]
+
+open Matrix
+
+private lemma preim (n : ℕ) (F : Type) [Field F] :
+    (ProjectiveSpecialLinearGroup.toPGL (n := Fin n) (R := F)).range.comap ProjGenLinGroup.mk = (powMonoidHom n : Fˣ →* Fˣ).range.comap GeneralLinearGroup.det := by
+  ext A
+  change (∃ X, ProjectiveSpecialLinearGroup.toPGL X = ProjGenLinGroup.mk A) ↔ ∃ u : Fˣ, u ^ n = GeneralLinearGroup.det A
+  constructor
+  · rintro ⟨X, h⟩
+    induction X using QuotientGroup.induction_on with
+    | _ X =>
+      obtain ⟨u, hu⟩ := ProjGenLinGroup.mk_eq_mk_iff.mp (ProjectiveSpecialLinearGroup.toPGL_mk X ▸ h)
+      exact ⟨u, by simpa using congrArg GeneralLinearGroup.det hu⟩
+  · rintro ⟨u, hu⟩
+    let B := A * (GeneralLinearGroup.scalar (Fin n) u)⁻¹
+    have hB : GeneralLinearGroup.det B = 1 := by simp [B, ← hu]
+    let X : SpecialLinearGroup (Fin n) F := ⟨B.val, by simpa using congrArg Units.val hB⟩
+    refine ⟨↑X, ?_⟩
+    rw [ProjectiveSpecialLinearGroup.toPGL_mk, ProjGenLinGroup.mk_eq_mk_iff]
+    refine ⟨u, ?_⟩
+    have e : SpecialLinearGroup.toGL X = B := Units.ext rfl
+    simp [e, B]
+
+private lemma cyclic_index (n : ℕ) (G : Type) [CommGroup G] [Finite G] [IsCyclic G] : (powMonoidHom n : G →* G).range.index = n.gcd (Nat.card G) := by
+  obtain ⟨g, hg⟩ := IsCyclic.exists_generator (α := G)
+  have h : (powMonoidHom n : G →* G).range = Subgroup.zpowers (g ^ n) := by
+    ext x
     constructor
-    · rintro ⟨x, hx⟩
-      induction x using QuotientGroup.induction_on with | H x =>
-      rw [ProjectiveSpecialLinearGroup.toPGL_mk, ProjGenLinGroup.mk_eq_mk_iff] at hx
-      obtain ⟨u, hu⟩ := hx
-      refine ⟨u, ?_⟩
-      rw [← hu, map_mul, SpecialLinearGroup.coeToGL_det, GeneralLinearGroup.det_scalar]
-      simp
-    · rintro ⟨r, hr⟩
-      have hdet : (r⁻¹ ^ Fintype.card (Fin n) * GeneralLinearGroup.det g : Fˣ) = 1 := by
-        simp only [Fintype.card_fin, inv_pow]
-        rw [← hr]; simp
-      have hd : (((r⁻¹ : Fˣ) : F) • (g : Matrix (Fin n) (Fin n) F)).det = 1 := by
-        rw [Matrix.det_smul]
-        have := congrArg Units.val hdet
-        simpa [Units.val_mul, Units.val_pow_eq_pow_val] using this
-      obtain ⟨s, hs⟩ : ∃ s : SpecialLinearGroup (Fin n) F,
-          (s : Matrix (Fin n) (Fin n) F) = ((r⁻¹ : Fˣ) : F) • (g : Matrix (Fin n) (Fin n) F) :=
-        ⟨⟨_, hd⟩, rfl⟩
-      refine ⟨QuotientGroup.mk s, ?_⟩
-      rw [ProjectiveSpecialLinearGroup.toPGL_mk, ProjGenLinGroup.mk_eq_mk_iff]
-      refine ⟨r, Units.ext ?_⟩
-      simp only [Units.val_mul, GeneralLinearGroup.coe_scalar]
-      change (s : Matrix (Fin n) (Fin n) F) * _ = _
-      rw [hs]
-      ext i j
-      simp [Matrix.mul_apply, Matrix.diagonal]
-      field_simp
-  have hsurj : Function.Surjective φ := by
-    intro y
-    induction y using QuotientGroup.induction_on with | H y =>
-    obtain ⟨g, hg⟩ := GeneralLinearGroup.det_surjective (n := Fin n) (R := F) y
-    exact ⟨ProjGenLinGroup.mk g, by simp [φ, ψ, hg]⟩
-  rw [hker, Subgroup.index_ker, MonoidHom.range_eq_top.mpr hsurj, Subgroup.card_top,
-    ← Subgroup.index_eq_card, IsCyclic.index_powMonoidHom_range, Nat.card_eq_fintype_card,
-    Fintype.card_units, Nat.gcd_comm]
+    · rintro ⟨y, rfl⟩
+      obtain ⟨k, rfl⟩ := hg y
+      exact ⟨k, (map_zpow (powMonoidHom n) g k).symm⟩
+    · rintro ⟨k, rfl⟩
+      exact ⟨g ^ k, map_zpow (powMonoidHom n) g k⟩
+  have he : Subgroup.zpowers g = ⊤ := (Subgroup.eq_top_iff' _).2 hg
+  have ho : orderOf g = Nat.card G := by rw [← Nat.card_zpowers, he, Subgroup.card_top]
+  have ht := (Subgroup.zpowers (g ^ n)).index_mul_card
+  rw [Nat.card_zpowers, orderOf_pow, ho] at ht
+  rw [h, Nat.gcd_comm]
+  have hd := Nat.gcd_dvd_left (Nat.card G) n
+  have hp : 0 < Nat.card G / (Nat.card G).gcd n := Nat.div_pos (Nat.le_of_dvd Nat.card_pos hd) (Nat.gcd_pos_of_pos_left _ Nat.card_pos)
+  apply Nat.eq_of_mul_eq_mul_right hp
+  rw [ht, Nat.mul_div_cancel' hd]
+
+theorem OMA.solution : type_of% @OMA.S_mo_404537.main := by
+  classical
+  intro n F _ _ hn
+  haveI : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
+  rw [← Subgroup.index_comap_of_surjective _ ProjGenLinGroup.mk_surjective, preim, Subgroup.index_comap_of_surjective _ GeneralLinearGroup.det_surjective, cyclic_index]
+  rw [Nat.card_eq_fintype_card, Fintype.card_units]

@@ -115,35 +115,6 @@ private theorem mem_separatingIdeal_of_zero {α β : Ultrafilter (Point n)} {p :
         h.mono fun x hx => by simpa using (le_of_not_ge hx)⟩
     simpa using (separatingIdeal α β).neg_mem hn
 
-/-- When the separating ideal is zero, membership in a semialgebraic piece
-transfers from one ultrafilter to the other. -/
-theorem mem_of_bot_of_semialgebraic {α β : Ultrafilter (Point n)}
-    (hJ : separatingIdeal α β = ⊥) {S : Set (Point n)}
-    (hs : PierceBirkhoff.IsSemiAlgebraic S) (hS : S ∈ α) : S ∈ β := by
-  classical
-  obtain ⟨ι, Z, T, hι, rfl⟩ := hs
-  let D (i : ι) := {x : Point n | (∀ p ∈ Z i, MvPolynomial.eval x p = 0) ∧
-    ∀ p ∈ T i, 0 < MvPolynomial.eval x p}
-  change ∀ᶠ x in α, x ∈ ⋃ i, D i at hS
-  obtain ⟨i, hi⟩ := Ultrafilter.eventually_exists_iff.mp (hS.mono fun _ => mem_iUnion.mp)
-  change ∀ᶠ x in α, (∀ p ∈ Z i, MvPolynomial.eval x p = 0) ∧
-    ∀ p ∈ T i, 0 < MvPolynomial.eval x p at hi
-  have hzero (p : Poly n) (hp : p ∈ Z i) : p = 0 := by
-    have hmem := mem_separatingIdeal_of_zero (β := β) (hi.mono fun _ hx => hx.1 p hp)
-    simpa [hJ] using hmem
-  have hpos (p : Poly n) (hp : p ∈ T i) : ∀ᶠ x in β, 0 < MvPolynomial.eval x p := by
-    by_contra hn
-    have ha : ∀ᶠ x in α, 0 < MvPolynomial.eval x p := hi.mono fun _ hx => hx.2 p hp
-    have hb := (Ultrafilter.eventually_not.mpr hn).mono fun _ => le_of_not_gt
-    have hmem : p ∈ separatingIdeal α β :=
-      Ideal.subset_span ⟨ha.mono fun _ hx => hx.le, hb⟩
-    have heq : p = 0 := by simpa [hJ] using hmem
-    obtain ⟨x, hx⟩ := ha.exists
-    simp [heq] at hx
-  change ∀ᶠ x in β, x ∈ ⋃ i, D i
-  filter_upwards [((T i).eventually_all).mpr hpos] with x hx
-  exact mem_iUnion.mpr ⟨i, fun p hp => by simp [hzero p hp], hx⟩
-
 /-- The contribution of an arbitrary ideal coefficient can be bounded by
 the positive polynomial `1 + r²`. -/
 private theorem dominate_of_mem {α β : Ultrafilter (Point n)} {p : Poly n}
@@ -265,20 +236,19 @@ theorem connectednessAt_of_eval_ker {α β : Ultrafilter (Point n)} {z : Point n
   exact ⟨Metric.ball z r, (convex_ball z r).isPreconnected, hα (Metric.ball_mem_nhds _ hr),
     hβ (Metric.ball_mem_nhds _ hr), fun _ hx => hball hx⟩
 
-/-- A switch between pieces with incongruent polynomials would separate the
-connected region into two relatively closed parts. -/
-theorem difference_mem_of_connectedness {ι : Type} [Finite ι]
+/-- A variant of `difference_mem_of_connectedness` for one connected region
+avoiding the zero loci of the differences outside the separating ideal. -/
+theorem difference_mem_of_region {n : ℕ} {ι : Type} [Finite ι]
     {P : ι → Set (Point n)} {g : ι → Poly n} {f : Point n → ℝ}
     (closed : ∀ i, IsClosed (P i)) (cover : ∀ x, ∃ i, x ∈ P i)
     (piece : ∀ i x, x ∈ P i → f x = MvPolynomial.eval x (g i))
-    {α β : Ultrafilter (Point n)} (connected : ConnectednessAt α β)
+    {α β : Ultrafilter (Point n)} {C : Set (Point n)} (hc : IsPreconnected C)
+    (hα : C ∈ α) (hβ : C ∈ β)
+    (havoid : ∀ x ∈ C, ∀ k l, g k - g l ∉ separatingIdeal α β →
+      MvPolynomial.eval x (g k - g l) ≠ 0)
     {i j : ι} (hi : P i ∈ α) (hj : P j ∈ β) : g i - g j ∈ separatingIdeal α β := by
   classical
   let J := separatingIdeal α β
-  let _ := Fintype.ofFinite ι
-  let allDiff := (Finset.univ : Finset (ι × ι)).image (fun kl => g kl.1 - g kl.2)
-  let bad := allDiff.filter (fun p => p ∉ J)
-  obtain ⟨C, hc, hα, hβ, havoid⟩ := connected bad fun p hp => (Finset.mem_filter.mp hp).2
   let A := {k : ι // g i - g k ∈ J}
   let B := {k : ι // g i - g k ∉ J}
   let U := ⋃ k : A, P k.val
@@ -306,52 +276,26 @@ theorem difference_mem_of_connectedness {ι : Type} [Finite ι]
     apply l.property
     convert J.add_mem k.property hh using 1
     abel
-  have hbad : g k.val - g l.val ∈ bad := Finset.mem_filter.mpr
-    ⟨Finset.mem_image.mpr ⟨(k.val, l.val), Finset.mem_univ _, rfl⟩, hkl⟩
-  apply havoid x hx _ hbad
+  apply havoid x hx _ _ hkl
   rw [map_sub, ← piece k.val x hk, ← piece l.val x hl, sub_self]
 
-/-- Dimension-independent final assembly. No semialgebraic elimination or
-spectrum representation is needed after the geometric connectedness step. -/
-theorem representation_of_connectedness
-    (connected : ∀ α β : Ultrafilter (Point n), separatingIdeal α β ≠ ⊥ →
-      separatingIdeal α β ≠ ⊤ →
-      (∀ z, ¬RingHom.ker (MvPolynomial.eval z) ≤ separatingIdeal α β) → ConnectednessAt α β)
-    (f : Point n → ℝ) (hf : PierceBirkhoff.IsPiecewiseMvPolynomial f) :
-    HasRepresentation f := by
+/-- A switch between pieces with incongruent polynomials would separate the
+connected region into two relatively closed parts. -/
+theorem difference_mem_of_connectedness {ι : Type} [Finite ι]
+    {P : ι → Set (Point n)} {g : ι → Poly n} {f : Point n → ℝ}
+    (closed : ∀ i, IsClosed (P i)) (cover : ∀ x, ∃ i, x ∈ P i)
+    (piece : ∀ i x, x ∈ P i → f x = MvPolynomial.eval x (g i))
+    {α β : Ultrafilter (Point n)} (connected : ConnectednessAt α β)
+    {i j : ι} (hi : P i ∈ α) (hj : P j ∈ β) : g i - g j ∈ separatingIdeal α β := by
   classical
-  obtain ⟨ι, P, g, hι, closed, semi, hcover, piece⟩ := hf
-  have cover (x : Point n) : ∃ i, x ∈ P i :=
-    mem_iUnion.mp (hcover.symm ▸ mem_univ x)
-  apply representation_of_local
-  intro α β
-  obtain ⟨i, hi⟩ := (Ultrafilter.eventually_exists_iff (f := α)).mp (Eventually.of_forall cover)
-  by_cases hbot : separatingIdeal α β = ⊥
-  · refine ⟨g i, hi.mono fun x hx => (piece i x hx).le, ?_⟩
-    have hβ : ∀ᶠ x in β, x ∈ P i := mem_of_bot_of_semialgebraic hbot (semi i) hi
-    exact hβ.mono fun x hx => (piece i x hx).ge
-  obtain ⟨j, hj⟩ := (Ultrafilter.eventually_exists_iff (f := β)).mp (Eventually.of_forall cover)
-  have hconn : ConnectednessAt α β := by
-    by_cases ht : separatingIdeal α β = ⊤
-    · exact connectednessAt_of_top ht
-    by_cases hz : ∃ z, RingHom.ker (MvPolynomial.eval z) ≤ separatingIdeal α β
-    · obtain ⟨z, hz⟩ := hz
-      exact connectednessAt_of_eval_ker hz
-    exact connected α β hbot ht (not_exists.mp hz)
-  have hm := difference_mem_of_connectedness closed cover piece hconn hi hj
-  obtain ⟨p, hpα, hpβ⟩ := separator_of_difference_mem hm
-  refine ⟨p, ?_, ?_⟩
-  · filter_upwards [hi, hpα] with x hx hle
-    rwa [piece i x hx]
-  · filter_upwards [hj, hpβ] with x hx hle
-    rwa [piece j x hx]
-
-theorem solution_of_plane_connectedness
-    (connected : ∀ α β : Ultrafilter (Point 2), separatingIdeal α β ≠ ⊥ →
-      separatingIdeal α β ≠ ⊤ →
-      (∀ z, ¬RingHom.ker (MvPolynomial.eval z) ≤ separatingIdeal α β) → ConnectednessAt α β) :
-    type_of% @PierceBirkhoff.pierce_birkhoff_conjecture_dim_two :=
-  representation_of_connectedness connected
+  let J := separatingIdeal α β
+  let _ := Fintype.ofFinite ι
+  let allDiff := (Finset.univ : Finset (ι × ι)).image (fun kl => g kl.1 - g kl.2)
+  let bad := allDiff.filter (fun p => p ∉ J)
+  obtain ⟨C, hc, hα, hβ, havoid⟩ := connected bad fun p hp => (Finset.mem_filter.mp hp).2
+  exact difference_mem_of_region closed cover piece hc hα hβ (fun x hx k l hkl =>
+    havoid x hx _ (Finset.mem_filter.mpr ⟨Finset.mem_image.mpr ⟨(k, l), Finset.mem_univ _, rfl⟩, hkl⟩))
+    hi hj
 
 /- An alternative reduction to representation on open strips.
 
@@ -1617,49 +1561,6 @@ theorem representation_on_of_local {n : ℕ} {f : Point n → ℝ} {S : Set (Poi
     have he : g i k = p := by simp [g, k]
     exact (ciInf_le (finite_range (fun k => MvPolynomial.eval x (g i k))).bddBelow k).trans
       (he ▸ hxp)
-
-/-- A variant of `difference_mem_of_connectedness` for one connected region
-avoiding the zero loci of the differences outside the separating ideal. -/
-theorem difference_mem_of_region {n : ℕ} {ι : Type} [Finite ι]
-    {P : ι → Set (Point n)} {g : ι → Poly n} {f : Point n → ℝ}
-    (closed : ∀ i, IsClosed (P i)) (cover : ∀ x, ∃ i, x ∈ P i)
-    (piece : ∀ i x, x ∈ P i → f x = MvPolynomial.eval x (g i))
-    {α β : Ultrafilter (Point n)} {C : Set (Point n)} (hc : IsPreconnected C)
-    (hα : C ∈ α) (hβ : C ∈ β)
-    (havoid : ∀ x ∈ C, ∀ k l, g k - g l ∉ separatingIdeal α β →
-      MvPolynomial.eval x (g k - g l) ≠ 0)
-    {i j : ι} (hi : P i ∈ α) (hj : P j ∈ β) : g i - g j ∈ separatingIdeal α β := by
-  classical
-  let J := separatingIdeal α β
-  let A := {k : ι // g i - g k ∈ J}
-  let B := {k : ι // g i - g k ∉ J}
-  let U := ⋃ k : A, P k.val
-  let V := ⋃ k : B, P k.val
-  have hU : IsClosed U := isClosed_iUnion_of_finite fun k : A => closed k.val
-  have hV : IsClosed V := isClosed_iUnion_of_finite fun k : B => closed k.val
-  have hUV : C ⊆ U ∪ V := by
-    intro x _
-    obtain ⟨k, hk⟩ := cover x
-    by_cases h : g i - g k ∈ J
-    · exact Or.inl (mem_iUnion.mpr ⟨(⟨k, h⟩ : A), hk⟩)
-    · exact Or.inr (mem_iUnion.mpr ⟨(⟨k, h⟩ : B), hk⟩)
-  by_contra h
-  have hCU : (C ∩ U).Nonempty := by
-    obtain ⟨x, hx, hix⟩ := Filter.nonempty_of_mem (inter_mem hα hi : C ∩ P i ∈ α)
-    exact ⟨x, hx, mem_iUnion.mpr ⟨(⟨i, by simp⟩ : A), hix⟩⟩
-  have hCV : (C ∩ V).Nonempty := by
-    obtain ⟨x, hx, hjx⟩ := Filter.nonempty_of_mem (inter_mem hβ hj : C ∩ P j ∈ β)
-    exact ⟨x, hx, mem_iUnion.mpr ⟨(⟨j, h⟩ : B), hjx⟩⟩
-  obtain ⟨x, hx, hux, hvx⟩ := isPreconnected_closed_iff.mp hc U V hU hV hUV hCU hCV
-  obtain ⟨k, hk⟩ := mem_iUnion.mp hux
-  obtain ⟨l, hl⟩ := mem_iUnion.mp hvx
-  have hkl : g k.val - g l.val ∉ J := by
-    intro hh
-    apply l.property
-    convert J.add_mem k.property hh using 1
-    abel
-  apply havoid x hx _ _ hkl
-  rw [map_sub, ← piece k.val x hk, ← piece l.val x hl, sub_self]
 
 /-- The cylindrical structure of a strip avoiding the zeros of `Q`. -/
 theorem exists_stripData {I : Set ℝ} (hI : IsPreconnected I) {B : Finset ℝ[X][Y]}

@@ -1,94 +1,92 @@
 import OMAStatements.S_mo_252461
-import Mathlib
 
-open Set in
-theorem OMA.solution : type_of% @OMA.S_mo_252461.main := by
+namespace OMA.S_mo_252461
+
+lemma sp_eq (p : ℝ × ℝ) (hx : 0 ≤ p.1) (hy : 0 ≤ p.2) :
+    squarePower p = (max (min p.1 (3*p.1-4*p.2)) (max (-p.2) (p.2-4*p.1)),
+      min (min (4*p.2-p.1) p.1) (max (4*p.1-3*p.2) (-p.2))) := by
+  obtain ⟨x, y⟩ := p
+  simp only at hx hy ⊢
+  simp only [squarePower]
+  refine Prod.ext ?_ ?_ <;>
+  · simp only [max_def, min_def]
+    split_ifs <;> linarith
+
+lemma sp_mem (p : ℝ × ℝ) (hx : 0 ≤ p.1) (hy : 0 ≤ p.2) (hx1 : p.1 ≤ 1) (hy1 : p.2 ≤ 1) :
+    -1 ≤ (squarePower p).1 ∧ (squarePower p).1 ≤ 1 ∧ -1 ≤ (squarePower p).2 ∧ (squarePower p).2 ≤ 1 := by
+  obtain ⟨x, y⟩ := p
+  simp only at hx hy hx1 hy1 ⊢
+  simp only [squarePower]
+  split_ifs <;> simp only <;> refine ⟨?_, ?_, ?_, ?_⟩ <;> linarith
+
+lemma spA (x y : ℝ) (h1 : y ≤ x) (h2 : 2*y ≤ x) : squarePower (x, y) = (x, 4*y-x) := by
+  simp only [squarePower]; rw [if_pos h1, if_pos h2]
+
+lemma spB (x y : ℝ) (h1 : y ≤ x) (h2 : ¬ 2*y ≤ x) : squarePower (x, y) = (3*x-4*y, x) := by
+  simp only [squarePower]; rw [if_pos h1, if_neg h2]
+
+lemma spC (x y : ℝ) (h1 : ¬ y ≤ x) (h2 : y ≤ 2*x) : squarePower (x, y) = (-y, 4*x-3*y) := by
+  simp only [squarePower]; rw [if_neg h1, if_pos h2]
+
+lemma spD (x y : ℝ) (h1 : ¬ y ≤ x) (h2 : ¬ y ≤ 2*x) : squarePower (x, y) = (y-4*x, -y) := by
+  simp only [squarePower]; rw [if_neg h1, if_neg h2]
+
+theorem sq_main_aux :
+    let S : Set (ℝ × ℝ) := Set.Icc 0 1 ×ˢ Set.Icc 0 1
+    let T : Set (ℝ × ℝ) := Set.Icc (-1) 1 ×ˢ Set.Icc (-1) 1
+    ContinuousOn squarePower S ∧ squarePower '' S = T ∧
+      squarePower (0, 0) = (0, 0) ∧
+      ∀ t ∈ Set.Icc (0 : ℝ) 1, squarePower (t, 0) = squarePower (0, t) := by
   intro S T
-  have sp : ∀ p : ℝ × ℝ, OMA.S_mo_252461.squarePower p =
-      if p.2 ≤ p.1 then (if 2 * p.2 ≤ p.1 then (p.1, 4 * p.2 - p.1) else (3 * p.1 - 4 * p.2, p.1))
-      else (if p.2 ≤ 2 * p.1 then (-p.2, 4 * p.1 - 3 * p.2) else (p.2 - 4 * p.1, -p.2)) :=
-    fun p => rfl
-  have hin1 : Continuous (fun p : ℝ × ℝ =>
-      if 2 * p.2 ≤ p.1 then (p.1, 4 * p.2 - p.1) else (3 * p.1 - 4 * p.2, p.1)) := by
-    apply Continuous.if_le (by fun_prop) (by fun_prop) (by fun_prop) (by fun_prop)
-    intro p hp
-    ext <;> simp only <;> linarith
-  have hin2 : Continuous (fun p : ℝ × ℝ =>
-      if p.2 ≤ 2 * p.1 then (-p.2, 4 * p.1 - 3 * p.2) else (p.2 - 4 * p.1, -p.2)) := by
-    apply Continuous.if_le (by fun_prop) (by fun_prop) (by fun_prop) (by fun_prop)
-    intro p hp
-    ext <;> simp only <;> linarith
   refine ⟨?_, ?_, ?_, ?_⟩
-  · have h1 : ContinuousOn OMA.S_mo_252461.squarePower {p : ℝ × ℝ | p.2 ≤ p.1} := by
-      refine hin1.continuousOn.congr ?_
-      intro p hp
-      rw [sp, if_pos (show p.2 ≤ p.1 from hp)]
-    have h2 : ContinuousOn OMA.S_mo_252461.squarePower {p : ℝ × ℝ | p.1 ≤ p.2 ∧ 0 ≤ p.1} := by
-      refine hin2.continuousOn.congr ?_
-      intro p hp
-      obtain ⟨hp1, hp2⟩ := hp
-      rw [sp]
-      by_cases h : p.2 ≤ p.1
-      · have e : p.2 = p.1 := le_antisymm h hp1
-        rw [if_pos h]
-        simp only [if_pos (show p.2 ≤ 2 * p.1 by linarith)]
-        by_cases h' : 2 * p.2 ≤ p.1
-        · rw [if_pos h']
-          have : p.1 = 0 := by linarith
-          ext <;> simp only <;> linarith
-        · rw [if_neg h']
-          ext <;> simp only <;> linarith
-      · rw [if_neg h]
-    have hc1 : IsClosed {p : ℝ × ℝ | p.2 ≤ p.1} := isClosed_le continuous_snd continuous_fst
-    have hc2 : IsClosed {p : ℝ × ℝ | p.1 ≤ p.2 ∧ 0 ≤ p.1} :=
-      (isClosed_le continuous_fst continuous_snd).inter (isClosed_le continuous_const continuous_fst)
-    refine (h1.union_of_isClosed h2 hc1 hc2).mono ?_
-    rintro p ⟨⟨hx0, _⟩, _⟩
-    by_cases h : p.2 ≤ p.1
-    · exact Or.inl h
-    · exact Or.inr ⟨le_of_lt (not_le.1 h), hx0⟩
+  · have hc : Continuous (fun p : ℝ × ℝ =>
+        (max (min p.1 (3*p.1-4*p.2)) (max (-p.2) (p.2-4*p.1)),
+         min (min (4*p.2-p.1) p.1) (max (4*p.1-3*p.2) (-p.2)))) := by fun_prop
+    refine hc.continuousOn.congr ?_
+    rintro p ⟨⟨h1, _⟩, ⟨h2, _⟩⟩
+    exact sp_eq p h1 h2
   · ext ⟨u, v⟩
     constructor
-    · rintro ⟨⟨x, y⟩, ⟨⟨hx0, hx1⟩, ⟨hy0, hy1⟩⟩, hxy⟩
-      rw [sp] at hxy
-      simp only at hxy
-      refine ⟨⟨?_, ?_⟩, ⟨?_, ?_⟩⟩ <;>
-      · split_ifs at hxy with h1 h2 h3 <;>
-        · simp only [Prod.mk.injEq] at hxy
-          obtain ⟨rfl, rfl⟩ := hxy
-          linarith
-    · rintro ⟨⟨hu0, hu1⟩, ⟨hv0, hv1⟩⟩
-      by_cases hA : v ≤ u ∧ -u ≤ v
-      · refine ⟨(u, (v + u) / 4), ⟨⟨by linarith, hu1⟩, ⟨by linarith, by linarith⟩⟩, ?_⟩
-        rw [sp, if_pos (by simp only; linarith), if_pos (by simp only; linarith)]
-        ext <;> simp only <;> ring
-      by_cases hB : u < v ∧ -u ≤ v
-      · refine ⟨(v, (3 * v - u) / 4), ⟨⟨by linarith, hv1⟩, ⟨by linarith, by linarith⟩⟩, ?_⟩
-        rw [sp, if_pos (by simp only; linarith), if_neg (by simp only; linarith)]
-        ext <;> simp only <;> ring
-      by_cases hC : v < -u ∧ u ≤ v
-      · refine ⟨((v - 3 * u) / 4, -u), ⟨⟨by linarith, by linarith⟩, ⟨by linarith, by linarith⟩⟩, ?_⟩
-        rw [sp, if_neg (by simp only; linarith), if_pos (by simp only; linarith)]
-        ext <;> simp only <;> ring
-      · have hD : v < u ∧ v < -u := by
-          constructor
-          · by_contra hc; push Not at hc
-            by_cases hh : -u ≤ v
-            · exact hB ⟨lt_of_le_of_ne hc (fun e => hA ⟨e ▸ le_rfl, e ▸ hh⟩), hh⟩
-            · push Not at hh; exact hC ⟨hh, by linarith⟩
-          · by_contra hc; push Not at hc
-            by_cases hh : v ≤ u
-            · exact hA ⟨hh, hc⟩
-            · push Not at hh; exact hB ⟨hh, hc⟩
-        refine ⟨((-v - u) / 4, -v), ⟨⟨by linarith, by linarith⟩, ⟨by linarith, by linarith⟩⟩, ?_⟩
-        rw [sp, if_neg (by simp only; linarith), if_neg (by simp only; linarith)]
-        ext <;> simp only <;> ring
-  · rw [sp]; norm_num
+    · rintro ⟨p, ⟨⟨h1, h1'⟩, ⟨h2, h2'⟩⟩, hp⟩
+      rw [← hp]
+      obtain ⟨a, b, c, d⟩ := sp_mem p h1 h2 h1' h2'
+      exact ⟨⟨a, b⟩, ⟨c, d⟩⟩
+    · rintro ⟨⟨hu, hu'⟩, ⟨hv, hv'⟩⟩
+      by_cases hA : -u ≤ v ∧ v ≤ u
+      · refine ⟨(u, (v+u)/4), ⟨⟨by linarith, by linarith⟩, ⟨by linarith, by linarith⟩⟩, ?_⟩
+        rw [spA _ _ (by linarith) (by linarith)]
+        congr 1 <;> ring
+      by_cases hB : -v ≤ u ∧ u ≤ v
+      · have : u < v := by
+          rcases lt_or_eq_of_le hB.2 with h | h
+          · exact h
+          · exact absurd ⟨by linarith, by linarith⟩ hA
+        refine ⟨(v, (3*v-u)/4), ⟨⟨by linarith, by linarith⟩, ⟨by linarith, by linarith⟩⟩, ?_⟩
+        rw [spB _ _ (by linarith) (by linarith)]
+        congr 1 <;> ring
+      by_cases hC : u ≤ -v ∧ u ≤ v
+      · have : v < -u := by
+          rcases lt_or_eq_of_le hC.1 with h | h
+          · linarith
+          · exact absurd ⟨by linarith, by linarith⟩ hB
+        refine ⟨((v-3*u)/4, -u), ⟨⟨by linarith, by linarith⟩, ⟨by linarith, by linarith⟩⟩, ?_⟩
+        rw [spC _ _ (by linarith) (by linarith)]
+        congr 1 <;> ring
+      · rw [not_and_or] at hA hB hC
+        have hv0 : v < 0 ∧ v < u ∧ v ≤ -u := by
+          rcases hA with h | h <;> rcases hB with h' | h' <;> rcases hC with h'' | h'' <;>
+            refine ⟨?_, ?_, ?_⟩ <;> linarith
+        refine ⟨((-v-u)/4, -v), ⟨⟨by linarith, by linarith⟩, ⟨by linarith, by linarith⟩⟩, ?_⟩
+        rw [spD _ _ (by linarith) (by linarith)]
+        congr 1 <;> ring
+  · simp [squarePower]
   · intro t ht
-    rw [sp, sp]
-    simp only
-    by_cases h0 : t = 0
-    · subst h0; norm_num
-    · have htp : 0 < t := lt_of_le_of_ne ht.1 (Ne.symm h0)
+    rcases lt_or_eq_of_le ht.1 with h | h
+    · simp only [squarePower]
       rw [if_pos (by linarith), if_pos (by linarith), if_neg (by linarith), if_neg (by linarith)]
-      ext <;> simp only <;> ring
+      congr 1 <;> ring
+    · subst h; rfl
+
+end OMA.S_mo_252461
+
+theorem OMA.solution : type_of% @OMA.S_mo_252461.main := OMA.S_mo_252461.sq_main_aux

@@ -1,92 +1,78 @@
 import OMAStatements.S_mo_325603
+import Mathlib
 
 open MeasureTheory OMA.S_mo_325603
 
+private lemma cube {I : Type} [Fintype I] (x : I → ℝ) (hx : ∀ i, |x i| ≤ 1) : x ∈ convexHull ℝ (Set.range (fun a : I → Bool => fun i => signValue (a i))) := by
+  classical
+  have e : Set.range (fun a : I → Bool => fun i => signValue (a i)) = Set.univ.pi (fun _ : I => ({-1,1} : Set ℝ)) := by
+    ext z
+    constructor
+    · rintro ⟨a,rfl⟩ i -
+      cases h : a i <;> simp [signValue]
+      norm_num [signValue, signProducts] at *
+      grind
+    · intro h
+      refine ⟨fun i => decide (z i = 1), funext fun i => ?_⟩
+      have hi := h i (Set.mem_univ i)
+      rcases hi with hi | hi <;> simp_all [signValue]
+  rw [e, convexHull_pi]
+  intro i _
+  rw [convexHull_pair, segment_eq_Icc (by norm_num)]
+  exact abs_le.mp (hx i)
+
+private lemma outerMem {I J : Type} [Fintype I] [Fintype J] (x : I → ℝ) (y : J → ℝ) (hx : ∀ i, |x i| ≤ 1) (hy : ∀ j, |y j| ≤ 1) : (fun p : I × J => x p.1 * y p.2) ∈ convexHull ℝ (signProducts I J) := by
+  let S := convexHull ℝ (signProducts I J)
+  have hs : Convex ℝ S := convex_convexHull ..
+  apply convexHull_min (s := Set.range (fun a : I → Bool => fun i => signValue (a i))) (t := {z | (fun p : I × J => z p.1 * y p.2) ∈ S}) _ _ (cube x hx)
+  · rintro _ ⟨a,rfl⟩
+    apply convexHull_min (s := Set.range (fun b : J → Bool => fun j => signValue (b j))) (t := {z | (fun p : I × J => signValue (a p.1) * z p.2) ∈ S}) _ _ (cube y hy)
+    · rintro _ ⟨b,rfl⟩
+      exact subset_convexHull ℝ _ ⟨(a,b),rfl⟩
+    · intro u hu v hv c d hc hd he
+      change (fun p : I × J => signValue (a p.1) * (c • u + d • v) p.2) ∈ S
+      convert hs hu hv hc hd he using 1 <;> funext p <;> simp [Pi.add_apply, Pi.smul_apply, smul_eq_mul, mul_add, add_mul] <;> ring
+  · intro u hu v hv c d hc hd he
+    change (fun p : I × J => (c • u + d • v) p.1 * y p.2) ∈ S
+    convert hs hu hv hc hd he using 1 <;> funext p <;> simp [Pi.add_apply, Pi.smul_apply, smul_eq_mul, mul_add, add_mul] <;> ring
+
 theorem OMA.solution : type_of% @OMA.S_mo_325603.main := by
-  intro ι κ _ _ C
-  have cube : ∀ (τ : Type) [Fintype τ] (x : τ → ℝ), (∀ i, |x i| ≤ 1) →
-      x ∈ convexHull ℝ (Set.range fun a : τ → Bool => fun i => signValue (a i)) := by
-    intro τ _ x hx
-    have h1 : x ∈ (Set.univ : Set τ).pi (fun _ => convexHull ℝ ({-1, 1} : Set ℝ)) := by
-      intro i _
-      rw [convexHull_pair, segment_eq_Icc (by norm_num)]
-      exact abs_le.mp (hx i)
-    rw [← convexHull_pi] at h1
-    refine convexHull_mono ?_ h1
-    intro v hv
-    refine ⟨fun i => decide (v i = 1), funext fun i => ?_⟩
-    have h' : v i = -1 ∨ v i = 1 := by simpa using hv i (Set.mem_univ i)
-    rcases h' with h | h <;> norm_num [signValue, h]
-  have outer : ∀ (x : ι → ℝ) (y : κ → ℝ), (∀ i, |x i| ≤ 1) → (∀ j, |y j| ≤ 1) →
-      (fun ij : ι × κ => x ij.1 * y ij.2) ∈ convexHull ℝ (signProducts ι κ) := by
-    intro x y hx hy
-    obtain ⟨I, _, w, z, hw0, hw1, hz, hxs⟩ := mem_convexHull_iff_exists_fintype.mp (cube ι x hx)
-    obtain ⟨J, _, u, t, hu0, hu1, ht, hyt⟩ := mem_convexHull_iff_exists_fintype.mp (cube κ y hy)
-    refine mem_convexHull_of_exists_fintype (fun p : I × J => w p.1 * u p.2)
-      (fun p ij => z p.1 ij.1 * t p.2 ij.2) (fun p => mul_nonneg (hw0 _) (hu0 _)) ?_ ?_ ?_
-    · rw [Fintype.sum_prod_type]
-      simp_rw [← Finset.mul_sum, hu1, mul_one, hw1]
-    · rintro ⟨k, l⟩
-      obtain ⟨a, ha⟩ := hz k
-      obtain ⟨b, hb⟩ := ht l
-      refine ⟨(a, b), ?_⟩
-      rw [← ha, ← hb]
-    · funext ij
-      have ex : x ij.1 = ∑ k, w k * z k ij.1 := by
-        rw [← hxs, Finset.sum_apply]
-        simp only [Pi.smul_apply, smul_eq_mul]
-      have ey : y ij.2 = ∑ l, u l * t l ij.2 := by
-        rw [← hyt, Finset.sum_apply]
-        simp only [Pi.smul_apply, smul_eq_mul]
-      rw [ex, ey, Finset.sum_mul_sum, Finset.sum_apply, Fintype.sum_prod_type]
-      refine Finset.sum_congr rfl fun k _ => Finset.sum_congr rfl fun l _ => ?_
-      simp only [Pi.smul_apply, smul_eq_mul]
-      ring
+  classical
+  intro I J _ _ C
   constructor
-  · rintro ⟨Ω, m, μ, hμ, X, Y, hXm, hYm, hX, hY, hC⟩
-    let F : Ω → (ι × κ → ℝ) := fun ω ij => X ij.1 ω * Y ij.2 ω
-    have hFi : ∀ ij, Integrable (fun ω => F ω ij) μ := by
-      intro ij
-      refine Integrable.of_bound ((hXm ij.1).mul (hYm ij.2)).aestronglyMeasurable 1
-        (ae_of_all _ fun ω => ?_)
-      show ‖X ij.1 ω * Y ij.2 ω‖ ≤ 1
-      rw [Real.norm_eq_abs, abs_mul]
-      nlinarith [hX ij.1 ω, hY ij.2 ω, abs_nonneg (X ij.1 ω), abs_nonneg (Y ij.2 ω)]
-    have hCF : C = ∫ ω, F ω ∂μ := by
-      funext ij
-      rw [MeasureTheory.eval_integral hFi ij]
-      obtain ⟨i, j⟩ := ij
-      exact hC i j
-    rw [hCF]
-    have hS : (signProducts ι κ).Finite := Set.finite_range _
-    exact Convex.integral_mem (convex_convexHull ℝ _) (hS.isClosed_convexHull (𝕜 := ℝ))
-      (ae_of_all _ fun ω => outer _ _ (fun i => hX i ω) (fun j => hY j ω))
-      (Integrable.of_eval hFi)
-  · intro hCm
-    obtain ⟨I, _, w, z, hw0, hw1, hz, hsum⟩ := mem_convexHull_iff_exists_fintype.mp hCm
-    choose ab hab using hz
-    letI mI : MeasurableSpace I := ⊤
-    haveI : MeasurableSingletonClass I := ⟨fun _ => MeasurableSpace.measurableSet_top⟩
-    let μ : Measure I := ∑ k, ENNReal.ofReal (w k) • Measure.dirac k
-    have hprob : IsProbabilityMeasure μ := by
+  · rintro ⟨Ω,m,μ,hμ,X,Y,hX,hY,bX,bY,hC⟩
+    let F := fun w (p : I × J) => X p.1 w * Y p.2 w
+    have hi : Integrable F μ := integrable_pi_iff.mpr fun p =>
+      (integrable_const (1 : ℝ)).mono' ((hX p.1).mul (hY p.2)).aestronglyMeasurable
+        (ae_of_all μ fun w => by
+          simpa [F, Real.norm_eq_abs, abs_mul] using
+            mul_le_mul (bX p.1 w) (bY p.2 w) (abs_nonneg _) zero_le_one)
+    have he : C = ∫ w, F w ∂μ := by
+      funext p
+      rw [hC p.1 p.2]
+      exact (ContinuousLinearMap.integral_comp_comm
+        (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : I × J => ℝ) p) hi)
+    rw [he]
+    exact (convex_convexHull ℝ _).integral_mem
+      (Set.Finite.isCompact_convexHull ℝ (Set.finite_range _)).isClosed
+      (ae_of_all μ fun w => outerMem _ _ (fun i => bX i w) (fun j => bY j w)) hi
+  · intro h
+    obtain ⟨T,hT,w,z,hw,h1,hz,hs⟩ := mem_convexHull_iff_exists_fintype.mp h
+    choose a ha using hz
+    letI : MeasurableSpace T := ⊤
+    let μ : Measure T := ∑ t, ENNReal.ofReal (w t) • Measure.dirac t
+    have hm : IsProbabilityMeasure μ := by
       constructor
-      simp only [μ, Measure.coe_finsetSum, Finset.sum_apply, Measure.smul_apply, measure_univ,
-        smul_eq_mul, mul_one]
-      rw [← ENNReal.ofReal_sum_of_nonneg (fun k _ => hw0 k), hw1, ENNReal.ofReal_one]
-    have hint : ∀ f : I → ℝ, ∫ ω, f ω ∂μ = ∑ k, w k * f k := by
-      intro f
-      rw [integral_finsetSum_measure]
-      · refine Finset.sum_congr rfl fun k _ => ?_
-        rw [integral_smul_measure, integral_dirac, ENNReal.toReal_ofReal (hw0 k), smul_eq_mul]
-      · intro k _
-        exact (Integrable.of_finite : Integrable f (Measure.dirac k)).smul_measure
-          ENNReal.ofReal_ne_top
-    refine ⟨I, mI, μ, hprob, fun i ω => signValue ((ab ω).1 i),
-      fun j ω => signValue ((ab ω).2 j), fun i => measurable_from_top,
-      fun j => measurable_from_top, ?_, ?_, ?_⟩
-    · intro i ω; simp only [signValue]; split_ifs <;> norm_num
-    · intro j ω; simp only [signValue]; split_ifs <;> norm_num
+      simp [μ, Measure.finsetSum_apply, ← ENNReal.ofReal_sum_of_nonneg (fun t _ => hw t), h1]
+    refine ⟨T,⊤,μ,hm,fun i t => signValue ((a t).1 i),fun j t => signValue ((a t).2 j),fun _ => measurable_from_top,fun _ => measurable_from_top,?_,?_,?_⟩
+    · intro i t
+      cases e : (a t).1 i <;> norm_num [signValue, e]
+    · intro j t
+      cases e : (a t).2 j <;> norm_num [signValue, e]
     · intro i j
-      rw [hint, ← hsum, Finset.sum_apply]
-      refine Finset.sum_congr rfl fun k _ => ?_
-      rw [Pi.smul_apply, smul_eq_mul, ← hab k]
+      change C (i,j) = ∫ t, _ ∂∑ t, ENNReal.ofReal (w t) • Measure.dirac t
+      rw [integral_finsetSum_measure]
+      · rw [← hs]
+        simp [Finset.sum_apply, integral_smul_measure, ENNReal.toReal_ofReal (hw _), ← ha]
+      · intro t _
+        exact (integrable_dirac (by exact enorm_lt_top)).smul_measure ENNReal.ofReal_ne_top

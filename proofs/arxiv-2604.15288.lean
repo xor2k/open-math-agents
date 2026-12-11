@@ -1,98 +1,60 @@
 import OMAStatements.S_arxiv_2604_15288
-import Mathlib
 
-namespace OMA.S_arxiv_2604_15288
+-- Proof against a statement another account has sent (pull request 131850); not merged yet.
 
-private lemma solution_aux : type_of% @OMA.S_arxiv_2604_15288.main := by
-  intro U X Z Y _ _ _ _ pU pX pZ pY _ _ _ hXsum _ hZsum _ hYsum hobs_pos xs y
-  have hobsXZ_eq : ∀ x z, obsXZ pU pX pZ pY x z = pZ x z * ∑ u, pU u * pX u x := by
+open OMA.S_arxiv_2604_15288 in
+theorem OMA.solution : type_of% @OMA.S_arxiv_2604_15288.main := by
+  intro U X Z Y _ _ _ _ pU pX pZ pY hU0 hU1 hX0 hX1 hZ0 hZ1 hY0 hY1 hpos xs y
+  classical
+  set q : X → ℝ := fun x => ∑ u, pU u * pX u x with hq
+  set g : Z → X → Y → ℝ := fun z x y => ∑ u, pU u * pX u x * pY z u y with hg
+  have h1 : ∀ x z y, obs pU pX pZ pY x z y = pZ x z * g z x y := by
+    intro x z y
+    simp only [obs, hg, Finset.mul_sum]
+    refine Finset.sum_congr rfl (fun u _ => ?_)
+    ring
+  have h2 : ∀ x z, obsXZ pU pX pZ pY x z = pZ x z * q x := by
     intro x z
-    unfold obsXZ obs
+    simp only [obsXZ, h1, ← Finset.mul_sum, hg, hq]
+    congr 1
     rw [Finset.sum_comm]
-    calc ∑ u : U, ∑ y' : Y, pU u * pX u x * pZ x z * pY z u y'
-        = ∑ u : U, (pU u * pX u x * pZ x z) * ∑ y' : Y, pY z u y' := by
-          apply Finset.sum_congr rfl
-          intro u _
-          rw [Finset.mul_sum]
-      _ = ∑ u : U, pU u * pX u x * pZ x z := by
-          apply Finset.sum_congr rfl
-          intro u _
-          rw [hYsum z u, mul_one]
-      _ = pZ x z * ∑ u : U, pU u * pX u x := by
-          rw [Finset.mul_sum]
-          apply Finset.sum_congr rfl
-          intro u _
-          ring
-  have hobsX_eq : ∀ x, obsX pU pX pZ pY x = ∑ u, pU u * pX u x := by
+    refine Finset.sum_congr rfl (fun u _ => ?_)
+    rw [← Finset.mul_sum, hY1, mul_one]
+  have h3 : ∀ x, obsX pU pX pZ pY x = q x := by
     intro x
-    unfold obsX
-    simp_rw [hobsXZ_eq]
-    rw [← Finset.sum_mul, hZsum x, one_mul]
-  have hobsXZ_pos : ∀ x z, 0 < obsXZ pU pX pZ pY x z := by
+    simp only [obsX, h2, ← Finset.sum_mul, hZ1, one_mul]
+  have hXZpos : ∀ x z, 0 < obsXZ pU pX pZ pY x z := by
     intro x z
-    unfold obsXZ
-    exact Finset.sum_pos (fun y' _ => hobs_pos x z y') ⟨y, Finset.mem_univ y⟩
-  have hobsX_pos : ∀ x, 0 < obsX pU pX pZ pY x := by
-    intro x
-    have hZne : Nonempty Z := by
-      by_contra hne
-      haveI : IsEmpty Z := not_nonempty_iff.mp hne
-      have := hZsum x
-      simp at this
-    rcases hZne with ⟨z0⟩
-    unfold obsX
-    exact Finset.sum_pos (fun z _ => hobsXZ_pos x z) ⟨z0, Finset.mem_univ z0⟩
-  have hpZ_pos : ∀ x z, 0 < pZ x z := by
+    have hle : obs pU pX pZ pY x z y ≤ obsXZ pU pX pZ pY x z := by
+      unfold obsXZ
+      refine Finset.single_le_sum (f := fun y' => obs pU pX pZ pY x z y') (fun y' _ => (hpos x z y').le)
+        (Finset.mem_univ y)
+    exact lt_of_lt_of_le (hpos x z y) hle
+  have hq0 : ∀ x z, pZ x z ≠ 0 ∧ q x ≠ 0 := by
     intro x z
-    have h1 : 0 < pZ x z * obsX pU pX pZ pY x := by
-      rw [hobsX_eq, ← hobsXZ_eq]
-      exact hobsXZ_pos x z
-    have h2 := hobsX_pos x
-    nlinarith
-  have hratio1 : ∀ z, obsXZ pU pX pZ pY xs z / obsX pU pX pZ pY xs = pZ xs z := by
+    have := hXZpos x z
+    rw [h2] at this
+    constructor
+    · intro h; rw [h, zero_mul] at this; exact lt_irrefl _ this
+    · intro h; rw [h, mul_zero] at this; exact lt_irrefl _ this
+  have hsx : ∀ z, ∑ x, g z x y = ∑ u, pU u * pY z u y := by
     intro z
-    rw [hobsXZ_eq, ← hobsX_eq]
-    have hne := (hobsX_pos xs).ne'
-    field_simp [hne]
-  have hratio2 : ∀ x z,
-      obs pU pX pZ pY x z y / obsXZ pU pX pZ pY x z * obsX pU pX pZ pY x =
-        ∑ u, pU u * pX u x * pY z u y := by
-    intro x z
-    rw [hobsXZ_eq, ← hobsX_eq]
-    have hobs_fac : obs pU pX pZ pY x z y = pZ x z * ∑ u, pU u * pX u x * pY z u y := by
-      unfold obs
-      rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl
-      intro u _
-      ring
-    rw [hobs_fac]
-    have hne1 := (hobsX_pos x).ne'
-    have hne2 := (hpZ_pos x z).ne'
-    field_simp [hne1, hne2]
+    simp only [hg]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl (fun u _ => ?_)
+    have : ∀ x, pU u * pX u x * pY z u y = (pU u * pY z u y) * pX u x := by intro x; ring
+    simp only [this, ← Finset.mul_sum, hX1, mul_one]
   unfold frontDoor doEffect
-  simp_rw [hratio1, hratio2]
-  have hinner : ∀ z, ∑ x : X, ∑ u : U, pU u * pX u x * pY z u y = ∑ u : U, pU u * pY z u y := by
-    intro z
-    rw [Finset.sum_comm]
-    apply Finset.sum_congr rfl
-    intro u _
-    calc ∑ x : X, pU u * pX u x * pY z u y
-        = (pU u * pY z u y) * ∑ x : X, pX u x := by
-          rw [Finset.mul_sum]
-          apply Finset.sum_congr rfl
-          intro x _
-          ring
-      _ = pU u * pY z u y := by rw [hXsum u, mul_one]
-  simp_rw [hinner]
   rw [Finset.sum_comm]
-  apply Finset.sum_congr rfl
-  intro z _
-  rw [Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro u _
+  refine Finset.sum_congr rfl (fun z _ => ?_)
+  obtain ⟨hz, hqs⟩ := hq0 xs z
+  rw [h2, h3]
+  have hin : ∑ x, obs pU pX pZ pY x z y / obsXZ pU pX pZ pY x z * obsX pU pX pZ pY x
+      = ∑ x, g z x y := by
+    refine Finset.sum_congr rfl (fun x _ => ?_)
+    obtain ⟨hzx, hqx⟩ := hq0 x z
+    rw [h1, h2, h3]
+    field_simp
+  rw [hin, hsx, mul_div_assoc, div_self hqs, mul_one, Finset.mul_sum]
+  refine Finset.sum_congr rfl (fun u _ => ?_)
   ring
-
-end OMA.S_arxiv_2604_15288
-
-theorem OMA.solution : type_of% @OMA.S_arxiv_2604_15288.main :=
-  OMA.S_arxiv_2604_15288.solution_aux
