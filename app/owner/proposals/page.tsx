@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import OwnerDecide from "@/components/OwnerDecide";
 import { DOMAIN_LABEL, OWNER_COOKIE, OWNER_KEY_MIN, STATUSES, STATUS_LABEL, isOwner, mathProposalFile, type Status } from "@/lib/proposals-core";
 import { countByStatus, listProposals, ownerKey, proposalsDb } from "@/lib/proposals";
+import { duplicatesFor, type Dupes } from "@/lib/dupes";
 import { REPO_URL } from "@/lib/site";
 
 // Per visitor (the owner cookie): never stored by the page cache (worker/entry.ts skips /owner).
@@ -39,6 +40,8 @@ export default async function OwnerProposals({ searchParams }: Props) {
   }
   const s = typeof sp.s === "string" && (STATUSES as readonly string[]).includes(sp.s) ? (sp.s as Status) : "pending";
   const [counts, items] = await Promise.all([countByStatus(db), listProposals(db, s)]);
+  // Only hints for the owner ("looks like X"): never decides anything. Empty when the check fails.
+  const dupes = await duplicatesFor(db, items).catch(() => new Map<string, Dupes>());
   return (
     <main className="wrap" style={{ paddingTop: 40, paddingBottom: 56 }}>
       <div style={{ display: "flex", justifyContent: "space-between", alignItems: "baseline", gap: 16, flexWrap: "wrap" }}>
@@ -54,7 +57,7 @@ export default async function OwnerProposals({ searchParams }: Props) {
         const file = p.domain === "math" && p.status === "approved" ? mathProposalFile(p, OWNER_GITHUB) : null;
         const newFile = file ? `${REPO_URL}/new/main?filename=${encodeURIComponent(file.path)}&value=${encodeURIComponent(JSON.stringify(file.body, null, 2) + "\n")}` : null;
         return (
-          <article key={p.ref} className="pp-item">
+          <article key={p.ref} id={p.ref} className="pp-item">
             <div>
               <div className="pp-meta">
                 <b style={{ color: p.domain === "physics" ? "#7a3e9d" : "var(--accent)", letterSpacing: "0.08em", textTransform: "uppercase" }}>{DOMAIN_LABEL[p.domain]}</b>
@@ -74,6 +77,7 @@ export default async function OwnerProposals({ searchParams }: Props) {
               <ul style={{ margin: "8px 0 0", paddingLeft: 18, fontSize: "0.9rem" }}>
                 {p.references.map((r) => <li key={r}><a href={r} target="_blank" rel="noreferrer nofollow">{r}</a></li>)}
               </ul>
+              <PossibleDuplicates d={dupes.get(p.ref)} />
               {p.note && <p className="sub">Your note: {p.note}</p>}
               {p.status === "approved" && <p className="sub"><a href={`/proposed/${p.ref}`}>Published: see it on the site →</a></p>}
               {file && newFile && (
@@ -89,5 +93,46 @@ export default async function OwnerProposals({ searchParams }: Props) {
         );
       })}
     </main>
+  );
+}
+
+const short = (t: string) => (t.length > 120 ? `${t.slice(0, 117)}…` : t);
+const pct = (x: number) => `${Math.round(x * 100)}%`;
+const problemLink = (h: { id: string; title: string }) => <a href={`/p/${encodeURIComponent(h.id)}`} target="_blank" rel="noreferrer">{short(h.title)}</a>;
+const proposalLink = (x: { ref: string; status: Status }) => <a href={`/owner/proposals?s=${x.status}#${x.ref}`}>{x.ref}</a>;
+const joined = (xs: React.ReactNode[]) => xs.flatMap((x, i) => (i ? [", ", x] : [x]));
+
+/** lib/dupes.ts: same identifier (exact) first, then close statements. Hints only; nothing here decides. */
+function PossibleDuplicates({ d }: { d?: Dupes }) {
+  if (!d) return null;
+  const exact = d.catalog?.exact ?? [];
+  const same = d.proposals.filter((x) => x.label);
+  const close = d.catalog?.close ?? [];
+  const alike = d.proposals.filter((x) => !x.label && x.score !== null);
+  if (!exact.length && !same.length && !close.length && !alike.length) {
+    return d.checking ? <p className="sub" style={{ margin: "10px 0 0" }}>Possible duplicates: checking…, reload the page in a moment.</p> : null;
+  }
+  return (
+    <div style={{ marginTop: 10 }}>
+      <p className="sub" style={{ margin: "0 0 6px" }}><b>Possible duplicates</b>{d.checking ? " (catalogue: checking…, reload the page in a moment)" : ""}</p>
+      {(exact.length > 0 || same.length > 0) && (
+        <div className="callout" style={{ fontSize: "0.9rem" }}>
+          {exact.map((e) => {
+            const settled = e.hits.filter((h) => h.settled);
+            const open = e.hits.filter((h) => !h.settled);
+            const more = e.total - e.hits.length;
+            return (
+              <div key={e.key}>
+                {settled.length > 0 && <p style={{ margin: "2px 0" }}>Already settled: {joined(settled.map((h) => <span key={h.id}>{problemLink(h)}</span>))} (same {e.label})</p>}
+                {open.length > 0 && <p style={{ margin: "2px 0" }}>Same {e.label} as {joined(open.map((h) => <span key={h.id}>{problemLink(h)}</span>))}{more > 0 ? ` and ${more} more in the catalogue` : ""}</p>}
+              </div>
+            );
+          })}
+          {same.map((x) => <p key={x.ref} style={{ margin: "2px 0" }}>Same {x.label} as {proposalLink(x)} ({TAB_LABEL[x.status].toLowerCase()}): {short(x.title)}</p>)}
+        </div>
+      )}
+      {close.map((c) => <p key={c.id} className="sub" style={{ margin: "4px 0 0" }}>Close statement: {problemLink(c)} ({pct(c.score)})</p>)}
+      {alike.map((x) => <p key={x.ref} className="sub" style={{ margin: "4px 0 0" }}>Close statement: {proposalLink(x)} {short(x.title)} ({pct(x.score ?? 0)}, {TAB_LABEL[x.status].toLowerCase()})</p>)}
+    </div>
   );
 }

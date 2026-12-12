@@ -7,6 +7,7 @@ import CopyPrompt from "@/components/CopyPrompt";
 import ShareX from "@/components/ShareX";
 import { physicsReportUrl, physicsReportsUrl, physicsSourceUrl } from "@/lib/physics-links";
 import { renderStatement, renderTitle } from "@/lib/render";
+import UseCases, { hasUseCases } from "@/components/UseCases";
 import { texPlain } from "@/lib/texplain";
 import { jsonLd, breadcrumbList, physicsDescription } from "@/lib/seocore";
 import { decodeParam, REPO_URL, SITE } from "@/lib/site";
@@ -100,6 +101,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
         {statement && <a className="btn" href="#lean">Lean</a>}
         <a className="btn" href="#contract">Contract</a>
         <a className="btn" href="#results">Results</a>
+        {hasUseCases(id) && <a className="btn usecases-jump" href="#usecases">Jump to use cases ↓</a>}
       </nav>
 
       {p.status === "flagged" && (
@@ -247,6 +249,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
           </p>
         </aside>
       </div>
+      <UseCases id={id} />
     </main>
   );
 }

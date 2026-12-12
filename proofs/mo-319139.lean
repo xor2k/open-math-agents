@@ -1,1283 +1,787 @@
 import OMAStatements.S_mo_319139
+import Mathlib.Analysis.InnerProductSpace.Projection.FiniteDimensional
+import Mathlib.LinearAlgebra.Eigenspace.Triangularizable
 import Mathlib.Analysis.Complex.Polynomial.Basic
 import Mathlib.Analysis.Convex.KreinMilman
 import Mathlib.Analysis.Convex.Strict.Extreme
-import Mathlib.Analysis.InnerProductSpace.Convex
-import Mathlib.Analysis.Convex.Join
-import Mathlib.Analysis.Normed.Affine.AddTorsorBases
-import Mathlib.LinearAlgebra.Eigenspace.Triangularizable
-import Mathlib.Order.Zorn
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.FinCases
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.LinearCombination
-import Mathlib.Tactic.NormNum
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Push
-import Mathlib.Tactic.Ring
+import Mathlib.Analysis.Convex.Combination
+import Mathlib.Tactic
 
-namespace OMA.S_mo_319139
-noncomputable section
+/-!
+# Symmetry group and irreducible representation
 
-open Set Affine
+The commutant criterion follows from invariant eigenspaces and orthogonal projections.
+For a polytope, transitivity on incident vertex–facet pairs forces the dual of each
+commuting operator to act by one scalar on all facet functionals. The final example is the
+rectangle with side lengths two and four.
+-/
+namespace OMA.Symmetry319139
+
+open OMA.S_mo_319139 Set
 open scoped InnerProductSpace
 
-variable {n : ℕ} {S : Set (E n)}
+variable {n : ℕ}
 
-@[simp] theorem q0 (x y : E n) :
-    realPart (assemble x y) = x := rfl
+private lemma parts_ext {z w : V n} (h : realPart z = realPart w)
+    (k : imagPart z = imagPart w) : z = w := by
+  ext i
+  exact Complex.ext (congrArg (fun x : E n => x i) h) (congrArg (fun x : E n => x i) k)
 
-@[simp] theorem q1 (x y : E n) :
-    imagPart (assemble x y) = y := rfl
+private lemma assemble_parts (z : V n) : assemble (realPart z) (imagPart z) = z := rfl
+private lemma re_assemble (x y : E n) : realPart (assemble x y) = x := rfl
+private lemma im_assemble (x y : E n) : imagPart (assemble x y) = y := rfl
+private lemma parts_add (z w : V n) : realPart (z+w) = realPart z + realPart w ∧
+    imagPart (z+w) = imagPart z + imagPart w := ⟨rfl,rfl⟩
 
-@[simp] theorem q2 (z : V n) :
-    assemble (realPart z) (imagPart z) = z := by
-  apply PiLp.ext
-  intro i
-  apply Complex.ext <;> rfl
+private lemma parts_smul (a : ℂ) (z : V n) :
+    realPart (a • z) = a.re • realPart z - a.im • imagPart z ∧
+    imagPart (a • z) = a.re • imagPart z + a.im • realPart z := ⟨rfl,rfl⟩
 
-def q3 (T : E n →ₗ[ℝ] E n) : V n →ₗ[ℂ] V n where
-  toFun z := assemble (T (realPart z)) (T (imagPart z))
-  map_add' z w := by
-    have hr : realPart (z + w) = realPart z + realPart w := rfl
-    have hi : imagPart (z + w) = imagPart z + imagPart w := rfl
-    change assemble (T (realPart (z + w))) (T (imagPart (z + w))) = _
-    rw [hr, hi, map_add, map_add]
-    apply PiLp.ext
-    intro i
-    apply Complex.ext <;> rfl
-  map_smul' a z := by
-    have hr : realPart (a • z) = a.re • realPart z - a.im • imagPart z := rfl
-    have hi : imagPart (a • z) = a.re • imagPart z + a.im • realPart z := rfl
-    change assemble (T (realPart (a • z))) (T (imagPart (a • z))) = _
-    rw [hr, hi, map_sub, map_add, map_smul, map_smul, map_smul, map_smul]
-    apply PiLp.ext
-    intro i
-    apply Complex.ext
-    · rfl
-    · rfl
+private lemma complexify (T : E n →ₗ[ℝ] E n) : ∃ C : V n →ₗ[ℂ] V n,
+    ∀ z, C z = assemble (T (realPart z)) (T (imagPart z)) := by
+  refine ⟨{ toFun := fun z => assemble (T (realPart z)) (T (imagPart z))
+            map_add' := ?_, map_smul' := ?_ }, fun _ => rfl⟩
+  · intro z w
+    apply parts_ext <;> simp only [re_assemble, im_assemble, (parts_add _ _).1,
+      (parts_add _ _).2, map_add]
+  · intro a z
+    apply parts_ext <;> simp only [re_assemble, im_assemble, (parts_smul _ _).1,
+      (parts_smul _ _).2, map_sub, map_add, map_smul, RingHom.id_apply]
 
-theorem q4 (x y : E n) :
-    ‖assemble x y‖ ^ 2 = ‖x‖ ^ 2 + ‖y‖ ^ 2 := by
+private lemma norm_parts (z : V n) :
+    ‖z‖ ^ 2 = ‖realPart z‖ ^ 2 + ‖imagPart z‖ ^ 2 := by
   rw [EuclideanSpace.norm_sq_eq, EuclideanSpace.real_norm_sq_eq, EuclideanSpace.real_norm_sq_eq,
     ← Finset.sum_add_distrib]
   apply Finset.sum_congr rfl
   intro i _
-  rw [Complex.sq_norm, Complex.normSq_apply]
-  change x i * x i + y i * y i = (x i)^2 + (y i)^2
-  ring
+  change ‖z i‖ ^ 2 = (z i).re ^ 2 + (z i).im ^ 2
+  rw [← Complex.normSq_eq_norm_sq, Complex.normSq_apply]; ring
 
-def q5 (g : E n ≃ₗᵢ[ℝ] E n) : V n →ₗᵢ[ℂ] V n where
-  toLinearMap := q3 g.toLinearEquiv.toLinearMap
-  norm_map' z := by
-    apply (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
-    change ‖assemble (g (realPart z)) (g (imagPart z))‖ ^ 2 = ‖z‖ ^ 2
-    rw [q4, g.norm_map, g.norm_map, ← q4, q2]
+private lemma action_isometry (g : E n ≃ₗᵢ[ℝ] E n) :
+    ∃ U : V n →ₗᵢ[ℂ] V n, ∀ z, U z = complexAction g z := by
+  obtain ⟨C, hC⟩ := complexify g.toLinearEquiv.toLinearMap
+  refine ⟨⟨C, fun z => ?_⟩, hC⟩
+  apply (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
+  rw [norm_parts (C z), norm_parts z, hC z, re_assemble, im_assemble]
+  simp
 
-@[simp] theorem q6 (g : E n ≃ₗᵢ[ℝ] E n) (z : V n) :
-    realPart (complexAction g z) = g (realPart z) := rfl
-
-@[simp] theorem q7 (g : E n ≃ₗᵢ[ℝ] E n) (z : V n) :
-    imagPart (complexAction g z) = g (imagPart z) := rfl
-
-theorem q8 (g : E n ≃ₗᵢ[ℝ] E n) (hg : Preserves S g) :
-    Preserves S g.symm := by
-  change g.symm '' S = S
-  calc
-    g.symm '' S = g.symm '' (g '' S) := congrArg _ hg.symm
-    _ = S := by simp [Set.image_image]
-
-def q9 (p : V n →ₗ[ℂ] V n) (q : V n → E n)
-    (hadd : ∀ z w, q (z + w) = q z + q w)
-    (hsmul : ∀ (r : ℝ) z, q ((r : ℂ) • z) = r • q z) : E n →ₗ[ℝ] E n where
-  toFun x := q (p (assemble x 0))
-  map_add' x y := by
-    have h : assemble (x + y) 0 = assemble x 0 + assemble y 0 := by
-      apply PiLp.ext
-      intro i
-      apply Complex.ext <;> simp [assemble]
-    change q (p (assemble (x + y) 0)) = _
-    rw [h, map_add, hadd]
-  map_smul' r x := by
-    have h : assemble (r • x) 0 = (r : ℂ) • assemble x 0 := by
-      apply PiLp.ext
-      intro i
-      apply Complex.ext <;> simp [assemble, Complex.mul_re, Complex.mul_im]
-    change q (p (assemble (r • x) 0)) = _
-    rw [h, map_smul, hsmul]
-    rfl
-
-theorem q10 (S : Set (E n)) :
-    IrreducibleAction S ↔ 0 < n ∧ ScalarCommutant S := by
-  constructor
-  · rintro ⟨hn, hirr⟩
-    refine ⟨hn, ?_⟩
-    intro T hT
-    let _ : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
-    let A : Module.End ℂ (V n) := q3 T
-    obtain ⟨a, ha⟩ := Module.End.exists_eigenvalue A
-    have hinv : ∀ g, Preserves S g → ∀ z ∈ Module.End.eigenspace A a,
-        complexAction g z ∈ Module.End.eigenspace A a := by
-      intro g hg z hz
-      rw [Module.End.mem_eigenspace_iff] at hz ⊢
-      have hcomm : A (complexAction g z) = complexAction g (A z) := by
-        change assemble (T (g (realPart z))) (T (g (imagPart z))) = _
-        simp only [A, q3, LinearMap.coe_mk, AddHom.coe_mk, complexAction,
-          q0, q1]
-        congr 1 <;> exact hT g hg _
-      rw [hcomm, hz]
-      exact map_smul (q5 g) a z
-    have htop := (hirr _ hinv).resolve_left (Module.End.hasEigenvalue_iff.mp ha)
-    refine ⟨a.re, fun x => ?_⟩
-    have hx : assemble x 0 ∈ Module.End.eigenspace A a := by rw [htop]; trivial
-    have hx' := congrArg realPart (Module.End.mem_eigenspace_iff.mp hx)
-    apply PiLp.ext
-    intro i
-    have hi := congrArg (fun z : E n => z i) hx'
-    change T x i = ((a • assemble x 0) i).re at hi
-    simpa [assemble, Complex.mul_re] using hi
-  · rintro ⟨hn, hscalar⟩
-    refine ⟨hn, fun W hW => ?_⟩
-    let p := W.starProjection.toLinearMap
-    have hp (g : E n ≃ₗᵢ[ℝ] E n) (hg : Preserves S g) (z : V n) :
-        p (complexAction g z) = complexAction g (p z) := by
-      let L := q5 g
-      change W.starProjection (L z) = L (W.starProjection z)
-      apply Submodule.eq_starProjection_of_mem_of_inner_eq_zero
-      · exact hW g hg _ (Submodule.coe_mem _)
-      · intro w hw
-        have he : L (complexAction g.symm w) = w := by
-          change complexAction g (complexAction g.symm w) = w
-          simp [complexAction]
-        rw [← he, ← L.map_sub, L.inner_map_map]
-        exact W.starProjection_inner_eq_zero _ _ (hW g.symm (q8 g hg) _ hw)
-    let Tr := q9 p realPart (fun _ _ => rfl) (by
-      intro r z
-      apply PiLp.ext
-      intro i
-      simp [realPart, Complex.mul_re])
-    let Ti := q9 p imagPart (fun _ _ => rfl) (by
-      intro r z
-      apply PiLp.ext
-      intro i
-      simp [imagPart, Complex.mul_im])
-    have hreal (g : E n ≃ₗᵢ[ℝ] E n) (x : E n) :
-        complexAction g (assemble x 0) = assemble (g x) 0 := by
-      simp [complexAction]
-    obtain ⟨a, ha⟩ := hscalar Tr (by
-      intro g hg x
-      change realPart (p (assemble (g x) 0)) = g (realPart (p (assemble x 0)))
-      rw [← hreal, hp g hg, q6])
-    obtain ⟨b, hb⟩ := hscalar Ti (by
-      intro g hg x
-      change imagPart (p (assemble (g x) 0)) = g (imagPart (p (assemble x 0)))
-      rw [← hreal, hp g hg, q7])
-    let c : ℂ := ⟨a, b⟩
-    have hrealScalar (x : E n) : p (assemble x 0) = c • assemble x 0 := by
-      have h₁ : realPart (p (assemble x 0)) = a • x := ha x
-      have h₂ : imagPart (p (assemble x 0)) = b • x := hb x
-      apply PiLp.ext
-      intro i
-      apply Complex.ext
-      · have := congrArg (fun v : E n => v i) h₁
-        simpa [realPart, c, assemble, Complex.mul_re] using this
-      · have := congrArg (fun v : E n => v i) h₂
-        simpa [imagPart, c, assemble, Complex.mul_im] using this
-    have hps (z : V n) : p z = c • z := by
-      let x := assemble (realPart z) 0
-      let y := assemble (imagPart z) 0
-      have hz : x + Complex.I • y = z := by
-        apply PiLp.ext
-        intro i
-        apply Complex.ext <;>
-          simp [x, y, assemble, imagPart, realPart, Complex.mul_re, Complex.mul_im]
-      rw [← hz, map_add, map_smul, hrealScalar, hrealScalar, smul_add,
-        smul_comm Complex.I c (y : V n)]
-    by_cases hbot : W = ⊥
-    · exact Or.inl hbot
-    · obtain ⟨z, hz, hnz⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hbot
-      have hcz : c • z = z := (hps z).symm.trans (W.starProjection_eq_self_iff.mpr hz)
-      have hc : c = 1 := by
-        by_contra h
-        have hz' : (c - 1) • z = 0 := by rw [sub_smul, hcz, one_smul, sub_self]
-        exact (smul_eq_zero.mp hz').elim (sub_ne_zero.mpr h) hnz
-      right
-      apply top_unique
-      intro w _
-      apply W.starProjection_eq_self_iff.mp
-      change p w = w
-      rw [hps, hc, one_smul]
-
-def q11 (u : E n) (b : ℝ) : AffineSubspace ℝ (E n) :=
-  (AffineSubspace.mk' b (⊥ : Submodule ℝ ℝ)).comap (innerSL ℝ u).toLinearMap.toAffineMap
-
-@[simp] theorem q12 {u : E n} {b : ℝ} {x : E n} :
-    x ∈ q11 u b ↔ ⟪u, x⟫_ℝ = b := by
-  change innerSL ℝ u x ∈ AffineSubspace.mk' b (⊥ : Submodule ℝ ℝ) ↔ _
-  simp [AffineSubspace.mem_mk', sub_eq_zero]
-
-theorem q13 {F : Set (E n)} {u v : E n} {b c : ℝ}
-    (hu : u ≠ 0)
-    (hF : (affineSpan ℝ F : Set (E n)) = {x | ⟪u, x⟫_ℝ = b})
-    (h : ∀ x ∈ F, ⟪v, x⟫_ℝ = c) : ∃ r : ℝ, v = r • u := by
-  have hle : affineSpan ℝ F ≤ q11 v c :=
-    affineSpan_le.2 (fun x hx => q12.mpr (h x hx))
-  have heq (x : E n) (hx : ⟪u, x⟫_ℝ = b) : ⟪v, x⟫_ℝ = c := by
-    apply q12.mp
-    apply hle
-    change x ∈ (affineSpan ℝ F : Set (E n))
-    rw [hF]
-    exact hx
-  have huu : ⟪u, u⟫_ℝ ≠ 0 := fun h0 => hu (inner_self_eq_zero.mp h0)
-  let r := ⟪u, v⟫_ℝ / ⟪u, u⟫_ℝ
-  let w := v - r • u
-  have hw : ⟪u, w⟫_ℝ = 0 := by
-    dsimp [w, r]
-    rw [inner_sub_right, real_inner_smul_right, div_mul_cancel₀ _ huu, sub_self]
-  let x := (b / ⟪u, u⟫_ℝ) • u
-  have hx : ⟪u, x⟫_ℝ = b := by
-    dsimp [x]
-    rw [real_inner_smul_right, div_mul_cancel₀ _ huu]
-  have hxw : ⟪u, x + w⟫_ℝ = b := by rw [inner_add_right, hx, hw, add_zero]
-  have hv : ⟪v, w⟫_ℝ = 0 := by
-    have := heq (x + w) hxw
-    rw [inner_add_right, heq x hx] at this
-    linarith
-  have hww : ⟪w, w⟫_ℝ = 0 := by
-    change ⟪v - r • u, w⟫_ℝ = 0
-    rw [inner_sub_left, real_inner_smul_left, hv, hw, mul_zero, sub_zero]
-  exact ⟨r, sub_eq_zero.mp (inner_self_eq_zero.mp hww)⟩
-
-theorem q14 {u : E n} {b : ℝ} (h : SupportingFacet S u b) :
-    let F := {x ∈ S | ⟪u, x⟫_ℝ = b}
-    IsExposed ℝ S F ∧ F.Nonempty := by
-  dsimp
-  have hne : ({x ∈ S | ⟪u, x⟫_ℝ = b} : Set (E n)).Nonempty := by
-    by_contra hn
-    have he := Set.not_nonempty_iff_eq_empty.mp hn
-    have hin : (b / ⟪u, u⟫_ℝ) • u ∈ (affineSpan ℝ {x ∈ S | ⟪u, x⟫_ℝ = b} : Set (E n)) := by
-      rw [h.2.2]
-      change ⟪u, (b / ⟪u, u⟫_ℝ) • u⟫_ℝ = b
-      rw [real_inner_smul_right, div_mul_cancel₀ _ (fun hz => h.1 (inner_self_eq_zero.mp hz))]
-    rw [he, AffineSubspace.span_empty] at hin
-    exact hin
-  refine ⟨fun _ => ⟨innerSL ℝ u, ?_⟩, hne⟩
-  obtain ⟨z, hz, hzb⟩ := hne
-  ext x
-  constructor
-  · rintro ⟨hx, hxb⟩
-    exact ⟨hx, fun y hy => by
-      change ⟪u, y⟫_ℝ ≤ ⟪u, x⟫_ℝ
-      rw [hxb]
-      exact h.2.1 y hy⟩
-  · rintro ⟨hx, hm⟩
-    exact ⟨hx, le_antisymm (h.2.1 x hx) (by
-      rw [← hzb]
-      exact hm z hz)⟩
-
-theorem q15 {F G : Set (E n)}
-    (hF : IsFacet S F) (hG : IsFacet S G) (hle : F ⊆ G) : F = G := by
-  obtain ⟨u, b, hu, rfl⟩ := hF
-  obtain ⟨v, c, hv, rfl⟩ := hG
-  obtain ⟨r, hr⟩ := q13 hu.1 hu.2.2
-    (fun x hx => (hle hx).2)
-  have hr' : r ≠ 0 := by
-    rintro rfl
-    exact hv.1 (hr.trans (zero_smul _ _))
-  obtain ⟨x, hx, hxb⟩ := (q14 hu).2
-  have hxc := (hle ⟨hx, hxb⟩).2
-  rw [hr, real_inner_smul_left, hxb] at hxc
-  apply le_antisymm hle
-  rintro y ⟨hy, hyc⟩
-  refine ⟨hy, mul_left_cancel₀ hr' ?_⟩
-  rw [hxc, ← hyc, hr, real_inner_smul_left]
-
-theorem q16 (g : E n ≃ₗᵢ[ℝ] E n) (hg : Preserves S g)
-    {u : E n} {b : ℝ} (hu : SupportingFacet S u b) :
-    SupportingFacet S (g u) b ∧
-      g '' {x ∈ S | ⟪u, x⟫_ℝ = b} = {x ∈ S | ⟪g u, x⟫_ℝ = b} := by
-  have hslice :
-      g '' {x ∈ S | ⟪u, x⟫_ℝ = b} = {x ∈ S | ⟪g u, x⟫_ℝ = b} := by
-    ext x
-    obtain ⟨x, rfl⟩ := g.surjective x
-    simp only [g.injective.mem_set_image, Set.mem_ofPred_eq, g.inner_map_map]
-    have hmem : g x ∈ S ↔ x ∈ S := calc
-      g x ∈ S ↔ g x ∈ g '' S := (congrArg (fun B : Set (E n) => g x ∈ B) hg.symm).to_iff
-      _ ↔ x ∈ S := g.injective.mem_set_image
-    rw [hmem]
-  have hplane : g '' {x | ⟪u, x⟫_ℝ = b} = {x | ⟪g u, x⟫_ℝ = b} := by
-    ext x
-    obtain ⟨x, rfl⟩ := g.surjective x
-    simp [g.injective.mem_set_image, g.inner_map_map]
-  refine ⟨⟨fun h => hu.1 (g.injective (h.trans g.map_zero.symm)), ?_, ?_⟩, hslice⟩
-  · intro y hy
-    rw [← hg] at hy
-    obtain ⟨x, hx, rfl⟩ := hy
-    simpa only [g.inner_map_map] using hu.2.1 x hx
-  · have h := AffineSubspace.map_span g.toLinearEquiv.toAffineEquiv.toAffineMap
-      ({x ∈ S | ⟪u, x⟫_ℝ = b} : Set (E n))
-    have h' := congrArg (fun A : AffineSubspace ℝ (E n) => (A : Set (E n))) h
-    change g '' (affineSpan ℝ {x ∈ S | ⟪u, x⟫_ℝ = b} : Set (E n)) =
-      (affineSpan ℝ (g '' {x ∈ S | ⟪u, x⟫_ℝ = b}) : Set (E n)) at h'
-    rw [hu.2.2, hplane, hslice] at h'
-    exact h'.symm
-
-theorem q17 {F : Set (E n)} (hS : Convex ℝ S)
-    (hF : IsFacet S F) {x : E n} (hx : x ∈ F.extremePoints ℝ) :
-    ∃ C, IsFlag S C ∧ {x} ∈ C ∧ F ∈ C := by
-  obtain ⟨u, b, hu, rfl⟩ := hF
-  let F : Set (E n) := {z ∈ S | ⟪u, z⟫_ℝ = b}
-  have hFe := (q14 hu).1
-  let a : {G : Set (E n) // Convex ℝ G ∧ IsExtreme ℝ S G} :=
-    ⟨{x}, convex_singleton _, isExtreme_singleton.mpr
-      (hFe.isExtreme.extremePoints_subset_extremePoints hx)⟩
-  let b' : {G : Set (E n) // Convex ℝ G ∧ IsExtreme ℝ S G} :=
-    ⟨F, hFe.convex hS, hFe.isExtreme⟩
-  have hab : a ≤ b' := singleton_subset_iff.mpr (extremePoints_subset hx)
-  obtain ⟨C, hC, hsub⟩ :=
-    (show IsChain (· ≤ ·) ({a, b'} : Set _) from IsChain.pair hab).exists_maxChain
-  refine ⟨Subtype.val '' C, ⟨?_, ?_, ?_⟩, ?_, ?_⟩
-  · rintro _ ⟨y, _, rfl⟩
-    exact y.property
-  · rintro _ ⟨y, hy, rfl⟩ _ ⟨z, hz, rfl⟩ hne
-    exact hC.isChain hy hz (fun h => hne (congrArg Subtype.val h))
-  · intro D hD hcD hCD
-    let D' : Set {G : Set (E n) // Convex ℝ G ∧ IsExtreme ℝ S G} := Subtype.val ⁻¹' D
-    have hD' : IsChain (· ≤ ·) D' :=
-      fun y hy z hz hn => hcD hy hz (fun h => hn (Subtype.ext h))
-    have hCD' : C ⊆ D' := fun y hy => hCD (mem_image_of_mem _ hy)
-    intro G hG
-    let y : {G : Set (E n) // Convex ℝ G ∧ IsExtreme ℝ S G} := ⟨G, hD hG⟩
-    exact ⟨y, (hC.2 hD' hCD').symm ▸ hG, rfl⟩
-  · exact ⟨a, hsub (by simp), rfl⟩
-  · exact ⟨b', hsub (by simp), rfl⟩
-
-theorem q18 (hS : Convex ℝ S)
-    (hfix : FixesOrigin S) (htr : FlagTransitive S) : VertexFacetTransitive S := by
-  intro F G hF hG x hx y hy
-  obtain ⟨C, hC, hxC, hFC⟩ := q17 hS hF hx
-  obtain ⟨D, hD, hyD, hGD⟩ := q17 hS hG hy
-  obtain ⟨a, ha, hCD⟩ := htr C D hC hD
-  have ha0 := hfix a ha
-  let g := a.linearIsometryEquiv
-  have hag : (a : E n → E n) = g := by
-    funext z
-    have hz := a.toAffineEquiv.map_vadd 0 z
-    simpa [g, ha0] using hz
-  rw [hag] at ha hCD
-  have hxD : {g x} ∈ D := by
-    rw [← hCD, ← Set.image_singleton]
-    exact mem_image_of_mem _ hxC
-  have hgFD : g '' F ∈ D := hCD ▸ mem_image_of_mem _ hFC
-  have hxy : g x = y := by
-    by_contra hn
-    rcases hD.2.1 hxD hyD (fun h => hn (Set.singleton_injective h)) with h | h
-    · exact hn (h (Set.mem_singleton _))
-    · exact hn (h (Set.mem_singleton _)).symm
-  have hgF : IsFacet S (g '' F) := by
-    obtain ⟨u, b, hu, rfl⟩ := hF
-    obtain ⟨h, he⟩ := q16 g ha hu
-    exact ⟨_, _, h, he⟩
-  refine ⟨g, ha, ?_, hxy⟩
-  by_contra hn
-  rcases hD.2.1 hgFD hGD hn with h | h
-  · exact hn (q15 hgF hG h)
-  · exact hn (q15 hG hgF h).symm
-
-theorem q19 (hS : FullPolytope S) (hb : Bornology.IsBounded S) :
-    Submodule.span ℝ {u | ∃ b, SupportingFacet S u b} = ⊤ := by
-  rw [← Submodule.orthogonal_eq_bot_iff, Submodule.eq_bot_iff]
-  intro v hv
-  obtain ⟨x, hx⟩ := hS.2.1
-  have hxS := interior_subset hx
-  have hline (t : ℝ) : x + t • v ∈ S := by
-    rw [hS.2.2]
-    intro u b hu
-    have hz := (Submodule.mem_orthogonal _ _).mp hv u
-      (Submodule.subset_span (show u ∈ {u | ∃ b, SupportingFacet S u b} from ⟨b, hu⟩))
-    rw [inner_add_right, real_inner_smul_right, hz, mul_zero, add_zero]
-    exact hu.2.1 x hxS
-  by_contra hne
-  obtain ⟨M, hM⟩ := hb.exists_norm_le
-  let t := (|M| + ‖x‖ + 1) / ‖v‖
-  have hvp := norm_pos_iff.mpr hne
-  have ht : 0 ≤ t := div_nonneg (by positivity) hvp.le
-  have hineq : ‖t • v‖ ≤ M + ‖x‖ := by
-    calc
-      ‖t • v‖ = ‖(x + t • v) - x‖ := by rw [add_sub_cancel_left]
-      _ ≤ ‖x + t • v‖ + ‖x‖ := norm_sub_le _ _
-      _ ≤ M + ‖x‖ := add_le_add (hM _ (hline t)) le_rfl
-  rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg ht] at hineq
-  dsimp [t] at hineq
-  rw [div_mul_cancel₀ _ hvp.ne'] at hineq
-  linarith [le_abs_self M]
-
-theorem q20 (hS : FullPolytope S) {u : E n} {b : ℝ}
-    (hu : SupportingFacet S u b) :
-    IsCompact {x ∈ S | ⟪u, x⟫_ℝ = b} ∧ Convex ℝ {x ∈ S | ⟪u, x⟫_ℝ = b} := by
-  obtain ⟨A, hA⟩ := hS.1
-  have hcmp : IsCompact S := hA ▸ A.finite_toSet.isCompact_convexHull ℝ
-  have hcv : Convex ℝ S := hA ▸ convex_convexHull ℝ _
-  exact ⟨(q14 hu).1.isCompact hcmp, (q14 hu).1.convex hcv⟩
-
-theorem q21 (hS : FullPolytope S) (hb : Bornology.IsBounded S)
-    (hn : 0 < n) (htr : VertexFacetTransitive S) : ScalarCommutant S := by
+private lemma scalar_of_irreducible {S : Set (E n)} (h : IrreducibleAction S) : ScalarCommutant S := by
+  let _ : Nonempty (Fin n) := ⟨⟨0, h.1⟩⟩
   intro T hT
-  have hscalar (u : E n) (b : ℝ) (hu : SupportingFacet S u b) :
-      ∃ r : ℝ, T u = r • u := by
-    let F : Set (E n) := {x ∈ S | ⟪u, x⟫_ℝ = b}
-    have hf : IsFacet S F := ⟨u, b, hu, rfl⟩
-    obtain ⟨hcpt, hcv⟩ := q20 hS hu
-    obtain ⟨x, hx⟩ := hcpt.extremePoints_nonempty (q14 hu).2
-    let c := ⟪T u, x⟫_ℝ
-    have hc (y : E n) (hy : y ∈ F.extremePoints ℝ) : ⟪T u, y⟫_ℝ = c := by
-      obtain ⟨g, hg, hgF, hxy⟩ := htr F F hf hf x hx y hy
-      have hgu (z : E n) (hz : z ∈ F) : ⟪g u, z⟫_ℝ = b := by
-        have hmove := (q16 g hg hu).2
-        rw [hgF] at hmove
-        have hz' := hz
-        rw [hmove] at hz'
-        exact hz'.2
-      obtain ⟨r, hr⟩ := q13 hu.1 hu.2.2 hgu
-      have hnotzero : b ≠ 0 ∨ r = 1 := by
-        by_cases hbn : b = 0
-        · right
-          have hsneq : ∃ z ∈ S, ⟪u, z⟫_ℝ < b := by
-            obtain ⟨z, hz⟩ := hS.2.1
-            obtain ⟨e, he, hball⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hz)
-            let d := (e / (2 * ‖u‖)) • u
-            have hd : ‖d‖ = e / 2 := by
-              dsimp [d]
-              have hp := norm_pos_iff.mpr hu.1
-              rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity : 0 ≤ e / (2 * ‖u‖))]
-              field_simp
-            have hz' : z + d ∈ S := hball (by
-              rw [Metric.mem_ball, dist_eq_norm, add_sub_cancel_left, hd]
-              linarith)
-            refine ⟨z, interior_subset hz, ?_⟩
-            have hle := hu.2.1 _ hz'
-            rw [inner_add_right] at hle
-            have hp : 0 < ⟪u, d⟫_ℝ := by
-              dsimp [d]
-              rw [real_inner_smul_right]
-              exact mul_pos (div_pos he (mul_pos (by norm_num) (norm_pos_iff.mpr hu.1))) (real_inner_self_pos.mpr hu.1)
-            linarith
-          obtain ⟨z, hz, hzlt⟩ := hsneq
-          have hrnonneg : 0 ≤ r := by
-            have hle := (q16 g hg hu).1.2.1 z hz
-            rw [hr, real_inner_smul_left, hbn] at hle
-            rw [hbn] at hzlt
-            exact nonneg_of_mul_nonpos_left hle hzlt
-          have hnorm := congrArg norm hr
-          rw [g.norm_map, norm_smul, Real.norm_eq_abs, abs_of_nonneg hrnonneg] at hnorm
-          exact mul_right_cancel₀ (norm_ne_zero_iff.mpr hu.1) (by simpa using hnorm.symm)
-        · exact Or.inl hbn
-      have hguu : g u = u := by
-        rcases hnotzero with hbn | hr1
-        · have h := hgu x (extremePoints_subset hx)
-          rw [hr, real_inner_smul_left, (extremePoints_subset hx).2] at h
-          have hr1 : r = 1 := mul_right_cancel₀ hbn (by simpa using h)
-          simp [hr, hr1]
-        · simp [hr, hr1]
-      rw [← hxy, ← hguu, hT g hg u, g.inner_map_map]
-    have hclosed : IsClosed {z : E n | ⟪T u, z⟫_ℝ = c} :=
-      isClosed_eq (innerSL ℝ (T u)).continuous continuous_const
-    have hfc : F ⊆ {z : E n | ⟪T u, z⟫_ℝ = c} := by
-      have hcl : closure (convexHull ℝ (F.extremePoints ℝ)) = F := closure_convexHull_extremePoints hcpt hcv
-      rw [← hcl]
-      apply closure_minimal _ hclosed
-      have hle : affineSpan ℝ (F.extremePoints ℝ) ≤ q11 (T u) c :=
-        affineSpan_le.2 (fun z hz => q12.mpr (hc z hz))
-      intro z hz
-      exact q12.mp (hle
-        ((convexHull_min (subset_affineSpan ℝ _) (affineSpan ℝ _).convex) hz))
-    obtain ⟨r, hr⟩ := q13 hu.1 hu.2.2 (fun z hz => hfc hz)
-    exact ⟨r, hr⟩
-  have hspan := q19 hS hb
+  obtain ⟨C, hC⟩ := complexify T
+  obtain ⟨a, ha⟩ := Module.End.exists_eigenvalue C
+  have hinv : ∀ g, Preserves S g → ∀ z ∈ Module.End.eigenspace C a,
+      complexAction g z ∈ Module.End.eigenspace C a := by
+    intro g hg z hz
+    obtain ⟨U, hU⟩ := action_isometry g
+    have hcomm : C (U z) = U (C z) := by
+      simp only [hC, hU, complexAction, re_assemble, im_assemble, hT g hg]
+    rw [Module.End.mem_eigenspace_iff] at hz ⊢
+    rw [← hU, hcomm, hz, map_smul]
+  have hall := (h.2 (Module.End.eigenspace C a) hinv).resolve_left ha
+  refine ⟨a.re, fun x => ?_⟩
+  have hx : assemble x 0 ∈ Module.End.eigenspace C a := by rw [hall]; trivial
+  have he := congrArg realPart (Module.End.mem_eigenspace_iff.mp hx)
+  simpa only [hC, re_assemble, (parts_smul _ _).1, im_assemble, smul_zero, sub_zero] using he
+
+private lemma real_blocks (P : V n →ₗ[ℂ] V n) : ∃ A B : E n →ₗ[ℝ] E n,
+    ∀ x, A x = realPart (P (assemble x 0)) ∧ B x = imagPart (P (assemble x 0)) := by
+  let iR : E n →ₗ[ℝ] V n :=
+    { toFun := fun x => assemble x 0
+      map_add' := fun _ _ => by apply parts_ext <;> simp only [(parts_add _ _).1,
+        (parts_add _ _).2, re_assemble, im_assemble, add_zero]
+      map_smul' := fun a x => by
+        ext j
+        change (⟨a * x j, 0⟩ : ℂ) = a • (⟨x j, 0⟩ : ℂ)
+        apply Complex.ext <;> simp }
+  let reL : V n →ₗ[ℝ] E n :=
+    { toFun := realPart, map_add' := fun _ _ => rfl, map_smul' := fun a z => by
+        ext i; exact Complex.smul_re a (z i) }
+  let imL : V n →ₗ[ℝ] E n :=
+    { toFun := imagPart, map_add' := fun _ _ => rfl, map_smul' := fun a z => by
+        ext i; exact Complex.smul_im a (z i) }
+  exact ⟨reL.comp ((P.restrictScalars ℝ).comp iR), imL.comp ((P.restrictScalars ℝ).comp iR),
+    fun _ => ⟨rfl,rfl⟩⟩
+
+private lemma scalar_extension {P : V n →ₗ[ℂ] V n} (r s : ℝ)
+    (hr : ∀ x : E n, realPart (P (assemble x 0)) = r • x)
+    (hs : ∀ x : E n, imagPart (P (assemble x 0)) = s • x) :
+    ∀ z, P z = (⟨r,s⟩ : ℂ) • z := by
+  have hreal (x : E n) : P (assemble x 0) = (⟨r,s⟩ : ℂ) • assemble x 0 := by
+    apply parts_ext <;> simp only [hr, hs, (parts_smul _ _).1, (parts_smul _ _).2,
+      re_assemble, im_assemble, smul_zero, sub_zero, zero_add]
+  intro z
+  have hz : z = assemble (realPart z) 0 + Complex.I • assemble (imagPart z) 0 := by
+    apply parts_ext <;> simp [(parts_add _ _).1, (parts_add _ _).2, (parts_smul _ _).1,
+      (parts_smul _ _).2, re_assemble, im_assemble]
+  conv_lhs => rw [hz, map_add, map_smul, hreal, hreal, smul_comm Complex.I, ← smul_add, ← hz]
+
+private lemma irreducible_of_scalar {S : Set (E n)} (hn : 0 < n) (hs : ScalarCommutant S) :
+    IrreducibleAction S := by
+  refine ⟨hn, fun W hw => ?_⟩
+  let P := W.starProjection.toLinearMap
+  have comm (g : E n ≃ₗᵢ[ℝ] E n) (hg : Preserves S g) (z : V n) :
+      P (complexAction g z) = complexAction g (P z) := by
+    obtain ⟨U, hU⟩ := action_isometry g
+    have hmap : W.map U.toLinearMap = W := by
+      apply Submodule.eq_of_le_of_finrank_le
+      · rintro _ ⟨x, hx, rfl⟩; exact hU x ▸ hw g hg x hx
+      · exact (W.equivMapOfInjective U.toLinearMap U.injective).finrank_eq.le
+    change W.starProjection (complexAction g z) = complexAction g (W.starProjection z)
+    simpa only [hmap, hU] using (U.map_starProjection W z).symm
+  obtain ⟨A, B, hab⟩ := real_blocks P
+  have lift_g (g : E n ≃ₗᵢ[ℝ] E n) (x : E n) :
+      complexAction g (assemble x 0) = assemble (g x) 0 := by
+    simp [complexAction, re_assemble, im_assemble]
+  obtain ⟨r, hr⟩ := hs A (by
+    intro g hg x
+    rw [(hab _).1, (hab _).1, ← lift_g g x, comm g hg]
+    rfl)
+  obtain ⟨s, hi⟩ := hs B (by
+    intro g hg x
+    rw [(hab _).2, (hab _).2, ← lift_g g x, comm g hg]
+    rfl)
+  have hP := scalar_extension r s (fun x => (hab x).1.symm.trans (hr x))
+    (fun x => (hab x).2.symm.trans (hi x))
+  by_cases hzero : W = ⊥
+  · exact Or.inl hzero
+  · right
+    obtain ⟨w, hwW, hnw⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hzero
+    have hfix : P w = w := W.starProjection_eq_self_iff.mpr hwW
+    have hone : (⟨r,s⟩ : ℂ) = 1 := smul_left_injective ℂ hnw
+      ((hP w).symm.trans (hfix.trans (one_smul ℂ w).symm))
+    apply top_unique
+    intro z _
+    have hz : P z = z := by rw [hP, hone, one_smul]
+    exact W.starProjection_eq_self_iff.mp hz
+
+/-- The complexified action has scalar real commutant exactly when it is
+irreducible in positive dimension. No finiteness assumption on the group is needed. -/
+theorem commutant_criterion (S : Set (E n)) :
+    IrreducibleAction S ↔ 0 < n ∧ ScalarCommutant S :=
+  ⟨fun h => ⟨h.1, scalar_of_irreducible h⟩, fun h => irreducible_of_scalar h.1 h.2⟩
+
+private lemma exits_bounded (S : Set (E n)) (hb : Bornology.IsBounded S)
+    (x v : E n) (hv : v ≠ 0) : ∃ t : ℝ, 0 < t ∧ x + t • v ∉ S := by
+  obtain ⟨B,hB⟩ := hb.exists_norm_le
+  let t := (|B| + ‖x‖ + 1) / ‖v‖
+  have hv' := norm_pos_iff.mpr hv
+  have ht : 0 < t := by dsimp [t]; positivity
+  refine ⟨t, ht, fun hx => ?_⟩
+  have h := norm_sub_le (x + t • v) x
+  rw [add_sub_cancel_left, norm_smul, Real.norm_eq_abs, abs_of_pos ht] at h
+  have heq : t * ‖v‖ = |B| + ‖x‖ + 1 := div_mul_cancel₀ _ hv'.ne'
+  linarith [hB _ hx, le_abs_self B]
+
+private lemma exists_positive_support {S : Set (E n)} (hn : 0 < n)
+    (hb : Bornology.IsBounded S) (hs : Submodule.span ℝ S = ⊤) (hP : FullPolytope S) :
+    ∃ u b, SupportingFacet S u b ∧ 0 < b := by
   let _ : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
-  have hne : ({u : E n | ∃ b, SupportingFacet S u b}).Nonempty := by
-    by_contra hh
-    rw [Set.not_nonempty_iff_eq_empty.mp hh, Submodule.span_empty] at hspan
-    exact bot_ne_top hspan
-  obtain ⟨v, c, hv⟩ := hne
-  obtain ⟨r, hr⟩ := hscalar v c hv
-  refine ⟨r, fun x => ?_⟩
-  have hx : x ∈ Submodule.span ℝ {u | ∃ b, SupportingFacet S u b} := by rw [hspan]; trivial
-  induction hx using Submodule.span_induction with
-  | mem u hu =>
-    obtain ⟨b, hu⟩ := hu
-    let F : Set (E n) := {x ∈ S | ⟪u, x⟫_ℝ = b}
-    let G : Set (E n) := {x ∈ S | ⟪v, x⟫_ℝ = c}
-    have hF := (q20 hS hu).1.extremePoints_nonempty (q14 hu).2
-    have hG := (q20 hS hv).1.extremePoints_nonempty (q14 hv).2
-    obtain ⟨z, hz⟩ := hG
-    obtain ⟨w, hw⟩ := hF
-    obtain ⟨g, hg, hgF, _⟩ :=
-      htr G F ⟨v, c, hv, rfl⟩ ⟨u, b, hu, rfl⟩ z hz w hw
-    have hconst (y : E n) (hy : y ∈ F) : ⟪g v, y⟫_ℝ = c := by
-      have he := (q16 g hg hv).2
-      rw [hgF] at he
-      have hy' := hy
-      rw [he] at hy'
-      exact hy'.2
-    obtain ⟨a, ha⟩ := q13 hu.1 hu.2.2 hconst
-    have han : a ≠ 0 := by
-      rintro rfl
-      rw [zero_smul] at ha
-      exact hv.1 (g.injective (ha.trans g.map_zero.symm))
-    have hh : a • T u = a • (r • u) := by
-      calc
-        a • T u = T (g v) := by rw [ha, map_smul]
-        _ = g (T v) := hT g hg v
-        _ = a • (r • u) := by rw [hr, map_smul, ha, smul_comm]
-    exact (smul_right_injective _ han) hh
-  | zero => simp
-  | add u v _ _ hu hv => rw [map_add, hu, hv, smul_add]
-  | smul a u _ hu => rw [map_smul, hu, smul_comm a r]
+  obtain ⟨x,hx,hx0⟩ : ∃ x ∈ S, x ≠ 0 := by
+    by_contra! h
+    have hle : Submodule.span ℝ S ≤ ⊥ := Submodule.span_le.mpr h
+    rw [hs] at hle
+    exact top_ne_bot (le_bot_iff.mp hle)
+  obtain ⟨t,ht,he⟩ := exits_bounded S hb x x hx0
+  rw [hP.2.2] at he
+  change ¬ ∀ u b, SupportingFacet S u b → ⟪u, x + t • x⟫_ℝ ≤ b at he
+  push Not at he
+  obtain ⟨u,b,hu,hout⟩ := he
+  refine ⟨u,b,hu,?_⟩
+  rw [inner_add_right, real_inner_smul_right] at hout
+  by_contra! h
+  have hux := hu.2.1 x hx
+  linarith [mul_nonpos_of_nonneg_of_nonpos ht.le (hux.trans h)]
 
+private lemma normals_separate {S : Set (E n)} (hb : Bornology.IsBounded S) (hP : FullPolytope S)
+    {v : E n} (h : ∀ u b, SupportingFacet S u b → ⟪u,v⟫_ℝ = 0) : v = 0 := by
+  by_contra hv
+  obtain ⟨x,hx⟩ := hP.2.1.mono interior_subset
+  obtain ⟨t,_,ht⟩ := exits_bounded S hb x v hv
+  apply ht
+  rw [hP.2.2]
+  intro u b hu
+  simpa only [inner_add_right, real_inner_smul_right, h u b hu, mul_zero, add_zero]
+    using hu.2.1 x hx
 
-noncomputable def k : ℝ := Real.sqrt 3
-
-theorem q22 : 0 < k := Real.sqrt_pos.2 (by norm_num)
-
-theorem q23 : k ^ 2 = 3 := Real.sq_sqrt (by norm_num)
-
-def q24 (x y z : ℝ) : E 3 := WithLp.toLp 2 ![x, y, z]
-
-def q25 (i : Fin 3) (b : Bool) : E 3 :=
-  q24 (![2, -1, -1] i) (![0, k, -k] i) (if b then k else -k)
-
-def q26 : Set (E 3) := range (fun a : Fin 3 × Bool => q25 a.1 a.2)
-
-def q27 (i : Fin 3) (x : E 3) : ℝ :=
-  ![(x 0 + 1) / 3, (2 - x 0 + k * x 1) / 6, (2 - x 0 - k * x 1) / 6] i
-
-def q28 (x : E 3) : ℝ := (x 2 + k) / (2 * k)
-
-def q29 : Set (E 3) :=
-  {x | (∀ i, 0 ≤ q27 i x) ∧ 0 ≤ q28 x ∧ q28 x ≤ 1}
-
-@[simp] theorem q30 {ι : Type*} (t : Finset ι) (f : ι → E n) (i : Fin n) :
-    (∑ j ∈ t, f j) i = ∑ j ∈ t, f j i :=
-  map_sum (PiLp.projₗ 2 (𝕜 := ℝ) (fun _ : Fin n => ℝ) i) f t
-
-@[simp] theorem q31 (a b c : ℝ) : q24 a b c 0 = a := rfl
-@[simp] theorem q32 (a b c : ℝ) : q24 a b c 1 = b := rfl
-@[simp] theorem q33 (a b c : ℝ) : q24 a b c 2 = c := rfl
-
-theorem q34 (x : E 3) : ∑ i, q27 i x = 1 := by
-  simp [Fin.sum_univ_three, q27]
-  ring
-
-theorem q35 (i j : Fin 3) (b : Bool) :
-    q27 i (q25 j b) = if i = j then 1 else 0 := by
-  fin_cases i <;> fin_cases j <;>
-    simp [q27, q25, q24] <;> nlinarith [q23]
-
-theorem q36 (i : Fin 3) (b : Bool) :
-    q28 (q25 i b) = if b then 1 else 0 := by
-  cases b
-  · simp [q28, q25, q24]
-  · simp [q28, q25, q24]
-    field_simp [q22.ne']
-    norm_num
-
-theorem q37 : q29 = convexHull ℝ q26 := by
-  apply le_antisymm
-  · intro x hx
-    let w (i : Fin 3 × Bool) := q27 i.1 x * (if i.2 then q28 x else 1 - q28 x)
-    have h₀ (i : Fin 3 × Bool) (_ : i ∈ Finset.univ) : 0 ≤ w i := by
-      exact mul_nonneg (hx.1 _) (by cases i.2 <;> simp [hx.2.1, hx.2.2])
-    have h₁ : ∑ i, w i = 1 := by
-      rw [Fintype.sum_prod_type]
-      simp only [w, Fintype.sum_bool, Bool.false_eq_true, if_false, if_true]
-      simp only [← mul_add, add_sub_cancel, mul_one, q34]
-    have hmem := (convex_convexHull ℝ q26).sum_mem (t := Finset.univ) h₀ h₁
-      (fun (i : Fin 3 × Bool) _ => subset_convexHull ℝ q26 ⟨i, rfl⟩)
-    have he : ∑ i : Fin 3 × Bool, w i • q25 i.1 i.2 = x := by
-      apply PiLp.ext
-      intro i
-      fin_cases i <;> simp [Fintype.sum_prod_type,
-        Fin.sum_univ_three, w, q27, q28, q24, q25]
-      · field_simp [q22.ne']
-        ring
-      · field_simp [q22.ne']
-        linear_combination 4 * x 1 * q23
-      · field_simp [q22.ne']
-        ring
-    rwa [he] at hmem
-  · apply convexHull_min
-    · rintro _ ⟨⟨i, b⟩, rfl⟩
-      change (∀ j, 0 ≤ q27 j (q25 i b)) ∧
-        0 ≤ q28 (q25 i b) ∧ q28 (q25 i b) ≤ 1
-      simp only [q35, q36]
-      exact ⟨fun j => by split <;> norm_num, by cases b <;> simp⟩
-    · intro x hx y hy a b ha hb hab
-      have hw (i : Fin 3) : q27 i (a • x + b • y) =
-          a * q27 i x + b * q27 i y := by
-        fin_cases i <;> simp [q27] <;> linear_combination -(1 / 3 : ℝ) * hab
-      have ht : q28 (a • x + b • y) =
-          a * q28 x + b * q28 y := by
-        simp [q28]
-        field_simp [q22.ne']
-        nlinarith [congrArg (fun q : ℝ => k * q) hab]
-      change (∀ i, 0 ≤ q27 i (a • x + b • y)) ∧
-        0 ≤ q28 (a • x + b • y) ∧ q28 (a • x + b • y) ≤ 1
-      refine ⟨fun i => ?_, ?_, ?_⟩
-      · rw [hw]
-        exact add_nonneg (mul_nonneg ha (hx.1 i)) (mul_nonneg hb (hy.1 i))
-      · rw [ht]
-        exact add_nonneg (mul_nonneg ha hx.2.1) (mul_nonneg hb hy.2.1)
-      · rw [ht, ← hab]
-        exact add_le_add (mul_le_of_le_one_right ha hx.2.2) (mul_le_of_le_one_right hb hy.2.2)
-
-
-theorem q38 (i : Fin 3) (b : Bool) : ‖q25 i b‖ = Real.sqrt 7 := by
-  apply (sq_eq_sq₀ (norm_nonneg _) (Real.sqrt_nonneg _)).mp
-  rw [EuclideanSpace.real_norm_sq_eq, Real.sq_sqrt (by norm_num)]
-  fin_cases i <;> cases b <;> norm_num [q25, Fin.sum_univ_three, q23]
-
-theorem q39 {A : Set (E n)} {r : ℝ} (hr : 0 < r)
-    (hA : A ⊆ Metric.sphere 0 r) : (convexHull ℝ A).extremePoints ℝ = A := by
-  refine Set.Subset.antisymm extremePoints_convexHull_subset ?_
-  have hs : convexHull ℝ A ⊆ Metric.closedBall 0 r :=
-    convexHull_min (hA.trans Metric.sphere_subset_closedBall) (convex_closedBall _ _)
-  intro a ha
-  refine inter_extremePoints_subset_extremePoints_of_subset hs ⟨subset_convexHull ℝ A ha, ?_⟩
-  exact StrictConvexSpace.sphere_subset_extremePoints_closedBall 0 hr.ne' (hA ha)
-
-theorem q40 : q29.extremePoints ℝ = q26 := by
-  rw [q37]
-  refine q39 (r := Real.sqrt 7) (Real.sqrt_pos.2 (by norm_num)) ?_
-  rintro _ ⟨⟨i, b⟩, rfl⟩
-  simpa [Metric.mem_sphere, dist_zero_right] using q38 i b
-
-theorem q41 (a : E n ≃ᵃⁱ[ℝ] E n) (A : Set (E n)) :
-    a '' A.extremePoints ℝ = (a '' A).extremePoints ℝ := by
-  ext x
-  obtain ⟨x, rfl⟩ := a.surjective x
-  have hseg (x y : E n) : a '' openSegment ℝ x y = openSegment ℝ (a x) (a y) :=
-    image_openSegment _ a.toAffineEquiv.toAffineMap x y
-  rw [a.injective.mem_set_image, mem_extremePoints, mem_extremePoints]
-  have hmem (t : E n) : a t ∈ a '' A ↔ t ∈ A := a.injective.mem_set_image
-  constructor
-  · rintro ⟨hx, hx'⟩
-    refine ⟨(hmem _).mpr hx, ?_⟩
-    intro y hy w hw h
-    obtain ⟨y, rfl⟩ := a.surjective y
-    obtain ⟨w, rfl⟩ := a.surjective w
-    rw [← hseg, a.injective.mem_set_image] at h
-    obtain ⟨hy', hw'⟩ := hx' y ((hmem _).mp hy) w ((hmem _).mp hw) h
-    exact ⟨congrArg a hy', congrArg a hw'⟩
-  · rintro ⟨hx, hx'⟩
-    refine ⟨(hmem _).mp hx, ?_⟩
-    intro y hy w hw h
-    have hh := hx' (a y) ((hmem _).mpr hy) (a w) ((hmem _).mpr hw)
-      (hseg y w ▸ mem_image_of_mem a h)
-    exact ⟨a.injective hh.1, a.injective hh.2⟩
-
-theorem q42 : Function.Injective
-    (fun a : Fin 3 × Bool => q25 a.1 a.2) := by
-  rintro ⟨i, b⟩ ⟨j, d⟩ h
-  have hij : i = j := by
-    have he := congrArg (q27 i) h
-    simp only [q35] at he
-    by_contra hn
-    simp [hn] at he
-  have hbd : b = d := by
-    have he := congrArg q28 h
-    cases b <;> cases d <;> simp [q36] at he ⊢
-  exact Prod.ext hij hbd
-
-theorem q43 : ∑ a : Fin 3 × Bool, q25 a.1 a.2 = 0 := by
-  apply PiLp.ext
-  intro i
-  fin_cases i <;>
-    simp [Fintype.sum_prod_type, Fin.sum_univ_three,
-      q25, q24]; ring
-
-def q44 : (Fin 3 × Bool) ≃ q26 := Equiv.ofInjective _ q42
-
-def q45 (a : E 3 ≃ᵃⁱ[ℝ] E 3) (ha : a '' q29 = q29) :
-    q26 ≃ q26 := a.toEquiv.subtypeEquiv (by
-  intro x
-  have hi : a '' q26 = q26 := by rw [← q40, q41, ha]
-  change x ∈ q26 ↔ a x ∈ q26
-  conv_rhs => rw [← hi]
-  exact a.injective.mem_set_image.symm)
-
-def q46 (a : E 3 ≃ᵃⁱ[ℝ] E 3)
-    (ha : a '' q29 = q29) : (Fin 3 × Bool) ≃ (Fin 3 × Bool) :=
-  q44.trans ((q45 a ha).trans q44.symm)
-
-theorem q47 (a : E 3 ≃ᵃⁱ[ℝ] E 3)
-    (ha : a '' q29 = q29) (i : Fin 3 × Bool) :
-    q25 (q46 a ha i).1 (q46 a ha i).2 = a (q25 i.1 i.2) :=
-  congrArg Subtype.val (q44.apply_symm_apply (q45 a ha (q44 i)))
-
-theorem q48 : FixesOrigin q29 := by
-  intro a ha
-  have hsum : ∑ i : Fin 3 × Bool, a (q25 i.1 i.2) = 0 := by
-    simp_rw [← q47 a ha]
-    exact (Equiv.sum_comp (q46 a ha) (fun i => q25 i.1 i.2)).trans q43
-  have htranslate (x : E 3) : a x = a.linearIsometryEquiv x + a 0 := by
-    simpa using a.toAffineEquiv.map_vadd (0 : E 3) x
-  conv_lhs at hsum => enter [2, i]; rw [htranslate]
-  simp only [Finset.sum_add_distrib, ← map_sum, q43,
-    map_zero, zero_add, Finset.sum_const, Finset.card_univ, Fintype.card_prod,
-    Fintype.card_fin, Fintype.card_bool] at hsum
-  have he : (6 : ℝ) • a 0 = 0 := by exact_mod_cast hsum
-  exact (smul_eq_zero.mp he).resolve_left (by norm_num)
-
-noncomputable def q49 : E 3 →ₗ[ℝ] E 3 :=
-  ∑ i : Fin 3 × Bool, (innerSL ℝ (q25 i.1 i.2)).toLinearMap.smulRight (q25 i.1 i.2)
-
-theorem q50 (g : E 3 ≃ₗᵢ[ℝ] E 3) (hg : Preserves q29 g) (x : E 3) :
-    q49 (g x) = g (q49 x) := by
-  let a := g.toAffineIsometryEquiv
-  have ha : a '' q29 = q29 := hg
-  simp only [q49, LinearMap.sum_apply, LinearMap.smulRight_apply,
-    ContinuousLinearMap.coe_coe, innerSL_apply_apply, map_sum, map_smul]
-  rw [← Equiv.sum_comp (q46 a ha)
-    (fun i : Fin 3 × Bool => ⟪q25 i.1 i.2, g x⟫_ℝ • q25 i.1 i.2)]
-  apply Finset.sum_congr rfl
-  intro i _
-  rw [q47 a ha]
-  change ⟪g (q25 i.1 i.2), g x⟫_ℝ • g (q25 i.1 i.2) = _
-  rw [g.inner_map_map]
-
-theorem q51 : ¬ IrreducibleAction q29 := by
-  intro hi
-  obtain ⟨r, hr⟩ := (q10 _).mp hi |>.2 q49 q50
-  have hx := congrArg (fun x : E 3 => x 0) (hr (q24 1 0 0))
-  have hz := congrArg (fun x : E 3 => x 2) (hr (q24 0 0 1))
-  simp [q49, LinearMap.smulRight_apply, EuclideanSpace.inner_eq_star_dotProduct,
-    dotProduct, Fintype.sum_prod_type, Fin.sum_univ_three,
-    q25, q24] at hx hz
-  nlinarith [q23]
-
-
-def q52 (i : Fin 5) : E 3 :=
-  ![q24 (-1) 0 0, q24 1 (-k) 0, q24 1 k 0, q24 0 0 (-1), q24 0 0 1] i
-
-def q53 (i : Fin 5) : ℝ := ![1, 2, 2, k, k] i
-
-def q54 (i : Fin 5) : Set (E 3) :=
-  {x ∈ q29 | ⟪q52 i, x⟫_ℝ = q53 i}
-
-theorem q55 (a b c : ℝ) (x : E 3) :
-    ⟪q24 a b c, x⟫_ℝ = a * x 0 + b * x 1 + c * x 2 := by
-  rw [EuclideanSpace.inner_eq_star_dotProduct]
-  simp [dotProduct, Fin.sum_univ_three, q24, mul_comm]
-
-theorem q56 :
-    q29 = {x | ∀ i, ⟪q52 i, x⟫_ℝ ≤ q53 i} := by
-  ext x
-  simp only [q29, Set.mem_ofPred_eq, Fin.forall_fin_succ, Fin.forall_fin_zero,
-    q27, q52, q53, q55, Matrix.cons_val_zero, Matrix.cons_val_succ]
-  have hk := q22
-  constructor
-  · rintro ⟨⟨h0, h1, h2, _⟩, h3, h4⟩
-    dsimp [q28] at h3 h4
-    rw [le_div_iff₀ (by positivity)] at h3
-    rw [div_le_iff₀ (by positivity)] at h4
-    exact ⟨by linarith, by linarith, by linarith, by linarith, by linarith, trivial⟩
-  · rintro ⟨h0, h1, h2, h3, h4, _⟩
-    refine ⟨⟨by linarith, by linarith, by linarith, trivial⟩, ?_, ?_⟩
-    · dsimp [q28]
-      rw [le_div_iff₀ (by positivity)]
-      linarith
-    · dsimp [q28]
-      rw [div_le_iff₀ (by positivity)]
-      linarith
-
-def q57 (i : Fin 5) : E 3 :=
-  ![q24 (-1) 0 0, q24 (1 / 2) (-k / 2) 0, q24 (1 / 2) (k / 2) 0,
-    q24 0 0 (-k), q24 0 0 k] i
-
-theorem q58 (i : Fin 5) :
-    ⟪q52 i, q57 i⟫_ℝ = q53 i := by
-  fin_cases i
-  · change ⟪q24 (-1) 0 0, q24 (-1) 0 0⟫_ℝ = 1
-    rw [q55]
-    norm_num
-  all_goals simp [q52, q57, q53, q55] <;> nlinarith [q23]
-
-theorem q59 (i j : Fin 5) (h : j ≠ i) :
-    ⟪q52 j, q57 i⟫_ℝ < q53 j := by
-  fin_cases i <;> fin_cases j <;> simp_all [q52, q57, q53, q55] <;>
-    nlinarith [q23, q22]
-
-theorem q60 (i : Fin 5) : q52 i ≠ 0 := by
-  intro h
-  have he := q58 i
-  rw [h, inner_zero_left] at he
-  fin_cases i <;> simp [q53, Ne.symm q22.ne'] at he
-
-theorem q61 (J : Finset (Fin 5)) :
-    IsOpen {x | ∀ i ∈ J, ⟪q52 i, x⟫_ℝ < q53 i} := by
-  classical
-  rw [show {x | ∀ i ∈ J, ⟪q52 i, x⟫_ℝ < q53 i} =
-      ⋂ i ∈ J, {x | ⟪q52 i, x⟫_ℝ < q53 i} by ext x; simp]
-  apply isOpen_biInter_finset
-  intro i _
-  exact isOpen_lt (innerSL ℝ (q52 i)).continuous continuous_const
-
-theorem q62 (x : E 3)
-    (hx : ∀ i, ⟪q52 i, x⟫_ℝ < q53 i) : x ∈ interior q29 := by
-  have hopen : IsOpen {x | ∀ i, ⟪q52 i, x⟫_ℝ < q53 i} := by
-    simpa using q61 Finset.univ
-  apply mem_interior_iff_mem_nhds.mpr
-  apply Filter.mem_of_superset (hopen.mem_nhds hx)
-  rw [q56]
-  exact fun _ hy i => (hy i).le
-
-theorem q63 : (0 : E 3) ∈ interior q29 := by
-  apply q62
-  intro i
-  fin_cases i <;> simp [q53, q22]
-
-theorem q64 (i : Fin 5) :
-    SupportingFacet q29 (q52 i) (q53 i) := by
-  classical
-  have hineq : ∀ x ∈ q29, ⟪q52 i, x⟫_ℝ ≤ q53 i := by
-    rw [q56]
-    exact fun _ hx => hx i
-  refine ⟨q60 i, hineq, ?_⟩
-  change (affineSpan ℝ (q54 i) : Set (E 3)) = _
-  apply le_antisymm
-  · intro x hx
-    exact q12.mp (affineSpan_le.2
-      (fun y hy => q12.mpr hy.2) hx)
-  · intro x hx
-    let z := q57 i
-    have hz : z ∈ q54 i := by
-      refine ⟨?_, q58 i⟩
-      rw [q56]
-      intro j
-      by_cases h : j = i
-      · subst j
-        exact (q58 i).le
-      · exact (q59 i j h).le
-    let U : Set (E 3) := {w | ∀ j ∈ Finset.univ.erase i,
-      ⟪q52 j, w⟫_ℝ < q53 j}
-    let l (t : ℝ) := t • (x - z) + z
-    have hl : Continuous l := (continuous_id.smul continuous_const).add continuous_const
-    have hU : IsOpen (l ⁻¹' U) := (q61 _).preimage hl
-    have h0 : (0 : ℝ) ∈ l ⁻¹' U := by
-      intro j hj
-      simpa [l, z] using q59 i j (Finset.mem_erase.mp hj).1
-    obtain ⟨δ, hδ, hball⟩ := Metric.mem_nhds_iff.mp (hU.mem_nhds h0)
-    have hδ' : 0 < δ / 2 := by positivity
-    have hlU : l (δ / 2) ∈ U := hball (by
-      rw [Metric.mem_ball, dist_zero_right, Real.norm_eq_abs, abs_of_pos hδ']
-      linarith)
-    have hleq : ⟪q52 i, l (δ / 2)⟫_ℝ = q53 i := by
-      change ⟪q52 i, x⟫_ℝ = q53 i at hx
-      simp [l, z, inner_add_right, real_inner_smul_right, inner_sub_right, hx, q58]
-    have hls : l (δ / 2) ∈ q54 i := by
-      refine ⟨?_, hleq⟩
-      rw [q56]
-      intro j
-      by_cases h : j = i
-      · subst j
-        exact hleq.le
-      · exact (hlU j (by simp [h])).le
-    have ha := (affineSpan ℝ (q54 i)).smul_vsub_vadd_mem (δ / 2)⁻¹
-      (subset_affineSpan ℝ _ hls) (subset_affineSpan ℝ _ hz) (subset_affineSpan ℝ _ hz)
-    change (δ / 2)⁻¹ • (l (δ / 2) - z) + z ∈ affineSpan ℝ (q54 i) at ha
-    rw [show l (δ / 2) - z = (δ / 2) • (x - z) from add_sub_cancel_right _ _,
-      smul_smul, inv_mul_cancel₀ hδ'.ne', one_smul, sub_add_cancel] at ha
-    exact ha
-
-theorem q65 : FullPolytope q29 := by
-  classical
-  refine ⟨⟨(finite_range (fun a : Fin 3 × Bool => q25 a.1 a.2)).toFinset, ?_⟩, ⟨0, q63⟩, ?_⟩
-  · simpa [q26] using q37
-  · apply le_antisymm
-    · exact fun x hx _ _ hu => hu.2.1 x hx
-    · intro x hx
-      rw [q56]
-      exact fun i => hx _ _ (q64 i)
-
-theorem q66 : Submodule.span ℝ q29 = ⊤ := by
-  have ha : affineSpan ℝ q29 = ⊤ := top_unique <|
-    (isOpen_interior.affineSpan_eq_top ⟨0, q63⟩) ▸
-      affineSpan_mono ℝ (interior_subset (s := q29))
-  have h := affineSpan_le_toAffineSubspace_span (k := ℝ) (s := q29)
-  rw [ha] at h
-  apply top_unique
-  intro x _
-  exact h (AffineSubspace.mem_top ℝ _ x)
-
-
-theorem q67 {u : E n} {b : ℝ}
-    (hu : u ≠ 0) (hS : ∀ x ∈ S, ⟪u, x⟫_ℝ ≤ b)
-    {z : E n} (hz : z ∈ interior S) : ⟪u, z⟫_ℝ < b := by
-  obtain ⟨e, he, hball⟩ := Metric.mem_nhds_iff.mp (mem_interior_iff_mem_nhds.mp hz)
-  let d := (e / (2 * ‖u‖)) • u
-  have hp := norm_pos_iff.mpr hu
-  have hd : ‖d‖ = e / 2 := by
-    dsimp [d]
-    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by positivity : 0 ≤ e / (2 * ‖u‖))]
-    field_simp
-  have hz' : z + d ∈ S := hball (by
-    rw [Metric.mem_ball, dist_eq_norm, add_sub_cancel_left, hd]
-    linarith)
-  have hle := hS _ hz'
-  rw [inner_add_right] at hle
-  have hp' : 0 < ⟪u, d⟫_ℝ := by
-    dsimp [d]
-    rw [real_inner_smul_right]
-    exact mul_pos (by positivity) (real_inner_self_pos.mpr hu)
+private lemma scalar_on_hyperplane {S : Set (E n)} {u : E n} {b c : ℝ}
+    (hu : SupportingFacet S u b) (f : E n →ₗ[ℝ] ℝ)
+    (hf : ∀ x ∈ S, ⟪u,x⟫_ℝ = b → f x = c) :
+    ∃ r : ℝ, (∀ x, f x = r * ⟪u,x⟫_ℝ) ∧ c = r*b := by
+  have level (x : E n) (hx : ⟪u,x⟫_ℝ = b) : f x = c := by
+    have hm : x ∈ affineSpan ℝ {z ∈ S | ⟪u,z⟫_ℝ = b} := by
+      change x ∈ (↑(affineSpan ℝ {z ∈ S | ⟪u,z⟫_ℝ = b}) : Set (E n))
+      rw [hu.2.2]; exact hx
+    refine affineSpan_induction (p := fun z => f z = c) hm (fun z hz => hf z hz.1 hz.2) ?_
+    intro a x y z hx hy hz
+    change f (a • (x-y) + z) = c
+    simp [hx, hy, hz]
+  let w := (⟪u,u⟫_ℝ)⁻¹ • u
+  have huu : ⟪u,u⟫_ℝ ≠ 0 := (real_inner_self_pos.mpr hu.1).ne'
+  have hw : ⟪u,w⟫_ℝ = 1 := by rw [show w = _ from rfl, real_inner_smul_right, inv_mul_cancel₀ huu]
+  have hb := level (b • w) (by simp [real_inner_smul_right,hw])
+  simp only [map_smul, smul_eq_mul] at hb
+  refine ⟨f w, fun x => ?_, by linarith⟩
+  have hl := level (x + (b - ⟪u,x⟫_ℝ) • w) (by simp [inner_add_right, real_inner_smul_right,hw])
+  simp only [map_add, map_smul, smul_eq_mul] at hl
   linarith
 
-theorem q68 {F : Set (E 3)} (hF : IsFacet q29 F) :
-    ∃ i, F = q54 i := by
-  classical
-  by_contra hn
-  push Not at hn
-  have hw (i : Fin 5) : ∃ z ∈ F, ⟪q52 i, z⟫_ℝ < q53 i := by
-    by_contra hi
-    push Not at hi
-    apply hn i
-    refine q15 hF ⟨_, _, q64 i, rfl⟩ ?_
+private lemma facet_properties {S : Set (E n)} (hP : FullPolytope S)
+    {u : E n} {b : ℝ} (hu : SupportingFacet S u b) :
+    let F := {x ∈ S | ⟪u,x⟫_ℝ = b}
+    IsCompact F ∧ Convex ℝ F ∧ (F.extremePoints ℝ).Nonempty := by
+  intro F
+  obtain ⟨A, hA⟩ := hP.1
+  have hc : IsCompact S := hA ▸ A.finite_toSet.isCompact_convexHull ℝ
+  have hv : Convex ℝ S := hA ▸ convex_convexHull ℝ _
+  let f := innerSL ℝ u
+  have hcl : IsClosed {x : E n | f x = b} := isClosed_eq f.continuous continuous_const
+  have hfc : IsCompact F := hc.inter_right hcl
+  refine ⟨hfc, hv.inter (convex_hyperplane f.toLinearMap.isLinear b), hfc.extremePoints_nonempty ?_⟩
+  by_contra! he
+  have hz : (↑(affineSpan ℝ F) : Set (E n)) = ∅ := by simp [he]
+  rw [hu.2.2] at hz
+  have hm : (b / ⟪u,u⟫_ℝ) • u ∈ {x : E n | ⟪u,x⟫_ℝ = b} := by
+    change ⟪u, (b / ⟪u,u⟫_ℝ) • u⟫_ℝ = b
+    rw [real_inner_smul_right, div_mul_cancel₀ _ (real_inner_self_pos.mpr hu.1).ne']
+  rw [hz] at hm; exact hm
+
+/-- Start with a facet whose supporting hyperplane misses the origin. Its stabilizer
+is transitive on its vertices, so the facet functional composed with a commuting
+map is constant there. Transport its scalar to every facet, whose normals separate points. -/
+private lemma incident_commutant {S : Set (E n)} (hn : 0 < n) (hb : Bornology.IsBounded S)
+    (hspan : Submodule.span ℝ S = ⊤) (hP : FullPolytope S) (hI : VertexFacetTransitive S) :
+    ScalarCommutant S := by
+  intro T hT
+  obtain ⟨u,b,hu,hbpos⟩ := exists_positive_support hn hb hspan hP
+  let F := {x ∈ S | ⟪u,x⟫_ℝ = b}
+  have hF : IsFacet S F := ⟨u,b,hu,rfl⟩
+  obtain ⟨hcomp,hconv,x₀,hx₀⟩ := facet_properties hP hu
+  let f := (innerSL ℝ u).toLinearMap.comp T
+  have transport (g : E n ≃ₗᵢ[ℝ] E n) (v : E n) (d : ℝ)
+      (hgF : g '' F = {y ∈ S | ⟪v,y⟫_ℝ = d}) :
+      ∃ a : ℝ, (∀ z, ⟪v,g z⟫_ℝ = a * ⟪u,z⟫_ℝ) ∧ d = a*b := by
+    apply scalar_on_hyperplane hu ((innerSL ℝ v).toLinearMap.comp g.toLinearEquiv.toLinearMap)
+    intro x hx heq
+    have hm : g x ∈ g '' F := ⟨x, ⟨hx, heq⟩, rfl⟩
+    rw [hgF] at hm
+    exact hm.2
+  have hvertices : F.extremePoints ℝ ⊆ {x | f x = f x₀} := by
     intro x hx
-    have hxp : x ∈ q29 := by
-      obtain ⟨u, b, hu, h⟩ := hF
-      rw [h] at hx
-      exact hx.1
-    exact ⟨hxp, le_antisymm ((q64 i).2.1 x hxp) (hi x hx)⟩
-  choose z hz hlt using hw
-  obtain ⟨u, b, hu, rfl⟩ := hF
-  have hconv := (q20 q65 hu).2
-  let x := (1 / 5 : ℝ) • ∑ i, z i
-  have hx : x ∈ {x ∈ q29 | ⟪u, x⟫_ℝ = b} := by
-    have hc := hconv.centerMass_mem (t := Finset.univ) (w := fun _ : Fin 5 => (1 : ℝ))
-      (fun _ _ => zero_le_one) (by simp) (fun i _ => hz i)
-    simpa [Finset.centerMass, x, one_div] using hc
-  have hxi (i : Fin 5) : ⟪q52 i, x⟫_ℝ < q53 i := by
-    have hsum : (∑ j, ⟪q52 i, z j⟫_ℝ) < ∑ _j : Fin 5, q53 i :=
-      Finset.sum_lt_sum (fun j _ => (q64 i).2.1 (z j) (hz j).1)
-        ⟨i, Finset.mem_univ i, hlt i⟩
-    simp [x, real_inner_smul_right, inner_sum] at *
-    linarith
-  exact (q67 hu.1 hu.2.1 (q62 _ hxi)).ne hx.2
+    obtain ⟨g,hg,hgF,hgx⟩ := hI F F hF hF x₀ hx₀ x hx
+    obtain ⟨a,ha,hb'⟩ := transport g u b hgF
+    have ha1 : a = 1 := by nlinarith [hbpos]
+    change ⟪u,T x⟫_ℝ = ⟪u,T x₀⟫_ℝ
+    rw [← hgx, hT g hg, ha, ha1, one_mul]
+  have hface : F ⊆ {x | f x = f x₀} := by
+    rw [← closure_convexHull_extremePoints (s := F) hcomp hconv]
+    exact closure_minimal (convexHull_min hvertices (convex_hyperplane f.isLinear _))
+      (isClosed_eq f.continuous_of_finiteDimensional continuous_const)
+  obtain ⟨r,hr,_⟩ := scalar_on_hyperplane hu f (fun x hx hx' => hface ⟨hx,hx'⟩)
+  refine ⟨r, fun y => sub_eq_zero.mp (normals_separate hb hP ?_)⟩
+  intro v d hv
+  let H := {x ∈ S | ⟪v,x⟫_ℝ = d}
+  obtain ⟨_,_,w,hw⟩ := facet_properties hP hv
+  obtain ⟨g,hg,hgF,_⟩ := hI F H hF ⟨v,d,hv,rfl⟩ x₀ hx₀ w hw
+  obtain ⟨a,ha,_⟩ := transport g v d hgF
+  obtain ⟨z,rfl⟩ := g.surjective y
+  change ⟪v,T (g z) - r • g z⟫_ℝ = 0
+  have htz : ⟪u,T z⟫_ℝ = r * ⟪u,z⟫_ℝ := hr z
+  rw [inner_sub_right, real_inner_smul_right, hT g hg, ha, ha, htz]; ring
 
-theorem q69 (A : Finset (E n)) (F : Set (E n)) (hc : Convex ℝ F)
-    (hf : IsExtreme ℝ (convexHull ℝ (A : Set (E n))) F) :
-    F = convexHull ℝ ((A : Set (E n)) ∩ F) := by
+private lemma extend_face_chain {S : Set (E n)} {C : Set (Set (E n))}
+    (hc : C ⊆ {F | Convex ℝ F ∧ IsExtreme ℝ S F}) (hC : IsChain (· ⊆ ·) C) :
+    ∃ D, IsFlag S D ∧ C ⊆ D := by
+  let A := {D : Set (Set (E n)) | C ⊆ D ∧ D ⊆ {F | Convex ℝ F ∧ IsExtreme ℝ S F} ∧
+    IsChain (· ⊆ ·) D}
+  obtain ⟨D,hCD,hD⟩ := zorn_subset_nonempty A (by
+    intro X hX chain hnon
+    obtain ⟨Y,hY⟩ := hnon
+    refine ⟨⋃₀ X, ⟨(hX hY).1.trans (subset_sUnion_of_mem hY), ?_, ?_⟩,
+      fun Y hY => subset_sUnion_of_mem hY⟩
+    · rintro F ⟨Z,hZ,hF⟩; exact (hX hZ).2.1 hF
+    · rintro F ⟨Y,hY,hF⟩ G ⟨Z,hZ,hG⟩ hne
+      rcases chain.total hY hZ with h | h
+      · exact (hX hZ).2.2 (h hF) hG hne
+      · exact (hX hY).2.2 hF (h hG) hne) C (show C ∈ A from ⟨Subset.rfl, hc, hC⟩)
+  refine ⟨D, ⟨hD.prop.2.1, hD.prop.2.2, ?_⟩, hCD⟩
+  intro F hF hch hDF
+  exact (hD.eq_of_subset ⟨hCD.trans hDF,hF,hch⟩ hDF).ge
+
+private lemma flag_through {S F : Set (E n)} (hP : FullPolytope S) (hF : IsFacet S F)
+    {x : E n} (hx : x ∈ F.extremePoints ℝ) : ∃ C, IsFlag S C ∧ {x} ∈ C ∧ F ∈ C := by
+  obtain ⟨u,b,hu,rfl⟩ := hF
+  let F := {y ∈ S | ⟪u,y⟫_ℝ = b}
+  have hEx : IsExposed ℝ S F := by
+    rintro ⟨w, hw⟩
+    refine ⟨innerSL ℝ u, ?_⟩
+    ext y
+    constructor
+    · rintro ⟨hy,hyb⟩; exact ⟨hy, fun z hz => (hu.2.1 z hz).trans_eq hyb.symm⟩
+    · rintro ⟨hy, hm⟩; exact ⟨hy, le_antisymm (hu.2.1 y hy) (hw.2.symm.trans_le (hm w hw.1))⟩
+  have hxF : x ∈ F := extremePoints_subset hx
+  have H : ∀ G ∈ ({ {x}, F } : Set (Set (E n))), Convex ℝ G ∧ IsExtreme ℝ S G := by
+    intro G hG
+    rcases (show G = {x} ∨ G = F by simpa using hG) with rfl | rfl
+    · exact ⟨convex_singleton _, hEx.isExtreme.trans (isExtreme_singleton.mpr hx)⟩
+    · exact ⟨(facet_properties hP hu).2.1, hEx.isExtreme⟩
+  have chain : IsChain (· ⊆ ·) ({ {x}, F } : Set (Set (E n))) := by
+    intro U hU V hV _
+    simp only [mem_insert_iff, mem_singleton_iff] at hU hV
+    rcases hU with rfl | rfl <;> rcases hV with rfl | rfl <;> simp [hxF]
+  obtain ⟨C, hC, hi⟩ := extend_face_chain H chain
+  exact ⟨C, hC, hi (Set.mem_insert _ _), hi (Set.mem_insert_of_mem _ (Set.mem_singleton F))⟩
+
+private lemma same_facet_image_of_subset {S F H : Set (E n)}
+    (hF : IsFacet S F) (hH : IsFacet S H) (g : E n ≃ₗᵢ[ℝ] E n)
+    (hg : Preserves S g) (hle : g '' F ⊆ H) : g '' F = H := by
+  obtain ⟨u,b,hu,rfl⟩ := hF
+  obtain ⟨v,d,hv,rfl⟩ := hH
+  obtain ⟨a,ha,hd⟩ := scalar_on_hyperplane hu ((innerSL ℝ v).toLinearMap.comp g.toLinearEquiv.toLinearMap)
+    (fun x hx he => (hle ⟨x,⟨hx,he⟩,rfl⟩).2)
+  change ∀ z, ⟪v,g z⟫_ℝ = a * ⟪u,z⟫_ℝ at ha
+  have hne : a ≠ 0 := by
+    intro hz
+    have h := ha (g.symm v)
+    rw [g.apply_symm_apply, hz, zero_mul] at h
+    exact (real_inner_self_pos.mpr hv.1).ne' h
+  refine Subset.antisymm hle ?_
+  rintro y ⟨hy, hyd⟩
+  have him : y ∈ g '' S := hg.symm ▸ hy
+  obtain ⟨x,hx,rfl⟩ := him
+  exact ⟨x, ⟨hx, mul_left_cancel₀ hne ((ha x).symm.trans (hyd.trans hd))⟩,rfl⟩
+
+private lemma incident_of_flags {S : Set (E n)} (hP : FullPolytope S) (hfix : FixesOrigin S)
+    (hflag : FlagTransitive S) : VertexFacetTransitive S := by
+  intro F H hF hH x hx y hy
+  obtain ⟨C, hC, hcx, hcF⟩ := flag_through hP hF hx
+  obtain ⟨D, hD, hdy, hdH⟩ := flag_through hP hH hy
+  obtain ⟨g, hg, hflags⟩ := hflag C D hC hD
+  let l := g.linearIsometryEquiv
+  have heq : (⇑l : E n → E n) = g := by
+    funext z
+    simpa [l, hfix g hg] using g.map_vsub z 0
+  have hl : Preserves S l := by simpa only [Preserves, heq] using hg
+  have transfer {U : Set (E n)} (hU : U ∈ C) : l '' U ∈ D := by
+    rw [heq, ← hflags]; exact ⟨U,hU,rfl⟩
+  have hpt : {l x} ∈ D := by simpa only [image_singleton] using transfer hcx
+  have hxy : l x = y := by
+    rcases hD.2.1.total hpt hdy with h | h
+    · simpa using h
+    · symm; simpa using h
+  refine ⟨l, hl, ?_, hxy⟩
+  rcases hD.2.1.total (transfer hcF) hdH with h | h
+  · exact same_facet_image_of_subset hF hH l hl h
+  · have inv (Y : Set (E n)) : l.symm '' (l '' Y) = Y := l.toEquiv.symm_image_image Y
+    have hs : Preserves S l.symm := by
+      change l.symm '' S = S; conv_lhs => rw [← hl]; exact inv S
+    have he := same_facet_image_of_subset hH hF l.symm hs
+      ((image_mono h).trans (inv F).le)
+    rw [← he]; exact l.toEquiv.image_symm_image H
+
+end OMA.Symmetry319139
+
+namespace OMA.Rectangle319139
+
+open OMA.S_mo_319139 Set
+open scoped InnerProductSpace
+
+variable {n : ℕ}
+
+private lemma endpoint_extreme (a b : E n) : a ∈ (segment ℝ a b).extremePoints ℝ := by
+  by_cases hab : a = b
+  · subst b; simp
+  have hcomp : IsCompact (segment ℝ a b) := by
+    rw [← convexHull_pair]; exact ((finite_singleton b).insert a).isCompact_convexHull ℝ
+  have hsub : (segment ℝ a b).extremePoints ℝ ⊆ {a,b} := by
+    rw [← convexHull_pair]; exact extremePoints_convexHull_subset
+  by_contra ha
+  have hsb : (segment ℝ a b).extremePoints ℝ ⊆ {b} := by
+    intro x hx
+    rcases hsub hx with rfl | h
+    · exact (ha hx).elim
+    · exact h
+  have hseg : segment ℝ a b ⊆ {b} := by
+    rw [← closure_convexHull_extremePoints hcomp (convex_segment a b)]
+    exact closure_minimal (convexHull_min hsb (convex_singleton _)) (isClosed_singleton : IsClosed {b})
+  exact hab (hseg (left_mem_segment ℝ a b))
+
+private lemma segment_face_options (a b : E n) (F : Set (E n)) (hc : Convex ℝ F)
+    (he : IsExtreme ℝ (segment ℝ a b) F) : F = ∅ ∨ F = {a} ∨ F = {b} ∨ F = segment ℝ a b := by
+  by_cases hf : F = segment ℝ a b
+  · exact Or.inr (Or.inr (Or.inr hf))
+  have hnot : ¬ (a ∈ F ∧ b ∈ F) := fun h => hf (he.1.antisymm (hc.segment_subset h.1 h.2))
+  have hsub {z : E n} (hz : z ∈ F) : z = a ∨ z = b := by
+    by_contra! h
+    have hop := mem_openSegment_of_ne_left_right h.1.symm h.2.symm (he.1 hz)
+    have h₁ := left_mem_segment ℝ a b
+    have h₂ := right_mem_segment ℝ a b
+    exact hnot ⟨he.left_mem_of_mem_openSegment h₁ h₂ hz hop, he.right_mem_of_mem_openSegment h₁ h₂ hz hop⟩
+  rcases F.eq_empty_or_nonempty with h | ⟨x,hx⟩
+  · exact Or.inl h
+  · rcases hsub hx with rfl | rfl
+    · exact Or.inr (Or.inl (Subset.antisymm (fun z hz => (hsub hz).resolve_right
+        (fun h => hnot ⟨hx, h ▸ hz⟩)) (singleton_subset_iff.mpr hx)))
+    · exact Or.inr (Or.inr (Or.inl (Subset.antisymm (fun z hz => (hsub hz).resolve_left
+        (fun h => hnot ⟨h ▸ hz, hx⟩)) (singleton_subset_iff.mpr hx))))
+
+private lemma segment_flags (a b : E n) (C : Set (Set (E n))) (hC : IsFlag (segment ℝ a b) C) :
+    ∃ x ∈ ({a,b} : Set (E n)), C = {∅,{x},segment ℝ a b} := by
   classical
-  apply le_antisymm _ (convexHull_min inter_subset_right hc)
-  induction A using Finset.induction_on generalizing F with
-  | empty =>
-    simpa using hf.subset
-  | @insert a A _ ih =>
-    rw [Finset.coe_insert] at hf ⊢
-    by_cases hA : (A : Set (E n)).Nonempty
-    · intro x hx
-      have hx' := hf.subset hx
-      rw [convexHull_insert hA, convexJoin_singleton_left] at hx'
-      obtain ⟨y, hy, hxy⟩ := by simpa only [mem_iUnion, exists_prop] using hx'
-      have hyF (h : y ∈ F) : y ∈ convexHull ℝ (insert a (A : Set (E n)) ∩ F) := by
-        have hsub : convexHull ℝ (A : Set (E n)) ⊆ convexHull ℝ (insert a (A : Set (E n))) :=
-          convexHull_mono (subset_insert _ _)
-        have he : IsExtreme ℝ (convexHull ℝ (A : Set (E n)))
-            (convexHull ℝ (A : Set (E n)) ∩ F) :=
-          ⟨inter_subset_left, fun x hx y hy z hz hseg => ⟨hx,
-            hf.left_mem_of_mem_openSegment (hsub hx) (hsub hy) hz.2 hseg⟩⟩
-        have hconv : Convex ℝ (convexHull ℝ (A : Set (E n)) ∩ F) :=
-          (convex_convexHull ℝ _).inter hc
-        have hym := ih _ hconv he ⟨hy, h⟩
-        have hsub' : (A : Set (E n)) ∩ (convexHull ℝ (A : Set (E n)) ∩ F) ⊆
-            insert a (A : Set (E n)) ∩ F := fun z hz => ⟨mem_insert_of_mem a hz.1, hz.2.2⟩
-        exact convexHull_mono hsub' hym
-      rcases (show x ∈ openSegment ℝ a y ∨ x = a ∨ x = y from by
-        by_cases hxa : x = a
-        · exact Or.inr (Or.inl hxa)
-        by_cases hxy' : x = y
-        · exact Or.inr (Or.inr hxy')
-        · exact Or.inl (mem_openSegment_of_ne_left_right (Ne.symm hxa) (Ne.symm hxy') hxy)) with hseg | rfl | rfl
-      · have haS := subset_convexHull ℝ (insert a (A : Set (E n))) (mem_insert a _)
-        have hyS := convexHull_mono (subset_insert a _) hy
-        have haF := hf.left_mem_of_mem_openSegment haS hyS hx hseg
-        have hyF' := hf.right_mem_of_mem_openSegment haS hyS hx hseg
-        exact (convex_convexHull ℝ _).segment_subset
-          (subset_convexHull ℝ (insert a (A : Set (E n)) ∩ F) ⟨mem_insert _ _, haF⟩) (hyF hyF') (openSegment_subset_segment _ _ _ hseg)
-      · exact subset_convexHull ℝ _ ⟨mem_insert _ _, hx⟩
-      · exact hyF hx
-    · have hA' := Set.not_nonempty_iff_eq_empty.mp hA
-      intro x hx
-      have hx' := hf.subset hx
-      rw [hA', insert_empty_eq, convexHull_singleton] at hx'
-      exact subset_convexHull ℝ _ ⟨by simpa [hA'] using hx', hx⟩
+  let x := if {b} ∈ C then b else a
+  have hchoice : x = a ∨ x = b := by dsimp [x]; split <;> simp
+  have hx : x ∈ (segment ℝ a b).extremePoints ℝ := by
+    rcases hchoice with h | h
+    · rw [h]; exact endpoint_extreme a b
+    · rw [h, segment_symm]; exact endpoint_extreme b a
+  let K : Set (Set (E n)) := {∅,{x},segment ℝ a b}
+  have hCK : C ⊆ K := by
+    intro F hF
+    rcases segment_face_options a b F (hC.1 hF).1 (hC.1 hF).2 with h | h | h | h
+    · simp [K,h]
+    · by_cases hbc : {b} ∈ C
+      · have hac : {a} ∈ C := h ▸ hF
+        have heq : a = b := by
+          rcases hC.2.1.total hac hbc with h | h
+          · simpa using h
+          · symm; simpa using h
+        simp [K, x, h, hbc, heq]
+      · simp [K, x, h, hbc]
+    · have hbc : {b} ∈ C := h ▸ hF
+      simp [K, x, h, hbc]
+    · simp [K,h]
+  refine ⟨x, by simpa using hchoice, hCK.antisymm (hC.2.2 K ?_ ?_ hCK)⟩
+  · intro F hF
+    rcases (show F = ∅ ∨ F = {x} ∨ F = segment ℝ a b by simpa [K] using hF) with rfl | rfl | rfl
+    · exact ⟨convex_empty, ⟨empty_subset _, by simp⟩⟩
+    · exact ⟨convex_singleton _, isExtreme_singleton.mpr hx⟩
+    · exact ⟨convex_segment a b, IsExtreme.rfl⟩
+  · intro F hF G hG _
+    simp only [K, mem_insert_iff,mem_singleton_iff] at hF hG
+    have hs : x ∈ segment ℝ a b := extremePoints_subset hx
+    rcases hF with rfl | rfl | rfl <;> rcases hG with rfl | rfl | rfl <;> simp [hs]
 
-theorem q70 (i : Fin 5) :
-    q54 i = convexHull ℝ (q26 ∩ q54 i) := by
+theorem segment_transitive (a b : E n) : FlagTransitive (segment ℝ a b) := by
+  intro C D hC hD
+  obtain ⟨x,hx,rfl⟩ := segment_flags a b C hC
+  obtain ⟨y,hy,rfl⟩ := segment_flags a b D hD
+  by_cases he : x = y
+  · subst y
+    exact ⟨AffineIsometryEquiv.refl ℝ _, by simp, by simp⟩
+  · let g := AffineIsometryEquiv.pointReflection ℝ (midpoint ℝ a b)
+    have hga : g a = b := AffineEquiv.pointReflection_midpoint_left a b
+    have hgb : g b = a := AffineEquiv.pointReflection_midpoint_right a b
+    have hg : g '' segment ℝ a b = segment ℝ a b := by
+      change g.toAffineEquiv.toAffineMap '' _ = _
+      rw [image_segment]; change segment ℝ (g a) (g b) = _
+      rw [hga,hgb,segment_symm]
+    have hxy : g x = y := by
+      simp only [mem_insert_iff, mem_singleton_iff] at hx hy
+      rcases hx with rfl | rfl <;> rcases hy with rfl | rfl <;> first | assumption | contradiction
+    refine ⟨g, hg, ?_⟩
+    simp only [Set.image_insert_eq, Set.image_singleton, Set.image_empty, hg, hxy]
+
+private lemma segment_from_coordinate {F : Set (E 2)} (hc : IsCompact F) (hv : Convex ℝ F)
+    (hne : F.Nonempty) (i : Fin 2) (hi : F.InjOn (fun x => x i)) : ∃ a b, F = segment ℝ a b := by
+  let f : E 2 →L[ℝ] ℝ := EuclideanSpace.proj i
+  obtain ⟨a,ha,hl⟩ := hc.exists_isMinOn hne f.continuous.continuousOn
+  obtain ⟨b,hb,hh⟩ := hc.exists_isMaxOn hne f.continuous.continuousOn
+  refine ⟨a,b, Subset.antisymm ?_ (hv.segment_subset ha hb)⟩
+  intro z hz
+  have hm : f z ∈ segment ℝ (f a) (f b) := by
+    rw [segment_eq_Icc (hl hb)]; exact ⟨hl hz,hh hz⟩
+  have he : f '' segment ℝ a b = segment ℝ (f a) (f b) :=
+    image_segment ℝ f.toLinearMap.toAffineMap a b
+  rw [← he] at hm
+  obtain ⟨y,hy,hfy⟩ := hm
+  exact hi (hv.segment_subset ha hb hy) hz hfy ▸ hy
+
+private lemma inner_two (u x : E 2) : ⟪u,x⟫_ℝ = u 0*x 0 + u 1*x 1 := by
+  simp [PiLp.inner_apply, Fin.sum_univ_two, mul_comm]
+
+theorem planar_facet_regular {S F : Set (E 2)} (hF : IsFacet S F) (hc : IsCompact F)
+    (hv : Convex ℝ F) (hne : F.Nonempty) : FlagTransitive F := by
+  obtain ⟨u,b,hu,hdef⟩ := hF
+  have heq {x : E 2} (hx : x ∈ F) : u 0*x 0 + u 1*x 1 = b := by
+    rw [hdef] at hx; exact (inner_two u x).symm.trans hx.2
+  obtain ⟨i,hi⟩ : ∃ i : Fin 2, F.InjOn fun z => z i := by
+    by_cases h : u 0 = 0
+    · have h1 : u 1 ≠ 0 := by
+        intro h1; apply hu.1; ext j; fin_cases j <;> assumption
+      refine ⟨0, fun x hx y hy hxy => ?_⟩
+      change x 0 = y 0 at hxy
+      have eqn := (heq hx).trans (heq hy).symm
+      rw [hxy] at eqn
+      have he : x 1 = y 1 := mul_left_cancel₀ h1 (by linarith)
+      ext j; fin_cases j <;> assumption
+    · refine ⟨1, fun x hx y hy hxy => ?_⟩
+      change x 1 = y 1 at hxy
+      have eqn := (heq hx).trans (heq hy).symm
+      rw [hxy] at eqn
+      have he : x 0 = y 0 := mul_left_cancel₀ h (by linarith)
+      ext j; fin_cases j <;> assumption
+  obtain ⟨a,b,rfl⟩ := segment_from_coordinate hc hv hne i hi
+  exact segment_transitive a b
+
+private def point (a b : ℝ) : E 2 := !₂[a,b]
+
+private def coords : E 2 ≃ₗ[ℝ] ℝ × ℝ where
+  toFun z := (z 0,z 1)
+  invFun z := point z.1 z.2
+  left_inv z := by ext i; fin_cases i <;> rfl
+  right_inv _ := rfl
+  map_add' _ _ := rfl
+  map_smul' _ _ := rfl
+
+private def box : Set (E 2) := {z | z 0 ∈ Icc (-1) 1 ∧ z 1 ∈ Icc (-2) 2}
+
+private def corners : Set (E 2) := coords.symm '' (({-1,1} : Set ℝ) ×ˢ ({-2,2} : Set ℝ))
+
+private lemma box_image : box = coords.symm '' (Icc (-1:ℝ) 1 ×ˢ Icc (-2:ℝ) 2) := by
+  ext z
+  constructor
+  · exact fun h => ⟨coords z,h,coords.symm_apply_apply z⟩
+  · rintro ⟨⟨a,b⟩,h,rfl⟩; exact h
+
+private lemma box_hull : convexHull ℝ corners = box := by
+  rw [box_image, corners]
+  change convexHull ℝ (coords.symm.toLinearMap '' _) = _
+  rw [← coords.symm.toLinearMap.isLinear.image_convexHull,
+    convexHull_prod, convexHull_pair, convexHull_pair, segment_eq_Icc (by norm_num : (-1:ℝ) ≤ 1),
+    segment_eq_Icc (by norm_num : (-2:ℝ) ≤ 2)]
+  rfl
+
+private lemma box_vertices : box.extremePoints ℝ = corners := by
+  rw [box_image, ← image_extremePoints, extremePoints_prod,
+    extremePoints_Icc (by norm_num : (-1:ℝ) ≤ 1), extremePoints_Icc (by norm_num : (-2:ℝ) ≤ 2)]
+  rfl
+
+private lemma corner_iff (z : E 2) : z ∈ corners ↔
+    (z 0 = -1 ∨ z 0 = 1) ∧ (z 1 = -2 ∨ z 1 = 2) := by
+  constructor
+  · rintro ⟨⟨a,b⟩,h,rfl⟩; exact h
+  · exact fun h => ⟨coords z,h,coords.symm_apply_apply z⟩
+
+private lemma finite_corners : corners.Finite :=
+  (((finite_singleton (1:ℝ)).insert (-1)).prod ((finite_singleton (2:ℝ)).insert (-2))).image _
+
+private lemma box_bounded : Bornology.IsBounded box := by
+  rw [← box_hull]; exact (finite_corners.isCompact_convexHull ℝ).isBounded
+
+private lemma box_neg {x : E 2} (hx : x ∈ box) : -x ∈ box := by
+  obtain ⟨⟨a,b⟩,c,d⟩ := hx
+  change (-1 ≤ -(x 0) ∧ -(x 0) ≤ 1) ∧ -2 ≤ -(x 1) ∧ -(x 1) ≤ 2
+  exact ⟨⟨by linarith, by linarith⟩, by linarith, by linarith⟩
+
+private lemma box_fixes : FixesOrigin box := by
+  intro g hg
+  have cent (x : E 2) : g (-x) + g x = g 0 + g 0 := by
+    have eqn (z : E 2) : g z = g.linearIsometryEquiv z + g 0 := by
+      simpa only [vadd_eq_add,add_zero] using g.map_vadd 0 z
+    rw [eqn (-x), eqn x, map_neg]; abel
+  have both {a b : ℝ} (hc : point a b ∈ box) :
+      2*(g 0) 0 - a ∈ Icc (-1) 1 ∧ 2*(g 0) 1 - b ∈ Icc (-2) 2 := by
+    obtain ⟨x,hx,hgx⟩ : point a b ∈ g '' box := hg.symm ▸ hc
+    have hm : g (-x) ∈ box := hg ▸ mem_image_of_mem g (box_neg hx)
+    have h₀ := congrArg (fun z : E 2 => z 0) (cent x)
+    have h₁ := congrArg (fun z : E 2 => z 1) (cent x)
+    rw [hgx] at h₀ h₁
+    change g (-x) 0 + a = g 0 0 + g 0 0 at h₀
+    change g (-x) 1 + b = g 0 1 + g 0 1 at h₁
+    rw [show 2*(g 0) 0 - a = g (-x) 0 by linarith,
+      show 2*(g 0) 1 - b = g (-x) 1 by linarith]; exact hm
+  obtain ⟨⟨h₀,_⟩,h₁,_⟩ := both (a:=1) (b:=2) (by norm_num [box,point])
+  obtain ⟨⟨_,k₀⟩,_,k₁⟩ := both (a:=-1) (b:=-2) (by norm_num [box,point])
+  ext i; fin_cases i
+  · change (g 0) 0 = 0; linarith
+  · change (g 0) 1 = 0; linarith
+
+private lemma box_span : Submodule.span ℝ box = ⊤ := by
+  apply top_unique
+  intro x _
+  have e₀ : point 1 0 ∈ Submodule.span ℝ box := Submodule.subset_span (by norm_num [box,point])
+  have e₁ : point 0 1 ∈ Submodule.span ℝ box := Submodule.subset_span (by norm_num [box,point])
+  have h := (Submodule.span ℝ box).add_mem ((Submodule.span ℝ box).smul_mem (x 0) e₀)
+    ((Submodule.span ℝ box).smul_mem (x 1) e₁)
+  convert h using 1
+  ext i; fin_cases i <;> simp [point]
+
+private def width : Fin 2 → ℝ := ![1,2]
+
+private lemma mem_box (z : E 2) : z ∈ box ↔ ∀ i, -(width i) ≤ z i ∧ z i ≤ width i := by
+  constructor
+  · intro h i; fin_cases i; exact h.1; exact h.2
+  · intro h; exact ⟨h 0,h 1⟩
+
+private def sidePoint (i : Fin 2) (c t : ℝ) : E 2 := WithLp.toLp 2 (fun j => if j=i then c else t)
+
+private lemma axis_support (i : Fin 2) (s : ℝ) (hs : s=1 ∨ s = -1) :
+    SupportingFacet box (EuclideanSpace.single i s) (width i) := by
+  let c := s * width i
+  have hwi (j : Fin 2) : 1 ≤ width j := by fin_cases j <;> norm_num [width]
+  have hv (z : E 2) : ⟪EuclideanSpace.single i s,z⟫_ℝ = s * z i := by
+    simp [EuclideanSpace.inner_single_left]
+  have onface (z : E 2) : ⟪EuclideanSpace.single i s,z⟫_ℝ = width i ↔ z i = c := by
+    rcases hs with rfl | rfl
+    · simp [hv,c]
+    · simp only [hv,c,neg_one_mul]
+      constructor <;> intro h <;> linarith
+  have base (t : ℝ) (ht : -1 ≤ t ∧ t ≤ 1) : sidePoint i c t ∈ box := by
+    rw [mem_box]; intro j
+    change -width j ≤ (if j=i then c else t) ∧ (if j=i then c else t) ≤ width j
+    by_cases h : j=i
+    · subst j; simp only [if_true]; rcases hs with rfl | rfl <;> dsimp [c] <;> constructor <;> linarith [hwi i, ht.1, ht.2]
+    · simp only [if_neg h]; constructor <;> linarith [hwi j,ht.1,ht.2]
+  refine ⟨?_, ?_, ?_⟩
+  · intro h; have he := congrArg (fun z : E 2 => z i) h
+    simp at he; rcases hs with rfl | rfl <;> norm_num at he
+  · intro z hz; rw [hv]; rcases hs with rfl | rfl <;> linarith [((mem_box z).mp hz i).1, ((mem_box z).mp hz i).2]
+  · let K := affineSpan ℝ {x ∈ box | ⟪EuclideanSpace.single i s,x⟫_ℝ = width i}
+    ext z
+    change z ∈ K ↔ ⟪EuclideanSpace.single i s,z⟫_ℝ = width i
+    rw [onface]
+    constructor
+    · intro hz
+      refine affineSpan_induction (p:=fun z : E 2 => z i = c) hz (fun y hy => (onface y).mp hy.2) ?_
+      intro r x y w hx hy hw
+      change r*(x i-y i)+w i=c; rw [hx,hy,hw]; ring
+    · intro hz
+      have hb (t : ℝ) (ht : -1 ≤ t ∧ t ≤ 1) : sidePoint i c t ∈ K :=
+        subset_affineSpan ℝ _ ⟨base t ht,(onface _).mpr (by simp [sidePoint])⟩
+      have h := K.smul_vsub_vadd_mem (z i.rev) (hb 1 (by norm_num))
+        (hb 0 (by norm_num)) (hb 0 (by norm_num))
+      convert h using 1
+      ext j; fin_cases i <;> fin_cases j <;> simp_all [sidePoint,Fin.rev]
+
+private lemma box_full : FullPolytope box := by
   classical
-  let A := (finite_range (fun a : Fin 3 × Bool => q25 a.1 a.2)).toFinset
-  have hA : (A : Set (E 3)) = q26 := by simp [A, q26]
-  obtain ⟨he, _⟩ := q14 (q64 i)
-  obtain ⟨_, hc⟩ := q20 q65 (q64 i)
-  have hf : IsExtreme ℝ (convexHull ℝ (A : Set (E 3))) (q54 i) := by
-    rw [hA, ← q37]
-    exact he.isExtreme
-  simpa only [hA] using q69 A (q54 i) hc hf
+  refine ⟨⟨finite_corners.toFinset, by simpa using box_hull.symm⟩, ⟨0, ?_⟩, ?_⟩
+  · let U := {z : E 2 | z 0 ∈ Ioo (-1) 1 ∧ z 1 ∈ Ioo (-2) 2}
+    have hU : IsOpen U := (isOpen_Ioo.preimage (EuclideanSpace.proj (𝕜:=ℝ) (0:Fin 2)).continuous).inter
+      (isOpen_Ioo.preimage (EuclideanSpace.proj (𝕜:=ℝ) (1:Fin 2)).continuous)
+    exact interior_maximal (fun z (hz : z ∈ U) => ⟨⟨hz.1.1.le,hz.1.2.le⟩,hz.2.1.le,hz.2.2.le⟩ : U ⊆ box)
+      hU (by norm_num [U])
+  · ext z
+    constructor
+    · exact fun hz u b hu => hu.2.1 z hz
+    · intro h; rw [mem_box]; intro i
+      have hp := h _ _ (axis_support i 1 (Or.inl rfl))
+      have hn := h _ _ (axis_support i (-1) (Or.inr rfl))
+      simp [EuclideanSpace.inner_single_left] at hp hn
+      exact ⟨by linarith, hp⟩
 
+private lemma sign_symmetry (x y : E 2) (hx : x ∈ corners) (hy : y ∈ corners) :
+    ∃ g : E 2 ≃ₗᵢ[ℝ] E 2, Preserves box g ∧ g x = y := by
+  classical
+  let e (i : Fin 2) : ℝ ≃ₗᵢ[ℝ] ℝ :=
+    if x i = y i then .refl ℝ ℝ else .neg ℝ
+  let g : E 2 ≃ₗᵢ[ℝ] E 2 := LinearIsometryEquiv.piLpCongrRight 2 e
+  have act (z : E 2) (i : Fin 2) : g z i = if x i = y i then z i else -(z i) := by
+    change e i (z i) = _
+    dsimp only [e]; split <;> rfl
+  have self (z : E 2) : g (g z) = z := by
+    ext i; rw [act,act]; split <;> simp
+  have maps {z : E 2} (hz : z ∈ box) : g z ∈ box := by
+    rw [mem_box]; intro i
+    obtain ⟨a,b⟩ := (mem_box z).mp hz i
+    rw [act]; split
+    · exact ⟨a,b⟩
+    · constructor <;> linarith
+  refine ⟨g, Subset.antisymm (image_subset_iff.mpr (fun _ hz => maps hz))
+    (fun z hz => ⟨g z, maps hz, self z⟩), ?_⟩
+  ext i; rw [act]; split
+  · assumption
+  · rename_i h
+    obtain ⟨x₀,x₁⟩ := (corner_iff x).mp hx
+    obtain ⟨y₀,y₁⟩ := (corner_iff y).mp hy
+    fin_cases i
+    · change -(x 0) = y 0
+      change x 0 ≠ y 0 at h
+      rcases x₀ with h₁ | h₁ <;> rcases y₀ with h₂ | h₂ <;> simp_all
+    · change -(x 1) = y 1
+      change x 1 ≠ y 1 at h
+      rcases x₁ with h₁ | h₁ <;> rcases y₁ with h₂ | h₂ <;> simp_all
 
-def q71 : Matrix (Fin 3) (Fin 3) ℝ :=
-  !![-1/2, -k/2, 0; k/2, -1/2, 0; 0, 0, 1]
+private lemma box_nontrivial : NontrivialSymmetry box := by
+  let a := point 1 2
+  let b := point (-1) 2
+  obtain ⟨g,hg,hab⟩ := sign_symmetry a b
+    ((corner_iff _).mpr (by norm_num [a,point])) ((corner_iff _).mpr (by norm_num [b,point]))
+  refine ⟨g,hg,?_⟩
+  intro h; rw [h] at hab
+  have he := congrArg (fun z : E 2 => z 0) hab
+  norm_num [a,b,point] at he
 
-def q72 : E 3 →ₗ[ℝ] E 3 := Matrix.toLpLin 2 2 q71
+/-- The endpoints of a short edge stay two units apart. Corners at different
+heights are at least four units apart, so the image edge is horizontal. -/
+private lemma horizontal_invariant {g : E 2 ≃ₗᵢ[ℝ] E 2} (hg : Preserves box g)
+    {z : E 2} (hz : z 1 = 0) : g z 1 = 0 := by
+  let a := point 1 2
+  let b := point (-1) 2
+  have transport : g '' corners = corners := by
+    rw [← box_vertices]
+    change g.toLinearEquiv '' box.extremePoints ℝ = _
+    rw [image_extremePoints]
+    change (g '' box).extremePoints ℝ = _
+    rw [hg]
+  have second (v : E 2) (hv : v ∈ corners) : g v 1 = -2 ∨ g v 1 = 2 :=
+    ((corner_iff _).mp (transport ▸ mem_image_of_mem g hv)).2
+  have ha := second a ((corner_iff _).mpr (by norm_num [a,point]))
+  have hb := second b ((corner_iff _).mpr (by norm_num [b,point]))
+  have hn : ‖g a - g b‖ ^ 2 = 4 := by
+    rw [← g.map_sub,g.norm_map,EuclideanSpace.real_norm_sq_eq,Fin.sum_univ_two]
+    norm_num [a,b,point]
+  rw [EuclideanSpace.real_norm_sq_eq,Fin.sum_univ_two] at hn
+  change (g a 0 - g b 0)^2 + (g a 1 - g b 1)^2 = 4 at hn
+  have he : g a 1 = g b 1 := by
+    rcases ha with h | h <;> rcases hb with k | k <;>
+      rw [h,k] at hn ⊢ <;> nlinarith [sq_nonneg (g a 0 - g b 0)]
+  have hrepr : z = (z 0 / 2) • (a-b) := by
+    ext i; fin_cases i
+    · simp [a,b,point]; ring
+    · simp [a,b,point,hz]
+  calc
+    g z 1 = g ((z 0 / 2) • (a-b)) 1 := congrArg (fun v : E 2 => g v 1) hrepr
+    _ = (z 0 / 2) * (g a 1 - g b 1) := by rw [g.map_smul,g.map_sub]; rfl
+    _ = 0 := by rw [he]; ring
 
-theorem q73 (x : E 3) :
-    q72 x = q24 (-x 0 / 2 - k * x 1 / 2)
-      (k * x 0 / 2 - x 1 / 2) (x 2) := by
-  rw [q72, Matrix.toLpLin_apply]
-  apply PiLp.ext
-  intro i
-  fin_cases i <;> simp [q71, Matrix.mulVec, dotProduct, Fin.sum_univ_three, q24, Matrix.cons_val_two] <;> ring
+private lemma box_reducible : ¬ IrreducibleAction box := by
+  intro hir
+  let W : Submodule ℂ (V 2) := (EuclideanSpace.proj (𝕜:=ℂ) (1:Fin 2)).toLinearMap.ker
+  have hinv : ∀ g, Preserves box g → ∀ z ∈ W, complexAction g z ∈ W := by
+    intro g hg z hz
+    change z 1 = 0 at hz
+    change (⟨g (realPart z) 1,g (imagPart z) 1⟩ : ℂ) = 0
+    apply Complex.ext
+    · exact horizontal_invariant hg (by change (z 1).re = 0; rw [hz]; rfl)
+    · exact horizontal_invariant hg (by change (z 1).im = 0; rw [hz]; rfl)
+  rcases hir.2 W hinv with h | h
+  · let z : V 2 := !₂[1,0]
+    have hz : z ∈ W := by change (0:ℂ) = 0; rfl
+    rw [h,Submodule.mem_bot] at hz
+    have := congrArg (fun v : V 2 => v 0) hz
+    norm_num [z] at this
+  · let z : V 2 := !₂[0,1]
+    have hz : z ∈ W := h ▸ Submodule.mem_top
+    change (1:ℂ) = 0 at hz
+    exact one_ne_zero hz
 
-def q74 : E 3 ≃ₗᵢ[ℝ] E 3 :=
-  ({ toLinearMap := q72
-     norm_map' := fun x => by
-       apply (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
-       rw [q73, EuclideanSpace.real_norm_sq_eq, EuclideanSpace.real_norm_sq_eq]
-       simp [Fin.sum_univ_three]
-       linear_combination (x 0 ^ 2 + x 1 ^ 2) / 4 * q23 } :
-      E 3 →ₗᵢ[ℝ] E 3).toLinearIsometryEquiv rfl
+end OMA.Rectangle319139
 
-theorem q75 (i : Fin 3) (b : Bool) :
-    q74 (q25 i b) = q25 (i + 1) b := by
-  change q72 (q25 i b) = _
-  rw [q73]
-  apply PiLp.ext
-  intro j
-  fin_cases i <;> fin_cases j <;> simp [q25, Fin.add_def, q24] <;> nlinarith [q23]
-
-def q76 (j : Fin 3) : E 3 ≃ₗᵢ[ℝ] E 3 :=
-  LinearIsometryEquiv.piLpCongrRight 2 (fun i =>
-    if i = j then LinearIsometryEquiv.neg ℝ else LinearIsometryEquiv.refl ℝ ℝ)
-
-theorem q77 (j : Fin 3) (x : E 3) (i : Fin 3) :
-    q76 j x i = if i = j then -x i else x i := by
-  simp only [q76, LinearIsometryEquiv.piLpCongrRight_apply]
-  split <;> simp_all
-
-theorem q78 (i : Fin 3) (b : Bool) :
-    q76 2 (q25 i b) = q25 i (!b) := by
-  apply PiLp.ext
-  intro j
-  fin_cases i <;> fin_cases j <;> cases b <;>
-    norm_num [q77, q25, q24, Fin.ext_iff]
-
-theorem q79 (g : E n ≃ᵃⁱ[ℝ] E n) {A B : Set (E n)}
-    (h : g '' A = B) : g '' convexHull ℝ A = convexHull ℝ B := by
-  have he := g.toAffineEquiv.toAffineMap.image_convexHull A
-  change g '' convexHull ℝ A = convexHull ℝ (g '' A) at he
-  rw [he, h]
-
-theorem q80 {α : Type*} {p q : α → E n}
-    (f : E n → E n) (e : α ≃ α) (h : ∀ a, f (p a) = q (e a)) :
-    f '' range p = range q := by
-  rw [← range_comp]
-  have he : f ∘ p = q ∘ e := funext h
-  rw [he, e.surjective.range_comp]
-
-theorem q81 : Preserves q29 q74 := by
-  rw [Preserves, q37]
-  apply q79 q74.toAffineIsometryEquiv
-  apply q80 _ ((Equiv.addRight (1 : Fin 3)).prodCongr (Equiv.refl Bool))
-  exact fun ⟨i, b⟩ => q75 i b
-
-theorem q82 : Preserves q29 (q76 2) := by
-  rw [Preserves, q37]
-  apply q79 (q76 2).toAffineIsometryEquiv
-  apply q80 _ ((Equiv.refl (Fin 3)).prodCongr (Equiv.swap false true))
-  rintro ⟨i, b⟩
-  cases b <;> simp [q78]
-
-theorem q83 (i j : Fin 3) :
-    ∃ g : E 3 ≃ₗᵢ[ℝ] E 3, g '' q29 = q29 ∧
-      ∀ b, g (q25 i b) = q25 j b := by
-  fin_cases i <;> fin_cases j
-  all_goals first
-    | solve
-      | refine ⟨1, by simp, fun _ => ?_⟩
-        rfl
-    | solve
-      | refine ⟨q74, q81, fun b => ?_⟩
-        exact q75 _ b
-    | refine ⟨q74.trans q74, ?_, fun b => ?_⟩
-      · change (q74 ∘ q74) '' q29 = q29
-        rw [image_comp q74 q74 q29]
-        have h : q74 '' q29 = q29 := q81
-        rw [h, h]
-      · simp only [LinearIsometryEquiv.trans_apply, q75]
-        rfl
-
-theorem q84 :
-    ∀ x ∈ q29.extremePoints ℝ, ∀ y ∈ q29.extremePoints ℝ,
-      ∃ g : E 3 ≃ᵃⁱ[ℝ] E 3, g '' q29 = q29 ∧ g x = y := by
-  rw [q40]
-  rintro _ ⟨⟨i, b⟩, rfl⟩ _ ⟨⟨j, d⟩, rfl⟩
-  obtain ⟨g, hg, hgb⟩ := q83 i j
-  by_cases h : b = d
-  · subst d
-    exact ⟨g.toAffineIsometryEquiv, hg, hgb b⟩
-  · refine ⟨(g.trans (q76 2)).toAffineIsometryEquiv, ?_, ?_⟩
-    · change (q76 2 ∘ g) '' q29 = q29
-      rw [image_comp (q76 2) g q29, hg]
-      exact q82
-    · change q76 2 (g (q25 i b)) = q25 j d
-      rw [hgb, q78]
-      have he : (!b) = d := by cases b <;> cases d <;> simp_all
-      exact congrArg (q25 j) he
-
-theorem q85 : NontrivialSymmetry q29 := by
-  refine ⟨q76 2, q82, fun h => ?_⟩
-  have he := congrArg (fun g : E 3 ≃ₗᵢ[ℝ] E 3 => g (q25 0 true)) h
-  change q76 2 (q25 0 true) = q25 0 true at he
-  rw [q78] at he
-  exact Bool.false_ne_true (congrArg Prod.snd (q42 he : ((0 : Fin 3), false) = (0, true)))
-
-theorem q86 (i : Fin 3) (b : Bool) : q25 i b ∈ q29 := by
-  rw [q37]
-  exact subset_convexHull ℝ _ ⟨(i, b), rfl⟩
-
-theorem q87 (s : Fin 5) (i : Fin 3) (b : Bool) :
-    q25 i b ∈ q54 s ↔
-    (if s.val < 3 then i.val ≠ s.val else b = decide (s.val = 4)) := by
-  change q25 i b ∈ q29 ∧ ⟪q52 s, q25 i b⟫_ℝ = q53 s ↔ _
-  simp only [q86, true_and]
-  fin_cases s <;> fin_cases i <;> cases b <;>
-    norm_num [q52, q53, q55, q25, Fin.ext_iff, q22.ne', Ne.symm q22.ne'] <;>
-    nlinarith [q23, q22]
-
-def q88 (i : Fin 3) : Fin 4 → Fin 3 × Bool :=
-  ![![(1, true), (2, true), (2, false), (1, false)],
-    ![(0, true), (2, true), (2, false), (0, false)],
-    ![(0, true), (1, true), (1, false), (0, false)]] i
-
-theorem q89 (s : Fin 3) :
-    q26 ∩ q54 (Fin.castLE (by decide : 3 ≤ 5) s) =
-      range (fun j => q25 (q88 s j).1 (q88 s j).2) := by
-  ext x
-  constructor
-  · rintro ⟨⟨⟨i, b⟩, rfl⟩, hx⟩
-    have h := (q87 (Fin.castLE (by decide : 3 ≤ 5) s) i b).mp hx
-    simp only [mem_range]
-    fin_cases s <;> fin_cases i <;> cases b <;>
-      norm_num [Fin.castLE] at h <;>
-      first | exact ⟨0, rfl⟩ | exact ⟨1, rfl⟩ | exact ⟨2, rfl⟩ | exact ⟨3, rfl⟩
-  · rintro ⟨j, rfl⟩
-    refine ⟨⟨q88 s j, rfl⟩, ?_⟩
-    apply (q87 _ _ _).mpr
-    fin_cases s <;> fin_cases j <;> decide
-
-theorem q90 (b : Bool) :
-    q26 ∩ q54 (if b then 4 else 3) = range (fun j => q25 j b) := by
-  ext x
-  constructor
-  · rintro ⟨⟨⟨i, d⟩, rfl⟩, hx⟩
-    have h := (q87 (if b then 4 else 3) i d).mp hx
-    cases b <;> cases d <;> fin_cases i <;> norm_num at h <;>
-      first | exact ⟨0, rfl⟩ | exact ⟨1, rfl⟩ | exact ⟨2, rfl⟩
-  · rintro ⟨i, rfl⟩
-    refine ⟨⟨(i, b), rfl⟩, (q87 _ _ _).mpr ?_⟩
-    cases b <;> fin_cases i <;> decide
-
-def q91 (m : ℕ) (c u v : E 3) (j : Fin m) : E 3 :=
-  c + Real.cos (2 * Real.pi * j.val / m) • u + Real.sin (2 * Real.pi * j.val / m) • v
-
-theorem q92 (b : Bool) (i : Fin 3) :
-    q91 3 (q24 0 0 (if b then k else -k)) (q24 2 0 0) (q24 0 2 0) i = q25 i b := by
-  have h₁ : 2 * Real.pi / 3 = Real.pi - Real.pi / 3 := by ring
-  have h₂ : 2 * Real.pi * (2 : ℝ) / 3 = 2 * Real.pi - (Real.pi - Real.pi / 3) := by ring
-  fin_cases i <;>
-    apply PiLp.ext <;> intro j <;> fin_cases j <;>
-    norm_num [q91, q25, q24, Matrix.cons_val_two, h₁, h₂, Real.cos_pi_sub, Real.sin_pi_sub, Real.cos_two_pi_sub,
-      Real.sin_two_pi_sub, Real.cos_pi_div_three, Real.sin_pi_div_three, k]
-
-theorem q93 (b : Bool) : RegularPolygon (q54 (if b then 4 else 3)) := by
-  refine ⟨3, q24 0 0 (if b then k else -k), q24 2 0 0, q24 0 2 0, le_rfl, ?_, ?_, ?_, ?_⟩
-  · intro h
-    have hz := congrArg (fun x : E 3 => x 0) h
-    norm_num at hz
-  · apply (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
-    rw [EuclideanSpace.real_norm_sq_eq, EuclideanSpace.real_norm_sq_eq]
-    norm_num [Fin.sum_univ_three]
-  · norm_num [q55]
-  · rw [q70, q90]
-    exact congrArg (fun f : Fin 3 → E 3 => convexHull ℝ (range f)) (funext (q92 b)).symm
-
-def q94 (i : Fin 3) : E 3 :=
-  ![q24 (-1) 0 0, q24 (1/2) (-k/2) 0, q24 (1/2) (k/2) 0] i
-
-def q95 (i : Fin 3) : E 3 :=
-  ![q24 0 k k, q24 (3/2) (k/2) k, q24 (3/2) (-k/2) k] i
-
-def q96 (i : Fin 3) : E 3 :=
-  ![q24 0 (-k) k, q24 (-3/2) (-k/2) k, q24 (-3/2) (k/2) k] i
-
-theorem q97 (i : Fin 3) (j : Fin 4) :
-    q91 4 (q94 i) (q95 i) (q96 i) j =
-      q25 (q88 i j).1 (q88 i j).2 := by
-  have h₁ : 2 * Real.pi / 4 = Real.pi / 2 := by ring
-  have h₂ : 2 * Real.pi * (2 : ℝ) / 4 = Real.pi := by ring
-  have h₃ : 2 * Real.pi * (3 : ℝ) / 4 = 2 * Real.pi - Real.pi / 2 := by ring
-  have hh : Real.pi * (1 / 2) = Real.pi / 2 := by ring
-  fin_cases i <;> fin_cases j <;>
-    apply PiLp.ext <;> intro l <;> fin_cases l <;>
-    norm_num [q91, q88, q94, q95, q96, q25, q24, Matrix.cons_val_two,
-      h₁, h₂, h₃, hh, Real.cos_two_pi_sub,
-      Real.sin_two_pi_sub] <;> ring
-
-theorem q98 (i : Fin 3) :
-    RegularPolygon (q54 (Fin.castLE (by decide : 3 ≤ 5) i)) := by
-  refine ⟨4, q94 i, q95 i, q96 i, by decide, ?_, ?_, ?_, ?_⟩
-  · intro h
-    have hz := congrArg (fun x : E 3 => x 2) h
-    have : k = 0 := by fin_cases i <;> simpa [q95] using hz
-    exact q22.ne' this
-  · apply (sq_eq_sq₀ (norm_nonneg _) (norm_nonneg _)).mp
-    rw [EuclideanSpace.real_norm_sq_eq, EuclideanSpace.real_norm_sq_eq]
-    fin_cases i <;> simp [q95, q96, Fin.sum_univ_three] <;> ring
-  · fin_cases i <;> simp [q95, q96, q55] <;> nlinarith [q23]
-  · rw [q70, q89]
-    exact congrArg (fun f : Fin 4 → E 3 => convexHull ℝ (range f))
-      (funext (q97 i)).symm
-
-theorem q99 : Semiregular q29 := by
-  refine ⟨q84, fun F hF => ?_⟩
-  rw [if_pos rfl]
-  obtain ⟨i, rfl⟩ := q68 hF
-  fin_cases i
-  · exact q98 0
-  · exact q98 1
-  · exact q98 2
-  · exact q93 false
-  · exact q93 true
-
-theorem q100 : Bornology.IsBounded q29 := by
-  rw [q37]
-  exact ((finite_range (fun a : Fin 3 × Bool => q25 a.1 a.2)).isCompact_convexHull ℝ).isBounded
-
-end
-
-end OMA.S_mo_319139
-
-open OMA.S_mo_319139
+open OMA.S_mo_319139 OMA.Symmetry319139 OMA.Rectangle319139 Set
 
 theorem OMA.solution : type_of% @OMA.S_mo_319139.main := by
-  refine ⟨fun _ S _ _ => q10 S, ?_, ?_⟩
-  · intro n S hn hb hfix _ _ hP
-    have hc : Convex ℝ S := by
-      obtain ⟨A, rfl⟩ := hP.1
-      exact convex_convexHull ℝ _
-    have hn' : 0 < n := by omega
-    have hinc (h : VertexFacetTransitive S) : IrreducibleAction S :=
-      (q10 S).mpr ⟨hn', q21 hP hb hn' h⟩
-    exact ⟨fun h => hinc (q18 hc hfix h), hinc⟩
-  · exact ⟨3, q29, by decide, q100, q48, q85, q66,
-      q65, q99, q51⟩
+  refine ⟨fun n S _ _ => commutant_criterion S, ?_, ?_⟩
+  · intro n S hn hb hfix _ hspan hP
+    have hh (hI : VertexFacetTransitive S) : IrreducibleAction S :=
+      (commutant_criterion S).mpr ⟨by omega, incident_commutant (by omega) hb hspan hP hI⟩
+    exact ⟨fun hflag => hh (incident_of_flags hP hfix hflag), hh⟩
+  · refine ⟨2, box, by decide, box_bounded, box_fixes, box_nontrivial,
+      box_span, box_full, ⟨?_, ?_⟩, box_reducible⟩
+    · intro x hx y hy
+      obtain ⟨g,hg,hxy⟩ := sign_symmetry x y (box_vertices ▸ hx) (box_vertices ▸ hy)
+      exact ⟨g.toAffineIsometryEquiv, hg, hxy⟩
+    · intro F hF
+      obtain ⟨u,b,hu,rfl⟩ := hF
+      obtain ⟨hc,hv,he⟩ := facet_properties box_full hu
+      exact planar_facet_regular ⟨u,b,hu,rfl⟩ hc hv (he.mono extremePoints_subset)

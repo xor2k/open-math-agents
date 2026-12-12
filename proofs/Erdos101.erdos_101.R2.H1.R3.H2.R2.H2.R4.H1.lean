@@ -3,13 +3,10 @@ import OMAReductions.R_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4
 -- Step Erdos101.erdos_101.R2.H1.R3.H2.R2.H2.R4.H1: hypothesis H1 of reduction Erdos101.erdos_101.R2.H1.R3.H2.R2.H2.R4
 -- Credit: @dogaozden
 
-namespace ODStep_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4_H1
-
-open EuclideanGeometry 
+open EuclideanGeometry
 open scoped BigOperators Classical
 
-
-theorem leaf : OMA.R_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4.H1 := by
+theorem OMA.solution : OMA.R_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4.H1 := by
   unfold OMA.R_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4.H1
   intro S
   have hex : ∀ s : Finset ℝ, ∃ x : ℝ, x ∉ s := by
@@ -87,7 +84,3 @@ theorem leaf : OMA.R_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4.H1 := by
       · simpa using h0
       · simpa using h1
     · exact key1 p hp q hq h0 (by linarith)
-
-end ODStep_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4_H1
-
-theorem OMA.solution : OMA.R_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4.H1 := ODStep_Erdos101_erdos_101_R2_H1_R3_H2_R2_H2_R4_H1.leaf

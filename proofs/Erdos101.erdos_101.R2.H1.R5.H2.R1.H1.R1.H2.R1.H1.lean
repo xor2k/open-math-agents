@@ -1,92 +1,87 @@
 import OMAReductions.R_Erdos101_erdos_101_R2_H1_R5_H2_R1_H1_R1_H2_R1
--- adapted from proofs/Erdos101.erdos_101.R14.H2.R3.H2.R1.H1.lean (merged on main; its author is not shown on the site page)
-
--- Step Erdos101.erdos_101.R14.H2.R3.H2.R1.H1: hypothesis H1 of reduction Erdos101.erdos_101.R14.H2.R3.H2.R1
--- Credit: @dogaozden
-
-namespace ODStep_Erdos101_erdos_101_R14_H2_R3_H2_R1_H1
 
 open EuclideanGeometry
-open scoped BigOperators
-private lemma od_zero_collinear (α β γ : ℝ) (h : α ≠ 0 ∨ β ≠ 0) (A : Set ℝ²)
-    (hA : ∀ w ∈ A, α * w 0 + β * w 1 + γ = 0) : Collinear ℝ A := by
-  rcases Set.eq_empty_or_nonempty A with hE | ⟨p₀, hp₀⟩
-  · rw [hE]
-    first
-      | exact collinear_empty ℝ ℝ²
-      | exact collinear_empty ℝ _
-  have hpos : 0 < α ^ 2 + β ^ 2 := by
-    rcases h with h | h
-    · have := lt_of_le_of_ne (sq_nonneg α) (Ne.symm (pow_ne_zero 2 h))
-      nlinarith [sq_nonneg β]
-    · have := lt_of_le_of_ne (sq_nonneg β) (Ne.symm (pow_ne_zero 2 h))
-      nlinarith [sq_nonneg α]
-  have hD : α ^ 2 + β ^ 2 ≠ 0 := ne_of_gt hpos
-  rw [collinear_iff_of_mem hp₀]
-  refine ⟨(-β) • EuclideanSpace.single 0 1 + α • EuclideanSpace.single 1 1, fun p hp => ?_⟩
-  have key : α * (p 0 - p₀ 0) + β * (p 1 - p₀ 1) = 0 := by
-    linear_combination hA p hp - hA p₀ hp₀
-  obtain ⟨r, hr⟩ : ∃ r : ℝ, r = (α * (p 1 - p₀ 1) - β * (p 0 - p₀ 0)) / (α ^ 2 + β ^ 2) :=
-    ⟨_, rfl⟩
-  have e0 : r * (-β) = p 0 - p₀ 0 := by
-    rw [hr, div_mul_eq_mul_div, div_eq_iff hD]
-    linear_combination (-α) * key
-  have e1 : r * α = p 1 - p₀ 1 := by
-    rw [hr, div_mul_eq_mul_div, div_eq_iff hD]
-    linear_combination (-β) * key
-  refine ⟨r, ?_⟩
-  ext i
-  fin_cases i
-  · simp [EuclideanSpace.single_apply]
-    linarith [e0]
-  · simp [EuclideanSpace.single_apply]
-    linarith [e1]
+open scoped Classical Finset
 
-private lemma od_pt_ext {u v : ℝ²} (h0 : u 0 = v 0) (h1 : u 1 = v 1) : u = v := by
-  ext i
-  fin_cases i
-  · first | exact h0 | simpa using h0
-  · first | exact h1 | simpa using h1
-
-private lemma od_ncf_iff : ∀ S : Finset ℝ², NonCollinearFor 5 (S : Set ℝ²) ↔
-    ∀ G : Finset ℝ², G ⊆ S → G.card = 5 →
-      ¬ (∀ a ∈ G, ∀ b ∈ G, ∀ c ∈ G, (b 0 - a 0) * (c 1 - a 1) - (b 1 - a 1) * (c 0 - a 0) = 0) := by
+theorem OMA.solution :
+    OMA.R_Erdos101_erdos_101_R2_H1_R5_H2_R1_H1_R1_H2_R1.H1 := by
+  have hcol_iff : ∀ G : Finset ℝ²,
+      Collinear ℝ (G : Set ℝ²) ↔
+        ∀ a ∈ G, ∀ b ∈ G, ∀ c ∈ G,
+          (b 0 - a 0) * (c 1 - a 1) - (b 1 - a 1) * (c 0 - a 0) = 0 := by
+    intro G
+    rw [collinear_iff_exists_forall_eq_smul_vadd]
+    constructor
+    · rintro ⟨p, v, hpv⟩ a ha b hb c hc
+      obtain ⟨ta, hta⟩ := hpv a ha
+      obtain ⟨tb, htb⟩ := hpv b hb
+      obtain ⟨tc, htc⟩ := hpv c hc
+      have ha0 : a 0 = ta * v 0 + p 0 := by simpa using congrArg (fun x : ℝ² => x 0) hta
+      have ha1 : a 1 = ta * v 1 + p 1 := by simpa using congrArg (fun x : ℝ² => x 1) hta
+      have hb0 : b 0 = tb * v 0 + p 0 := by simpa using congrArg (fun x : ℝ² => x 0) htb
+      have hb1 : b 1 = tb * v 1 + p 1 := by simpa using congrArg (fun x : ℝ² => x 1) htb
+      have hc0 : c 0 = tc * v 0 + p 0 := by simpa using congrArg (fun x : ℝ² => x 0) htc
+      have hc1 : c 1 = tc * v 1 + p 1 := by simpa using congrArg (fun x : ℝ² => x 1) htc
+      rw [ha0, ha1, hb0, hb1, hc0, hc1]
+      ring
+    · intro hdet
+      by_cases hsub : (G : Set ℝ²).Subsingleton
+      · rcases G.eq_empty_or_nonempty with rfl | ⟨a, ha⟩
+        · exact ⟨0, 0, fun x hx => False.elim (by simpa using hx)⟩
+        · refine ⟨a, 0, fun c hc => ⟨0, ?_⟩⟩
+          have hca : c = a := hsub hc ha
+          simp [hca]
+      · rw [Set.not_subsingleton_iff] at hsub
+        obtain ⟨a, ha, b, hb, hab⟩ := hsub
+        have haG : a ∈ G := Finset.mem_coe.mp ha
+        have hbG : b ∈ G := Finset.mem_coe.mp hb
+        refine ⟨a, b - a, fun c hc => ?_⟩
+        have hcG : c ∈ G := Finset.mem_coe.mp hc
+        have hba_ne : b 0 - a 0 ≠ 0 ∨ b 1 - a 1 ≠ 0 := by
+          by_contra hboth
+          push Not at hboth
+          apply hab
+          ext i
+          match i with
+          | 0 => linarith [hboth.1]
+          | 1 => linarith [hboth.2]
+        have hd := hdet a haG b hbG c hcG
+        rcases hba_ne with h0 | h1
+        · refine ⟨(c 0 - a 0) / (b 0 - a 0), ?_⟩
+          ext i
+          match i with
+          | 0 =>
+            simp only [vadd_eq_add, vsub_eq_sub, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply, smul_eq_mul]
+            field_simp [h0]
+            ring
+          | 1 =>
+            simp only [vadd_eq_add, vsub_eq_sub, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply, smul_eq_mul]
+            field_simp [h0]
+            nlinarith [hd]
+        · refine ⟨(c 1 - a 1) / (b 1 - a 1), ?_⟩
+          ext i
+          match i with
+          | 0 =>
+            simp only [vadd_eq_add, vsub_eq_sub, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply, smul_eq_mul]
+            field_simp [h1]
+            nlinarith [hd]
+          | 1 =>
+            simp only [vadd_eq_add, vsub_eq_sub, PiLp.add_apply, PiLp.smul_apply, PiLp.sub_apply, smul_eq_mul]
+            field_simp [h1]
+            ring
   intro S
+  unfold NonCollinearFor
   constructor
-  · intro hS G hG hc hdet
-    obtain ⟨a, ha, b, hb, hab⟩ := Finset.one_lt_card.mp (by omega : 1 < G.card)
-    apply hS (G : Set ℝ²) (Finset.coe_subset.mpr hG) G.finite_toSet
-      (by rw [Set.ncard_coe_finset]; exact hc)
-    apply od_zero_collinear (b 1 - a 1) (-(b 0 - a 0)) (-(b 1 - a 1) * a 0 + (b 0 - a 0) * a 1)
-    · by_contra hcon
-      push_neg at hcon
-      apply hab
-      apply od_pt_ext <;> linarith [hcon.1, hcon.2]
-    · intro w hw
-      have h := hdet a ha b hb w (Finset.mem_coe.mp hw)
-      linear_combination -h
-  · intro h A hA hfin hcard hcol
-    obtain ⟨G, rfl⟩ := hfin.exists_finset_coe
-    apply h G (Finset.coe_subset.mp hA) (by rwa [Set.ncard_coe_finset] at hcard)
-    intro a ha b hb c hc
-    obtain ⟨v, hv⟩ := (collinear_iff_of_mem (Finset.mem_coe.mpr ha)).mp hcol
-    obtain ⟨rb, hrb⟩ := hv b (Finset.mem_coe.mpr hb)
-    obtain ⟨rc, hrc⟩ := hv c (Finset.mem_coe.mpr hc)
-    have e : ∀ (r : ℝ) (i : Fin 2), (r • v +ᵥ a) i = r * v i + a i := by
-      intro r i
-      first
-        | rfl
-        | simp [vadd_eq_add, smul_eq_mul]
-        | (simp only [vadd_eq_add, PiLp.add_apply, PiLp.smul_apply, smul_eq_mul])
-        | (simp; ring)
-    rw [hrb, hrc]
-    simp only [e]
-    ring
-
-theorem leaf : OMA.R_Erdos101_erdos_101_R2_H1_R5_H2_R1_H1_R1_H2_R1.H1 := by
-  unfold OMA.R_Erdos101_erdos_101_R2_H1_R5_H2_R1_H1_R1_H2_R1.H1
-  exact od_ncf_iff
-
-end ODStep_Erdos101_erdos_101_R14_H2_R3_H2_R1_H1
-
-theorem OMA.solution : OMA.R_Erdos101_erdos_101_R2_H1_R5_H2_R1_H1_R1_H2_R1.H1 := ODStep_Erdos101_erdos_101_R14_H2_R3_H2_R1_H1.leaf
+  · intro h G hGS hGcard hdet
+    exact h (G : Set ℝ²) (Finset.coe_subset.mpr hGS) (Finset.finite_toSet G)
+      (by rw [Set.ncard_coe_finset, hGcard]) ((hcol_iff G).mpr hdet)
+  · intro h A hAS hAfin hAcard hAcol
+    set G : Finset ℝ² := hAfin.toFinset
+    have hGeq : (G : Set ℝ²) = A := Set.Finite.coe_toFinset hAfin
+    have hGS : G ⊆ S := by
+      intro x hx
+      exact Finset.mem_coe.mp (hAS (hGeq ▸ Finset.mem_coe.mpr hx))
+    have hGcard : G.card = 5 := by
+      rw [← Set.ncard_coe_finset, hGeq, hAcard]
+    rw [← hGeq] at hAcol
+    exact h G hGS hGcard ((hcol_iff G).mp hAcol)

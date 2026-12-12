@@ -3,7 +3,9 @@ import { createHash } from "node:crypto";
 import { env as cfEnv } from "cloudflare:workers";
 import * as cfWorkers from "cloudflare:workers";
 import type { Mate, TeamNote } from "@/lib/collab";
-import { cachedIfOk, joinFlight, type Flight } from "@/lib/edgecache";
+import { cachedIfOk, inBackground, joinFlight, type Flight } from "@/lib/edgecache";
+import { expandStepRow, type StepRow } from "@/lib/steps";
+import { compactSolvedList, expandSolvedList, type SolvedRow } from "@/lib/solvedrows";
 import { bioLeaseId, d1Api, D1Refused, isBioLease, type D1Like } from "@/lib/deskd1";
 import { biologyProblem } from "@/lib/biology";
 
@@ -219,14 +221,14 @@ function edgeCache(): Cache | null {
 
 // Reads shared by every page (no per-problem or per-person argument): also kept in Workers KV, one copy for the whole
 // network, so Supabase answers them about once per time-to-live worldwide instead of once per data centre.
-const GLOBAL_FNS = new Set(["stats", "live", "active_ids", "steps", "solved", "leaderboard", "leaderboard2", "calendar", "graveyard"]);
+const GLOBAL_FNS = new Set(["stats", "live", "active_ids", "steps", "steps_compact", "solved", "solved_compact", "leaderboard", "leaderboard2", "calendar", "graveyard"]);
 // The site-wide event lists (/live, /feed, the desk's pending submissions) are shared too; one problem's history and
 // the feed's older pages (before=) stay per data centre, and so does a kind nobody writes (no KV key per typo).
 const EVENT_KINDS = new Set(["claim", "release", "submit", "accepted", "rejected", "fault", "note", "reduced", "formalized", "shorter"]);
 const isGlobal = (fn: string, args: Record<string, unknown>) =>
   (GLOBAL_FNS.has(fn) && !("parent" in args)) ||
   (fn === "events" && !("problem" in args) && !("before" in args) && (!("kind" in args) || EVENT_KINDS.has(String(args.kind))));
-type KV = { get(k: string, o: { type: "json"; cacheTtl?: number }): Promise<unknown>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void> };
+type KV = { get(k: string, o: { type: "json" | "text"; cacheTtl?: number }): Promise<unknown>; put(k: string, v: string, o?: { expirationTtl?: number }): Promise<void> };
 function kv(): KV | null {
   try {
     return ((cfEnv as unknown as { DESK_KV?: KV }).DESK_KV) ?? null;
@@ -366,14 +368,22 @@ async function api<T>(fn: string, args: Record<string, unknown> = {}, revalidate
     const store = scope === "main" && isGlobal(fn, args) ? kv() : null;
     let kvStale: { at: number; value: T } | null = null;
     if (store) {
-      const got = (await store.get(`v1:${key}`, { type: "json", cacheTtl: 30 }).catch(() => null)) as { at: number; value: T } | null;
-      if (got) {
+      // Read as text and handed to the data centre's cache as it is: re-serialising the parsed value made one more copy
+      // of the largest reads (the solved list, the steps) in memory at once (11 Dec, exceededMemory).
+      const text = (await store.get(`v1:${key}`, { type: "text", cacheTtl: 30 }).catch(() => null)) as string | null;
+      let got: { at: number; value: T } | null = null;
+      try {
+        got = typeof text === "string" ? (JSON.parse(text) as { at: number; value: T } | null) : null;
+      } catch {
+        got = null;
+      }
+      if (got && typeof got.at === "number") {
         const age = Date.now() - got.at;
         if (age < ttl || (age < 3 * ttl && Math.random() > 0.15)) {
           MEM.set(key, got);
           if (cache) {
             await cache
-              .put(req, new Response(JSON.stringify(got), { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${Math.max(10, Math.round((ttl - Math.min(age, ttl)) / 1000) || 10)}` } }))
+              .put(req, new Response(text, { headers: { "Content-Type": "application/json", "Cache-Control": `public, max-age=${Math.max(10, Math.round((ttl - Math.min(age, ttl)) / 1000) || 10)}` } }))
               .catch(() => undefined);
           }
           return seen(key, got);
@@ -578,6 +588,8 @@ export type Profile = {
   handle: string;
   solutions: { problem_id: string; polarity: string; pr_url: string; agent: string | null; model: string | null; points: number; held?: number; created_at: string }[];
   contributed?: { problem_id: string; lead: string; created_at: string }[];
+  /** Compensation credits (lib/ledgercore.ts compensationRecords): points added to `points`, not solutions. */
+  compensation?: { problem_id: string; pr_url: string; points: number; held?: number; created_at: string }[];
   points?: number;
   live: { problem_id: string; created_at: string; beat_at: string }[];
   events: { id: number; kind: string; problem_id: string; detail: string | null; created_at: string }[];
@@ -630,8 +642,12 @@ export type Leader2 = Leader & { points: number; agent: string | null; model: st
 const leaderboard2Db = (minutes?: number) => safe<Leader2[]>("leaderboard2", minutes ? { minutes } : {}, [], 600);
 
 export type Solved = { problem_id: string; handle: string; agent: string | null; model: string | null; polarity: string; pr_url: string; points: number; contributors: string[] | null; created_at: string };
-const SOLVED_ARGS = { limit: 2000 };
-const solvedDb = () => safe<Solved[]>("solved", SOLVED_ARGS, [], 600);
+/** Every solution of record, read in the compact form "solved_compact" (lib/solvedrows.ts; supabase
+ * oma_solved_compact_raw): 7.5 MB of JSON instead of the 14.7 MB list of objects ("solved", whose limit of 2000 never
+ * applied: it is every solved problem and step, 58k on 11 Dec). Expanded in place, so the cached read holds the
+ * objects only. */
+const SOLVED_FN = "solved_compact";
+const solvedDb = async () => expandSolvedList(await safe<SolvedRow[] | Solved[]>(SOLVED_FN, {}, [], 600));
 
 export type Day = { day: string; claims: number; released: number; submitted: number; solved: number; reduced: number; people: number };
 /** Days, newest first. Today alone (the home page's "Today so far") is read every 2 minutes, the long lists every 10. */
@@ -641,13 +657,34 @@ export type Step = { id: string; reduction: string; parent: string; k: number; s
 /** Steps of accepted reductions. Pages: 60 s cache. The desk (fresh=true): 15 s; a step solved meanwhile is refused at claim time (already_solved). */
 export async function getSteps(parent?: string, fresh = false): Promise<Step[]> {
   const ttl = fresh ? 60 : 600;
-  if (parent) {
-    // The shared list of every step (one KV copy worldwide) says whether anything hangs under this id: most problems
-    // have no steps, and their pages then skip the per-problem read. An empty or failed list decides nothing.
-    const all = await safe<Step[]>("steps", {}, [], ttl);
-    if (all.length > 0 && !all.some((s) => s.id === parent || s.parent === parent)) return [];
+  if (!parent) return allSteps(ttl);
+  // The shared list of every step (one KV copy worldwide) says whether anything hangs under this id: most problems
+  // have no steps, and their pages then skip the per-problem read. An empty or failed list decides nothing.
+  const all = await allSteps(ttl);
+  if (all.length > 0 && !all.some((s) => s.id === parent || s.parent === parent)) return [];
+  return safe<Step[]>("steps", { parent }, [], ttl);
+}
+
+/**
+ * Every step, read in the compact form "steps_compact" (supabase: oma_steps_compact_raw): one array per step,
+ * [id, points, solved 0|1, reduction_by, created_at, pr, extra?]. 11 Dec 2026: the old list of objects had grown to 59.5k
+ * rows and 28 MB of JSON, and parsing it (with the ledger and the solved list) made pages exceed the Worker's 128 MB
+ * (Error 1102, exceededMemory). The compact list is about 7 MB. parent, reduction, k and module follow from the id (equal
+ * to the stored values on every row, 11 Dec); the full list never carried statements. The read is expanded in place
+ * (each row replaced by its step), once per array: keeping the compact rows beside the steps cost the memory twice.
+ */
+let EXPANDED: unknown[] | null = null;
+async function allSteps(ttl: number): Promise<Step[]> {
+  const rows = await safe<(StepRow | Step)[]>("steps_compact", {}, [], ttl);
+  if (!Array.isArray(rows)) return [];
+  if (EXPANDED !== rows) {
+    for (let i = 0; i < rows.length; i++) {
+      const r = rows[i];
+      if (Array.isArray(r)) rows[i] = expandStepRow(r);
+    }
+    EXPANDED = rows;
   }
-  return safe<Step[]>("steps", parent ? { parent } : {}, [], ttl);
+  return rows as Step[];
 }
 
 /** The same read with no cache and no fallback: throws DeskUnavailable when the database cannot answer. For the
@@ -700,7 +737,9 @@ export async function getProblemEvents(limit: number, problem: string): Promise<
 // wins wherever it has the pull request. The ledger module (and the catalogue it needs) is loaded on first use only, so
 // the desk's hot routes that never show credits (heartbeats) do not load it.
 type LedgerMod = typeof import("@/lib/ledger");
-type LedgerBase = { L: LedgerMod; world: import("@/lib/ledgercore").World; solved: Solved[]; solvedAt: number | undefined; extra: import("@/lib/ledgercore").Credit[] };
+type LedgerBase = { L: LedgerMod; world: import("@/lib/ledgercore").World; solved: Solved[]; solvedAt: number | undefined; extra: import("@/lib/ledgercore").Credit[];
+  /** The merged solved list made from this base (getSolved), kept with it. */
+  merged?: Solved[] };
 let BASE: { at: number; value: LedgerBase } | null = null;
 // The computation in progress, shared by this isolate's requests through joinFlight (lib/edgecache.ts): a plain shared
 // promise whose creating request had ended rejected every later caller at once and was never cleared, so /solved and
@@ -718,8 +757,9 @@ async function ledgerBase(): Promise<LedgerBase | null> {
     try {
       const L = await import("@/lib/ledger");
       const [world, solved] = await Promise.all([L.getWorld(() => getSteps()), solvedDb()]);
-      const value: LedgerBase = { L, world, solved, solvedAt: readAt("solved", SOLVED_ARGS), extra: L.extraCredits(world, solved) };
+      const value: LedgerBase = { L, world, solved, solvedAt: readAt(SOLVED_FN, {}), extra: L.extraCredits(world, solved) };
       BASE = { at: Date.now(), value };
+      publishSlices(value);
       return value;
     } catch (e) {
       console.error("ledger", e);
@@ -730,6 +770,19 @@ async function ledgerBase(): Promise<LedgerBase | null> {
   });
   BASE_FLIGHT.set("base", { p, at: Date.now() });
   return p;
+}
+
+/** After a build, every person's part of the ledger for the profile pages (lib/profileslicekv.ts), in the background: at
+ * most every 4 minutes for the whole network, and never from a base without the database's solved list or the ledger
+ * (the last good slices stay). */
+function publishSlices(b: LedgerBase) {
+  if (!b.solved.length || !b.world.entries) return;
+  inBackground((async () => {
+    const led = await b.L.readLedger();
+    if (led.version === "none" || !led.list.length) return;
+    const K = await import("@/lib/profileslicekv");
+    await K.publishProfileSlices(b.world, b.solved, b.extra, led.list);
+  })(), "profile slices");
 }
 
 /** A database read merged with the ledger; ok: false when it is the database's answer as it is (the ledger could not be
@@ -803,8 +856,24 @@ async function liveRows(): Promise<{ problem_id: string; agents: number }[] | nu
     return null;
   }
 }
-const solvedMerged = (opts: { staleFor?: number; keepFor?: number }) =>
-  valueOf(ledgerCached("ledger-merged-solved", 300, solvedDb, (_v, b) => b.L.mergeSolved(b.solved, b.extra, b.world), opts));
+/**
+ * The merged solved list, kept in the data centre's cache and KV in the compact form (lib/solvedrows.ts: 7.5 MB of
+ * JSON instead of 16.5 MB, read and parsed by every page with badges or solvers) and expanded in place once read. An
+ * isolate that has a ledger base of less than MERGE_TTL (it just merged a profile, a board...) makes the list from it
+ * instead: the same merge of the same reads, sharing the objects of its solved read, where reading the shared copy
+ * would hold a second copy of the whole list (11 Dec: profiles of crawled handles exceeded the memory limit).
+ */
+const solvedMerged = async (opts: { staleFor?: number; keepFor?: number }): Promise<Solved[]> => {
+  const local = solvedFromBase();
+  if (local) return local;
+  return expandSolvedList(await valueOf(ledgerCached("ledger-merged-solved:c1", 300, solvedDb,
+    (_v, b) => b.L.mergeSolved(b.solved, b.extra, b.world), { ...opts, out: compactSolvedList })));
+};
+function solvedFromBase(): Solved[] | null {
+  const b = BASE && Date.now() - BASE.at < MERGE_TTL ? BASE.value : null;
+  if (!b || !b.solved.length) return null;
+  return (b.merged ??= b.L.mergeSolved(b.solved, b.extra, b.world));
+}
 // How long past its 5 minutes the merged solved list may still be shown by getSolvedForPage while it is redone in the
 // background. The colo keeps its copy that long for every reader, but only getSolvedForPage is ever served one past
 // 5 minutes: getSolved (agents' briefs, /api/solved, /api/problems/[id], certificates) and getStats (which the desk
@@ -827,9 +896,36 @@ export const getLeaderboard2 = (minutes?: number) => valueOf(ledgerCached(`ledge
     b.L.mergeBoard(v, readAt("leaderboard2", minutes ? { minutes } : {}), b.solved, b.solvedAt, b.extra, b.world, minutes),
   { staleFor: minutes ? LB_STALE_WINDOW : LB_STALE_ALL }));
 /** One person's profile (/a/<handle>, GET /api/pending?handle=), shared through the colo edge cache per handle as asked
- * (callers check it against the handle pattern): each isolate rebuilt the whole ledger for it every 5 minutes. */
-export const getProfile = (handle: string) => valueOf(ledgerCached(`ledger-merged-profile:${handle}`, 300, () => profileDb(handle),
-  (p, b) => b.L.mergeProfile(p, handle, b.world, b.solved, b.extra)));
+ * (callers check it against the handle pattern): each isolate rebuilt the whole ledger for it every 5 minutes.
+ * 11 Dec 2026: merged with the person's slice of the ledger (lib/profileslicekv.ts, written by whichever Worker built the
+ * ledger last) instead of the whole ledger, which crawled profiles of uncached handles built isolate after isolate past
+ * the Worker's 128 MB (Error 1102). The same merge (lib/ledgercore.ts applyProfileSlice); the whole ledger only when this
+ * isolate has a recent one anyway, or when no slice recent enough can be read. */
+export const getProfile = (handle: string) => {
+  const key = `ledger-merged-profile:${handle}`;
+  return valueOf(cachedIfOk(key, 300, async () => {
+    const local = BASE && Date.now() - BASE.at < MERGE_TTL;
+    const sliced = local ? null : await profileFromSlice(handle).catch((e) => { console.error("profile slice", handle, e); return null; });
+    if (sliced) return sliced;
+    return withLedger(key, () => profileDb(handle), (p, b) => b.L.mergeProfile(p, handle, b.world, b.solved, b.extra));
+  }, { global: false }));
+};
+const noneHeld = () => false;
+async function profileFromSlice(handle: string): Promise<{ value: Profile | null; ok: true } | null> {
+  const K = await import("@/lib/profileslicekv");
+  const [p, s] = await Promise.all([profileDb(handle), K.readProfileSlice(handle)]);
+  if (!s) return null;
+  const { applyProfileSlice } = await import("@/lib/ledgercore");
+  const { needsEscrow } = await import("@/lib/profileslice");
+  // Compensations come from the bundled records, not from the slice (a slice written by older code has none): the same
+  // rows and the same escrow as the full ledger path (lib/ledgercore.ts compensationRows).
+  const { compensationList, hasCompensation } = await import("@/lib/compensation");
+  // Without a step proof with points in the database's profile or a compensation, the escrow holds nothing (held is
+  // false for any other id).
+  const held = needsEscrow(p?.solutions) || hasCompensation(handle) ? await K.readEscrowHeld() : noneHeld;
+  if (!held) return null;
+  return { value: applyProfileSlice(p, handle, s.slice, held, compensationList()), ok: true };
+}
 // Shared through the colo edge cache as a plain list (a Set is not JSON), and turned into a Set once per isolate per
 // MERGE_TTL: every problem page and agent.txt asks for it, and rebuilding the ledger per isolate was the remaining
 // Workers CPU cost (1 Dec). The database's bare list (ledger unreadable) is kept 30 s only, like ledgerCached's.
