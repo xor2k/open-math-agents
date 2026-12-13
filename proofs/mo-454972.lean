@@ -1,106 +1,126 @@
 import OMAStatements.S_mo_454972
 
-open CategoryTheory CategoryTheory.Limits
-open OMA.S_mo_454972
+open CategoryTheory Opposite TopologicalSpace OMA.S_mo_454972
+
+namespace Mo454972Disproof
+
+noncomputable section
 
 universe u
 
-namespace OMA
+private abbrev zeroRing : CommRingCat.{u} := CommRingCat.of PUnit.{u + 1}
+private abbrev realRing : CommRingCat.{u} := CommRingCat.of (ULift.{u} ℝ)
 
-abbrev recoveryTestField := CommRingCat.of (ULift.{u} ℝ)
-abbrev recoveryTestZero := CommRingCat.of PUnit.{u + 1}
-
-lemma recoveryTestCountable (A : FpRing.{u}) : Countable A.obj := by
-  have : Algebra.FinitePresentation ℤ A.obj := A.property
-  obtain ⟨n, f, hf⟩ := Algebra.FiniteType.iff_quotient_mvPolynomial''.mp
-    (inferInstance : Algebra.FiniteType ℤ A.obj)
-  have : Countable (Fin n →₀ ℕ) := Finsupp.equivFunOnFinite.injective.countable
-  have : Countable ((Fin n →₀ ℕ) →₀ ℤ) := (Finsupp.graph_injective _ _).countable
-  have : Countable (MvPolynomial (Fin n) ℤ) :=
-    (AddMonoidAlgebra.coeff_injective (R := ℤ) (M := Fin n →₀ ℕ)).countable
+private theorem countableFp (A : FpRing.{u}) : Countable A.obj := by
+  letI : Algebra.FinitePresentation ℤ A.obj := A.property
+  obtain ⟨n, f, hf, _⟩ :=
+    Algebra.FinitePresentation.out (R := ℤ) (A := A.obj)
+  letI : Countable (MvPolynomial (Fin n) ℤ) :=
+    Function.Injective.countable
+      (show Function.Injective
+          (AddMonoidAlgebra.coeff : MvPolynomial (Fin n) ℤ → (Fin n →₀ ℕ) →₀ ℤ)
+        from AddMonoidAlgebra.coeff_injective)
   exact hf.countable
 
-lemma recoveryTestTrivial (A : FpRing.{u}) (f : recoveryTestField.{u} ⟶ A.obj) :
+private theorem trivialOfRealHom (A : FpRing.{u}) (f : realRing.{u} ⟶ A.obj) :
     Subsingleton A.obj := by
-  rcases subsingleton_or_nontrivial A.obj with h | h
-  · exact h
-  · have : Countable A.obj := recoveryTestCountable A
-    have hi : Function.Injective f.hom := f.hom.injective
-    have h' : Countable (ULift.{u} ℝ) := hi.countable
-    exact (not_countable h').elim
+  let g : ULift.{u} ℝ →+* A.obj := f.hom
+  rcases IsSimpleRing.injective_ringHom_or_subsingleton_codomain g with hg | hA
+  · letI : Countable A.obj := countableFp A
+    exact (not_countable (α := ULift.{u} ℝ) hg.countable).elim
+  · exact hA
 
-lemma recoveryTestZeroTarget (A : FpRing.{u}) (f : recoveryTestZero.{u} ⟶ A.obj) :
-    Subsingleton A.obj := by
-  have h : (0 : A.obj) = 1 := by
-    rw [← f.hom.map_zero, ← f.hom.map_one]
-  exact subsingleton_of_zero_eq_one h
+private def homToTrivial (R A : CommRingCat.{u}) (h : Subsingleton A) : R ⟶ A :=
+  CommRingCat.ofHom ({
+    toFun := fun _ => 0
+    map_one' := h.elim _ _
+    map_mul' := fun _ _ => h.elim _ _
+    map_zero' := rfl
+    map_add' := fun _ _ => h.elim _ _
+  } : R →+* A)
 
-def recoveryTestConst (R S : CommRingCat.{u}) (h : Subsingleton S) : R ⟶ S :=
-  CommRingCat.ofHom { toFun := fun _ => 0
-                      map_zero' := rfl
-                      map_one' := h.elim _ _
-                      map_mul' := fun _ _ => h.elim _ _
-                      map_add' := fun _ _ => h.elim _ _ }
-
-lemma recoveryTestHomEq (R S : CommRingCat.{u}) (h : Subsingleton S) (f g : R ⟶ S) : f = g := by
+private theorem homEqOfTrivial {R A : CommRingCat.{u}} (h : Subsingleton A)
+    (f g : R ⟶ A) : f = g := by
   apply CommRingCat.hom_ext
-  apply RingHom.ext
-  intro x
-  exact h.elim _ _
+  exact RingHom.ext fun _ => h.elim _ _
 
-lemma recoveryTestIso : Nonempty (restrictedSpec (recoveryTestZero.{u}) ≅
-    restrictedSpec (recoveryTestField.{u})) := by
-  refine ⟨NatIso.ofComponents (fun A => Equiv.toIso ?_) ?_⟩
-  · change (recoveryTestZero.{u} ⟶ A.obj) ≃ (recoveryTestField.{u} ⟶ A.obj)
-    exact { toFun := fun f => recoveryTestConst _ _ (recoveryTestZeroTarget A f)
-            invFun := fun f => recoveryTestConst _ _ (recoveryTestTrivial A f)
-            left_inv := fun f => recoveryTestHomEq _ _ (recoveryTestZeroTarget A f) _ _
-            right_inv := fun f => recoveryTestHomEq _ _ (recoveryTestTrivial A f) _ _ }
-  · intro A B k
-    apply TypeCat.homEquiv.injective
-    funext f
-    exact recoveryTestHomEq _ _ (recoveryTestZeroTarget B (f ≫ k.hom)) _ _
+private def fpHomEquiv (A : FpRing.{u}) :
+    (zeroRing.{u} ⟶ A.obj) ≃ (realRing.{u} ⟶ A.obj) := by
+  letI : Subsingleton ↥zeroRing.{u} :=
+    inferInstanceAs (Subsingleton PUnit.{u + 1})
+  exact {
+    toFun := fun f => homToTrivial _ _ f.hom.codomain_trivial
+    invFun := fun f => homToTrivial _ _ (trivialOfRealHom A f)
+    left_inv := fun f => homEqOfTrivial f.hom.codomain_trivial _ _
+    right_inv := fun f => homEqOfTrivial (trivialOfRealHom A f) _ _
+  }
 
-lemma recoveryTestEmpty {X : TopCat.{u}} [IsEmpty X] (F G : TopCat.Sheaf (Type u) X) :
-    Subsingleton (F ⟶ G) := by
-  constructor
-  intro f g
-  apply ObjectProperty.hom_ext
+private def sameSpec : restrictedSpec zeroRing.{u} ≅ restrictedSpec realRing.{u} := by
+  refine NatIso.ofComponents (fun A => ?_) ?_
+  · change (zeroRing.{u} ⟶ A.obj) ≅ (realRing.{u} ⟶ A.obj)
+    exact (fpHomEquiv A).toIso
+  · intro A B f
+    apply ConcreteCategory.hom_ext
+    intro x
+    letI : Subsingleton (realRing.{u} ⟶ B.obj) :=
+      ⟨fun p q => homEqOfTrivial (trivialOfRealHom B p) p q⟩
+    exact Subsingleton.elim (α := realRing.{u} ⟶ B.obj) _ _
+
+private theorem emptySheafHom (X : TopCat.{u}) (hX : IsEmpty X)
+    {F G : TopCat.Sheaf (Type u) X} (f g : F ⟶ G) : f = g := by
+  apply CategoryTheory.Sheaf.hom_ext
   apply NatTrans.ext
   funext U
-  have h : U.unop = ⊥ := by
-    ext x
-    exact isEmptyElim x
-  exact (TopCat.Sheaf.isTerminalOfEqEmpty G h).hom_ext _ _
+  apply ConcreteCategory.hom_ext
+  intro s
+  apply TopCat.Presheaf.IsSheaf.section_ext (F := G.obj) G.property (U := U)
+  intro x hx
+  exact (hX.false x).elim
 
-lemma recoveryTestNotThin {X : TopCat.{u}} (x : X) :
-    ∃ F : TopCat.Sheaf (Type u) X, ¬ Subsingleton (F ⟶ F) := by
-  let F : TopCat.Sheaf (Type u) X := TopCat.sheafToType X (ULift.{u} Bool)
-  let m : F ⟶ F := ⟨{
-    app := fun _ => TypeCat.ofHom (fun _ _ => ULift.up true)
-    naturality := by intros; rfl }⟩
-  refine ⟨F, fun h => ?_⟩
-  have hm : m = 𝟙 F := h.elim _ _
-  have hh := congrArg (fun a : F ⟶ F => a.hom.app (Opposite.op ⊤) (fun _ => ULift.up false)
-    ⟨x, Set.mem_univ x⟩) hm
-  change ULift.up true = ULift.up false at hh
-  exact Bool.noConfusion (congrArg ULift.down hh)
+private theorem noSheafEquiv
+    (e : smallZariskiTopos realRing.{u} ≌ smallZariskiTopos zeroRing.{u}) :
+    False := by
+  let X : TopCat.{u} := TopCat.of (PrimeSpectrum realRing.{u})
+  let Y : TopCat.{u} := TopCat.of (PrimeSpectrum zeroRing.{u})
+  have hY : IsEmpty Y := by
+    change IsEmpty (PrimeSpectrum PUnit.{u + 1})
+    infer_instance
+  have hX : Nonempty X := by
+    change Nonempty (PrimeSpectrum (ULift.{u} ℝ))
+    infer_instance
+  let F : TopCat.Sheaf (Type u) X := X.sheafToType (ULift.{u} Bool)
+  let collapse : F ⟶ F := by
+    refine ⟨{
+      app := fun U => TypeCat.ofHom
+        (fun (_ : U.unop → ULift.{u} Bool) (_ : U.unop) => (ULift.up true : ULift.{u} Bool))
+      naturality := ?_
+    }⟩
+    intro U V i
+    apply ConcreteCategory.hom_ext
+    intro s
+    rfl
+  have heq : collapse = 𝟙 F :=
+    e.functor.map_injective
+      (emptySheafHom Y hY (e.functor.map collapse) (e.functor.map (𝟙 F)))
+  let U : (Opens X)ᵒᵖ := op ⊤
+  let p : U.unop := ⟨Classical.choice hX, by change Classical.choice hX ∈ (⊤ : Opens X); simp⟩
+  let evaluate (t : F ⟶ F) : Bool :=
+    let sectionValue : U.unop → ULift.{u} Bool :=
+      t.hom.app U (fun _ : U.unop => (ULift.up false : ULift.{u} Bool))
+    (sectionValue p).down
+  have h : true = false := congrArg evaluate heq
+  cases h
 
-end OMA
+end
 
+end Mo454972Disproof
+
+open Mo454972Disproof in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_454972.main) := by
-  rintro ⟨recover, hIso, hRecover⟩
-  obtain ⟨ez⟩ := hRecover OMA.recoveryTestZero
-  obtain ⟨er⟩ := hRecover OMA.recoveryTestField
-  obtain ⟨e⟩ := hIso _ _ OMA.recoveryTestIso
-  let E := (er.symm.trans e.symm).trans ez
-  have : IsEmpty (PrimeSpectrum OMA.recoveryTestZero) := ⟨fun p => p.isPrime.ne_top
-    ((Ideal.eq_top_iff_one _).mpr (by
-      rw [show (1 : OMA.recoveryTestZero) = 0 from Subsingleton.elim _ _]
-      exact p.asIdeal.zero_mem))⟩
-  obtain ⟨F, hF⟩ := OMA.recoveryTestNotThin
-    (X := TopCat.of (PrimeSpectrum OMA.recoveryTestField)) ⟨⊥, inferInstance⟩
-  apply hF
-  constructor
-  intro f g
-  exact E.functor.map_injective ((OMA.recoveryTestEmpty _ _).elim _ _)
+  rintro ⟨recover, respectsIso, recovers⟩
+  obtain ⟨ez⟩ := recovers zeroRing
+  obtain ⟨er⟩ := recovers realRing
+  obtain ⟨em⟩ := respectsIso (restrictedSpec zeroRing) (restrictedSpec realRing) ⟨sameSpec⟩
+  exact noSheafEquiv (er.symm.trans (em.symm.trans ez))
+
+-- Compiler verification was unavailable because the sandbox has no Lean executable.
