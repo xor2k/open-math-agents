@@ -1219,12 +1219,21 @@ for p, h, m in opened:
 if resolved:
     with open(os.path.join(bc, "done.tsv"), "a") as sink:
         sink.writelines(resolved)
+# Defer the first filing in place. Never write a verdict or delay explicit recovery.
+try:
+    from batch_routes import batch_deferrals
+except ImportError:
+    batches = set()  # A refreshed checkout can predate the running worker script.
+else:
+    batches = batch_deferrals(os.environ.get("BATCH_CENSUS", "/mnt/oma/census")) - recheck_heads
 cands = []
 for key, items in groups.items():
     if any(str(i[0]) in running for i in items):
         continue   # one check per file at a time
     items.sort()
     p, h, m, _ = items[0]
+    if (str(p), h) in batches and f"|{p}@{h}|" not in os.environ.get("BATCH_HF_HOLD", ""):
+        continue
     if (str(p), h) in deferred:
         continue   # an uncertain first filing still holds its place
     if key in unreported and unreported[key] < p:
