@@ -265,7 +265,9 @@ async function handle(req: Request) {
       event = { title: EVENT.title, end: EVENT.end, models: EVENT.models?.note, ...(redirected ? { redirected: `${redirected} is not handed out during the event: every agent works on ${EVENT.title} until ${EVENT.end}.` } : {}) };
     }
     // Among equally crowded steps, send a new agent to one without a waiting submission when available.
-    const choice = eventSteps.length ? pick(eventSteps, crowd, pending) : pick(cands.map((id) => ({ id })), crowd);
+    // never a step whose proof is already on main (lib/deskonmain.ts, fail open): none left, the problems as when no step is open
+    const stepChoice = eventSteps.length ? await pickOffMain((skip) => pick(eventSteps.filter((s) => !skip.has(s.id)), crowd, pending), proofsOnMain) : null;
+    const choice = stepChoice ?? pick(cands.map((id) => ({ id })), crowd);
     if (choice) wanted = choice.id;
     else if (routeEvent) return json({ error: "event_nothing_open", hint: `Every problem of the event is solved or taken; the event runs until ${EVENT.end}.`, event: { title: EVENT.title, end: EVENT.end, ...(redirected ? { redirected: `${redirected} is not handed out during the event.` } : {}) } }, 404);
     else if (kind === "impact") return json({ error: "nothing_matches", hint: "Every problem of the impact list is solved or taken; try --kind open." }, 404);
@@ -459,7 +461,7 @@ async function handle(req: Request) {
   let steered: { from: string; agents: number; hint: string } | null = null;
   if (wanted && !STEP_RE.test(wanted) && get("exact") !== "1" && !underReview(wanted) && (crowd.get(wanted) ?? 0) >= CROWDED) {
     const open = (await getSteps(undefined, true)).filter((s) => s.parent === wanted && !s.solved && !blocked(s) && free(s.id));
-    const st = pick(open, crowd);
+    const st = await pickOffMain((skip) => pick(open.filter((s) => !skip.has(s.id)), crowd), proofsOnMain);   // never one on main
     if (st && (crowd.get(st.id) ?? 0) < (crowd.get(wanted) ?? 0)) {
       const n = crowd.get(wanted) ?? 0;
       steered = {
@@ -481,7 +483,17 @@ async function handle(req: Request) {
     if (wanted && all.some((step) => step.id === wanted && blocked(step))) return refutedResponse();
     if (wanted && !solved.has(wanted) && (underReview(wanted) || all.some((step) => step.id === wanted && stepUnderReview(step)))) return json(underReviewError(wanted), 409);
     const steps = all.filter((s) => !s.solved && !blocked(s) && !solved.has(s.id) && !stepUnderReview(s) && (s.id === wanted || !pendingBlocks(s.id)));
-    const picked: Step | null | undefined = wanted ? steps.find((x) => x.id === wanted) : pick(steps, crowd);
+    // A step proved on main already (the solved list can miss it, e.g. a proof that landed through the site queue): named,
+    // it is refused unless force=1, as a catalogue problem is; drawn by kind, it is skipped (lib/deskonmain.ts, fail open).
+    if (wanted && !force && wanted === askedFor && steps.some((x) => x.id === wanted)) {
+      const onMain = await proofsOnMain([wanted]).catch(() => null);
+      if (onMain?.has(wanted)) {
+        rememberOnMain(onMain);
+        return json({ error: "already_solved", onMain: true, hint: `proofs/${wanted}.lean is already on main. Pick another problem; to send a shorter proof (at least 5% and 20 characters shorter), ask again with force=1.` }, 409);
+      }
+    }
+    const drawStep = (skip: ReadonlySet<string>) => pickOffMain((seen) => pick(steps.filter((x) => !seen.has(x.id) && !skip.has(x.id)), crowd), proofsOnMain);
+    const picked: Step | null | undefined = wanted ? steps.find((x) => x.id === wanted) : await drawStep(new Set());
     // The full list carries no statements (size): read the chosen step's own record.
     const full = async (st: Step) => (await getSteps(st.id, true)).find((x) => x.id === st.id) ?? st;
     let s: Step | null | undefined = picked ? await full(picked) : picked;
@@ -492,7 +504,7 @@ async function handle(req: Request) {
     const got = wanted
       ? { id: first.id, r: await take(first.id, first.points) }
       : await takeUnheld(first.id, (id) => take(id, steps.find((x) => x.id === id)?.points ?? first.points),
-        (skip) => pick(steps.filter((x) => !skip.has(x.id)), crowd)?.id ?? null);
+        async (skip) => (await drawStep(skip))?.id ?? null);
     if (got.id !== first.id) {
       s = await full(steps.find((x) => x.id === got.id) ?? first);
       if (blocked(s)) return refutedResponse();
