@@ -1415,6 +1415,17 @@ land_yield_capped() {  # 0 while this landing may still wait
   (( 10#$y > 0 && ${land_yield_t0:-0} > 0 )) || return 0
   (( $(date +%s) - land_yield_t0 < 10#$y ))
 }
+# main_tips: MAIN_TIPS, the --negotiation-tip options of a landing's fetch of main: this clone's main (refs/batch/main) and
+# HEAD, those it has. Without them git offers every ref here as a "have", one per open batch (refs/batch/open/<n>,
+# ~14,000), in several requests to GitHub for each fetch, while GitHub limits our requests (22 Dec, run 50950629003:
+# 19 accepted files took 52 min to land). Neither ref here: no option, as before.
+main_tips() {
+  local t; MAIN_TIPS=()
+  for t in "${BATCH_MAIN_REF:-refs/batch/main}" HEAD; do
+    GIT_NO_LAZY_FETCH=1 git -C "$WS" rev-parse -q --verify "$t^{commit}" > /dev/null 2>&1 && MAIN_TIPS+=("--negotiation-tip=$t")
+  done
+  return 0
+}
 land_yield_stamp() { (( ${land_yield_t0:-0} > 0 )) || land_yield_t0=$(date +%s); }
 
 # The ids flagged in the review files the merger reads (tools/flagged_hold.sh) at commit $1, one per line, in a file
@@ -1459,7 +1470,7 @@ group_rebase() {
   ch=$(git -C "$WS" diff --name-only --no-renames "$from" "$to" 2>/dev/null) || return 1
   watch=$'content/open_review.json\ncontent/community_review.json'
   while read -r p; do
-    [[ -n $p ]] || continue; watch+=$'\n'"$p"
+    [[ -n $p ]] || continue; watch+=$'\n'"$p"$'\n'"$(catalogue_files "$p")"
     while pre=$(prerequisite_of "$p"); do watch+=$'\n'"$pre"; p=$pre; done
   done < "$chainf"
   if [[ -n $ch ]]; then
@@ -1556,6 +1567,17 @@ group_took_late() {
     return 0
   done
   return 1
+}
+catalogue_files() {  # $1 a statement, reduction or proof path: its root problem's catalogue files (content/proposals/<id>.json,
+  # content/physics/problems/<id>.json: the lint's extra problems, tools/lint.py), one per line; a reduction or a step
+  # (<id>.R1, <id>.R1.H2, nested) maps to its root problem, as the lint reads it
+  local id
+  id=$(root_of "$(basename "$1" .lean)")
+  printf 'content/proposals/%s.json\ncontent/physics/problems/%s.json\n' "$id" "$id"
+}
+catalogue_changed() {  # $1 a statement, reduction or proof path, $2 the paths changed on main (one per line): 0 when its
+  # root problem's catalogue file is among them, so the lint that accepted it may not accept it now
+  grep -qxF -f <(catalogue_files "$1") <<< "$2"
 }
 prerequisite_of() {  # the statement or reduction a submission is checked against (none for a statement)
   local p=$1 id target
