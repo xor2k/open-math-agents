@@ -1,15 +1,16 @@
 import OMAStatements.S_arxiv_2105_06472
+import Mathlib
+
+-- ID: arxiv-2105.06472
+-- UTC: 2026-12-22T14:45:27Z
+-- SHA: 35d2f617f2c6c6a9601e2a680c9cf45875048a71
+-- Model: GPT-6
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_2105_06472.main := by
-  intro a b c d
-  dsimp only
-  intro hdet
-  rw [Matrix.det_fin_two_of] at hdet
-  have hinv : (!![1 + a, b; c, 1 + d] : Matrix (Fin 2) (Fin 2) ℝ)⁻¹ = !![1 + d, -b; -c, 1 + a] := by
-    apply Matrix.inv_eq_left_inv
+  intro a b c d A h
+  constructor
+  · rw [Matrix.inv_def, h, Ring.inverse_one, one_smul, Matrix.adjugate_fin_two]
     ext i j
-    fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Fin.sum_univ_two] <;> linarith
-  refine ⟨?_, by linarith⟩
-  rw [hinv]
-  ext i j
-  fin_cases i <;> fin_cases j <;> simp <;> ring
+    fin_cases i <;> fin_cases j <;> simp [A]
+  · simp [A, Matrix.det_fin_two] at h
+    linarith
