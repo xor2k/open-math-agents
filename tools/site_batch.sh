@@ -765,9 +765,10 @@ if [[ ${1:-} == --main-sync ]]; then
     t=$(( te - $(date +%s) )); (( t >= 1 )) || t=1
     fetch_t=(run_grp "$t" 5)
     MAIN_OBSERVED=$(date -u +%s)
-    "${fetch_t[@]}" "${G[@]}" "${SYNC_FETCH[@]}" origin "+refs/heads/main:$MAIN_REF" && break
-    w=${SITE_MAIN_RETRY_SECONDS:-10}; [[ $w =~ ^[0-9]{1,3}$ ]] || w=10; w=$(( 10#$w * k ))
-    (( k < 3 && te - $(date +%s) - w >= 20 )) || die "cannot fetch main"
+    git_told "$BC.main.err" "${fetch_t[@]}" "${G[@]}" "${SYNC_FETCH[@]}" origin "+refs/heads/main:$MAIN_REF" && break
+    w=${SITE_MAIN_RETRY_SECONDS:-10}; [[ $w =~ ^[0-9]{1,3}$ ]] || w=10
+    # (git_wait, tools/batch_lib.sh: 60 s at least after a refusal; 20 s left for the try, or none)
+    (( k < 3 )) && w=$(git_wait "$k" "$BC.main.err" "$(( 10#$w ))" "$(( te - 15 ))") || die "cannot fetch main"
     sleep "$w"
   done
 elif [[ ${1:-} == --main-observe ]]; then
@@ -776,17 +777,18 @@ elif [[ ${1:-} == --main-observe ]]; then
   MAIN_REF=refs/batch/main-full
 else
   MAIN_OBSERVED=$(date -u +%s)   # (main is at least as new as this once fetched: the index's observedAt, lib/mainindex.ts)
-  # (three tries, 10 then 20 s apart, SITE_MAIN_RETRY_SECONDS times the try: a refusal of GitHub's, HTTP 429, often lasts
-  # seconds, and a claim given up here is made again a minute later with all that comes before it. --refmap=, here and
+  # (three tries, SITE_MAIN_RETRY_SECONDS (10) apart, then more, or 60 s at least after a refusal of GitHub's, HTTP 429
+  # (git_wait, tools/batch_lib.sh): a claim given up here is made again a minute later with all that comes before it. --refmap=, here and
   # where a claim reads main to check and to land: only the ref named is written. The lane's overlap runs two claims in one checkout, and
   # each fetch also moved refs/remotes/origin/main: two at once, and one of them failed on its lock with main already in
   # its own ref (22 Dec, run 51136812018: 5 times, three claims of 53 to 60 files given up))
   for (( t = 1; ; t++ )); do
     # (each try is cut after SITE_MAIN_FETCH_SECONDS (300): a refused read can hold for 20 minutes)
     w=${SITE_MAIN_FETCH_SECONDS:-300}; [[ $w =~ ^[1-9][0-9]{0,3}$ ]] || w=300
-    timeout -k 5 "$w" "${G[@]}" fetch -q --no-tags --refmap= origin "+refs/heads/main:$MAIN_REF" && break
-    (( t < 3 )) || die "cannot fetch main"
-    w=${SITE_MAIN_RETRY_SECONDS:-10}; [[ $w =~ ^[0-9]{1,3}$ ]] || w=10; sleep $(( 10#$w * t ))
+    git_told "$BC.main.err" timeout -k 5 "$w" "${G[@]}" fetch -q --no-tags --refmap= origin "+refs/heads/main:$MAIN_REF" && break
+    w=${SITE_MAIN_RETRY_SECONDS:-10}; [[ $w =~ ^[0-9]{1,3}$ ]] || w=10
+    (( t < 3 )) && w=$(git_wait "$t" "$BC.main.err" "$(( 10#$w ))" 0) || die "cannot fetch main"
+    sleep "$w"
   done
 fi
 
@@ -1205,12 +1207,12 @@ pg_prefetch() {
   done
   log "purge: $n of main's blobs could not be fetched: their proofs not judged this pass"; return 1
 }
-# pg_pause <failed tries before this one> <what>: the pause before a refused fetch is tried again: 15, 30 then 60 s
+# pg_pause <failed tries before this one> <what>: the pause before a refused fetch is tried again: 60 to 90 s, once
 # (SITE_PURGE_PAUSES, numbers of seconds; "off": no second try); fails when the pauses are used up, or when the pause
 # would leave less than 60 s of the purge's time
 pg_pause() {
   local -a w; local s
-  read -r -a w <<< "${SITE_PURGE_PAUSES:-15 30 60}"
+  read -r -a w <<< "${SITE_PURGE_PAUSES:-$(( 60 + RANDOM % 31 ))}"
   s=${w[$1]:-}; [[ $s =~ ^[0-9]{1,3}$ ]] || return 1
   s=$(( 10#$s )); (( ms_end - $(date +%s) - s >= 60 )) || return 1
   log "purge: $2 could not be fetched: tried again in $s s"
@@ -2480,6 +2482,8 @@ for (( i = 0; i < N; i++ )); do
       VERDICT[$i]=rejected; REASON[$i]="already proved: $p is on main. A new proof replaces it only if it is at least 5% and 20 characters shorter, comments, spaces, unused declarations and local helper names not counted (yours: $ln_new, current: $ln_old); otherwise take another problem"
       log "$p (receipt ${SEQ[$i]}): not shorter than the proof on main ($ln_new, main's $ln_old): rejected before any check"; continue
     fi
+  elif on_tree "$START" "$p"; (( $? != 1 )); then   # (rev-parse fails the same way for "not there" and "not read")
+    keep_place "$i" "whether $p is on main could not be read: tried again"; continue
   fi
   # Filed early (the owner's rule for pull requests, tools/verdict_one.sh): a new proof received before its statement
   # or reduction was on main is rejected, unless that prerequisite came in the same submission (a proof travels with its
@@ -2583,7 +2587,9 @@ reuse_open_paths() {
   (( at > 0 && $(date +%s) - at <= 10#$max && at <= $(date +%s) + 60 )) || return 1
   [[ -f $m && -r $m && -f $m.missing && -f $m.nohead && ! -e $m.partial ]] || return 1
   for x in "" .missing .nohead; do cp -f "$m$x" "$BC/open-paths$x" || return 1; done
-  rm -f "$BC/open-paths.partial" "$BC/open-paths.tagged" "$BC/open-paths.recheck" "$BC/open-paths.recheck.ls" "$BC/open-paths.moved" "$BC/open-paths.expired"
+  rm -f "$BC/open-paths.main" "$BC/open-paths.partial" "$BC/open-paths.tagged" "$BC/open-paths.recheck" "$BC/open-paths.recheck.ls" "$BC/open-paths.moved" "$BC/open-paths.expired"
+  rm -f "$BC/open-paths.recheck.rest."*
+  [[ ! -f $m.main ]] || cp -f "$m.main" "$BC/open-paths.main" || return 1
   [[ ! -f $m.tagged ]] || cp -f "$m.tagged" "$BC/open-paths.tagged" || return 1   # (tools/batch_lib.sh open_blocker_first)
   log "the open batches' files: the loop's map from $(date -u -d "@$at" +%H:%M:%S), whole (not read again)"
 }
@@ -2809,16 +2815,29 @@ checkout_tip() {
 # stand in $BC/v.<index>.json: gone before the check starts, by the shell that later reads it, so that a check that died
 # before it wrote (out of memory) leaves nothing there, never another's verdict
 check_fresh() { rm -f "$BC/v.$1.json"; [[ ! -e $BC/v.$1.json ]] || die "cannot remove $BC/v.$1.json: no check here can be trusted"; }
+# The files of this batch still to be checked, from this one on (a hint: what is worth storing, tools/prereq_store.py)
+files_ahead() {  # $1 index
+  local j
+  for (( j = 0; j < N; j++ )); do
+    [[ -z ${VERDICT[$j]:-} && -z ${WAIT[$j]:-} ]] || continue   # (WAIT: not checked in this claim)
+    if [[ ${KIND[$j]} == "${KIND[$1]}" ]]; then (( j >= $1 )) || continue
+    elif [[ ${KIND[$1]} == proofs || ${KIND[$j]} == statements ]]; then continue; fi   # (statements, reductions, proofs)
+    printf '%s\n' "${PATHS[$j]}"
+  done
+}
 check_one() {  # $1 index, $2 phase tip, $3 "alone" (the runner runs it alone: CHECK_MEM_ALONE); writes $BC/v.<index>.json
   local i=$1 tip=$2 tree commit out mem=${CHECK_MEM:-}
   # (SITE_NO_LOCAL_LEAN=1: never reached, run_phases gives every file back; should it be, no Lean here, ever)
   (( ! NOLOCAL )) || die "SITE_NO_LOCAL_LEAN=1 ($nl_src): a check here was about to run (${PATHS[$i]}): stopped, nothing compiled"
   [[ ${3:-} == alone ]] && mem=$(alone_mem)
+  # (made alone, or to compare with the checking server: nothing reused, tools/batch_check.sh reuse_check)
+  local reuse=${OMA_PREREQ_REUSE:-0}; if [[ ${3:-} == alone || -n ${RSAMPLE[$i]:-} ]]; then reuse=0; fi
+  if [[ $reuse == 1 ]]; then files_ahead "$i" > "$BC/ahead.$i"; fi
   rm -f "$BC/check.$i.log"   # (log_times: this check's line or none)
   tree=$(with_files "$tip" "$i") &&
     commit=$("${G[@]}" -c user.name=batch -c user.email=batch@localhost commit-tree "$tree" -p "$tip" -m "site receipt ${SEQ[$i]}: ${PATHS[$i]}") ||
     { echo '{"verdict":"fault","reason":"could not build the check commit"}' > "$BC/v.$i.json"; return; }
-  out=$(BC="$BC" WS="$WS" CHECK_MEM="$mem" bash "$CHECK" commit "$BC/w.$i" "${SEQ[$i]}" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
+  out=$(BC="$BC" WS="$WS" CHECK_MEM="$mem" OMA_PREREQ_REUSE="$reuse" OMA_PREREQ_AHEAD="$BC/ahead.$i" bash "$CHECK" commit "$BC/w.$i" "${SEQ[$i]}" "$commit" 2> "$BC/check.$i.log" | tail -n 1)
   [[ -n $out ]] || out='{"verdict":"fault","reason":"the checker printed no verdict"}'
   printf '%s\n' "$out" > "$BC/v.$i.json"; rm -rf "$BC/w.$i"
 }
@@ -2828,6 +2847,11 @@ check_one() {  # $1 index, $2 phase tip, $3 "alone" (the runner runs it alone: C
 log_times() {  # $1 index
   local t; t=$(grep -a '^check times: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
   [[ -z $t ]] || log "${PATHS[$1]} (receipt ${SEQ[$1]}) times: ${t#check times: }"
+  # (what it reused: docs/prereq-reuse.md)
+  [[ ${OMA_PREREQ_REUSE:-0} == 1 ]] || return 0
+  t=$(grep -a '^check reuse: ' "$BC/check.$1.log" 2>/dev/null | tail -n 1)
+  [[ -z $t ]] || log "${PATHS[$1]} (receipt ${SEQ[$1]}) reuse: ${t#check reuse: }"
+  [[ $t != "check reuse: STOPPED"* ]] || echo "::warning title=prerequisite reuse stopped::${PATHS[$1]}: ${t#check reuse: }"
 }
 # Second tries. A check that ran over its time limit (tools/check.sh stops Lean at 30 minutes: "timeout: ", its own
 # words, matched from their start, so no file name or Lean message can match) may have lost to its neighbour on the
@@ -3324,8 +3348,9 @@ lu_fetch() {  # main fetched into refs/batch/main (BATCH_MAIN_REF), cut at land_
   main_tips
   merger_t0=$(date +%s)   # (the look's start: tools/batch_lib.sh merger_yield_for)
   if (( land_until > 0 )); then w=$(lu_cap 120); (( w >= 1 )) || return 1
-    timeout -k 2 "$w" "${G[@]}" fetch -q --no-tags --refmap= "${MAIN_TIPS[@]}" origin "+refs/heads/main:${BATCH_MAIN_REF:-refs/batch/main}"
-  else "${G[@]}" fetch -q --no-tags --refmap= "${MAIN_TIPS[@]}" origin "+refs/heads/main:${BATCH_MAIN_REF:-refs/batch/main}"; fi
+    git_told "$BC.main.err" timeout -k 2 "$w" "${G[@]}" fetch -q --no-tags --refmap= "${MAIN_TIPS[@]}" origin "+refs/heads/main:${BATCH_MAIN_REF:-refs/batch/main}"
+  else git_told "$BC.main.err" "${G[@]}" fetch -q --no-tags --refmap= "${MAIN_TIPS[@]}" origin "+refs/heads/main:${BATCH_MAIN_REF:-refs/batch/main}"; fi &&
+    LAND_REFUSED=0 LAND_WAITED=0   # (main read: the next refusal is a first one, land_pause)
 }
 # retip (land_accepted, right before a push): main moved since this landing was planned (the plan's renewal, review
 # flags and checks take tens of seconds; the merger and the other lanes push to main every few seconds, so the push of
@@ -3628,7 +3653,7 @@ lane_land_site() {
   fi
   while (( tries < 10#$max )); do
     if (( tries > 0 || again )); then
-      lu_fetch || { lu_over && { lu_stop "the fetch of main cut"; return 1; }; sleep 5; tries=$(( tries + 1 )); continue; }
+      lu_fetch || { lu_over && { lu_stop "the fetch of main cut"; return 1; }; land_pause "$BC.main.err" || :; lu_sleep "$LAND_PAUSE"; tries=$(( tries + 1 )); continue; }
       LIVE=$("${G[@]}" rev-parse ${BATCH_MAIN_REF:-refs/batch/main})
       # (the switch again at every retry, on the main just fetched: the row offered before is decided (returned), so
       # once the lanes are off this landing goes back to pushing itself, as the push loop's own read would decide)
@@ -3688,7 +3713,11 @@ lane_land_site() {
     sc=$(lane_staging_commit "${LANDED[@]}") || die "cannot build the staging commit"
     stage="refs/tags/oma-lane/site/$CLAIM/${sc:0:12}"
     w=$(lu_cap 120); (( w >= 1 )) || { lu_stop "no time to stage the files"; return 1; }
-    perr=$(timeout -k 5 "$w" "${G[@]}" "${auth[@]}" push -q origin "$sc:$stage" 2>&1); pr=$?
+    if [[ ${OMA_PUBLISHER_MIRROR:-} == 1 ]]; then
+      pr=0  # lane_offer_wait hands over a verified pack before offering.
+    else
+      perr=$(timeout -k 5 "$w" "${G[@]}" "${auth[@]}" push -q origin "$sc:$stage" 2>&1); pr=$?
+    fi
     if (( pr )); then
       log "the staging push was refused: $(lane_push_error "$perr")"
       # (as a refused push of main: a refusal of these files (declined: a rule, a file too large...) splits the group
@@ -3722,7 +3751,7 @@ lane_land_site() {
     log "${#LANDED[@]} files offered to the publisher (lane site, claim $CLAIM, key ${key:0:12}, planned on ${LIVE:0:12})"
     res=$(lane_offer_wait site "$CLAIM" "$key" "$(lane_iso "$at")" "$req" "$(lane_budget)")
     case $res in "merged "*|returned*|"refused full"|"refused closed"|"refused retry")   # (decided, or never stored: the staging tag goes)
-      w=$(lu_cap 30); (( w < 1 )) || perr=$(timeout -k 2 "$w" "${G[@]}" "${auth[@]}" push -q origin ":$stage" 2>&1) ||
+      w=$(lu_cap 30); [[ ${OMA_PUBLISHER_MIRROR:-} == 1 ]] || (( w < 1 )) || perr=$(timeout -k 2 "$w" "${G[@]}" "${auth[@]}" push -q origin ":$stage" 2>&1) ||
         log "the staging tag $stage could not be deleted (the publisher's sweep deletes it): $(lane_push_error "$perr")"
     esac
     case $res in
@@ -3804,7 +3833,7 @@ if (( has_accepted )); then
       stop=landwait; log "the landing has waited ${land_wait_max}s since the checks ended (the merger's turn, push gaps, races): no more pushes; the files not landed go back to the queue, keeping their place"; break
     fi
     ONLY=(); for i in ${Q[0]}; do ONLY[$i]=1; done
-    if ! lu_fetch; then lu_over && { lu_stop "the fetch of main cut"; return 0; }; pushes=$(( pushes + 1 )); lu_sleep 5; continue; fi
+    if ! lu_fetch; then lu_over && { lu_stop "the fetch of main cut"; return 0; }; pushes=$(( pushes + 1 )); land_pause "$BC.main.err" || :; lu_sleep "$LAND_PAUSE"; continue; fi
     LIVE=$("${G[@]}" rev-parse ${BATCH_MAIN_REF:-refs/batch/main})
     if (( ${#TRIED_C[@]} )) && took_late "$LIVE"; then continue; fi   # a push whose answer was lost, on main after all
     # (a row this run offered and that was not decided then: its decision before anything else, whatever the switch

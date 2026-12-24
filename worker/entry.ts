@@ -26,7 +26,7 @@ const ORIGIN = "https://lefttosolve.com";
 // day in every data centre that had one. (Inlined at build when set, like every NEXT_PUBLIC_* value.)
 const SECTION_FLAGS = (() => {
   try {
-    return `|physics=${process.env.NEXT_PUBLIC_PHYSICS ?? ""}|biology=${process.env.NEXT_PUBLIC_BIOLOGY ?? ""}|submit=${process.env.NEXT_PUBLIC_SUBMIT ?? ""}|cs=${process.env.NEXT_PUBLIC_CS ?? ""}`;
+    return `|physics=${process.env.NEXT_PUBLIC_PHYSICS ?? ""}|biology=${process.env.NEXT_PUBLIC_BIOLOGY ?? ""}|submit=${process.env.NEXT_PUBLIC_SUBMIT ?? ""}|cs=${process.env.NEXT_PUBLIC_CS ?? ""}|chemistry=${process.env.NEXT_PUBLIC_CHEMISTRY ?? ""}`;
   } catch {
     return "";
   }
@@ -47,6 +47,7 @@ const NO_CACHE_HEADERS = ["rsc", "next-router-state-tree", "next-router-prefetch
 // longer re-render faster than the data they show changes (events of the feed 60 s, of a problem 180 s; a profile's
 // credits, leaderboard and pull requests 5 minutes).
 const PHYSICS_PAGE = /^\/physics(\/verify|\/p\/[^/]+(\/agent\.txt)?)?$/;
+const OPS_PAGE = /^\/live\/(status|queue)$/;
 const ROUTE_TTL: [RegExp, number][] = [
   [/^\/$/, 60], [/^\/solved(\/(open|pending|misstated|known|warmup|step))?$/, 60], [/^\/live$/, 30], [/^\/feed$/, 60], [/^\/board$/, 120],
   [/^\/p\/[^/]+\/agent\.txt$/, 300], [/^\/p\/[^/]+$/, 180], [/^\/a\/[^/]+$/, 300],
@@ -55,14 +56,16 @@ const ROUTE_TTL: [RegExp, number][] = [
   // /track?q=<PR, handle or receipt> (app/track): each lookup reads the ledger shards, the PR lists and the site's
   // receipts, so one URL is rendered at most once a minute per data centre, and never served older (NO_STALE).
   [/^\/track$/, 60],
+  // The bots' status and queue: a page past its minute may say "working" about a bot that has stopped (NO_STALE too).
+  [OPS_PAGE, 60],
   // Biology (launch): its pages read only the bundled catalogue and the biology repository's results (5 minutes,
   // lib/biology.ts), so each isolate's first render is stored for the data centre too instead of re-rendered per
   // isolate; the team panel is fetched by the browser (/api/desk/board), never part of the stored page.
   [/^\/biology(\/challenges(\/[^/]+)?|\/verify|\/p\/[^/]+(\/agent\.txt)?)?$/, 300],
   // A first physics render can be no-store. Recheck problem status and instructions after five minutes.
   [PHYSICS_PAGE, 300],
-  // Computer science: its pages read only the bundled catalogue.
-  [/^\/cs(\/p\/[^/]+(\/agent\.txt)?)?$/, 300],
+  // Computer science and chemistry: bundled catalogues; a chemistry page also reads whether its problem is solved.
+  [/^\/(cs|chemistry)(\/p\/[^/]+(\/agent\.txt)?)?$/, 300],
 ];
 const routeTtl = (path: string) => ROUTE_TTL.find(([re]) => re.test(path))?.[1] ?? 0;
 
@@ -159,7 +162,7 @@ function rscStore(url: URL, res: Response, key: Request, cache: Cache, ctx: Exec
 // (/join.txt, /p/<id>/agent.txt: one per problem, a copy of its page), and the JSON of a submission receipt (/r/<seq>).
 // Kept out of the index with X-Robots-Tag, not with a robots.txt Disallow: agent fetchers that honour robots.txt still
 // read them, and so does Google's renderer.
-const NOINDEX = /^\/(api\/|r\/|(join|math|physics|biology|cs)\.txt$|((physics|biology|cs)\/)?p\/[^/]+\/agent\.txt$)/;
+const NOINDEX = /^\/(api\/|r\/|(join|math|physics|biology|cs|chemistry)\.txt$|((physics|biology|cs|chemistry)\/)?p\/[^/]+\/agent\.txt$)/;
 
 function secure(res: Response, path: string): Response {
   if (NOINDEX.test(path) && !res.headers.has("x-robots-tag")) {
@@ -278,6 +281,13 @@ export default {
     } catch {
       console.error({ event: "mail_run_error" }); // (never the error's text: it could quote an address)
     }
+    // The bots' status and queue history (lib/opsstatus.ts, docs/ops-status.md): one run in five does anything.
+    try {
+      const { runOpsSample } = await import("../lib/opsstatus");
+      await runOpsSample(at);
+    } catch (e) {
+      console.error({ event: "ops_sample_error", error: String(e).slice(0, 300) });
+    }
     // Last, because it takes the most memory: the shared ledger merges, made again before they run out (lib/db.ts
     // renewLedgerMerges), so requests do not each build them.
     try {
@@ -314,7 +324,8 @@ function unavailable(req: Request): Response {
 // key includes the query). A page added here must never read cookies() or headers().
 // The full lists /solved/<kind> read ?page= (app/solved/page.tsx): stored per page like /feed?before=.
 // /track reads only ?q= too (app/track/page.tsx), and sends any other query to its one canonical URL.
-const SEARCH_ONLY = /^\/(contributors|feed|track|a\/[^/]+|solved\/(open|pending|misstated|known|warmup|step))$/;
+// /live/status and /live/queue read nothing of the request: dynamic so that vinext keeps no old copy of them per isolate.
+const SEARCH_ONLY = /^\/(contributors|feed|track|live\/(status|queue)|a\/[^/]+|solved\/(open|pending|misstated|known|warmup|step))$/;
 
 // Stale-while-revalidate, as Next's ISR does: a stored page is fresh for its TTL; after that, for a while longer, it
 // is still served at once (x-page-cache: STALE) while one background render per isolate replaces it. The next visitor
@@ -323,8 +334,8 @@ const SEARCH_ONLY = /^\/(contributors|feed|track|a\/[^/]+|solved\/(open|pending|
 const FRESH_UNTIL = "x-page-cache-fresh-until";
 // 24 hours: a page nobody opened for a while in this data centre is still served at once from the stored copy (and
 // re-rendered in the background for the next visitor) instead of making the visitor wait 1-2 s for a full render.
-// Status lookups and physics instructions must expire even when a refresh returns 404.
-const noStale = (path: string) => path === "/track" || PHYSICS_PAGE.test(path);
+// Status lookups, the bots' status and queue, and physics instructions must expire even when a refresh returns 404.
+const noStale = (path: string) => path === "/track" || OPS_PAGE.test(path) || PHYSICS_PAGE.test(path);
 function expired(r: Response): boolean {
   const t = Number(r.headers.get(FRESH_UNTIL) ?? 0);
   return t > 0 && Date.now() > t;

@@ -29,7 +29,7 @@ const STUBS = {
     export const getPrList = async () => T.down.has("list") ? null : T.list;
     export const submissionsOf = async (h) => { T.calls.push(["subs", h]); return { items: T.items, ledgerAvailable: true }; };`,
   "@/lib/pendingprs": "export const PENDING_KEY = 'pending:v1', pendingKv = () => ({});",
-  "@/lib/pending-snapshot": "export const readSnapshot = async (kv, key, f) => { globalThis.__work.calls.push(['desk list', key, f]); return { at: '', items: globalThis.__work.deskItems ?? [] }; };",
+  "@/lib/pending-snapshot": "export const PRS_KEY = 'pending:prs:v1', OTHERS_KEY = 'pending:others:v1'; export const readSnapshot = async (kv, key, f) => { globalThis.__work.calls.push(['desk list', key, f]); return { at: '', items: globalThis.__work.deskItems ?? [] }; };",
   "@/lib/tokenenv": "export const publicTokens = () => ({});",
   "@/lib/outcome": "export const statementUnderReview = (id) => id === 'flagged';",
 };
@@ -253,6 +253,25 @@ test("one line per proof: credited, merged without points, open, site files; a p
   assert.equal(C.creditNote({ path: "proofs/x.lean", credit: "ok" }, false), "Its points could not be read just now");
   assert.equal(of("d").wait, null); // (made without what the lines are made from: exportOf and the page give it)
   assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+});
+test("an open physics, biology or CS result is listed as waiting, once, with its pull request", () => {
+  const base = { solutions: [{ problem_id: "p", polarity: "proof", pr_url: "https://github.com/x/y/pull/5", points: 1, created_at: "2026-12-22T00:00:00Z" }],
+    merged: [], waiting: [], site: null, line: null, listed: "", now: 0, known: true };
+  const open = [
+    { pr: 333103, title: "Physics proof: monostable-homogeneous-simplex-dimension-nine", since: "2026-12-21T19:21:06Z", url: "https://github.com/x/y/pull/333103" },
+    { pr: 333047, title: "Physics result: monostable-homogeneous-simplex-dimension-nine", since: "2026-12-21T18:38:40Z", url: "https://github.com/x/y/pull/333047" },
+    { pr: 5, title: "CS result: p", since: "2026-12-20T00:00:00Z", url: "https://github.com/x/y/pull/5" },
+    { pr: 7, title: "Problem proposal: a new conjecture", since: "2026-12-23T00:00:00Z", url: "https://github.com/x/y/pull/7" },
+    { pr: 8, title: "[batch] 2 files: a, b", since: "2026-12-23T00:00:00Z", url: "https://github.com/x/y/pull/8" },
+  ];
+  const rows = C.proofRows({ ...base, open });
+  assert.deepEqual(rows.map((r) => [r.id, r.show, r.when, r.state, r.pr, r.url]), [
+    ["p", "merged", "Merged", "Merged", 5, "https://github.com/x/y/pull/5"],
+    ["monostable-homogeneous-simplex-dimension-nine", "waiting", "Opened", "Physics proof, open, awaiting review", 333103, "https://github.com/x/y/pull/333103"],
+    ["monostable-homogeneous-simplex-dimension-nine", "waiting", "Opened", "Physics result, open, awaiting review", 333047, "https://github.com/x/y/pull/333047"],
+  ]);
+  assert.equal(new Set(rows.map((r) => r.key)).size, rows.length);
+  assert.equal(C.proofRows(base).length, 1);
 });
 test("pages of the list: anything odd in the address is the first page of all", () => {
   const rows = Array.from({ length: 120 }, (_, i) => ({ key: String(i), show: i % 2 ? "merged" : "waiting" }));

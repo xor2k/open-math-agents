@@ -127,7 +127,7 @@ jobs:
       - name: Credit retry recovery
         run: python3 -I tests/test_credit_retries.py && python3 -I tests/test_writer_credit.py && python3 -I tests/test_credit_backfill.py && python3 -I tests/test_credit_batch.py && python3 -I tests/test_credit_hold.py && bash tests/test_merger_late_credit.sh
       - name: Credit check (credited exactly once) and its 15-minute snapshot writer, fail closed, codes only
-        run: python3 -I tests/test_credit_check.py && python3 -I tests/test_status_snapshot.py
+        run: python3 -I tests/test_credit_check.py && python3 -I tests/test_credit_drain.py && python3 -I tests/test_status_snapshot.py
       - name: PR ledger and PR intake (the ledger credit at acceptance reads; its workflow starts without git)
         run: python3 -I tests/test_pr_ledger.py && python3 -I tests/test_pr_ingest.py
       - name: Review report vote (listing, skip unchanged, write throttle) and proposal listing (all pages)
@@ -149,7 +149,7 @@ jobs:
       - name: GitHub read retries and gone-PR detection
         run: bash tests/test_gh_get.sh && bash tests/test_merger_gone.sh
       - name: Trusted review queue
-        run: bash tests/test_merger_pick.sh && bash tests/test_merger_flag_hold.sh && bash tests/test_merger_flag_skip.sh && bash tests/test_merger_order.sh && bash tests/test_merger_same_file.sh
+        run: bash tests/test_merger_pick.sh && bash tests/test_merger_flag_hold.sh && bash tests/test_merger_flag_skip.sh && bash tests/test_merger_order.sh && bash tests/test_merger_same_file.sh && python3 -I tests/test_merger_oldest_first.py
       - name: Review worker watchdog and process cleanup
         timeout-minutes: 5
         run: bash tests/test_verdict_prepath.sh
@@ -177,6 +177,8 @@ jobs:
       # Without the Lean files: batch-scheduling and agent-client tests use mock repos/desks and do not read the 150k+ Lean trees.
       - *get-tree
       - *open-tree
+      - name: Reused prerequisites (keys, damaged and changed files, what a sandbox sees, no verdict spoiled by reuse)
+        run: python3 -I tests/test_prereq_reuse.py
       # (node 22 for test_oma_batch.sh's type-stripped lib/submitcore.ts check; no package of node_modules is read here)
       - uses: actions/setup-node@v4
         with:
@@ -192,12 +194,33 @@ jobs:
         run: bash tests/test_fleet.sh
       - name: Client batches (tools/oma.sh submit, send, resubmit; the site path with OMA_SUBMIT)
         run: bash tests/test_oma_batch.sh
+      - name: Report which step failed
+        if: failure()
+        run: echo "::error title=failed steps::client=${{ steps.client.outcome }}"
+  batch_maps:
+    # (apart from client_batch: together they went past the 30 minutes on 24 Dec)
+    needs: [source, batch_scope]
+    # A skipped, failed or inconclusive batch_scope must still run these tests.
+    if: ${{ !cancelled() && needs.source.result == 'success' && (needs.batch_scope.result != 'success' || needs.batch_scope.outputs.skip_infra != 'true') }}
+    name: test (batch discovery and open map)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      # Without the Lean files, as in client_batch.
+      - *get-tree
+      - *open-tree
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
       - name: Shared batch proof discovery
         id: discovery
         run: bash tests/test_batch_list.sh && bash tests/test_open_share.sh && bash tests/test_open_heads.sh && bash tests/test_open_map_main.sh && bash tests/test_open_map_throttle.sh && bash tests/test_open_map_rest.sh && bash tests/test_open_map_hold.sh && bash tests/test_batch_discovery.sh && bash tests/test_batch_early.sh && bash tests/test_batch_heads.sh && bash tests/test_batch_merge_heads.sh && bash tests/test_batch_pr.sh
+      - name: The open batches' map on a main read over REST, and its kept file lists (.github/batch-map-rest-main; off unless it holds exactly "on")
+        id: map_main
+        run: bash tests/test_batch_map_rest_main.sh && bash tests/test_batch_map_rest_main_stale.sh && bash tests/test_batch_map_kept_stale.sh && bash tests/test_batch_map_whole.sh   # (the first one runs test_batch_map_rest_main_backoff.py and test_batch_map_kept.sh too)
       - name: Report which step failed
         if: failure()
-        run: echo "::error title=failed steps::client=${{ steps.client.outcome }} discovery=${{ steps.discovery.outcome }}"
+        run: echo "::error title=failed steps::discovery=${{ steps.discovery.outcome }} map_main=${{ steps.map_main.outcome }}"
   writer_database:
     name: test (writer and publisher with PostgreSQL)
     needs: [source, batch_scope]
@@ -285,19 +308,27 @@ jobs:
           psql -Xq -1 -v ON_ERROR_STOP=1 -d publisher_widen -f supabase/pending-review/035_publisher.sql
           psql -Xq -1 -v ON_ERROR_STOP=1 -d publisher_widen -f supabase/pending-review/036_publisher_widen.sql
           PGDATABASE=publisher_widen OMA_TEST_HANDOFF_DB=1 python3 -I tests/test_publisher_widen.py
+          # Publisher mirror (OMA_PUBLISHER_MIRROR, off): bundles, heads.json, lane packs, finalization journal; no network.
+          for t in test_writer_mirror test_writer_mirror_r2 test_writer_handoff test_writer_finalize test_writer_publish_on \
+              test_writer_publish_r9 test_writer_publish_r10 test_writer_publish_r11 test_writer_publish_r12 \
+              test_writer_publish_r13 test_writer_publish_r13b test_writer_publish_r14; do
+            python3 -B -I "tests/$t.py"
+          done
           createdb publisher_migration
           PGDATABASE=publisher_migration bash tests/test_publisher_migration.sh
           createdb credit_queue_migration
           PGDATABASE=credit_queue_migration bash tests/test_credit_queue_migration.sh
           bash tests/test_merger_spacing.sh
+          # The merger's start with the publisher mirror unset, 0 and 1: writer-block-main, its deadline, the saved cursor.
+          bash tests/test_merger_loop.sh
           bash tests/test_merger_push_kill.sh
           bash tests/test_writer_trial.sh
   # Preserve the existing required check. A skipped or cancelled dependency
   # must never turn this into a successful skipped job: only the end of the whole run, by a newer one, skips it.
   merger:
     name: test (merger, writer, client)
-    # When batch_scope says that no changed file can matter to these jobs, all three must be skipped, and this job is green.
-    needs: [merger_core, writer_database, client_batch, batch_scope]
+    # When batch_scope says that no changed file can matter to these jobs, all four must be skipped, and this job is green.
+    needs: [merger_core, writer_database, client_batch, batch_maps, batch_scope]
     # (22 Dec: always() ran it in a run that a newer one had cancelled, and its red result stayed on the commit that the
     # newer run was testing. A job that failed, was skipped, or was stopped by its time limit still turns it red.)
     if: ${{ (github.repository == 'lefttosolve2/open-math-agents' || github.ref != 'refs/heads/main') && !cancelled() }}
@@ -309,6 +340,7 @@ jobs:
           CORE: ${{ needs.merger_core.result }}
           DATABASE: ${{ needs.writer_database.result }}
           CLIENT: ${{ needs.client_batch.result }}
+          MAPS: ${{ needs.batch_maps.result }}
           SCOPE: ${{ needs.batch_scope.result }} ${{ needs.batch_scope.outputs.skip_infra }}
         run: |
           set -eu
@@ -317,10 +349,14 @@ jobs:
           test "$CORE" = "$want"
           test "$DATABASE" = "$want"
           test "$CLIENT" = "$want"
+          test "$MAPS" = "$want"
   # Can this pull request change what the merger, writer, client and batch tests do? The answer comes from the files that
   # differ between the exact merge GitHub is testing and its first parent, without checking out PR files or running
   # contributor code. skip_infra=true only when every one of them is on the short list below. Anything else (another path,
-  # a name that Git quotes, a link or an executable file, files that could not be read) runs every test. The site job always runs.
+  # a name that Git quotes, a link or an executable file, files that could not be read) runs every test.
+  # skip_site=true (the site job too) only when every one of them is a physics or computer-science result's file that its own
+  # check reads (physics-check.yml, cs-check.yml) by its exact name: no script of the site job reads evidence/, and none of
+  # these names is a .ts or .tsx file of its type check.
   # (An "[infra]" title or more than 50 files: not asked, so those tests do not wait for this job.)
   batch_scope:
     needs: source
@@ -332,6 +368,7 @@ jobs:
     timeout-minutes: 2
     outputs:
       skip_infra: ${{ steps.scope.outputs.skip_infra }}
+      skip_site: ${{ steps.scope.outputs.skip_site }}
     steps:
       - *get-tree
       - id: scope
@@ -353,9 +390,14 @@ jobs:
           # One line a file; a renamed file is two, its old path and its new one. A failed diff must never authorize a skip.
           delta=$(git diff-tree -r --no-renames "$GITHUB_SHA^1" "$GITHUB_SHA")
           line=$'^:(000000|100644) (100644|000000) [0-9a-f]+ [0-9a-f]+ ([AMD])\t([A-Za-z0-9._/-]+)$'
+          result='^evidence/(physics/[a-z0-9-]+/[A-Za-z0-9-]+-[0-9]+/(run\.py|claim\.json|README\.md|review\.md)|cs/[a-z0-9-]+/[A-Za-z0-9-]+-[0-9]+/(answer\.txt|claim\.json|README\.md))$'
+          site=true
           while IFS= read -r file; do
             [[ $file =~ $line ]] || exit 0
             change=${BASH_REMATCH[3]} path=${BASH_REMATCH[4]}
+            # An added file of a physics or computer-science result: no test of this workflow reads it.
+            if [[ $change == A && $path =~ $result ]]; then continue; fi
+            site=false
             if [[ $path == *..* ]]; then exit 0
             elif [[ $change == A && $path =~ ^content/proposals/[a-z0-9][a-z0-9-]{4,70}\.json$ ]]; then continue
             elif [[ $change == A && $path =~ ^evidence/physics/[a-z0-9-]+/[A-Za-z0-9-]+-[0-9]+/[A-Za-z0-9._-]+$ ]]; then continue
@@ -368,6 +410,7 @@ jobs:
             fi
           done <<< "$delta"
           echo "skip_infra=true" >> "$GITHUB_OUTPUT"
+          [[ $site == false ]] || echo "skip_site=true" >> "$GITHUB_OUTPUT"
   batch:
     needs: [source, batch_scope]
     # A skipped, failed or inconclusive check must still run the batch tests.
@@ -386,14 +429,18 @@ jobs:
       - name: The other readers (CodeQL, physics-check), and GitHub's archive over HTTP (redirect, export attributes, submodules)
         run: bash tests/test_read_tree_users.sh
       - name: The site's own lane in the batch job (tools/site_lane.sh, batch-pr.yml's site-<n> jobs)
-        run: bash tests/test_site_lane.sh && bash tests/test_lane_dispatch.sh && bash tests/test_ws_cache_fetch.sh && bash tests/test_batch_setup.sh && bash tests/test_lanes_restart.sh && bash tests/test_site_claim_twice.sh && bash tests/test_lanes_push_gap.sh && bash tests/test_review_blob.sh
+        run: bash tests/test_site_lane.sh && bash tests/test_lane_dispatch.sh && bash tests/test_ws_cache_fetch.sh && bash tests/test_git_wait.sh && bash tests/test_main_clone.sh && bash tests/test_batch_setup.sh && bash tests/test_lanes_restart.sh && bash tests/test_site_claim_twice.sh && bash tests/test_lanes_push_gap.sh && bash tests/test_review_blob.sh && bash tests/test_site_on_main_unread.sh
       - name: The site gate (site-gate.yml, tools/site_lane.sh SITE_LANE_GATE=1; batch-pr.yml's job gate)
         run: bash tests/test_site_gate.sh
       - name: The [batch] and [site] lanes through the publisher (.github/publisher-lanes, PB4; a stubbed decision store)
         run: bash tests/test_publisher_lanes.sh && bash tests/test_publisher_lanes_batch.sh && bash tests/test_publisher_lanes_site.sh
+      - name: When each site lane ends (batch-pr.yml, SITE_LANE_STAGGER)
+        run: bash tests/test_lane_stagger.sh
   site:
     name: test (site, build, browser, sweep)
-    if: (github.repository == 'lefttosolve2/open-math-agents' || github.ref != 'refs/heads/main')
+    # (only after batch_scope: a skipped, failed or inconclusive batch_scope runs it, as before)
+    needs: batch_scope
+    if: ${{ (github.repository == 'lefttosolve2/open-math-agents' || github.ref != 'refs/heads/main') && !cancelled() && !(needs.batch_scope.result == 'success' && needs.batch_scope.outputs.skip_site == 'true') }}
     runs-on: ubuntu-latest
     timeout-minutes: 50   # (14 to 20 of its own, and the read: about 5, or up to 25 when GitHub refuses it)
     steps:
@@ -415,12 +462,17 @@ jobs:
         run: node --experimental-strip-types --no-warnings --test tests/submit.test.mjs tests/prereqhold.test.mjs tests/hzreceipt.test.mjs tests/acceptshadow.test.mjs tests/acceptroute.test.mjs tests/acceptaudit.test.mjs tests/acceptledger9.test.mjs tests/acceptledger10.test.mjs tests/acceptledger12.test.mjs
       - name: The site's index of main (lib/mainindex.ts, tools/main_sync.py, the main_sync queue action, --main-observe)
         run: node --experimental-strip-types --no-warnings --test tests/mainindex.test.mjs && bash tests/test_main_sync.sh && bash tests/test_main_observe.sh
+      - name: Status and queue pages (rules, collector, alerts)
+        run: node --experimental-strip-types --no-warnings --test tests/opsstatus.test.mjs
       - name: Team board helpers (snippet rules, PLAN parsing, credit matching, suggestions)
         id: team
         run: node --experimental-strip-types --no-warnings --test tests/team.test.mjs
       - name: Contributor badges, chart series, submission snapshots, profile handle case, announced claims and queue place estimates (display only)
         id: badges
         run: node --experimental-strip-types --no-warnings --test tests/badges.test.mjs tests/profile-handle.test.mjs tests/pending-snapshot.test.mjs tests/earliest-pr.test.mjs tests/taken-core.test.mjs tests/otherprs.test.mjs tests/queueplace.test.mjs tests/upstreamdecls.test.mjs tests/auditstatic.test.mjs tests/catalog-integrity.test.mjs tests/auditors.test.mjs tests/levels.test.mjs tests/claims.test.mjs
+      - name: Rewritten statements (content/rewrites, scripts/rewrites.mjs, scripts/rewrites_pack.py)
+        id: rewrites
+        run: node --no-warnings --test tests/rewrites.test.mjs
       - name: Search-engine helpers (sitemap index and children, JSON-LD, problem descriptions)
         run: node --experimental-strip-types --no-warnings --test tests/seo.test.mjs
       - name: Light and dark (the script in the page head, the remembered choice, the colours)
@@ -463,6 +515,8 @@ jobs:
         run: python3 -I tests/test_biology_check.py && python3 -I tests/test_biology_evidence.py && python3 -I tests/test_biology_parity.py && python3 -I tests/test_biology_challenges.py && node --experimental-strip-types --no-warnings --test tests/biology.test.mjs tests/biology-challenges.test.mjs tests/biology-plain.test.mjs tests/biology-roles.test.mjs tests/deskd1.test.mjs tests/deskheld.test.mjs tests/deskthrottle.test.mjs tests/deskelsewhere.test.mjs tests/deskonmain.test.mjs $(ls tests/stepinfo-redfile.test.mjs 2> /dev/null) tests/biology-event.test.mjs tests/biology-handoff.test.mjs tests/biology-openprs.test.mjs tests/biology-own-role.test.mjs tests/biology-pending.test.mjs tests/biology-reviewpr.test.mjs tests/join-preview.test.mjs tests/join-text.test.mjs tests/join-focus.test.mjs tests/lead-fresh.test.mjs tests/lead-race.test.mjs
       - name: Computer-science section (its catalogue, the desk, the agent's brief, its Lean problems, credit, off without NEXT_PUBLIC_CS)
         run: node --experimental-strip-types --no-warnings --test tests/cs.test.mjs tests/cs-lean.test.mjs tests/cs-points.test.mjs tests/desk-cs.test.mjs tests/mcp-cs.test.mjs
+      - name: Chemistry section (its catalogue, the script that writes it, its Lean problems, the desk, off without NEXT_PUBLIC_CHEMISTRY)
+        run: node --experimental-strip-types --no-warnings --test tests/chemistry.test.mjs tests/desk-chemistry.test.mjs
       - name: Computer-science checks (the check of a pull request, the record, our checking programs against known objects and hostile files)
         run: |
           python3 -I tests/test_cs_check.py && python3 -I tests/test_cs_record.py && python3 -I tools/cs/tests/test_records.py content/cs/problems.json
@@ -514,6 +568,8 @@ jobs:
         run: BASE=http://localhost:3123 node tests/biology.e2e.mjs && BASE=http://localhost:3123 node tests/biology-challenges.e2e.mjs && BASE=http://localhost:3123 node tests/biology-collab.e2e.mjs
       - name: Computer-science section stays hidden without NEXT_PUBLIC_CS
         run: BASE=http://localhost:3123 node tests/cs.e2e.mjs
+      - name: Chemistry section stays hidden without NEXT_PUBLIC_CHEMISTRY
+        run: BASE=http://localhost:3123 node tests/chemistry.e2e.mjs
       - name: Login stays hidden without its settings (no Log in link, /login and /api/auth are 404)
         run: BASE=http://localhost:3123 node tests/auth.e2e.mjs
       - name: Sweep 2,000 random problems and check the queue purge against its mock site
@@ -528,7 +584,7 @@ jobs:
           exit "$status"
       - name: Report which step failed
         if: failure()
-        run: echo "::error title=failed steps::team=${{ steps.team.outcome }} badges=${{ steps.badges.outcome }} d1sync=${{ steps.d1sync.outcome }} science=${{ steps.science.outcome }} physics=${{ steps.physics.outcome }} biology=${{ steps.biology.outcome }} auth=${{ steps.auth.outcome }} build=${{ steps.build.outcome }} browser=${{ steps.browser.outcome }} sweep=${{ steps.sweep.outcome }}"
+        run: echo "::error title=failed steps::team=${{ steps.team.outcome }} badges=${{ steps.badges.outcome }} rewrites=${{ steps.rewrites.outcome }} d1sync=${{ steps.d1sync.outcome }} science=${{ steps.science.outcome }} physics=${{ steps.physics.outcome }} biology=${{ steps.biology.outcome }} auth=${{ steps.auth.outcome }} build=${{ steps.build.outcome }} browser=${{ steps.browser.outcome }} sweep=${{ steps.sweep.outcome }}"
   # The site's claims on the remote checking server: about 31 minutes of cases one after another, nearly all of it the
   # timers under test (deadlines, leases, renewals, back-offs), not work. So the cases run as 6 shards at once on this one
   # runner (TEST_PARALLEL=6: dealt by their measured seconds, each shard with its own mock servers and files), about 6

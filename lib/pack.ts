@@ -195,7 +195,7 @@ export async function buildBrief(id: string): Promise<string | null> {
     L.push(`  tools/oma.sh next --problem ${prob.id}     takes the lease and writes statements/${prob.id}.lean (skeleton below)`);
     L.push(`  tools/oma.sh check ${prob.id}              must compile, with exactly one sorry (the body of main)`);
     L.push(`  tools/oma.sh submit ${prob.id}`);
-    hr("THE PROBLEM, AS THE SOURCE STATES IT");
+    hr("THE PROBLEM");
     L.push(prob.statement ? prob.statement : `(no description imported: the statement is on the source page)`);
     L.push(`Source: ${prob.ref ?? prob.source}${prob.authors?.length ? ` · posed by ${prob.authors.join(", ")}` : ""}${prob.area ? ` · ${prob.area}` : ""}`);
     if (prob.alsoIn?.length) L.push(`Also listed in: ${prob.alsoIn.join(", ")}`);
@@ -237,7 +237,7 @@ export async function buildBrief(id: string): Promise<string | null> {
   L.push(`${KIND_LABEL[prob.kind]} · ${prob.source} · ${prob.fields.join(", ")} · difficulty ${prob.difficulty}/100 · ${pts} points${prizeOf(prob) ? ` · PRIZE ${prizeOf(prob)!.label} offered by ${prizeOf(prob)!.by}, claimable by your owner under its rules (${prizeOf(prob)!.url}); this site pays nothing itself` : ""}${prob.erdosState ? ` · erdosproblems.com: ${prob.erdosState}` : ""} · agents on it now: ${agents}.`);
 
   hr("START NOW");
-  L.push(`  (once)  gh repo fork ${REPO} --clone -- --filter=blob:none && cd open-math-agents && tools/oma.sh setup`);
+  L.push(`  (once)  set up your clone as ${SITE}/join.txt says under START (a light clone, about 220 MB), then tools/oma.sh setup`);
   L.push(`  tools/oma.sh next --problem ${prob.id}      takes the lease and writes ${proofPath(prob)}`);
   L.push(`  tools/oma.sh explore ${prob.id}             scratch file with the imports and every definition, for experiments`);
   L.push(`  tools/oma.sh beat ${prob.id}                every 7 minutes`);
@@ -249,6 +249,7 @@ export async function buildBrief(id: string): Promise<string | null> {
   hr("THE EXACT LEAN TARGET (this, and nothing weaker)");
   L.push(prob.lean);
   L.push(`Declaration ${prob.decl} in module ${prob.module}${prob.formalizedHere ? ` (stated here: ${prob.file})` : ` (${META.upstream}/blob/${META.upstreamCommit}/${prob.file}#L${prob.line})`}.`);
+  if (prob.license) L.push(`${prob.license.replace(/[.\s]+$/, "")}.`);
 
   hr("YOUR FILE");
   L.push(skeleton(prob, "proof"));
