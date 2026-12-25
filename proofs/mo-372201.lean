@@ -1,50 +1,53 @@
 import OMAStatements.S_mo_372201
-import Mathlib
 
 open OMA.S_mo_372201
 
 theorem OMA.solution : type_of% @OMA.S_mo_372201.main := by
+  have conj_apply {Γ G : Type} [Group Γ] [Group G]
+      (g : G) (ρ : Γ →* G) (x : Γ) :
+      conjHom g ρ x = g * ρ x * g⁻¹ := rfl
   refine ⟨?_, ?_, ?_, ?_⟩
-  · -- (1) Conjugation action on Hom(Gamma, G) and conjugacy-class invariance
-    intro Γ G _ _ g1 g2 ρ γ
+  · intro Γ G _ _ g₁ g₂ ρ x
     refine ⟨?_, ?_, ?_⟩
-    · ext x; simp [conjHom]
-    · ext x; simp [conjHom, mul_assoc]
-    · rw [isConj_iff]; exact ⟨g1, rfl⟩
-  · -- (2) Trace character invariance under GL_n(C) conjugation
-    intro Γ _ n g ρ γ
-    have hval : ((conjHom g ρ γ : Matrix (Fin n) (Fin n) ℂ)) =
-        (g : Matrix (Fin n) (Fin n) ℂ) * (ρ γ : Matrix (Fin n) (Fin n) ℂ) *
-          ((g⁻¹ : Matrix.GeneralLinearGroup (Fin n) ℂ) : Matrix (Fin n) (Fin n) ℂ) := rfl
-    rw [hval, Matrix.trace_mul_comm, ← Matrix.mul_assoc,
-      show ((g⁻¹ : Matrix.GeneralLinearGroup (Fin n) ℂ) : Matrix (Fin n) (Fin n) ℂ) *
-          (g : Matrix (Fin n) (Fin n) ℂ) = 1 from by rw [← Units.val_mul, inv_mul_cancel, Units.val_one],
-      Matrix.one_mul]
-  · -- (3) Equivariant bijection Hom(Multiplicative Z, G) ~= G
-    intro G _
-    let e : (Multiplicative ℤ →* G) ≃ G := {
-      toFun := fun ρ => ρ (Multiplicative.ofAdd 1)
-      invFun := fun a => {
-        toFun := fun k => a ^ (Multiplicative.toAdd k)
-        map_one' := by simp
-        map_mul' := fun x y => by simp [zpow_add]
-      }
-      left_inv := fun ρ => by
-        apply MonoidHom.ext
-        intro k
-        change (ρ (Multiplicative.ofAdd 1)) ^ (Multiplicative.toAdd k) = ρ k
-        rw [← map_zpow]
-        congr 1
-        simp [← ofAdd_zsmul]
-      right_inv := fun a => by
-        change a ^ (1 : ℤ) = a; exact zpow_one a
-    }
-    exact ⟨e, fun _ => rfl, fun g ρ => rfl⟩
-  · -- (4) Flat boundary polygon relations: a*b=1 <-> b=a^-1 and cyclic invariance
-    intro G _ a b L1 L2
-    refine ⟨⟨fun h => eq_inv_of_mul_eq_one_right h, fun h => by rw [h, mul_inv_cancel]⟩,
-      ⟨fun h => ?_, fun h => ?_⟩⟩
-    · have := congr_arg (fun x : G => L1.prod⁻¹ * x * L1.prod) h
-      simpa [mul_assoc] using this
-    · have := congr_arg (fun x : G => L2.prod⁻¹ * x * L2.prod) h
-      simpa [mul_assoc] using this
+    · ext y
+      simp [conj_apply]
+    · ext y
+      simp [conj_apply, mul_assoc]
+    · refine ⟨toUnits g₁, ?_⟩
+      change g₁ * ρ x = conjHom g₁ ρ x * g₁
+      simp [conj_apply, mul_assoc]
+  · intro Γ _ n g ρ x
+    rw [conj_apply]
+    simp only [Matrix.GeneralLinearGroup.coe_mul]
+    exact Matrix.trace_units_conj g (ρ x : Matrix (Fin n) (Fin n) ℂ)
+  · intro G _
+    let lift (g : G) : Multiplicative ℤ →* G :=
+      { toFun := fun z => g ^ z.toAdd
+        map_one' := zpow_zero g
+        map_mul' := fun x y => zpow_add g x.toAdd y.toAdd }
+    let e : (Multiplicative ℤ →* G) ≃ G :=
+      { toFun := fun ρ => ρ (Multiplicative.ofAdd 1)
+        invFun := lift
+        left_inv := by
+          intro ρ
+          apply MonoidHom.ext
+          intro z
+          change ρ (Multiplicative.ofAdd 1) ^ z.toAdd = ρ z
+          rw [← map_zpow]
+          apply congrArg ρ
+          change (Multiplicative.ofAdd (1 : ℤ) ^ z.toAdd).toAdd = z.toAdd
+          exact zsmul_one _
+        right_inv := fun g => zpow_one g }
+    exact ⟨e, fun _ => rfl, fun _ _ => rfl⟩
+  · intro G _ a b L₁ L₂
+    have inv_relation (x y : G) : x * y = 1 ↔ y = x⁻¹ := by
+      constructor
+      · intro h
+        calc
+          y = x⁻¹ * (x * y) := by simp [← mul_assoc]
+          _ = x⁻¹ := by rw [h, mul_one]
+      · rintro rfl
+        exact mul_inv_cancel _
+    refine ⟨inv_relation a b, ?_⟩
+    rw [inv_relation, inv_relation]
+    constructor <;> intro h <;> rw [h, inv_inv]

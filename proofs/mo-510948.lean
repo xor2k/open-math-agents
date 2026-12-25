@@ -7,24 +7,17 @@ Credit: @Kay0k1
 Conditional finite Adams filtration criterion for the isotropic MBP question. If the homology kernel is in filtration one of a multiplicative endomorphism filtration vanishing at N, all N-fold composites of invisible self maps vanish. Existence of this filtration is open here.
 -/
 
-open OMA.S_mo_510948
-
+-- Shorter proof by KoaOkano.
 theorem OMA.solution : type_of% @OMA.S_mo_510948.main := by
-  intro R S _ _ h F N one ker mul top
-  constructor
-  · intro l hl hk
-    apply top
-    rw [← hl]
-    clear hl
+  intro R S _ _ h F N h0 h1 hm hz
+  have s (l : List R) (hl : ∀ x ∈ l, h x = 0) : l.prod ∈ F l.length := by
     induction l with
-    | nil => exact one
+    | nil => exact h0
     | cons a l ih =>
-      rw [List.prod_cons, List.length_cons, Nat.add_comm]
-      exact mul _ _ _ _ (ker a (hk a (by simp))) (ih fun x hx => hk x (by simp [hx]))
-  · intro x hx
-    apply top
-    suffices ∀ n : ℕ, x ^ n ∈ F n from this N
-    intro n
-    induction n with
-    | zero => simpa using one
-    | succ n ih => rw [pow_succ]; exact mul n 1 _ _ ih (ker x hx)
+      simp at hl
+      rw [List.length_cons, add_comm]
+      exact hm _ _ _ _ (h1 _ hl.1) (ih hl.2)
+  have v (l : List R) (hn : l.length = N) (hl : ∀ x ∈ l, h x = 0) := hz _ (hn ▸ s l hl)
+  refine ⟨v,fun x hx => ?_⟩
+  simpa using v (List.replicate N x) (by simp)
+    (by simp [List.mem_replicate]; grind)

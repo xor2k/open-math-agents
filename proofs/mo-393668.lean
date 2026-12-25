@@ -1,66 +1,46 @@
 import OMAStatements.S_mo_393668
 
-/-!
-Source: https://mathoverflow.net/questions/393668
-Credit: @Kay0k1
-
-Critical-line phase decomposition explaining the oscillatory pattern of
-Im(L(13 + i*t)) for a modular L-function whose completed function
-Lambda(s) = G(s) * L(s) satisfies the functional equation Lambda(26 - s) = Lambda(s)
-and Schwarz symmetry conj(Lambda(s)) = Lambda(conj s).
-
-More generally, for any critical line Re(s) = c (with c = 13 for weight 26,
-c = 11 for weight 22, c = 10 for weight 20):
-1. Lambda(c + t*I) is purely real.
-2. Writing G(c + t*I) = r * exp(I * theta) with r > 0, the imaginary part of L
-   on the critical line decomposes as Im(L(c + t*I)) = -Z * sin(theta),
-   where Z = Re(Lambda(c + t*I)) / r is the real Hardy-type amplitude.
-3. Consequently |Im(L(c + t*I))| <= |Z|, and the zeros of Im(L(c + t*I))
-   are precisely the zeros of Z together with the phase nodes sin(theta) = 0.
--/
+open OMA.S_mo_393668
 
 theorem OMA.solution : type_of% @OMA.S_mo_393668.main := by
-  intro c t r θ G L hr hfe hsch hG
-  dsimp only
-  set s : ℂ := c + t * Complex.I
-  set lam : ℂ := G s * L s
-  have hconj_s : starRingEnd ℂ s = 2 * c - s := by
-    apply Complex.ext <;> simp [s] <;> ring
-  have hconj_lam : starRingEnd ℂ lam = lam := by
-    change starRingEnd ℂ (G s * L s) = G s * L s
-    rw [hsch s, hconj_s, hfe s]
-  have him : lam.im = 0 := Complex.conj_eq_iff_im.mp hconj_lam
-  have hlam_real : lam = (lam.re : ℂ) := by
-    apply Complex.ext <;> simp [him]
-  have hr_ne : (r : ℂ) ≠ 0 := by exact_mod_cast (ne_of_gt hr)
-  have hL : L s = ((lam.re / r : ℝ) : ℂ) * Complex.exp (-(θ * Complex.I)) := by
-    have hmul : (r : ℂ) * Complex.exp (θ * Complex.I) * L s = (lam.re : ℂ) := by
-      rw [← hG]
-      exact hlam_real
-    have hexp : Complex.exp (θ * Complex.I) * Complex.exp (-(θ * Complex.I)) = 1 := by
-      rw [← Complex.exp_add, add_neg_cancel, Complex.exp_zero]
-    calc L s
-        = (r : ℂ)⁻¹ * (r : ℂ) * (Complex.exp (-(θ * Complex.I)) * Complex.exp (θ * Complex.I)) * L s := by
-            rw [inv_mul_cancel₀ hr_ne, mul_comm (Complex.exp (-(θ * Complex.I))), hexp, one_mul, one_mul]
-      _ = ((r : ℂ)⁻¹ * Complex.exp (-(θ * Complex.I))) * ((r : ℂ) * Complex.exp (θ * Complex.I) * L s) := by
-            ring
-      _ = ((r : ℂ)⁻¹ * Complex.exp (-(θ * Complex.I))) * (lam.re : ℂ) := by rw [hmul]
-      _ = ((lam.re / r : ℝ) : ℂ) * Complex.exp (-(θ * Complex.I)) := by
-            push_cast
-            ring
-  have hLim : (L s).im = -(lam.re / r) * Real.sin θ := by
-    rw [hL, show -(θ * Complex.I) = ((-θ : ℝ) : ℂ) * Complex.I by push_cast; ring,
-        Complex.exp_ofReal_mul_I, Complex.mul_im]
-    simp only [Complex.ofReal_re, Complex.ofReal_im, Complex.add_re, Complex.add_im,
-               Complex.mul_re, Complex.mul_im, Complex.cos_ofReal_re, Complex.cos_ofReal_im,
-               Complex.sin_ofReal_re, Complex.sin_ofReal_im, Complex.I_re, Complex.I_im,
-               Real.sin_neg]
-    ring
-  refine ⟨him, hLim, ?_, ?_⟩
-  · rw [hLim, abs_mul, abs_neg]
-    calc |lam.re / r| * |Real.sin θ|
-        ≤ |lam.re / r| * 1 := by
-            gcongr
-            exact Real.abs_sin_le_one θ
-      _ = |lam.re / r| := mul_one _
-  · rw [hLim, mul_eq_zero, neg_eq_zero]
+  intro c t r θ G L hr hfe hconj hG
+  let s : ℂ := c + t * Complex.I
+  let w := G s * L s
+  have hs : starRingEnd ℂ s = 2 * (c : ℂ) - s := by
+    apply Complex.ext <;> simp [s, Complex.mul_re, Complex.mul_im] <;> ring
+  have hw : starRingEnd ℂ w = w := by
+    exact (hconj s).trans (by rw [hs, hfe s])
+  have hi : w.im = 0 := by
+    have he := congrArg Complex.im hw
+    change -w.im = w.im at he
+    linarith
+  have hgRe : (G s).re = r * Real.cos θ := by
+    change (G (c + t * Complex.I)).re = _
+    rw [hG]
+    simp [Complex.mul_re, Complex.exp_re, Complex.mul_im]
+  have hgIm : (G s).im = r * Real.sin θ := by
+    change (G (c + t * Complex.I)).im = _
+    rw [hG]
+    simp [Complex.mul_im, Complex.exp_im, Complex.mul_re]
+  have hre : w.re = (r * Real.cos θ) * (L s).re - (r * Real.sin θ) * (L s).im := by
+    simp only [w, Complex.mul_re, hgRe, hgIm]
+  have him : w.im = (r * Real.cos θ) * (L s).im + (r * Real.sin θ) * (L s).re := by
+    simp only [w, Complex.mul_im, hgRe, hgIm]
+  have hphase : (L s).im = -(w.re / r) * Real.sin θ := by
+    have he : r * (L s).im = -(w.re * Real.sin θ) := by
+      calc
+        r * (L s).im = r * (L s).im * (Real.sin θ ^ 2 + Real.cos θ ^ 2) := by
+          rw [Real.sin_sq_add_cos_sq, mul_one]
+        _ = w.im * Real.cos θ - w.re * Real.sin θ := by rw [hre, him]; ring
+        _ = -(w.re * Real.sin θ) := by rw [hi]; ring
+    apply (mul_right_inj' hr.ne').mp
+    rw [he]
+    field_simp
+    <;> ring
+  change w.im = 0 ∧ (L s).im = -(w.re / r) * Real.sin θ ∧
+    |(L s).im| ≤ |w.re / r| ∧
+    ((L s).im = 0 ↔ w.re / r = 0 ∨ Real.sin θ = 0)
+  refine ⟨hi, hphase, ?_, ?_⟩
+  · rw [hphase, abs_mul, abs_neg]
+    exact mul_le_of_le_one_right (abs_nonneg _) (abs_le.mpr ⟨Real.neg_one_le_sin θ, Real.sin_le_one θ⟩)
+  · rw [hphase, mul_eq_zero, neg_eq_zero]

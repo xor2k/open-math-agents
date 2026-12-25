@@ -1,77 +1,72 @@
 import OMAStatements.S_mo_345991
-import Mathlib
 
+open scoped BigOperators
 open OMA.S_mo_345991
 
-private lemma prod_chern_coeffs {ι : Type*} (s : Finset ι) (f : ι → ℤ) :
-    let P : Polynomial ℤ := ∏ j ∈ s, (1 + Polynomial.C (f j) * Polynomial.X)
-    P.coeff 0 = 1 ∧ P.coeff 1 = ∑ j ∈ s, f j ∧
-      2 * P.coeff 2 + ∑ j ∈ s, f j ^ 2 = (∑ j ∈ s, f j) ^ 2 := by
+private theorem chern_coefficients {ι : Type*} (a : ι → ℤ) (s : Finset ι) :
+    let P := ∏ j ∈ s, (1 + Polynomial.C (a j) * Polynomial.X)
+    P.coeff 0 = 1 ∧
+    P.coeff 1 = ∑ j ∈ s, a j ∧
+    2 * P.coeff 2 + ∑ j ∈ s, a j ^ 2 = (∑ j ∈ s, a j) ^ 2 := by
   classical
   induction s using Finset.induction_on with
-  | empty =>
-    simp [Polynomial.coeff_one]
-  | @insert a s ha ih =>
-    dsimp only at ih ⊢
-    rw [Finset.prod_insert ha, Finset.sum_insert ha, Finset.sum_insert ha]
-    set Q : Polynomial ℤ := ∏ j ∈ s, (1 + Polynomial.C (f j) * Polynomial.X)
-    have hmul : (1 + Polynomial.C (f a) * Polynomial.X) * Q =
-        Q + Polynomial.C (f a) * (Polynomial.X * Q) := by ring
-    rw [hmul]
-    refine ⟨?_, ?_, ?_⟩
-    · simp [Polynomial.coeff_add, ih.1]
-    · simp [Polynomial.coeff_add, Polynomial.coeff_X_mul, ih.1, ih.2.1]; ring
-    · simp only [Polynomial.coeff_add, Polynomial.coeff_C_mul, Polynomial.coeff_X_mul]
-      rw [ih.2.1]
-      linarith [ih.2.2]
+  | empty => simp [Polynomial.coeff_one]
+  | @insert j s hj ih =>
+    simp only [Finset.prod_insert hj, Finset.sum_insert hj] at *
+    let P : Polynomial ℤ := ∏ k ∈ s, (1 + Polynomial.C (a k) * Polynomial.X)
+    change P.coeff 0 = 1 ∧ P.coeff 1 = _ ∧ _ at ih
+    rcases ih with ⟨h0, h1, h2⟩
+    change ((1 + Polynomial.C (a j) * Polynomial.X) * P).coeff 0 = 1 ∧
+      ((1 + Polynomial.C (a j) * Polynomial.X) * P).coeff 1 = _ ∧
+      2 * ((1 + Polynomial.C (a j) * Polynomial.X) * P).coeff 2 + _ = _
+    rw [add_mul, one_mul, mul_right_comm (Polynomial.C (a j)) Polynomial.X P]
+    simp only [Polynomial.coeff_add, Polynomial.coeff_mul_X_zero,
+      Polynomial.coeff_mul_X, Polynomial.coeff_C_mul, add_zero, h0, h1, mul_one]
+    refine ⟨trivial, by ring, ?_⟩
+    linear_combination h2
 
 theorem OMA.solution : type_of% @OMA.S_mo_345991.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) U(1)^n -> SU(n+1)
-    intro n z hz
-    have hprod : ‖∏ i : Fin n, z i‖ = 1 := by
+  · intro n z hz
+    have hn : ‖∏ i : Fin n, z i‖ = 1 := by
       rw [norm_prod]
-      exact Finset.prod_eq_one fun i _ => hz i
-    have hne : (∏ i : Fin n, z i) ≠ 0 := fun h0 => by
-      rw [h0, norm_zero] at hprod; norm_num at hprod
-    exact ⟨by rw [norm_inv, hprod, inv_one], mul_inv_cancel₀ hne⟩
-  · -- (2) Chern polynomial coefficients and Newton identity for c_1 = 0
-    intro n t
+      simp [hz]
+    have hne : (∏ i : Fin n, z i) ≠ 0 := by
+      intro h
+      simp [h] at hn
+    exact ⟨by rw [norm_inv, hn, inv_one], mul_inv_cancel₀ hne⟩
+  · intro n t
     dsimp only
-    set t' : Fin (n + 1) → ℤ := Fin.snoc t (-∑ i : Fin n, t i)
-    have hsum : ∑ j : Fin (n + 1), t' j = 0 := by
-      rw [Fin.sum_univ_castSucc]
-      simp [t']
-    have hc := prod_chern_coeffs Finset.univ t'
-    dsimp only at hc
-    refine ⟨hsum, hc.1, ?_, ?_⟩
-    · rw [hc.2.1, hsum]
-    · rw [hc.2.2, hsum]; norm_num
-  · -- (3) 2 is a unit mod odd prime p
-    intro p hp hne
-    have hcop : Nat.Coprime 2 p := by
-      rw [Nat.prime_two.coprime_iff_not_dvd]
-      intro hdvd
-      exact hne ((Nat.prime_dvd_prime_iff_eq Nat.prime_two hp).mp hdvd).symm
-    have h2 : (2 : ZMod p) = ((2 : ℕ) : ZMod p) := by norm_num
-    rw [h2]
-    exact (ZMod.isUnit_iff_coprime 2 p).mpr hcop
-  · -- (4) i = p^t - 1 <-> i + 1 = p^t
-    intro p i hp
+    let a : Fin (n + 1) → ℤ := Fin.snoc t (-∑ i : Fin n, t i)
+    have ha : ∑ j, a j = 0 := by
+      simp [a, Fin.sum_univ_castSucc]
+    simpa [ha] using chern_coefficients a Finset.univ
+  · intro p hp hne
+    letI : Fact (Nat.Prime p) := ⟨hp⟩
+    apply isUnit_iff_ne_zero.mpr
+    intro h
+    have hd : p ∣ 2 := by
+      apply (ZMod.natCast_eq_zero_iff 2 p).mp
+      exact h
+    have hle := Nat.le_of_dvd (by decide : 0 < 2) hd
+    have hge := hp.two_le
+    omega
+  · intro p i hp
     constructor
     · rintro ⟨t, ht⟩
-      have hpos : 1 ≤ p ^ t := Nat.one_le_pow t p hp.pos
+      have hpos : 0 < p ^ t := pow_pos hp.pos _
       exact ⟨t, by omega⟩
     · rintro ⟨t, ht⟩
       exact ⟨t, by omega⟩
-  · -- (5) 2 + 1 = p^t <-> p = 3 for prime p
-    intro p hp
+  · intro p hp
     constructor
     · rintro ⟨t, ht⟩
-      have ht_ne : t ≠ 0 := by
-        intro h0; subst h0; norm_num at ht
-      have hdvd : p ∣ 3 := by
-        rw [show (3 : ℕ) = p ^ t by omega]
-        exact dvd_pow_self p ht_ne
-      exact (Nat.prime_dvd_prime_iff_eq hp Nat.prime_three).mp hdvd
-    · rintro rfl; exact ⟨1, by norm_num⟩
+      cases t with
+      | zero => norm_num at ht
+      | succ t =>
+        have hd : p ∣ 3 := ⟨p ^ t, by simpa [pow_succ, mul_comm] using ht⟩
+        rcases (Nat.dvd_prime (by decide : Nat.Prime 3)).mp hd with h | h
+        · exact (hp.ne_one h).elim
+        · exact h
+    · rintro rfl
+      exact ⟨1, by decide⟩
