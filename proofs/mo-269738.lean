@@ -1,305 +1,222 @@
 import OMAStatements.S_mo_269738
-
+import Mathlib
+namespace OMA_H_O
 open OMA.S_mo_269738
 
-namespace OMA.P_mo_269738
+lemma cv {n : ℕ} (hn : 0 < n) (i : Fin n) :
+    (cycNext hn i).1 = if i.1 + 1 = n then 0 else i.1 + 1 := by
+  have := i.2
+  unfold cycNext
+  split_ifs with h
+  · simp [h]
+  · exact Nat.mod_eq_of_lt (by omega)
 
-def area (u v : ℂ) : ℝ := u.im * v.re - u.re * v.im
-
-theorem area_cross (u v : ℂ) : (u * starRingEnd ℂ v).im = area u v := by
-  simp [Complex.mul_im, area, sub_eq_add_neg, add_comm]
-
-theorem area_smul (r s : ℝ) (u v : ℂ) : area (r • u) (s • v) = r * s * area u v := by
-  simp [area, Complex.real_smul, Complex.mul_re, Complex.mul_im]
-  ring
-
-theorem strict_triangle (u v : ℂ) (h : area u v ≠ 0) : ‖u + v‖ < ‖u‖ + ‖v‖ := by
-  refine lt_of_le_of_ne (norm_add_le u v) fun he => ?_
-  have hv : ‖v‖ ≠ 0 := by
-    intro hz
-    apply h
-    simp [norm_eq_zero.mp hz, area]
-  have he' := congrArg (fun w : ℂ => area w ((1 : ℝ) • v)) (norm_add_eq_iff_real.mp he)
-  rw [area_smul, area_smul, mul_one, mul_one] at he'
-  have hz : area v v = 0 := by unfold area; ring
-  rw [hz, mul_zero] at he'
-  exact (mul_ne_zero hv h) he'
-
-theorem split_length (a b : ℂ) (s : ℝ) (hs : 0 ≤ s) (hs' : s ≤ 1) :
-    let p := a + s • (b - a)
-    ‖a - p‖ + ‖b - p‖ = ‖a - b‖ := by
-  dsimp only
-  rw [show a - (a + s • (b - a)) = (-s) • (b - a) by simp [Complex.real_smul],
-      show b - (a + s • (b - a)) = (1 - s) • (b - a) by
-        push_cast [Complex.real_smul]; ring,
-      norm_smul, norm_smul, Real.norm_eq_abs, Real.norm_eq_abs,
-      abs_neg, abs_of_nonneg hs, abs_of_nonneg (sub_nonneg.mpr hs'), norm_sub_rev a b]
-  ring
-
-theorem shorter {a b c d : ℂ} (h : properlyCross a b c d) :
+lemma cross_lt (a b c d : ℂ) (h : properlyCross a b c d) :
     ‖a - c‖ + ‖b - d‖ < ‖a - b‖ + ‖c - d‖ := by
-  obtain ⟨⟨s, t, hs, hs', ht, ht', hst⟩, harea⟩ := h
-  rw [area_cross] at harea
-  let p := a + s • (b - a)
-  have hp : p = c + t • (d - c) := by
-    simp only [p, Complex.real_smul]
-    push_cast at hst
-    linear_combination hst
-  have hc : area (a - p) (p - c) ≠ 0 := by
-    rw [show a - p = (-s) • (b - a) by simp [p, Complex.real_smul],
-        show p - c = t • (d - c) by rw [hp]; abel, area_smul]
-    exact mul_ne_zero (mul_ne_zero (neg_ne_zero.mpr hs.ne') ht.ne') harea
-  have h₁ := strict_triangle _ _ hc
-  rw [sub_add_sub_cancel, norm_sub_rev p c] at h₁
-  have h₂ := norm_add_le (b - p) (p - d)
-  rw [sub_add_sub_cancel, norm_sub_rev p d] at h₂
-  have h₃ := split_length a b s hs.le hs'.le
-  have h₄ := split_length c d t ht.le ht'.le
-  change ‖a - p‖ + ‖b - p‖ = ‖a - b‖ at h₃
-  rw [← hp] at h₄
+  obtain ⟨⟨s, t, hs, hs1, ht, ht1, he⟩, him⟩ := h
+  have e1 : a - c = ((-s : ℝ) : ℂ) * (b - a) + ((t : ℝ) : ℂ) * (d - c) := by
+    push_cast at he ⊢; linear_combination he
+  have e2 : b - d = ((1 - s : ℝ) : ℂ) * (b - a) + ((-(1 - t) : ℝ) : ℂ) * (d - c) := by
+    push_cast at he ⊢; linear_combination he
+  have n2 : ‖b - d‖ ≤ (1 - s) * ‖b - a‖ + (1 - t) * ‖d - c‖ := by
+    rw [e2]
+    refine (norm_add_le _ _).trans (le_of_eq ?_)
+    rw [norm_mul, norm_mul, Complex.norm_real, Complex.norm_real, Real.norm_eq_abs,
+      Real.norm_eq_abs, abs_neg, abs_of_pos (by linarith), abs_of_pos (by linarith)]
+  have n1 : ‖a - c‖ < s * ‖b - a‖ + t * ‖d - c‖ := by
+    have hr : ¬ SameRay ℝ (((-s : ℝ) : ℂ) * (b - a)) (((t : ℝ) : ℂ) * (d - c)) := by
+      intro hr
+      apply him
+      generalize b - a = u at hr ⊢
+      generalize d - c = v at hr ⊢
+      rcases hr with h | h | ⟨r1, r2, h1, h2, h⟩
+      · have : u = 0 := by
+          rcases mul_eq_zero.1 h with h | h
+          · exact absurd (Complex.ofReal_eq_zero.1 h) (by linarith)
+          · exact h
+        simp [this]
+      · have : v = 0 := by
+          rcases mul_eq_zero.1 h with h | h
+          · exact absurd (Complex.ofReal_eq_zero.1 h) (by linarith)
+          · exact h
+        simp [this]
+      · have hre := congrArg Complex.re h
+        have hi := congrArg Complex.im h
+        simp only [Complex.real_smul, Complex.re_ofReal_mul, Complex.im_ofReal_mul] at hre hi
+        simp only [Complex.mul_im, Complex.conj_re, Complex.conj_im]
+        have : (r1 * s) * (u.re * -v.im + u.im * v.re) = 0 := by
+          linear_combination v.im * hre - v.re * hi
+        exact (mul_eq_zero.1 this).resolve_left (by positivity)
+    have := norm_add_lt_of_not_sameRay hr
+    rw [← e1, norm_mul, norm_mul, Complex.norm_real, Complex.norm_real, Real.norm_eq_abs,
+      Real.norm_eq_abs, abs_neg, abs_of_pos hs, abs_of_pos ht] at this
+    exact this
+  rw [norm_sub_rev a b, norm_sub_rev c d]
   linarith
 
-theorem cross_swap {a b c d : ℂ} (h : properlyCross a b c d) : properlyCross c d a b := by
-  obtain ⟨⟨s, t, hs, hs', ht, ht', e⟩, h⟩ := h
-  refine ⟨⟨t, s, ht, ht', hs, hs', e.symm⟩, ?_⟩
-  rw [area_cross] at h ⊢
-  convert neg_ne_zero.mpr h using 1
-  simp [area]
-  ring
+def rf {n : ℕ} (i j : Fin n) (k : Fin n) : Fin n :=
+  if h : i.1 < k.1 ∧ k.1 ≤ j.1 then ⟨i.1 + j.1 + 1 - k.1, by have := j.2; omega⟩ else k
+def ef {n : ℕ} (i j : Fin n) (k : Fin n) : Fin n :=
+  if h : i.1 < k.1 ∧ k.1 < j.1 then ⟨i.1 + j.1 - k.1, by have := j.2; omega⟩ else k
+lemma rv {n : ℕ} (i j k : Fin n) :
+    (rf i j k).1 = if i.1 < k.1 ∧ k.1 ≤ j.1 then i.1 + j.1 + 1 - k.1 else k.1 := by
+  unfold rf; split_ifs <;> rfl
+lemma ev {n : ℕ} (i j k : Fin n) :
+    (ef i j k).1 = if i.1 < k.1 ∧ k.1 < j.1 then i.1 + j.1 - k.1 else k.1 := by
+  unfold ef; split_ifs <;> rfl
+lemma ri {n : ℕ} (i j : Fin n) : Function.Involutive (rf i j) := by
+  intro k; apply Fin.ext; rw [rv, rv]; split_ifs <;> omega
+lemma ei {n : ℕ} (i j : Fin n) : Function.Involutive (ef i j) := by
+  intro k; apply Fin.ext; rw [ev, ev]; split_ifs <;> omega
 
-def flip {n : ℕ} (l r : ℕ) (hr : r < n) (k : Fin n) : Fin n :=
-  if h : l ≤ k.val ∧ k.val ≤ r then ⟨l + r - k.val, by omega⟩ else k
-
-theorem flip_val {n l r : ℕ} (hr : r < n) (k : Fin n) :
-    (flip l r hr k).val = if l ≤ k.val ∧ k.val ≤ r then l + r - k.val else k.val := by
-  unfold flip
-  split <;> simp_all
-
-theorem flip_involutive {n l r : ℕ} (hr : r < n) : Function.Involutive (flip l r hr) := by
-  intro k
-  apply Fin.ext
-  rw [flip_val, flip_val]
-  by_cases h : l ≤ k.val ∧ k.val ≤ r
-  · have h' : l ≤ l + r - k.val ∧ l + r - k.val ≤ r := by omega
-    rw [if_pos h, if_pos h']
-    omega
-  · simp only [h, if_false]
-
-def reversal {n : ℕ} (l r : ℕ) (hr : r < n) : Equiv.Perm (Fin n) where
-  toFun := flip l r hr
-  invFun := flip l r hr
-  left_inv := flip_involutive hr
-  right_inv := flip_involutive hr
-
-theorem next_val {n : ℕ} (hn : 0 < n) (k : Fin n) :
-    (cycNext hn k).val = if k.val + 1 < n then k.val + 1 else 0 := by
-  change (k.val + 1) % n = _
-  split
-  · exact Nat.mod_eq_of_lt ‹_›
-  · rw [show k.val + 1 = n by omega, Nat.mod_self]
-
-set_option maxHeartbeats 1500000 in
-theorem uncross {n : ℕ} (hn : 0 < n) (z : Fin n → ℂ) (σ : Equiv.Perm (Fin n))
-    (i j : Fin n) (hij : i.val < j.val) (hi : cycNext hn i ≠ j) (hj : cycNext hn j ≠ i)
-    (hc : properlyCross (z (σ i)) (z (σ (cycNext hn i))) (z (σ j)) (z (σ (cycNext hn j)))) :
-    ∃ τ : Equiv.Perm (Fin n), tourLength hn z τ < tourLength hn z σ := by
-  classical
-  let v := reversal (i.val + 1) j.val j.isLt
-  let e := reversal (i.val + 1) (j.val - 1) (by omega : j.val - 1 < n)
-  let w := z ∘ σ
-  let f : Fin n → ℝ := fun k => ‖w k - w (cycNext hn k)‖
-  let g : Fin n → ℝ := fun k => ‖w (v k) - w (v (cycNext hn k))‖
-  let A := ‖w i - w j‖ - f i
-  let B := ‖w (cycNext hn i) - w (cycNext hn j)‖ - f j
-  have hs := shorter hc
-  have hnij : i.val + 1 < j.val := by
-    by_contra! h
-    apply hi
-    apply Fin.ext
-    rw [next_val, if_pos (by omega)]
-    omega
-  have vv (k : Fin n) : (v k).val =
-      if i.val + 1 ≤ k.val ∧ k.val ≤ j.val then i.val + 1 + j.val - k.val else k.val :=
-    flip_val j.isLt k
-  have ev (k : Fin n) : (e k).val =
-      if i.val + 1 ≤ k.val ∧ k.val ≤ j.val - 1 then i.val + 1 + (j.val - 1) - k.val else k.val :=
-    flip_val (by omega) k
-  have hiN : i.val + 1 < n := by omega
-  have hfixi : v i = i := by
-    apply Fin.ext
-    rw [vv, if_neg (by omega)]
-  have hvj : v j = cycNext hn i := by
-    apply Fin.ext
-    rw [vv, next_val, if_pos hiN, if_pos (by omega)]
-    omega
-  have hvi : v (cycNext hn i) = j := by
-    apply Fin.ext
-    rw [vv, next_val, if_pos hiN, if_pos (by omega)]
-    omega
-  have hvnextj : v (cycNext hn j) = cycNext hn j := by
-    apply Fin.ext
-    rw [vv, next_val]
-    by_cases hjn : j.val + 1 < n <;> simp only [hjn, if_true, if_false] <;>
-      split <;> omega
-  have he (k : Fin n) (hk : ¬ (i.val < k.val ∧ k.val < j.val)) : e k = k := by
-    apply Fin.ext
-    rw [ev, if_neg (by omega)]
-  have hpoint (k : Fin n) : g k = f (e k) + (if k = i then A else 0) + (if k = j then B else 0) := by
-    by_cases hki : k = i
-    · subst k
-      have hij' : i ≠ j := fun h => (ne_of_lt hij) (congrArg Fin.val h)
-      simp [g, A, hfixi, hvi, he i (by omega), hij']
-    by_cases hkj : k = j
-    · subst k
-      simp [g, B, hvj, hvnextj, he j (by omega), hki]
-    simp only [if_neg hki, if_neg hkj, add_zero, g, f]
-    have hki' : k.val ≠ i.val := fun h => hki (Fin.ext h)
-    have hkj' : k.val ≠ j.val := fun h => hkj (Fin.ext h)
-    by_cases hk : i.val < k.val ∧ k.val < j.val
-    · have hek : i.val + 1 ≤ k.val ∧ k.val ≤ j.val - 1 := by omega
-      have hvk : i.val + 1 ≤ k.val ∧ k.val ≤ j.val := by omega
-      have hkn : k.val + 1 < n := by omega
-      have hvkn : i.val + 1 ≤ k.val + 1 ∧ k.val + 1 ≤ j.val := by omega
-      have hen : i.val + 1 + (j.val - 1) - k.val + 1 < n := by omega
-      have hl : v k = cycNext hn (e k) := by
-        apply Fin.ext
-        rw [vv, next_val, ev, if_pos hvk, if_pos hek, if_pos hen]
-        omega
-      have hr : v (cycNext hn k) = e k := by
-        apply Fin.ext
-        rw [vv, ev, next_val, if_pos hkn, if_pos hek, if_pos hvkn]
-        omega
-      rw [hl, hr, norm_sub_rev]
-    · have hl : v k = k := by
-        apply Fin.ext
-        rw [vv, if_neg (by omega)]
-      have hr : v (cycNext hn k) = cycNext hn k := by
-        apply Fin.ext
-        rw [vv, next_val]
-        by_cases hkn : k.val + 1 < n <;> simp only [hkn, if_true, if_false] <;>
-          split <;> omega
-      rw [hl, hr, he k hk]
-  refine ⟨v.trans σ, ?_⟩
-  change ∑ k, g k < ∑ k, f k
-  simp_rw [hpoint]
-  rw [Finset.sum_add_distrib, Finset.sum_add_distrib, Equiv.sum_comp e f]
-  simp only [Finset.sum_ite_eq', Finset.mem_univ, if_true]
-  change ‖w i - w j‖ + ‖w (cycNext hn i) - w (cycNext hn j)‖ < f i + f j at hs
-  dsimp only [A, B]
+lemma two_opt {n : ℕ} (hn : 0 < n) (z : Fin n → ℂ) (σ : Equiv.Perm (Fin n))
+    (hopt : ∀ τ : Equiv.Perm (Fin n), tourLength hn z σ ≤ tourLength hn z τ)
+    (i j : Fin n) (hij : i.1 < j.1) (h1 : cycNext hn i ≠ j) :
+    ¬ properlyCross (z (σ i)) (z (σ (cycNext hn i))) (z (σ j)) (z (σ (cycNext hn j))) := by
+  intro hc
+  have hlt := cross_lt _ _ _ _ hc
+  have hj := j.2
+  have hne : i ≠ j := fun h => by rw [h] at hij; omega
+  have ho := hopt ((ri i j).toPerm.trans σ)
+  have hs : tourLength hn z σ =
+      ∑ k, ‖z (σ (ef i j k)) - z (σ (cycNext hn (ef i j k)))‖ :=
+    (Equiv.sum_comp (ei i j).toPerm (fun k => ‖z (σ k) - z (σ (cycNext hn k))‖)).symm
+  have hi1 : rf i j i = i := by apply Fin.ext; rw [rv]; split_ifs <;> omega
+  have hi2 : rf i j (cycNext hn i) = j := by
+    apply Fin.ext; rw [rv, cv]; split_ifs <;> omega
+  have hj1 : rf i j j = cycNext hn i := by
+    apply Fin.ext; rw [rv, cv]; split_ifs <;> omega
+  have hj2 : rf i j (cycNext hn j) = cycNext hn j := by
+    apply Fin.ext; rw [rv, cv]; split_ifs <;> omega
+  have ei1 : ef i j i = i := by apply Fin.ext; rw [ev]; split_ifs <;> omega
+  have ej1 : ef i j j = j := by apply Fin.ext; rw [ev]; split_ifs <;> omega
+  have hd : ∑ k, (‖z (σ (rf i j k)) - z (σ (rf i j (cycNext hn k)))‖
+      - ‖z (σ (ef i j k)) - z (σ (cycNext hn (ef i j k)))‖) =
+      (‖z (σ i) - z (σ j)‖ - ‖z (σ i) - z (σ (cycNext hn i))‖) +
+      (‖z (σ (cycNext hn i)) - z (σ (cycNext hn j))‖ - ‖z (σ j) - z (σ (cycNext hn j))‖) := by
+    rw [Finset.sum_eq_add i j hne]
+    · rw [hi1, hi2, hj1, hj2, ei1, ej1]
+    · rintro k - ⟨hki, hkj⟩
+      have hki' : k.1 ≠ i.1 := fun h => hki (Fin.ext h)
+      have hkj' : k.1 ≠ j.1 := fun h => hkj (Fin.ext h)
+      have hk := k.2
+      by_cases hm : i.1 < k.1 ∧ k.1 < j.1
+      · have a1 : rf i j k = cycNext hn (ef i j k) := by
+          apply Fin.ext; rw [rv, cv, ev]; split_ifs <;> omega
+        have a2 : rf i j (cycNext hn k) = ef i j k := by
+          apply Fin.ext; rw [rv, cv, ev]; split_ifs <;> omega
+        rw [a1, a2, norm_sub_rev, sub_self]
+      · have a1 : rf i j k = k := by
+          apply Fin.ext; rw [rv]; split_ifs <;> omega
+        have a2 : rf i j (cycNext hn k) = cycNext hn k := by
+          apply Fin.ext; rw [rv, cv]; split_ifs <;> omega
+        have a3 : ef i j k = k := by
+          apply Fin.ext; rw [ev]; split_ifs; rfl
+        rw [a1, a2, a3, sub_self]
+    · simp
+    · simp
+  rw [Finset.sum_sub_distrib, ← hs] at hd
+  have ht : tourLength hn z ((ri i j).toPerm.trans σ) =
+    ∑ k, ‖z (σ (rf i j k)) - z (σ (rf i j (cycNext hn k)))‖ := rfl
+  rw [← ht] at hd
   linarith
 
-noncomputable def circlePoint (n : ℕ) (x : ℝ) : ℂ :=
-  Complex.exp (Complex.I * ((2 * Real.pi * x / n : ℝ) : ℂ))
+lemma pc_symm {a b c d : ℂ} (h : properlyCross a b c d) : properlyCross c d a b := by
+  obtain ⟨⟨s, t, hs, hs1, ht, ht1, he⟩, him⟩ := h
+  refine ⟨⟨t, s, ht, ht1, hs, hs1, he.symm⟩, fun h => him ?_⟩
+  simp only [Complex.mul_im, Complex.conj_re, Complex.conj_im] at h ⊢
+  linarith
 
-theorem root_eq (n : ℕ) (k : Fin n) : OMA.S_mo_269738.rootsOfUnity n k = circlePoint n k.val := by
-  unfold OMA.S_mo_269738.rootsOfUnity circlePoint
-  push_cast
-  congr 1
+lemma rd {n : ℕ} (hn : 0 < n) (k l : Fin n) :
+    ‖rootsOfUnity n k - rootsOfUnity n l‖ =
+      2 * |Real.sin (Real.pi * ((k.1 : ℝ) - l.1) / n)| := by
+  have hn' : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
+  have e : rootsOfUnity n k - rootsOfUnity n l =
+      Complex.exp ((2 * Real.pi * l.1 / n : ℝ) * Complex.I) *
+        (Complex.exp (Complex.I * (2 * Real.pi * ((k.1 : ℝ) - l.1) / n : ℝ)) - 1) := by
+    unfold OMA.S_mo_269738.rootsOfUnity
+    rw [mul_sub, ← Complex.exp_add, mul_one]
+    congr 2 <;> (push_cast; field_simp; try ring)
+  rw [e, norm_mul, Complex.norm_exp_ofReal_mul_I, one_mul,
+    Complex.norm_exp_I_mul_ofReal_sub_one, Real.norm_eq_abs, abs_mul, abs_two]
+  congr 3
   ring
 
-theorem chord {n : ℕ} (hn : 0 < n) {x y : ℝ} (hxy : x ≤ y) (hd : y - x ≤ n) :
-    ‖circlePoint n x - circlePoint n y‖ = 2 * Real.sin (Real.pi * (y - x) / n) := by
-  let θ := 2 * Real.pi * (y - x) / (n : ℝ)
-  rw [norm_sub_rev]
-  unfold circlePoint
-  rw [show Complex.I * (↑(2 * Real.pi * y / (n : ℝ)) : ℂ) =
-      Complex.I * (↑(2 * Real.pi * x / (n : ℝ)) : ℂ) + Complex.I * (θ : ℂ) by
-        dsimp [θ]; push_cast; ring,
-      Complex.exp_add, ← mul_sub_one, norm_mul, Complex.norm_exp_I_mul_ofReal, one_mul,
-      Complex.norm_exp_I_mul_ofReal_sub_one,
-      show θ / 2 = Real.pi * (y - x) / n by dsimp [θ]; ring, Real.norm_eq_abs]
-  have hπ := Real.pi_pos
-  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
-  exact abs_of_nonneg (mul_nonneg (by norm_num) (Real.sin_nonneg_of_nonneg_of_le_pi
-    (by positivity) ((div_le_iff₀ hn').2 (by gcongr))))
+lemma sin_ge {n m : ℕ} (h1 : 1 ≤ m) (h2 : m + 1 ≤ n) :
+    Real.sin (Real.pi / n) ≤ Real.sin (Real.pi * m / n) := by
+  have hn : (0 : ℝ) < n := by exact_mod_cast (by omega : 0 < n)
+  have hp := Real.pi_pos
+  have h1' : (1 : ℝ) ≤ m := by exact_mod_cast h1
+  have h2' : (m : ℝ) + 1 ≤ n := by exact_mod_cast h2
+  have p1 : 0 < Real.pi / n := by positivity
+  have hx : Real.pi / n ≤ Real.pi * m / n := by
+    apply div_le_div_of_nonneg_right _ hn.le; nlinarith
+  have hy : Real.pi / n ≤ Real.pi - Real.pi * m / n := by
+    have : Real.pi - Real.pi * m / n = Real.pi * (n - m) / n := by field_simp
+    rw [this]
+    apply div_le_div_of_nonneg_right _ hn.le; nlinarith
+  by_cases hc : Real.pi * m / n ≤ Real.pi / 2
+  · exact Real.sin_le_sin_of_le_of_le_pi_div_two (by linarith) hc hx
+  · rw [← Real.sin_pi_sub (Real.pi * m / n)]
+    exact Real.sin_le_sin_of_le_of_le_pi_div_two (by linarith) (by linarith) hy
 
-theorem min_chord {n : ℕ} (hn : 2 ≤ n) {a b : Fin n} (hab : a.val < b.val) :
-    2 * Real.sin (Real.pi / n) ≤ ‖OMA.S_mo_269738.rootsOfUnity n a - OMA.S_mo_269738.rootsOfUnity n b‖ := by
-  have h₁ : (1 : ℝ) ≤ (b.val : ℝ) - (a.val : ℝ) := by
-    have : a.val + 1 ≤ b.val := by omega
-    have h : (a.val : ℝ) + 1 ≤ (b.val : ℝ) := by exact_mod_cast this
-    linarith
-  have h₂ : (b.val : ℝ) - (a.val : ℝ) ≤ n - 1 := by
-    have : b.val + 1 ≤ n := b.isLt
-    have h : (b.val : ℝ) + 1 ≤ (n : ℝ) := by exact_mod_cast this
-    linarith [Nat.cast_nonneg (α := ℝ) a.val]
-  have hn' : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
-  rw [root_eq, root_eq, chord (by omega) (by linarith) (by linarith)]
-  have hl : Real.pi / n ≤ Real.pi * ((b.val : ℝ) - (a.val : ℝ)) / n := by
-    exact div_le_div_of_nonneg_right (by simpa only [mul_one] using mul_le_mul_of_nonneg_left h₁ Real.pi_pos.le) hn'.le
-  have hu : Real.pi * ((b.val : ℝ) - (a.val : ℝ)) / n ≤ Real.pi - Real.pi / n := by
-    rw [le_sub_iff_add_le, ← add_div, div_le_iff₀ hn', ← mul_add_one]
-    gcongr
-    linarith
-  have hp : 0 ≤ Real.pi / (n : ℝ) := by positivity
-  apply mul_le_mul_of_nonneg_left _ (by norm_num)
-  by_cases h : Real.pi * ((b.val : ℝ) - (a.val : ℝ)) / n ≤ Real.pi / 2
-  · exact Real.sin_le_sin_of_le_of_le_pi_div_two (by linarith [Real.pi_pos]) h hl
-  · rw [← Real.sin_pi_sub (Real.pi * ((b.val : ℝ) - (a.val : ℝ)) / n)]
-    exact Real.sin_le_sin_of_le_of_le_pi_div_two (by linarith [Real.pi_pos])
-      (by linarith) (by linarith)
+lemma edge {n : ℕ} (k l : Fin n) (h : l.1 < k.1) :
+    2 * Real.sin (Real.pi / n) ≤ ‖rootsOfUnity n k - rootsOfUnity n l‖ := by
+  have hk := k.2
+  rw [rd (by omega), ← Nat.cast_sub h.le]
+  have := sin_ge (n := n) (m := k.1 - l.1) (by omega) (by omega)
+  linarith [le_abs_self (Real.sin (Real.pi * ((k.1 - l.1 : ℕ) : ℝ) / n))]
 
-theorem next_chord {n : ℕ} (hn : 2 ≤ n) (k : Fin n) :
-    ‖OMA.S_mo_269738.rootsOfUnity n k - OMA.S_mo_269738.rootsOfUnity n (cycNext (by omega) k)‖ =
-      2 * Real.sin (Real.pi / n) := by
-  have hn' : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
-  have hend : circlePoint n 0 = circlePoint n n := by
-    unfold circlePoint
-    rw [mul_zero, zero_div, Complex.ofReal_zero, mul_zero, Complex.exp_zero,
-      mul_div_cancel_right₀ _ hn'.ne']
-    push_cast
-    rw [mul_comm Complex.I, Complex.exp_two_pi_mul_I]
-  rw [root_eq, root_eq, next_val]
-  have h : ‖circlePoint n k.val - circlePoint n (k.val + 1 : ℝ)‖ =
-      2 * Real.sin (Real.pi / n) := by
-    have hn₂ : (2 : ℝ) ≤ n := by exact_mod_cast hn
-    rw [chord (by omega) (by linarith) (by linarith), add_sub_cancel_left, mul_one]
-  split
-  · simpa using h
-  · have hk : k.val + 1 = n := by omega
-    rw [Nat.cast_zero, hend]
-    conv_lhs => rw [show (n : ℝ) = (k.val : ℝ) + 1 by exact_mod_cast hk.symm]
-    exact h
+lemma edge' {n : ℕ} (k l : Fin n) (h : k ≠ l) :
+    2 * Real.sin (Real.pi / n) ≤ ‖rootsOfUnity n k - rootsOfUnity n l‖ := by
+  rcases lt_or_gt_of_ne (fun e => h (Fin.ext e) : k.1 ≠ l.1) with h | h
+  · rw [norm_sub_rev]; exact edge _ _ h
+  · exact edge _ _ h
 
-end OMA.P_mo_269738
+lemma edgeq {n : ℕ} (hn : 2 ≤ n) (h0 : 0 < n) (k : Fin n) :
+    ‖rootsOfUnity n k - rootsOfUnity n (cycNext h0 k)‖ = 2 * Real.sin (Real.pi / n) := by
+  have hn' : (0 : ℝ) < n := by exact_mod_cast h0
+  have hs : 0 ≤ Real.sin (Real.pi / n) :=
+    Real.sin_nonneg_of_nonneg_of_le_pi (by positivity)
+      (div_le_self Real.pi_pos.le (by exact_mod_cast (by omega : 1 ≤ n)))
+  rw [rd h0, cv]
+  split_ifs with h
+  · have hk : (k.1 : ℝ) = n - 1 := by
+      have : (k.1 : ℝ) + 1 = n := by exact_mod_cast h
+      linarith
+    have : Real.pi * ((k.1 : ℝ) - ((0 : ℕ) : ℝ)) / n = Real.pi - Real.pi / n := by
+      rw [hk]; push_cast; field_simp; try ring
+    rw [this, Real.sin_pi_sub, abs_of_nonneg hs]
+  · have : Real.pi * ((k.1 : ℝ) - ((k.1 + 1 : ℕ) : ℝ)) / n = -(Real.pi / n) := by
+      push_cast; ring
+    rw [this, Real.sin_neg, abs_neg, abs_of_nonneg hs]
+end OMA_H_O
 
-open OMA.P_mo_269738
-
+open OMA.S_mo_269738 OMA_H_O in
 theorem OMA.solution : type_of% @OMA.S_mo_269738.main := by
   refine ⟨?_, ?_, ?_⟩
   · intro n hn z a b σ
     unfold tourLength
     rw [Finset.mul_sum]
-    apply Finset.sum_congr rfl
-    intro k _
-    rw [show a * z (σ k) + b - (a * z (σ (cycNext hn k)) + b) =
-        a * (z (σ k) - z (σ (cycNext hn k))) by ring, norm_mul]
-  · intro n hn z σ hopt i j hij hi hj hc
-    rcases lt_or_gt_of_ne (show i.val ≠ j.val from fun h => hij (Fin.ext h)) with h | h
-    · obtain ⟨τ, ht⟩ := uncross (by omega) z σ i j h hi hj hc
-      exact (hopt τ).not_gt ht
-    · obtain ⟨τ, ht⟩ := uncross (by omega) z σ j i h hj hi (cross_swap hc)
-      exact (hopt τ).not_gt ht
+    refine Finset.sum_congr rfl fun i _ => ?_
+    rw [← norm_mul]
+    congr 1
+    ring
+  · intro n hn z σ hopt i j hij h1 h2 hc
+    rcases lt_or_gt_of_ne (fun e => hij (Fin.ext e) : i.1 ≠ j.1) with h | h
+    · exact two_opt _ z σ hopt i j h h1 hc
+    · exact two_opt _ z σ hopt j i h h2 (pc_symm hc)
   · intro n hn
-    have hconst : (∑ _ : Fin n, 2 * Real.sin (Real.pi / n)) =
-        2 * (n : ℝ) * Real.sin (Real.pi / n) := by
-      simp
+    refine ⟨fun σ => ?_, ?_⟩
+    · have : ∑ i : Fin n, 2 * Real.sin (Real.pi / n) ≤
+          tourLength (by omega) (rootsOfUnity n) σ := by
+        refine Finset.sum_le_sum fun i _ => edge' _ _ fun h => ?_
+        have h := congrArg Fin.val (σ.injective h)
+        rw [cv] at h
+        split_ifs at h <;> omega
+      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul] at this
+      linarith
+    · unfold tourLength
+      rw [Finset.sum_congr rfl fun i _ => edgeq hn (by omega) i]
+      simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
       ring
-    constructor
-    · intro σ
-      rw [← hconst, tourLength]
-      apply Finset.sum_le_sum
-      intro k _
-      have hne : k ≠ cycNext (by omega : 0 < n) k := by
-        intro h
-        have hv := congrArg Fin.val h
-        rw [next_val] at hv
-        split at hv <;> omega
-      have hne' : (σ k).val ≠ (σ (cycNext (by omega) k)).val :=
-        fun h => hne (σ.injective (Fin.ext h))
-      rcases lt_or_gt_of_ne hne' with h | h
-      · exact min_chord hn h
-      · rw [norm_sub_rev]
-        exact min_chord hn h
-    · rw [← hconst, tourLength]
-      exact Finset.sum_congr rfl fun k _ => next_chord hn k

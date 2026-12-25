@@ -1,168 +1,165 @@
 import OMAStatements.S_mo_404791
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_404791
 
-namespace OMA.P_mo_404791
+lemma least {d : ℕ} (δ : ℕ → ℕ → Fin (d + 1)) (T : Set ℕ) (n : ℕ) :
+    ∃ c : Fin (d + 1), T.Infinite →
+      {s | s ∈ T ∧ δ s n = c}.Infinite ∧ ∀ c' < c, {s | s ∈ T ∧ δ s n = c'}.Finite := by
+  by_cases hT : T.Infinite
+  · have hne : {c : Fin (d + 1) | {s | s ∈ T ∧ δ s n = c}.Infinite}.Nonempty := by
+      by_contra h
+      rw [Set.not_nonempty_iff_eq_empty] at h
+      apply hT
+      have h2 : ∀ c : Fin (d + 1), {s | s ∈ T ∧ δ s n = c}.Finite := by
+        intro c
+        by_contra hc
+        have : c ∈ {c : Fin (d + 1) | {s | s ∈ T ∧ δ s n = c}.Infinite} := hc
+        rw [h] at this
+        exact this
+      refine (Set.finite_iUnion h2).subset ?_
+      intro s hs
+      exact Set.mem_iUnion.2 ⟨δ s n, hs, rfl⟩
+    obtain ⟨c, hc, hmin⟩ := wellFounded_lt.has_min _ hne
+    refine ⟨c, fun _ => ⟨hc, fun c' hc' => ?_⟩⟩
+    by_contra h
+    exact hmin c' h hc'
+  · exact ⟨0, fun h => absurd h hT⟩
 
-lemma late {S : Set ℕ} (h : S.Finite) : ∃ N, ∀ s ≥ N, s ∉ S := by
-  obtain ⟨b, hb⟩ := h.bddAbove
-  exact ⟨b + 1, fun s hs hm => by have := hb hm; omega⟩
-
-def fiber (T : Set ℕ) {d : ℕ} (a : ℕ → Fin (d + 1)) (b : Fin (d + 1)) : Set ℕ :=
-  {s | s ∈ T ∧ a s = b}
-
-lemma exists_next {d : ℕ} (T : Set ℕ) (a : ℕ → Fin (d + 1)) :
-    ∃ b, (T.Infinite → (fiber T a b).Infinite) ∧
-      ∀ c, (fiber T a c).Infinite → b ≤ c := by
-  classical
-  let S : Set (Fin (d + 1)) := {b | (fiber T a b).Infinite}
-  by_cases h : S.Nonempty
-  · let b := wellFounded_lt.min S h
-    exact ⟨b, fun _ => wellFounded_lt.min_mem S h, fun c hc =>
-      wellFounded_lt.min_le (s := S) hc⟩
-  · have hf : ∀ b, (fiber T a b).Finite := fun b => Set.not_infinite.1 fun hb => h ⟨b, hb⟩
-    have ht : T.Finite := (Set.finite_iUnion hf).subset fun s hs =>
-      Set.mem_iUnion.2 ⟨a s, hs, rfl⟩
-    exact ⟨0, fun ht' => (ht' ht).elim, fun c hc => (hc (hf c)).elim⟩
-
-noncomputable def next {d : ℕ} (T : Set ℕ) (a : ℕ → Fin (d + 1)) : Fin (d + 1) :=
-  (exists_next T a).choose
-
-noncomputable def stages {d : ℕ} (δ : ℕ → ℕ → Fin (d + 1)) : ℕ → Set ℕ
-  | 0 => Set.univ
-  | n + 1 => fiber (stages δ n) (fun s => δ s n) (next (stages δ n) (fun s => δ s n))
-
-lemma true_path (d : ℕ) (δ : ℕ → ℕ → Fin (d + 1)) :
-    ∃! f : ℕ → Fin (d + 1), IsTruePath δ f := by
-  classical
-  let f n := next (stages δ n) (fun s => δ s n)
-  have hi (n) : (stages δ n).Infinite := by
+lemma exists_path {d : ℕ} (δ : ℕ → ℕ → Fin (d + 1)) : ∃ f, IsTruePath δ f := by
+  choose c hc using least δ
+  let T : ℕ → Set ℕ := fun n => Nat.rec Set.univ (fun n T => {s | s ∈ T ∧ δ s n = c T n}) n
+  have hTs : ∀ n, T (n + 1) = {s | s ∈ T n ∧ δ s n = c (T n) n} := fun n => rfl
+  have hinf : ∀ n, (T n).Infinite := by
+    intro n
     induction n with
     | zero => exact Set.infinite_univ
-    | succ n ih => exact (exists_next _ _).choose_spec.1 ih
-  have hp (n s) : s ∈ stages δ n ↔ ∀ i < n, δ s i = f i := by
+    | succ n ih => rw [hTs]; exact (hc _ n ih).1
+  have hmem : ∀ n s, s ∈ T n ↔ ∀ i < n, δ s i = c (T i) i := by
+    intro n s
     induction n with
-    | zero => simp [stages]
+    | zero => exact ⟨fun _ i hi => absurd hi (Nat.not_lt_zero i), fun _ => Set.mem_univ s⟩
     | succ n ih =>
-      change (s ∈ stages δ n ∧ δ s n = f n) ↔ _
-      rw [ih]
-      exact ⟨fun ⟨h, hn⟩ i hi => by
-        rcases Nat.lt_succ_iff_lt_or_eq.mp hi with hi | rfl
-        · exact h i hi
-        · exact hn,
-        fun h => ⟨fun i hi => h i (by omega), h n (by omega)⟩⟩
-  have hb (j) : ∃ N, ∀ s ≥ N, (∀ i < j, δ s i = f i) → f j ≤ δ s j := by
-    let bad (b : Fin (d + 1)) :=
-      if b < f j then fiber (stages δ j) (fun s => δ s j) b else ∅
-    have hf (b) : (bad b).Finite := by
-      by_cases h : b < f j
-      · simp only [bad, if_pos h]
-        exact Set.not_infinite.1 fun hi => (not_le_of_gt h) ((exists_next _ _).choose_spec.2 b hi)
-      · simp [bad, h]
-    obtain ⟨N, hN⟩ := late (Set.finite_iUnion hf)
-    refine ⟨N, fun s hs h => le_of_not_gt fun hlt => hN s hs ?_⟩
-    exact Set.mem_iUnion.2 ⟨δ s j, by simpa only [bad, if_pos hlt] using
-      (show s ∈ fiber (stages δ j) (fun s => δ s j) (δ s j) from ⟨(hp j s).2 h, rfl⟩)⟩
-  have ht : IsTruePath δ f := by
-    refine ⟨fun n S => ?_, fun n => ?_⟩
-    · obtain ⟨s, hs, hlt⟩ := (hi n).exists_gt S
-      exact ⟨s, hlt.le, (hp n s).1 hs⟩
-    · induction n with
-      | zero => exact ⟨0, by simp⟩
-      | succ n ih =>
-        obtain ⟨N, hN⟩ := ih
-        obtain ⟨M, hM⟩ := hb n
-        refine ⟨max N M, fun s hs j hj h => ?_⟩
-        rcases Nat.lt_succ_iff_lt_or_eq.mp hj with hj | rfl
-        · exact hN s (le_max_left _ _ |>.trans hs) j hj h
-        · exact hM s (le_max_right _ _ |>.trans hs) h
-  refine ⟨f, ht, fun g hg => funext fun j => ?_⟩
-  induction j using Nat.strong_induction_on with
-  | h j ih =>
-    have compare (u v : ℕ → Fin (d + 1)) (hu : IsTruePath δ u)
-        (hv : IsTruePath δ v) (he : ∀ i < j, u i = v i) : u j ≤ v j := by
-      obtain ⟨N, hN⟩ := hu.2 (j + 1)
-      obtain ⟨s, hs, hs'⟩ := hv.1 (j + 1) N
-      rw [← hs' j (by omega)]
-      exact hN s hs j (by omega) fun i hi => (hs' i (by omega)).trans (he i hi).symm
-    exact le_antisymm (compare g f hg ht ih) (compare f g ht hg fun i hi => (ih i hi).symm)
+      rw [hTs, Set.mem_setOf_eq, ih, Nat.forall_lt_succ_right]
+  refine ⟨fun n => c (T n) n, ?_, ?_⟩
+  · intro n S
+    obtain ⟨s, hs, hS⟩ := (hinf n).exists_gt S
+    exact ⟨s, hS.le, (hmem n s).1 hs⟩
+  · have hb : ∀ j, ∃ b, ∀ s ≥ b, s ∈ T j → c (T j) j ≤ δ s j := by
+      intro j
+      have hf : (⋃ c' ∈ Set.Iio (c (T j) j), {s | s ∈ T j ∧ δ s j = c'}).Finite :=
+        (Set.toFinite _).biUnion (fun c' h => (hc _ j (hinf j)).2 c' h)
+      obtain ⟨b, hb⟩ := hf.bddAbove
+      refine ⟨b + 1, fun s hs hsT => ?_⟩
+      by_contra h
+      have : s ≤ b := hb (Set.mem_biUnion (Set.mem_Iio.2 (not_le.1 h)) ⟨hsT, rfl⟩)
+      omega
+    choose b hb using hb
+    intro n
+    refine ⟨(Finset.range n).sup b, fun s hs j hj h => ?_⟩
+    exact hb j s (le_trans (Finset.le_sup (Finset.mem_range.2 hj)) hs) ((hmem j s).2 h)
 
-end OMA.P_mo_404791
+lemma path_le {d : ℕ} (δ : ℕ → ℕ → Fin (d + 1)) {f g} (hf : IsTruePath δ f)
+    (hg : IsTruePath δ g) (j : ℕ) (h : ∀ i < j, f i = g i) : g j ≤ f j := by
+  obtain ⟨s0, h0⟩ := hg.2 (j + 1)
+  obtain ⟨s, hs, h1⟩ := hf.1 (j + 1) s0
+  rw [← h1 j (by omega)]
+  exact h0 s hs j (by omega) (fun i hi => (h1 i (by omega)).trans (h i hi))
 
-open OMA.P_mo_404791
+end OMA_Helpers
 
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_404791.main := by
-  classical
-  refine ⟨true_path, ?_, ?_⟩
-  · intro A acted r hA hf hadd hr
-    have quiet (i : ℕ) : ∃ S, ∀ s ≥ S, ∀ e < i, acted s ≠ some e := by
-      induction i with
-      | zero => exact ⟨0, by simp⟩
-      | succ i ih =>
-        obtain ⟨S, hS⟩ := ih
-        obtain ⟨T, hT⟩ := late (hf i S hS)
-        refine ⟨max S T, fun s hs e he => ?_⟩
-        rcases Nat.lt_succ_iff_lt_or_eq.mp he with he | rfl
-        · exact hS s (le_max_left _ _ |>.trans hs) e he
-        · exact hT s (le_max_right _ _ |>.trans hs)
-    refine ⟨fun e => ?_, fun i => ?_⟩
-    · obtain ⟨S, hS⟩ := quiet e
-      exact hf e S hS
-    · obtain ⟨S, hS⟩ := quiet (i + 1)
-      have hq s (hs : S ≤ s) e (he : e ≤ i) := hS s hs e (by omega)
-      refine ⟨S, hq, ?_⟩
-      have stable (s) (hs : S ≤ s) :
-          r i s = r i S ∧ ∀ x < r i S, x ∈ A s ↔ x ∈ A S := by
-        induction s, hs using Nat.le_induction with
-        | base => exact ⟨rfl, fun _ _ => Iff.rfl⟩
-        | succ s hs ih =>
-          refine ⟨(hr i s (hq s hs)).trans ih.1, fun x hx => ?_⟩
-          rw [← ih.2 x hx]
-          refine ⟨fun h => ?_, fun h => hA s h⟩
-          by_contra hn
-          obtain ⟨e, he, hle⟩ := hadd s x h hn
-          have hgt : i < e := lt_of_not_ge fun h => hq s hs e h he
-          exact (not_le_of_gt hx) (ih.1 ▸ hle i hgt)
-      exact ⟨fun s hs => (stable s hs).1, fun s hs => (stable s hs).2⟩
+  refine ⟨?_, ?_, ?_⟩
+  · intro d δ
+    obtain ⟨f, hf⟩ := exists_path δ
+    refine ⟨f, hf, fun g hg => ?_⟩
+    funext j
+    induction j using Nat.strong_induction_on with
+    | _ j ih =>
+      exact le_antisymm (path_le δ hf hg j (fun i hi => (ih i hi).symm)) (path_le δ hg hf j ih)
+  · intro A acted r hA hfin hresp hstab
+    have key : ∀ n, (∀ e < n, Set.Finite {s | acted s = some e}) →
+        ∃ S, ∀ s ≥ S, ∀ e < n, acted s ≠ some e := by
+      intro n h
+      have hf : (⋃ e ∈ Set.Iio n, {s | acted s = some e}).Finite :=
+        (Set.finite_Iio n).biUnion h
+      obtain ⟨b, hb⟩ := hf.bddAbove
+      refine ⟨b + 1, fun s hs e he h => ?_⟩
+      have : s ≤ b := hb (Set.mem_biUnion (Set.mem_Iio.2 he) h)
+      omega
+    have hall : ∀ e, Set.Finite {s | acted s = some e} := by
+      intro e
+      induction e using Nat.strong_induction_on with
+      | _ e ih =>
+        obtain ⟨S, hS⟩ := key e ih
+        exact hfin e S hS
+    refine ⟨hall, fun i => ?_⟩
+    obtain ⟨S, hS⟩ := key (i + 1) (fun e _ => hall e)
+    have hS' : ∀ s ≥ S, ∀ e ≤ i, acted s ≠ some e := fun s hs e he => hS s hs e (by omega)
+    have hr : ∀ s ≥ S, r i s = r i S := by
+      intro s hs
+      induction s, hs using Nat.le_induction with
+      | base => rfl
+      | succ s hs ih => rw [hstab i s (hS' s hs), ih]
+    refine ⟨S, hS', hr, ?_⟩
+    intro s hs x hx
+    induction s, hs using Nat.le_induction with
+    | base => rfl
+    | succ s hs ih =>
+      rw [← ih]
+      refine ⟨fun h => ?_, fun h => hA s h⟩
+      by_contra hn
+      obtain ⟨e, he, h2⟩ := hresp s x h hn
+      have hie : i < e := by
+        by_contra hc
+        exact hS' s hs e (by omega) he
+      have := h2 i hie
+      rw [hr s hs] at this
+      omega
   · intro W hW
-    have pick (e : ℕ) : ∃ x, 2 * e ≤ x ∧
+    have hx : ∀ e, ∃ x, 2 * e ≤ x ∧
         (Set.Infinite (⋃ s, (W e s : Set ℕ)) → ∃ s, x ∈ W e s) := by
+      intro e
       by_cases h : Set.Infinite (⋃ s, (W e s : Set ℕ))
-      · obtain ⟨x, hx, hlt⟩ := h.exists_gt (2 * e)
-        exact ⟨x, hlt.le, fun _ => Set.mem_iUnion.1 hx⟩
-      · exact ⟨2 * e, le_rfl, fun hi => (h hi).elim⟩
-    choose f hf hw using pick
-    let A s := (Finset.range s).image f
-    have mono : Monotone A := fun s t h => Finset.image_subset_image (Finset.range_mono h)
-    have bound (n s) : (A s ∩ Finset.range (2 * n)).card ≤ n := by
-      have sub : A s ∩ Finset.range (2 * n) ⊆ A n := by
-        intro x hx
-        obtain ⟨ha, hn⟩ := Finset.mem_inter.1 hx
-        obtain ⟨e, _, rfl⟩ := Finset.mem_image.1 ha
-        have := Finset.mem_range.1 hn
-        have := hf e
-        exact Finset.mem_image.2 ⟨e, Finset.mem_range.2 (by omega), rfl⟩
-      exact (Finset.card_le_card sub).trans (Finset.card_image_le.trans_eq (Finset.card_range n))
-    refine ⟨A, fun s => mono (by omega), ?_, bound, ?_⟩
+      · obtain ⟨x, hx, h2⟩ := h.exists_gt (2 * e)
+        obtain ⟨s, hs⟩ := Set.mem_iUnion.1 hx
+        exact ⟨x, h2.le, fun _ => ⟨s, hs⟩⟩
+      · exact ⟨2 * e, le_rfl, fun h' => absurd h' h⟩
+    choose x hx hxW using hx
+    refine ⟨fun s => (Finset.range s).image x, ?_, ?_, ?_, ?_⟩
+    · intro s
+      exact Finset.image_subset_image (Finset.range_mono (Nat.le_succ s))
     · intro e he
-      obtain ⟨s, hs⟩ := hw e he
-      let t := max s (e + 1)
-      have hm : Monotone (W e) := monotone_nat_of_le_succ (hW e)
-      refine ⟨t, f e, hm (le_max_left _ _) hs, Finset.mem_image.2 ⟨e, ?_, rfl⟩⟩
-      exact Finset.mem_range.2 (by dsimp [t]; omega)
-    · intro hc
-      obtain ⟨B, hB⟩ := late hc
-      let n := B + 1
-      have sub : Finset.Ico B (2 * n) ⊆ A n ∩ Finset.range (2 * n) := by
-        intro x hx
-        obtain ⟨hxB, hxn⟩ := Finset.mem_Ico.1 hx
-        have hu : x ∈ ⋃ s, (A s : Set ℕ) := by simpa using hB x hxB
-        obtain ⟨s, hs⟩ := Set.mem_iUnion.1 hu
-        obtain ⟨e, _, rfl⟩ := Finset.mem_image.1 hs
-        have := hf e
-        exact Finset.mem_inter.2 ⟨Finset.mem_image.2 ⟨e, Finset.mem_range.2 (by omega), rfl⟩,
-          Finset.mem_range.2 hxn⟩
-      have hc' := (Finset.card_le_card sub).trans (bound n n)
-      rw [Nat.card_Ico] at hc'
-      dsimp [n] at hc'
+      obtain ⟨t, ht⟩ := hxW e he
+      refine ⟨max t (e + 1), x e, ?_, ?_⟩
+      · exact (monotone_nat_of_le_succ (f := W e) (hW e)) (le_max_left _ _) ht
+      · exact Finset.mem_image_of_mem x (Finset.mem_range.2 (by omega))
+    · intro n s
+      have : (Finset.range s).image x ∩ Finset.range (2 * n) ⊆ (Finset.range n).image x := by
+        intro y hy
+        simp only [Finset.mem_inter, Finset.mem_image, Finset.mem_range] at hy ⊢
+        obtain ⟨⟨e, _, rfl⟩, h⟩ := hy
+        have := hx e
+        exact ⟨e, by omega, rfl⟩
+      exact (Finset.card_le_card this).trans (Finset.card_image_le.trans (by simp))
+    · intro hC
+      set k := hC.toFinset.card with hk
+      have : Finset.range (2 * (k + 1)) ⊆ (Finset.range (k + 1)).image x ∪ hC.toFinset := by
+        intro y hy
+        rw [Finset.mem_union]
+        by_cases h : y ∈ (⋃ s, (((Finset.range s).image x : Finset ℕ) : Set ℕ))
+        · left
+          obtain ⟨s, hs⟩ := Set.mem_iUnion.1 h
+          obtain ⟨e, _, rfl⟩ := Finset.mem_image.1 (Finset.mem_coe.1 hs)
+          have h1 := hx e
+          have h2 := Finset.mem_range.1 hy
+          exact Finset.mem_image_of_mem x (Finset.mem_range.2 (by omega))
+        · right
+          exact hC.mem_toFinset.2 h
+      have h1 := (Finset.card_le_card this).trans (Finset.card_union_le _ _)
+      have h2 : ((Finset.range (k + 1)).image x).card ≤ k + 1 :=
+        Finset.card_image_le.trans (by simp)
+      rw [Finset.card_range] at h1
       omega

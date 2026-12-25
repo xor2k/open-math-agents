@@ -1,349 +1,288 @@
 import OMAStatements.S_mo_134493
+import Mathlib
 
 open OMA.S_mo_134493 Matrix
-open scoped ComplexOrder
 
-namespace OMA.P_mo_134493
+namespace OMA_Helpers
 
 variable {G L : Type} [Group G] [Group L] {n : ℕ}
 
-lemma left_unit (U : unitaryGroup (Fin n) ℂ) :
-    U.valᴴ * U.val = 1 := UnitaryGroup.star_mul_self U
+abbrev Mat (n : ℕ) := Matrix (Fin n) (Fin n) ℂ
 
-lemma right_unit (U : unitaryGroup (Fin n) ℂ) :
-    U.val * U.valᴴ = 1 :=
-  mem_unitaryGroup_iff.mp U.property
+open Module.End
 
-lemma schur (V : L →* unitaryGroup (Fin n) ℂ) (hn : 1 ≤ n)
-    (hir : IsIrreducibleRep V) (B : Matrix (Fin n) (Fin n) ℂ)
-    (hc : ∀ l, B * (V l).val = (V l).val * B) :
-    ∃ c : ℂ, B = c • (1 : Matrix (Fin n) (Fin n) ℂ) := by
-  letI : Nonempty (Fin n) := ⟨⟨0, hn⟩⟩
-  obtain ⟨c, hc'⟩ := Module.End.exists_eigenvalue B.mulVecLin
-  have he := Module.End.hasEigenvalue_iff.mp hc'
-  have ht := (hir (Module.End.eigenspace B.mulVecLin c) (by
+lemma scalar (V : L →* unitaryGroup (Fin n) ℂ) (hn : 1 ≤ n)
+    (hi : IsIrreducibleRep V) (M : Mat n)
+    (hc : ∀ l, (V l).val * M = M * (V l).val) : ∃ c : ℂ, M = c • (1 : Mat n) := by
+  let : NeZero n := ⟨by omega⟩
+  obtain ⟨c,hc'⟩ := exists_eigenvalue (toLin' M)
+  have ht := (hi (eigenspace (toLin' M) c) (by
     intro l v hv
-    rw [Module.End.mem_eigenspace_iff] at hv ⊢
-    change B *ᵥ v = c • v at hv
-    change B *ᵥ ((V l).val *ᵥ v) = c • ((V l).val *ᵥ v)
-    rw [mulVec_mulVec, hc, ← mulVec_mulVec, hv, mulVec_smul])).resolve_left he
-  refine ⟨c, mulVec_injective (funext fun v => ?_)⟩
-  have hv : v ∈ Module.End.eigenspace B.mulVecLin c := ht ▸ Submodule.mem_top
-  simpa [smul_mulVec] using (Module.End.mem_eigenspace_iff.mp hv)
+    rw [mem_eigenspace_iff,toLin'_apply] at hv ⊢
+    rw [mulVec_mulVec,← hc,← mulVec_mulVec,hv,mulVec_smul])).resolve_left
+      (hasEigenvalue_iff.mp hc')
+  refine ⟨c,toLin'.injective ?_⟩
+  apply LinearMap.ext
+  intro v
+  have hv : v ∈ eigenspace (toLin' M) c := by rw [ht]; trivial
+  rw [mem_eigenspace_iff] at hv
+  rw [hv,toLin'_apply,smul_mulVec,one_mulVec]
 
-lemma abelian (V : L →* unitaryGroup (Fin n) ℂ) (hn : 1 ≤ n)
-    (ha : ∀ a b : L, a * b = b * a) (hir : IsIrreducibleRep V) : n = 1 := by
-  classical
-  have hscalar (l : L) := schur V hn hir (V l).val fun k => by
-    exact congrArg Subtype.val (by rw [← map_mul, ← map_mul, ha l k] :
-      V l * V k = V k * V l)
-  let v : Fin n → ℂ := fun _ => 1
-  have hv : v ≠ 0 := fun h => by simpa [v] using congrFun h (⟨0, hn⟩ : Fin n)
-  have ht : ℂ ∙ v = ⊤ := (hir (ℂ ∙ v) (by
-    intro l w hw
-    obtain ⟨c, hc⟩ := hscalar l
-    simpa [hc, smul_mulVec] using (ℂ ∙ v).smul_mem c hw)).resolve_left (fun h =>
-      hv (by simpa [h] using Submodule.mem_span_singleton_self (R := ℂ) v))
-  have hd := finrank_span_singleton (K := ℂ) hv
-  have hdim := congrArg (fun W : Submodule ℂ (Fin n → ℂ) => Module.finrank ℂ W) ht
-  simpa [Module.finrank_pi] using hdim.symm.trans hd
-
-lemma energy_nonneg (B : Matrix (Fin n) (Fin n) ℂ) :
-    0 ≤ (trace (Bᴴ * B)).re := by
-  simp only [trace, diag_apply, mul_apply, conjTranspose_apply, Complex.star_def, ← Complex.normSq_eq_conj_mul_self,
-    Complex.re_sum, Complex.ofReal_re]
-  exact Finset.sum_nonneg fun i _ => Finset.sum_nonneg fun j _ => Complex.normSq_nonneg _
-
-lemma energy_faithful (B : Matrix (Fin n) (Fin n) ℂ)
-    (h : (trace (Bᴴ * B)).re = 0) : B = 0 := by
-  apply trace_conjTranspose_mul_self_eq_zero_iff.mp
-  apply Complex.ext
-  · simpa using h
-  · simp [trace, mul_apply, conjTranspose_apply, Complex.star_def,
-      ← Complex.normSq_eq_conj_mul_self, Complex.im_sum]
-
-lemma energy_scalar (c : ℂ) :
-    trace ((c • (1 : Matrix (Fin n) (Fin n) ℂ))ᴴ * (c • 1)) =
-      (n : ℂ) * (Complex.normSq c : ℂ) := by
-  simp only [conjTranspose_smul, conjTranspose_one, smul_mul_assoc, mul_smul_comm,
-    one_mul, smul_smul, trace_smul, trace_one, Fintype.card_fin, smul_eq_mul]
-  change c * star c * (n : ℂ) = (n : ℂ) * (Complex.normSq c : ℂ)
-  rw [Complex.star_def, Complex.mul_conj, mul_comm]
-
-lemma energy_total [DecidableEq G] {S : Finset G} {A : G → Matrix (Fin n) (Fin n) ℂ}
-    (hu : IsUnitaryQCA S A) : ∑ h ∈ S, trace ((A h)ᴴ * A h) = (n : ℂ) := by
-  simpa [trace_sum, trace_one] using congrArg trace hu.1
-
-lemma image_inv_mem [DecidableEq G] {S : Finset G} {h : G} :
-    h ∈ S.image (·⁻¹) ↔ h⁻¹ ∈ S := by
-  simp only [Finset.mem_image]
-  constructor
-  · rintro ⟨x, hx, rfl⟩
-    simpa using hx
-  · exact fun hx => ⟨h⁻¹, hx, inv_inv h⟩
-
-lemma act_mul (act : L →* MulAut G) (l k : L) (h : G) :
-    act (l * k) h = act l (act k h) := by rw [map_mul]; rfl
-
-lemma act_cancel (act : L →* MulAut G) (l : L) (h : G) :
-    act l⁻¹ (act l h) = h := by rw [← act_mul, inv_mul_cancel, map_one]; rfl
-
-lemma conj_comp (V : L →* unitaryGroup (Fin n) ℂ) (l k : L)
-    (B : Matrix (Fin n) (Fin n) ℂ) :
-    (V (l * k)).val * B * (V (l * k)).valᴴ =
-      (V l).val * ((V k).val * B * (V k).valᴴ) *
-        (V l).valᴴ := by
-  simp only [map_mul, UnitaryGroup.mul_val, conjTranspose_mul, Matrix.mul_assoc]
-
-lemma conj_fix (U : unitaryGroup (Fin n) ℂ) (B : Matrix (Fin n) (Fin n) ℂ)
-    (h : U.val * B = B * U.val) :
-    U.val * B * U.valᴴ = B := by
-  rw [h, Matrix.mul_assoc, right_unit, mul_one]
-
-lemma reconstruct [DecidableEq G] (S : Finset G) (act : L →* MulAut G)
-    (V : L →* unitaryGroup (Fin n) ℂ) (t : G) (M P N : Matrix (Fin n) (Fin n) ℂ)
-    (hs : ValidIQCASetup S act) (ht : t ∈ S)
-    (hm : ∀ l, (V l).val * M = M * (V l).val)
-    (hpn : ∀ l, act l t = t →
-      (V l).val * P = P * (V l).val ∧ (V l).val * N = N * (V l).val) :
-    ∃! A : G → Matrix (Fin n) (Fin n) ℂ,
-      IsCovariant act V A ∧ (∀ h, h ∉ fullNeighborhood S → A h = 0) ∧
-      A 1 = M ∧ A t = P ∧ A t⁻¹ = N := by
-  classical
-  let C (l : L) (B : Matrix (Fin n) (Fin n) ℂ) :=
-    (V l).val * B * (V l).valᴴ
-  have agree {B} (hB : ∀ l, act l t = t → C l B = B) {l k : L}
-      (h : act l t = act k t) : C l B = C k B := by
-    have he : act (k⁻¹ * l) t = t := by rw [act_mul, h, act_cancel]
-    have hh := hB _ he
-    calc
-      C l B = C (k * (k⁻¹ * l)) B := by rw [← mul_assoc, mul_inv_cancel, one_mul]
-      _ = C k (C (k⁻¹ * l) B) := conj_comp V k (k⁻¹ * l) B
-      _ = C k B := congrArg (C k) hh
-  have hp : ∀ l, act l t = t → C l P = P := fun l h => conj_fix _ _ (hpn l h).1
-  have hn : ∀ l, act l t = t → C l N = N := fun l h => conj_fix _ _ (hpn l h).2
-  choose p hp' using hs.2.2.2 t ht
-  let A (h : G) := if hh : h ∈ S then C (p h hh) P
-    else if hh : h⁻¹ ∈ S then C (p h⁻¹ hh) N else if h = 1 then M else 0
-  have noInv (h : G) (hh : h ∈ S) : h⁻¹ ∉ S := fun hi =>
-    Finset.disjoint_left.mp hs.2.1 hh (image_inv_mem.mpr hi)
-  have invMem (l : L) (h : G) : act l h ∈ S ↔ h ∈ S :=
-    ⟨fun hh => by simpa only [act_cancel] using hs.2.2.1 l⁻¹ _ hh, hs.2.2.1 l h⟩
-  have ae : A 1 = M := by simp [A, hs.1]
-  have ap : ∀ l, A (act l t) = C l P := by
+lemma abel (V : L →* unitaryGroup (Fin n) ℂ) (hn : 1 ≤ n)
+    (h : ∀ l k : L, l*k = k*l) (hi : IsIrreducibleRep V) : n = 1 := by
+  have allM (M : Mat n) := scalar V hn hi M (by
     intro l
-    rw [show A (act l t) = C (p _ (hs.2.2.1 l t ht)) P by simp [A, hs.2.2.1 l t ht]]
-    exact agree hp (hp' _ _)
-  have an : ∀ l, A ((act l t)⁻¹) = C l N := by
+    obtain ⟨c,he⟩ := scalar V hn hi (V l).val (by
+      intro k
+      exact congrArg Subtype.val (show V k * V l = V l * V k by rw [← map_mul,h,map_mul]))
+    rw [he,smul_mul,Matrix.mul_smul,one_mul,mul_one])
+  by_contra hn'
+  let i : Fin n := ⟨0,by omega⟩
+  let j : Fin n := ⟨1,by omega⟩
+  have ne : i ≠ j := by simp [i,j]
+  obtain ⟨c,he⟩ := allM (single i j 1)
+  simpa [Matrix.one_apply,ne] using congrArg (fun M : Mat n => M i j) he
+
+lemma leftU (U : unitaryGroup (Fin n) ℂ) : U.valᴴ * U.val = 1 := U.property.1
+
+lemma rightU (U : unitaryGroup (Fin n) ℂ) : U.val * U.valᴴ = 1 := U.property.2
+
+variable [DecidableEq G]
+
+lemma energy (S : Finset G) (A : G → Mat n) (hu : IsUnitaryQCA (fullNeighborhood S) A)
+    (c : ℂ) (hc : A 1 = c • (1 : Mat n)) (i : Fin n) :
+    ‖c‖ ^ 2 + ∑ h ∈ (fullNeighborhood S).erase 1, ∑ j, ‖A h j i‖ ^ 2 = 1 := by
+  have he := hu.1
+  rw [← Finset.add_sum_erase _ _ (show (1:G) ∈ fullNeighborhood S by simp [fullNeighborhood]),
+    hc,conjTranspose_smul,smul_mul,Matrix.mul_smul,conjTranspose_one,one_mul,smul_smul] at he
+  have e := congrArg (fun M : Mat n => M i i) he
+  apply Complex.ofReal_injective
+  push_cast
+  simpa [Matrix.sum_apply,Matrix.mul_apply,Complex.conj_mul'] using e
+
+lemma bounds (S : Finset G) (act : L →* MulAut G) (V : L →* unitaryGroup (Fin n) ℂ)
+    (A : G → Mat n) (hn : 1 ≤ n) (hi : IsIrreducibleRep V) (ha : IsCovariant act V A)
+    (hu : IsUnitaryQCA (fullNeighborhood S) A) :
+    ∃ c : ℂ, A 1 = c • (1 : Mat n) ∧ ‖c‖ ≤ 1 := by
+  obtain ⟨c,hc⟩ := scalar V hn hi (A 1) (by
     intro l
-    have hh := hs.2.2.1 l t ht
-    unfold A
-    split
-    · rename_i hb
-      exact (noInv _ hh hb).elim
-    · have hi : ((act l t)⁻¹)⁻¹ ∈ S := by simpa using hh
-      rw [dif_pos hi]
-      exact agree hn ((hp' _ hi).trans (inv_inv _))
-  have az : ∀ h, h ∉ fullNeighborhood S → A h = 0 := by
-    intro h hh
-    simp only [fullNeighborhood, Finset.mem_union, image_inv_mem, Finset.mem_singleton,
-      not_or] at hh
-    simp [A, hh.1.1, hh.1.2, hh.2]
-  refine ⟨A, ⟨?_, az, ae, by simpa [C] using ap 1, by simpa [C] using an 1⟩, ?_⟩
-  · intro l h
-    change A (act l h) = C l (A h)
-    by_cases hh : h ∈ S
-    · obtain ⟨k, rfl⟩ := hs.2.2.2 t ht h hh
-      rw [← act_mul, ap, ap]
-      exact conj_comp V l k P
-    by_cases hi : h⁻¹ ∈ S
-    · obtain ⟨k, hk⟩ := hs.2.2.2 t ht h⁻¹ hi
-      have he : (act k t)⁻¹ = h := by simp [hk]
-      rw [← he, map_inv (act l) (act k t), ← act_mul, an, an]
-      exact conj_comp V l k N
-    by_cases he : h = 1
-    · subst h
-      simpa only [map_one, ae] using (conj_fix (V l) M (hm l)).symm
-    have he' : act l h ≠ 1 := fun e => he ((act l).injective (e.trans (map_one _).symm))
-    have hi' : (act l h)⁻¹ ∉ S := by rwa [← map_inv, invMem]
-    rw [az h (by simp only [fullNeighborhood, Finset.mem_union, image_inv_mem, Finset.mem_singleton,
-        hh, hi, he, or_self, not_false_eq_true]),
-      az _ (by simp only [fullNeighborhood, Finset.mem_union, image_inv_mem, Finset.mem_singleton,
-        invMem, hh, hi', he', or_self, not_false_eq_true])]
-    simp [C]
-  · rintro B ⟨bc, bz, be, bp, bn⟩
-    funext h
-    by_cases hh : h ∈ S
-    · obtain ⟨l, rfl⟩ := hs.2.2.2 t ht h hh
-      rw [bc, bp, ap]
-    by_cases hi : h⁻¹ ∈ S
-    · obtain ⟨l, hl⟩ := hs.2.2.2 t ht h⁻¹ hi
-      have he : act l t⁻¹ = h := by rw [map_inv, hl, inv_inv]
-      rw [← he, bc, bn, map_inv, an]
-    by_cases he : h = 1
-    · simpa [he, ae] using be
-    have hz : h ∉ fullNeighborhood S := by simp only [fullNeighborhood, Finset.mem_union, image_inv_mem, Finset.mem_singleton,
-        hh, hi, he, or_self, not_false_eq_true]
-    rw [bz h hz, az h hz]
+    have e := ha l 1
+    rw [map_one] at e
+    simpa only [Matrix.mul_assoc,leftU,Matrix.mul_one] using
+      (congrArg (fun M => M * (V l).val) e).symm)
+  refine ⟨c,hc,?_⟩
+  have he := energy S A hu c hc ⟨0,hn⟩
+  have h := (le_add_of_nonneg_right (by positivity)).trans he.le
+  nlinarith
 
-end OMA.P_mo_134493
+lemma disj (S : Finset G) (ho : 1 ∉ S) : Disjoint (S ∪ S.image (·⁻¹)) {1} := by
+  simp [Finset.disjoint_singleton_right,ho]
 
-open OMA.P_mo_134493
+lemma conservation (S : Finset G) (act : L →* MulAut G) (V : L →* unitaryGroup (Fin n) ℂ)
+    (A : G → Mat n) (a : G) (hs : ValidIQCASetup S act) (ha : a ∈ S)
+    (hc : IsCovariant act V A) (hu : IsUnitaryQCA (fullNeighborhood S) A) :
+    (∀ h ∈ S, ((A h)ᴴ * A h).trace = ((A a)ᴴ * A a).trace) ∧
+    (∀ h ∈ S.image (·⁻¹), ((A h)ᴴ * A h).trace = ((A a⁻¹)ᴴ * A a⁻¹).trace) ∧
+    ((S.card : ℂ) * (((A a)ᴴ * A a).trace + ((A a⁻¹)ᴴ * A a⁻¹).trace) +
+      ((A 1)ᴴ * A 1).trace = (n : ℂ)) ∧
+    (∀ c : ℂ, A 1 = c • (1 : Mat n) → ‖c‖ = 1 →
+      ∀ h ∈ S ∪ S.image (·⁻¹), A h = 0) := by
+  have tr (l : L) (g : G) : ((A (act l g))ᴴ * A (act l g)).trace = ((A g)ᴴ * A g).trace := by
+    rw [hc,conjTranspose_mul,conjTranspose_mul,conjTranspose_conjTranspose]
+    simp only [Matrix.mul_assoc]
+    rw [← Matrix.mul_assoc (V l).valᴴ,leftU,Matrix.one_mul,trace_mul_comm]
+    simp only [Matrix.mul_assoc,leftU,Matrix.mul_one]
+  have p (h) (hh : h ∈ S) : ((A h)ᴴ * A h).trace = ((A a)ᴴ * A a).trace := by
+    obtain ⟨l,rfl⟩ := hs.2.2.2 a ha h hh
+    exact tr l a
+  have m (h) (hh : h ∈ S.image (·⁻¹)) :
+      ((A h)ᴴ * A h).trace = ((A a⁻¹)ᴴ * A a⁻¹).trace := by
+    obtain ⟨g,hg,rfl⟩ := Finset.mem_image.mp hh
+    obtain ⟨l,rfl⟩ := hs.2.2.2 a ha g hg
+    rw [← map_inv]
+    exact tr l _
+  refine ⟨p,m,?_,?_⟩
+  · have e := congrArg Matrix.trace hu.1
+    rw [trace_sum,trace_one,fullNeighborhood,Finset.sum_union (disj S hs.1),
+      Finset.sum_union hs.2.1,Finset.sum_singleton,
+      Finset.sum_congr rfl p,Finset.sum_congr rfl m,Finset.sum_const,Finset.sum_const,
+      Finset.card_image_of_injective _ inv_injective,nsmul_eq_mul,nsmul_eq_mul,← mul_add] at e
+    simpa using e
+  · intro c h1 h2 h hh
+    ext j i
+    have e := energy S A hu c h1 i
+    rw [h2,one_pow,add_eq_left] at e
+    have hm : h ∈ (fullNeighborhood S).erase 1 :=
+      Finset.mem_erase.mpr ⟨fun he => Finset.disjoint_left.mp (disj S hs.1) hh (by simp [he]),
+        Finset.mem_union_left _ hh⟩
+    have z := (Finset.sum_eq_zero_iff_of_nonneg (by intros; positivity)).mp e h hm
+    simpa using (Finset.sum_eq_zero_iff_of_nonneg (by intros; positivity)).mp z j (Finset.mem_univ _)
+
+omit [DecidableEq G] in
+lemma back (act : L →* MulAut G) (l : L) (g : G) : act l⁻¹ (act l g) = g := by
+  rw [← MulAut.mul_apply,← map_mul,inv_mul_cancel,map_one,MulAut.one_apply]
+
+lemma orbit (S : Finset G) (act : L →* MulAut G) (V : L →* unitaryGroup (Fin n) ℂ)
+    (a : G) (M : Mat n) (hs : ValidIQCASetup S act) (ha : a ∈ S)
+    (hm : ∀ l, act l a = a → (V l).val * M = M * (V l).val) :
+    ∃ F : G → Mat n, IsCovariant act V F ∧ F a = M ∧ ∀ g, g ∉ S → F g = 0 := by
+  let C := fun (l : L) (X : Mat n) => (V l).val * X * (V l).valᴴ
+  have cm (l k : L) (X : Mat n) : C (l*k) X = C l (C k X) := by
+    unfold C
+    rw [map_mul]
+    change ((V l).val * (V k).val) * X * ((V l).val * (V k).val)ᴴ = _
+    simp only [conjTranspose_mul,Matrix.mul_assoc]
+  have same (k l : L) (he : act k a = act l a) : C k M = C l M := by
+    have e : act (l⁻¹*k) a = a := by rw [map_mul,MulAut.mul_apply,he,back]
+    have u : C (l⁻¹*k) M = M := by
+      unfold C
+      rw [hm _ e,Matrix.mul_assoc,rightU,Matrix.mul_one]
+    have w := cm l (l⁻¹*k) M
+    rwa [mul_inv_cancel_left,u] at w
+  let F := fun g : G => if h : g ∈ S then C (hs.2.2.2 a ha g h).choose M else 0
+  have val (l : L) : F (act l a) = C l M := by
+    dsimp [F]
+    rw [dif_pos (hs.2.2.1 l a ha)]
+    exact same _ _ (hs.2.2.2 a ha _ (hs.2.2.1 l a ha)).choose_spec
+  have zero (g) (hg : g ∉ S) : F g = 0 := dif_neg hg
+  refine ⟨F,?_,by simpa [C] using val 1,zero⟩
+  intro l g
+  by_cases hg : g ∈ S
+  · obtain ⟨k,rfl⟩ := hs.2.2.2 a ha g hg
+    rw [← MulAut.mul_apply,← map_mul,val,val,cm]
+  · have hn : act l g ∉ S := fun h => hg (by simpa only [back] using hs.2.2.1 l⁻¹ _ h)
+    rw [zero _ hn,zero _ hg,Matrix.mul_zero,Matrix.zero_mul]
+
+end OMA_Helpers
+
+open OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_134493.main := by
-  classical
-  refine ⟨fun V hn ha hir => abelian V hn ha hir, ?_, ?_, ?_, ?_⟩
-  · intro G L _ _ _ n S act V A hn hir hc hu
-    have hA (l : L) : A 1 * (V l).val = (V l).val * A 1 := by
-      have h := hc l 1
-      rw [map_one] at h
-      conv_lhs => rw [h]
-      rw [Matrix.mul_assoc, left_unit, mul_one]
-    obtain ⟨c, h⟩ := schur V hn hir (A 1) hA
-    have hm : (1 : G) ∈ fullNeighborhood S := by simp [fullNeighborhood]
-    have hb := Finset.single_le_sum (f := fun g => (trace ((A g)ᴴ * A g)).re)
-      (fun g _ => energy_nonneg (A g)) hm
-    have he := congrArg Complex.re (energy_total hu)
-    simp only [Complex.re_sum, Complex.natCast_re] at he
-    rw [he, h, energy_scalar, Complex.mul_re, Complex.natCast_re,
-      Complex.natCast_im, Complex.ofReal_re, zero_mul, sub_zero, Complex.normSq_eq_norm_sq] at hb
-    have hn' : 0 < (n : ℝ) := by exact_mod_cast hn
-    exact ⟨c, h, by nlinarith [norm_nonneg c, (mul_le_mul_iff_right₀ hn').mp (by simpa using hb :
-      (n : ℝ) * ‖c‖ ^ 2 ≤ (n : ℝ) * 1)]⟩
-  · intro G L _ _ _ n S act V A t hs ht hc hu
-    let E (h : G) := trace ((A h)ᴴ * A h)
-    have he (l : L) (h : G) : E (act l h) = E h := by
-      dsimp [E]
-      rw [hc, conjTranspose_mul, conjTranspose_mul, conjTranspose_conjTranspose]
-      simp only [Matrix.mul_assoc, ← Matrix.mul_assoc (V l).valᴴ (V l).val, left_unit, one_mul]
-      rw [← Matrix.mul_assoc (A h)ᴴ, ← Matrix.mul_assoc (V l).val,
-        trace_mul_cycle, left_unit, one_mul]
-    have hp (h : G) (hh : h ∈ S) : E h = E t := by
-      obtain ⟨l, rfl⟩ := hs.2.2.2 t ht h hh
-      exact he l t
-    have hn (h : G) (hh : h ∈ S.image (·⁻¹)) : E h = E t⁻¹ := by
-      obtain ⟨x, hx, rfl⟩ := Finset.mem_image.mp hh
-      obtain ⟨l, rfl⟩ := hs.2.2.2 t ht x hx
-      rw [← map_inv]
-      exact he l t⁻¹
-    have h1 : (1 : G) ∉ S ∪ S.image (·⁻¹) := by simp [image_inv_mem, hs.1]
-    have total := energy_total hu
-    change ∑ g ∈ fullNeighborhood S, E g = _ at total
-    rw [fullNeighborhood, Finset.sum_union (Finset.disjoint_singleton_right.mpr h1),
-      Finset.sum_singleton, Finset.sum_union hs.2.1] at total
-    refine ⟨hp, hn, ?_, ?_⟩
-    · rw [Finset.sum_congr rfl hp, Finset.sum_congr rfl hn] at total
-      simpa [Finset.sum_const, Finset.card_image_of_injective _ inv_injective,
-        nsmul_eq_mul, mul_add] using total
-    · intro c hc' hnorm h hh
-      have hE : E 1 = (n : ℂ) := by
-        change trace ((A 1)ᴴ * A 1) = _
-        rw [hc', energy_scalar, Complex.normSq_eq_norm_sq, hnorm]
-        simp
-      have hz : ∑ g ∈ S ∪ S.image (·⁻¹), (E g).re = 0 := by
-        have hr := congrArg Complex.re (show
-          (∑ g ∈ S ∪ S.image (·⁻¹), E g) + E 1 = (n : ℂ) by
-            rwa [Finset.sum_union hs.2.1])
-        simp [Complex.re_sum, hE] at hr
-        linarith
-      exact energy_faithful _ ((Finset.sum_eq_zero_iff_of_nonneg
-        (fun g _ => energy_nonneg (A g))).mp hz h hh)
-  · intro G L _ _ _ n S act V t M P N hs ht hm hpn
-    exact reconstruct S act V t M P N hs ht hm hpn
-  · intro G L _ _ _ S act hcard h1 hd hs
-    let e := S.equivFin
-    let label (i : Fin S.card) : G := (e.symm i).val
-    have hl (i) : label i ∈ S := (e.symm i).property
-    let perm (l : L) : Equiv.Perm (Fin S.card) :=
-      { toFun := fun i => e ⟨act l (label i), hs l _ (hl i)⟩
-        invFun := fun i => e ⟨act l⁻¹ (label i), hs l⁻¹ _ (hl i)⟩
-        left_inv := fun i => by simp [label, act_cancel]
-        right_inv := fun i => by simp [label, ← act_mul] }
-    have hperm (l k : L) : perm (l * k) = perm l * perm k := by
-      ext i
-      simp [perm, label, act_mul]
-    let V : L →* unitaryGroup (Fin S.card) ℂ :=
-      { toFun := fun l => ⟨(perm l)⁻¹ |>.permMatrix ℂ, mem_unitaryGroup_iff.mpr (by
-          change ((perm l)⁻¹).permMatrix ℂ * (((perm l)⁻¹).permMatrix ℂ)ᴴ = 1
-          rw [conjTranspose_permMatrix, ← permMatrix_mul, inv_mul_cancel, permMatrix_one])⟩
-        map_one' := by
-          have h : perm (1 : L) = 1 := by ext i; simp [perm, label]
-          apply Subtype.ext
-          change ((perm (1 : L))⁻¹).permMatrix ℂ = 1
-          simp [h]
-        map_mul' := fun l k => by
-          apply Subtype.ext
-          change ((perm (l * k))⁻¹).permMatrix ℂ =
-            ((perm l)⁻¹).permMatrix ℂ * ((perm k)⁻¹).permMatrix ℂ
-          rw [hperm, _root_.mul_inv_rev, permMatrix_mul] }
-    let A (h : G) : Matrix (Fin S.card) (Fin S.card) ℂ :=
-      diagonal fun i => if label i = h then 1 else 0
-    have hstar (h : G) : (A h)ᴴ = A h := by
-      ext i j
-      by_cases he : i = j
-      · subst j
-        by_cases hh : label i = h <;> simp [A, conjTranspose_apply, hh]
-      · simp [A, conjTranspose_apply, diagonal_apply, he, Ne.symm he]
-    have hprod (g h : G) : A g * A h = if g = h then A h else 0 := by
-      by_cases he : g = h
+  refine ⟨fun V hn h hi => abel V hn h hi, ?_, ?_, ?_, ?_⟩
+  · intro G L _ _ _ n
+    exact bounds
+  · intro G L _ _ _ n
+    exact conservation
+  · intro G L _ _ _ n S act V a B P N hs ha hb hm
+    obtain ⟨F,hF,f,z⟩ := orbit S act V a P hs ha fun l h => (hm l h).1
+    obtain ⟨H,hH,k,w⟩ := orbit S act V a N hs ha fun l h => (hm l h).2
+    let A := fun g : G => if g = 1 then B else F g + H g⁻¹
+    have ne : a ≠ 1 := fun e => hs.1 (e ▸ ha)
+    have ni : a⁻¹ ∉ S := fun h =>
+      Finset.disjoint_left.mp hs.2.1 h (Finset.mem_image_of_mem _ ha)
+    have cv : IsCovariant act V A := by
+      intro l g
+      by_cases hg : g = 1
       · subst g
-        simp only [if_pos rfl, A, diagonal_mul_diagonal]
-        congr 1
-        funext i
-        split <;> simp_all
-      · rw [if_neg he]
+        simp only [A,map_one,if_true,hb,Matrix.mul_assoc,rightU,Matrix.mul_one]
+      · simp only [A,map_eq_one_iff _ (act l).injective,hg,if_false,← map_inv,hF l,hH l,
+          Matrix.mul_add,Matrix.add_mul]
+    have out (g) (hg : g ∉ fullNeighborhood S) : A g = 0 := by
+      simp only [fullNeighborhood,Finset.mem_union,Finset.mem_singleton,not_or] at hg
+      have u : g⁻¹ ∉ S := fun h => hg.1.2 (Finset.mem_image.mpr ⟨_,h,inv_inv g⟩)
+      simp [A,hg.2,z g hg.1.1,w _ u]
+    have v : A a = P := by simp [A,ne,f,w _ ni]
+    have t : A a⁻¹ = N := by simp [A,ne,k,z _ ni]
+    refine ⟨A,⟨cv,out,by simp [A],v,t⟩,?_⟩
+    rintro D ⟨cd,od,b,d,e⟩
+    funext g
+    by_cases hg : g ∈ fullNeighborhood S
+    · simp only [fullNeighborhood,Finset.mem_union,Finset.mem_singleton] at hg
+      rcases hg with (hg|hg)|rfl
+      · obtain ⟨l,rfl⟩ := hs.2.2.2 a ha g hg
+        rw [cd,cv,d,v]
+      · obtain ⟨x,hx,rfl⟩ := Finset.mem_image.mp hg
+        obtain ⟨l,rfl⟩ := hs.2.2.2 a ha x hx
+        rw [← map_inv,cd,cv,e,t]
+      · simp [A,b]
+    rw [od _ hg,out _ hg]
+  · intro G L _ _ _ S act hn ho hd hp
+    let e : Fin S.card ≃ ↥S := (Finset.equivFin S).symm
+    let f := fun i => (e i).val
+    have inj : Function.Injective f := fun _ _ h => e.injective (Subtype.ext h)
+    let U := fun l : L => Matrix.of fun i j : Fin S.card =>
+      if f i = act l (f j) then (1:ℂ) else 0
+    have entry (l : L) (i j) : U l i j = if f i = act l (f j) then 1 else 0 := rfl
+    have one : U 1 = 1 := by
+      ext i j
+      simp [entry,inj.eq_iff,Matrix.one_apply]
+    have mul (l k : L) : U (l*k) = U l * U k := by
+      ext i j
+      let r := e.symm ⟨act k (f j),hp k _ (e j).property⟩
+      have fr : f r = act k (f j) := by simp [f,r]
+      rw [Matrix.mul_apply,Finset.sum_eq_single r]
+      · simp [entry,fr,map_mul,MulAut.mul_apply]
+      · intro b _ hb
+        have h : f b ≠ act k (f j) := by rw [← fr]; exact inj.ne hb
+        simp [entry,h]
+      · simp
+    have adj (l : L) : (U l)ᴴ = U l⁻¹ := by
+      ext i j
+      have eq : f j = act l (f i) ↔ f i = act l⁻¹ (f j) := by
+        constructor
+        · intro h; rw [h,back]
+        · intro h; rw [h,← MulAut.mul_apply,← map_mul,mul_inv_cancel,map_one,MulAut.one_apply]
+      simp [entry,eq]
+    let V : L →* unitaryGroup (Fin S.card) ℂ :=
+      { toFun := fun l => ⟨U l,show (U l)ᴴ * U l = 1 ∧ U l * (U l)ᴴ = 1 by
+          rw [adj,← mul,← mul,inv_mul_cancel,mul_inv_cancel,one]; exact ⟨rfl,rfl⟩⟩
+        map_one' := Subtype.ext one
+        map_mul' := fun l k => Subtype.ext (mul l k) }
+    let A := fun g : G => diagonal fun i => if f i = g then (1:ℂ) else 0
+    have self (g) : (A g)ᴴ = A g := by
+      ext i j
+      by_cases h : i = j <;> simp [A,h,Ne.symm]
+    have proj (g) : A g * A g = A g := by
+      unfold A
+      rw [diagonal_mul_diagonal]
+      congr 1
+      funext i
+      split <;> simp
+    have orth (g h : G) (ne : g ≠ h) : A g * A h = 0 := by
+      unfold A
+      rw [diagonal_mul_diagonal]
+      ext i j
+      simp only [diagonal_apply,Matrix.zero_apply]
+      split_ifs <;> simp_all only [mul_zero,zero_mul]
+    have total : ∑ g ∈ fullNeighborhood S, A g = 1 := by
+      ext i j
+      have hi : f i ∈ fullNeighborhood S :=
+        Finset.mem_union_left _ (Finset.mem_union_left _ (e i).property)
+      by_cases h : i = j
+      · simp [Matrix.sum_apply,A,h,Matrix.one_apply,show f j ∈ fullNeighborhood S by rwa [← h]]
+      · simp [Matrix.sum_apply,A,h]
+    refine ⟨V,A,⟨by simp only [self,proj,total],by simp only [self,proj,total],?_,?_⟩,?_,?_,?_⟩
+    · intro x hx
+      apply Finset.sum_eq_zero
+      intro g _
+      apply Finset.sum_eq_zero
+      intro h _
+      split
+      · exact (congrArg (fun M => M * A h) (self g)).trans
+          (orth g h (by rintro rfl; rename_i he; exact hx (by simpa using he.symm)))
+      · rfl
+    · intro x hx
+      apply Finset.sum_eq_zero
+      intro g _
+      apply Finset.sum_eq_zero
+      intro h _
+      split
+      · rw [self,orth g h (by rintro rfl; rename_i he; exact hx (by simpa using he.symm))]
+      · rfl
+    · intro l g
+      have comm : U l * A g = A (act l g) * U l := by
         ext i j
-        simp only [A, diagonal_mul_diagonal, diagonal_apply, Matrix.zero_apply]
-        by_cases hij : i = j <;> by_cases hg : label i = g <;>
-          by_cases hh : label i = h <;> simp_all
-    have hsum : ∑ h ∈ fullNeighborhood S, A h = 1 := by
+        simp only [A,mul_diagonal,diagonal_mul,entry]
+        by_cases h : f i = act l (f j)
+        · simp [h,(act l).injective.eq_iff]
+        · simp [h]
+      change _ = U l * A g * (U l)ᴴ
+      rw [comm,Matrix.mul_assoc,adj,← mul,mul_inv_cancel,one,Matrix.mul_one]
+    · intro g hg
+      have ne (i) : f i ≠ g := fun h => hg (h ▸ (show f i ∈ S from (e i).property))
       ext i j
-      by_cases hij : i = j
-      · subst j
-        simp only [Matrix.sum_apply, A, diagonal_apply_eq, one_apply_eq]
-        rw [Finset.sum_eq_single (label i)]
-        · simp
-        · intro b _ hb
-          simp [Ne.symm hb]
-        · exact fun hn => (hn (by simp [fullNeighborhood, hl])).elim
-      · simp [Matrix.sum_apply, A, diagonal_apply, hij, one_apply]
-    refine ⟨V, A, ⟨by simpa [hstar, hprod] using hsum, by simpa [hstar, hprod] using hsum,
-      ?_, ?_⟩, ?_, ?_, ?_⟩
-    · intro x hx
-      apply Finset.sum_eq_zero
-      intro g _
-      apply Finset.sum_eq_zero
-      intro h _
-      by_cases hgh : g = h
-      · subst h
-        simp [hx, Ne.symm hx]
-      · simp [hstar, hprod, hgh]
-    · intro x hx
-      apply Finset.sum_eq_zero
-      intro g _
-      apply Finset.sum_eq_zero
-      intro h _
-      by_cases hgh : g = h
-      · subst h
-        simp [hx, Ne.symm hx]
-      · simp [hstar, hprod, hgh]
-    · intro l h
-      have hV : (V l).val = ((perm l)⁻¹).permMatrix ℂ := rfl
-      have hl' (i) : act l (label ((perm l)⁻¹ i)) = label i := by
-        have hh (j) : label (perm l j) = act l (label j) := by simp [perm, label]
-        exact (hh _).symm.trans (congrArg label ((perm l).apply_symm_apply i))
-      apply mulVec_injective
-      funext w
-      ext i
-      simp only [hV, conjTranspose_permMatrix, inv_inv, ← mulVec_mulVec,
-        permMatrix_mulVec, Function.comp_apply, A, mulVec_diagonal]
-      have hpi : perm l ((perm l)⁻¹ i) = i := (perm l).apply_symm_apply i
-      simp only [hpi, ← hl' i, (act l).injective.eq_iff]
-    · intro h hh
-      ext i j
-      have hne : label i ≠ h := fun he => hh (he ▸ hl i)
-      simp [A, diagonal_apply, hne]
-    · intro h hh hzero
-      let i := e ⟨h, hh⟩
-      have hi : label i = h := by simp [i, label]
-      simpa [A, hi] using congrArg (fun B : Matrix (Fin S.card) (Fin S.card) ℂ => B i i) hzero
+      simp [A,diagonal_apply,ne]
+    · intro g hg hz
+      let i := e.symm ⟨g,hg⟩
+      have hi : f i = g := by simp [f,i]
+      simpa [A,hi] using congrArg (fun M : Mat S.card => M i i) hz
