@@ -1,241 +1,211 @@
 import OMAStatements.S_mo_116469
-import Mathlib
 
 open OMA.S_mo_116469
 
-namespace OMA116469
-
+namespace OMA
 universe u
 
-lemma decompose_mul_vanish {k A : Type u} [Field k] [Ring A] [Algebra k A]
-    (𝒜 : ℕ → Submodule k A) [GradedAlgebra 𝒜]
-    {a b : A} {d₁ d₂ : ℕ}
-    (ha : ∀ p < d₁, DirectSum.decompose 𝒜 a p = 0)
-    (hb : ∀ q < d₂, DirectSum.decompose 𝒜 b q = 0) :
-    ∀ j < d₁ + d₂, DirectSum.decompose 𝒜 (a * b) j = 0 := by
-  intro j hj
-  classical
-  have hsa : a = ∑ p ∈ (DirectSum.decompose 𝒜 a).support, (DirectSum.decompose 𝒜 a p : A) :=
-    (DirectSum.sum_support_decompose 𝒜 a).symm
-  have hsb : b = ∑ q ∈ (DirectSum.decompose 𝒜 b).support, (DirectSum.decompose 𝒜 b q : A) :=
-    (DirectSum.sum_support_decompose 𝒜 b).symm
-  rw [hsa, hsb, Finset.sum_mul]
-  simp_rw [Finset.mul_sum]
-  rw [DirectSum.decompose_sum, DirectSum.sum_apply]
-  refine Finset.sum_eq_zero fun p hp => ?_
-  rw [DirectSum.decompose_sum, DirectSum.sum_apply]
-  refine Finset.sum_eq_zero fun q hq => ?_
-  have hp_ge : d₁ ≤ p := by
-    by_contra hlt; exact (DFinsupp.mem_support_iff.mp hp) (ha p (by omega))
-  have hq_ge : d₂ ≤ q := by
-    by_contra hlt; exact (DFinsupp.mem_support_iff.mp hq) (hb q (by omega))
-  have hmem : (DirectSum.decompose 𝒜 a p : A) * (DirectSum.decompose 𝒜 b q : A) ∈ 𝒜 (p + q) :=
-    SetLike.mul_mem_graded (DirectSum.decompose 𝒜 a p).2 (DirectSum.decompose 𝒜 b q).2
-  exact Subtype.ext (DirectSum.decompose_of_mem_ne 𝒜 hmem (by omega))
+section General
+variable {k A : Type u} [Field k] [Ring A] [Algebra k A]
+variable (𝒜 : ℕ → Submodule k A) [GradedAlgebra 𝒜]
 
-lemma part1 (k A : Type u) [Field k] [Ring A] [Nontrivial A] [Algebra k A]
-    (𝒜 : ℕ → Submodule k A) [GradedAlgebra 𝒜] (h0 : 𝒜 0 = Submodule.span k {1}) :
-    (∀ i : ℕ, tailIdeal 𝒜 (i + 1) ≤ tailIdeal 𝒜 i) ∧
-    (∀ i : ℕ, tailIdeal_mul_right_spec 𝒜 i) ∧
-    (∀ r i : ℕ, ∀ a ∈ 𝒜 r, ∀ b ∈ tailIdeal 𝒜 i,
-      a * b ∈ tailIdeal 𝒜 (r + i) ∧ b * a ∈ tailIdeal 𝒜 (r + i)) ∧
+private theorem tail_le {i j : ℕ} (h : i ≤ j) : tailIdeal 𝒜 j ≤ tailIdeal 𝒜 i :=
+  fun _ hb d hd => hb d (lt_of_lt_of_le hd h)
+
+private theorem graded_mul_tail {r i : ℕ} {a b : A}
+    (ha : a ∈ 𝒜 r) (hb : b ∈ tailIdeal 𝒜 i) :
+    a * b ∈ tailIdeal 𝒜 (r + i) ∧ b * a ∈ tailIdeal 𝒜 (r + i) := by
+  classical
+  have hs := (DirectSum.sum_support_decompose 𝒜 b).symm
+  have hd (q : ℕ) (hq : q ∈ (DirectSum.decompose 𝒜 b).support) : i ≤ q := by
+    by_contra! h
+    exact (DFinsupp.mem_support_iff.mp hq) (hb q h)
+  constructor
+  · intro d h
+    rw [hs, Finset.mul_sum, DirectSum.decompose_sum, DirectSum.sum_apply]
+    refine Finset.sum_eq_zero fun q hq => ?_
+    have := hd q hq
+    exact Subtype.ext (DirectSum.decompose_of_mem_ne 𝒜
+      (SetLike.mul_mem_graded ha (DirectSum.decompose 𝒜 b q).2) (by omega))
+  · intro d h
+    rw [hs, Finset.sum_mul, DirectSum.decompose_sum, DirectSum.sum_apply]
+    refine Finset.sum_eq_zero fun q hq => ?_
+    have := hd q hq
+    exact Subtype.ext (DirectSum.decompose_of_mem_ne 𝒜
+      (SetLike.mul_mem_graded (DirectSum.decompose 𝒜 b q).2 ha) (by omega))
+
+private theorem tail_right (i : ℕ) : tailIdeal_mul_right_spec 𝒜 i := by
+  classical
+  intro a ha r
+  rw [← DirectSum.sum_support_decompose 𝒜 r, Finset.mul_sum]
+  exact (tailIdeal 𝒜 i).sum_mem fun d _ =>
+    tail_le 𝒜 (by omega) (graded_mul_tail 𝒜 (DirectSum.decompose 𝒜 r d).2 ha).2
+
+private def zeroPart : A →ₗ[k] 𝒜 0 where
+  toFun a := DirectSum.decompose 𝒜 a 0
+  map_add' a b := by rw [DirectSum.decompose_add]; rfl
+  map_smul' c a := by rw [DirectSum.decompose_smul]; rfl
+
+private theorem zero_quot [Nontrivial A] (h0 : 𝒜 0 = Submodule.span k {1}) :
     Nonempty ((A ⧸ tailIdeal 𝒜 1) ≃ₗ[k] k) := by
-  refine ⟨fun i a ha j hj => ha j (Nat.lt_succ_of_lt hj), ?_, ?_, ?_⟩
-  · intro i a ha r
-    have h := decompose_mul_vanish 𝒜 (b := r) ha (fun _ h => absurd h (Nat.not_lt_zero _))
-    intro j hj; exact h j (by omega)
-  · intro r i a ha b hb
-    have hda : ∀ p < r, DirectSum.decompose 𝒜 a p = 0 := fun p hp =>
-      Subtype.ext (DirectSum.decompose_of_mem_ne 𝒜 ha (by omega))
+  have hs : Function.Surjective (zeroPart 𝒜) := by
+    intro y
+    exact ⟨y, Subtype.ext (DirectSum.decompose_of_mem_same 𝒜 y.2)⟩
+  have hk : (zeroPart 𝒜).ker = (tailIdeal 𝒜 1).restrictScalars k := by
+    ext a
+    change DirectSum.decompose 𝒜 a 0 = 0 ↔ ∀ j < 1, DirectSum.decompose 𝒜 a j = 0
     constructor
-    · exact decompose_mul_vanish 𝒜 hda hb
-    · intro j hj; exact decompose_mul_vanish 𝒜 hb hda j (by omega)
-  · -- `A ⧸ tailIdeal 𝒜 1 ≃ₗ[k] k` via `DirectSum.decompose 𝒜 a 0 ∈ 𝒜 0 = span k {1}`.
-    have h1_ne : (1 : A) ≠ 0 := one_ne_zero
-    let e0 : k ≃ₗ[k] 𝒜 0 :=
-      LinearEquiv.ofBijective
-        ({ toFun := fun c => ⟨c • (1 : A), (𝒜 0).smul_mem c (SetLike.one_mem_graded 𝒜)⟩
-           map_add' := fun a b => Subtype.ext (add_smul a b 1)
-           map_smul' := fun c a => Subtype.ext (mul_smul c a 1) } : k →ₗ[k] 𝒜 0)
-        ⟨fun a b h => smul_left_injective k h1_ne (congrArg Subtype.val h),
-         fun ⟨x, hx⟩ => by rw [h0, Submodule.mem_span_singleton] at hx; obtain ⟨c, rfl⟩ := hx; exact ⟨c, rfl⟩⟩
-    let p0 : A →ₗ[k] k :=
-      e0.symm.toLinearMap.comp
-        ({ toFun := fun a => DirectSum.decompose 𝒜 a 0
-           map_add' := fun a b => by rw [DirectSum.decompose_add]; rfl
-           map_smul' := fun c a => by rw [DirectSum.decompose_smul]; rfl } : A →ₗ[k] 𝒜 0)
-    have hp0_ker : ∀ a : A, p0 a = 0 ↔ a ∈ tailIdeal 𝒜 1 := fun a => by
-      constructor
-      · intro h j hj
-        have hj0 : j = 0 := by omega
-        subst hj0
-        exact e0.symm.injective (by simpa [p0] using h)
-      · intro ha
-        have h0' : DirectSum.decompose 𝒜 a 0 = 0 := ha 0 (by omega)
-        change e0.symm (DirectSum.decompose 𝒜 a 0) = 0
-        rw [h0', map_zero]
-    let qMap : (A ⧸ tailIdeal 𝒜 1) →ₗ[k] k :=
-      (tailIdeal 𝒜 1).restrictScalars k |>.liftQ p0 fun a ha => (hp0_ker a).mpr ha
-    have hq_bij : Function.Bijective qMap := by
-      constructor
-      · rw [← LinearMap.ker_eq_bot, eq_bot_iff]
-        intro q hq
+    · intro h j hj
+      obtain rfl : j = 0 := by omega
+      exact h
+    · exact fun h => h 0 (by omega)
+  let emb : k →ₗ[k] 𝒜 0 :=
+    (Algebra.linearMap k A).codRestrict _ (fun c => by
+      rw [h0, Submodule.mem_span_singleton]
+      exact ⟨c, Algebra.smul_def c 1 |>.trans (mul_one _)⟩)
+  have he : Function.Bijective emb := by
+    constructor
+    · intro x y h
+      exact (FaithfulSMul.algebraMap_injective k A) (congrArg Subtype.val h)
+    · intro y
+      have hy : (y : A) ∈ Submodule.span k {1} := h0 ▸ y.2
+      rw [Submodule.mem_span_singleton] at hy
+      obtain ⟨c, hc⟩ := hy
+      exact ⟨c, Subtype.ext (by simpa [emb, Algebra.smul_def] using hc)⟩
+  have q : (A ⧸ (tailIdeal 𝒜 1).restrictScalars k) ≃ₗ[k] 𝒜 0 := by
+    rw [← hk]
+    exact (zeroPart 𝒜).quotKerEquivOfSurjective hs
+  exact ⟨q.trans (LinearEquiv.ofBijective emb he).symm⟩
+
+variable {M : Type u} [AddCommGroup M] [Module A M]
+
+private theorem eval_mk {i : ℕ} (f : (A ⧸ tailIdeal 𝒜 i) →ₗ[A] M) (a : A) :
+    f (Submodule.Quotient.mk a) = a • f (Submodule.Quotient.mk 1) := by
+  rw [← f.map_smul]
+  congr 1
+  change Submodule.Quotient.mk a = Submodule.Quotient.mk (a * 1)
+  rw [mul_one]
+
+private def evalEquiv (i : ℕ) : ((A ⧸ tailIdeal 𝒜 i) →ₗ[A] M) ≃+ annSubmod 𝒜 M i where
+  toFun f := ⟨f (Submodule.Quotient.mk 1), fun a ha => by
+    rw [← eval_mk 𝒜 f a, (Submodule.Quotient.mk_eq_zero _).mpr ha, map_zero]⟩
+  invFun m := (tailIdeal 𝒜 i).liftQ
+    { toFun := fun a => a • m.1
+      map_add' := fun a b => add_smul a b m.1
+      map_smul' := fun a b => mul_smul a b m.1 }
+    (fun a ha => LinearMap.mem_ker.mpr (m.2 a ha))
+  left_inv f := by
+    apply LinearMap.ext
+    intro q
+    induction q using Submodule.Quotient.induction_on with
+    | H a => exact (eval_mk 𝒜 f a).symm
+  right_inv m := Subtype.ext (one_smul A m.1)
+  map_add' _ _ := rfl
+
+private def colimEval : ColimHom 𝒜 M → torsionSubmod 𝒜 M :=
+  Quotient.lift (fun p => ⟨(evalEquiv 𝒜 p.1 p.2).1, ⟨p.1, (evalEquiv 𝒜 p.1 p.2).2⟩⟩)
+    (fun _ _ ⟨_, _, _, h⟩ => Subtype.ext (LinearMap.congr_fun h (Submodule.Quotient.mk 1)))
+
+private theorem colimEval_bij : Function.Bijective (colimEval 𝒜 (M := M)) := by
+  constructor
+  · intro x y h
+    induction x using Quotient.inductionOn with
+    | _ x =>
+      induction y using Quotient.inductionOn with
+      | _ y =>
+        apply Quotient.sound
+        refine ⟨max x.1 y.1, le_max_left _ _, le_max_right _ _, LinearMap.ext fun q => ?_⟩
         induction q using Submodule.Quotient.induction_on with
         | H a =>
-          exact (Submodule.Quotient.mk_eq_zero _).mpr ((hp0_ker a).mp hq)
-      · intro c
-        refine ⟨Submodule.Quotient.mk (c • (1 : A)), ?_⟩
-        change e0.symm (DirectSum.decompose 𝒜 (c • (1 : A)) 0) = c
-        rw [show DirectSum.decompose 𝒜 (c • (1 : A)) 0 =
-            ⟨c • (1 : A), (𝒜 0).smul_mem c (SetLike.one_mem_graded 𝒜)⟩ from
-          Subtype.ext (DirectSum.decompose_of_mem_same 𝒜 ((𝒜 0).smul_mem c (SetLike.one_mem_graded 𝒜)))]
-        exact e0.symm_apply_apply c
-    exact ⟨LinearEquiv.ofBijective qMap hq_bij⟩
+          change x.2 (Submodule.Quotient.mk a) = y.2 (Submodule.Quotient.mk a)
+          rw [eval_mk 𝒜 x.2, eval_mk 𝒜 y.2]
+          exact congrArg (a • ·) (congrArg Subtype.val h)
+  · intro m
+    obtain ⟨i, hi⟩ := m.2
+    exact ⟨Quotient.mk _ ⟨i, (evalEquiv 𝒜 i).symm ⟨m.1, hi⟩⟩,
+      Subtype.ext (one_smul A m.1)⟩
 
-lemma part2 (k A : Type u) [Field k] [Ring A] [Algebra k A]
-    (𝒜 : ℕ → Submodule k A) [GradedAlgebra 𝒜]
-    (M : Type u) [AddCommGroup M] [Module A M] :
-    (∀ i : ℕ, ∃ e : ((A ⧸ tailIdeal 𝒜 i) →ₗ[A] M) ≃+ annSubmod 𝒜 M i,
-      (∀ f, (e f).1 = f (Submodule.Quotient.mk 1)) ∧
-      (∀ m (a : A), e.symm m (Submodule.Quotient.mk a) = a • m.1)) ∧
-    ∃ e : torsionSubmod 𝒜 M ≃ ColimHom 𝒜 M,
-      (∀ m : torsionSubmod 𝒜 M, ∃ (i : ℕ) (f : (A ⧸ tailIdeal 𝒜 i) →ₗ[A] M),
-        e m = Quotient.mk (colimSetoid 𝒜 M) ⟨i, f⟩ ∧ f (Submodule.Quotient.mk 1) = m.1) ∧
-      (∀ (i : ℕ) (f : (A ⧸ tailIdeal 𝒜 i) →ₗ[A] M),
-        (e.symm (Quotient.mk (colimSetoid 𝒜 M) ⟨i, f⟩)).1 = f (Submodule.Quotient.mk 1)) := by
-  have hterm : ∀ i : ℕ, ∃ e : ((A ⧸ tailIdeal 𝒜 i) →ₗ[A] M) ≃+ annSubmod 𝒜 M i,
-      (∀ f, (e f).1 = f (Submodule.Quotient.mk 1)) ∧
-      (∀ m (a : A), e.symm m (Submodule.Quotient.mk a) = a • m.1) := by
-    intro i
-    let toM : ((A ⧸ tailIdeal 𝒜 i) →ₗ[A] M) → annSubmod 𝒜 M i :=
-      fun f => ⟨f (Submodule.Quotient.mk 1), fun a ha => by
-        rw [← map_smul, show a • (Submodule.Quotient.mk 1 : A ⧸ tailIdeal 𝒜 i) =
-            Submodule.Quotient.mk a by rw [← Submodule.Quotient.mk_smul, smul_eq_mul, mul_one],
-          (Submodule.Quotient.mk_eq_zero _).mpr ha, map_zero]⟩
-    let fromM : annSubmod 𝒜 M i → ((A ⧸ tailIdeal 𝒜 i) →ₗ[A] M) :=
-      fun m => (tailIdeal 𝒜 i).liftQ (LinearMap.toSpanSingleton A M m.1) fun a ha => m.2 a ha
-    let e : ((A ⧸ tailIdeal 𝒜 i) →ₗ[A] M) ≃+ annSubmod 𝒜 M i :=
-      { toFun := toM
-        invFun := fromM
-        left_inv := fun f => by
-          apply LinearMap.ext; intro q
-          induction q using Submodule.Quotient.induction_on with
-          | H a =>
-            change a • f (Submodule.Quotient.mk 1) = f (Submodule.Quotient.mk a)
-            rw [← map_smul, ← Submodule.Quotient.mk_smul, smul_eq_mul, mul_one]
-        right_inv := fun m => Subtype.ext (one_smul A m.1)
-        map_add' := fun f g => Subtype.ext rfl }
-    exact ⟨e, fun _ => rfl, fun _ _ => rfl⟩
-  let toHom (i : ℕ) (m : M) (hm : ∀ a ∈ tailIdeal 𝒜 i, a • m = 0) :
-      (A ⧸ tailIdeal 𝒜 i) →ₗ[A] M :=
-    (tailIdeal 𝒜 i).liftQ (LinearMap.toSpanSingleton A M m) fun a ha => hm a ha
-  let toColim : torsionSubmod 𝒜 M → ColimHom 𝒜 M := fun m =>
-    Quotient.mk (colimSetoid 𝒜 M) ⟨m.2.choose, toHom m.2.choose m.1 m.2.choose_spec⟩
-  let fromColim : ColimHom 𝒜 M → torsionSubmod 𝒜 M :=
-    Quotient.lift
-      (fun x : Σ i : ℕ, (A ⧸ tailIdeal 𝒜 i) →ₗ[A] M =>
-        ⟨x.2 (Submodule.Quotient.mk 1), ⟨x.1, fun a ha => by
-          rw [← map_smul, show a • (Submodule.Quotient.mk 1 : A ⧸ tailIdeal 𝒜 x.1) =
-              Submodule.Quotient.mk a by rw [← Submodule.Quotient.mk_smul, smul_eq_mul, mul_one],
-            (Submodule.Quotient.mk_eq_zero _).mpr ha, map_zero]⟩⟩)
-      (by
-        rintro ⟨i, f⟩ ⟨j, g⟩ ⟨m, h1, h2, heq⟩
-        apply Subtype.ext
-        exact congrArg (fun φ : (A ⧸ tailIdeal 𝒜 m) →ₗ[A] M => φ (Submodule.Quotient.mk 1)) heq)
-  let e : torsionSubmod 𝒜 M ≃ ColimHom 𝒜 M :=
-    { toFun := toColim
-      invFun := fromColim
-      left_inv := fun m => Subtype.ext (one_smul A m.1)
-      right_inv := fun q => by
-        induction q using Quotient.inductionOn with
-        | h x =>
-          rcases x with ⟨i, f⟩
-          apply Quotient.sound
-          let m := fromColim (Quotient.mk (colimSetoid 𝒜 M) ⟨i, f⟩)
-          refine ⟨max m.2.choose i, le_max_left _ _, le_max_right _ _, ?_⟩
-          apply LinearMap.ext; intro q
-          induction q using Submodule.Quotient.induction_on with
-          | H a =>
-            change a • f (Submodule.Quotient.mk 1) = f (Submodule.Quotient.mk a)
-            rw [← map_smul, ← Submodule.Quotient.mk_smul, smul_eq_mul, mul_one] }
-  refine ⟨hterm, e, fun m => ⟨m.2.choose, toHom m.2.choose m.1 m.2.choose_spec, rfl, one_smul A m.1⟩,
-    fun _ _ => rfl⟩
+private def restrictTorsion {N : Type u} [AddCommGroup N] [Module A N] (f : M →ₗ[A] N) :
+    torsionSubmod 𝒜 M →ₗ[A] torsionSubmod 𝒜 N :=
+  (f.comp (torsionSubmod 𝒜 M).subtype).codRestrict _ fun m => by
+    obtain ⟨i, hi⟩ := m.2
+    exact ⟨i, fun a ha => by
+      change a • f m.1 = 0
+      rw [← f.map_smul, hi a ha, map_zero]⟩
 
-lemma part3 (k A : Type u) [Field k] [Ring A] [Algebra k A]
-    (𝒜 : ℕ → Submodule k A) [GradedAlgebra 𝒜]
-    (K M N : Type u) [AddCommGroup K] [Module A K] [AddCommGroup M] [Module A M]
-    [AddCommGroup N] [Module A N] (ι : K →ₗ[A] M) (π : M →ₗ[A] N)
-    (hι : Function.Injective ι) (hex : LinearMap.ker π = LinearMap.range ι) :
-    ∃ (ι' : torsionSubmod 𝒜 K →ₗ[A] torsionSubmod 𝒜 M)
-      (π' : torsionSubmod 𝒜 M →ₗ[A] torsionSubmod 𝒜 N),
-      (∀ x, (ι' x).1 = ι x.1) ∧ (∀ y, (π' y).1 = π y.1) ∧
-      Function.Injective ι' ∧ LinearMap.ker π' = LinearMap.range ι' := by
-  let ι' : torsionSubmod 𝒜 K →ₗ[A] torsionSubmod 𝒜 M :=
-    { toFun := fun x => ⟨ι x.1, by
-        obtain ⟨i, hi⟩ := x.2
-        exact ⟨i, fun a ha => by rw [← map_smul, hi a ha, map_zero]⟩⟩
-      map_add' := fun x y => Subtype.ext (map_add ι x.1 y.1)
-      map_smul' := fun r x => Subtype.ext (map_smul ι r x.1) }
-  let π' : torsionSubmod 𝒜 M →ₗ[A] torsionSubmod 𝒜 N :=
-    { toFun := fun y => ⟨π y.1, by
-        obtain ⟨i, hi⟩ := y.2
-        exact ⟨i, fun a ha => by rw [← map_smul, hi a ha, map_zero]⟩⟩
-      map_add' := fun x y => Subtype.ext (map_add π x.1 y.1)
-      map_smul' := fun r x => Subtype.ext (map_smul π r x.1) }
-  refine ⟨ι', π', fun _ => rfl, fun _ => rfl,
-    fun a b h => Subtype.ext (hι (congrArg Subtype.val h)), ?_⟩
-  ext ⟨m, hm⟩
-  constructor
-  · intro hker
-    have hπm : π m = 0 := congrArg Subtype.val hker
-    have hrange : m ∈ LinearMap.range ι := hex ▸ hπm
-    obtain ⟨x, hx⟩ := hrange
-    have hx_tor : x ∈ torsionSubmod 𝒜 K := by
-      obtain ⟨i, hi⟩ := hm
-      refine ⟨i, fun a ha => hι ?_⟩
+end General
+
+end OMA
+
+open OMA
+theorem OMA.solution : type_of% @OMA.S_mo_116469.main := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro k A _ _ _ _ 𝒜 _ h0
+    exact ⟨fun i => tail_le 𝒜 (by omega), tail_right 𝒜,
+      fun _ _ _ ha _ hb => graded_mul_tail 𝒜 ha hb, zero_quot 𝒜 h0⟩
+  · intro k A _ _ _ 𝒜 _ M _ _
+    let e := Equiv.ofBijective (colimEval 𝒜 (M := M)) (colimEval_bij 𝒜)
+    refine ⟨fun i => ⟨evalEquiv 𝒜 i, fun _ => rfl, fun _ _ => rfl⟩, e.symm, ?_, ?_⟩
+    · intro m
+      obtain ⟨i, hi⟩ := m.2
+      let f := (evalEquiv 𝒜 i).symm ⟨m.1, hi⟩
+      refine ⟨i, f, e.injective ?_, one_smul A m.1⟩
+      exact (e.apply_symm_apply m).trans (Subtype.ext (one_smul A m.1)).symm
+    · intro i f
+      rfl
+  · intro k A _ _ _ 𝒜 _ K M N _ _ _ _ _ _ ι π hinj hex
+    refine ⟨restrictTorsion 𝒜 ι, restrictTorsion 𝒜 π, fun _ => rfl, fun _ => rfl,
+      fun x y h => Subtype.ext (hinj (congrArg Subtype.val h)), ?_⟩
+    ext y
+    constructor
+    · intro hy
+      have hy' : y.1 ∈ LinearMap.ker π := LinearMap.mem_ker.mpr
+        (congrArg Subtype.val (LinearMap.mem_ker.mp hy))
+      obtain ⟨x, hx⟩ := LinearMap.mem_range.mp (hex ▸ hy')
+      obtain ⟨i, hi⟩ := y.2
+      refine ⟨⟨x, ⟨i, fun a ha => hinj ?_⟩⟩, Subtype.ext hx⟩
       rw [map_smul, hx, hi a ha, map_zero]
-    exact ⟨⟨x, hx_tor⟩, Subtype.ext hx⟩
-  · rintro ⟨⟨x, _⟩, hx⟩
-    apply Subtype.ext
-    change π m = 0
-    have hm_eq : ι x = m := congrArg Subtype.val hx
-    rw [← hm_eq]
-    exact LinearMap.mem_ker.mp (hex.symm ▸ (⟨x, rfl⟩ : ι x ∈ LinearMap.range ι))
+    · rintro ⟨x, rfl⟩
+      have hx : ι x.1 ∈ LinearMap.ker π := hex.symm ▸ LinearMap.mem_range_self ι x.1
+      exact LinearMap.mem_ker.mpr (Subtype.ext (LinearMap.mem_ker.mp hx))
+  · intro k _ 𝒜 _ h𝒜
+    have hcoeff (a : Polynomial k) (d : ℕ) :
+        (DirectSum.decompose 𝒜 a d : Polynomial k).coeff d = a.coeff d := by
+      classical
+      have he := congrArg (fun p : Polynomial k => p.coeff d) (DirectSum.sum_support_decompose 𝒜 a)
+      simp only [Polynomial.finset_sum_coeff] at he
+      rw [← he]
+      symm
+      apply Finset.sum_eq_single d
+      · intro j _ hj
+        have h : (DirectSum.decompose 𝒜 a j : Polynomial k) ∈ polyDegSub k j :=
+          (h𝒜 j) ▸ (DirectSum.decompose 𝒜 a j).2
+        exact h d (Ne.symm hj)
+      · intro h
+        rw [DFinsupp.notMem_support_iff.mp h]
+        rfl
+    constructor
+    · apply bot_unique
+      intro p hp
+      obtain ⟨i, hi⟩ := hp
+      have hx : (Polynomial.X : Polynomial k) ^ i ∈ 𝒜 i := by
+        rw [h𝒜]
+        intro d hd
+        simp [Polynomial.coeff_X_pow, hd, Ne.symm hd]
+      have hxi : (Polynomial.X : Polynomial k) ^ i ∈ tailIdeal 𝒜 i :=
+        fun j hj => Subtype.ext (DirectSum.decompose_of_mem_ne 𝒜 hx (by omega))
+      exact (mul_eq_zero.mp (hi _ hxi)).resolve_left (pow_ne_zero _ Polynomial.X_ne_zero)
+    · intro n
+      apply top_unique
+      intro m _
+      refine ⟨n, fun a ha => ?_⟩
+      have hab : (Polynomial.X : Polynomial k) ^ n ∣ a := by
+        rw [Polynomial.X_pow_dvd_iff]
+        intro d hd
+        rw [← hcoeff a d, ha d hd]
+        rfl
+      have ham : a ∈ Ideal.span ({Polynomial.X ^ n} : Set (Polynomial k)) :=
+        Ideal.mem_span_singleton.mpr hab
+      change Ideal.Quotient.mk _ a * m = 0
+      rw [Ideal.Quotient.eq_zero_iff_mem.mpr ham, zero_mul]
 
-lemma part4 (k : Type u) [Field k]
-    (𝒜 : ℕ → Submodule k (Polynomial k)) [GradedAlgebra 𝒜]
-    (h𝒜 : ∀ n : ℕ, 𝒜 n = polyDegSub k n) :
-    torsionSubmod 𝒜 (Polynomial k) = ⊥ ∧
-    ∀ n : ℕ, torsionSubmod 𝒜 (Polynomial k ⧸ Ideal.span {(Polynomial.X : Polynomial k) ^ n}) = ⊤ := by
-  have hXi_mem : ∀ i : ℕ, (Polynomial.X : Polynomial k) ^ i ∈ tailIdeal 𝒜 i := fun i j hj => by
-    have hmem : (Polynomial.X : Polynomial k) ^ i ∈ 𝒜 i := by
-      rw [h𝒜 i]; intro m hm; simp [Polynomial.coeff_X_pow, hm]
-    exact Subtype.ext (DirectSum.decompose_of_mem_ne 𝒜 hmem (by omega))
-  constructor
-  · rw [eq_bot_iff]; intro p ⟨i, hi⟩
-    have := hi (Polynomial.X ^ i) (hXi_mem i)
-    exact (mul_eq_zero.mp this).resolve_left (pow_ne_zero i Polynomial.X_ne_zero)
-  · intro n
-    rw [eq_top_iff]; intro q _
-    refine ⟨n, fun a ha => ?_⟩
-    have hdiv : (Polynomial.X : Polynomial k) ^ n ∣ a := by
-      have hvan : ∀ j < n, a.coeff j = 0 := fun j hj => by
-        classical
-        have hdecomp := (DirectSum.sum_support_decompose 𝒜 a).symm
-        rw [hdecomp, Polynomial.finsetSum_coeff]
-        refine Finset.sum_eq_zero fun r hr => ?_
-        have hr_ge : n ≤ r := by
-          by_contra hlt; exact (DFinsupp.mem_support_iff.mp hr) (ha r (by omega))
-        have hmem : (DirectSum.decompose 𝒜 a r : Polynomial k) ∈ polyDegSub k r :=
-          h𝒜 r ▸ (DirectSum.decompose 𝒜 a r).2
-        exact hmem j (by omega)
-      exact Polynomial.X_pow_dvd_iff.mpr hvan
-    induction q using Submodule.Quotient.induction_on with
-    | H p =>
-      rw [← Submodule.Quotient.mk_smul, smul_eq_mul, Submodule.Quotient.mk_eq_zero]
-      exact Ideal.mul_mem_right p _ (Ideal.mem_span_singleton.mpr hdiv)
-
-end OMA116469
-
-theorem OMA.solution : type_of% @OMA.S_mo_116469.main :=
-  ⟨OMA116469.part1, OMA116469.part2, OMA116469.part3, OMA116469.part4⟩

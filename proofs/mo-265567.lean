@@ -1,39 +1,43 @@
 import OMAStatements.S_mo_265567
-import Mathlib
 
 open OMA.S_mo_265567
+
+private theorem mukai_sign_sq (g : ℕ) :
+    (-1 : ℤ) ^ g * (-1 : ℤ) ^ g = 1 := by
+  rw [← mul_pow]
+  norm_num
+
+private theorem mukai_twice (g : ℕ) (p : ℤ × ℤ) :
+    mukaiMat g (mukaiMat g p) = ((-1 : ℤ) ^ g * p.1, (-1 : ℤ) ^ g * p.2) :=
+  rfl
 
 theorem OMA.solution : type_of% @OMA.S_mo_265567.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro g n
-    have hfac : (g.factorial : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero g
-    refine ⟨mul_div_cancel_right₀ _ hfac, one_pow g, by norm_num, by norm_num, by norm_num, ?_⟩
-    rw [← mul_pow]; norm_num
+    have h : (g.factorial : ℚ) ≠ 0 := by
+      exact_mod_cast Nat.factorial_ne_zero g
+    exact ⟨mul_div_cancel_right₀ _ h, one_pow _, by norm_num, by norm_num,
+      by norm_num, mukai_sign_sq g⟩
   · intro g p
-    have hsq : (-1 : ℤ) ^ g * (-1 : ℤ) ^ g = 1 := by rw [← mul_pow]; norm_num
-    refine ⟨rfl, ?_⟩
-    apply Prod.ext
-    · change (-1 : ℤ) ^ g * ((-1 : ℤ) ^ g * p.1) = p.1
-      rw [← mul_assoc, hsq, one_mul]
-    · change (-1 : ℤ) ^ g * ((-1 : ℤ) ^ g * p.2) = p.2
-      rw [← mul_assoc, hsq, one_mul]
-  · intro g p q; unfold mukaiMat; ring
-  · intro g n _ _
-    have hsq : (-1 : ℤ) ^ g * (-1 : ℤ) ^ g = 1 := by rw [← mul_pow]; norm_num
-    refine ⟨?_, ?_, fun m _ => ?_⟩
-    · apply Prod.ext
-      · change (-1 : ℤ) ^ g * ((-1 : ℤ) ^ g * (n : ℤ) ^ g) = (n : ℤ) ^ g
-        rw [← mul_assoc, hsq, one_mul]
-      · change (-1 : ℤ) ^ g * ((-1 : ℤ) ^ g * 1) = 1
-        rw [mul_one, hsq]
-    · simp only [Fintype.card_prod, Fintype.card_fun, Fintype.card_fin, ZMod.card]
-      rw [← pow_add, two_mul]
-    · simp only [Fintype.card_fun, Fintype.card_fin, ZMod.card, mul_pow]
+    refine ⟨mukai_twice g p, ?_⟩
+    rw [mukai_twice, mukai_twice]
+    simp [← mul_assoc, mukai_sign_sq]
+  · intro g p q
+    unfold mukaiMat
+    ring
+  · intro g n hn hg
+    dsimp [mukaiMat]
+    refine ⟨?_, ?_, ?_⟩
+    · simp [← mul_assoc, mukai_sign_sq]
+    · rw [Fintype.card_prod, Fintype.card_fun, ZMod.card, Fintype.card_fin,
+        mul_comm 2 g, pow_mul, pow_two]
+    · intro m hm
+      rw [Fintype.card_fun, ZMod.card, Fintype.card_fin, mul_pow]
   · intro g hg
-    have hsplit : g.factorial = g * (g - 1).factorial := by
-      have : g = (g - 1) + 1 := by omega
-      nth_rw 1 [this]
-      rw [Nat.factorial_succ, show g - 1 + 1 = g by omega]
-    have hfac : ((g - 1).factorial : ℚ) ≠ 0 := by exact_mod_cast Nat.factorial_ne_zero (g - 1)
-    rw [hsplit]; push_cast
-    exact mul_div_cancel_right₀ _ hfac
+    have h : (g - 1).factorial ≠ 0 := Nat.factorial_ne_zero _
+    have hq : ((g - 1).factorial : ℚ) ≠ 0 := by exact_mod_cast h
+    apply (div_eq_iff hq).2
+    exact_mod_cast (show g.factorial = g * (g - 1).factorial by
+      cases g with
+      | zero => omega
+      | succ k => simp [Nat.factorial_succ])

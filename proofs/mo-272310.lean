@@ -1,64 +1,70 @@
 import OMAStatements.S_mo_272310
-import Mathlib
+
+open OMA.S_mo_272310
+open scoped BigOperators Matrix
 
 theorem OMA.solution : type_of% @OMA.S_mo_272310.main := by
   refine ⟨?_, ?_, ?_⟩
   · intro R A _ _ _ n
-    let act (M : Matrix (Fin n) (Fin n) R) : Module.End R (Fin n → A) :=
-      { toFun := fun v i ↦ ∑ j : Fin n, M i j • v j
-        map_add' := fun v w ↦ by
-          funext i; simp only [Pi.add_apply, smul_add, Finset.sum_add_distrib]
-        map_smul' := fun r v ↦ by
-          funext i
-          simp only [Pi.smul_apply, RingHom.id_apply, Finset.smul_sum]
-          refine Finset.sum_congr rfl fun j _ ↦ smul_comm (M i j) r (v j) }
+    classical
+    let L : Matrix (Fin n) (Fin n) R → Module.End R (Fin n → A) :=
+      fun M =>
+        { toFun := fun v i => ∑ j, M i j • v j
+          map_add' := by
+            intro v w
+            funext i
+            simp [smul_add, Finset.sum_add_distrib]
+          map_smul' := by
+            intro r v
+            funext i
+            simp only [Pi.smul_apply, RingHom.id_apply, Finset.smul_sum]
+            apply Finset.sum_congr rfl
+            intro j _
+            exact smul_comm (M _ j) r (v j) }
     let φ : Matrix (Fin n) (Fin n) R →+* Module.End R (Fin n → A) :=
-      { toFun := act
-        map_one' := by
-          apply LinearMap.ext; intro v; funext i
-          change ∑ j : Fin n, (1 : Matrix (Fin n) (Fin n) R) i j • v j = v i
-          simp [Matrix.one_apply]
-        map_mul' := fun M N ↦ by
-          apply LinearMap.ext; intro v; funext i
-          change ∑ k : Fin n, (M * N) i k • v k = ∑ j : Fin n, M i j • ∑ k : Fin n, N j k • v k
-          simp only [Matrix.mul_apply, Finset.sum_smul, Finset.smul_sum, smul_smul]
-          exact Finset.sum_comm
+      { toFun := L
         map_zero' := by
-          apply LinearMap.ext; intro v; funext i
-          change ∑ j : Fin n, (0 : R) • v j = 0; simp
-        map_add' := fun M N ↦ by
-          apply LinearMap.ext; intro v; funext i
-          change ∑ j : Fin n, (M i j + N i j) • v j = (∑ j, M i j • v j) + ∑ j, N i j • v j
-          simp only [add_smul, Finset.sum_add_distrib] }
-    refine ⟨φ, fun M v i ↦ rfl, fun hfaith M N hMN ↦ ?_⟩
+          apply LinearMap.ext
+          intro v
+          funext i
+          change (∑ j : Fin n, (0 : R) • v j) = 0
+          simp
+        map_one' := by
+          apply LinearMap.ext
+          intro v
+          funext i
+          change (∑ j : Fin n, (1 : Matrix (Fin n) (Fin n) R) i j • v j) = v i
+          simp [Matrix.one_apply, ite_smul]
+        map_add' := by
+          intro M N
+          apply LinearMap.ext
+          intro v
+          funext i
+          change (∑ j, (M i j + N i j) • v j) = (∑ j, M i j • v j) + ∑ j, N i j • v j
+          simp [add_smul, Finset.sum_add_distrib]
+        map_mul' := by
+          intro M N
+          apply LinearMap.ext
+          intro v
+          funext i
+          change (∑ j, (M * N) i j • v j) = ∑ k, M i k • (∑ j, N k j • v j)
+          simp only [Matrix.mul_apply, Finset.sum_smul, Finset.smul_sum, mul_smul]
+          exact Finset.sum_comm }
+    refine ⟨φ, fun _ _ _ => rfl, ?_⟩
+    intro faithful M N h
     ext i j
     apply sub_eq_zero.mp
-    apply hfaith
+    apply faithful
     intro a
-    let ej : Fin n → A := Pi.single j a
-    have h := congrFun (congrArg (fun f : Module.End R (Fin n → A) ↦ f ej) hMN) i
-    change ∑ k : Fin n, M i k • ej k = ∑ k : Fin n, N i k • ej k at h
-    have hsM : ∑ k : Fin n, M i k • ej k = M i j • a := by
-      rw [Finset.sum_eq_single j]
-      · simp [ej]
-      · intro k _ hk; simp [ej, Pi.single_eq_of_ne hk]
-      · intro h; exact absurd (Finset.mem_univ j) h
-    have hsN : ∑ k : Fin n, N i k • ej k = N i j • a := by
-      rw [Finset.sum_eq_single j]
-      · simp [ej]
-      · intro k _ hk; simp [ej, Pi.single_eq_of_ne hk]
-      · intro h; exact absurd (Finset.mem_univ j) h
-    rw [hsM, hsN] at h
-    rw [sub_smul, h, sub_self]
+    let v : Fin n → A := fun k => if k = j then a else 0
+    have e := congrArg (fun f : Module.End R (Fin n → A) => f v i) h
+    change (∑ k, M i k • v k) = ∑ k, N i k • v k at e
+    simpa [v, smul_ite, sub_smul, sub_eq_zero] using e
   · intro n
-    rw [Fintype.card_prod, Fintype.card_pi, Fintype.card_perm, Fintype.card_fin]
-    have hZ : Fintype.card ℤˣ = 2 := by decide
-    simp [hZ]
+    rw [Fintype.card_prod, Fintype.card_fun, Fintype.card_perm, Fintype.card_fin]
+    congr 2
   · dsimp only
-    have h5 : Real.sqrt 5 ^ 2 = 5 := Real.sq_sqrt (by norm_num)
-    have hsq_gt : 1 < Real.sqrt 5 := by
-      have : (1 : ℝ) < 5 := by norm_num
-      calc (1 : ℝ) = Real.sqrt 1 := Real.sqrt_one.symm
-        _ < Real.sqrt 5 := Real.sqrt_lt_sqrt (by norm_num) this
-    have hgt : 1 < (1 + Real.sqrt 5) / 2 := by linarith
-    refine ⟨hgt, by nlinarith [h5], (pow_right_strictMono₀ hgt).injective⟩
+    have hs : Real.sqrt 5 ^ 2 = (5 : ℝ) := Real.sq_sqrt (by norm_num)
+    have hp : 0 ≤ Real.sqrt 5 := Real.sqrt_nonneg _
+    have h : 1 < (1 + Real.sqrt 5) / 2 := by nlinarith
+    exact ⟨h, by nlinarith, (pow_right_strictMono₀ h).injective⟩

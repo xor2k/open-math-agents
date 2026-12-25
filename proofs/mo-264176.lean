@@ -1,39 +1,47 @@
 import OMAStatements.S_mo_264176
-import Mathlib
 
 open OMA.S_mo_264176
 
 theorem OMA.solution : type_of% @OMA.S_mo_264176.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro h n
-    have hdbl : 2 * chiDisk h n = chiSurf h n := by unfold chiDisk chiSurf; ring
-    have hlt : chiDisk h n < 0 ↔ 3 ≤ 2 * h + n := by
+    have hneg : chiDisk h n < 0 ↔ 3 ≤ 2 * h + n := by
+      have hcast : (2 * (h : ℝ) + (n : ℝ) : ℝ) = ((2 * h + n : ℕ) : ℝ) := by
+        push_cast
+        rfl
+      have hlt : (2 : ℝ) < ((2 * h + n : ℕ) : ℝ) ↔ 2 < 2 * h + n := by
+        exact_mod_cast (Iff.rfl : (2 < 2 * h + n) ↔ (2 < 2 * h + n))
       unfold chiDisk
       constructor
-      · intro hlt
-        have hr : (3 : ℝ) ≤ 2 * (h : ℝ) + (n : ℝ) := by
-          by_contra hc; push Not at hc
-          have hn : 2 * h + n ≤ 2 := by
-            by_contra h3; push Not at h3
-            have : (3 : ℝ) ≤ (2 * h + n : ℕ) := by exact_mod_cast h3
-            push_cast at this; linarith
-          have : (2 * h + n : ℝ) ≤ 2 := by exact_mod_cast hn
+      · intro hchi
+        have hreal : (2 : ℝ) < ((2 * h + n : ℕ) : ℝ) := by
+          rw [← hcast]
           linarith
-        have hnat : (3 : ℝ) ≤ ((2 * h + n : ℕ) : ℝ) := by push_cast; linarith
-        exact_mod_cast hnat
-      · intro h3
-        have hr : (3 : ℝ) ≤ ((2 * h + n : ℕ) : ℝ) := by exact_mod_cast h3
-        push_cast at hr; linarith
-    refine ⟨hdbl, hlt, ?_⟩
-    rw [hlt]; push Not; omega
-  · intro h n h3
+        have := hlt.mp hreal
+        omega
+      · intro hsum
+        have hreal := hlt.mpr (show 2 < 2 * h + n by omega)
+        rw [← hcast] at hreal
+        linarith
+    refine ⟨?_, hneg, ?_⟩
+    · unfold chiDisk chiSurf
+      ring
+    · rw [hneg]
+      omega
+  · intro h n hsum
     unfold dimTeichDisk
-    exact ⟨by ring, by omega, by omega⟩
-  · unfold dimTeichDisk; norm_num
+    have hsumInt : (3 : ℤ) ≤ 2 * (h : ℤ) + (n : ℤ) := by
+      exact_mod_cast hsum
+    refine ⟨by ring, ?_, ?_⟩ <;> omega
+  · norm_num [dimTeichDisk]
   · intro h n g m hh
-    unfold chiDisk chiSurf
-    have hh' : ((h - 1 : ℕ) : ℝ) = (h : ℝ) - 1 := by
-      simpa using (Nat.cast_sub (R := ℝ) hh)
-    have hg' : ((h - 1 + 2 * g : ℕ) : ℝ) = (h : ℝ) - 1 + 2 * (g : ℝ) := by push_cast; rw [hh']
-    have hm' : ((n + 2 * m : ℕ) : ℝ) = (n : ℝ) + 2 * (m : ℝ) := by push_cast; rfl
-    exact ⟨by rw [hh']; ring, by rw [hg', hm']; ring⟩
+    have hsub : ((h - 1 : ℕ) : ℝ) = (h : ℝ) - 1 := by
+      rw [Nat.cast_sub hh, Nat.cast_one]
+    constructor
+    · unfold chiDisk
+      rw [hsub]
+      ring
+    · unfold chiDisk chiSurf
+      push_cast
+      rw [hsub]
+      ring

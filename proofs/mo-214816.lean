@@ -1,142 +1,102 @@
 import OMAStatements.S_mo_214816
-import Mathlib
 
 open OMA.S_mo_214816
+open Filter Set
+
+private theorem mulPower (x p : ℝ) (hx : 0 < x) :
+    x * x ^ (p - 1) = x ^ p := by
+  calc
+    x * x ^ (p - 1) = x ^ (1 : ℝ) * x ^ (p - 1) := by rw [Real.rpow_one]
+    _ = x ^ (1 + (p - 1)) := (Real.rpow_add hx _ _).symm
+    _ = x ^ p := by ring_nf
+
+private theorem posNear (x : ℝ) (hx : 0 < x) : ∀ᶠ t in nhds x, 0 < t :=
+  lt_mem_nhds hx
+
+private theorem powerIntegral (p a b : ℝ) (hp : 0 < p)
+    (ha : 0 < a) (hab : a ≤ b) :
+    (∫ t in a..b, t ^ (p - 1)) = (b ^ p - a ^ p) / p := by
+  rw [integral_rpow]
+  · rw [sub_add_cancel]
+  · left
+    linarith
+
+private theorem powerLimit (p : ℝ) (hp : 0 < p) :
+    Tendsto (fun x : ℝ => x ^ p) (nhdsWithin 0 (Ioi 0)) (nhds 0) := by
+  have h := (Real.continuous_rpow_const (show 0 ≤ p by positivity)).continuousAt (x := 0)
+  rw [ContinuousAt, Real.zero_rpow hp.ne'] at h
+  exact h.mono_left nhdsWithin_le_nhds
 
 theorem OMA.solution : type_of% @OMA.S_mo_214816.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) Polar Laplacian of φ_β(r) = r^{2β} / β² equals 4 r^{2(β-1)}
-    intro β r hβ hr
+  have area (β a b : ℝ) (hβ : 0 < β) (ha : 0 < a) (hab : a ≤ b) :
+      (∫ t in a..b, 2 * Real.pi * t * coneDens β t) =
+        Real.pi / β * (b ^ (2 * β) - a ^ (2 * β)) := by
+    calc
+      (∫ t in a..b, 2 * Real.pi * t * coneDens β t) =
+          ∫ t in a..b, (2 * Real.pi) * t ^ (2 * β - 1) := by
+        apply intervalIntegral.integral_congr
+        intro t ht
+        have ht' : 0 < t := ha.trans_le ((by simpa [Set.uIcc_of_le hab] using ht : t ∈ Icc a b).1)
+        change 2 * Real.pi * t * coneDens β t = (2 * Real.pi) * t ^ (2 * β - 1)
+        rw [coneDens, mul_assoc, show 2 * (β - 1) = (2 * β - 1) - 1 by ring,
+          mulPower _ _ ht']
+      _ = _ := by
+        rw [intervalIntegral.integral_const_mul, powerIntegral _ _ _ (by positivity) ha hab]
+        field_simp
+        <;> ring
+  refine ⟨?_, ?_, area, ?_, ?_⟩
+  · intro β r hβ hr
     unfold radLap
-    have hd1 : ∀ s : ℝ, 0 < s → deriv (conePot β) s = 2 * s ^ (2 * β - 1) / β := fun s hs => by
-      unfold conePot
-      have h := (Real.hasDerivAt_rpow_const (p := 2 * β) (Or.inl hs.ne')).div_const (β ^ 2)
-      have hv : 2 * β * s ^ (2 * β - 1) / β ^ 2 = 2 * s ^ (2 * β - 1) / β := by
-        field_simp [hβ.ne']
-      exact (hv ▸ h).deriv
-    have hev : (fun s => s * deriv (conePot β) s) =ᶠ[nhds r]
-        fun s => 2 / β * s ^ (2 * β) := by
-      filter_upwards [isOpen_Ioi.mem_nhds hr] with s hs
-      rw [hd1 s hs]
-      have hpow : s * s ^ (2 * β - 1) = s ^ (2 * β) := by
-        have h := Real.rpow_add hs 1 (2 * β - 1)
-        rw [Real.rpow_one] at h
-        have he : 1 + (2 * β - 1) = 2 * β := by ring
-        rw [he] at h; exact h.symm
-      calc s * (2 * s ^ (2 * β - 1) / β) = 2 / β * (s * s ^ (2 * β - 1)) := by ring
-        _ = 2 / β * s ^ (2 * β) := by rw [hpow]
-    rw [hev.deriv_eq]
-    have h2 := (Real.hasDerivAt_rpow_const (p := 2 * β) (Or.inl hr.ne')).const_mul (2 / β)
-    rw [h2.deriv]; unfold coneDens
-    have hpow2 : r⁻¹ * r ^ (2 * β - 1) = r ^ (2 * (β - 1)) := by
-      rw [← Real.rpow_neg_one r, ← Real.rpow_add hr]; congr 1; ring
-    calc r⁻¹ * (2 / β * (2 * β * r ^ (2 * β - 1))) = 4 * (r⁻¹ * r ^ (2 * β - 1)) := by
-          field_simp [hβ.ne']; ring
-      _ = 4 * r ^ (2 * (β - 1)) := by rw [hpow2]
-  · -- (2) Harmonicity of log g_β on ℂ \ {0}
-    intro β r hβ hr
+    have hEq : (fun s => s * deriv (conePot β) s) =ᶠ[nhds r]
+        (fun s => (2 * β / β ^ 2) * s ^ (2 * β)) := by
+      filter_upwards [posNear r hr] with s hs
+      have h := ((Real.hasDerivAt_rpow_const (x := s) (p := 2 * β)
+        (Or.inl hs.ne')).div_const (β ^ 2)).deriv
+      change deriv (conePot β) s = _ at h
+      rw [h]
+      calc
+        s * ((2 * β * s ^ (2 * β - 1)) / β ^ 2) =
+            (2 * β / β ^ 2) * (s * s ^ (2 * β - 1)) := by ring
+        _ = _ := by rw [mulPower _ _ hs]
+    rw [hEq.deriv_eq, ((Real.hasDerivAt_rpow_const (x := r) (p := 2 * β)
+      (Or.inl hr.ne')).const_mul (2 * β / β ^ 2)).deriv]
+    unfold coneDens
+    rw [show 2 * β - 1 = (2 * (β - 1)) + 1 by ring, Real.rpow_add hr, Real.rpow_one]
+    field_simp
+    <;> ring
+  · intro β r _ hr
     unfold radLap
-    have hd1 : ∀ s : ℝ, 0 < s → deriv (fun t => Real.log (coneDens β t)) s = 2 * (β - 1) / s :=
-      fun s hs => by
-        have hev : (fun t => Real.log (coneDens β t)) =ᶠ[nhds s]
-            fun t => 2 * (β - 1) * Real.log t := by
-          filter_upwards [isOpen_Ioi.mem_nhds hs] with t ht
-          unfold coneDens; exact Real.log_rpow ht _
-        rw [hev.deriv_eq]
-        have h := (Real.hasDerivAt_log hs.ne').const_mul (2 * (β - 1))
-        rw [h.deriv]; ring
-    have hev2 : (fun s => s * deriv (fun t => Real.log (coneDens β t)) s) =ᶠ[nhds r]
-        fun _ => 2 * (β - 1) := by
-      filter_upwards [isOpen_Ioi.mem_nhds hr] with s hs
-      have hs' : 0 < s := hs
-      rw [hd1 s hs']; field_simp [hs'.ne']
-    rw [hev2.deriv_eq, deriv_const, mul_zero]
-  · -- (3) Annular area integral
-    intro β a R hβ ha haR
-    have hF : ∀ r ∈ Set.uIcc a R,
-        HasDerivAt (fun x : ℝ => Real.pi / β * x ^ (2 * β)) (2 * Real.pi * r * coneDens β r) r :=
-      fun r hr => by
-        rw [Set.uIcc_of_le haR] at hr
-        have hrpos : 0 < r := lt_of_lt_of_le ha hr.1
-        have h := (Real.hasDerivAt_rpow_const (p := 2 * β) (Or.inl hrpos.ne')).const_mul (Real.pi / β)
-        have hpow : r * r ^ (2 * (β - 1)) = r ^ (2 * β - 1) := by
-          conv_lhs => arg 1; rw [← Real.rpow_one r]
-          rw [← Real.rpow_add hrpos]; congr 1; ring
-        have hv : Real.pi / β * (2 * β * r ^ (2 * β - 1)) = 2 * Real.pi * r * coneDens β r := by
-          unfold coneDens; rw [mul_assoc (2 * Real.pi) r, hpow]; field_simp [hβ.ne']
-        rwa [hv] at h
-    have hc : ContinuousOn (fun r : ℝ => 2 * Real.pi * r * coneDens β r) (Set.uIcc a R) := by
-      rw [Set.uIcc_of_le haR]
-      unfold coneDens
-      exact (continuousOn_const.mul continuousOn_id).mul
-        (ContinuousOn.rpow_const continuousOn_id fun r hr => Or.inl (by linarith [hr.1, ha]))
-    rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF hc.intervalIntegrable]; ring
-  · -- (4) Disk area limit as a → 0⁺
-    intro β R hβ hR
-    have hev : (fun a : ℝ => ∫ r in a..R, 2 * Real.pi * r * coneDens β r) =ᶠ[nhdsWithin 0 (Set.Ioi 0)]
-        fun a : ℝ => Real.pi / β * (R ^ (2 * β) - a ^ (2 * β)) := by
-      filter_upwards [inter_mem_nhdsWithin (Set.Ioi 0) (isOpen_Iio.mem_nhds hR)] with a ha
-      have hapos : 0 < a := ha.1
-      have haR : a ≤ R := le_of_lt ha.2
-      have hF : ∀ r ∈ Set.uIcc a R,
-          HasDerivAt (fun x : ℝ => Real.pi / β * x ^ (2 * β)) (2 * Real.pi * r * coneDens β r) r :=
-        fun r hr => by
-          rw [Set.uIcc_of_le haR] at hr
-          have hrpos : 0 < r := lt_of_lt_of_le hapos hr.1
-          have h := (Real.hasDerivAt_rpow_const (p := 2 * β) (Or.inl hrpos.ne')).const_mul (Real.pi / β)
-          have hpow : r * r ^ (2 * (β - 1)) = r ^ (2 * β - 1) := by
-            conv_lhs => arg 1; rw [← Real.rpow_one r]
-            rw [← Real.rpow_add hrpos]; congr 1; ring
-          have hv : Real.pi / β * (2 * β * r ^ (2 * β - 1)) = 2 * Real.pi * r * coneDens β r := by
-            unfold coneDens; rw [mul_assoc (2 * Real.pi) r, hpow]; field_simp [hβ.ne']
-          rwa [hv] at h
-      have hc : ContinuousOn (fun r : ℝ => 2 * Real.pi * r * coneDens β r) (Set.uIcc a R) := by
-        rw [Set.uIcc_of_le haR]
-        unfold coneDens
-        exact (continuousOn_const.mul continuousOn_id).mul
-          (ContinuousOn.rpow_const continuousOn_id fun r hr => Or.inl (by linarith [hr.1, hapos]))
-      rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF hc.intervalIntegrable]; ring
-    refine Filter.Tendsto.congr' hev.symm ?_
-    have h0 : Filter.Tendsto (fun a : ℝ => a ^ (2 * β)) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-      have hc : ContinuousAt (fun a : ℝ => a ^ (2 * β)) 0 :=
-        Real.continuousAt_rpow_const 0 (2 * β) (Or.inr (by linarith))
-      simpa [Real.zero_rpow (by linarith : 2 * β ≠ 0)] using hc.tendsto.mono_left nhdsWithin_le_nhds
-    have hlim := (h0.const_sub (R ^ (2 * β))).const_mul (Real.pi / β)
-    have hval : Real.pi / β * (R ^ (2 * β) - 0) = Real.pi * R ^ (2 * β) / β := by ring
-    rwa [hval] at hlim
-  · -- (5) Geodesic radius and exact cone angle 2π β
-    intro β a ρ hβ ha haρ
-    have hrad : ∀ a' : ℝ, 0 < a' → a' ≤ ρ →
-        (∫ r in a'..ρ, r ^ (β - 1)) = (ρ ^ β - a' ^ β) / β := fun a' ha' haρ' => by
-      have hF : ∀ r ∈ Set.uIcc a' ρ, HasDerivAt (fun x : ℝ => x ^ β / β) (r ^ (β - 1)) r :=
-        fun r hr => by
-          rw [Set.uIcc_of_le haρ'] at hr
-          have hrpos : 0 < r := lt_of_lt_of_le ha' hr.1
-          have h := (Real.hasDerivAt_rpow_const (p := β) (Or.inl hrpos.ne')).div_const β
-          have hv : β * r ^ (β - 1) / β = r ^ (β - 1) := by field_simp [hβ.ne']
-          rwa [hv] at h
-      have hc : ContinuousOn (fun r : ℝ => r ^ (β - 1)) (Set.uIcc a' ρ) := by
-        rw [Set.uIcc_of_le haρ']
-        exact ContinuousOn.rpow_const continuousOn_id fun r hr => Or.inl (by linarith [hr.1, ha'])
-      rw [intervalIntegral.integral_eq_sub_of_hasDerivAt hF hc.intervalIntegrable]; ring
-    have hρ : 0 < ρ := lt_of_lt_of_le ha haρ
-    have htend : Filter.Tendsto (fun t : ℝ => ∫ r in t..ρ, r ^ (β - 1))
-        (nhdsWithin 0 (Set.Ioi 0)) (nhds (ρ ^ β / β)) := by
-      have hev : (fun t : ℝ => ∫ r in t..ρ, r ^ (β - 1)) =ᶠ[nhdsWithin 0 (Set.Ioi 0)]
-          fun t : ℝ => (ρ ^ β - t ^ β) / β := by
-        filter_upwards [inter_mem_nhdsWithin (Set.Ioi 0) (isOpen_Iio.mem_nhds hρ)] with t ht
-        exact hrad t ht.1 (le_of_lt ht.2)
-      refine Filter.Tendsto.congr' hev.symm ?_
-      have h0 : Filter.Tendsto (fun t : ℝ => t ^ β) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-        have hc : ContinuousAt (fun t : ℝ => t ^ β) 0 :=
-          Real.continuousAt_rpow_const 0 β (Or.inr hβ.le)
-        simpa [Real.zero_rpow hβ.ne'] using hc.tendsto.mono_left nhdsWithin_le_nhds
-      simpa using (h0.const_sub (ρ ^ β)).div_const β
-    have hangle : (2 * Real.pi * ρ * ρ ^ (β - 1)) / (ρ ^ β / β) = 2 * Real.pi * β := by
-      have hpow : ρ * ρ ^ (β - 1) = ρ ^ β := by
-        conv_lhs => arg 1; rw [← Real.rpow_one ρ]
-        rw [← Real.rpow_add hρ]; congr 1; ring
-      have hppos : 0 < ρ ^ β := Real.rpow_pos_of_pos hρ β
-      rw [mul_assoc (2 * Real.pi) ρ, hpow]
-      field_simp [hβ.ne', hppos.ne']
-    exact ⟨hrad a ha haρ, htend, hangle⟩
+    have hEq : (fun s => s * deriv (fun t => Real.log (coneDens β t)) s) =ᶠ[nhds r]
+        (fun _ => 2 * (β - 1)) := by
+      filter_upwards [posNear r hr] with s hs
+      have hlog : (fun t => Real.log (coneDens β t)) =ᶠ[nhds s]
+          (fun t => (2 * (β - 1)) * Real.log t) := by
+        filter_upwards [posNear s hs] with t ht
+        exact Real.log_rpow ht _
+      rw [hlog.deriv_eq, ((Real.hasDerivAt_log hs.ne').const_mul _).deriv]
+      field_simp
+    rw [hEq.deriv_eq, deriv_const, mul_zero]
+  · intro β b hβ hb
+    have hc : Tendsto (fun _ : ℝ => b ^ (2 * β)) (nhdsWithin 0 (Ioi 0))
+        (nhds (b ^ (2 * β))) := tendsto_const_nhds
+    have h := hc.sub (powerLimit (2 * β) (by positivity))
+    have h' := h.const_mul (Real.pi / β)
+    rw [sub_zero, show Real.pi / β * b ^ (2 * β) = Real.pi * b ^ (2 * β) / β by ring] at h'
+    refine h'.congr' ?_
+    filter_upwards [self_mem_nhdsWithin,
+      mem_nhdsWithin_of_mem_nhds (gt_mem_nhds hb)] with a ha hab
+    exact (area β a b hβ ha hab.le).symm
+  · intro β a ρ hβ ha haρ
+    have hρ := ha.trans_le haρ
+    refine ⟨powerIntegral β a ρ hβ ha haρ, ?_, ?_⟩
+    · have hc : Tendsto (fun _ : ℝ => ρ ^ β) (nhdsWithin 0 (Ioi 0))
+          (nhds (ρ ^ β)) := tendsto_const_nhds
+      have h := (hc.sub (powerLimit β hβ)).div_const β
+      rw [sub_zero] at h
+      refine h.congr' ?_
+      filter_upwards [self_mem_nhdsWithin,
+        mem_nhdsWithin_of_mem_nhds (gt_mem_nhds hρ)] with t ht htρ
+      exact (powerIntegral β t ρ hβ ht htρ.le).symm
+    · rw [mul_assoc, mulPower _ _ hρ]
+      have hpow : 0 < ρ ^ β := Real.rpow_pos_of_pos hρ _
+      field_simp

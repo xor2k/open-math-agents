@@ -1,52 +1,52 @@
 import OMAStatements.S_mo_277644
-import Mathlib
+
+open OMA.S_mo_277644
 
 theorem OMA.solution : type_of% @OMA.S_mo_277644.main := by
   refine ⟨?_, ?_, ?_⟩
-  · intro A B C _ _ _ l q δ h1 h2
-    have hrange : δ.range = (nsmulAddMonoidHom l : C →+ C).ker := by
+  · intro A B C _ _ _ l q δ hq hδ
+    have h₁ : δ.range = (nsmulAddMonoidHom l : C →+ C).ker := by
       ext c
-      exact (h2 c).symm
-    have hker : δ.ker = q.range := by
+      exact (hδ c).symm
+    have h₂ : δ.ker = q.range := by
       ext b
-      exact h1 b
-    have e := (QuotientAddGroup.quotientAddEquivOfEq hker.symm).trans
-      ((QuotientAddGroup.quotientKerEquivRange δ).trans
-        ({ toFun := fun ⟨x, hx⟩ ↦ ⟨x, hrange ▸ hx⟩, invFun := fun ⟨x, hx⟩ ↦ ⟨x, hrange.symm ▸ hx⟩, left_inv := fun _ ↦ rfl, right_inv := fun _ ↦ rfl, map_add' := fun _ _ ↦ rfl } : δ.range ≃+ (nsmulAddMonoidHom l : C →+ C).ker))
-    exact ⟨hrange, hker, ⟨e⟩⟩
+      exact hq b
+    refine ⟨h₁, h₂, ?_⟩
+    rw [← h₁, ← h₂]
+    exact ⟨QuotientAddGroup.quotientKerEquivRange δ⟩
   · intro g l hl
-    haveI : NeZero l := ⟨hl.ne'⟩
-    let φ : (Fin (2 * g) → ℤ) →+ (Fin (2 * g) → ZMod l) :=
-      { toFun := fun v i ↦ (v i : ZMod l)
-        map_zero' := by funext i; simp
-        map_add' := fun v w ↦ by funext i; simp }
-    have hsurj : Function.Surjective φ := fun u ↦ by
-      refine ⟨fun i ↦ ((u i).val : ℤ), ?_⟩
-      funext i
-      change (((u i).val : ℤ) : ZMod l) = u i
-      rw [Int.cast_natCast, ZMod.natCast_zmod_val]
-    have hker : φ.ker = (nsmulAddMonoidHom l : (Fin (2 * g) → ℤ) →+ _).range := by
+    letI : NeZero l := ⟨Nat.ne_of_gt hl⟩
+    let f : (Fin (2 * g) → ℤ) →+ (Fin (2 * g) → ZMod l) :=
+      { toFun := fun v i => (v i : ZMod l)
+        map_zero' := by ext i; simp
+        map_add' := by intro a b; ext i; simp }
+    have hf : Function.Surjective f := by
+      intro v
+      refine ⟨fun i => (v i).val, ?_⟩
+      ext i
+      change ((↑((v i).val) : ℤ) : ZMod l) = v i
+      simp
+    have hk : f.ker = (nsmulAddMonoidHom l : (Fin (2 * g) → ℤ) →+ _).range := by
       ext v
-      simp only [AddMonoidHom.mem_ker, AddMonoidHom.mem_range, nsmulAddMonoidHom_apply]
+      change f v = 0 ↔ ∃ w : Fin (2 * g) → ℤ, l • w = v
       constructor
       · intro hv
-        have hd : ∀ i : Fin (2 * g), (l : ℤ) ∣ v i := fun i ↦
-          (ZMod.intCast_zmod_eq_zero_iff_dvd (v i) l).mp (congrFun hv i)
-        refine ⟨fun i ↦ (hd i).choose, ?_⟩
+        have hd : ∀ i, (l : ℤ) ∣ v i := fun i => (ZMod.intCast_zmod_eq_zero_iff_dvd (v i) l).mp (congrFun hv i)
+        choose w hw using hd
+        refine ⟨w, ?_⟩
         funext i
-        change (l : ℤ) * (hd i).choose = v i
-        exact (hd i).choose_spec.symm
+        change l • w i = v i
+        rw [nsmul_eq_mul, hw]
       · rintro ⟨w, rfl⟩
         funext i
-        change ((l • w i : ℤ) : ZMod l) = 0
-        rw [nsmul_eq_mul, Int.cast_mul, Int.cast_natCast, CharP.cast_eq_zero, zero_mul]
-    have e := (QuotientAddGroup.quotientAddEquivOfEq hker.symm).trans
-      (QuotientAddGroup.quotientKerEquivOfSurjective φ hsurj)
-    refine ⟨⟨e⟩, ?_⟩
-    rw [Nat.card_eq_fintype_card, Fintype.card_pi]
-    simp [ZMod.card]
-  · intro C _ l hl c hlc hne
-    have hdvd : addOrderOf c ∣ l := addOrderOf_dvd_of_nsmul_eq_zero hlc
-    rcases hl.eq_one_or_self_of_dvd _ hdvd with h1 | heq
-    · exact absurd (by simpa [h1] using addOrderOf_nsmul_eq_zero c) hne
-    · exact heq
+        change ((↑(l • w i) : ZMod l)) = 0
+        simp [nsmul_eq_mul]
+    refine ⟨?_, ?_⟩
+    · rw [← hk]
+      exact ⟨QuotientAddGroup.quotientKerEquivOfSurjective f hf⟩
+    · rw [Nat.card_eq_fintype_card, Fintype.card_fun, Fintype.card_fin, ZMod.card]
+  · intro C _ l hl c hc hn
+    have hd := addOrderOf_dvd_of_nsmul_eq_zero hc
+    rcases (Nat.dvd_prime hl).mp hd with h | h
+    · exact (hn (AddMonoid.addOrderOf_eq_one_iff.mp h)).elim
+    · exact h
