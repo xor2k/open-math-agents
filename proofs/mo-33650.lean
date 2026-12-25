@@ -1,79 +1,70 @@
 import OMAStatements.S_mo_33650
-import Mathlib
 
 open OMA.S_mo_33650
 
 theorem OMA.solution : type_of% @OMA.S_mo_33650.main := by
-  intro G X _ _ hX
-  have hmem_iff : ∀ g : G, g ∈ ineffKernel G X ↔ ∀ x : X, g • x = x := by
-    intro g
-    constructor
-    · intro hg x
-      have := congrFun (congrArg DFunLike.coe hg) x
-      simpa [MulAction.toPermHom_apply] using this
-    · intro hg
-      change MulAction.toPermHom G X g = 1
-      ext x
-      simpa [MulAction.toPermHom_apply] using hg x
+  intro G X _ _ _
+  let K := ineffKernel G X
+  have triv (g : G) (hg : g ∈ K) (x : X) : g • x = x := by
+    have hh : MulAction.toPermHom G X g = 1 := hg
+    exact congrArg (fun p : Equiv.Perm X => p x) hh
+  have mem (g : G) (hg : ∀ x : X, g • x = x) : g ∈ K := by
+    change MulAction.toPermHom G X g = 1
+    ext x
+    exact hg x
+  have base (g : G) (x : X) : (QuotientGroup.mk g : G ⧸ K) • x = g • x := rfl
   refine ⟨inferInstance, ?_, ?_, ?_, ?_⟩
-  · intro q hq
-    obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective q
-    exact (QuotientGroup.eq_one_iff g).mpr ((hmem_iff g).mpr fun x => hq x)
-  · refine ⟨Equiv.ofBijective
-      (Quotient.lift (fun x => Quotient.mk'' x) fun x y hxy => by
-        rcases hxy with ⟨g, hg⟩
-        exact Quotient.sound' ⟨QuotientGroup.mk g, hg⟩)
-      ⟨?_, ?_⟩⟩
-    · intro a b hab
-      refine Quotient.inductionOn₂' a b (fun x y h => ?_) hab
-      have hrel : MulAction.orbitRel (G ⧸ ineffKernel G X) X x y := Quotient.exact' h
-      rcases hrel with ⟨q, hq⟩
-      refine Quotient.inductionOn' q (fun g hg => ?_) hq
-      exact Quotient.sound' ⟨g, hg⟩
-    · intro b
-      refine Quotient.inductionOn' b fun y => ⟨Quotient.mk'' y, rfl⟩
-  · intro G' hfree
-    have hinf : G' ⊓ ineffKernel G X = ⊥ := by
-      ext g
-      constructor
-      · intro ⟨hg', hgk⟩
-        obtain ⟨x⟩ := hX
-        exact Subgroup.mem_bot.mpr (hfree g hg' x ((hmem_iff g).mp hgk x))
-      · intro hg
-        rw [Subgroup.mem_bot.mp hg]
-        exact ⟨G'.one_mem, (ineffKernel G X).one_mem⟩
-    refine ⟨hinf, ?_, ?_⟩
-    · intro hne htop
-      rw [htop, top_inf_eq] at hinf
-      exact hne hinf
-    · intro hidx
-      have hinj : Function.Injective (fun h : ineffKernel G X => (QuotientGroup.mk h.1 : G ⧸ G')) := by
-        intro a b hab
-        have hrel : a.1⁻¹ * b.1 ∈ G' := QuotientGroup.eq.mp hab
-        have hk : a.1⁻¹ * b.1 ∈ ineffKernel G X := (ineffKernel G X).mul_mem ((ineffKernel G X).inv_mem a.2) b.2
-        have hbot : a.1⁻¹ * b.1 ∈ (⊥ : Subgroup G) := hinf ▸ ⟨hrel, hk⟩
-        have heq : a.1⁻¹ * b.1 = 1 := Subgroup.mem_bot.mp hbot
-        exact Subtype.ext (eq_of_inv_mul_eq_one heq)
-      have : Finite (G ⧸ G') := Nat.finite_of_card_ne_zero hidx
-      exact Nat.card_le_card_of_injective _ hinj
-  · intro E _ pi hpi
+  · intro q
+    refine Quotient.inductionOn' q ?_
+    intro g hg
+    exact (QuotientGroup.eq_one_iff g).mpr (mem g hg)
+  · refine ⟨Quotient.congr (Equiv.refl X) ?_⟩
+    intro x y
+    change (∃ g : G, g • y = x) ↔ (∃ q : G ⧸ K, q • y = x)
     constructor
-    · intro htriv
-      let sm : (G ⧸ ineffKernel G X) → E → E := fun q e =>
+    · rintro ⟨g, hg⟩
+      exact ⟨QuotientGroup.mk g, hg⟩
+    · rintro ⟨q, hq⟩
+      obtain ⟨g, rfl⟩ := QuotientGroup.mk_surjective q
+      exact ⟨g, hq⟩
+  · intro H free
+    have disj : H ⊓ K = ⊥ := by
+      apply le_antisymm _ bot_le
+      intro g hg
+      obtain ⟨x⟩ := ‹Nonempty X›
+      exact Subgroup.mem_bot.mpr (free g hg.1 x (triv g hg.2 x))
+    refine ⟨disj, ?_, ?_⟩
+    · intro hk ht
+      apply hk
+      simpa [ht] using disj
+    · intro hi
+      haveI : Finite (G ⧸ H) := Nat.finite_of_card_ne_zero hi
+      apply Nat.card_le_card_of_injective (fun k : K => (QuotientGroup.mk k.val : G ⧸ H))
+      intro a b hab
+      have hH : a.val⁻¹ * b.val ∈ H := QuotientGroup.leftRel_apply.mp (Quotient.exact' hab)
+      have hK : a.val⁻¹ * b.val ∈ K := K.mul_mem (K.inv_mem a.property) b.property
+      have hz : a.val⁻¹ * b.val = 1 :=
+        Subgroup.mem_bot.mp (disj ▸ (show a.val⁻¹ * b.val ∈ H ⊓ K from ⟨hH, hK⟩))
+      exact Subtype.ext (inv_mul_eq_one.mp hz)
+  · intro E _ pi equivariant
+    constructor
+    · intro hfix
+      let sm : (G ⧸ K) → E → E := fun q e =>
         Quotient.liftOn' q (fun g => g • e) fun a b hab => by
-          have hk : a⁻¹ * b ∈ ineffKernel G X := QuotientGroup.leftRel_apply.mp hab
-          have := congrArg (a • ·) (htriv _ hk e)
-          simpa [mul_smul] using this.symm
-      let act : MulAction (G ⧸ ineffKernel G X) E :=
+          have he := hfix (a⁻¹ * b) (QuotientGroup.leftRel_apply.mp hab) e
+          simpa [mul_smul] using (congrArg (a • ·) he).symm
+      let act : MulAction (G ⧸ K) E :=
         { smul := sm
           one_smul := fun e => one_smul G e
-          mul_smul := fun q1 q2 e => Quotient.inductionOn₂' q1 q2 fun g1 g2 => mul_smul g1 g2 e }
-      refine ⟨act, fun g e => rfl, fun q e => ?_⟩
-      refine Quotient.inductionOn' q fun g => hpi g e
-    · rintro ⟨act, hcomp, _⟩ h hh e
-      have hq1 : (QuotientGroup.mk h : G ⧸ ineffKernel G X) = 1 :=
-        (QuotientGroup.eq_one_iff h).mpr hh
-      calc
-        h • e = @SMul.smul _ _ act.toSMul (QuotientGroup.mk h) e := (hcomp h e).symm
-        _ = @SMul.smul _ _ act.toSMul 1 e := by rw [hq1]
-        _ = e := act.one_smul e
+          mul_smul := fun q r e =>
+            Quotient.inductionOn₂' q r fun a b => mul_smul a b e }
+      refine ⟨act, fun _ _ => rfl, ?_⟩
+      intro q e
+      refine Quotient.inductionOn' q ?_
+      intro g
+      exact equivariant g e
+    · rintro ⟨act, agrees, _⟩ g hg e
+      have hq : (QuotientGroup.mk g : G ⧸ K) = 1 := (QuotientGroup.eq_one_iff g).mpr hg
+      have he := agrees g e
+      rw [hq] at he
+      exact he.symm.trans (@one_smul _ _ _ act e)

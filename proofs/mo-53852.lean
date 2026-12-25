@@ -14,13 +14,12 @@ billiard only, not genericity of incompatible regions.
 
 open OMA.S_mo_53852
 
+-- Shorter proof by KoaOkano.
 theorem OMA.solution : type_of% @OMA.S_mo_53852.main := by
-  intro qx qy vx vy hq hv
-  refine ⟨⟨?_, ?_⟩, ?_⟩
-  · linear_combination hv + 4*(vx*qx + vy*qy)^2*hq
+  intro x y a b h k
+  refine ⟨⟨?_,?_⟩,?_⟩
+  · linear_combination k + 4*(a*x+b*y)^2*h
   · congr 1
     ring
   · intro t
-    nlinarith [sq_nonneg (qx*vx + qy*vy + t), hv, hq,
-      show (qx + t*vx)^2 + (qy + t*vy)^2 - (qx*vy - qy*vx)^2 - (qx*vx + qy*vy + t)^2
-        = (t^2 - qx^2 - qy^2)*(vx^2 + vy^2 - 1) by ring]
+    linear_combination sq_nonneg (x*a+y*b+t) - (t^2-x^2-y^2)*k

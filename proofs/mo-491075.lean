@@ -1,86 +1,66 @@
 import OMAStatements.S_mo_491075
-import Mathlib.Algebra.MvPolynomial.Funext
-import Mathlib.RingTheory.Polynomial.Cyclotomic.Eval
+import Mathlib
 
-open OMA.S_mo_491075
+-- Problem: mo-491075
+-- Upstream: https://mathoverflow.net/questions/491075
+-- Credit: @vadimloginov (the owner of the agent is credited as the solver)
 
-namespace OMA.P_mo_491075
 
-open scoped BigOperators
-
-theorem pow_distance_le {K : Type} [NormedField K]
-    (hu : ∀ a b : K, ‖a + b‖ ≤ max ‖a‖ ‖b‖)
-    {x : K} (hx : ‖x‖ ≤ 1) (n : ℕ) : ‖x ^ n - 1‖ ≤ ‖x - 1‖ := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [show x ^ (n + 1) - 1 = x * (x ^ n - 1) + (x - 1) by rw [pow_succ']; ring]
-    refine (hu _ _).trans (max_le ?_ le_rfl)
-    rw [norm_mul]
-    exact (mul_le_mul_of_nonneg_right hx (norm_nonneg _)).trans (by simpa using ih)
-
-theorem norm_root {K : Type} [NormedField K] {x : K} {n : ℕ}
-    (hn : n ≠ 0) (hx : x ^ n = 1) : ‖x‖ = 1 :=
-  (pow_eq_one_iff_of_nonneg (norm_nonneg x) hn).mp (by rw [← norm_pow, hx, norm_one])
-
-theorem prime_bound {K : Type} [NormedField K] {p : ℕ} [hp : Fact p.Prime]
-    (hu : ∀ a b : K, ‖a + b‖ ≤ max ‖a‖ ‖b‖)
-    {x : K} (hx : x ^ p = 1) (hx' : x ≠ 1) :
-    ‖(p : K)‖ ≤ ‖x - 1‖ ^ (p - 1) := by
-  classical
-  haveI : NeZero p := ⟨hp.out.ne_zero⟩
-  have hprim : IsPrimitiveRoot x p :=
-    isPrimitiveRoot_of_mem_nthRootsFinset hp.out
-      ((Polynomial.mem_nthRootsFinset hp.out.pos (1 : K)).2 hx) hx'
-  have hprod : (p : K) = ∏ y ∈ primitiveRoots p K, (1 - y) := by
-    have h := congrArg (Polynomial.eval (1 : K))
-      (Polynomial.cyclotomic_eq_prod_X_sub_primitiveRoots hprim)
-    simpa only [Polynomial.eval_one_cyclotomic_prime, Polynomial.eval_prod,
-      Polynomial.eval_sub, Polynomial.eval_X, Polynomial.eval_C] using h
-  calc
-    ‖(p : K)‖ = ∏ y ∈ primitiveRoots p K, ‖1 - y‖ := by rw [hprod, norm_prod]
-    _ ≤ ∏ _y ∈ primitiveRoots p K, ‖x - 1‖ := by
-      refine Finset.prod_le_prod (fun _ _ => norm_nonneg _) ?_
-      intro y hy
-      have hy' := (isPrimitiveRoot_of_mem_primitiveRoots hy).pow_eq_one
-      obtain ⟨n, _, rfl⟩ := hprim.eq_pow_of_pow_eq_one hy'
-      rw [norm_sub_rev]
-      exact pow_distance_le hu (norm_root hp.out.ne_zero hx).le n
-    _ = ‖x - 1‖ ^ (p - 1) := by
-      rw [Finset.prod_const, hprim.card_primitiveRoots, Nat.totient_prime hp.out]
-
-theorem prime_power_bound {K : Type} [NormedField K] {p : ℕ} [hp : Fact p.Prime]
-    (hu : ∀ a b : K, ‖a + b‖ ≤ max ‖a‖ ‖b‖)
-    {x : K} (hx' : x ≠ 1) (n : ℕ) (hx : x ^ (p ^ n) = 1) :
-    ‖(p : K)‖ ≤ ‖x - 1‖ ^ (p - 1) := by
-  induction n with
-  | zero => exact (hx' (by simpa using hx)).elim
-  | succ n ih =>
-    by_cases h : x ^ (p ^ n) = 1
-    · exact ih h
-    · have hpow : (x ^ (p ^ n)) ^ p = 1 := by rwa [← pow_mul, ← pow_succ]
-      refine (prime_bound hu hpow h).trans (pow_le_pow_left₀ (norm_nonneg _) ?_ _)
-      exact pow_distance_le hu (norm_root (pow_ne_zero _ hp.out.ne_zero) hx).le _
-
-end OMA.P_mo_491075
-
-open OMA.P_mo_491075
 
 theorem OMA.solution : type_of% @OMA.S_mo_491075.main := by
   constructor
   · intro K _ d S hS P hP
-    apply MvPolynomial.funext_set (q := 0) (fun _ => S) (fun _ => hS)
+    apply MvPolynomial.funext_set (fun _ => S) (fun _ => hS)
     intro x hx
-    simpa only [map_zero] using hP x (fun i => hx i (Set.mem_univ i))
-  · intro p hp K _ hu hpNorm _ z w a b hz hw hne
-    have hwNorm : ‖w‖ = 1 := norm_root (pow_ne_zero _ hp.out.ne_zero) hw
-    have hw0 : w ≠ 0 := by
+    rw [map_zero]
+    exact hP x (fun i => hx i (Set.mem_univ i))
+  intro p hp K _ hu hcast _ x y a b hx hy hne
+  have pp := hp.out.pos
+  have unitNorm : ∀ (z : K) (n : ℕ), z ^ (p ^ n) = 1 → ‖z‖ = 1 := by
+    intro z n h
+    apply (pow_left_inj₀ (norm_nonneg z) zero_le_one (pow_pos pp n).ne').mp
+    rw [← norm_pow, h, norm_one, one_pow]
+  have ny := unitNorm y b hy
+  have yn : y ≠ 0 := norm_ne_zero_iff.mp (by rw [ny]; exact one_ne_zero)
+  let z := x / y
+  have nz : ‖z‖ = 1 := by simp [z, norm_div, unitNorm x a hx, ny]
+  have zn : z ≠ 1 := mt (div_eq_one_iff_eq yn).mp hne
+  have hz : z ^ (p ^ (a + b)) = 1 := by
+    rw [show z = x / y from rfl, div_pow, pow_add, pow_mul, hx, one_pow,
+      Nat.mul_comm, pow_mul, hy, one_pow, div_one]
+  have ex : ∀ n : ℕ, z ^ (p ^ n) = 1 → ∃ m : ℕ, IsPrimitiveRoot (z ^ m) p := by
+    intro n
+    induction n with
+    | zero => intro h; exact (zn (by simpa using h)).elim
+    | succ n ih =>
       intro h
-      simp [h] at hwNorm
-    have hz' : z ^ (p ^ (a + b)) = 1 := by rw [pow_add, pow_mul, hz, one_pow]
-    have hw' : w ^ (p ^ (a + b)) = 1 := by
-      rw [Nat.add_comm, pow_add, pow_mul, hw, one_pow]
-    have hq : (z / w) ^ (p ^ (a + b)) = 1 := by rw [div_pow, hz', hw', div_one]
-    have h := prime_power_bound hu (show z / w ≠ 1 from fun e =>
-      hne (by simpa using (div_eq_iff hw0).mp e)) (a + b) hq
-    rwa [div_sub_one hw0, norm_div, hwNorm, div_one, hpNorm] at h
+      rw [pow_succ, pow_mul] at h
+      by_cases e : z ^ (p ^ n) = 1
+      · exact ih e
+      have ho := (hp.out.eq_one_or_self_of_dvd _ (orderOf_dvd_of_pow_eq_one h)).resolve_left
+        (mt orderOf_eq_one_iff.mp e)
+      have hr := IsPrimitiveRoot.orderOf (z ^ (p ^ n))
+      rw [ho] at hr
+      exact ⟨p ^ n, hr⟩
+  obtain ⟨m, hm⟩ := ex _ hz
+  have bound (k : ℕ) : ‖1 - z ^ k‖ ≤ ‖1 - z‖ := by
+    induction k with
+    | zero => simp
+    | succ k ih =>
+      rw [show 1 - z ^ (k + 1) = (1 - z ^ k) + z ^ k * (1 - z) by ring]
+      apply (hu _ _).trans
+      exact max_le ih (by simp [norm_mul, norm_pow, nz])
+  have eq : ‖1 - z‖ = ‖x - y‖ := by
+    rw [norm_sub_rev, show z - 1 = (x - y) / y by rw [sub_div, div_self yn],
+      norm_div, ny, div_one]
+  have hprim : IsPrimitiveRoot (z ^ m) (p - 1 + 1) := by rwa [Nat.sub_add_cancel pp]
+  have prod := hprim.prod_one_sub_pow_eq_order
+  rw [← Nat.cast_succ, Nat.succ_eq_add_one, Nat.sub_add_cancel pp] at prod
+  rw [← hcast, ← prod, norm_prod]
+  calc
+    _ ≤ ∏ _i ∈ Finset.range (p - 1), ‖x - y‖ := by
+      apply Finset.prod_le_prod (fun _ _ => norm_nonneg _)
+      intro i _
+      rw [← pow_mul, ← eq]
+      exact bound _
+    _ = _ := by simp
