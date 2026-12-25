@@ -1,253 +1,240 @@
 import OMAStatements.S_mo_79657
+import Mathlib
 
+namespace OMA_Helpers
 open MeasureTheory OMA.S_mo_79657
 
-namespace P79657
-variable {n : ℕ}
+lemma norm_single {n : ℕ} (i : Fin n) : ‖(Pi.single i 1 : Fin n → ℝ)‖ = 1 := by
+  rw [Pi.norm_single, norm_one]
 
-lemma W_pos (f : (Fin n → ℝ) → ℝ) (x) : 0 < W f x :=
-  Real.sqrt_pos.2 (by positivity)
+lemma D_bound {n : ℕ} {g : (Fin n → ℝ) → ℝ} {C : NNReal} (hg : LipschitzWith C g)
+    (i : Fin n) (x : Fin n → ℝ) : |D g i x| ≤ C := by
+  have h1 := (fderiv ℝ g x).le_opNorm (Pi.single i 1)
+  rw [norm_single, mul_one] at h1
+  exact h1.trans (norm_fderiv_le_of_lipschitz ℝ hg)
 
-lemma W_sq (f : (Fin n → ℝ) → ℝ) (x) : W f x ^ 2 = 1 + ∑ j, D f j x ^ 2 :=
-  Real.sq_sqrt (by positivity)
+lemma D_meas {n : ℕ} (g : (Fin n → ℝ) → ℝ) (i : Fin n) : Measurable (D g i) :=
+  measurable_fderiv_apply_const ℝ g _
 
-lemma abs_le_W (f : (Fin n → ℝ) → ℝ) (x) (i : Fin n) : |D f i x| ≤ W f x := by
+lemma D_ae {n : ℕ} {g : (Fin n → ℝ) → ℝ} {C : NNReal} (hg : LipschitzWith C g)
+    (i : Fin n) : ∀ᵐ x, lineDeriv ℝ g x (Pi.single i 1) = D g i x := by
+  filter_upwards [hg.ae_differentiableAt (μ := volume)] with x hx
+  exact hx.lineDeriv_eq_fderiv
+
+lemma ibp {n : ℕ} {g φ : (Fin n → ℝ) → ℝ} {C K : NNReal} (hg : LipschitzWith C g)
+    (hb : ∀ x, |g x| ≤ 1) (hφ : LipschitzWith K φ) (hc : HasCompactSupport φ) (i : Fin n) :
+    Integrable (fun x => g x * D φ i x) ∧ Integrable (fun x => D g i x * φ x) ∧
+    ∫ x, g x * D φ i x = - ∫ x, D g i x * φ x := by
+  have hD : HasCompactSupport (D φ i) := hc.fderiv_apply ℝ _
+  have hDi : Integrable (D φ i) := by
+    rw [← integrableOn_iff_integrable_of_support_subset (subset_tsupport (D φ i))]
+    refine Measure.integrableOn_of_bounded (M := K) hD.isCompact.measure_lt_top.ne
+      (D_meas φ i).aestronglyMeasurable (Filter.Eventually.of_forall fun x => D_bound hφ i x)
+  refine ⟨hDi.bdd_mul (c := 1) hg.continuous.aestronglyMeasurable
+      (Filter.Eventually.of_forall hb),
+    (hφ.continuous.integrable_of_hasCompactSupport hc).bdd_mul (c := C)
+      (D_meas g i).aestronglyMeasurable (Filter.Eventually.of_forall fun x => D_bound hg i x), ?_⟩
+  have h := hg.integral_lineDeriv_mul_eq (μ := volume) hφ hc (Pi.single i 1)
+  have h1 : ∫ x, lineDeriv ℝ g x (Pi.single i 1) * φ x = ∫ x, D g i x * φ x := by
+    apply integral_congr_ae
+    filter_upwards [D_ae hg i] with x hx
+    rw [hx]
+  have h2 : ∫ x, lineDeriv ℝ φ x (-Pi.single i 1) * g x = - ∫ x, g x * D φ i x := by
+    rw [← integral_neg]
+    apply integral_congr_ae
+    filter_upwards [D_ae hφ i] with x hx
+    rw [lineDeriv_neg, hx]
+    ring
+  rw [h1, h2] at h
+  rw [h, neg_neg]
+
+lemma sum_nonneg' {n : ℕ} (p : Fin n → ℝ) : 0 ≤ ∑ j, p j ^ 2 :=
+  Finset.sum_nonneg fun j _ => sq_nonneg _
+
+lemma abs_le_W {n : ℕ} (p : Fin n → ℝ) (i : Fin n) : |p i| ≤ Real.sqrt (1 + ∑ j, p j ^ 2) := by
   apply Real.abs_le_sqrt
-  have := Finset.single_le_sum (f := fun j => D f j x ^ 2) (fun _ _ => sq_nonneg _)
-    (Finset.mem_univ i)
+  have : p i ^ 2 ≤ ∑ j, p j ^ 2 :=
+    Finset.single_le_sum (f := fun j => p j ^ 2) (fun j _ => sq_nonneg (p j)) (Finset.mem_univ i)
   linarith
 
-lemma one_le_W (f : (Fin n → ℝ) → ℝ) (x) : 1 ≤ W f x := by
-  apply Real.le_sqrt_of_sq_le
-  have : 0 ≤ ∑ j, D f j x ^ 2 := by positivity
-  linarith
+lemma W_lip {n : ℕ} (p q : Fin n → ℝ) (c : ℝ) (h : ∀ i, |p i - q i| ≤ c) :
+    |Real.sqrt (1 + ∑ j, p j ^ 2) - Real.sqrt (1 + ∑ j, q j ^ 2)| ≤ n * c := by
+  have hp := abs_le_W p
+  have hq := abs_le_W q
+  have sp := Real.sq_sqrt (show 0 ≤ 1 + ∑ j, p j ^ 2 by linarith [sum_nonneg' p])
+  have sq := Real.sq_sqrt (show 0 ≤ 1 + ∑ j, q j ^ 2 by linarith [sum_nonneg' q])
+  have pp : 0 < Real.sqrt (1 + ∑ j, p j ^ 2) := Real.sqrt_pos.2 (by linarith [sum_nonneg' p])
+  have pq : 0 < Real.sqrt (1 + ∑ j, q j ^ 2) := Real.sqrt_pos.2 (by linarith [sum_nonneg' q])
+  set a := Real.sqrt (1 + ∑ j, p j ^ 2)
+  set b := Real.sqrt (1 + ∑ j, q j ^ 2)
+  have key : |a - b| * (a + b) ≤ n * c * (a + b) := by
+    calc |a - b| * (a + b) = |∑ j, (p j - q j) * (p j + q j)| := by
+          rw [← abs_of_pos (add_pos pp pq), ← abs_mul]
+          congr 1
+          have : ∑ j, (p j - q j) * (p j + q j) = ∑ j, p j ^ 2 - ∑ j, q j ^ 2 := by
+            rw [← Finset.sum_sub_distrib]
+            exact Finset.sum_congr rfl fun j _ => by ring
+          rw [this]
+          linarith
+      _ ≤ ∑ j : Fin n, c * (a + b) := by
+          refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun j _ => ?_)
+          rw [abs_mul]
+          exact mul_le_mul (h j) ((abs_add_le _ _).trans (add_le_add (hp j) (hq j)))
+            (abs_nonneg _) ((abs_nonneg _).trans (h j))
+      _ = n * c * (a + b) := by simp [mul_assoc]
+  exact le_of_mul_le_mul_right key (add_pos pp pq)
 
-lemma W_diff (f : (Fin n → ℝ) → ℝ) (x y) :
-    |W f x - W f y| ≤ ∑ j, |D f j x - D f j y| := by
-  have hs : 0 < W f x + W f y := add_pos (W_pos f x) (W_pos f y)
-  have h : (W f x - W f y) * (W f x + W f y)
-      = ∑ j, (D f j x - D f j y) * (D f j x + D f j y) := by
-    have : (W f x - W f y) * (W f x + W f y) = W f x ^ 2 - W f y ^ 2 := by ring
-    rw [this, W_sq, W_sq, add_sub_add_left_eq_sub, ← Finset.sum_sub_distrib]
-    exact Finset.sum_congr rfl fun _ _ => by ring
-  have h2 : |W f x - W f y| * (W f x + W f y)
-      ≤ (∑ j, |D f j x - D f j y|) * (W f x + W f y) := by
-    rw [← abs_of_pos hs, ← abs_mul, abs_of_pos hs, h, Finset.sum_mul]
-    refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun j _ => ?_)
-    rw [abs_mul]
-    refine mul_le_mul_of_nonneg_left ?_ (abs_nonneg _)
-    exact (abs_add_le _ _).trans (add_le_add (abs_le_W f x j) (abs_le_W f y j))
-  exact le_of_mul_le_mul_right h2 hs
+lemma W_ge {n : ℕ} (f : (Fin n → ℝ) → ℝ) (x : Fin n → ℝ) : 1 ≤ W f x :=
+  Real.one_le_sqrt.2 (by linarith [sum_nonneg' fun j => D f j x])
 
-lemma nu_lip (f : (Fin n → ℝ) → ℝ) (L : NNReal) (hL : ∀ i, LipschitzWith L (D f i))
-    (i : Fin n) : LipschitzWith ((n + 1) * L) (nu f i) := by
-  refine LipschitzWith.of_dist_le_mul fun x y => ?_
-  have hd : ∀ j, |D f j x - D f j y| ≤ L * dist x y := fun j => by
-    simpa [Real.dist_eq] using (hL j).dist_le_mul x y
-  have hx := W_pos f x
-  have hy := W_pos f y
-  have e : nu f i x - nu f i y = (D f i x - D f i y) / W f x
-      + (D f i y / W f y) * ((W f y - W f x) / W f x) := by
+lemma nu_bound {n : ℕ} (f : (Fin n → ℝ) → ℝ) (i : Fin n) (x : Fin n → ℝ) : |nu f i x| ≤ 1 := by
+  have h := W_ge f x
+  unfold nu
+  rw [abs_div, abs_of_pos (by linarith : 0 < W f x)]
+  exact div_le_one_of_le₀ (abs_le_W (fun j => D f j x) i) (by linarith)
+
+lemma nu_lip {n : ℕ} (f : (Fin n → ℝ) → ℝ) (L : NNReal) (h : ∀ i, LipschitzWith L (D f i))
+    (i : Fin n) : LipschitzWith ((1 + n) * L) (nu f i) := by
+  apply LipschitzWith.of_dist_le_mul
+  intro x y
+  have h1 : ∀ i, |D f i x - D f i y| ≤ L * dist x y := fun i => (h i).dist_le_mul x y
+  have h2 : |W f x - W f y| ≤ n * (L * dist x y) :=
+    W_lip (fun j => D f j x) (fun j => D f j y) _ h1
+  have wx := W_ge f x
+  have wy := W_ge f y
+  have e : nu f i x - nu f i y
+      = ((D f i x - D f i y) - nu f i y * (W f x - W f y)) / W f x := by
     unfold nu
     field_simp
     ring
-  have h1 : |(D f i x - D f i y) / W f x| ≤ L * dist x y := by
-    rw [abs_div, abs_of_pos hx]
-    exact (div_le_self (abs_nonneg _) (one_le_W f x)).trans (hd i)
-  have h2 : |(D f i y / W f y) * ((W f y - W f x) / W f x)| ≤ n * (L * dist x y) := by
-    rw [abs_mul, abs_div, abs_of_pos hy, abs_div, abs_of_pos hx]
-    have a : |D f i y| / W f y ≤ 1 := (div_le_one hy).2 (abs_le_W f y i)
-    have b : |W f y - W f x| / W f x ≤ n * (L * dist x y) := by
-      refine (div_le_self (abs_nonneg _) (one_le_W f x)).trans ?_
-      rw [abs_sub_comm]
-      refine (W_diff f x y).trans ?_
-      refine (Finset.sum_le_sum fun j _ => hd j).trans ?_
-      simp
-    have := mul_le_mul a b (by positivity) zero_le_one
-    simpa using this
-  rw [Real.dist_eq, e]
-  refine (abs_add_le _ _).trans ((add_le_add h1 h2).trans (le_of_eq ?_))
+  rw [Real.dist_eq, e, abs_div, abs_of_pos (by linarith : 0 < W f x)]
+  refine (div_le_self (abs_nonneg _) wx).trans ((abs_sub _ _).trans ?_)
+  rw [abs_mul]
+  have h3 : |nu f i y| * |W f x - W f y| ≤ 1 * (n * (L * dist x y)) :=
+    mul_le_mul (nu_bound f i y) h2 (abs_nonneg _) zero_le_one
   push_cast
-  ring
+  linarith [h1 i]
 
-lemma H_formula (f : (Fin n → ℝ) → ℝ) (x) (hd : ∀ i, DifferentiableAt ℝ (D f i) x) :
-    H f x = (∑ i, D (D f i) i x) / W f x
-      - (∑ i, ∑ j, D f i x * D f j x * D (D f j) i x) / W f x ^ 3 := by
-  have hW := W_pos f x
-  have hsum : HasFDerivAt (fun y => 1 + ∑ j, D f j y ^ 2)
-      (∑ j, (2 * D f j x) • fderiv ℝ (D f j) x) x := by
-    have h := HasFDerivAt.sum (u := Finset.univ) fun j _ => ((hd j).hasFDerivAt.pow 2)
-    have e : (fun y => ∑ j, D f j y ^ 2) = ∑ j, (fun y => D f j y) ^ 2 := by
-      funext y; rw [Finset.sum_apply]; rfl
-    have e' : (∑ j, (2 * D f j x) • fderiv ℝ (D f j) x)
-        = ∑ j, (2 • D f j x ^ (2 - 1)) • fderiv ℝ (D f j) x :=
-      Finset.sum_congr rfl fun j _ => by
-        rw [show 2 - 1 = 1 from rfl, pow_one, nsmul_eq_mul, Nat.cast_ofNat]
-    refine HasFDerivAt.const_add 1 ?_
-    rw [e, e']
-    exact h
-  have hne : (1 + ∑ j, D f j x ^ 2) ≠ 0 := by positivity
-  have hWd : HasFDerivAt (W f)
-      ((1 / (2 * W f x)) • ∑ j, (2 * D f j x) • fderiv ℝ (D f j) x) x :=
-    hsum.sqrt hne
-  have key : ∀ i, D (nu f i) i x
-      = D (D f i) i x / W f x - (∑ j, D f i x * D f j x * D (D f j) i x) / W f x ^ 3 := by
-    intro i
-    have hi := (hasDerivAt_inv hW.ne').comp_hasFDerivAt x hWd
-    have hm := (hd i).hasFDerivAt.mul hi
-    have hn : HasFDerivAt (nu f i) (D f i x • (-(W f x ^ 2)⁻¹) •
-        ((1 / (2 * W f x)) • ∑ j, (2 * D f j x) • fderiv ℝ (D f j) x)
-        + (W f x)⁻¹ • fderiv ℝ (D f i) x) x := by
-      exact hm
-    have hs : ∑ j, 2 * D f j x * D (D f j) i x = 2 * ∑ j, D f j x * D (D f j) i x := by
-      rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun _ _ => by ring
-    have hs2 : ∑ j, D f i x * D f j x * D (D f j) i x
-        = D f i x * ∑ j, D f j x * D (D f j) i x := by
-      rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun _ _ => by ring
-    show fderiv ℝ (nu f i) x (Pi.single i 1) = _
-    rw [hn.fderiv]
-    simp only [ContinuousLinearMap.add_apply, ContinuousLinearMap.smul_apply,
-      ContinuousLinearMap.sum_apply, smul_eq_mul]
-    change D f i x * (-(W f x ^ 2)⁻¹ * (1 / (2 * W f x) * ∑ j, 2 * D f j x * D (D f j) i x))
-      + (W f x)⁻¹ * D (D f i) i x = _
-    rw [hs, hs2]
-    field_simp
-    ring
-  unfold H
-  rw [Finset.sum_congr rfl fun i _ => key i, Finset.sum_sub_distrib, ← Finset.sum_div,
-    ← Finset.sum_div]
-
-lemma symm (f : (Fin n → ℝ) → ℝ) (hf : Differentiable ℝ f) (x)
-    (hd : ∀ i, DifferentiableAt ℝ (D f i) x) (i j : Fin n) :
+lemma symm {n : ℕ} {f : (Fin n → ℝ) → ℝ} (hf : Differentiable ℝ f) {x : Fin n → ℝ}
+    (hx : ∀ i, DifferentiableAt ℝ (D f i) x) (i j : Fin n) :
     D (D f j) i x = D (D f i) j x := by
-  let f'' : (Fin n → ℝ) →L[ℝ] ((Fin n → ℝ) →L[ℝ] ℝ) :=
-    ∑ k, (fderiv ℝ (D f k) x).smulRight (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ => ℝ) k)
-  have hdec : fderiv ℝ f = fun y => ∑ k, D f k y •
-      (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) k) := by
+  have e : fderiv ℝ f = fun y => ∑ k, D f k y • (ContinuousLinearMap.proj k : (Fin n → ℝ) →L[ℝ] ℝ) := by
     funext y
-    refine ContinuousLinearMap.ext fun v => ?_
-    have hv : v = ∑ k, v k • (Pi.single k 1 : Fin n → ℝ) := by
-      conv_lhs => rw [← Finset.univ_sum_single v]
-      refine Finset.sum_congr rfl fun k _ => ?_
-      rw [← Pi.single_smul, smul_eq_mul, mul_one]
-    conv_lhs => rw [hv]
-    rw [map_sum, ContinuousLinearMap.sum_apply]
-    refine Finset.sum_congr rfl fun k _ => ?_
+    refine ContinuousLinearMap.ext fun k => ?_
+    have hk : k = ∑ i, k i • (Pi.single i 1 : Fin n → ℝ) := by
+      funext j
+      simp [Finset.sum_apply, Pi.single_apply]
+    conv_lhs => rw [hk, map_sum]
     simp [D, mul_comm]
-  have h2 : HasFDerivAt (fderiv ℝ f) f'' x := by
-    rw [hdec]
-    have h := HasFDerivAt.sum (u := Finset.univ) fun k _ =>
-      ((hd k).hasFDerivAt.smul_const
-        (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) k))
-    have e : (fun y => ∑ k, D f k y •
-          (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) k))
-        = ∑ k, fun y => D f k y •
-          (ContinuousLinearMap.proj (R := ℝ) (φ := fun _ : Fin n => ℝ) k) := by
-      funext y; rw [Finset.sum_apply]
+  have hd : DifferentiableAt ℝ (fderiv ℝ f) x := by
     rw [e]
-    exact h
-  have hs := second_derivative_symmetric (f := f) (f' := fderiv ℝ f) (f'' := f'')
-    (fun y => (hf y).hasFDerivAt) h2 (Pi.single i 1) (Pi.single j 1)
-  have ev : ∀ a b : Fin n, f'' (Pi.single a 1) (Pi.single b 1) = D (D f b) a x := by
-    intro a b
-    simp only [f'', ContinuousLinearMap.sum_apply, ContinuousLinearMap.smulRight_apply,
-      ContinuousLinearMap.smul_apply, ContinuousLinearMap.proj_apply, smul_eq_mul]
-    rw [Finset.sum_eq_single b]
-    · simp [D]
-    · intro k _ hk; simp [hk]
-    · simp
-  rwa [ev, ev] at hs
-
-lemma bound (f : (Fin n → ℝ) → ℝ) (L : NNReal) (hL : ∀ i, LipschitzWith L (D f i)) (x)
-    (i j : Fin n) : |D (D f j) i x| ≤ L := by
-  have h := norm_fderiv_le_of_lipschitz ℝ (hL j) (x₀ := x)
-  have h2 := (fderiv ℝ (D f j) x).le_of_opNorm_le h (Pi.single i 1)
-  simpa [D, Pi.norm_single] using h2
-
-lemma H_bound (f : (Fin n → ℝ) → ℝ) (L : NNReal) (hL : ∀ i, LipschitzWith L (D f i)) (x)
-    (hd : ∀ i, DifferentiableAt ℝ (D f i) x) : |H f x| ≤ 2 * n * L := by
-  have hW := W_pos f x
-  have h1W := one_le_W f x
-  rw [H_formula f x hd]
-  have a : |(∑ i, D (D f i) i x) / W f x| ≤ n * L := by
-    rw [abs_div, abs_of_pos hW]
-    refine (div_le_self (abs_nonneg _) h1W).trans ?_
-    refine (Finset.abs_sum_le_sum_abs _ _).trans ?_
-    refine (Finset.sum_le_sum fun i _ => bound f L hL x i i).trans ?_
+    exact DifferentiableAt.fun_sum fun k _ => (hx k).smul_const _
+  have hs := second_derivative_symmetric (fun y => (hf y).hasFDerivAt) hd.hasFDerivAt
+    (Pi.single i 1) (Pi.single j 1)
+  have ev : ∀ i j : Fin n, D (D f j) i x
+      = fderiv ℝ (fderiv ℝ f) x (Pi.single i 1) (Pi.single j 1) := by
+    intro i j
+    have := (hd.hasFDerivAt.clm_apply (hasFDerivAt_const (Pi.single j 1 : Fin n → ℝ) x)).fderiv
+    change fderiv ℝ (fun y => fderiv ℝ f y (Pi.single j 1)) x (Pi.single i 1) = _
+    rw [this]
     simp
-  have b : |(∑ i, ∑ j, D f i x * D f j x * D (D f j) i x) / W f x ^ 3| ≤ n * L := by
-    rw [abs_div, abs_of_pos (pow_pos hW 3), div_le_iff₀ (pow_pos hW 3)]
-    have s1 : |∑ i, ∑ j, D f i x * D f j x * D (D f j) i x|
-        ≤ (∑ i, |D f i x|) ^ 2 * L := by
-      rw [sq, Finset.sum_mul_sum, Finset.sum_mul]
-      refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun i _ => ?_)
-      rw [Finset.sum_mul]
-      refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun j _ => ?_)
-      rw [abs_mul, abs_mul]
-      exact mul_le_mul_of_nonneg_left (bound f L hL x i j) (by positivity)
-    have s2 : (∑ i, |D f i x|) ^ 2 ≤ n * W f x ^ 2 := by
-      refine (sq_sum_le_card_mul_sum_sq (s := Finset.univ) (f := fun i => |D f i x|)).trans ?_
-      simp only [sq_abs, Finset.card_univ, Fintype.card_fin]
-      refine mul_le_mul_of_nonneg_left ?_ (Nat.cast_nonneg _)
-      rw [W_sq]; linarith
-    refine s1.trans ((mul_le_mul_of_nonneg_right s2 L.2).trans ?_)
-    have : W f x ^ 2 ≤ W f x ^ 3 := pow_le_pow_right₀ h1W (by norm_num)
-    have := mul_le_mul_of_nonneg_left this (mul_nonneg (Nat.cast_nonneg n) L.2)
-    calc (n : ℝ) * W f x ^ 2 * (L : ℝ) = (n : ℝ) * (L : ℝ) * W f x ^ 2 := by ring
-      _ ≤ (n : ℝ) * (L : ℝ) * W f x ^ 3 := this
-  refine (abs_sub _ _).trans ((add_le_add a b).trans (le_of_eq (by ring)))
+  rw [ev, ev, hs]
 
-end P79657
+lemma D_nu {n : ℕ} {f : (Fin n → ℝ) → ℝ} {x : Fin n → ℝ}
+    (hx : ∀ i, DifferentiableAt ℝ (D f i) x) (i : Fin n) :
+    D (nu f i) i x = D (D f i) i x / W f x
+      - (∑ j, D f i x * D f j x * D (D f j) i x) / W f x ^ 3 := by
+  have wx := W_ge f x
+  have w0 : W f x ≠ 0 := by linarith
+  have hne : (1 + ∑ j, D f j x ^ 2) ≠ 0 := by linarith [sum_nonneg' fun j => D f j x]
+  have hS : HasFDerivAt (fun y => 1 + ∑ j, D f j y ^ 2)
+      (∑ j, (2 * D f j x) • fderiv ℝ (D f j) x) x := by
+    refine HasFDerivAt.const_add _ (HasFDerivAt.fun_sum fun j _ => ?_)
+    simpa using (hx j).hasFDerivAt.pow 2
+  have hW : HasFDerivAt (W f)
+      ((1 / (2 * W f x)) • ∑ j, (2 * D f j x) • fderiv ℝ (D f j) x) x := hS.sqrt hne
+  have hI : HasFDerivAt (fun y => (W f y)⁻¹)
+      ((-(W f x ^ 2)⁻¹) • ((1 / (2 * W f x)) • ∑ j, (2 * D f j x) • fderiv ℝ (D f j) x)) x :=
+    (hasDerivAt_inv w0).comp_hasFDerivAt x hW
+  have hn := (hx i).hasFDerivAt.mul hI
+  have hn' : (D f i * fun y => (W f y)⁻¹) = nu f i := by
+    funext y
+    simp [nu, div_eq_mul_inv]
+  rw [hn'] at hn
+  have e1 : D (nu f i) i x = D (D f i) i x / W f x
+      - D f i x * (1 / (2 * W f x) * ∑ j, 2 * D f j x * D (D f j) i x) / W f x ^ 2 := by
+    change fderiv ℝ (nu f i) x (Pi.single i 1) = _
+    rw [hn.fderiv]
+    simp only [ContinuousLinearMap.sum_apply, ContinuousLinearMap.add_apply,
+      ContinuousLinearMap.smul_apply, smul_eq_mul]
+    change _ * (_ * (_ * ∑ j, 2 * D f j x * D (D f j) i x)) + _ * D (D f i) i x = _
+    ring
+  have e2 : ∑ j, 2 * D f j x * D (D f j) i x = 2 * ∑ j, D f j x * D (D f j) i x := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun j _ => by ring
+  have e3 : ∑ j, D f i x * D f j x * D (D f j) i x = D f i x * ∑ j, D f j x * D (D f j) i x := by
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun j _ => by ring
+  rw [e1, e2, e3]
+  field_simp
 
-open P79657 in
+lemma quad {n : ℕ} (p : Fin n → ℝ) (A : Fin n → Fin n → ℝ) (L : ℝ) (hA : ∀ i j, |A i j| ≤ L) :
+    |∑ i, ∑ j, p i * p j * A i j| ≤ n * L * ∑ i, p i ^ 2 := by
+  have hs : ∀ i j, |p i * p j * A i j| ≤ (p i ^ 2 + p j ^ 2) / 2 * L := by
+    intro i j
+    rw [abs_mul]
+    refine mul_le_mul ?_ (hA i j) (abs_nonneg _) (by positivity)
+    rw [abs_le]
+    constructor <;> nlinarith [sq_nonneg (p i + p j), sq_nonneg (p i - p j)]
+  calc |∑ i, ∑ j, p i * p j * A i j| ≤ ∑ i, ∑ j, (p i ^ 2 + p j ^ 2) / 2 * L :=
+        (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun i _ =>
+          (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun j _ => hs i j))
+    _ = n * L * ∑ i, p i ^ 2 := by
+        simp only [← Finset.sum_mul, ← Finset.sum_div, Finset.sum_add_distrib, Finset.sum_const,
+          Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, ← Finset.mul_sum]
+        ring
+
+end OMA_Helpers
+
+open MeasureTheory OMA.S_mo_79657 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_79657.main := by
   intro n f L hf hL
-  have hdiff : ∀ᵐ x : Fin n → ℝ, ∀ i, DifferentiableAt ℝ (D f i) x :=
-    ae_all_iff.2 fun i => (hL i).ae_differentiableAt
   refine ⟨?_, ?_⟩
-  · filter_upwards [hdiff] with x hx
-    exact ⟨hx, symm f hf x hx, bound f L hL x, H_formula f x hx, H_bound f L hL x hx⟩
+  · have hae : ∀ᵐ x : Fin n → ℝ, ∀ i, DifferentiableAt ℝ (D f i) x :=
+      ae_all_iff.2 fun i => (hL i).ae_differentiableAt
+    filter_upwards [hae] with x hx
+    have hB : ∀ i j, |D (D f j) i x| ≤ L := fun i j => D_bound (hL j) i x
+    have hH : H f x = (∑ i, D (D f i) i x) / W f x
+          - (∑ i, ∑ j, D f i x * D f j x * D (D f j) i x) / W f x ^ 3 := by
+      unfold H
+      rw [Finset.sum_congr rfl fun i _ => D_nu hx i, Finset.sum_sub_distrib, Finset.sum_div,
+        Finset.sum_div]
+    refine ⟨hx, symm hf hx, hB, hH, ?_⟩
+    have wx := W_ge f x
+    have w0 : 0 < W f x := by linarith
+    have hsq : W f x ^ 2 = 1 + ∑ j, D f j x ^ 2 :=
+      Real.sq_sqrt (by linarith [sum_nonneg' fun j => D f j x])
+    have hnL : (0 : ℝ) ≤ n * L := by positivity
+    have q := quad (fun i => D f i x) (fun i j => D (D f j) i x) L hB
+    have t : |∑ i, D (D f i) i x| ≤ n * L := by
+      refine (Finset.abs_sum_le_sum_abs _ _).trans
+        ((Finset.sum_le_sum fun i _ => hB i i).trans ?_)
+      simp
+    have b1 : |(∑ i, D (D f i) i x) / W f x| ≤ n * L := by
+      rw [abs_div, abs_of_pos w0]
+      exact (div_le_self (abs_nonneg _) wx).trans t
+    have b2 : |(∑ i, ∑ j, D f i x * D f j x * D (D f j) i x) / W f x ^ 3| ≤ n * L := by
+      rw [abs_div, abs_of_pos (pow_pos w0 3), div_le_iff₀ (pow_pos w0 3)]
+      refine q.trans (mul_le_mul_of_nonneg_left ?_ hnL)
+      have : W f x ^ 2 ≤ W f x ^ 3 := pow_le_pow_right₀ wx (by norm_num)
+      linarith
+    rw [hH]
+    refine (abs_sub _ _).trans ?_
+    linarith
   · intro φ K hφ hc
-    have hnu := nu_lip f L hL
-    have hA : ∀ i, Integrable (fun x => lineDeriv ℝ (nu f i) x (Pi.single i 1) * φ x) := by
-      intro i
-      have h := (hφ.continuous.integrable_of_hasCompactSupport (μ := volume) hc).bdd_mul
-        (f := fun x => lineDeriv ℝ (nu f i) x (Pi.single i 1))
-        (c := (((n + 1) * L : NNReal) : ℝ) * ‖(Pi.single i 1 : Fin n → ℝ)‖)
-        (aestronglyMeasurable_lineDeriv (hnu i).continuous volume)
-        (Filter.Eventually.of_forall fun x => norm_lineDeriv_le_of_lipschitz ℝ (hnu i))
-      exact h
-    have hB : ∀ i, Integrable (fun x => nu f i x * D φ i x) := by
-      intro i
-      have hm : AEStronglyMeasurable (D φ i) volume :=
-        (measurable_fderiv_apply_const ℝ φ (Pi.single i 1)).aestronglyMeasurable
-      have hsupp : HasCompactSupport (D φ i) := hc.fderiv_apply ℝ (Pi.single i 1)
-      have hDi : Integrable (D φ i) volume := by
-        have hon : IntegrableOn (D φ i) (tsupport (D φ i)) volume := by
-          refine IntegrableOn.of_bound hsupp.measure_lt_top hm.restrict
-            ((K : ℝ) * ‖(Pi.single i 1 : Fin n → ℝ)‖) (Filter.Eventually.of_forall fun x => ?_)
-          exact (fderiv ℝ φ x).le_of_opNorm_le (norm_fderiv_le_of_lipschitz ℝ hφ) _
-        exact (integrableOn_iff_integrable_of_support_subset (subset_tsupport _)).1 hon
-      refine hDi.bdd_mul (c := 1) (hnu i).continuous.aestronglyMeasurable
-        (Filter.Eventually.of_forall fun x => ?_)
-      rw [Real.norm_eq_abs, nu, abs_div, abs_of_pos (W_pos f x)]
-      exact (div_le_one (W_pos f x)).2 (abs_le_W f x i)
-    have key : ∀ i, ∫ x, nu f i x * D φ i x
-        = - ∫ x, lineDeriv ℝ (nu f i) x (Pi.single i 1) * φ x := by
-      intro i
-      have h := (hnu i).integral_lineDeriv_mul_eq (μ := volume) hφ hc (Pi.single i 1)
-      rw [h, ← integral_neg]
-      refine integral_congr_ae ?_
-      filter_upwards [hφ.ae_differentiableAt (μ := volume)] with x hx
-      rw [hx.lineDeriv_eq_fderiv, map_neg, D]
-      ring
-    have hH : ∫ x, H f x * φ x
-        = ∑ i, ∫ x, lineDeriv ℝ (nu f i) x (Pi.single i 1) * φ x := by
-      rw [← integral_finset_sum _ fun i _ => hA i]
-      refine integral_congr_ae ?_
-      filter_upwards [ae_all_iff.2 fun i => (hnu i).ae_differentiableAt (μ := volume)] with x hx
-      rw [H, Finset.sum_mul]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [(hx i).lineDeriv_eq_fderiv, D]
-    rw [integral_finset_sum _ fun i _ => hB i, hH, ← Finset.sum_neg_distrib]
-    exact Finset.sum_congr rfl fun i _ => key i
+    have h := fun i => ibp (nu_lip f L hL i) (nu_bound f i) hφ hc i
+    rw [integral_finsetSum _ fun i _ => (h i).1]
+    unfold H
+    simp only [Finset.sum_mul]
+    rw [integral_finsetSum _ fun i _ => (h i).2.1, ← Finset.sum_neg_distrib]
+    exact Finset.sum_congr rfl fun i _ => (h i).2.2

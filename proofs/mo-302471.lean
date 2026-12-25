@@ -1,186 +1,153 @@
 import OMAStatements.S_mo_302471
+import Mathlib
 
-open Real Complex Filter Topology OMA.S_mo_302471
+namespace OMA_Helpers
+open OMA.S_mo_302471 Filter Topology
 
-theorem OMA.solution : type_of% @OMA.S_mo_302471.main := by
-  have nexp : ∀ p : ℝ, normSq (Complex.exp (p * I)) = 1 := by
-    intro p
-    rw [normSq_eq_norm_sq, Complex.norm_exp_ofReal_mul_I, one_pow]
-  have nexp' : ∀ p : ℝ, normSq (Complex.exp (-(p * I))) = 1 := by
-    intro p
-    have := nexp (-p)
-    rwa [ofReal_neg, neg_mul] at this
-  have dexp : ∀ p : ℝ, HasDerivAt (fun p : ℝ => Complex.exp (p * I)) (Complex.exp (p * I) * I) p := by
-    intro p
-    have h : HasDerivAt (fun p : ℝ => (p : ℂ) * I) I p := by
-      simpa using (hasDerivAt_id p).ofReal_comp.mul_const I
-    exact h.cexp
-  have dexp' : ∀ p : ℝ, HasDerivAt (fun p : ℝ => Complex.exp (-(p * I)))
-      (Complex.exp (-(p * I)) * -I) p := by
-    intro p
-    have h : HasDerivAt (fun p : ℝ => -((p : ℂ) * I)) (-I) p := by
-      have := ((hasDerivAt_id p).ofReal_comp.mul_const I).neg
-      simp only [ofReal_one, one_mul] at this
-      exact this
-    exact h.cexp
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · intro t a p ht
-    unfold X Y
-    rw [mul_mul_mul_comm, ← Complex.exp_add, add_neg_cancel, Complex.exp_zero, mul_one,
-      ← ofReal_mul, ← rpow_add ht, add_sub_cancel, rpow_one]
-  · intro t a p ht
-    have h1 : HasDerivAt (fun a : ℝ => t ^ a) (t ^ a * Real.log t) a :=
-      (Real.hasStrictDerivAt_const_rpow ht a).hasDerivAt
-    have h2 : HasDerivAt (fun a : ℝ => t ^ (1 - a)) (-(t ^ (1 - a) * Real.log t)) a := by
-      have h := (Real.hasStrictDerivAt_const_rpow ht (1 - a)).hasDerivAt
-      have := h.comp a ((hasDerivAt_id a).const_sub 1)
-      simpa [Function.comp_def] using this
-    refine ⟨_, _, _, _, h1.ofReal_comp.mul_const _, h2.ofReal_comp.mul_const _,
-      (dexp p).const_mul _, (dexp' p).const_mul _, ?_, ?_, ?_⟩
-    · simp only [map_mul, nexp, nexp', normSq_ofReal, Ga, Gp]
-      ring
-    · simp only [map_mul, nexp, nexp', normSq_ofReal, normSq_I, normSq_neg, Gp]
-      ring
-    · have e1 : Complex.exp (p * I) * (starRingEnd ℂ) (Complex.exp (p * I)) = 1 := by
-        rw [mul_conj, nexp, ofReal_one]
-      have e2 : Complex.exp (-(p * I)) * (starRingEnd ℂ) (Complex.exp (-(p * I))) = 1 := by
-        rw [mul_conj, nexp', ofReal_one]
-      have key : ∀ (u v w z : ℝ) (A B : ℂ), A * (starRingEnd ℂ) A = 1 → B * (starRingEnd ℂ) B = 1 →
-          ((u : ℂ) * A * (starRingEnd ℂ) ((v : ℂ) * (A * I)) +
-            (w : ℂ) * B * (starRingEnd ℂ) ((z : ℂ) * (B * -I))).re = 0 := by
-        intro u v w z A B hA hB
-        have : (u : ℂ) * A * (starRingEnd ℂ) ((v : ℂ) * (A * I)) +
-            (w : ℂ) * B * (starRingEnd ℂ) ((z : ℂ) * (B * -I)) =
-            ((w * z - u * v : ℝ) : ℂ) * I := by
-          simp only [map_mul, map_neg, conj_ofReal, conj_I]
-          push_cast
-          linear_combination (-(u : ℂ) * v * I) * hA + ((w : ℂ) * z * I) * hB
-        rw [this]
-        simp
-      exact key _ _ _ _ _ _ e1 e2
-  · intro t0 h0 h01
-    have hhalf : ∀ t : ℝ, 0 < t → Gp t (1 / 2) = 2 * t := by
-      intro t ht
-      unfold Gp
-      rw [show (1 : ℝ) - 1 / 2 = 1 / 2 by norm_num, ← Real.sqrt_eq_rpow, Real.sq_sqrt ht.le]
-      ring
-    have hG : ∀ t a : ℝ, 0 < t → 0 < Gp t a := by
-      intro t a ht
-      have := rpow_pos_of_pos ht a
-      have := rpow_pos_of_pos ht (1 - a)
-      unfold Gp
+lemma hasD (ρ θ : ℝ → ℝ) (ρ' θ' s : ℝ) (h1 : HasDerivAt ρ ρ' s) (h2 : HasDerivAt θ θ' s) :
+    HasDerivAt (fun s => (ρ s : ℂ) * Complex.exp (θ s * Complex.I))
+      ((ρ' : ℂ) * Complex.exp (θ s * Complex.I)
+        + (ρ s : ℂ) * (Complex.exp (θ s * Complex.I) * ((θ' : ℂ) * Complex.I))) s :=
+  h1.ofReal_comp.mul ((h2.ofReal_comp.mul_const Complex.I).cexp)
+
+lemma hasD' (ρ θ : ℝ → ℝ) (ρ' θ' s : ℝ) (h1 : HasDerivAt ρ ρ' s) (h2 : HasDerivAt θ θ' s) :
+    HasDerivAt (fun s => (ρ s : ℂ) * Complex.exp (-(θ s * Complex.I)))
+      ((ρ' : ℂ) * Complex.exp (-(θ s * Complex.I))
+        + (ρ s : ℂ) * (Complex.exp (-(θ s * Complex.I)) * (((-θ' : ℝ) : ℂ) * Complex.I))) s := by
+  have h := hasD ρ (fun s => - θ s) ρ' (-θ') s h1 h2.neg
+  simpa only [Complex.ofReal_neg, neg_mul] using h
+
+lemma nsq1 (p : ℝ) : Complex.normSq (Complex.exp (p * Complex.I)) = 1 := by
+  rw [Complex.normSq_eq_norm_sq, Complex.norm_exp_ofReal_mul_I]; norm_num
+
+lemma nsq2 (p : ℝ) : Complex.normSq (Complex.exp (-(p * Complex.I))) = 1 := by
+  have := nsq1 (-p)
+  simpa only [Complex.ofReal_neg, neg_mul] using this
+
+lemma nsq (e : ℂ) (he : Complex.normSq e = 1) (u v w : ℝ) :
+    Complex.normSq ((u : ℂ) * e + (v : ℂ) * (e * ((w : ℂ) * Complex.I))) = u ^ 2 + (v * w) ^ 2 := by
+  have : (u : ℂ) * e + (v : ℂ) * (e * ((w : ℂ) * Complex.I)) = e * ((u : ℂ) + ((v * w : ℝ) : ℂ) * Complex.I) := by
+    push_cast; ring
+  rw [this, Complex.normSq_mul, he, Complex.normSq_add_mul_I, one_mul]
+
+lemma Gp_half (t : ℝ) (ht : 0 < t) : Gp t (1 / 2) = 2 * t := by
+  unfold Gp
+  rw [show (1 : ℝ) - 1 / 2 = 1 / 2 by norm_num, ← Real.sqrt_eq_rpow, Real.sq_sqrt ht.le]; ring
+
+lemma key (t r : ℝ) (hr : 0 < r) : 2 * t ≤ r ^ 2 + t ^ 2 / r ^ 2 := by
+  have : r ^ 2 + t ^ 2 / r ^ 2 - 2 * t = (r - t / r) ^ 2 := by field_simp; ring
+  nlinarith [sq_nonneg (r - t / r)]
+
+lemma part2 (t a p : ℝ) (ht : 0 < t) : ∃ xa ya xp yp : ℂ,
+      HasDerivAt (fun a => X t a p) xa a ∧ HasDerivAt (fun a => Y t a p) ya a ∧
+      HasDerivAt (fun p => X t a p) xp p ∧ HasDerivAt (fun p => Y t a p) yp p ∧
+      Complex.normSq xa + Complex.normSq ya = Ga t a ∧
+      Complex.normSq xp + Complex.normSq yp = Gp t a ∧
+      (xa * (starRingEnd ℂ) xp + ya * (starRingEnd ℂ) yp).re = 0 := by
+  have d1 : HasDerivAt (fun a : ℝ => t ^ a) (t ^ a * Real.log t) a :=
+    (Real.hasStrictDerivAt_const_rpow ht a).hasDerivAt
+  have d2 : HasDerivAt (fun a : ℝ => t ^ (1 - a)) (-(t ^ (1 - a) * Real.log t)) a := by
+    have h := (Real.hasStrictDerivAt_const_rpow ht (1 - a)).hasDerivAt.comp a
+      ((hasDerivAt_id a).const_sub 1)
+    simpa [Function.comp_def] using h
+  refine ⟨_, _, _, _, hasD _ (fun _ => p) _ 0 a d1 (hasDerivAt_const _ _),
+    hasD' _ (fun _ => p) _ 0 a d2 (hasDerivAt_const _ _),
+    hasD (fun _ => t ^ a) (fun p => p) 0 1 p (hasDerivAt_const _ _) (hasDerivAt_id p),
+    hasD' (fun _ => t ^ (1 - a)) (fun p => p) 0 1 p (hasDerivAt_const _ _) (hasDerivAt_id p), ?_, ?_, ?_⟩
+  · rw [nsq _ (nsq1 p), nsq _ (nsq2 p)]; unfold Ga Gp; ring
+  · rw [nsq _ (nsq1 p), nsq _ (nsq2 p)]; unfold Gp; ring
+  · generalize Complex.exp (p * Complex.I) = e
+    generalize Complex.exp (-(p * Complex.I)) = f
+    simp only [Complex.add_re, Complex.mul_re, Complex.mul_im, Complex.add_im, Complex.conj_re,
+      Complex.conj_im, Complex.ofReal_re, Complex.ofReal_im, Complex.I_re, Complex.I_im]
+    ring
+
+lemma part3 (t0 : ℝ) (h0 : 0 < t0) (h1 : t0 < 1) :
+      Tendsto (fun t => Gp t (1 / 2) / Gp t0 (1 / 2)) (𝓝[>] 0) (𝓝 0) ∧
+      Tendsto (fun t => Ga t (1 / 2) / Ga t0 (1 / 2)) (𝓝[>] 0) (𝓝 0) ∧
+      Tendsto (fun t => Ga t 0 / Ga t0 0) (𝓝[>] 0) atTop ∧
+      ¬ ∃ C δ : ℝ, 0 < C ∧ 0 < δ ∧ ∀ t, 0 < t → t < δ → ∀ a ∈ Set.Icc (0 : ℝ) 1,
+        Gp t0 a ≤ C * Gp t a := by
+  have hid : Tendsto (fun t : ℝ => t) (𝓝[>] 0) (𝓝 0) := tendsto_nhdsWithin_of_tendsto_nhds tendsto_id
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · have h : Tendsto (fun t : ℝ => 2 * t / Gp t0 (1 / 2)) (𝓝[>] 0) (𝓝 0) := by
+      simpa using (hid.const_mul 2).div_const (Gp t0 (1 / 2))
+    refine h.congr' ?_
+    filter_upwards [self_mem_nhdsWithin] with t ht
+    rw [Gp_half t ht]
+  · have hl : Tendsto (fun t : ℝ => Real.log t * t ^ (1 / 2 : ℝ)) (𝓝[>] 0) (𝓝 0) :=
+      tendsto_log_mul_rpow_nhdsGT_zero (by norm_num)
+    have h : Tendsto (fun t : ℝ => 2 * (Real.log t * t ^ (1 / 2 : ℝ)) ^ 2 / Ga t0 (1 / 2))
+        (𝓝[>] 0) (𝓝 0) := by
+      simpa using ((hl.pow 2).const_mul 2).div_const (Ga t0 (1 / 2))
+    refine h.congr' ?_
+    filter_upwards [self_mem_nhdsWithin] with t ht
+    unfold Ga Gp
+    rw [show (1 : ℝ) - 1 / 2 = 1 / 2 by norm_num]; ring
+  · have hpos : 0 < Ga t0 0 := by
+      unfold Ga Gp
+      have := (Real.log_neg h0 h1).ne
       positivity
-    have hlog : Real.log t0 ≠ 0 := (Real.log_neg h0 h01).ne
-    have hid : Tendsto (fun t : ℝ => t) (𝓝[>] 0) (𝓝 0) := tendsto_nhdsWithin_of_tendsto_nhds tendsto_id
-    have T1 : Tendsto (fun t => Gp t (1 / 2) / Gp t0 (1 / 2)) (𝓝[>] 0) (𝓝 0) := by
-      have : Tendsto (fun t : ℝ => 2 * t / Gp t0 (1 / 2)) (𝓝[>] 0) (𝓝 (2 * 0 / Gp t0 (1 / 2))) :=
-        (hid.const_mul 2).div_const _
-      rw [mul_zero, zero_div] at this
-      refine this.congr' ?_
-      filter_upwards [self_mem_nhdsWithin] with t ht
-      rw [hhalf t ht]
-    refine ⟨T1, ?_, ?_, ?_⟩
-    · have hl : Tendsto (fun t : ℝ => Real.log t * t ^ (1 / 2 : ℝ)) (𝓝[>] 0) (𝓝 0) :=
-        tendsto_log_mul_rpow_nhdsGT_zero (by norm_num)
-      have : Tendsto (fun t : ℝ => 2 * (Real.log t * t ^ (1 / 2 : ℝ)) ^ 2 / Ga t0 (1 / 2)) (𝓝[>] 0)
-          (𝓝 (2 * 0 ^ 2 / Ga t0 (1 / 2))) := ((hl.pow 2).const_mul 2).div_const _
-      rw [zero_pow two_ne_zero, mul_zero, zero_div] at this
-      refine this.congr' ?_
-      filter_upwards [self_mem_nhdsWithin] with t ht
-      have ht' : 0 < t := ht
-      unfold Ga
-      rw [hhalf t ht', mul_pow, ← Real.sqrt_eq_rpow, Real.sq_sqrt ht'.le]
-      ring
-    · have hpos : 0 < Ga t0 0 := by
-        have := hG t0 0 h0
-        unfold Ga
-        positivity
-      have h2 : Tendsto (fun t => Real.log t ^ 2) (𝓝[>] 0) atTop := by
-        have : Tendsto (fun t => -Real.log t) (𝓝[>] 0) atTop :=
-          tendsto_neg_atBot_atTop.comp Real.tendsto_log_nhdsGT_zero
-        refine ((tendsto_pow_atTop two_ne_zero).comp this).congr fun t => ?_
-        simp [Function.comp_def]
-      have h3 : Tendsto (fun t => Ga t 0) (𝓝[>] 0) atTop := by
-        refine tendsto_atTop_mono' _ ?_ h2
-        filter_upwards [self_mem_nhdsWithin] with t ht
-        have ht' : 0 < t := ht
-        have : 1 ≤ Gp t 0 := by
-          unfold Gp
-          rw [rpow_zero]
-          nlinarith [sq_nonneg (t ^ (1 - 0 : ℝ))]
-        unfold Ga
-        nlinarith [sq_nonneg (Real.log t)]
-      exact h3.atTop_div_const hpos
-    · rintro ⟨C, δ, hC, hδ, h⟩
-      have h1 : Tendsto (fun t => C * (Gp t (1 / 2) / Gp t0 (1 / 2))) (𝓝[>] 0) (𝓝 0) := by
-        simpa using T1.const_mul C
-      have h2 := h1.eventually (gt_mem_nhds (show (0 : ℝ) < 1 by norm_num))
-      have h3 : ∀ᶠ t in 𝓝[>] (0 : ℝ), t < δ := hid.eventually (gt_mem_nhds hδ)
-      obtain ⟨t, ⟨a, b⟩, c⟩ := ((h2.and h3).and self_mem_nhdsWithin).exists
-      have hm : (1 / 2 : ℝ) ∈ Set.Icc (0 : ℝ) 1 := by constructor <;> norm_num
-      have h4 := h t c b (1 / 2) hm
-      rw [← mul_div_assoc, div_lt_one (hG t0 _ h0)] at a
-      linarith
-  · intro t r r1 q q1 b c ht hbc hr hq hr1 hq1 hpos
-    constructor
-    · intro s
-      have hr0 := (hpos s).ne'
-      have d2 : HasDerivAt (fun s => t / r s) (-(t * r1 s) / r s ^ 2) s := by
-        have := (hasDerivAt_const s t).div (hr s) hr0
-        refine this.congr_deriv ?_
-        ring
-      have e1 := (dexp (q s)).scomp s (hq s)
-      have e2 := (dexp' (q s)).scomp s (hq s)
-      refine ⟨_, _, (hr s).ofReal_comp.mul e1, d2.ofReal_comp.mul e2, ?_⟩
-      have key : ∀ (u v : ℝ) (A J : ℂ), normSq A = 1 → J.re = 0 → normSq J = 1 →
-          ∀ w : ℝ, normSq ((u : ℂ) * A + (v : ℂ) * (w • (A * J))) = u ^ 2 + (v * w) ^ 2 := by
-        intro u v A J hA hJ hJ1 w
-        have : (u : ℂ) * A + (v : ℂ) * (w • (A * J)) = A * ((u : ℂ) + ((v * w : ℝ) : ℂ) * J) := by
-          rw [real_smul]
-          push_cast
-          ring
-        rw [this, map_mul, hA, one_mul]
-        have hJi : J.im * J.im = 1 := by
-          have := hJ1
-          rw [normSq_apply, hJ] at this
-          linarith
-        rw [normSq_apply]
-        simp only [add_re, add_im, mul_re, mul_im, ofReal_re, ofReal_im, hJ]
-        linear_combination (v * w) ^ 2 * hJi
-      rw [key _ _ _ _ (nexp _) I_re normSq_I, key _ _ _ _ (nexp' _) (by simp) (by simp)]
-      field_simp
-    · have hrc : Continuous r := continuous_iff_continuousAt.2 fun s => (hr s).continuousAt
-      have c1 : Continuous fun s => r1 s ^ 2 * (1 + t ^ 2 / r s ^ 4) +
-          q1 s ^ 2 * (r s ^ 2 + t ^ 2 / r s ^ 2) := by
-        have a : Continuous fun s => t ^ 2 / r s ^ 4 :=
-          continuous_const.div (hrc.pow 4) fun s => (pow_pos (hpos s) 4).ne'
-        have b : Continuous fun s => t ^ 2 / r s ^ 2 :=
-          continuous_const.div (hrc.pow 2) fun s => (pow_pos (hpos s) 2).ne'
-        exact ((hr1.pow 2).mul (continuous_const.add a)).add ((hq1.pow 2).mul ((hrc.pow 2).add b))
-      have hint : ∫ s in b..c, q1 s = q c - q b :=
-        intervalIntegral.integral_eq_sub_of_hasDerivAt (fun s _ => hq s) (hq1.intervalIntegrable _ _)
-      have hle : ∀ s, Real.sqrt (2 * t) * |q1 s| ≤ Real.sqrt (r1 s ^ 2 * (1 + t ^ 2 / r s ^ 4) +
+    refine Tendsto.atTop_div_const hpos ?_
+    have hs : Tendsto (fun t : ℝ => Real.log t ^ 2) (𝓝[>] 0) atTop := by
+      have := (tendsto_pow_atTop (α := ℝ) two_ne_zero).comp
+        (tendsto_neg_atBot_atTop.comp Real.tendsto_log_nhdsGT_zero)
+      refine this.congr fun t => ?_
+      simp
+    refine tendsto_atTop_mono (fun t => ?_) hs
+    unfold Ga Gp
+    rw [Real.rpow_zero]
+    nlinarith [mul_nonneg (sq_nonneg (Real.log t)) (sq_nonneg (t ^ ((1 : ℝ) - 0)))]
+  · rintro ⟨C, δ, hC, hδ, h⟩
+    have hm : 0 < min (δ / 2) (t0 / (2 * C)) := by positivity
+    have h2 := h _ hm (lt_of_le_of_lt (min_le_left _ _) (by linarith)) (1 / 2) ⟨by norm_num, by norm_num⟩
+    rw [Gp_half _ h0, Gp_half _ hm] at h2
+    have h3 : C * min (δ / 2) (t0 / (2 * C)) ≤ C * (t0 / (2 * C)) :=
+      mul_le_mul_of_nonneg_left (min_le_right _ _) hC.le
+    have h4 : C * (t0 / (2 * C)) = t0 / 2 := by field_simp
+    linarith
+
+lemma part4 (t : ℝ) (r r1 q q1 : ℝ → ℝ) (b c : ℝ) (hbc : b ≤ c)
+      (hr : ∀ s, HasDerivAt r (r1 s) s) (hq : ∀ s, HasDerivAt q (q1 s) s)
+      (cr : Continuous r1) (cq : Continuous q1) (hp : ∀ s, 0 < r s) :
+      Real.sqrt (2 * t) * |q c - q b| ≤
+        ∫ s in b..c, Real.sqrt (r1 s ^ 2 * (1 + t ^ 2 / r s ^ 4) +
           q1 s ^ 2 * (r s ^ 2 + t ^ 2 / r s ^ 2)) := by
-        intro s
-        have hr0 := hpos s
-        have h2t : 2 * t ≤ r s ^ 2 + t ^ 2 / r s ^ 2 := by
-          have : r s ^ 2 + t ^ 2 / r s ^ 2 - 2 * t = (r s ^ 2 - t) ^ 2 / r s ^ 2 := by
-            field_simp
-            ring
-          have : 0 ≤ (r s ^ 2 - t) ^ 2 / r s ^ 2 := by positivity
-          linarith
-        rw [← Real.sqrt_sq_eq_abs, ← Real.sqrt_mul (by positivity)]
-        refine Real.sqrt_le_sqrt ?_
-        have h1 : 0 ≤ r1 s ^ 2 * (1 + t ^ 2 / r s ^ 4) := by positivity
-        nlinarith [mul_le_mul_of_nonneg_left h2t (sq_nonneg (q1 s))]
-      rw [← hint]
-      calc Real.sqrt (2 * t) * |∫ s in b..c, q1 s|
-          ≤ Real.sqrt (2 * t) * ∫ s in b..c, |q1 s| :=
-            mul_le_mul_of_nonneg_left (intervalIntegral.abs_integral_le_integral_abs hbc) (Real.sqrt_nonneg _)
-        _ = ∫ s in b..c, Real.sqrt (2 * t) * |q1 s| := (intervalIntegral.integral_const_mul _ _).symm
-        _ ≤ _ := intervalIntegral.integral_mono_on hbc
-            ((continuous_const.mul hq1.abs).intervalIntegrable _ _)
-            (c1.sqrt.intervalIntegrable _ _) (fun s _ => hle s)
+  have hc : Continuous r := continuous_iff_continuousAt.2 fun s => (hr s).continuousAt
+  have h2 : ∀ s, r s ^ 2 ≠ 0 := fun s => pow_ne_zero _ (hp s).ne'
+  have h4 : ∀ s, r s ^ 4 ≠ 0 := fun s => pow_ne_zero _ (hp s).ne'
+  rw [← intervalIntegral.integral_eq_sub_of_hasDerivAt (fun s _ => hq s) (cq.intervalIntegrable _ _)]
+  refine (mul_le_mul_of_nonneg_left (intervalIntegral.abs_integral_le_integral_abs hbc)
+    (Real.sqrt_nonneg _)).trans ?_
+  rw [← intervalIntegral.integral_const_mul]
+  refine intervalIntegral.integral_mono_on hbc ((cq.abs.const_mul _).intervalIntegrable _ _) ?_ ?_
+  · refine Continuous.intervalIntegrable ?_ _ _
+    exact (((cr.pow 2).mul (continuous_const.add (continuous_const.div (hc.pow 4) h4))).add
+      ((cq.pow 2).mul ((hc.pow 2).add (continuous_const.div (hc.pow 2) h2)))).sqrt
+  · intro s _
+    rw [← Real.sqrt_sq_eq_abs, ← Real.sqrt_mul' _ (sq_nonneg _)]
+    refine Real.sqrt_le_sqrt ?_
+    have := mul_le_mul_of_nonneg_left (key t (r s) (hp s)) (sq_nonneg (q1 s))
+    have h5 : 0 ≤ r1 s ^ 2 * (1 + t ^ 2 / r s ^ 4) := by positivity
+    linarith
+
+end OMA_Helpers
+
+open OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_302471.main := by
+  refine ⟨?_, part2, part3, ?_, ?_⟩
+  · intro t a p ht
+    unfold OMA.S_mo_302471.X OMA.S_mo_302471.Y
+    rw [mul_mul_mul_comm, ← Complex.exp_add, add_neg_cancel, Complex.exp_zero, mul_one,
+      ← Complex.ofReal_mul, ← Real.rpow_add ht, add_sub_cancel, Real.rpow_one]
+  · intro t r r1 q q1 b c ht hbc hr hq cr cq hp
+    refine ⟨fun s => ?_, part4 t r r1 q q1 b c hbc hr hq cr cq hp⟩
+    have hne := (hp s).ne'
+    refine ⟨_, _, hasD r q _ _ s (hr s) (hq s),
+      hasD' (fun s => t / r s) q _ _ s ((hasDerivAt_const s t).div (hr s) hne) (hq s), ?_⟩
+    rw [nsq _ (nsq1 _), nsq _ (nsq2 _)]
+    field_simp
+    ring
   · intro t ht
     rw [Real.sq_sqrt ht.le]
     congr 1
