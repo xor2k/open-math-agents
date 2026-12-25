@@ -1,53 +1,39 @@
 import OMAStatements.S_mo_39700
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_39700
 
-namespace OMA.P_mo_39700
+noncomputable def posHomeo : PosReal ≃ₜ ℝ :=
+  (Real.expOrderIso.toHomeomorph.symm : Set.Ioi (0 : ℝ) ≃ₜ ℝ)
 
-noncomputable def posRealHomeomorph : PosReal ≃ₜ ℝ :=
-  Real.expPartialHomeomorph.toHomeomorphSourceTarget.symm.trans (Homeomorph.Set.univ ℝ)
+noncomputable def cuffs (n : ℕ) : (Fin n → PosReal × ℝ) ≃ₜ (Fin n → ℝ × ℝ) :=
+  Homeomorph.piCongrRight fun _ => posHomeo.prodCongr (Homeomorph.refl ℝ)
 
-def splitPairs (n : ℕ) :
-    (Fin n → ℝ × ℝ) ≃ₜ (Fin n → ℝ) × (Fin n → ℝ) where
-  toFun f := (fun i => (f i).1, fun i => (f i).2)
-  invFun p i := (p.1 i, p.2 i)
-  left_inv f := by funext i; rfl
-  right_inv p := by cases p; rfl
-  continuous_toFun := by fun_prop
-  continuous_invFun := by fun_prop
+noncomputable def arcs (n : ℕ) : (Fin n → PosReal) ≃ₜ (Fin n → ℝ) :=
+  Homeomorph.piCongrRight fun _ => posHomeo
 
-def reindex {X : Type*} [TopologicalSpace X] {m n : ℕ} (h : m = n) :
-    (Fin m → X) ≃ₜ (Fin n → X) :=
-  Homeomorph.piCongrLeft (Y := fun _ => X) (finCongr h)
+end OMA_Helpers
 
-noncomputable def realBall (n : ℕ) :
-    (Fin n → ℝ) ≃ₜ Metric.ball (0 : EuclideanSpace ℝ (Fin n)) 1 :=
-  (PiLp.homeomorph 2 (fun _ : Fin n => ℝ)).symm.trans Homeomorph.unitBall
-
-end OMA.P_mo_39700
-
-open OMA.P_mo_39700
-
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_39700.main := by
-  intro g s r hg
-  let d := 6 * g + 2 * s + 4 * r - 6
-  let a := 3 * g + s + r - 3
-  let e := 6 * g + 3 * s + 4 * r - 6
-  have hb : (a + r) + (a + r) = d := by dsimp [a, d]; omega
-  have hd : e = d + s := by dsimp [d, e]; omega
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · intro C hC
-    exact ⟨by omega, by omega⟩
-  · intro E F hF hEuler
-    push_cast at hEuler
-    exact ⟨by omega, by omega, by omega⟩
-  · let p := posRealHomeomorph.prodCongr (Homeomorph.refl ℝ)
-    exact ⟨(Fin.appendHomeomorph a r).trans
-      ((Homeomorph.piCongrRight (fun _ => p)).trans
-      ((splitPairs (a + r)).trans ((Fin.appendHomeomorph _ _).trans
-        ((reindex hb).trans (realBall d)))))⟩
-  · exact ⟨(reindex hd).trans ((Fin.appendHomeomorph d s).symm.trans
-      (((Homeomorph.piCongrRight (fun _ => posRealHomeomorph)).trans
-        (realBall d)).prodCongr (Homeomorph.refl (Fin s → PosReal))))⟩
-  · exact ⟨(reindex hd).trans
-      ((Homeomorph.piCongrRight (fun _ => posRealHomeomorph)).trans (realBall (d + s)))⟩
+  intro g s r h d
+  have hd : d = 6 * g + 2 * s + 4 * r - 6 := rfl
+  clear_value d
+  refine ⟨fun C hC => by omega, fun E F h1 h2 => by omega, ?_, ?_, ?_⟩
+  · have e : ((Fin (3 * g + s + r - 3) → ℝ × ℝ) × (Fin r → ℝ × ℝ)) ≃L[ℝ]
+        EuclideanSpace ℝ (Fin d) := ContinuousLinearEquiv.ofFinrankEq (by
+      simp [Module.finrank_prod, Module.finrank_pi_fintype]
+      omega)
+    exact ⟨((cuffs _).prodCongr (cuffs _)).trans (e.toHomeomorph.trans Homeomorph.unitBall)⟩
+  · have e : (Fin (6 * g + 3 * s + 4 * r - 6) → ℝ) ≃L[ℝ]
+        (EuclideanSpace ℝ (Fin d) × (Fin s → ℝ)) := ContinuousLinearEquiv.ofFinrankEq (by
+      simp [Module.finrank_prod]
+      omega)
+    exact ⟨(arcs _).trans (e.toHomeomorph.trans
+      (Homeomorph.unitBall.prodCongr (arcs s).symm))⟩
+  · have e : (Fin (6 * g + 3 * s + 4 * r - 6) → ℝ) ≃L[ℝ]
+        EuclideanSpace ℝ (Fin (d + s)) := ContinuousLinearEquiv.ofFinrankEq (by
+      simp
+      omega)
+    exact ⟨(arcs _).trans (e.toHomeomorph.trans Homeomorph.unitBall)⟩

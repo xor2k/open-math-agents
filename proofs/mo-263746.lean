@@ -3,507 +3,299 @@ import Mathlib
 
 open OMA.S_mo_263746
 
-namespace OMA.P_mo_263746
+namespace OMA.S_mo_263746.HiggsProof
 
-variable {K : Type}
+variable {K : Type} (F : DiscreteField K)
 
-theorem f_add_zero (F : DiscreteField K) (a : K) : F.add a F.zero = a := by
-  rw [F.add_comm]; exact F.zero_add a
+abbrev ringOf : CommRing K :=
+  letI : Add K := ⟨F.add⟩
+  letI : Mul K := ⟨F.mul⟩
+  letI : Neg K := ⟨F.neg⟩
+  letI : Zero K := ⟨F.zero⟩
+  letI : One K := ⟨F.one⟩
+  CommRing.ofMinimalAxioms F.add_assoc F.zero_add F.add_left_neg F.mul_assoc
+    F.mul_comm F.one_mul F.left_distrib
 
-theorem f_mul_one (F : DiscreteField K) (a : K) : F.mul a F.one = a := by
-  rw [F.mul_comm]; exact F.one_mul a
+structure Compat [CommRing K] : Prop where
+  z : F.zero = 0
+  o : F.one = 1
+  a : ∀ x y, F.add x y = x + y
+  m : ∀ x y, F.mul x y = x * y
 
-theorem f_mul_zero (F : DiscreteField K) (a : K) : F.mul a F.zero = F.zero := by
-  have h : F.add (F.mul a F.zero) (F.mul a F.zero) = F.mul a F.zero := by
-    rw [← F.left_distrib, F.zero_add]
-  have h2 : F.add (F.neg (F.mul a F.zero)) (F.add (F.mul a F.zero) (F.mul a F.zero))
-      = F.add (F.neg (F.mul a F.zero)) (F.mul a F.zero) := by rw [h]
-  rw [← F.add_assoc, F.add_left_neg, F.zero_add] at h2
-  exact h2
+section
+variable [CommRing K] {F : DiscreteField K} (h : Compat F)
+include h
 
-theorem f_zero_mul (F : DiscreteField K) (a : K) : F.mul F.zero a = F.zero := by
-  rw [F.mul_comm]; exact f_mul_zero F a
-
-theorem f_right_distrib (F : DiscreteField K) (a b c : K) :
-    F.mul (F.add a b) c = F.add (F.mul a c) (F.mul b c) := by
-  rw [F.mul_comm, F.left_distrib, F.mul_comm c a, F.mul_comm c b]
-
-def ringOf (F : DiscreteField K) : CommRing K where
-  zero := F.zero
-  one := F.one
-  add := F.add
-  neg := F.neg
-  mul := F.mul
-  add_assoc := F.add_assoc
-  zero_add := F.zero_add
-  add_zero := f_add_zero F
-  add_comm := F.add_comm
-  neg_add_cancel := F.add_left_neg
-  mul_assoc := F.mul_assoc
-  one_mul := F.one_mul
-  mul_one := f_mul_one F
-  zero_mul := f_zero_mul F
-  mul_zero := f_mul_zero F
-  left_distrib := F.left_distrib
-  right_distrib := f_right_distrib F
-  mul_comm := F.mul_comm
-  sub := fun a b => F.add a (F.neg b)
-  sub_eq_add_neg := fun _ _ => rfl
-  nsmul := @nsmulRec K ⟨F.zero⟩ ⟨F.add⟩
-  nsmul_zero := fun _ => rfl
-  nsmul_succ := fun _ _ => rfl
-  zsmul := @zsmulRec K ⟨F.zero⟩ ⟨F.add⟩ ⟨F.neg⟩ (@nsmulRec K ⟨F.zero⟩ ⟨F.add⟩)
-  zsmul_zero' := fun _ => rfl
-  zsmul_succ' := fun _ _ => rfl
-  zsmul_neg' := fun _ _ => rfl
-
-theorem fsum (F : DiscreteField K) : ∀ (n : Nat) (f : Fin n → K),
-    letI := ringOf F; fieldFinSum F n f = ∑ i, f i := by
-  letI := ringOf F
-  intro n
-  induction n with
-  | zero => intro f; rw [Fin.sum_univ_zero]; rfl
-  | succ n ih =>
-    intro f
-    rw [Fin.sum_univ_castSucc, ← ih]
-    rfl
-
-theorem fpow (F : DiscreteField K) (t : K) : ∀ n : Nat,
-    letI := ringOf F; fieldPow F t n = t ^ n := by
-  letI := ringOf F
-  intro n
-  induction n with
-  | zero => rfl
-  | succ n ih => rw [pow_succ', ← ih]; rfl
-
-def toM {r : Nat} (A : Mat r K) : Matrix (Fin r) (Fin r) K := A
-
-theorem toM_mul (F : DiscreteField K) {r : Nat} (A B : Mat r K) :
-    letI := ringOf F; toM (matMulK F A B) = toM A * toM B := by
-  letI := ringOf F
-  ext i j
-  rw [Matrix.mul_apply]
-  exact fsum F r _
-
-theorem toM_id (F : DiscreteField K) (r : Nat) :
-    letI := ringOf F; toM (matIdK F r) = 1 := by
-  letI := ringOf F
-  ext i j
-  rw [Matrix.one_apply]
-  rfl
-
-theorem toM_pow (F : DiscreteField K) {r : Nat} (A : Mat r K) : ∀ n : Nat,
-    letI := ringOf F; toM (matPowK F A n) = toM A ^ n := by
-  letI := ringOf F
-  intro n
-  induction n with
-  | zero => exact toM_id F r
-  | succ n ih =>
-    rw [pow_succ', ← ih]
-    exact toM_mul F A (matPowK F A n)
-
-theorem toM_trace (F : DiscreteField K) {r : Nat} (A : Mat r K) :
-    letI := ringOf F; matTraceK F A = Matrix.trace (toM A) := by
-  letI := ringOf F
-  exact fsum F r _
-
-theorem hitchin_eq (F : DiscreteField K) (r : Nat) (Φ : Mat r K) (m : Fin r) :
-    letI := ringOf F; hitchinMap F r Φ m = Matrix.trace (toM Φ ^ (m.val + 1)) := by
-  letI := ringOf F
-  unfold hitchinMap
-  rw [toM_trace F, toM_pow F]
-
-/-! Laurent series to Hahn series -/
-
-def toH (F : DiscreteField K) (f : LaurentSeries K F) :
-    letI := ringOf F; HahnSeries ℤ K :=
-  letI := ringOf F
-  HahnSeries.ofSuppBddBelow f.coeff ⟨f.minDeg, fun n hn => by
-    by_contra h
-    exact hn (f.vanish_below n (by omega))⟩
-
-theorem toH_coeff (F : DiscreteField K) (f : LaurentSeries K F) (n : ℤ) :
-    letI := ringOf F; (toH F f).coeff n = f.coeff n := rfl
-
-theorem toH_ext (F : DiscreteField K) {f g : LaurentSeries K F} (h : LSEq f g) :
-    toH F f = toH F g := by
-  letI := ringOf F
-  ext n
-  exact h n
-
-theorem toH_zero (F : DiscreteField K) : letI := ringOf F; toH F (lsZero F) = 0 := by
-  letI := ringOf F
-  ext n
-  rfl
-
-theorem toH_add (F : DiscreteField K) (f g : LaurentSeries K F) :
-    letI := ringOf F; toH F (lsAdd f g) = toH F f + toH F g := by
-  letI := ringOf F
-  ext n
-  rw [HahnSeries.coeff_add]
-  rfl
-
-theorem toH_finsum (F : DiscreteField K) : ∀ (n : Nat) (f : Fin n → LaurentSeries K F),
-    letI := ringOf F; toH F (lsFinSum F n f) = ∑ i, toH F (f i) := by
-  letI := ringOf F
-  intro n
-  induction n with
-  | zero => intro f; rw [Fin.sum_univ_zero]; exact toH_zero F
-  | succ n ih =>
-    intro f
-    rw [Fin.sum_univ_castSucc, ← ih]
-    exact toH_add F _ _
-
-theorem toH_one (F : DiscreteField K) : letI := ringOf F; toH F (lsConst F F.one) = 1 := by
-  letI := ringOf F
-  ext n
-  rw [HahnSeries.coeff_one]
-  show (if n = 0 then F.one else F.zero) = _
-  split_ifs <;> rfl
-
-theorem toH_shiftConst (F : DiscreteField K) (c : K) :
-    letI := ringOf F; toH F (lsShift (-1) (lsConst F c)) = HahnSeries.single (-1) c := by
-  letI := ringOf F
-  ext n
-  rw [HahnSeries.coeff_single]
-  show (if n - -1 = 0 then c else F.zero) = _
-  split_ifs with h1 h2 h2
-  · rfl
-  · exfalso; omega
-  · exfalso; omega
-  · rfl
-
-theorem convSum_eq (F : DiscreteField K) (f g : LaurentSeries K F) (a n : ℤ) :
-    ∀ M : Nat, letI := ringOf F;
-      lsConvSum f g a n M = ∑ m ∈ Finset.range M, f.coeff (a + (m : ℤ)) * g.coeff (n - (a + (m : ℤ))) := by
-  letI := ringOf F
-  intro M
-  induction M with
-  | zero => rfl
-  | succ M ih =>
-    rw [Finset.sum_range_succ, ← ih]
-    rfl
-
-theorem toH_mul (F : DiscreteField K) (f g : LaurentSeries K F) :
-    letI := ringOf F; toH F (lsMul f g) = toH F f * toH F g := by
-  letI := ringOf F
-  ext n
-  rw [HahnSeries.coeff_mul]
-  show (if n < f.minDeg + g.minDeg then F.zero
-    else lsConvSum f g f.minDeg n ((n - f.minDeg - g.minDeg).toNat + 1)) = _
-  have hf : ∀ i, f.coeff i ≠ 0 → f.minDeg ≤ i := fun i hi => by
-    by_contra h; exact hi (f.vanish_below i (by omega))
-  have hg : ∀ i, g.coeff i ≠ 0 → g.minDeg ≤ i := fun i hi => by
-    by_contra h; exact hi (g.vanish_below i (by omega))
-  split_ifs with hlt
-  · symm
-    apply Finset.sum_eq_zero
-    intro p hp
-    rw [Finset.mem_antidiagonal, HahnSeries.mem_support, HahnSeries.mem_support] at hp
-    obtain ⟨h1, h2, h3⟩ := hp
-    have := hf _ h1
-    have := hg _ h2
-    exfalso; omega
-  · rw [convSum_eq F]
-    set a := f.minDeg
-    set b := g.minDeg
-    set M := (n - a - b).toNat + 1
-    have hinj : Set.InjOn (fun m : Nat => (a + (m : ℤ), n - (a + (m : ℤ)))) (Finset.range M) := by
-      intro m1 _ m2 _ h
-      have := congrArg Prod.fst h
-      simp only at this
-      omega
-    rw [← Finset.sum_image (f := fun p : ℤ × ℤ => f.coeff p.1 * g.coeff p.2) hinj]
-    symm
-    apply Finset.sum_subset
-    · intro p hp
-      rw [Finset.mem_antidiagonal, HahnSeries.mem_support, HahnSeries.mem_support] at hp
-      obtain ⟨h1, h2, h3⟩ := hp
-      have e1 := hf _ h1
-      have e2 := hg _ h2
-      rw [Finset.mem_image]
-      refine ⟨(p.1 - a).toNat, ?_, ?_⟩
-      · rw [Finset.mem_range]; omega
-      · ext <;> simp only <;> omega
-    · intro p hp hnot
-      rw [Finset.mem_image] at hp
-      obtain ⟨m, _, rfl⟩ := hp
-      rw [Finset.mem_antidiagonal, HahnSeries.mem_support, HahnSeries.mem_support] at hnot
-      show f.coeff _ * g.coeff _ = 0
-      by_cases hx : f.coeff (a + (m : ℤ)) = 0
-      · rw [hx, zero_mul]
-      by_cases hy : g.coeff (n - (a + (m : ℤ))) = 0
-      · rw [hy, mul_zero]
-      exfalso
-      exact hnot ⟨hx, hy, by simp⟩
-
-def mapH (F : DiscreteField K) {r : Nat} (A : Mat r (LaurentSeries K F)) :
-    letI := ringOf F; Matrix (Fin r) (Fin r) (HahnSeries ℤ K) :=
-  fun i j => toH F (A i j)
-
-theorem mapH_mul (F : DiscreteField K) {r : Nat} (A B : Mat r (LaurentSeries K F)) :
-    letI := ringOf F; mapH F (matMulLS F A B) = mapH F A * mapH F B := by
-  letI := ringOf F
-  refine Matrix.ext fun i j => ?_
-  rw [Matrix.mul_apply]
-  show toH F (lsFinSum F r _) = _
-  rw [toH_finsum F]
-  apply Finset.sum_congr rfl
-  intro k _
-  exact toH_mul F _ _
-
-theorem mapH_ext (F : DiscreteField K) {r : Nat} {A B : Mat r (LaurentSeries K F)}
-    (h : MatLSEq A B) : mapH F A = mapH F B := by
-  letI := ringOf F
-  refine Matrix.ext fun i j => ?_
-  exact toH_ext F (h i j)
-
-theorem mapH_id (F : DiscreteField K) (r : Nat) :
-    letI := ringOf F; mapH F (matIdLS F r) = 1 := by
-  letI := ringOf F
-  refine Matrix.ext fun i j => ?_
-  rw [Matrix.one_apply]
-  show toH F (if i = j then lsConst F F.one else lsZero F) = _
-  split_ifs
-  · exact toH_one F
-  · exact toH_zero F
-
-theorem part3 (F : DiscreteField K) (r : Nat) (hr : 0 < r) :
-    ¬ ∃ (Φ_R G Ginv : Mat r (LaurentSeries K F)),
-        MatRegular Φ_R ∧
-        MatLSEq (matMulLS F G Ginv) (matIdLS F r) ∧
-        MatLSEq (matMulLS F Ginv G) (matIdLS F r) ∧
-        MatLSEq Φ_R (matMulLS F (matMulLS F G (matUInvScale F (matE00 F r))) Ginv) := by
-  letI := ringOf F
-  rintro ⟨Φ_R, G, Ginv, hreg, h1, h2, h3⟩
-  have e1 := mapH_ext F h1
-  have e2 := mapH_ext F h2
-  have e3 := mapH_ext F h3
-  rw [mapH_mul F, mapH_id F] at e1 e2
-  rw [mapH_mul F, mapH_mul F] at e3
-  set M := mapH F (matUInvScale F (matE00 F r))
-  have htr : Matrix.trace (mapH F Φ_R) = Matrix.trace M := by
-    rw [e3, Matrix.trace_mul_comm, ← mul_assoc, e2, one_mul]
-  have hc := congrArg (fun x => HahnSeries.coeff x (-1)) htr
-  simp only [Matrix.trace, Matrix.diag, HahnSeries.coeff_sum] at hc
-  have hl : ∀ i, (mapH F Φ_R i i).coeff (-1) = 0 := fun i => hreg i i (-1) (by omega)
-  have hm : ∀ i : Fin r, (M i i).coeff (-1) = if i.val = 0 ∧ i.val = 0 then F.one else F.zero := by
-    intro i
-    show (toH F (lsShift (-1) (lsConst F (matE00 F r i i)))).coeff (-1) = _
-    rw [toH_shiftConst F, HahnSeries.coeff_single_same]
-    rfl
-  simp only [hl, hm, Finset.sum_const_zero] at hc
-  rw [Finset.sum_eq_single ⟨0, hr⟩] at hc
-  · simp only [and_self, if_true] at hc
-    exact F.zero_ne_one hc
-  · intro b _ hb
-    have : b.val ≠ 0 := fun h => hb (Fin.ext h)
-    simp only [and_self, this, if_false]
-    rfl
-  · intro h; exact absurd (Finset.mem_univ _) h
-
-theorem part4 (F : DiscreteField K) (r : Nat) (hr : 0 < r) :
-        (∀ (Φ G Ginv : Mat r K),
-          matMulK F G Ginv = matIdK F r →
-          matMulK F Ginv G = matIdK F r →
-          ∀ m : Fin r, hitchinMap F r (matMulK F (matMulK F G Φ) Ginv) m = hitchinMap F r Φ m) ∧
-        (∀ (t : K) (Φ : Mat r K) (m : Fin r),
-          hitchinMap F r (matSmulK F t Φ) m = F.mul (fieldPow F t (m.val + 1)) (hitchinMap F r Φ m)) ∧
-        (hitchinMap F r (matE00 F r) ⟨0, hr⟩ = F.one ∧
-          hitchinMap F r (matZeroK F r) ⟨0, hr⟩ = F.zero) ∧
-        ¬ GlobalFunctionRigidity (Mat r K)
-            (fun f => f = fun Φ => hitchinMap F r Φ ⟨0, hr⟩) := by
-  letI := ringOf F
-  have hE : hitchinMap F r (matE00 F r) ⟨0, hr⟩ = F.one := by
-    rw [hitchin_eq F]
-    simp only [zero_add, pow_one]
-    show ∑ i, toM (matE00 F r) i i = F.one
-    rw [Finset.sum_eq_single ⟨0, hr⟩]
-    · show (if (0:Nat) = 0 ∧ (0:Nat) = 0 then F.one else F.zero) = F.one
-      simp
-    · intro b _ hb
-      have : b.val ≠ 0 := fun h => hb (Fin.ext h)
-      show (if b.val = 0 ∧ b.val = 0 then F.one else F.zero) = F.zero
-      simp [this]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  have hZ : hitchinMap F r (matZeroK F r) ⟨0, hr⟩ = F.zero := by
-    rw [hitchin_eq F]
-    have : toM (matZeroK F r) = 0 := rfl
-    rw [this, zero_pow (by omega), Matrix.trace_zero]
-    rfl
-  refine ⟨?_, ?_, ⟨hE, hZ⟩, ?_⟩
-  · intro Φ G Ginv hGG hGiG m
-    have a1 : toM G * toM Ginv = 1 := by rw [← toM_mul F, hGG, toM_id F]
-    have a2 : toM Ginv * toM G = 1 := by rw [← toM_mul F, hGiG, toM_id F]
-    rw [hitchin_eq F, hitchin_eq F, toM_mul F, toM_mul F]
-    have hp : ∀ k : Nat, (toM G * toM Φ * toM Ginv) ^ k = toM G * toM Φ ^ k * toM Ginv := by
-      intro k
-      induction k with
-      | zero => rw [pow_zero, pow_zero, mul_one, a1]
-      | succ k ih =>
-        rw [pow_succ', ih, pow_succ']
-        simp only [mul_assoc]
-        rw [← mul_assoc (toM Ginv) (toM G), a2, one_mul]
-    rw [hp, Matrix.trace_mul_comm, ← mul_assoc, a2, one_mul]
-  · intro t Φ m
-    rw [hitchin_eq F, hitchin_eq F, fpow F]
-    have : toM (matSmulK F t Φ) = t • toM Φ := rfl
-    rw [this, smul_pow, Matrix.trace_smul]
-    rfl
-  · intro h
-    have := h _ rfl (matE00 F r) (matZeroK F r)
-    rw [hE, hZ] at this
-    exact F.zero_ne_one this.symm
-
-def boolField : DiscreteField Bool where
-  zero := false
-  one := true
-  add := xor
-  neg := id
-  mul := and
-  inv := id
-  decEq := inferInstance
-  add_assoc := by decide
-  add_comm := by decide
-  zero_add := by decide
-  add_left_neg := by decide
-  mul_assoc := by decide
-  mul_comm := by decide
-  one_mul := by decide
-  left_distrib := by decide
-  zero_ne_one := by decide
-  mul_inv_cancel := by decide
-  inv_zero := rfl
-
-end OMA.P_mo_263746
-
-open OMA.P_mo_263746 in
-theorem OMA.solution : type_of% @OMA.S_mo_263746.main := by
-  refine ⟨⟨Bool, ⟨boolField⟩⟩, ?_⟩
-  intro K F
-  refine ⟨?_, ?_, fun r hr => part3 F r hr, fun r hr => part4 F r hr, ⟨?_, ?_, ?_⟩, ⟨?_, ?_⟩⟩
-  · -- part 1
-    intro sys hst
-    have hscalar : ∀ f : sys.EndE, ∃ c : K, f = sys.smulEnd c sys.idEnd := by
-      intro f
-      obtain ⟨c, hc⟩ := sys.hasEigenvalue f
-      refine ⟨c, ?_⟩
-      rcases sys.endTrichotomy (sys.subEnd f (sys.smulEnd c sys.idEnd)) with h | h | ⟨S₁, S₂, hrk, hdeg⟩
-      · exact (sys.sub_zero_iff _ _).1 h
-      · exact absurd h hc
-      · exfalso
-        have h1 := hst S₁
-        have h2 := hst S₂
-        unfold slopeLt at h1 h2
-        have hR := sys.bundle.inv.rk_pos
-        have hrkZ : ((sys.bundle.subInv S₁).rk : ℤ) + ((sys.bundle.subInv S₂).rk : ℤ)
-            = (sys.bundle.inv.rk : ℤ) := by exact_mod_cast hrk
-        have e : sys.bundle.inv.deg * ((sys.bundle.subInv S₁).rk : ℤ)
-            + sys.bundle.inv.deg * ((sys.bundle.subInv S₂).rk : ℤ)
-            = sys.bundle.inv.deg * (sys.bundle.inv.rk : ℤ) := by rw [← mul_add, hrkZ]
-        have hpos : (0 : ℤ) < (sys.bundle.inv.rk : ℤ) := by exact_mod_cast hR
-        have hm : ((sys.bundle.subInv S₁).deg + (sys.bundle.subInv S₂).deg - sys.bundle.inv.deg)
-            * (sys.bundle.inv.rk : ℤ) ≥ 0 := mul_nonneg (by omega) hpos.le
-        nlinarith
-    refine ⟨hscalar, fun Φ₁ Φ₂ => ⟨?_, ?_⟩⟩
-    · rintro ⟨g, hg, hgΦ⟩
-      obtain ⟨c, rfl⟩ := hscalar g
-      rw [sys.conj_scalar] at hgΦ
-      exact hgΦ
-    · rintro rfl
-      exact ⟨_, sys.one_isIso, sys.conj_scalar _ _ _⟩
-  · -- part 2
-    rintro N Φ₀ ⟨i, hi⟩ ⟨Φ_R, hreg, heq⟩
-    have h1 := heq i (-1)
-    rw [hreg i (-1) (by omega)] at h1
-    have h2 : (lsShift (-1) (lsConst F (Φ₀ i))).coeff (-1) = Φ₀ i := by
-      show (if (-1 : ℤ) - -1 = 0 then Φ₀ i else F.zero) = Φ₀ i
-      simp
-    exact hi (h1.trans h2).symm
-  · -- part 5a
-    intro E hgcd
-    constructor
-    · intro hss S
-      have h := hss S
-      unfold slopeLe at h
-      unfold slopeLt
-      rcases lt_or_eq_of_le h with h | h
-      · exact h
-      · exfalso
-        have hlt := E.sub_rk_lt S
-        have hpos := (E.subInv S).rk_pos
-        have hn := congrArg Int.natAbs h
-        simp only [Int.natAbs_mul, Int.natAbs_natCast] at hn
-        have hd : E.inv.rk ∣ E.inv.deg.natAbs * (E.subInv S).rk :=
-          ⟨(E.subInv S).deg.natAbs, by rw [← hn, mul_comm]⟩
-        have hd2 := (Nat.Coprime.dvd_mul_left hgcd).1 hd
-        have := Nat.le_of_dvd hpos hd2
+lemma conv (f g : OMA.S_mo_263746.LaurentSeries K F) (n : ℤ) :
+    (lsMul f g).coeff n = ∑ᶠ i : ℤ, f.coeff i * g.coeff (n-i) := by
+  let t (j : ℕ) := f.minDeg + (j : ℤ)
+  let d := (n - f.minDeg - g.minDeg + 1).toNat
+  have aux (m : ℕ) : lsConvSum f g f.minDeg n m =
+      ∑ j ∈ Finset.range m, f.coeff (t j) * g.coeff (n - t j) := by
+    induction m with
+    | zero => simp [lsConvSum, h.z]
+    | succ m ih => rw [lsConvSum, h.a, h.m, ih, Finset.sum_range_succ]
+  rw [finsum_eq_sum_of_support_subset _ (s := (Finset.range d).image t)]
+  · rw [Finset.sum_image, ← aux]
+    · simp only [lsMul]
+      split
+      · rw [show d = 0 by unfold d; omega, lsConvSum]
+      · congr 1
+        unfold d
         omega
-    · intro hs S
-      exact le_of_lt (hs S)
-  · -- part 5b
-    intro m k hm
-    refine ⟨⟨⟨2 * m, 2 * k, by omega⟩, Unit, fun _ => ⟨m, k, hm⟩, fun _ => by
-      show m < 2 * m; omega⟩, rfl, rfl, ?_, ?_⟩
-    · intro S
-      show k * ((2 * m : Nat) : ℤ) ≤ 2 * k * ((m : Nat) : ℤ)
-      push_cast
-      exact le_of_eq (by ring)
-    · intro h
-      have h' := h ()
-      change k * ((2 * m : Nat) : ℤ) < 2 * k * ((m : Nat) : ℤ) at h'
-      have e : k * ((2 * m : Nat) : ℤ) = 2 * k * ((m : Nat) : ℤ) := by push_cast; ring
-      rw [e] at h'
-      exact lt_irrefl _ h'
-  · -- part 5c
-    refine ⟨⟨1, 0, fun _ _ => F.one⟩, ?_, fun h => F.zero_ne_one h.symm⟩
-    show ((1 : ℤ) + 0) * ((1 : Nat) : ℤ) < 1 * ((2 : Nat) : ℤ)
-    norm_num
-  · -- part 6a
-    rintro N Φ₀ ⟨i, hi⟩
-    have hci : (lsShift 1 (lsShift (-1) (lsConst F (Φ₀ i)))).coeff 0 ≠ F.zero := by
-      show (if (0 : ℤ) - 1 - -1 = 0 then Φ₀ i else F.zero) ≠ F.zero
-      simpa using hi
-    refine ⟨⟨lsShift 1 (lsConst F F.one), fun j => lsShift 1 (lsShift (-1) (lsConst F (Φ₀ j))),
-      0, Or.inr ⟨i, hci⟩⟩, ⟨1, fun n => rfl, fun j n => rfl⟩, ⟨?_, ?_, Or.inr ⟨i, hci⟩⟩, ?_⟩
-    · intro n hn
-      show (if n - 1 = 0 then F.one else F.zero) = F.zero
-      rw [if_neg (by omega)]
-    · intro j n hn
-      show (if n - 1 - -1 = 0 then Φ₀ j else F.zero) = F.zero
-      rw [if_neg (by omega)]
-    · show (if (0 : ℤ) - 1 = 0 then F.one else F.zero) = F.zero
-      rw [if_neg (by omega)]
-  · -- part 6b
-    intro N p
-    obtain ⟨B, hB⟩ := Finite.bddBelow_range (fun i => (p.phi i).minDeg)
-    have hBi : ∀ i, B ≤ (p.phi i).minDeg := fun i => hB ⟨i, rfl⟩
-    have hbdd : ∃ b : ℤ, ∀ z : ℤ,
-        (p.lam.coeff z ≠ F.zero ∨ ∃ i : Fin N, (p.phi i).coeff z ≠ F.zero) → b ≤ z := by
-      refine ⟨min p.lam.minDeg B, fun z hz => ?_⟩
-      rcases hz with hz | ⟨i, hz⟩
-      · have : p.lam.minDeg ≤ z := by
-          by_contra h; exact hz (p.lam.vanish_below z (by omega))
-        exact le_trans (min_le_left _ _) this
-      · have : (p.phi i).minDeg ≤ z := by
-          by_contra h; exact hz ((p.phi i).vanish_below z (by omega))
-        have := hBi i
-        exact le_trans (min_le_right _ _) (by omega)
-    obtain ⟨l, hl, hmin⟩ := Int.exists_least_of_bdd hbdd ⟨p.witDeg, p.wit_nonzero⟩
-    have hl0 : (lsShift (-l) p.lam).coeff 0 ≠ F.zero ∨
-        ∃ i : Fin N, (lsShift (-l) (p.phi i)).coeff 0 ≠ F.zero := by
-      show p.lam.coeff (0 - -l) ≠ F.zero ∨ ∃ i : Fin N, (p.phi i).coeff (0 - -l) ≠ F.zero
-      rw [show (0 : ℤ) - -l = l by omega]
-      exact hl
-    refine ⟨⟨lsShift (-l) p.lam, fun i => lsShift (-l) (p.phi i), 0, hl0⟩,
-      ⟨-l, fun n => rfl, fun i n => rfl⟩, ⟨?_, ?_, hl0⟩⟩
-    · intro n hn
-      show p.lam.coeff (n - -l) = F.zero
-      by_contra h
-      have := hmin (n - -l) (Or.inl h)
+    · intro i _ j _ e
+      unfold t at e
       omega
-    · intro i n hn
-      show (p.phi i).coeff (n - -l) = F.zero
-      by_contra h
-      have := hmin (n - -l) (Or.inr ⟨i, h⟩)
-      omega
+  · intro i hi
+    change f.coeff i * g.coeff (n-i) ≠ 0 at hi
+    have l : f.minDeg ≤ i := by
+      by_contra! e
+      exact hi (by rw [f.vanish_below i e, h.z, zero_mul])
+    have u : g.minDeg ≤ n-i := by
+      by_contra! e
+      exact hi (by rw [g.vanish_below _ e, h.z, mul_zero])
+    exact Finset.mem_image.mpr ⟨(i-f.minDeg).toNat,
+      Finset.mem_range.mpr (by unfold d; omega), by unfold t; omega⟩
+
+lemma coeffSum (r : ℕ) (f : Fin r → LaurentSeries K F) (n : ℤ) :
+    (lsFinSum F r f).coeff n = ∑ i, (f i).coeff n := by
+  induction r with
+  | zero => simp [lsFinSum, lsZero, h.z]
+  | succ r ih =>
+    rw [lsFinSum, Fin.sum_univ_castSucc]
+    simp only [lsAdd, h.a, ih, Fin.last]
+
+lemma pole (f : LaurentSeries K F) (c : K) (n : ℤ) :
+    (lsMul f (lsShift (-1) (lsConst F c))).coeff n = f.coeff (n+1) * c := by
+  rw [conv h, finsum_eq_single _ (n+1)]
+  · simp [lsShift, lsConst]
+  · intro x hx
+    simp [lsShift, lsConst, show n - x + 1 ≠ 0 by omega, h.z]
+
+lemma obstruction {r : ℕ} (hr : 0 < r) (G H : Mat r (LaurentSeries K F))
+    (inv : MatLSEq (matMulLS F H G) (matIdLS F r))
+    (reg : MatRegular (matMulLS F (matMulLS F G (matUInvScale F (matE00 F r))) H)) :
+    False := by
+  let z : Fin r := ⟨0, hr⟩
+  let B := matMulLS F G (matUInvScale F (matE00 F r))
+  have b (i j : Fin r) (n : ℤ) :
+      (B i j).coeff n = if j = z then (G i z).coeff (n+1) else 0 := by
+    unfold B matMulLS matUInvScale
+    rw [coeffSum h, Finset.sum_eq_single z]
+    · rw [pole h]
+      by_cases hj : j = z
+      · subst j
+        simp [matE00, z, h.o]
+      · have hj' : j.val ≠ 0 := fun e => hj (Fin.ext e)
+        simp [matE00, hj, hj', h.z]
+    · intro k _ hk
+      have hk' : k.val ≠ 0 := fun e => hk (Fin.ext e)
+      simp [pole h, matE00, hk', h.z]
+    · simp
+  have v (i : Fin r) : (lsMul (H z i) (G i z)).coeff 0 = F.zero := by
+    have e : (lsFinSum F r (fun j => lsMul (B i j) (H j i))).coeff (-1) = F.zero :=
+      reg i i (-1) (by decide)
+    rw [coeffSum h, Finset.sum_eq_single z] at e
+    · rw [← e, conv h, conv h]
+      apply finsum_eq_of_bijective (fun x : ℤ => -1-x)
+        (Function.Involutive.bijective (by intro x; dsimp; omega))
+      intro x
+      simp only [b, if_true]
+      rw [show -1 - x + 1 = 0 - x by omega, show -1 - (-1 - x) = x by omega, mul_comm]
+    · intro j _ hj
+      simp [conv h, b, hj]
+    · simp
+  have w := inv z z 0
+  simp only [matMulLS, coeffSum h, v, matIdLS, if_true, lsConst, h.z, Finset.sum_const_zero] at w
+  exact F.zero_ne_one (h.z.trans w)
+
+lemma sumK (r : ℕ) (f : Fin r → K) : fieldFinSum F r f = ∑ i, f i := by
+  induction r with
+  | zero => simp [fieldFinSum, h.z]
+  | succ r ih => rw [fieldFinSum, h.a, ih, Fin.sum_univ_castSucc]; rfl
+
+variable {r : ℕ}
+
+lemma mult (A B : Mat r K) :
+    Matrix.of (matMulK F A B) = Matrix.of A * Matrix.of B := by
+  ext i j
+  simp [matMulK, Matrix.mul_apply, sumK h, h.m]
+
+lemma ident : Matrix.of (matIdK F r) = 1 := by
+  ext i j
+  simp [matIdK, Matrix.one_apply, h.o, h.z]
+
+lemma power (A : Mat r K) (n : ℕ) : Matrix.of (matPowK F A n) = Matrix.of A ^ n := by
+  induction n with
+  | zero => rw [matPowK, ident h, pow_zero]
+  | succ n ih => rw [matPowK, mult h, ih, pow_succ']
+
+lemma coord (A : Mat r K) (m : Fin r) :
+    hitchinMap F r A m = (Matrix.of A ^ (m.val+1)).trace := by
+  rw [← power h]
+  exact sumK h _ _
+
+lemma invariant (A G H : Mat r K) (u : matMulK F G H = matIdK F r)
+    (v : matMulK F H G = matIdK F r) (m : Fin r) :
+    hitchinMap F r (matMulK F (matMulK F G A) H) m = hitchinMap F r A m := by
+  have gh : Matrix.of G * Matrix.of H = 1 := by rw [← mult h, u, ident h]
+  have hg : Matrix.of H * Matrix.of G = 1 := by rw [← mult h, v, ident h]
+  have p (n : ℕ) : (Matrix.of G * Matrix.of A * Matrix.of H) ^ n =
+      Matrix.of G * Matrix.of A ^ n * Matrix.of H := by
+    induction n with
+    | zero => simp [gh]
+    | succ n ih =>
+      rw [pow_succ, ih, pow_succ]
+      simp only [mul_assoc, ← mul_assoc (Matrix.of H) (Matrix.of G), hg, one_mul]
+  rw [coord h, coord h, mult h, mult h, p, Matrix.trace_mul_comm,
+    ← mul_assoc, hg, one_mul]
+
+lemma scaling (t : K) (A : Mat r K) (m : Fin r) :
+    hitchinMap F r (matSmulK F t A) m =
+    F.mul (fieldPow F t (m.val+1)) (hitchinMap F r A m) := by
+  have p (n : ℕ) : fieldPow F t n = t ^ n := by
+    induction n with
+    | zero => rw [fieldPow, h.o, pow_zero]
+    | succ n ih => rw [fieldPow, h.m, ih, pow_succ']
+  have e : Matrix.of (matSmulK F t A) = t • Matrix.of A := by
+    ext i j
+    exact h.m _ _
+  rw [coord h, coord h, e, smul_pow, Matrix.trace_smul, smul_eq_mul, h.m, p]
+
+lemma values (hr : 0 < r) :
+    hitchinMap F r (matE00 F r) ⟨0, hr⟩ = F.one ∧
+    hitchinMap F r (matZeroK F r) ⟨0, hr⟩ = F.zero := by
+  let z : Fin r := ⟨0, hr⟩
+  have e (i : Fin r) : i.val = 0 ↔ i = z := ⟨fun h => Fin.ext h, by rintro rfl; rfl⟩
+  simp [coord h, Matrix.trace, Matrix.diag, matE00, matZeroK, e, h.z]
+
+end
+
+lemma scalar (s : BundleEndSystem K F) (st : IsSlopeStable s.bundle) (f : s.EndE) :
+    ∃ c : K, f = s.smulEnd c s.idEnd := by
+  obtain ⟨c, hc⟩ := s.hasEigenvalue f
+  refine ⟨c, (s.sub_zero_iff _ _).mp ?_⟩
+  rcases s.endTrichotomy (s.subEnd f (s.smulEnd c s.idEnd)) with hz | hi | ⟨a,b,r,d⟩
+  · exact hz
+  · exact (hc hi).elim
+  · have l := st a
+    have m := st b
+    unfold slopeLt at l m
+    have t := mul_le_mul_of_nonneg_right d (Int.natCast_nonneg s.bundle.inv.rk)
+    have u := congrArg (fun x : ℕ => (x : ℤ)) r
+    push_cast at u
+    nlinarith [congrArg (fun x : ℤ => s.bundle.inv.deg * x) u]
+
+lemma stable (E : FilteredBundle) (hg : Nat.gcd E.inv.rk E.inv.deg.natAbs = 1) :
+    IsSlopeSemistable E ↔ IsSlopeStable E := by
+  refine ⟨fun h s => lt_of_le_of_ne (h s) ?_, fun h s => (h s).le⟩
+  intro e
+  have t := congrArg Int.natAbs e
+  simp only [Int.natAbs_mul, Int.natAbs_natCast] at t
+  have cp : E.inv.rk.Coprime E.inv.deg.natAbs := hg
+  exact (Nat.not_le_of_lt (E.sub_rk_lt s)) (Nat.le_of_dvd (E.subInv s).rk_pos
+    (cp.dvd_of_dvd_mul_left (t ▸ dvd_mul_left _ (E.subInv s).deg.natAbs)))
+
+lemma doubled (m : ℕ) (k : ℤ) (hm : 0 < m) :
+    ∃ E : FilteredBundle, E.inv.rk = 2*m ∧ E.inv.deg = 2*k ∧
+      IsSlopeSemistable E ∧ ¬ IsSlopeStable E := by
+  refine ⟨⟨⟨2*m,2*k,by omega⟩, Unit, fun _ => ⟨m,k,hm⟩, fun _ => by dsimp; omega⟩,
+    rfl, rfl, ?_, ?_⟩
+  · intro s
+    simp [slopeLe]
+    nlinarith
+  · intro st
+    have t := st ()
+    simp [slopeLt] at t
+    nlinarith
+
+lemma normalize {N : ℕ} (p : ProjHiggsPoint N K F) :
+    ∃ q : ProjHiggsPoint N K F, ProjShiftEquiv p q ∧ IsProjRegular q := by
+  classical
+  let P (n : ℤ) := p.lam.coeff n ≠ F.zero ∨ ∃ i, (p.phi i).coeff n ≠ F.zero
+  have bd : ∃ b : ℤ, ∀ n, P n → b ≤ n := by
+    obtain ⟨b,hb⟩ := (Set.finite_range (fun i => (p.phi i).minDeg)).bddBelow
+    refine ⟨min p.lam.minDeg b, fun n hn => ?_⟩
+    rcases hn with l | ⟨i,hi⟩
+    · exact le_trans (min_le_left _ _) (le_of_not_gt fun e => l (p.lam.vanish_below n e))
+    · exact le_trans (min_le_right _ _) (le_trans (hb (Set.mem_range_self i))
+        (le_of_not_gt fun e => hi ((p.phi i).vanish_below n e)))
+  obtain ⟨d,hd,lo⟩ := Int.exists_least_of_bdd bd ⟨p.witDeg,p.wit_nonzero⟩
+  have w : (lsShift (-d) p.lam).coeff 0 ≠ F.zero ∨
+      ∃ i, (lsShift (-d) (p.phi i)).coeff 0 ≠ F.zero := by simpa [lsShift, P] using hd
+  refine ⟨⟨lsShift (-d) p.lam, fun i => lsShift (-d) (p.phi i), 0, w⟩,
+    ⟨-d, fun _ => rfl, fun _ _ => rfl⟩, ?_, ?_, w⟩
+  · intro n hn
+    by_contra e
+    have := lo (n - -d) (Or.inl e)
+    omega
+  · intro i n hn
+    by_contra e
+    have := lo (n - -d) (Or.inr ⟨i,e⟩)
+    omega
+
+lemma infinity {N : ℕ} (a : Fin N → K) (ha : ∃ i, a i ≠ F.zero) :
+    ∃ q : ProjHiggsPoint N K F, ProjShiftEquiv (affineOrbitPoint F a) q ∧
+      IsProjRegular q ∧ LimitAtInfinity q := by
+  obtain ⟨i,hi⟩ := ha
+  obtain ⟨q,⟨k,l,v⟩,reg⟩ := normalize F (affineOrbitPoint F a)
+  refine ⟨q, ⟨k,l,v⟩, reg, ?_⟩
+  have hk : 0 < k := by
+    by_contra! e
+    have t := (v i (k-1)).symm.trans (reg.2.1 i _ (by omega))
+    exact hi (by simpa [affineOrbitPoint, lsShift, lsConst] using t)
+  unfold LimitAtInfinity
+  rw [l]
+  simp [affineOrbitPoint, lsShift, lsConst, hk.ne']
+
+def rational : DiscreteField ℚ where
+  zero := 0
+  one := 1
+  add := (· + ·)
+  neg := Neg.neg
+  mul := (· * ·)
+  inv := Inv.inv
+  decEq := inferInstance
+  add_assoc := add_assoc
+  add_comm := add_comm
+  zero_add := zero_add
+  add_left_neg := neg_add_cancel
+  mul_assoc := mul_assoc
+  mul_comm := mul_comm
+  one_mul := one_mul
+  left_distrib := mul_add
+  zero_ne_one := zero_ne_one
+  mul_inv_cancel := fun _ h => mul_inv_cancel₀ h
+  inv_zero := inv_zero
+
+end OMA.S_mo_263746.HiggsProof
+
+open OMA.S_mo_263746.HiggsProof
+
+theorem OMA.solution : type_of% @OMA.S_mo_263746.main := by
+  refine ⟨⟨ℚ, ⟨rational⟩⟩, ?_⟩
+  intro K F
+  letI := ringOf F
+  have h : Compat F := ⟨rfl, rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+  refine ⟨?_, ?_, ?_, ?_, ⟨stable, doubled, ?_⟩, fun _ => infinity F, fun _ => HiggsProof.normalize F⟩
+  · intro s st
+    refine ⟨scalar F s st, fun a b => ⟨?_, ?_⟩⟩
+    · rintro ⟨g,hg,e⟩
+      obtain ⟨c,rfl⟩ := scalar F s st g
+      exact (s.conj_scalar c hg a).symm.trans e
+    · rintro rfl
+      exact ⟨_, s.one_isIso, s.conj_scalar _ _ _⟩
+  · rintro N a ⟨i,hi⟩ ⟨b,reg,e⟩
+    exact hi (by simpa [lsShift, lsConst] using
+      ((e i (-1)).symm.trans (reg i (-1) (by decide))))
+  · rintro r hr ⟨A,G,H,reg,_,v,e⟩
+    apply obstruction h hr G H v
+    intro i j n hn
+    exact (e i j n).symm.trans (reg i j n hn)
+  · intro r hr
+    have t := values h hr
+    refine ⟨invariant h, scaling h, t, ?_⟩
+    intro rigid
+    have e := rigid _ rfl (matE00 F r) (matZeroK F r)
+    exact F.zero_ne_one (t.2.symm.trans (e.symm.trans t.1))
+  · exact ⟨⟨1,0,fun _ _ => F.one⟩, by change (1 + 0 : ℤ) * 1 < 1 * 2; decide, Ne.symm F.zero_ne_one⟩
