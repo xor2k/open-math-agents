@@ -25268,6 +25268,35 @@
     "mradon1337"
    ],
    "issue": 197378
+  },
+  "mo-109635": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/109635",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197420"
+   ],
+   "reason": "Community review (issue 197420): **Lean (`main`):** `∀ S : Set (Cube n), S.Pairwise (fun x y = 5 ≤ hammingDist x y) → (Nat.card (CodeAut S) : ℝ) ≤ n.factorial / n^(c*n)` with `CodeAut S` = ambient Hamming isometries of the cube preserving S; the disproof uses `S = ∅` (`permAut` on `(∅ : Set (Cube n))`). **Source:** \"I'm looking for an upper bound on the size of the automorphism group of $S$ ... an easy lower bound of $2^{n/5}(n/5)!$ (take S to be all elements of the form $xxxxx$ ...)\" https://mathoverflow.net/questions/109635 (2012-10-14). **Why:** With the ambient-stabiliser reading, S = empty (all 2^n n! isometries) or any single point (n! stabiliser) already refutes the bound, so the reading is false for every code; the asker's own lower bound 2^{n/5}(n/5)! would be beaten by a singleton, so the intended group is the automorphism group of the code (e.g. its induced/faithful action), not the ambient stabiliser. The disproof is a loophole of the encoding. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197420
+  },
+  "oeis-a401524": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://oeis.org/A401524",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197422"
+   ],
+   "reason": "Community review (issue 197422): **Lean (`main`):** `value 1 = 0 ∧ (∀ n, 0n → value (2*n) = mexOne (value n)) ∧ (odd move equation) ∧ (∀ n, (factors n).Finite)`; no statement about `a n`. **Source:** \"%N A401524 Subword complexity (number of distinct blocks of length n) of A400826.\" with data 3,7,11,16,22,25,... https://oeis.org/A401524 (2026). **Why:** The Lean statement says that the closed formula of A400826 satisfies the Grundy move equations and that the factor sets are finite (trivial, values in {0,1,2}); it states no term or property of the complexity sequence a(n) itself. The comment already says the closed formula defines the sequence independently of Collatz. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 197422
   }
  },
  "known": {
@@ -47207,6 +47236,176 @@
     "mradon1337"
    ],
    "issue": 197386
+  },
+  "mo-29691": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/29691,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197423"
+   ],
+   "reason": "Community review (issue 197423): **Lean (`main`):** `theorem main : lambda1 = 1 / 4` **Source:** \"If $n=1,$ we have $|\\hat A|=|A|(1-|A|),$ whence $\\lambda_1=1/4.$\" (https://mathoverflow.net/questions/29691, 2010-06-27). **Why:** The source states and justifies exactly the n = 1 case; the open question is odd n. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197423
+  },
+  "mo-143308": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/143308,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197424"
+   ],
+   "reason": "Community review (issue 197424): **Lean (`main`):** `IsSolution m (fun i = if i = 0 then (2 - m)/2 else 1) 1` for even m = 6 **Source:** \"note that it is nonempty since $(x_0,x_1,\\dots,x_{m-1},w)=(\\frac{2-m}{2},1,\\ldots,1,1)$ is always a solution\" (https://mathoverflow.net/questions/143308, 2013-09-27). **Why:** The witness is given by the source; the real question (A_m = inf |x_0|^2) is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197424
+  },
+  "mo-68190": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/68190,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197425"
+   ],
+   "reason": "Community review (issue 197425): **Lean (`main`):** `(∫ eventIndicator E * μ[eventIndicator A | m]) = (∫ μ[eventIndicator E | m] * μ[eventIndicator A | m])` (plus its A/E swap) **Source:** answer 68224 (https://mathoverflow.net/questions/68190, 2011-06-19): \"E[1_E E[1_{t=tau_K} | F]] = E[E[1_E|F] E[1_{t=tau_K}|F]] = E[P(E|F) P(t=tau_K|F)]\". **Why:** The answer derives the identity by tower and pull-out; the second identity is symmetry of the product. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "NikolaACTesla",
+    "mradon1337"
+   ],
+   "issue": 197425
+  },
+  "mo-488582": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/488582",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197426"
+   ],
+   "reason": "Community review (issue 197426): **Lean (`main`):** `proj p (res p (n + 1)) (cor p (redA p n) x) = (p : ℤ_[p]) • cor p (redG p n) (proj p (res p n) x)` **Source:** \"the fibres of G_n - G_{n-1} have size p^2, while the fibres of A_n - A_{n-1} have size p, the two compositions ... differ by a factor of p\" (Loeffler, https://mathoverflow.net/questions/488582 answer 488605, 2025-02-28); answer 488611 (2025-02-28) proves the general group-ring identity. **Why:** Both answers already settle the factor p exactly as formalized; PR #178043 created 2026-12-02. mo-355222: FAITHFUL mo-474725: FAITHFUL _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197426
+  },
+  "mo-48357": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/48357",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197427"
+   ],
+   "reason": "Community review (issue 197427): **Lean (`main`):** `∑ k ∈ Icc N M, N^2/k = ∑ k ∈ Icc (⌊N/x⌋₊+1) N, N^2/k + N - x*N*Int.fract (N/x)` **Source:** \"∑_{k=N}^{xN} ⌊N²/k⌋ = ∑_{k=⌊N/x⌋+1}^N ⌊N²/k⌋ + N − xN{N/x}\" with proof reference Corollary 4 of Crux Math. 32(1) (2006) (https://mathoverflow.net/questions/48357 answer 48529, 2010-12-07). **Why:** The identity is stated in the answer and follows from the cited published lemma; only its formalization is new. arxiv-1805.00575: FAITHFUL mo-316767: FAITHFUL _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197427
+  },
+  "mo-227865": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/227865",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197428"
+   ],
+   "reason": "Community review (issue 197428): **Lean (`main`):** `(∀ a b : ℝ, Irrational (a / b) → Dense (AddSubgroup.closure {a, b})) ∧ (rational generators → DiscreteTopology of the closure)` **Source:** \"the (trivial) example of $n=1$, $p=2$ ... are the two generators commensurable? If not, the subgroup is dense. Similarly, if all vectors in the generator set have rationals coordinates, then I know that the subgroup is a lattice.\" https://mathoverflow.net/questions/227865 (2016-01-07). **Why:** Both formalised assertions are the asker's own trivial, already-known illustrations; the actual question (criterion for dense factors, dimensions, bases in R^n) is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197428
+  },
+  "mo-244449": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/244449",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197430"
+   ],
+   "reason": "Community review (issue 197430): **Lean (`main`):** existence of F, V, x, y with x(t) approaching a moving orbit y(t) of equilibria-line system (F = (-x1, x3, 0, 0), V = x1^2). **Source:** \"Now, I know that there exist counter-examples showing that the system can converge to some trajectories in the invariant set without necessarily approaching to a point\" https://mathoverflow.net/questions/244449 (2016-07-16). **Why:** The formalised claim is the existence of such counter-examples, which the asker states as known (with a link); the real question (sufficient conditions for point convergence) is not formalised. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197430
+  },
+  "mo-193949": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/193949,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197450"
+   ],
+   "reason": "Community review (issue 197450): **Lean (`main`):** `∃ (K : IntermediateField k (AlgebraicClosure k)), Module.Finite k K ∧ Nonempty ((K ⊗[k] A) ≃ₐc[K] (K ⊗[k] B))` **Source:** https://mathoverflow.net/questions/193949, answer 193959 (2015-01-14): \"The isomorphism φ ... is given by a finite set of rational functions ... Let K be the field generated over k by the coefficients ... Then φ is defined over K so G ×_k K ≅ H ×_k K, and K/k is a finite extension\". **Why:** the answer is exactly the proof strategy the formal proof uses. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197450
+  },
+  "mo-225755": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/225755,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197451"
+   ],
+   "reason": "Community review (issue 197451): **Lean (`main`):** `Module.Free (ExteriorAlgebra ℚ V) (supersymPower V n)` **Source:** https://mathoverflow.net/questions/225755, answer 227476 (2016-01-02): \"I found a proof for the desired freeness result in the case char(k)=0 ... R^{⊗n} is a free R-module [via σι] ... the space of invariants ... is a free R-module.\" **Why:** the answer proves the claim over Q (k = Q only case asked) with the same averaging argument as the header. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197451
+  },
+  "mo-395121": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/395121,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197452"
+   ],
+   "reason": "Community review (issue 197452): **Lean (`main`):** `HasDerivAt (fun t = root (A + t • E) * D * root (A + t • E)) (H * D * S + S * D * H) 0` **Source:** https://mathoverflow.net/questions/395121, answer 395146 (2021-06-12): \"dB = -(AᵀA)⁻¹(dAᵀA + AᵀdA)(AᵀA)⁻¹ ... dX = (d√B) D √B + √B D (d√B). Vectorize, vec dX = [√B D ⊗ I + I ⊗ √B ...]\" (Kronecker-sum solve for d√B). **Why:** the answer gives exactly the derivative formula; Lean adds only the rigorous differentiability. Header itself says Beenakker gave the product rule and Kronecker-sum formula. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197452
+  },
+  "mo-182325": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/182325",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197453"
+   ],
+   "reason": "Community review (issue 197453): **Lean (`main`):** `(∃ f, ContDiff ℝ ⊤ f ∧ LebesgueSupersmooth f ∧ ¬ IsPolynomialFun f) ∧ (∃ f, ContDiff ℝ ⊤ f ∧ BaireSupersmooth f ∧ ¬ IsPolynomialFun f)` **Source:** https://mathoverflow.net/questions/182325 (question text): \"Is every Lebesgue supersmooth function a polynomial? No. Answered by Pietro Majer in the comments\" (same for Baire). **Why:** the question already records both answers as No (Cantor-set-piecewise-polynomial functions); formal claim is exactly these two answered existence statements. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197453
+  },
+  "mo-235570": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/235570",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197456"
+   ],
+   "reason": "Community review (issue 197456): **Lean (`main`):** `(∑' n : ℕ, P {ω | (∑ i ∈ Finset.range (n + 1), σ i ω) = 0}) = ⊤` **Source:** https://mathoverflow.net/questions/235570 answer 235919 (2016-04-11): \"Theorem 4 says that a random walk with zero mean is persistent.\" (Feller vol. 2, Ch. 6), plus answer 235575 (Chung-Fuchs type context). **Why:** Persistence (recurrence) of a mean-zero integer walk is the classical Feller/Chung-Fuchs theorem, cited in the answer; it equals divergence of the Green sum, the asker's own criterion. mo-235585: FAITHFUL oeis-a271228: FAITHFUL mo-379251: FAITHFUL mo-296411: FAITHFUL _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197456
   }
  },
  "checked": {
