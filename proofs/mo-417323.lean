@@ -1,97 +1,75 @@
 import OMAStatements.S_mo_417323
+import Mathlib
 
-/-!
-# Mahlo-Ramsey cardinals and the M-rank of Ramsey cardinals
-
-Source: https://mathoverflow.net/questions/417323
-Credit: @Kay0k1
--/
-
-namespace Mo417323
-
+namespace OMA_Helpers
 open OMA.S_mo_417323 Function Cardinal Set
 
-lemma reflect {κ : Ordinal.{0}} (h0 : 0 < κ) {C : Set Ordinal.{0}} (hC : Club κ C)
-    {P U : Set (Set Ordinal.{0})} (h : Witness κ P U) (hCP : C ∈ P) {X : Set Ordinal.{0}}
-    (hX : X ∈ U) : ∃ ξ ∈ C, ξ ∈ X := by
-  obtain ⟨hC1, hC2, hC3⟩ := hC
-  let φ : Fm := .neg (.all 2 (.neg (.and (.mem 2 0) (.and (.lt 0 2) (.lt 2 1)))))
-  have hφ : ∀ ξ x : Ordinal.{0}, Sat κ (fun _ => C) φ (update (update (fun _ => 0) 0 ξ) 1 x) ↔
-      ∃ γ ∈ C, ξ < γ ∧ γ < x := by
-    intro ξ x
-    simp only [φ, Sat, update_apply]
-    simp only [Nat.reduceEqDiff, OfNat.ofNat_ne_zero, one_ne_zero, zero_ne_one, if_true, if_false]
-    push Not
-    constructor
-    · rintro ⟨γ, -, h1, h2, h3⟩
-      exact ⟨γ, h1, h2, h3⟩
-    · rintro ⟨γ, h1, h2, h3⟩
-      exact ⟨γ, hC1 h1, h1, h2, h3⟩
-  have hD := h.normal φ (fun _ => C) (fun _ => 0) 0 1 zero_ne_one (fun _ => hCP) (fun _ => h0) (by
-    intro ξ hξ
-    obtain ⟨γ, hγ, hξγ⟩ := hC2 ξ hξ
-    refine h.up _ (h.tail γ (hC1 hγ)) _
-      (h.definable φ (fun _ => C) (update (fun _ => 0) 0 ξ) 1 (fun _ => hCP) fun n => ?_) ?_
-    · by_cases hn : n = 0
-      · rw [hn, update_self]
-        exact hξ
-      · rw [update_of_ne hn]
-        exact h0
-    · rintro x ⟨h1, h2⟩
-      exact ⟨h2, (hφ ξ x).2 ⟨γ, hγ, hξγ, h1⟩⟩)
-  obtain ⟨x, hx⟩ := h.complete
-    (fun n => if n = 0 then X else if n = 1 then {x | 0 < x ∧ x < κ} else
-      {x | x < κ ∧ ∀ ξ < x, Sat κ (fun _ => C) φ (update (update (fun _ => 0) 0 ξ) 1 x)}) (by
+lemma inter3 {κ : Ordinal.{0}} {P U : Set (Set Ordinal.{0})} (w : Witness κ P U)
+    {X Y Z : Set Ordinal.{0}} (hX : X ∈ U) (hY : Y ∈ U) (hZ : Z ∈ U) :
+    ∃ x, x ∈ X ∧ x ∈ Y ∧ x ∈ Z := by
+  obtain ⟨x, hx⟩ := w.complete (fun n => if n = 0 then X else if n = 1 then Y else Z) (by
     intro n
-    split_ifs
-    exacts [hX, h.tail 0 h0, hD])
+    split_ifs <;> assumption)
   rw [mem_iInter] at hx
-  have h1 : x ∈ X := by simpa using hx 0
-  have h2 : 0 < x ∧ x < κ := by simpa using hx 1
-  have h3 : x < κ ∧ ∀ ξ < x,
-      Sat κ (fun _ => C) φ (update (update (fun _ => 0) 0 ξ) 1 x) := hx 2
-  exact ⟨x, hC3 x h2.2 h2.1.ne' fun ξ hξ => (hφ ξ x).1 (h3.2 ξ hξ), h1⟩
+  exact ⟨x, by simpa using hx 0, by simpa using hx 1, by simpa using hx 2⟩
 
-lemma pos {κ : Ordinal.{0}} (h : Ramsey κ) : 0 < κ := Ordinal.omega0_pos.trans h.1
+lemma club_mem {κ : Ordinal.{0}} {P U : Set (Set Ordinal.{0})} (w : Witness κ P U)
+    (h0 : 0 < κ) {C : Set Ordinal.{0}} (hC : Club κ C) (hP : C ∈ P) : C ∈ U := by
+  let φ : Fm := .neg (.all 2 (.neg (.and (.mem 2 0) (.and (.lt 0 2) (.lt 2 1)))))
+  have hs : ∀ ξ x : Ordinal.{0},
+      Sat κ (fun _ => C) φ (update (update (fun _ => 0) 0 ξ) 1 x) ↔
+        ∃ γ < κ, γ ∈ C ∧ ξ < γ ∧ γ < x := by
+    intro ξ x
+    simp [φ, Sat, update]
+  have hn := w.normal φ (fun _ => C) (fun _ => 0) 0 1 (by decide) (fun _ => hP) (fun _ => h0) (by
+    intro ξ hξ
+    obtain ⟨γ, hγ, hlt⟩ := hC.2.1 ξ hξ
+    refine w.up _ (w.tail γ (hC.1 hγ)) _ ?_ ?_
+    · exact w.definable φ (fun _ => C) (update (fun _ => 0) 0 ξ) 1 (fun _ => hP) (by
+        intro n
+        by_cases hn : n = 0
+        · subst hn; simpa using hξ
+        · simpa [update, hn] using h0)
+    · intro x hx
+      exact ⟨hx.2, (hs ξ x).2 ⟨γ, hC.1 hγ, hγ, hlt, hx.1⟩⟩)
+  rcases w.ultra C hP with h | h
+  · exact h
+  · obtain ⟨x, hx1, hx2, hx3⟩ := inter3 w hn (w.tail 0 h0) h
+    refine absurd (hC.2.2 x hx1.1 hx2.1.ne' ?_) hx3.2
+    intro ξ hξ
+    obtain ⟨γ, -, h1, h2⟩ := (hs ξ x).1 (hx1.2 ξ hξ)
+    exact ⟨γ, h1, h2⟩
 
-lemma rank_stat {α β κ : Ordinal.{0}} (h : Rank α κ) (hβ : β < α) : Stationary κ (Rank β) := by
+lemma rank_stat {α β κ : Ordinal.{0}} (h : Rank α κ) (hβ : β < α) :
+    Stationary κ (Rank β) := by
+  rw [Rank] at h
   intro C hC
-  rw [Rank] at h
-  obtain ⟨P, U, hW, hCP, X, hX, hX'⟩ := h.2 β hβ C hC.1
-  obtain ⟨ξ, hξ, hξX⟩ := reflect (pos h.1) hC hW hCP hX
-  exact ⟨ξ, hξ, hX' ξ hξX⟩
-
-lemma ramsey {α κ : Ordinal.{0}} (h : Rank α κ) : Ramsey κ := by
-  rw [Rank] at h
-  exact h.1
+  obtain ⟨P, U, w, hP, X, hX, hr⟩ := h.2 β hβ C hC.1
+  have hU := club_mem w (lt_of_le_of_lt zero_le h.1.1) hC hP
+  obtain ⟨x, h1, h2, -⟩ := inter3 w hU hX hX
+  exact ⟨x, h1, hr x h2⟩
 
 lemma rank_mahlo (α : Ordinal.{0}) : ∀ κ, Rank α κ → MahloRamsey α κ := by
   induction α using WellFoundedLT.induction with
-  | _ α ih =>
+  | ind α ih =>
     intro κ h
+    have h' := h
+    rw [Rank] at h'
     rw [MahloRamsey]
-    refine ⟨ramsey h, fun β hβ C hC => ?_⟩
-    obtain ⟨ξ, hξ, h'⟩ := rank_stat h hβ C hC
-    exact ⟨ξ, hξ, ih β hβ ξ h'⟩
+    refine ⟨h'.1, fun β hβ C hC => ?_⟩
+    obtain ⟨ξ, h1, h2⟩ := rank_stat h hβ C hC
+    exact ⟨ξ, h1, ih β hβ ξ h2⟩
 
-/-- Below a cardinal of rank `α + 1` there is one of rank `α`. -/
-lemma exists_below {α κ : Ordinal.{0}} (h : Rank (α + 1) κ) : ∃ ξ < κ, Rank α ξ := by
-  have h' := h
-  rw [Rank] at h'
-  obtain ⟨P, U, hW, -, X, hX, hX'⟩ :=
-    h'.2 α (Order.lt_add_one_iff.2 le_rfl) ∅ (empty_subset _)
-  obtain ⟨ξ, hξ⟩ := hW.complete (fun _ => X) fun _ => hX
-  have hξX : ξ ∈ X := by simpa using hξ
-  exact ⟨ξ, hW.sub X (hW.ultra_sub hX) hξX, hX' ξ hξX⟩
+lemma rank_ex {α κ : Ordinal.{0}} (h : Rank (α + 1) κ) : ∃ ξ < κ, MahloRamsey α ξ := by
+  rw [Rank] at h
+  obtain ⟨P, U, w, -, X, hX, hr⟩ := h.2 α (Order.lt_add_one_iff.2 le_rfl) ∅ (empty_subset _)
+  obtain ⟨x, h1, -, -⟩ := inter3 w hX hX hX
+  exact ⟨x, w.sub X (w.ultra_sub hX) h1, rank_mahlo α x (hr x h1)⟩
 
-end Mo417323
+end OMA_Helpers
 
-open OMA.S_mo_417323 Mo417323 in
 theorem OMA.solution : type_of% @OMA.S_mo_417323.main := by
-  have key : ∀ α κ, Rank (α + 1) κ → ∃ ξ < κ, MahloRamsey α ξ := fun α κ h => by
-    obtain ⟨ξ, hξ, h'⟩ := exists_below h
-    exact ⟨ξ, hξ, rank_mahlo α ξ h'⟩
-  refine ⟨rank_mahlo, fun α κ h => ⟨rank_stat h (Order.lt_add_one_iff.2 le_rfl), key α κ h⟩,
-    fun α κ _ hmin h => ?_⟩
-  obtain ⟨ξ, hξ, h'⟩ := key α κ h
-  exact hmin ξ hξ h'
+  refine ⟨OMA_Helpers.rank_mahlo, fun α κ h => ⟨OMA_Helpers.rank_stat h
+    (Order.lt_add_one_iff.2 le_rfl), OMA_Helpers.rank_ex h⟩, fun α κ _ hn h => ?_⟩
+  obtain ⟨ξ, h1, h2⟩ := OMA_Helpers.rank_ex h
+  exact hn ξ h1 h2

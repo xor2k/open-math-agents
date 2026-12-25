@@ -1,179 +1,140 @@
 import OMAStatements.S_mo_76461
+import Mathlib
 
-open OMA.S_mo_76461
-
-open Cardinal
-
-namespace OMA.P76461
+namespace OMA_Helpers
+open OMA.S_mo_76461 Cardinal
 
 variable {Λ : Type}
 
-lemma tail_symm {z w : ℕ → Λ} (h : Tail z w) : Tail w z := by
-  unfold Tail at *
-  simpa only [ne_comm] using h
+theorem tail_symm {z w : ℕ → Λ} (h : Tail z w) : Tail w z :=
+  Set.Finite.subset h fun _ hn e => hn e.symm
 
-lemma tail_trans {z w v : ℕ → Λ} (h : Tail z w) (h' : Tail w v) : Tail z v := by
-  refine (h.union h').subset fun n hn => ?_
-  by_contra hcon
-  simp only [Set.mem_union, Set.mem_ofPred_eq, not_or, not_not] at hcon
-  exact hn (hcon.1.trans hcon.2)
+theorem tail_trans {z w v : ℕ → Λ} (h : Tail z w) (h' : Tail w v) : Tail z v := by
+  refine Set.Finite.subset (Set.Finite.union h h') fun n hn => ?_
+  by_cases e : z n = w n
+  · exact Or.inr fun e' => hn (e.trans e')
+  · exact Or.inl e
 
-lemma matches_eq {k : Key Λ} {z z' : ℕ → Λ} (h : Matches k z) (h' : Matches k z') :
-    ∀ n ∈ k.1.pos, z n = z' n := by
-  intro n hn
-  have h1 : (n, z n) ∈ k.1.pos.val.map fun n => (n, z' n) := by
-    rw [← h', h]
-    exact Multiset.mem_map_of_mem (fun n => (n, z n)) hn
-  obtain ⟨m, -, hm⟩ := Multiset.mem_map.1 h1
-  simp only [Prod.mk.injEq] at hm
-  obtain ⟨rfl, hm⟩ := hm
-  exact hm.symm
+theorem yields_congr {Dec : Cond → (ℕ → Λ) → (ℕ → Λ) → Prop} {z z' : ℕ → Λ} (h : Tail z z')
+    (k : Key Λ) (w : ℕ → Λ) : Yields Dec z k w ↔ Yields Dec z' k w :=
+  ⟨fun ⟨u, a, b⟩ => ⟨u, tail_trans (tail_symm h) a, b⟩, fun ⟨u, a, b⟩ => ⟨u, tail_trans h a, b⟩⟩
 
-lemma yields_unique {Dec : Cond → (ℕ → Λ) → (ℕ → Λ) → Prop} (hD : IsName Dec) {z w w' : ℕ → Λ}
-    {k : Key Λ} (h : Yields Dec z k w) (h' : Yields Dec z k w') : w = w' := by
-  obtain ⟨y, hy, hm, hd⟩ := h
-  obtain ⟨y', hy', hm', hd'⟩ := h'
-  have ht : Tail y y' := tail_trans (tail_symm hy) hy'
-  have heq := matches_eq hm hm'
-  let q : Cond := ⟨k.1.pos, k.1.neg ∪ ht.toFinset, by
+theorem yields_unique {Dec : Cond → (ℕ → Λ) → (ℕ → Λ) → Prop} (hD : IsName Dec) {z : ℕ → Λ}
+    {k : Key Λ} {w w' : ℕ → Λ} (h : Yields Dec z k w) (h' : Yields Dec z k w') : w = w' := by
+  obtain ⟨u, tu, mu, du⟩ := h
+  obtain ⟨v, tv, mv, dv⟩ := h'
+  have huv : Tail u v := tail_trans (tail_symm tu) tv
+  have hag : ∀ n ∈ k.1.pos, u n = v n := by
+    intro n hn
+    have h1 : (n, u n) ∈ k.1.pos.val.map fun n => (n, u n) :=
+      Multiset.mem_map_of_mem (fun n => (n, u n)) hn
+    unfold Matches at mu mv
+    rw [← mu, mv, Multiset.mem_map] at h1
+    obtain ⟨m, _, hm⟩ := h1
+    simp only [Prod.mk.injEq] at hm
+    obtain ⟨rfl, hm⟩ := hm
+    exact hm.symm
+  let D : Finset ℕ := Set.Finite.toFinset huv
+  have hDm : ∀ n, n ∈ D ↔ u n ≠ v n := fun n => Set.Finite.mem_toFinset huv
+  let q : Cond := ⟨k.1.pos, k.1.neg ∪ D, by
     rw [Finset.disjoint_union_right]
-    refine ⟨k.1.disj, Finset.disjoint_left.2 fun n hn hn' => ?_⟩
-    exact ht.mem_toFinset.1 hn' (heq n hn)⟩
+    refine ⟨k.1.disj, Finset.disjoint_left.2 fun n hn hd => (hDm n).1 hd (hag n hn)⟩⟩
   have hq : Stronger q k.1 := ⟨Finset.Subset.refl _, Finset.subset_union_left⟩
-  have hag : Agree q y y' := by
+  have ha : Agree q u v := by
     intro n hn
     by_contra hne
-    exact hn (Finset.mem_union_right _ (ht.mem_toFinset.2 hne))
-  exact hD.unique q y' w w' (hD.congr q y y' w hag (hD.mono _ _ _ _ hq hd))
-    (hD.mono _ _ _ _ hq hd')
+    exact hn (Finset.mem_union_right _ ((hDm n).2 hne))
+  exact hD.unique q v w w' (hD.congr q u v w ha (hD.mono _ _ _ _ hq du)) (hD.mono _ _ _ _ hq dv)
 
-lemma yields_tail {Dec : Cond → (ℕ → Λ) → (ℕ → Λ) → Prop} (hD : IsName Dec) {z w : ℕ → Λ}
-    {k : Key Λ} (h : Yields Dec z k w) : Tail z w := by
-  obtain ⟨y, hy, -, hd⟩ := h
-  refine tail_trans hy (k.1.neg.finite_toSet.subset fun n hn => ?_)
-  by_contra hcon
-  exact hn (hD.uniformizes _ _ _ hd n hcon)
-
-lemma yields_congr {Dec : Cond → (ℕ → Λ) → (ℕ → Λ) → Prop} {z z' : ℕ → Λ} (h : Tail z z')
-    (k : Key Λ) (w : ℕ → Λ) : Yields Dec z k w ↔ Yields Dec z' k w := by
-  constructor
-  · rintro ⟨y, hy, h1⟩
-    exact ⟨y, tail_trans (tail_symm h) hy, h1⟩
-  · rintro ⟨y, hy, h1⟩
-    exact ⟨y, tail_trans h hy, h1⟩
-
-lemma yields_exists {Dec : Cond → (ℕ → Λ) → (ℕ → Λ) → Prop} (hD : IsName Dec) (z : ℕ → Λ) :
-    ∃ k w, Yields Dec z k w := by
-  obtain ⟨q, -, w, hw⟩ := hD.dense ⟨∅, ∅, Finset.disjoint_empty_left _⟩ z
-  exact ⟨(q, q.pos.val.map fun n => (n, z n)), w, z, by simp [Tail], rfl, hw⟩
-
-lemma sel_spec (Dec : Cond → (ℕ → Λ) → (ℕ → Λ) → Prop) (lt : Key Λ → Key Λ → Prop)
-    (hD : IsName Dec) (hlt : IsWellOrder (Key Λ) lt) :
+theorem part1 (Dec : Cond → (ℕ → Λ) → (ℕ → Λ) → Prop) (lt : Key Λ → Key Λ → Prop)
+    (hD : IsName Dec) (hw : IsWellOrder (Key Λ) lt) :
     (∀ z, ∃! w, Sel Dec lt z w) ∧ (∀ z w, Sel Dec lt z w → Tail z w) ∧
       ∀ z z' w, Tail z z' → (Sel Dec lt z w ↔ Sel Dec lt z' w) := by
   refine ⟨fun z => ?_, ?_, ?_⟩
-  · have hwf : WellFounded lt := hlt.toIsWellFounded.wf
-    obtain ⟨k, ⟨w, hw⟩, hmin⟩ := hwf.has_min {k | ∃ w, Yields Dec z k w} (yields_exists hD z)
-    refine ⟨w, ⟨k, hw, fun k' w' h' => hmin k' ⟨w', h'⟩⟩, ?_⟩
-    rintro w' ⟨k', hw', hmin'⟩
-    have hk : k' = k := by
-      rcases Std.Trichotomous.trichotomous (r := lt) k' k (hmin k' ⟨w', hw'⟩) (hmin' k w hw) with h
-      exact h
-    subst hk
-    exact yields_unique hD hw' hw
-  · rintro z w ⟨k, hk, -⟩
-    exact yields_tail hD hk
+  · obtain ⟨q, _, w, hqw⟩ := hD.dense ⟨∅, ∅, by simp⟩ z
+    have hne : {k : Key Λ | ∃ w, Yields Dec z k w}.Nonempty :=
+      ⟨(q, q.pos.val.map fun n => (n, z n)), w, z, by simp [Tail], rfl, hqw⟩
+    have wf : WellFounded lt := hw.wf
+    obtain ⟨k, ⟨w, hk⟩, hmin⟩ := wf.has_min _ hne
+    refine ⟨w, ⟨k, hk, fun k' w' h => hmin k' ⟨w', h⟩⟩, ?_⟩
+    rintro w' ⟨k', hk', hmin'⟩
+    have e : k' = k := by
+      rcases trichotomous_of lt k' k with h | h | h
+      · exact absurd h (hmin k' ⟨w', hk'⟩)
+      · exact h
+      · exact absurd h (hmin' k w hk)
+    subst e
+    exact yields_unique hD hk' hk
+  · rintro z w ⟨k, ⟨u, tu, _, du⟩, _⟩
+    refine tail_trans tu (Set.Finite.subset k.1.neg.finite_toSet fun n hn => ?_)
+    by_contra h
+    exact hn (hD.uniformizes _ _ _ du n h)
   · intro z z' w h
-    unfold Sel
-    simp only [yields_congr h]
+    simp only [Sel, yields_congr h]
 
-lemma jonsson_eq (S : (ℕ → Λ) → ℕ → Λ) (z : ℕ → Λ) (n : ℕ) (h1 : z n ≠ S z n)
-    (h2 : ∀ m, n < m → z m = S z m) : jonsson S z = S z n := by
-  have h : ∃ n, z n ≠ S z n ∧ ∀ m, n < m → z m = S z m := ⟨n, h1, h2⟩
+theorem jonsson_eq (S : (ℕ → Λ) → ℕ → Λ) (z : ℕ → Λ) (N : ℕ) (h : z N ≠ S z N)
+    (h' : ∀ m, N < m → z m = S z m) : jonsson S z = S z N := by
+  have hex : ∃ n, z n ≠ S z n ∧ ∀ m, n < m → z m = S z m := ⟨N, h, h'⟩
   unfold jonsson
-  rw [dif_pos h]
-  obtain ⟨a, b⟩ := h.choose_spec
+  rw [dif_pos hex]
+  obtain ⟨h1, h2⟩ := hex.choose_spec
   congr 1
-  rcases lt_trichotomy h.choose n with hlt | heq | hgt
-  · exact absurd (b n hlt) h1
-  · exact heq
-  · exact absurd (h2 _ hgt) a
+  rcases lt_trichotomy hex.choose N with hl | hl | hl
+  · exact absurd (h2 _ hl) h
+  · exact hl
+  · exact absurd (h' _ hl) h1
 
-lemma erdos_hajnal [Infinite Λ] (S : (ℕ → Λ) → ℕ → Λ) (hS : ∀ z, Tail z (S z))
+theorem part2 [Infinite Λ] (S : (ℕ → Λ) → ℕ → Λ) (hS : ∀ z, Tail z (S z))
     (hS' : ∀ z z', Tail z z' → S z = S z') :
     ∃ A : Set Λ, #A = #Λ ∧ ∀ Y ⊆ A, #Y = #Λ →
       ∀ a ∈ A, ∃ z : ℕ → Λ, (∀ n, z n ∈ Y) ∧ jonsson S z = a := by
   by_contra hcon
-  push Not at hcon
-  -- each large `A` has a point `a` and a large `Y ⊆ A \ {a}` such that `a` is not a value on `Y`
-  have step : ∀ A : {A : Set Λ // #A = #Λ}, ∃ B : {A : Set Λ // #A = #Λ}, ∃ a ∈ A.1,
-      B.1 ⊆ A.1 ∧ a ∉ B.1 ∧ ∀ z : ℕ → Λ, (∀ n, z n ∈ B.1) → jonsson S z ≠ a := by
+  have key : ∀ A : {A : Set Λ // #A = #Λ}, ∃ Y : {A : Set Λ // #A = #Λ}, Y.1 ⊆ A.1 ∧
+      ∃ a ∈ A.1, ∀ z : ℕ → Λ, (∀ n, z n ∈ Y.1) → jonsson S z ≠ a := by
     rintro ⟨A, hA⟩
-    obtain ⟨Y, hYA, hY, a, ha, hno⟩ := hcon A hA
-    have hinf : Set.Infinite Y := by
-      rw [← Set.infinite_coe_iff, Cardinal.infinite_iff, hY]
-      exact Cardinal.aleph0_le_mk Λ
-    refine ⟨⟨Y \ {a}, ?_⟩, a, ha, Set.sdiff_subset.trans hYA, fun h => h.2 rfl,
-      fun z hz => hno z fun n => (hz n).1⟩
-    have : Infinite Y := hinf.to_subtype
-    by_cases haY : a ∈ Y
-    · have h1 := Cardinal.mk_sdiff_add_mk (Set.singleton_subset_iff.2 haY)
-      rw [add_comm] at h1
-      rw [← hY]
-      refine Cardinal.eq_of_add_eq_of_aleph0_le h1 ?_ (Cardinal.aleph0_le_mk Y)
-      rw [Cardinal.mk_singleton]
-      exact lt_of_lt_of_le Cardinal.one_lt_aleph0 (Cardinal.aleph0_le_mk Y)
-    · rw [← hY, Set.sdiff_singleton_eq_self haY]
-  choose next pt hpt hsub hnot hval using step
-  let A : ℕ → {A : Set Λ // #A = #Λ} := fun n => Nat.rec ⟨Set.univ, Cardinal.mk_univ⟩ (fun _ B => next B) n
-  have hA : ∀ n, A (n + 1) = next (A n) := fun n => rfl
-  have hanti : ∀ m n, m ≤ n → (A n).1 ⊆ (A m).1 := by
-    intro m n h
-    induction n, h using Nat.le_induction with
-    | base => exact subset_rfl
-    | succ n _ ih => rw [hA]; exact (hsub _).trans ih
-  set b : ℕ → Λ := fun n => pt (A n) with hb
-  have hbA : ∀ m n, m ≤ n → b n ∈ (A m).1 := fun m n h => hanti m n h (hpt (A n))
-  -- `S b` agrees with `b` from `N` on
-  obtain ⟨N, hN⟩ := (hS b).bddAbove
-  have hN' : ∀ m, N < m → S b m = b m := by
-    intro m hm
-    by_contra hne
-    exact absurd (hN (show b m ≠ S b m from fun h => hne h.symm)) (not_le.2 hm)
-  set n := N + 1 with hn
-  let y : ℕ → Λ := fun i => b (max i (n + 1))
-  have hyb : Tail b y := by
-    refine (Set.finite_Iio (n + 1)).subset fun i hi => ?_
-    by_contra hcon
-    simp only [Set.mem_Iio, not_lt] at hcon
-    exact hi (by show b i = b (max i (n + 1)); rw [max_eq_left hcon])
-  have hSy : S y = S b := (hS' _ _ hyb).symm
-  have hyA : ∀ i, y i ∈ (next (A n)).1 := fun i => hbA (n + 1) _ (le_max_right _ _)
-  have h1 : y n ≠ S y n := by
-    rw [hSy, hN' n (Nat.lt_succ_self N)]
-    intro h
-    have := hyA n
-    rw [h] at this
-    exact hnot (A n) this
-  have h2 : ∀ m, n < m → y m = S y m := by
-    intro m hm
-    rw [hSy, hN' m (by omega)]
-    show b (max m (n + 1)) = b m
-    rw [max_eq_left hm]
-  refine hval (A n) y hyA ?_
-  rw [jonsson_eq S y n h1 h2, hSy, hN' n (Nat.lt_succ_self N)]
+    by_contra h
+    refine hcon ⟨A, hA, fun Y hY hc a ha => ?_⟩
+    by_contra h2
+    exact h ⟨⟨Y, hc⟩, hY, a, ha, fun z hz e => h2 ⟨z, hz, e⟩⟩
+  choose Y hY a ha hne using key
+  let B : ℕ → {A : Set Λ // #A = #Λ} := fun n => Nat.rec ⟨Set.univ, mk_univ⟩ (fun _ A => Y A) n
+  have hB : Antitone fun n => (B n).1 := antitone_nat_of_succ_le fun n => hY (B n)
+  let z : ℕ → Λ := fun n => a (B n)
+  obtain ⟨N, hN⟩ := (hS z).bddAbove
+  have hz : ∀ m, N < m → z m = S z m := fun m hm => by
+    by_contra h
+    exact absurd (hN h) (not_le.2 hm)
+  have hinf : (B (N + 2)).1.Infinite := by
+    rw [← Set.infinite_coe_iff, Cardinal.infinite_iff, (B (N + 2)).2]
+    exact aleph0_le_mk Λ
+  obtain ⟨b, hb, hbne⟩ := hinf.exists_notMem_finset {z (N + 1)}
+  have hbne : b ≠ z (N + 1) := by simpa using hbne
+  let u : ℕ → Λ := fun m => if m ≤ N + 1 then b else z m
+  have hu : ∀ m, N + 1 < m → u m = z m := fun m hm => if_neg (not_le.2 hm)
+  have hu' : u (N + 1) = b := if_pos le_rfl
+  have ht : Tail u z := by
+    refine Set.Finite.subset (Set.finite_Iic (N + 1)) fun m hm => ?_
+    by_contra h
+    exact hm (hu m (not_le.1 h))
+  have hSu : S u = S z := hS' _ _ ht
+  refine hne (B (N + 1)) u (fun m => ?_) ?_
+  · change u m ∈ (B (N + 2)).1
+    by_cases hm : m ≤ N + 1
+    · have : u m = b := if_pos hm
+      rw [this]; exact hb
+    · rw [hu m (not_le.1 hm)]
+      exact hB (show N + 2 ≤ m by omega) (ha (B m))
+  · have e := hz (N + 1) (Nat.lt_succ_self N)
+    rw [jonsson_eq S u (N + 1) (by rw [hu', hSu, ← e]; exact hbne)
+      (fun m hm => by rw [hu m hm, hSu]; exact hz m (by omega)), hSu, ← e]
 
-end OMA.P76461
-
-open OMA.P76461
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_76461.main := by
   intro Λ _
-  refine ⟨sel_spec, erdos_hajnal, ?_⟩
-  intro F F' j hj hF hJ a
-  obtain ⟨z, hz, ha⟩ := hJ (Set.range j) (Cardinal.mk_range_eq j hj) a
+  refine ⟨OMA_Helpers.part1, OMA_Helpers.part2, ?_⟩
+  intro F F' j hj hF h a
+  obtain ⟨z, hz, e⟩ := h (Set.range j) (Cardinal.mk_range_eq j hj) a
   choose y hy using hz
-  refine ⟨F y, ?_⟩
-  rw [← hF, ← ha]
-  congr 1
-  exact funext hy
+  have : j ∘ y = z := funext hy
+  exact ⟨F y, by rw [← hF, this, e]⟩

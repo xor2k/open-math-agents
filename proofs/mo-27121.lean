@@ -1,224 +1,197 @@
 import OMAStatements.S_mo_27121
+import Mathlib
 
-open OMA.S_mo_27121
-open PowerSeries
+namespace OMA_Helpers
 
-namespace W_mo_27121
-
-variable {A : Type} [CommRing A]
-
-/- coefficient of x^k y in (x + y + beta x y)^n -/
-theorem coeff_F_pow (beta : A) (n k : ℕ) :
-    MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) k + Finsupp.single 1 1)
-      ((MvPowerSeries.X 0 + MvPowerSeries.X 1
-        + MvPowerSeries.C beta * (MvPowerSeries.X 0 * MvPowerSeries.X 1)
-          : MvPowerSeries (Fin 2) A) ^ n)
-      = (n : A) * ((if n = k + 1 then 1 else 0) + beta * (if n = k then 1 else 0)) := by
-  set X0 : MvPowerSeries (Fin 2) A := MvPowerSeries.X 0 with hX0
-  set X1 : MvPowerSeries (Fin 2) A := MvPowerSeries.X 1 with hX1
-  set u : MvPowerSeries (Fin 2) A := 1 + MvPowerSeries.C beta * X0 with hu
-  have hF : X0 + X1 + MvPowerSeries.C beta * (X0 * X1) = X1 * u + X0 := by
-    rw [hu]; ring
-  rw [hF, add_pow, map_sum]
-  have key : ∀ m ∈ Finset.range (n + 1), m ≠ 1 →
-      MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) k + Finsupp.single 1 1)
-        ((X1 * u) ^ m * X0 ^ (n - m) * (n.choose m : MvPowerSeries (Fin 2) A)) = 0 := by
-    intro m _ hm
-    rcases Nat.lt_or_ge m 1 with h | h
-    · have m0 : m = 0 := by omega
-      subst m0
-      simp only [pow_zero, one_mul, Nat.choose_zero_right, Nat.cast_one, mul_one, Nat.sub_zero]
-      rw [hX0, MvPowerSeries.coeff_X_pow, if_neg]
-      intro hc
-      have := DFunLike.congr_fun hc 1
-      simp at this
-    · have hd : X1 ^ 2 ∣ (X1 * u) ^ m * X0 ^ (n - m) * (n.choose m : MvPowerSeries (Fin 2) A) := by
-        apply Dvd.dvd.mul_right
-        apply Dvd.dvd.mul_right
-        rw [mul_pow]
-        exact Dvd.dvd.mul_right (pow_dvd_pow _ (by omega)) _
-      rw [hX1] at hd
-      rw [MvPowerSeries.X_pow_dvd_iff] at hd
-      apply hd
-      simp
-  rcases Nat.eq_zero_or_pos n with hn | hn
-  · subst hn
-    simp only [zero_add, Finset.sum_range_one, pow_zero, Nat.sub_zero, one_mul,
-      Nat.choose_zero_right, Nat.cast_one, Nat.cast_zero, zero_mul]
-    rw [MvPowerSeries.coeff_one, if_neg]
-    intro hc
-    have := DFunLike.congr_fun hc 1
+open MvPowerSeries in
+lemma coeff_pow_aux {A : Type} [CommRing A] (beta : A) (m d : ℕ) :
+    MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) m + Finsupp.single 1 1)
+      ((X 0 + X 1 + C beta * (X 0 * X 1) : MvPowerSeries (Fin 2) A) ^ d)
+      = (if d = m + 1 then ((m + 1 : ℕ) : A) else 0) + (if d = m then beta * (m : A) else 0) := by
+  obtain ⟨k, hk⟩ := Polynomial.powAddExpansion (X 0 : MvPowerSeries (Fin 2) A)
+    (X 1 * (1 + C beta * X 0)) d
+  have h : (X 0 + X 1 + C beta * (X 0 * X 1) : MvPowerSeries (Fin 2) A) ^ d
+      = X 0 ^ d + C (d : A) * (X 0 ^ (d - 1)) * X 1 + C ((d : A) * beta) * (X 0 ^ (d - 1 + 1)) * X 1
+        + (k * (1 + C beta * X 0) ^ 2) * X 1 * X 1 := by
+    have h1 : (X 0 + X 1 + C beta * (X 0 * X 1) : MvPowerSeries (Fin 2) A)
+      = X 0 + X 1 * (1 + C beta * X 0) := by ring
+    rw [h1, hk, map_mul, map_natCast]
+    ring
+  have e1 : ∀ i j : ℕ, (Finsupp.single (0 : Fin 2) i = Finsupp.single 0 j) ↔ i = j := by
+    intro i j
+    exact (Finsupp.single_injective _).eq_iff
+  have h0 : MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) m + Finsupp.single 1 1)
+      (X 0 ^ d : MvPowerSeries (Fin 2) A) = 0 := by
+    rw [coeff_X_pow, if_neg]
+    intro h
+    have := DFunLike.congr_fun h 1
     simp at this
-  · rw [Finset.sum_eq_single_of_mem 1 (Finset.mem_range.2 (by omega)) key]
-    have e1 : (X1 * u) ^ 1 * X0 ^ (n - 1) * (n.choose 1 : MvPowerSeries (Fin 2) A)
-        = MvPowerSeries.C (n : A) * (X1 * X0 ^ (n - 1))
-          + MvPowerSeries.C ((n : A) * beta) * (X1 * X0 ^ n) := by
-      have h2 : X0 ^ n = X0 ^ (n - 1) * X0 := by
-        rw [← pow_succ]; congr 1; omega
-      rw [Nat.choose_one_right, h2, hu]
-      simp only [map_mul, map_natCast, pow_one]
-      ring
-    have mono : ∀ j : ℕ, MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) k + Finsupp.single 1 1)
-        (X1 * X0 ^ j) = if j = k then (1 : A) else 0 := by
-      intro j
-      have : X1 * X0 ^ j
-          = MvPowerSeries.monomial (Finsupp.single (1 : Fin 2) 1 + Finsupp.single 0 j) (1 : A) := by
-        rw [hX1, hX0, MvPowerSeries.X_pow_eq, MvPowerSeries.X_def,
-          MvPowerSeries.monomial_mul_monomial, mul_one]
-      rw [this, MvPowerSeries.coeff_monomial]
-      by_cases h : j = k
-      · rw [if_pos h, if_pos]
-        rw [h, add_comm]
-      · rw [if_neg h, if_neg]
-        intro hc
-        have := DFunLike.congr_fun hc 0
-        simp at this
-        exact h this.symm
-    rw [e1, map_add, MvPowerSeries.coeff_C_mul, MvPowerSeries.coeff_C_mul, mono, mono]
-    have : (n - 1 = k) = (n = k + 1) := by
-      apply propext; omega
-    simp only [this]
-    ring
+  have h3 : MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) m)
+      ((k * (1 + C beta * X 0) ^ 2) * X 1 : MvPowerSeries (Fin 2) A) = 0 := by
+    generalize k * (1 + C beta * X 0) ^ 2 = q
+    rw [X, coeff_mul_monomial, if_neg]
+    intro h
+    have := h 1
+    simp at this
+  have hX : ∀ q : MvPowerSeries (Fin 2) A,
+      MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) m + Finsupp.single 1 1) (q * X 1)
+        = MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) m) q := by
+    intro q
+    rw [X, coeff_add_mul_monomial, mul_one]
+  rw [h, map_add, map_add, map_add, h0, hX, hX, hX, h3, coeff_C_mul, coeff_C_mul,
+    coeff_X_pow, coeff_X_pow]
+  simp only [e1]
+  rcases d with _ | d
+  · rcases m with _ | m <;> simp
+  · by_cases h1 : m = d
+    · subst h1; simp
+    · by_cases h2 : m = d + 1
+      · subst h2; simp [mul_comm]
+      · have h3 : ¬ d = m := fun h => h1 h.symm
+        have h4 : ¬ d + 1 = m := fun h => h2 h.symm
+        simp [h1, h2, h3, h4]
 
-theorem log_coeff (beta : A) (f : PowerSeries A) (hf : IsLog beta f) :
-    ∀ n : ℕ, 1 ≤ n → (n : A) * coeff n f = (-beta) ^ (n - 1) := by
-  obtain ⟨h0, h1, heq⟩ := hf
-  have hrec : ∀ k : ℕ, 1 ≤ k →
-      ((k + 1 : ℕ) : A) * coeff (k + 1) f + beta * ((k : A) * coeff k f) = 0 := by
-    intro k hk
-    set m := Finsupp.single (0 : Fin 2) k + Finsupp.single 1 1 with hm
-    have hc := congrArg (MvPowerSeries.coeff m) heq
-    have hs : PowerSeries.HasSubst (MvPowerSeries.X 0 + MvPowerSeries.X 1
-        + MvPowerSeries.C beta * (MvPowerSeries.X 0 * MvPowerSeries.X 1)
-          : MvPowerSeries (Fin 2) A) := PowerSeries.HasSubst.of_constantCoeff_zero (by simp)
-    have hX : ∀ i : Fin 2, MvPowerSeries.coeff m
-        (f.subst (MvPowerSeries.X i : MvPowerSeries (Fin 2) A)) = 0 := by
-      intro i
-      rw [PowerSeries.coeff_subst (PowerSeries.HasSubst.of_constantCoeff_zero (by simp))]
-      apply finsum_eq_zero_of_forall_eq_zero
-      intro d
-      rw [MvPowerSeries.coeff_X_pow, if_neg, smul_zero]
-      intro hc
-      fin_cases i
-      · have := DFunLike.congr_fun hc 1
-        simp [hm] at this
-      · have := DFunLike.congr_fun hc 0
-        simp [hm] at this
-        omega
-    rw [map_add, hX 0, hX 1, add_zero, PowerSeries.coeff_subst hs] at hc
-    have hsum : (∑ᶠ d : ℕ, coeff d f • MvPowerSeries.coeff m
-          ((MvPowerSeries.X 0 + MvPowerSeries.X 1
-            + MvPowerSeries.C beta * (MvPowerSeries.X 0 * MvPowerSeries.X 1)
-              : MvPowerSeries (Fin 2) A) ^ d))
-        = ∑ d ∈ ({k + 1, k} : Finset ℕ), coeff d f • ((d : A) *
-            ((if d = k + 1 then 1 else 0) + beta * (if d = k then 1 else 0))) := by
-      rw [finsum_eq_sum_of_support_subset _ (s := ({k + 1, k} : Finset ℕ))]
-      · exact Finset.sum_congr rfl (fun d _ => by rw [hm, coeff_F_pow])
-      · intro d hd
-        rw [Function.mem_support, hm, coeff_F_pow] at hd
-        simp only [Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
-          Set.mem_singleton_iff]
-        by_contra hcon
-        rw [not_or] at hcon
-        apply hd
-        rw [if_neg hcon.1, if_neg hcon.2]
-        simp
-    rw [hsum, Finset.sum_pair (by omega)] at hc
-    have a1 : ¬ (k + 1 = k) := by omega
-    have a2 : ¬ (k = k + 1) := by omega
-    simp only [if_true, if_neg a1, if_neg a2, mul_zero, add_zero, zero_add, mul_one,
-      smul_eq_mul] at hc
-    rw [← hc]
-    ring
-  intro n hn
-  induction n, hn using Nat.le_induction with
-  | base => simp [h1]
-  | succ k hk ih =>
-    have := hrec k hk
-    rw [ih] at this
-    rw [Nat.add_sub_cancel, eq_neg_of_add_eq_zero_left this]
-    have : (-beta) ^ k = (-beta) ^ (k - 1) * (-beta) := by
-      rw [← pow_succ]; congr 1; omega
-    rw [this]
-    ring
+lemma rec_aux {A : Type} [CommRing A] (beta : A) (f : PowerSeries A)
+    (hf : OMA.S_mo_27121.IsLog beta f) (m : ℕ) :
+    ((m + 1 : ℕ) : A) * PowerSeries.coeff (m + 1) f + beta * (m : A) * PowerSeries.coeff m f
+      = if m = 0 then 1 else 0 := by
+  obtain ⟨h0, h1, h⟩ := hf
+  have hs : ∀ i : Fin 2, PowerSeries.HasSubst (MvPowerSeries.X i : MvPowerSeries (Fin 2) A) :=
+    fun i => PowerSeries.HasSubst.of_constantCoeff_zero (by simp)
+  have hg : PowerSeries.HasSubst (MvPowerSeries.X 0 + MvPowerSeries.X 1
+      + MvPowerSeries.C beta * (MvPowerSeries.X 0 * MvPowerSeries.X 1) : MvPowerSeries (Fin 2) A) :=
+    PowerSeries.HasSubst.of_constantCoeff_zero (by simp)
+  have H := congrArg (MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) m + Finsupp.single 1 1)) h
+  rw [map_add, PowerSeries.coeff_subst hg, PowerSeries.coeff_subst (hs 0),
+    PowerSeries.coeff_subst (hs 1)] at H
+  simp only [coeff_pow_aux] at H
+  have hL : (∑ᶠ d : ℕ, PowerSeries.coeff d f • ((if d = m + 1 then ((m + 1 : ℕ) : A) else 0)
+      + (if d = m then beta * (m : A) else 0)))
+      = ((m + 1 : ℕ) : A) * PowerSeries.coeff (m + 1) f
+        + beta * (m : A) * PowerSeries.coeff m f := by
+    rw [finsum_eq_sum_of_support_subset (s := {m + 1, m})]
+    · rw [Finset.sum_pair (by omega)]
+      simp [mul_comm]
+    · intro d hd
+      by_contra hc
+      simp only [Finset.coe_insert, Finset.coe_singleton, Set.mem_insert_iff,
+        Set.mem_singleton_iff, not_or] at hc
+      exact hd (by simp [hc.1, hc.2])
+  have hR0 : ∀ d : ℕ, MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) m + Finsupp.single 1 1)
+      (MvPowerSeries.X 0 ^ d : MvPowerSeries (Fin 2) A) = 0 := by
+    intro d
+    rw [MvPowerSeries.coeff_X_pow, if_neg]
+    intro h
+    have := DFunLike.congr_fun h 1
+    simp at this
+  have hR1 : ∀ d : ℕ, MvPowerSeries.coeff (Finsupp.single (0 : Fin 2) m + Finsupp.single 1 1)
+      (MvPowerSeries.X 1 ^ d : MvPowerSeries (Fin 2) A) = if d = 1 ∧ m = 0 then 1 else 0 := by
+    intro d
+    rw [MvPowerSeries.coeff_X_pow]
+    congr 1
+    apply propext
+    constructor
+    · intro h
+      have a := DFunLike.congr_fun h 1
+      have b := DFunLike.congr_fun h 0
+      simp at a b
+      exact ⟨a.symm, b⟩
+    · rintro ⟨rfl, rfl⟩
+      simp
+  rw [hL] at H
+  rw [H]
+  simp only [hR0, hR1, smul_zero, finsum_zero, zero_add]
+  rw [finsum_eq_single _ 1 (by intro d hd; simp [hd])]
+  simp [h1]
 
-theorem no_log (beta : A) (p : ℕ) (hp : 2 ≤ p) (h0 : (p : A) = 0) (hb : beta ^ (p - 1) ≠ 0) :
-    ¬ ∃ f : PowerSeries A, IsLog beta f := by
-  rintro ⟨f, hf⟩
-  have h := log_coeff beta f hf p (by omega)
-  rw [h0, zero_mul, neg_pow] at h
-  apply hb
-  have := congrArg ((-1 : A) ^ (p - 1) * ·) h
-  simp only [mul_zero, ← mul_assoc, ← mul_pow, neg_mul_neg, mul_one, one_pow, one_mul] at this
-  exact this.symm
+lemma part1 {A : Type} [CommRing A] (beta : A) (f : PowerSeries A)
+    (hf : OMA.S_mo_27121.IsLog beta f) (m : ℕ) :
+    ((m + 1 : ℕ) : A) * PowerSeries.coeff (m + 1) f = (-beta) ^ m := by
+  induction m with
+  | zero => simpa using rec_aux beta f hf 0
+  | succ m ih =>
+    have h := rec_aux beta f hf (m + 1)
+    rw [if_neg (by omega), mul_assoc, ih] at h
+    rw [pow_succ]
+    linear_combination h
 
-theorem exp_one_zero [Algebra ℚ A] (n : A) (hn : IsNilpotent n) (h : IsNilpotent.exp n = 1) :
-    n = 0 := by
-  obtain ⟨k, hk⟩ := hn
-  have hk' : n ^ (k + 2) = 0 := by rw [pow_add, hk, zero_mul]
-  rw [IsNilpotent.exp_eq_sum hk'] at h
-  rw [Finset.sum_range_succ', Finset.sum_range_succ'] at h
-  simp only [zero_add, pow_one, Nat.factorial_one, Nat.cast_one, inv_one, one_smul, pow_zero,
-    Nat.factorial_zero] at h
-  set w : A := ∑ i ∈ Finset.range k, (((i + 1 + 1).factorial : ℚ)⁻¹) • n ^ (i + 1) with hw
-  have hs : (∑ i ∈ Finset.range k, (((i + 1 + 1).factorial : ℚ)⁻¹) • n ^ (i + 1 + 1)) = n * w := by
-    rw [hw, Finset.mul_sum]
-    refine Finset.sum_congr rfl (fun i _ => ?_)
-    rw [mul_smul_comm, ← pow_succ']
-  have hwn : IsNilpotent w := by
-    apply isNilpotent_sum
+lemma exp_aux {A : Type} [CommRing A] [Algebra ℚ A] (a : A) (ha : IsNilpotent a) :
+    ∃ c, IsNilpotent.exp a = 1 + a + a ^ 2 * c := by
+  obtain ⟨k, hk⟩ := ha
+  have h2 : a ^ (k + 2) = 0 := by rw [pow_add, hk, zero_mul]
+  rw [IsNilpotent.exp_eq_sum h2, Finset.sum_range_succ', Finset.sum_range_succ']
+  refine ⟨∑ i ∈ Finset.range k, ((i + 1 + 1).factorial : ℚ)⁻¹ • a ^ i, ?_⟩
+  rw [Finset.mul_sum]
+  have : ∀ i ∈ Finset.range k, ((i + 1 + 1).factorial : ℚ)⁻¹ • a ^ (i + 1 + 1)
+      = a ^ 2 * (((i + 1 + 1).factorial : ℚ)⁻¹ • a ^ i) := by
     intro i _
-    exact (IsNilpotent.pow_succ i ⟨k, hk⟩).smul _
-  have h2 : n * (1 + w) = 0 := by
-    rw [hs] at h
-    have : n * w + n = 0 := by
-      have := congrArg (· - 1) h
-      simpa using this
-    rw [mul_add, mul_one, add_comm]
-    exact this
-  exact (hwn.isUnit_one_add.mul_left_eq_zero).1 h2
+    rw [mul_smul_comm]
+    congr 1
+    ring
+  rw [Finset.sum_congr rfl this]
+  simp
+  ring
 
-theorem chern [Algebra ℚ A] (beta : Aˣ) :
-    let e : A → A := fun s => ((beta⁻¹ : Aˣ) : A) * (IsNilpotent.exp ((beta : A) * s) - 1)
-    (∀ s t : A, IsNilpotent s → IsNilpotent t → e (s + t) = e s + e t + (beta : A) * (e s * e t)) ∧
-    (∀ s : A, IsNilpotent s → IsNilpotent (e s)) ∧
-    (∀ s t : A, IsNilpotent s → IsNilpotent t → e s = e t → s = t) := by
-  intro e
-  have hn : ∀ s : A, IsNilpotent s → IsNilpotent ((beta : A) * s) :=
-    fun s hs => (Commute.all _ _).isNilpotent_mul_left hs
-  have hadd : ∀ s t : A, IsNilpotent s → IsNilpotent t →
-      IsNilpotent.exp ((beta : A) * (s + t))
-        = IsNilpotent.exp ((beta : A) * s) * IsNilpotent.exp ((beta : A) * t) := by
-    intro s t hs ht
-    rw [mul_add, IsNilpotent.exp_add_of_commute (Commute.all _ _) (hn s hs) (hn t ht)]
-  refine ⟨fun s t hs ht => ?_, fun s hs => ?_, fun s t hs ht h => ?_⟩
-  · have hb : (beta : A) * ((beta⁻¹ : Aˣ) : A) = 1 := beta.mul_inv
-    simp only [e]
-    rw [hadd s t hs ht]
-    linear_combination (-(((beta⁻¹ : Aˣ) : A) * (IsNilpotent.exp ((beta : A) * s) - 1)
-      * (IsNilpotent.exp ((beta : A) * t) - 1))) * hb
-  · exact (Commute.all _ _).isNilpotent_mul_left
-      (IsNilpotent.isNilpotent_exp_sub_one (hn s hs))
-  · have h1 : IsNilpotent.exp ((beta : A) * s) = IsNilpotent.exp ((beta : A) * t) := by
-      have := (beta⁻¹).isUnit.mul_left_cancel h
-      exact sub_left_injective this
-    have hst : IsNilpotent (s - t) := (Commute.all _ _).isNilpotent_sub hs ht
-    have h2 : IsNilpotent.exp ((beta : A) * (s - t)) = 1 := by
-      have h3 := hadd (s - t) t hst ht
-      rw [sub_add_cancel, h1] at h3
-      exact ((IsNilpotent.isUnit_exp (hn t ht)).mul_right_cancel
-        (by rw [one_mul]; exact h3)).symm
-    have h4 := exp_one_zero _ (hn _ hst) h2
-    rw [beta.isUnit.mul_right_eq_zero, sub_eq_zero] at h4
-    exact h4
+end OMA_Helpers
 
-end W_mo_27121
-
-open W_mo_27121 in
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_27121.main := by
-  refine ⟨fun A _ beta f hf n hn => log_coeff beta f hf n hn,
-    fun A _ beta p hp h0 hb => no_log beta p hp h0 hb, ?_, fun A _ _ beta => chern beta⟩
-  rintro ⟨f, hf⟩
-  have h := log_coeff (1 : ℤ) f hf 2 (by norm_num)
-  norm_num at h
-  omega
+  have P1 : ∀ (A : Type) [CommRing A] (beta : A) (f : PowerSeries A),
+      OMA.S_mo_27121.IsLog beta f →
+        ∀ n : ℕ, 1 ≤ n → (n : A) * PowerSeries.coeff n f = (-beta) ^ (n - 1) := by
+    intro A _ beta f hf n hn
+    obtain ⟨m, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+    exact part1 beta f hf m
+  refine ⟨P1, ?_, ?_, ?_⟩
+  · rintro A _ beta p hp h0 hb ⟨f, hf⟩
+    have h := P1 A beta f hf p (by omega)
+    rw [h0, zero_mul, neg_pow] at h
+    apply hb
+    have h2 : ((-1 : A) ^ (p - 1)) * (-1) ^ (p - 1) = 1 := by
+      rw [← mul_pow]; simp
+    calc beta ^ (p - 1) = ((-1 : A) ^ (p - 1)) * ((-1) ^ (p - 1) * beta ^ (p - 1)) := by
+          rw [← mul_assoc, h2, one_mul]
+      _ = 0 := by rw [← h, mul_zero]
+  · rintro ⟨f, hf⟩
+    have h := P1 ℤ 1 f hf 2 (by omega)
+    norm_num at h
+    omega
+  · intro A _ _ beta e
+    have hbb : ((beta⁻¹ : Aˣ) : A) * (beta : A) = 1 := by simp
+    have hn : ∀ s : A, IsNilpotent s → IsNilpotent ((beta : A) * s) :=
+      fun s hs => (Commute.all _ _).isNilpotent_mul_left hs
+    refine ⟨?_, ?_, ?_⟩
+    · intro s t hs ht
+      simp only [e]
+      rw [mul_add, IsNilpotent.exp_add_of_commute (Commute.all _ _) (hn s hs) (hn t ht)]
+      generalize IsNilpotent.exp ((beta : A) * s) = E
+      generalize IsNilpotent.exp ((beta : A) * t) = F
+      linear_combination (-((beta⁻¹ : Aˣ) : A) * (E - 1) * (F - 1)) * hbb
+    · intro s hs
+      obtain ⟨c, hc⟩ := exp_aux _ (hn s hs)
+      have : e s = (((beta⁻¹ : Aˣ) : A) * (1 + beta * s * c)) * (beta * s) := by
+        simp only [e]
+        rw [hc]; ring
+      rw [this]
+      exact (Commute.all _ _).isNilpotent_mul_left (hn s hs)
+    · intro s t hs ht hst
+      simp only [e] at hst
+      have h1 : IsNilpotent.exp ((beta : A) * s) = IsNilpotent.exp ((beta : A) * t) := by
+        have := (Units.mul_right_inj beta⁻¹).mp hst
+        linear_combination this
+      have hd : IsNilpotent ((beta : A) * (s - t)) :=
+        hn _ ((Commute.all _ _).isNilpotent_sub hs ht)
+      have h2 : (beta : A) * s = beta * t + beta * (s - t) := by ring
+      rw [h2, IsNilpotent.exp_add_of_commute (Commute.all _ _) (hn t ht) hd] at h1
+      have h3 : IsNilpotent.exp ((beta : A) * (s - t)) = 1 := by
+        have hu := IsNilpotent.isUnit_exp (hn t ht)
+        exact hu.mul_left_cancel (by rw [h1, mul_one])
+      obtain ⟨c, hc⟩ := exp_aux _ hd
+      rw [h3] at hc
+      have hu : IsUnit (1 + (beta : A) * (s - t) * c) :=
+        IsNilpotent.isUnit_one_add ((Commute.all _ _).isNilpotent_mul_right hd)
+      have h4 : (1 + (beta : A) * (s - t) * c) * (beta * (s - t)) = 0 := by
+        linear_combination -hc
+      have h5 := (hu.mul_right_eq_zero).mp h4
+      have h6 := (Units.mul_right_eq_zero beta).mp h5
+      exact sub_eq_zero.mp h6

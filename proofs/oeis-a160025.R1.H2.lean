@@ -1,5 +1,4 @@
 import OMAReductions.R_oeis_a160025_R1
-import Mathlib.RingTheory.Polynomial.Eisenstein.Criterion
 
 -- Admissibility for OEIS A160025, reduction R1 by @hafidh561.
 -- Credit: @alan008
