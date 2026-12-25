@@ -1,393 +1,276 @@
--- Credit: @GusEllerm
 import OMAReductions.R_mo_291908_R1_H3_R1
+import Mathlib
 
-open Finset
+-- Credit: @GusEllerm
 
-namespace OMA_mo_291908_R1_H3_R1_H2
+-- Credit: @bigdegenenergy
 
-private lemma two_mul_div_sub_le_one (n m : ℕ) : (2 * n) / m ≤ 2 * (n / m) + 1 := by
-  by_cases hm : m = 0
-  · subst hm; simp
-  have h1 : n = m * (n / m) + n % m := (Nat.div_add_mod n m).symm
-  have h2 : n % m < m := Nat.mod_lt n (Nat.pos_of_ne_zero hm)
-  have h3 : 2 * n < m * (2 * (n / m) + 2) := by nlinarith
-  have h4 : (2 * n) / m < 2 * (n / m) + 2 := (Nat.div_lt_iff_lt_mul (Nat.pos_of_ne_zero hm)).mpr (by linarith)
-  omega
+namespace OMA.P_mo_291908_R1_H3_R1_H2
 
-/-- Every prime power dividing `C(2n, n)` is at most `2n`. -/
-private lemma pow_factorization_choose_le {n p : ℕ} (hn : 1 ≤ n) (hp : p.Prime) :
-    p ^ ((Nat.choose (2 * n) n).factorization p) ≤ 2 * n := by
-  have : Fact p.Prime := ⟨hp⟩
-  have hch_pos : 0 < Nat.choose (2 * n) n := Nat.choose_pos (by omega)
-  have hfac_n : n.factorial ≠ 0 := Nat.factorial_ne_zero n
-  have hmul : Nat.choose (2 * n) n * (n.factorial * n.factorial) = (2 * n).factorial := by
-    have h := Nat.choose_mul_factorial_mul_factorial (show n ≤ 2 * n by omega)
-    have hsub : 2 * n - n = n := by omega
-    rw [hsub] at h
+private lemma eventually_log_le_mul (c : ℝ) (hc : 0 < c) :
+    ∃ X₀ : ℝ, 1 ≤ X₀ ∧ ∀ x : ℝ, X₀ ≤ x → Real.log x ≤ c * x := by
+  have h := Real.isLittleO_log_id_atTop.bound hc
+  rw [Filter.eventually_atTop] at h
+  obtain ⟨X₁, hX₁⟩ := h
+  refine ⟨max X₁ 1, le_max_right _ _, fun x hx => ?_⟩
+  have hx1 : 1 ≤ x := le_trans (le_max_right _ _) hx
+  have hbound := hX₁ x (le_trans (le_max_left _ _) hx)
+  rw [Real.norm_eq_abs, abs_of_nonneg (Real.log_nonneg hx1), id_eq,
+    Real.norm_eq_abs, abs_of_nonneg (by linarith)] at hbound
+  exact hbound
+
+private lemma nth_prime_le_nine_mul_log :
+    ∃ N₀ : ℕ, 100 ≤ N₀ ∧ ∀ n : ℕ, N₀ ≤ n →
+      (Nat.nth Nat.Prime n : ℝ) ≤ 9 * (n : ℝ) * Real.log (n : ℝ) := by
+  obtain ⟨X₀, _, hX₀⟩ := eventually_log_le_mul (1 / 16) (by norm_num)
+  refine ⟨max 100 (Nat.ceil X₀), le_max_left _ _, fun n hn => ?_⟩
+  have hn100_nat : 100 ≤ n := le_trans (le_max_left _ _) hn
+  have hn100 : (100 : ℝ) ≤ (n : ℝ) := by exact_mod_cast hn100_nat
+  have hnX₀ : X₀ ≤ (n : ℝ) :=
+    le_trans (Nat.le_ceil X₀) (by exact_mod_cast (le_trans (le_max_right _ _) hn))
+  have hexp2 : Real.exp 2 < (100 : ℝ) := by
+    have h1 : Real.exp 1 < 2.7182818286 := Real.exp_one_lt_d9
+    have h2 : Real.exp 2 = Real.exp 1 * Real.exp 1 := by
+      rw [← Real.exp_add]
+      norm_num
+    have hpos : 0 < Real.exp 1 := Real.exp_pos 1
+    nlinarith
+  have hlogn_ge2 : (2 : ℝ) ≤ Real.log (n : ℝ) := by
+    have h := Real.log_le_log (Real.exp_pos 2) (le_of_lt (lt_of_lt_of_le hexp2 hn100))
+    rwa [Real.log_exp] at h
+  have hlogn_pos : 0 < Real.log (n : ℝ) := by linarith
+  have hlogn_le : Real.log (n : ℝ) ≤ (1 / 16) * (n : ℝ) := hX₀ (n : ℝ) hnX₀
+  let N : ℕ := Nat.ceil (8 * (n : ℝ) * Real.log (n : ℝ))
+  have hN_ge : 8 * (n : ℝ) * Real.log (n : ℝ) ≤ (N : ℝ) := Nat.le_ceil _
+  have hN_lt : (N : ℝ) < 8 * (n : ℝ) * Real.log (n : ℝ) + 1 :=
+    Nat.ceil_lt_add_one (by positivity)
+  have hN_le9 : (N : ℝ) ≤ 9 * (n : ℝ) * Real.log (n : ℝ) := by nlinarith
+  have hN_ge_n : (n : ℝ) ≤ (N : ℝ) := by nlinarith
+  have hN_ge100 : (100 : ℝ) ≤ (N : ℝ) := le_trans hn100 hN_ge_n
+  have hN_le_sq : (N : ℝ) ≤ (n : ℝ) ^ 2 := by nlinarith
+  have hlogN_le : Real.log (N : ℝ) ≤ 2 * Real.log (n : ℝ) := by
+    have h1 : Real.log (N : ℝ) ≤ Real.log ((n : ℝ) ^ 2) :=
+      Real.log_le_log (by linarith) hN_le_sq
+    rw [Real.log_pow] at h1
+    push_cast at h1
+    exact h1
+  have hlogN_pos : 0 < Real.log (N : ℝ) := Real.log_pos (by linarith)
+  have hlogN1_le : Real.log ((N : ℝ) + 1) ≤ (1 / 16) * ((N : ℝ) + 1) :=
+    hX₀ ((N : ℝ) + 1) (by linarith)
+  have hlog2 : (0.6931471803 : ℝ) < Real.log 2 := Real.log_two_gt_d9
+  have hnum_ge : (1 / 2) * (N : ℝ) ≤ (N : ℝ) * Real.log 2 - Real.log ((N : ℝ) + 1) := by
+    nlinarith
+  have hpi : ((N : ℝ) * Real.log 2 - Real.log ((N : ℝ) + 1)) / Real.log (N : ℝ) ≤
+      (Nat.primeCounting N : ℝ) := by
+    simpa [Nat.cast_add, Nat.cast_one] using Chebyshev.pi_ge N
+  have hpi_ge_2n : 2 * (n : ℝ) ≤ (Nat.primeCounting N : ℝ) := by
+    have h1 : 2 * (n : ℝ) ≤ ((1 / 2) * (N : ℝ)) / (2 * Real.log (n : ℝ)) := by
+      rw [le_div_iff₀ (by positivity)]
+      nlinarith
+    have h2 : ((1 / 2) * (N : ℝ)) / (2 * Real.log (n : ℝ)) ≤
+        ((1 / 2) * (N : ℝ)) / Real.log (N : ℝ) :=
+      div_le_div_of_nonneg_left (by positivity) hlogN_pos hlogN_le
+    have h3 : ((1 / 2) * (N : ℝ)) / Real.log (N : ℝ) ≤
+        ((N : ℝ) * Real.log 2 - Real.log ((N : ℝ) + 1)) / Real.log (N : ℝ) :=
+      div_le_div_of_nonneg_right hnum_ge (le_of_lt hlogN_pos)
     linarith
-  have hvp : padicValNat p (Nat.choose (2 * n) n) + 2 * padicValNat p n.factorial =
-      padicValNat p (2 * n).factorial := by
-    have h1 := congrArg (padicValNat p) hmul
-    rw [padicValNat.mul hch_pos.ne' (mul_ne_zero hfac_n hfac_n),
-      padicValNat.mul hfac_n hfac_n] at h1
+  have hn_lt_pi : n < Nat.primeCounting N := by
+    have : (n : ℝ) < (Nat.primeCounting N : ℝ) := by linarith
+    exact_mod_cast this
+  have hnth_le_N : Nat.nth Nat.Prime n ≤ N := by
+    by_contra hgt
+    push Not at hgt
+    have hmono : Nat.primeCounting' (N + 1) ≤ Nat.primeCounting' (Nat.nth Nat.Prime n) :=
+      Nat.monotone_primeCounting' hgt
+    rw [Nat.primeCounting'_nth_eq, ← Nat.primeCounting_eq_primeCounting'_succ] at hmono
     omega
-  set b := Nat.log p (2 * n) + 1
-  have hlog2 : Nat.log p (2 * n) < b := Nat.lt_succ_self _
-  have hlog1 : Nat.log p n < b := lt_of_le_of_lt (Nat.log_mono_right (by omega)) hlog2
-  rw [padicValNat_factorial hlog1, padicValNat_factorial hlog2] at hvp
-  have hsum_le : ∑ i ∈ Finset.Ico 1 b, (2 * n) / p ^ i ≤
-      2 * (∑ i ∈ Finset.Ico 1 b, n / p ^ i) + Nat.log p (2 * n) := by
-    rw [Finset.mul_sum]
-    have hcard : Nat.log p (2 * n) = ∑ _i ∈ Finset.Ico 1 b, (1 : ℕ) := by
-      simp [b]
-    rw [hcard, ← Finset.sum_add_distrib]
-    exact Finset.sum_le_sum fun i _ => two_mul_div_sub_le_one n (p ^ i)
-  have hle_log : (Nat.choose (2 * n) n).factorization p ≤ Nat.log p (2 * n) := by
-    rw [Nat.factorization_def _ hp]
-    omega
-  calc p ^ ((Nat.choose (2 * n) n).factorization p)
-      ≤ p ^ Nat.log p (2 * n) := Nat.pow_le_pow_right hp.pos hle_log
-    _ ≤ 2 * n := Nat.pow_log_le_self p (by omega)
+  exact le_trans (by exact_mod_cast hnth_le_N) hN_le9
 
-/-- Elementary Chebyshev lower bound: `4^n ≤ (2n + 1) * (2n)^(Nat.count Nat.Prime (2n + 1))`. -/
-private lemma four_pow_le_chebyshev {n : ℕ} (hn : 1 ≤ n) :
-    4 ^ n ≤ (2 * n + 1) * (2 * n) ^ (Nat.count Nat.Prime (2 * n + 1)) := by
-  have hch_pos : 0 < Nat.choose (2 * n) n := Nat.choose_pos (by omega)
-  have hsum : 4 ^ n ≤ (2 * n + 1) * Nat.choose (2 * n) n := by
-    have h1 : 4 ^ n = 2 ^ (2 * n) := by rw [pow_mul]; norm_num
-    rw [h1, ← Nat.sum_range_choose (2 * n)]
-    have h2 : ∑ m ∈ Finset.range (2 * n + 1), Nat.choose (2 * n) m ≤
-        ∑ _m ∈ Finset.range (2 * n + 1), Nat.choose (2 * n) n := by
-      refine Finset.sum_le_sum fun m _ => ?_
-      have hmid := Nat.choose_le_middle m (2 * n)
-      have hdiv : 2 * n / 2 = n := by omega
-      rwa [hdiv] at hmid
-    simpa [Finset.sum_const, smul_eq_mul] using h2
-  have hch_le : Nat.choose (2 * n) n ≤ (2 * n) ^ (Nat.count Nat.Prime (2 * n + 1)) := by
-    have hfac := Nat.prod_factorization_pow_eq_self hch_pos.ne'
-    rw [← hfac, Finsupp.prod]
-    have hsub : (Nat.choose (2 * n) n).factorization.support ⊆
-        (Finset.range (2 * n + 1)).filter Nat.Prime := by
-      intro p hp
-      rw [Nat.support_factorization, Nat.mem_primeFactors] at hp
-      rw [Finset.mem_filter, Finset.mem_range]
-      refine ⟨?_, hp.1⟩
-      have hpow := pow_factorization_choose_le hn hp.1
-      have hpos : 1 ≤ (Nat.choose (2 * n) n).factorization p :=
-        Nat.pos_of_ne_zero (Finsupp.mem_support_iff.mp (by rw [Nat.support_factorization]; exact Nat.mem_primeFactors.mpr hp))
-      have hple : p ≤ p ^ ((Nat.choose (2 * n) n).factorization p) :=
-        le_self_pow₀ hp.1.one_le (by omega)
-      omega
-    have hprod1 : ∏ p ∈ (Nat.choose (2 * n) n).factorization.support,
-          p ^ ((Nat.choose (2 * n) n).factorization p) ≤
-        ∏ _p ∈ (Nat.choose (2 * n) n).factorization.support, (2 * n) := by
-      refine Finset.prod_le_prod' fun p hp => ?_
-      have hp_prime : p.Prime := (Finset.mem_filter.mp (hsub hp)).2
-      exact pow_factorization_choose_le hn hp_prime
-    have hprod2 : ∏ _p ∈ (Nat.choose (2 * n) n).factorization.support, (2 * n) ≤
-        ∏ _p ∈ (Finset.range (2 * n + 1)).filter Nat.Prime, (2 * n) :=
-      Finset.prod_le_prod_of_subset_of_one_le' hsub fun _ _ _ => by omega
-    have hcard : ((Finset.range (2 * n + 1)).filter Nat.Prime).card =
-        Nat.count Nat.Prime (2 * n + 1) := by
-      rw [Nat.count_eq_card_filter_range]
-    have hprod3 : ∏ _p ∈ (Finset.range (2 * n + 1)).filter Nat.Prime, (2 * n) =
-        (2 * n) ^ (Nat.count Nat.Prime (2 * n + 1)) := by
-      rw [Finset.prod_const, hcard]
-    exact le_trans hprod1 (le_trans hprod2 hprod3.le)
-  exact le_trans hsum (Nat.mul_le_mul_left (2 * n + 1) hch_le)
-
-/-- Elementary `log` upper bound: for `ε > 0` and `y > 0`, `log y ≤ ε * y + log (1 / ε)`. -/
-private lemma log_le_linear {ε y : ℝ} (hε : 0 < ε) (hy : 0 < y) :
-    Real.log y ≤ ε * y + Real.log (1 / ε) := by
-  have h1 : Real.log (ε * y) ≤ ε * y := by
-    have := Real.log_le_sub_one_of_pos (mul_pos hε hy)
+private lemma factorial_rpow_ge {s : ℕ} (hs : 2 ≤ s) {α : ℝ} (hα : 0 < α) :
+    Real.exp (α * ((s : ℝ) * Real.log (s : ℝ) - (s : ℝ))) ≤ (Nat.factorial s : ℝ) ^ α := by
+  have hs_pos : (0 : ℝ) < (s : ℝ) := by exact_mod_cast (by omega : 0 < s)
+  have hfact_pos : (0 : ℝ) < (Nat.factorial s : ℝ) := by
+    exact_mod_cast Nat.factorial_pos s
+  have hpow : (s : ℝ) ^ s / (Nat.factorial s : ℝ) ≤ Real.exp (s : ℝ) :=
+    Real.pow_div_factorial_le_exp (s : ℝ) (le_of_lt hs_pos) s
+  have hdiv : (s : ℝ) ^ s / Real.exp (s : ℝ) ≤ (Nat.factorial s : ℝ) := by
+    rw [div_le_iff₀ (Real.exp_pos _)]
+    rw [div_le_iff₀ hfact_pos] at hpow
     linarith
-  rw [Real.log_mul hε.ne' hy.ne'] at h1
-  rw [one_div, Real.log_inv]
-  linarith
+  have hlog : (s : ℝ) * Real.log (s : ℝ) - (s : ℝ) ≤ Real.log (Nat.factorial s : ℝ) := by
+    have h1 := Real.log_le_log (div_pos (pow_pos hs_pos s) (Real.exp_pos _)) hdiv
+    rw [Real.log_div (ne_of_gt (pow_pos hs_pos s)) (ne_of_gt (Real.exp_pos _)),
+      Real.log_pow, Real.log_exp] at h1
+    exact h1
+  rw [Real.rpow_def_of_pos hfact_pos]
+  exact Real.exp_le_exp.mpr (by nlinarith)
 
-/-- Elementary upper bound on the `k`-th prime: `Nat.nth Nat.Prime k ≤ 64 * (k + 2) * (log (k + 2) + 2)`. -/
-private lemma nth_prime_le (k : ℕ) :
-    (Nat.nth Nat.Prime k : ℝ) ≤ 64 * ((k : ℝ) + 2) * (Real.log ((k : ℝ) + 2) + 2) := by
-  set x : ℝ := 32 * ((k : ℝ) + 2) * (Real.log ((k : ℝ) + 2) + 2)
-  set n : ℕ := ⌊x⌋₊
-  have hk2 : (2 : ℝ) ≤ (k : ℝ) + 2 := by linarith [Nat.cast_nonneg (α := ℝ) k]
-  have hlog2 : (1 / 2 : ℝ) ≤ Real.log ((k : ℝ) + 2) := by
-    have h1 : Real.exp (1 / 2) ≤ 2 := by
-      have h := Real.exp_bound (x := (1 / 2 : ℝ)) (by norm_num) (n := 4) (by norm_num)
-      simp [Finset.sum_range_succ, Nat.factorial] at h
-      rw [abs_le] at h
-      linarith
-    have h2 : Real.exp (1 / 2) ≤ (k : ℝ) + 2 := le_trans h1 hk2
-    have h3 := Real.log_le_log (Real.exp_pos _) h2
-    rwa [Real.log_exp] at h3
-  have hx_ge : 160 ≤ x := by dsimp [x]; nlinarith
-  have hn_ge : 159 ≤ (n : ℝ) := by
-    have hlt := Nat.lt_floor_add_one x
-    linarith
-  have hn_nat : 1 ≤ n := by
-    by_contra h
-    have hn0 : n = 0 := by omega
-    rw [hn0] at hn_ge
-    norm_num at hn_ge
-  have h2n_le : (2 * n : ℝ) ≤ 64 * ((k : ℝ) + 2) * (Real.log ((k : ℝ) + 2) + 2) := by
-    have hle : (n : ℝ) ≤ x := Nat.floor_le (by linarith)
-    dsimp [x] at hle
-    linarith
-  -- Show k < Nat.count Nat.Prime (2 * n + 1), whence Nat.nth Nat.Prime k < 2 * n + 1
-  have hcount_gt : k < Nat.count Nat.Prime (2 * n + 1) := by
-    by_contra hle_k
-    push Not at hle_k
-    have hcheb : ((4 ^ n : ℕ) : ℝ) ≤ (((2 * n + 1) * (2 * n) ^ (Nat.count Nat.Prime (2 * n + 1)) : ℕ) : ℝ) := by
-      exact_mod_cast four_pow_le_chebyshev hn_nat
-    push_cast at hcheb
-    have hlog_ineq := Real.log_le_log (by positivity) hcheb
-    rw [Real.log_pow, Real.log_mul (by positivity) (by positivity), Real.log_pow] at hlog_ineq
-    -- Bound log 4 ≥ 1.38? Even simpler: log 4 = 2 * log 2 ≥ 1 (since e^(1/2) ≤ 2)!
-    have hlog4 : (1 : ℝ) ≤ Real.log 4 := by
-      have h1 : Real.exp (1 / 2) ≤ 2 := by
-        have h := Real.exp_bound (x := (1 / 2 : ℝ)) (by norm_num) (n := 4) (by norm_num)
-        simp [Finset.sum_range_succ, Nat.factorial] at h
-        rw [abs_le] at h
-        linarith
-      have h2 : Real.exp 1 ≤ 4 := by
-        have hsq : Real.exp (1 / 2) ^ 2 ≤ 2 ^ 2 := pow_le_pow_left₀ (Real.exp_pos _).le h1 2
-        rw [sq, ← Real.exp_add] at hsq
-        norm_num at hsq
-        exact hsq
-      have h3 := Real.log_le_log (Real.exp_pos _) h2
-      rwa [Real.log_exp] at h3
-    -- Bound log (2*n + 1) ≤ (n : ℝ) / 2
-    have hlog2n1 : Real.log (2 * (n : ℝ) + 1) ≤ (n : ℝ) / 2 := by
-      have h := log_le_linear (ε := (1 / 8 : ℝ)) (y := 2 * (n : ℝ) + 1) (by norm_num) (by positivity)
-      have hlog8 : Real.log (1 / (1 / 8 : ℝ)) ≤ 8 := by
-        have h1 := Real.log_le_sub_one_of_pos (show (0 : ℝ) < 1 / (1 / 8 : ℝ) by norm_num)
-        linarith
-      linarith
-    -- Bound log (2*n) ≤ 8 * (log (k + 2) + 2)
-    have hlog2n : Real.log (2 * (n : ℝ)) ≤ 8 * (Real.log ((k : ℝ) + 2) + 2) := by
-      have hpos_2n : (0 : ℝ) < 2 * (n : ℝ) := by positivity
-      have h1 : Real.log (2 * (n : ℝ)) ≤
-          Real.log (64 * ((k : ℝ) + 2) * (Real.log ((k : ℝ) + 2) + 2)) :=
-        Real.log_le_log hpos_2n h2n_le
-      have hlog_rhs : Real.log (64 * ((k : ℝ) + 2) * (Real.log ((k : ℝ) + 2) + 2)) =
-          Real.log 64 + Real.log ((k : ℝ) + 2) + Real.log (Real.log ((k : ℝ) + 2) + 2) := by
-        rw [Real.log_mul (by positivity) (by positivity),
-          Real.log_mul (by norm_num) (by positivity)]
-      rw [hlog_rhs] at h1
-      have hlog64 : Real.log 64 ≤ 5 := by
-        have h2 : (64 : ℝ) ≤ Real.exp 5 := by
-          have hs := Real.sum_le_exp_of_nonneg (show (0 : ℝ) ≤ 5 by norm_num) 5
-          simp [Finset.sum_range_succ, Nat.factorial] at hs
-          linarith
-        have h3 := Real.log_le_log (by norm_num) h2
-        rwa [Real.log_exp] at h3
-      have hloglog : Real.log (Real.log ((k : ℝ) + 2) + 2) ≤ Real.log ((k : ℝ) + 2) + 2 := by
-        have := Real.log_le_sub_one_of_pos (show 0 < Real.log ((k : ℝ) + 2) + 2 by linarith)
-        linarith
-      linarith
-    have hcount_real : (Nat.count Nat.Prime (2 * n + 1) : ℝ) ≤ (k : ℝ) := by exact_mod_cast hle_k
-    have hlog2n_nn : 0 ≤ Real.log (2 * (n : ℝ)) := Real.log_nonneg (by linarith)
-    have hrhs1 : (Nat.count Nat.Prime (2 * n + 1) : ℝ) * Real.log (2 * (n : ℝ)) ≤
-        (k : ℝ) * (8 * (Real.log ((k : ℝ) + 2) + 2)) :=
-      mul_le_mul hcount_real hlog2n hlog2n_nn (Nat.cast_nonneg k)
-    have hhalf_n : (n : ℝ) / 2 ≤ (n : ℝ) * Real.log 4 - Real.log (2 * (n : ℝ) + 1) := by
-      have : (n : ℝ) ≤ (n : ℝ) * Real.log 4 := by nlinarith
-      linarith
-    have hnx : 16 * ((k : ℝ) + 2) * (Real.log ((k : ℝ) + 2) + 2) - 1 ≤ (n : ℝ) / 2 := by
-      have hlt := Nat.lt_floor_add_one x
-      dsimp [x] at hlt
-      linarith
-    nlinarith [Nat.cast_nonneg (α := ℝ) k]
-  have hlt : Nat.nth Nat.Prime k < 2 * n + 1 := Nat.nth_lt_of_lt_count hcount_gt
-  have hle_nat : Nat.nth Nat.Prime k ≤ 2 * n := Nat.lt_succ_iff.mp hlt
-  have hle_real : (Nat.nth Nat.Prime k : ℝ) ≤ (2 * n : ℝ) := by exact_mod_cast hle_nat
-  exact le_trans hle_real h2n_le
-
-/-- Stirling lower bound `s! ≥ (s / e)^s` from `s^s / s! ≤ exp s`. -/
-private lemma exp_le_factorial (s : ℕ) (hs : 1 ≤ s) :
-    Real.exp ((s : ℝ) * Real.log (s : ℝ) - (s : ℝ)) ≤ (Nat.factorial s : ℝ) := by
-  have hs_pos : (0 : ℝ) < s := Nat.cast_pos.mpr hs
-  have h1 := Real.pow_div_factorial_le_exp (s : ℝ) hs_pos.le s
-  have hfac_pos : (0 : ℝ) < (Nat.factorial s : ℝ) := Nat.cast_pos.mpr (Nat.factorial_pos s)
-  have h2 : (s : ℝ) ^ s ≤ (Nat.factorial s : ℝ) * Real.exp (s : ℝ) := by
-    have h := (div_le_iff₀ hfac_pos).mp h1
-    linarith
-  have h3 : (s : ℝ) ^ s = Real.exp ((s : ℝ) * Real.log (s : ℝ)) := by
-    rw [← Real.rpow_natCast, Real.rpow_def_of_pos hs_pos, mul_comm]
-  rw [h3] at h2
-  rw [Real.exp_sub]
-  exact (div_le_iff₀ (Real.exp_pos _)).mpr h2
-
-end OMA_mo_291908_R1_H3_R1_H2
+end OMA.P_mo_291908_R1_H3_R1_H2
 
 theorem OMA.solution : OMA.R_mo_291908_R1_H3_R1.H2 := by
-  intro δ hδ w M₀ hw
+  intro δ hδ w M₀ _
+  obtain ⟨N₀, _, hnth⟩ := OMA.P_mo_291908_R1_H3_R1_H2.nth_prime_le_nine_mul_log
+  obtain ⟨X₁, _, hX₁⟩ :=
+    OMA.P_mo_291908_R1_H3_R1_H2.eventually_log_le_mul (δ / 160) (by positivity)
   set Q : ℕ := ∏ p ∈ (Finset.range (w + 1)).filter Nat.Prime, p ^ 2
-  have hQ_pos_nat : 0 < Q := Finset.prod_pos fun p hp => pow_pos (Finset.mem_filter.mp hp).2.pos 2
-  have hQ_pos : (0 : ℝ) < (Q : ℝ) := Nat.cast_pos.mpr hQ_pos_nat
+  have hQ_pos : (0 : ℝ) < (Q : ℝ) := by
+    have hnat : 0 < Q := Finset.prod_pos fun p hp =>
+      pow_pos (Finset.mem_filter.mp hp).2.pos 2
+    exact_mod_cast hnat
+  set C : ℝ := max (max (20 / δ) (X₁ / 18))
+    (max (Real.log (2 * (M₀ : ℝ) + 2)) ((Real.log (Q : ℝ) + Real.log 2) / (δ / 10) + 1))
+  set S₀ : ℕ := max (max N₀ (max (Nat.primeCounting w) 2)) (Nat.ceil (Real.exp (max C 1)))
+  refine ⟨S₀, le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) (le_max_left _ _), ?_⟩
+  intro s hs
+  have hsN₀ : N₀ ≤ s :=
+    le_trans (le_trans (le_max_left _ _) (le_max_left _ _)) hs
+  have hspi : Nat.primeCounting w ≤ s :=
+    le_trans (le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) (le_max_left _ _)) hs
+  have hs2 : 2 ≤ s :=
+    le_trans (le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) (le_max_left _ _)) hs
+  have hs_real : (2 : ℝ) ≤ (s : ℝ) := by exact_mod_cast hs2
+  have hs_exp : Real.exp (max C 1) ≤ (s : ℝ) :=
+    le_trans (Nat.le_ceil _) (by exact_mod_cast (le_trans (le_max_right _ _) hs))
+  have hlogs_ge_C1 : max C 1 ≤ Real.log (s : ℝ) := by
+    have h := Real.log_le_log (Real.exp_pos _) hs_exp
+    rwa [Real.log_exp] at h
+  have hlogs_ge1 : 1 ≤ Real.log (s : ℝ) := le_trans (le_max_right _ _) hlogs_ge_C1
+  have hlogs_geC : C ≤ Real.log (s : ℝ) := le_trans (le_max_left _ _) hlogs_ge_C1
+  have hlogs_20 : 20 / δ ≤ Real.log (s : ℝ) :=
+    le_trans (le_trans (le_max_left _ _) (le_max_left _ _)) hlogs_geC
+  have hlogs_X₁ : X₁ / 18 ≤ Real.log (s : ℝ) :=
+    le_trans (le_trans (le_max_right _ _) (le_max_left _ _)) hlogs_geC
+  have hlogs_M₀ : Real.log (2 * (M₀ : ℝ) + 2) ≤ Real.log (s : ℝ) :=
+    le_trans (le_trans (le_max_left _ _) (le_max_right _ _)) hlogs_geC
+  have hlogs_Q : (Real.log (Q : ℝ) + Real.log 2) / (δ / 10) + 1 ≤ Real.log (s : ℝ) :=
+    le_trans (le_trans (le_max_right _ _) (le_max_right _ _)) hlogs_geC
+  set m : ℕ := Nat.primeCounting w + s
+  have hm_ge : N₀ ≤ m := le_trans hsN₀ (Nat.le_add_left s _)
+  have hm_le : m ≤ 2 * s := by omega
+  have hm_real_le : (m : ℝ) ≤ 2 * (s : ℝ) := by exact_mod_cast hm_le
+  have hm_pos : (0 : ℝ) < (m : ℝ) := by
+    have : 0 < m := by omega
+    exact_mod_cast this
+  have hpm_le : (Nat.nth Nat.Prime m : ℝ) ≤ 18 * (s : ℝ) * Real.log (2 * (s : ℝ)) := by
+    have h1 := hnth m hm_ge
+    have hlogm : Real.log (m : ℝ) ≤ Real.log (2 * (s : ℝ)) :=
+      Real.log_le_log hm_pos hm_real_le
+    have hlog2s_nn : 0 ≤ Real.log (2 * (s : ℝ)) := Real.log_nonneg (by linarith)
+    have h2 : 9 * (m : ℝ) * Real.log (m : ℝ) ≤ 9 * (2 * (s : ℝ)) * Real.log (2 * (s : ℝ)) := by
+      have hm_nn : (0 : ℝ) ≤ (m : ℝ) := le_of_lt hm_pos
+      have hlogm_nn : 0 ≤ Real.log (m : ℝ) := Real.log_nonneg (by exact_mod_cast (by omega : 1 ≤ m))
+      nlinarith only [hm_real_le, hlogm, hm_nn, hlogm_nn, hlog2s_nn]
+    linarith
+  set B : ℝ := 18 * (s : ℝ) * Real.log (2 * (s : ℝ))
+  have hlog2s_ge : Real.log (s : ℝ) ≤ Real.log (2 * (s : ℝ)) :=
+    Real.log_le_log (by linarith) (by linarith)
+  have hlog2s_le : Real.log (2 * (s : ℝ)) ≤ 2 * Real.log (s : ℝ) := by
+    have h1 : 2 * (s : ℝ) ≤ (s : ℝ) ^ 2 := by nlinarith only [hs_real]
+    have h2 := Real.log_le_log (by linarith) h1
+    rw [Real.log_pow] at h2
+    push_cast at h2
+    exact h2
+  have hB_pos : 0 < B := by
+    have h1 : 0 < Real.log (2 * (s : ℝ)) := by linarith
+    have h2 : (0 : ℝ) < (s : ℝ) := by linarith
+    positivity
+  have hprod_le : (∏ i ∈ Finset.range s, ((Nat.nth Nat.Prime (Nat.primeCounting w + i) : ℝ) ^ 2)) ≤
+      (B ^ 2) ^ s := by
+    calc ∏ i ∈ Finset.range s, ((Nat.nth Nat.Prime (Nat.primeCounting w + i) : ℝ) ^ 2)
+        ≤ ∏ _i ∈ Finset.range s, (B ^ 2) := by
+          refine Finset.prod_le_prod (fun i _ => by positivity) fun i hi => ?_
+          have hi_lt : i < s := Finset.mem_range.mp hi
+          have hle_idx : Nat.primeCounting w + i ≤ m := by omega
+          have hle_p : Nat.nth Nat.Prime (Nat.primeCounting w + i) ≤ Nat.nth Nat.Prime m :=
+            (Nat.nth_strictMono Nat.infinite_setOfPred_prime).monotone hle_idx
+          have hle_r : (Nat.nth Nat.Prime (Nat.primeCounting w + i) : ℝ) ≤ B :=
+            le_trans (by exact_mod_cast hle_p) hpm_le
+          have hnn : (0 : ℝ) ≤ (Nat.nth Nat.Prime (Nat.primeCounting w + i) : ℝ) :=
+            Nat.cast_nonneg _
+          nlinarith only [hle_r, hnn]
+      _ = (B ^ 2) ^ s := by simp
+  have hB_exp : (B ^ 2) ^ s = Real.exp (2 * (s : ℝ) * Real.log B) := by
+    calc (B ^ 2) ^ s = ((Real.exp (Real.log B)) ^ 2) ^ s := by rw [Real.exp_log hB_pos]
+      _ = Real.exp (2 * (s : ℝ) * Real.log B) := by
+        rw [← Real.exp_nat_mul, ← Real.exp_nat_mul]
+        push_cast
+        ring_nf
+  have hprod_le_nat :
+      ((∏ i ∈ Finset.range s, (Nat.nth Nat.Prime (Nat.primeCounting w + i)) ^ 2 : ℕ) : ℝ) ≤
+      (B ^ 2) ^ s := by
+    rw [Nat.cast_prod]
+    simp_rw [Nat.cast_pow]
+    exact hprod_le
+  have hQprod_le :
+      ((Q * ∏ i ∈ Finset.range s, (Nat.nth Nat.Prime (Nat.primeCounting w + i)) ^ 2 : ℕ) : ℝ) ≤
+      Real.exp (Real.log (Q : ℝ) + 2 * (s : ℝ) * Real.log B) := by
+    rw [Nat.cast_mul, Real.exp_add, Real.exp_log hQ_pos, ← hB_exp]
+    exact mul_le_mul_of_nonneg_left hprod_le_nat (le_of_lt hQ_pos)
   set η : ℝ := min (δ / 4) (1 / 2)
-  have hη_pos : 0 < η := lt_min (by positivity) (by norm_num)
   have hη_le_d : η ≤ δ / 4 := min_le_left _ _
   have hη_le_half : η ≤ 1 / 2 := min_le_right _ _
-  have h1mη_nn : 0 ≤ 1 - η := by linarith
-  set pw := Nat.primeCounting w
-  set A : ℝ := max (Real.log (Q : ℝ)) 0 + 2 * Real.log 200 + 2 * max (Real.log (8 / δ)) 0 +
-    (3 * δ) / 4 + 3 + Real.log 2
-  have hA_pos : 0 < A := by
-    have : 0 ≤ max (Real.log (Q : ℝ)) 0 := le_max_right _ _
-    have : 0 ≤ max (Real.log (8 / δ)) 0 := le_max_right _ _
-    have : 0 ≤ Real.log 200 := Real.log_nonneg (by norm_num)
-    have : 0 ≤ Real.log 2 := Real.log_nonneg (by norm_num)
-    dsimp [A]
+  have hη_pos : 0 < η := lt_min (by linarith) (by norm_num)
+  have h1mη_pos : 0 < 1 - η := by linarith
+  have h1mη_le1 : 1 - η ≤ 1 := by linarith
+  have hfact_ge : Real.exp ((1 - η) * ((s : ℝ) * Real.log (s : ℝ) - (s : ℝ))) ≤
+      (Nat.factorial s : ℝ) ^ (1 - η) :=
+    OMA.P_mo_291908_R1_H3_R1_H2.factorial_rpow_ge hs2 h1mη_pos
+  have hdiv_le :
+      ((Q * ∏ i ∈ Finset.range s, (Nat.nth Nat.Prime (Nat.primeCounting w + i)) ^ 2 : ℕ) : ℝ) /
+      ((Nat.factorial s : ℝ) ^ (1 - η)) ≤
+      Real.exp (Real.log (Q : ℝ) + 2 * (s : ℝ) * Real.log B -
+        (1 - η) * ((s : ℝ) * Real.log (s : ℝ) - (s : ℝ))) := by
+    rw [Real.exp_sub]
+    exact div_le_div₀ (le_of_lt (Real.exp_pos _)) hQprod_le (Real.exp_pos _) hfact_ge
+  have hlogB : Real.log B = Real.log (s : ℝ) + Real.log (18 * Real.log (2 * (s : ℝ))) := by
+    have hBeq : B = (s : ℝ) * (18 * Real.log (2 * (s : ℝ))) := by ring
+    rw [hBeq, Real.log_mul (by linarith) (by linarith)]
+  have h18_ge : X₁ ≤ 18 * Real.log (2 * (s : ℝ)) := by linarith
+  have hlog18_le : Real.log (18 * Real.log (2 * (s : ℝ))) ≤
+      (9 / 40) * δ * Real.log (s : ℝ) := by
+    have h1 := hX₁ _ h18_ge
+    nlinarith only [h1, hlog2s_le, hδ]
+  have hterm1 : 2 * (s : ℝ) * Real.log (18 * Real.log (2 * (s : ℝ))) ≤
+      (9 / 20) * δ * (s : ℝ) * Real.log (s : ℝ) := by
+    nlinarith only [hlog18_le, hs_real]
+  have hterm2 : (1 - η) * (s : ℝ) ≤ (1 / 20) * δ * (s : ℝ) * Real.log (s : ℝ) := by
+    have h1 : (20 : ℝ) ≤ Real.log (s : ℝ) * δ := (div_le_iff₀ hδ).mp hlogs_20
+    have h2 : (s : ℝ) ≤ (1 / 20) * δ * (s : ℝ) * Real.log (s : ℝ) := by
+      nlinarith only [h1, hs_real]
+    have h3 : (1 - η) * (s : ℝ) ≤ (s : ℝ) := by nlinarith only [h1mη_le1, hs_real]
     linarith
-  set S₀ : ℕ := max (max (pw + 10) (M₀ + 10)) (⌈Real.exp (2 * A / δ)⌉₊ + 10)
-  refine ⟨S₀, by omega, fun s hs => ?_⟩
-  have hs_pw : pw + 10 ≤ s := le_trans (le_trans (le_max_left _ _) (le_max_left _ _)) hs
-  have hs_M0 : M₀ + 10 ≤ s := le_trans (le_trans (le_max_right _ _) (le_max_left _ _)) hs
-  have hs_exp : ⌈Real.exp (2 * A / δ)⌉₊ + 10 ≤ s := le_trans (le_max_right _ _) hs
-  have hs_ge10 : 10 ≤ s := by omega
-  have hs_pos : (0 : ℝ) < (s : ℝ) := by exact_mod_cast (by omega : 0 < s)
-  have hlogs_ge : 2 * A / δ ≤ Real.log (s : ℝ) := by
-    have h1 : Real.exp (2 * A / δ) ≤ (s : ℝ) := by
-      have h2 : Real.exp (2 * A / δ) ≤ (⌈Real.exp (2 * A / δ)⌉₊ : ℝ) := Nat.le_ceil _
-      have h3 : (⌈Real.exp (2 * A / δ)⌉₊ : ℝ) ≤ (s : ℝ) := by exact_mod_cast (by omega : ⌈Real.exp (2 * A / δ)⌉₊ ≤ s)
-      linarith
-    have h4 := Real.log_le_log (Real.exp_pos _) h1
-    rwa [Real.log_exp] at h4
-  have hlogs_ge1 : (1 : ℝ) ≤ Real.log (s : ℝ) := by
-    have h1 : Real.exp 1 ≤ (s : ℝ) := by
-      have he : Real.exp 1 ≤ 3 := by
-        have h := Real.exp_bound (x := (1 : ℝ)) (by norm_num) (n := 4) (by norm_num)
-        simp [Finset.sum_range_succ, Nat.factorial] at h
-        rw [abs_le] at h
-        linarith
-      have hs10 : (10 : ℝ) ≤ (s : ℝ) := by exact_mod_cast hs_ge10
-      linarith
-    have h2 := Real.log_le_log (Real.exp_pos _) h1
-    rwa [Real.log_exp] at h2
-  -- Bound each prime factor q_i ≤ 200 * s * (log s + 3)
-  have hq_le : ∀ i ∈ Finset.range s,
-      (Nat.nth Nat.Prime (pw + i) : ℝ) ≤ 200 * (s : ℝ) * (Real.log (s : ℝ) + 3) := by
-    intro i hi
-    rw [Finset.mem_range] at hi
-    have h1 := OMA_mo_291908_R1_H3_R1_H2.nth_prime_le (pw + i)
-    have hidx : ((pw + i : ℕ) : ℝ) + 2 ≤ 2 * (s : ℝ) := by
-      exact_mod_cast (by omega : pw + i + 2 ≤ 2 * s)
-    have hlog_idx : Real.log (((pw + i : ℕ) : ℝ) + 2) ≤ Real.log (s : ℝ) + 1 := by
-      have h2 := Real.log_le_log (by positivity) hidx
-      rw [Real.log_mul (by norm_num) hs_pos.ne'] at h2
-      have hlog2 : Real.log 2 ≤ 1 := by
-        have := Real.log_le_sub_one_of_pos (by norm_num : (0 : ℝ) < 2); linarith
-      linarith
-    have h2 : 64 * (((pw + i : ℕ) : ℝ) + 2) * (Real.log (((pw + i : ℕ) : ℝ) + 2) + 2) ≤
-        64 * (2 * (s : ℝ)) * (Real.log (s : ℝ) + 3) := by
-      refine mul_le_mul (mul_le_mul_of_nonneg_left hidx (by norm_num)) (by linarith)
-        (by linarith [Real.log_nonneg (show (1 : ℝ) ≤ ((pw + i : ℕ) : ℝ) + 2 by linarith [Nat.cast_nonneg (α := ℝ) (pw + i)])])
-        (by positivity)
-    nlinarith
-  -- Upper bound on product of squares
-  have hprod_le : (((∏ i ∈ Finset.range s, (Nat.nth Nat.Prime (pw + i)) ^ 2 : ℕ) : ℝ)) ≤
-      (200 * (s : ℝ) * (Real.log (s : ℝ) + 3)) ^ (2 * s) := by
-    push_cast
-    have h1 : ∏ i ∈ Finset.range s, ((Nat.nth Nat.Prime (pw + i) : ℝ) ^ 2) ≤
-        ∏ _i ∈ Finset.range s, (200 * (s : ℝ) * (Real.log (s : ℝ) + 3)) ^ 2 := by
-      refine Finset.prod_le_prod (fun i _ => by positivity) fun i hi => ?_
-      exact pow_le_pow_left₀ (Nat.cast_nonneg _) (hq_le i hi) 2
-    rw [Finset.prod_const, Finset.card_range, ← pow_mul] at h1
-    exact h1
-  -- Lower bound on (s!)^(1 - η)
-  have hfac_lb : Real.exp ((1 - η) * ((s : ℝ) * Real.log (s : ℝ) - (s : ℝ))) ≤
-      (Nat.factorial s : ℝ) ^ (1 - η) := by
-    have hst := OMA_mo_291908_R1_H3_R1_H2.exp_le_factorial s (by omega)
-    have h := Real.rpow_le_rpow (Real.exp_pos _).le hst h1mη_nn
-    rw [← Real.exp_mul, mul_comm] at h
-    exact h
-  -- Rewrite upper bound on numerator as exp(...)
-  have hprod_exp : (200 * (s : ℝ) * (Real.log (s : ℝ) + 3)) ^ (2 * s) =
-      Real.exp (2 * (s : ℝ) * (Real.log 200 + Real.log (s : ℝ) + Real.log (Real.log (s : ℝ) + 3))) := by
-    have hbase_pos : 0 < 200 * (s : ℝ) * (Real.log (s : ℝ) + 3) := by positivity
-    rw [← Real.rpow_natCast, Real.rpow_def_of_pos hbase_pos]
-    congr 1
-    rw [Real.log_mul (by positivity) (by positivity), Real.log_mul (by norm_num) hs_pos.ne']
-    push_cast; ring
-  -- Bound the fraction ≤ (1/2) * exp((1 + δ) * s * log s)
-  have hfrac_le : ((Q * ∏ i ∈ Finset.range s, (Nat.nth Nat.Prime (pw + i)) ^ 2 : ℕ) : ℝ) /
+  have hterm3 : Real.log (Q : ℝ) + Real.log 2 ≤ (2 / 20) * δ * (s : ℝ) * Real.log (s : ℝ) := by
+    have h1 : (Real.log (Q : ℝ) + Real.log 2) / (δ / 10) ≤ Real.log (s : ℝ) := by linarith
+    have h2 : Real.log (Q : ℝ) + Real.log 2 ≤ Real.log (s : ℝ) * (δ / 10) :=
+      (div_le_iff₀ (by positivity : (0 : ℝ) < δ / 10)).mp h1
+    have h3 : Real.log (s : ℝ) * (δ / 10) ≤ (2 / 20) * δ * (s : ℝ) * Real.log (s : ℝ) := by
+      have hdlog : 0 ≤ δ * Real.log (s : ℝ) := by nlinarith only [hδ, hlogs_ge1]
+      nlinarith only [hs_real, hdlog]
+    linarith
+  have hexp_bound :
+      Real.log (Q : ℝ) + 2 * (s : ℝ) * Real.log B -
+        (1 - η) * ((s : ℝ) * Real.log (s : ℝ) - (s : ℝ)) ≤
+      (1 + δ) * (s : ℝ) * Real.log (s : ℝ) - Real.log 2 := by
+    rw [hlogB]
+    have hslog_nn : 0 ≤ (s : ℝ) * Real.log (s : ℝ) := by nlinarith only [hs_real, hlogs_ge1]
+    have hηs : η * ((s : ℝ) * Real.log (s : ℝ)) ≤ (δ / 4) * ((s : ℝ) * Real.log (s : ℝ)) :=
+      mul_le_mul_of_nonneg_right hη_le_d hslog_nn
+    have hd_slog : 0 ≤ δ * (s : ℝ) * Real.log (s : ℝ) := by nlinarith only [hδ, hslog_nn]
+    linarith only [hterm1, hterm2, hterm3, hηs, hd_slog]
+  have hhalf2 :
+      ((Q * ∏ i ∈ Finset.range s, (Nat.nth Nat.Prime (Nat.primeCounting w + i)) ^ 2 : ℕ) : ℝ) /
       ((Nat.factorial s : ℝ) ^ (1 - η)) ≤
       (1 / 2) * Real.exp ((1 + δ) * (s : ℝ) * Real.log (s : ℝ)) := by
-    have hnum_le : ((Q * ∏ i ∈ Finset.range s, (Nat.nth Nat.Prime (pw + i)) ^ 2 : ℕ) : ℝ) ≤
-        Real.exp (Real.log (Q : ℝ) +
-          2 * (s : ℝ) * (Real.log 200 + Real.log (s : ℝ) + Real.log (Real.log (s : ℝ) + 3))) := by
-      rw [Nat.cast_mul, Real.exp_add, Real.exp_log hQ_pos, ← hprod_exp]
-      exact mul_le_mul_of_nonneg_left hprod_le hQ_pos.le
-    have hdiv_le := div_le_div₀ (Real.exp_pos _).le hnum_le (Real.exp_pos _) hfac_lb
-    rw [← Real.exp_sub] at hdiv_le
-    have hhalf : (1 / 2 : ℝ) * Real.exp ((1 + δ) * (s : ℝ) * Real.log (s : ℝ)) =
-        Real.exp ((1 + δ) * (s : ℝ) * Real.log (s : ℝ) - Real.log 2) := by
-      rw [Real.exp_sub, Real.exp_log (by norm_num : (0 : ℝ) < 2)]
-      ring
-    rw [hhalf]
-    refine le_trans hdiv_le (Real.exp_le_exp.mpr ?_)
-    -- Show exponent ≤ (1 + δ) * s * log s - log 2
-    have hloglog : Real.log (Real.log (s : ℝ) + 3) ≤
-        (δ / 8) * (Real.log (s : ℝ) + 3) + Real.log (8 / δ) := by
-      have h := OMA_mo_291908_R1_H3_R1_H2.log_le_linear (ε := δ / 8) (y := Real.log (s : ℝ) + 3)
-        (by positivity) (by positivity)
-      have heq : 1 / (δ / 8) = 8 / δ := by field_simp
-      rwa [heq] at h
-    have hAs : A * (s : ℝ) ≤ (δ / 2) * (s : ℝ) * Real.log (s : ℝ) := by
-      have h1 : A ≤ (δ / 2) * Real.log (s : ℝ) := by
-        have := mul_le_mul_of_nonneg_left hlogs_ge (show 0 ≤ δ / 2 by positivity)
-        have heq : δ / 2 * (2 * A / δ) = A := by field_simp
-        linarith
-      nlinarith
-    have hQle : Real.log (Q : ℝ) ≤ max (Real.log (Q : ℝ)) 0 * (s : ℝ) := by
-      have h1 : Real.log (Q : ℝ) ≤ max (Real.log (Q : ℝ)) 0 := le_max_left _ _
-      have h2 : (1 : ℝ) ≤ (s : ℝ) := by exact_mod_cast (by omega : 1 ≤ s)
-      nlinarith [le_max_right (Real.log (Q : ℝ)) 0]
-    have hlog2le : Real.log 2 ≤ Real.log 2 * (s : ℝ) := by
-      have h2 : (1 : ℝ) ≤ (s : ℝ) := by exact_mod_cast (by omega : 1 ≤ s)
-      nlinarith [Real.log_nonneg (show (1 : ℝ) ≤ 2 by norm_num)]
-    have hlog8le : Real.log (8 / δ) ≤ max (Real.log (8 / δ)) 0 := le_max_left _ _
-    have h1mη_le1 : (1 - η) * (s : ℝ) ≤ (s : ℝ) := by
-      have : 1 - η ≤ 1 := by linarith
-      nlinarith
-    have hcoeff : 2 - (1 - η) + 2 * (δ / 8) ≤ 1 + δ / 2 := by linarith
-    have hmul_s : (2 - (1 - η) + 2 * (δ / 8)) * ((s : ℝ) * Real.log (s : ℝ)) ≤
-        (1 + δ / 2) * ((s : ℝ) * Real.log (s : ℝ)) :=
-      mul_le_mul_of_nonneg_right hcoeff (mul_nonneg hs_pos.le (by linarith))
-    have h2s_loglog : 2 * (s : ℝ) * Real.log (Real.log (s : ℝ) + 3) ≤
-        2 * (s : ℝ) * ((δ / 8) * (Real.log (s : ℝ) + 3) + max (Real.log (8 / δ)) 0) :=
-      mul_le_mul_of_nonneg_left (by linarith) (by positivity)
-    have hA_def : max (Real.log (Q : ℝ)) 0 * (s : ℝ) +
-        (2 * Real.log 200 + 2 * max (Real.log (8 / δ)) 0 + (3 * δ) / 4 + 3) * (s : ℝ) +
-        Real.log 2 * (s : ℝ) = A * (s : ℝ) := by
-      dsimp [A]; ring
-    have hexpand : Real.log (Q : ℝ) +
-        2 * (s : ℝ) * (Real.log 200 + Real.log (s : ℝ) + Real.log (Real.log (s : ℝ) + 3)) -
-        (1 - η) * ((s : ℝ) * Real.log (s : ℝ) - (s : ℝ)) ≤
-        (2 - (1 - η) + 2 * (δ / 8)) * ((s : ℝ) * Real.log (s : ℝ)) +
-        max (Real.log (Q : ℝ)) 0 * (s : ℝ) +
-        (2 * Real.log 200 + 2 * max (Real.log (8 / δ)) 0 + (3 * δ) / 4 + 3) * (s : ℝ) := by
-      linarith
+    have h1 := le_trans hdiv_le (Real.exp_le_exp.mpr hexp_bound)
+    rw [Real.exp_sub, Real.exp_log (by norm_num : (0 : ℝ) < 2)] at h1
     linarith
-  -- Bound M₀ ≤ (1/2) * exp((1 + δ) * s * log s)
-  have hM0_le : (M₀ : ℝ) ≤ (1 / 2) * Real.exp ((1 + δ) * (s : ℝ) * Real.log (s : ℝ)) := by
-    have h1 : (M₀ : ℝ) ≤ (s : ℝ) := by exact_mod_cast (by omega : M₀ ≤ s)
-    set u : ℝ := (1 + δ) * (s : ℝ) * Real.log (s : ℝ)
-    have hu_ge_s : (s : ℝ) ≤ u := by
-      have hge1 : 1 ≤ (1 + δ) * Real.log (s : ℝ) := by nlinarith
-      dsimp [u]
-      have := mul_le_mul_of_nonneg_left hge1 hs_pos.le
+  have hhalf1 : (M₀ : ℝ) ≤ (1 / 2) * Real.exp ((1 + δ) * (s : ℝ) * Real.log (s : ℝ)) := by
+    have h1 : Real.log (2 * (M₀ : ℝ) + 2) ≤ (1 + δ) * (s : ℝ) * Real.log (s : ℝ) := by
+      have h2 : Real.log (s : ℝ) ≤ (1 + δ) * (s : ℝ) * Real.log (s : ℝ) := by
+        have : (1 : ℝ) ≤ (1 + δ) * (s : ℝ) := by nlinarith only [hδ, hs_real]
+        nlinarith only [this, hlogs_ge1]
       linarith
-    have hu_nn : 0 ≤ u := le_trans hs_pos.le hu_ge_s
-    have hsq := Real.sum_le_exp_of_nonneg hu_nn 3
-    simp [Finset.sum_range_succ, Nat.factorial] at hsq
-    have hs10 : (10 : ℝ) ≤ (s : ℝ) := by exact_mod_cast hs_ge10
-    have hu2 : 2 * (s : ℝ) ≤ u ^ 2 / 2 := by
-      have h10 : 10 ≤ u := le_trans hs10 hu_ge_s
-      have hmul : 10 * u ≤ u ^ 2 := by rw [sq]; exact mul_le_mul_of_nonneg_right h10 hu_nn
-      linarith
-    have h2 : 2 * (s : ℝ) ≤ Real.exp u := by linarith
+    have h2 := Real.exp_le_exp.mpr h1
+    rw [Real.exp_log (by positivity)] at h2
     linarith
   linarith
