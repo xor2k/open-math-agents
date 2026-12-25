@@ -23513,6 +23513,208 @@
     "jswiergo"
    ],
    "issue": 196385
+  },
+  "mo-309135": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/309135",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-309135.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-309135.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196396"
+   ],
+   "reason": "Community review (issue 196396): The MathOverflow post itself notes and proves the easy boundary case rho_1(n) = (n + 1 choose 2) as background, then asks what is known about rho_k(n) for 1 k n. The Lean theorem formalizes only that every nonzero matrix in V has at least one nonzero complex eigenvalue (the k = 1 case) and asserts the maximum dimension is (n + 1).choose 2. Thus it encodes the already-proved setup remark while omitting the 1 k n question completely. Source: https://mathoverflow.net/questions/309135 Verbatim source quote: \"Moreover, it is easy to see that $\\rho_1(n) = {n+1\\choose 2}$. ... What is known about $\\rho_k(n)$ for $1kn$?\" Lean theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-309135.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-309135.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196396
+  },
+  "mo-309609": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/309609",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-309609.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-309609.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196403"
+   ],
+   "reason": "Community review (issue 196403): The MathOverflow post asks how to construct explicitly the Cohen structure theorem isomorphism k[[t]][alpha] - k[[u]] when alpha satisfies alpha^2 + a*alpha + b = 0 and is transcendental over k. Instead of formalizing quadratic extensions or power-series ring isomorphisms, the Lean theorem merely states that any unit power series u over a field of characteristic not 2 equals u(0) * v^2 for some v with constant coefficient 1. That captures only a helper remark from the comments while omitting the actual problem. Source: https://mathoverflow.net/questions/309609 Verbatim source quote: \"Say I would like to exhibit the following isomorphism explicity: $$k[[t]][\\alpha] \\xrightarrow{\\sim} k[[u]], \\text{ where } \\alpha^2 + a\\alpha + b = 0.$$\" Lean theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-309609.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-309609.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196403
+  },
+  "mo-312380": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/312380",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-312380.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-312380.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196409"
+   ],
+   "reason": "Community review (issue 196409): MathOverflow question https://mathoverflow.net/questions/312380 asks whether finite projective planes enjoy structural stability as extremal set systems when `k` is close to the maximum `k*`. Rather than formalizing any stability statement, the Lean theorem states only the easy background double-counting inequality `k * (k - 1) ≤ n - 1` together with the single Fano plane example (`n = 7, k = 3`). Question quote from https://mathoverflow.net/questions/312380 : \"My question is if any stability results are known about this, informally meaning that any $\\Sigma$ that comes \"close\" to achieving $k^*$ must be \"close\" to a finite projective plane.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-312380.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-312380.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196409
+  },
+  "mo-317687": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/317687",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-317687.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-317687.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196411"
+   ],
+   "reason": "Community review (issue 196411): The formal statement (`OMA.S_mo_317687.main`) formalizes an already-known characteristic-zero example from the opening paragraph of https://mathoverflow.net/questions/317687 while omitting the finite-field question asked. The post notes up front that the intersection fails to be a function field over `Q` (`Q(x^2)` intersect `Q((x-1)^2) = Q`) and asks whether two sub-function fields over a finite field `F_q` must intersect in a function field (answered in the thread via Hecke correspondences of modular curves). The Lean theorem omits `F_q` completely and formalizes only the `Q` example. Source quote: \"I know that the answer is NO if the base field is for instance $\\mathbb{Q}$ (the intersection of $\\mathbb{Q}(x^2)$ and $\\mathbb{Q}((x-1)^2)$ is $\\mathbb{Q}$ where $x$ is a $\\mathbb{Q}$-transendental element). But how about two function fields over a finite field $\\mathbb{F}_q$?\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-317687.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-317687.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196411
+  },
+  "mo-320497": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/320497",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320497.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-320497.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196416"
+   ],
+   "reason": "Community review (issue 196416): The formal statement (`OMA.S_mo_320497.main`) omits both central limit theorems and general finite groups from https://mathoverflow.net/questions/320497 and instead computes the elementary binomial cardinality of a Hamming ball in `(Z/2Z)^n`. The post asks for pairs `(group, metric)` generalizing the Diaconis-Graham central limit theorems for ball volumes, and introduces `(Z/2Z)^n` explicitly as a \"Simple Motivational Example\". Source quote: \"Question in brief: Are there any generalizations of such results and constructions to other finite groups ? ... Simple Motivational Example: Consider the finite abelian group $(\\mathbf{Z}/2\\mathbf{Z})^n$\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320497.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-320497.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196416
+  },
+  "mo-320658": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/320658",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320658.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-320658.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196418"
+   ],
+   "reason": "Community review (issue 196418): The formal statement (`OMA.S_mo_320658.main`) formalizes a parenthetical remark from https://mathoverflow.net/questions/320658 rather than any mathematical problem posed by the post. The post asks solely for terminology—whether block-diagonal matrices with upper-triangular blocks constant along each diagonal have a standard name—and notes parenthetically why it added the `operator algebras` tag. The Lean theorem proves only that polynomials preserve that block structure. Source quote: \"Is there a standard name for matrices of this type? (Adding an \"operator algebras\" tag because that is the setting in which these matrices seem interesting. The unital matrix algebra generated by a matrix of this type only contains matrices of this type, for example.)\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-320658.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-320658.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196418
+  },
+  "mo-321982": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/321982",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-321982.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-321982.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196425"
+   ],
+   "reason": "Community review (issue 196425): The MathOverflow post recalls Jones' lemma as an undergraduate General Topology fact in its opening sentence and then poses the problem of whether there exists a normal separable sequential aleph-space with uncountable extent. The Lean statement omits sequentiality, aleph-spaces, and the existence problem altogether, formalizing only the opening classical Jones' lemma. See https://mathoverflow.net/questions/321982 Source quotes: It is a classical fact from the undergraduate course of General Topology that under CH (more precisely, under $2^{\\omega_1}\\mathfrak c$) every separable normal space has countable extent, i.e., does not contain uncountable closed discrete subspaces. Problem. Is there an example of a normal separable sequential $\\aleph$-space with uncountable extent? Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-321982.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-321982.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196425
+  },
+  "mo-323390": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/323390",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-323390.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-323390.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196427"
+   ],
+   "reason": "Community review (issue 196427): The MathOverflow post asks whether for n 2 there exists a connected metrizable k-manifold X (and a minimal such X) for which every continuous map S : X - R^k has an n-point. Instead of formalizing questions A or B, the Lean statement formalizes the post's opening known background remark about double points of maps from the circle to the reals (`∀ M : Circle → ℝ, Continuous M → (∃ u v : Circle, M u ≠ M v) → {p : ℝ | IsDoublePoint M p}.Infinite`). Source: https://mathoverflow.net/questions/323390 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-323390.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-323390.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196427
+  },
+  "mo-333323": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/333323",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-333323.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-333323.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196429"
+   ],
+   "reason": "Community review (issue 196429): MathOverflow question https://mathoverflow.net/questions/333323 asks for an explicit differential criterion to test whether a tuple of elements forms an `R`-regular sequence in a subalgebra `R ⊆ ℂ[X_1, ..., X_n]`. Instead of differential criteria or regular-sequence tests, the Lean theorem formalizes only half of a comment's counterexample (`y^4` is a zero divisor on `R / x^4 R` in `ℂ[x^4, x^3 y, x y^3, y^4]`). Question quote from https://mathoverflow.net/questions/333323 : \"Now I am interested in the stronger property of $\\theta$ being an $R$-regular sequence. Is there a similar criterion I could use?\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-333323.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-333323.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196429
+  },
+  "mo-334657": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/334657",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334657.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334657.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196432"
+   ],
+   "reason": "Community review (issue 196432): MathOverflow question https://mathoverflow.net/questions/334657 asks whether an algorithm exists to compute a low-degree Belyi map from the curve `y^2 = x^5 - x - 1` to the projective line ramified only over `{0, 1, ∞}`. Instead of Belyi maps, algebraic curves, or algorithms, the Lean statement checks only the elementary 1D polynomial facts that `(X^5 - X)^4` has critical values `{0, 256/3125}` and evaluates to 1 at roots of `x^5 - x - 1`. Question quote from https://mathoverflow.net/questions/334657 : \"Let $y^2=x^5-x-1$ be an affine model of a projective complex curve, is there an algorithm to compute the Belyi map (preferably of small degree), i.e., map to the projective line ramified only at $\\{0,1,\\infty\\}$.\" Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-334657.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-334657.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196432
+  },
+  "mo-298194": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/298194,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196439"
+   ],
+   "reason": "Community review (issue 196439): **Lean (`main`):** `(J : Set L) [Countable J] (hSup : sSup J = ⊤) ... ∃ a ∈ J, μ (Set.Ici a) 1` **Source:** \"Does there exist in any L that is a continuum-reach-irreducible lattice, g in JI(L) such that P({x, g=x}) 1\" (https://mathoverflow.net/questions/298194, 2018-04-18). **Why:** The question is about J = JI(L), a set of join-irreducibles, in a lattice of continuum cardinality, so J can be uncountable. The Lean statement adds Countable J, which makes it a one-line countable-additivity argument. It also uses an arbitrary J, not JI(L). The header title admits this. The statement is a weaker, different claim. Checked on upstream main: `statements/mo-298194.lean` has the hypothesis `(J : Set L) [Countable J]` for an arbitrary J. The question concerns J = JI(L) in a lattice of continuum cardinality, where J can be uncountable; with countability the claim follows from countable additivity in one line. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 196439
+  },
+  "mo-356675": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/356675,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196441"
+   ],
+   "reason": "Community review (issue 196441): **Lean (`main`):** `∀ (X : Type u) [TopologicalSpace X], ZeroDimensional X → Cometrizable X → ZeroCometrizable X` (disproof built on Cantor-set x Sorgenfrey-like space with uncountable network) **Source:** \"Problem. Is each zero-dimensional cometrizable space (with a countable network) zero-cometrizable?\" (https://mathoverflow.net/questions/356675, 2020-04-05) **Why:** The source's problem carries the countable-network restriction; the formalization drops it, and the counterexample space has no countable network, so the disproof does not answer the stated problem (the header's claim that the restricted variant is a special case of `main` only helps a proof, not a disproof). Borderline: the title omits the clause. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196441
+  },
+  "mo-86992": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/86992",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196442"
+   ],
+   "reason": "Community review (issue 196442): **Lean (`main`):** `(∀ y, Measurable (ρ y) ∧ (∀ x, 0 ≤ ρ y x) ∧ κ y = leb.withDensity ...) → Measurable (fun z = ρ z.1 z.2)` (disproof: ρ(x,y) = if x = y ∧ y ∈ S then 2 else 1, S non-measurable) **Source:** Answer 87241 (2012-02-01): \"The answer to Question 1 is affirmative\" (shows ρ(·,y) is the density of μ_y for P-a.e. y of a jointly measurable function); answer 178380 notes \"densities are only unique up to almost-everywhere equality\" (https://mathoverflow.net/questions/86992) **Why:** Densities are a.e. classes; the question is about the existence of a jointly measurable version. The formal claim quantifies over arbitrary pointwise representatives, which is refuted by modifying a null set per fiber. Checked on upstream main: `statements/mo-86992.lean` concludes joint measurability for every family ρ with κ y = leb.withDensity (ρ y), i.e. for arbitrary pointwise representatives. Densities are only determined a.e., so changing each ρ y on a null set (as the disproof does, via a non-measurable diagonal set) refutes this reading, while the question asks for the existence of a jointly measurable version, which answer 87241 (2012) affirms. _AI-assisted review (Claude); the quoted Lean…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196442
   }
  },
  "known": {
@@ -44401,6 +44603,216 @@
     "mradon1337"
    ],
    "issue": 196395
+  },
+  "mo-365064": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/365064",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196398"
+   ],
+   "reason": "Community review (issue 196398): **Lean (`main`):** `(∀ x, ∑ y, w x y = 1) → (∀ y, ∑ x, w x y = wY) → wY ≤ 1 → ∃ f, Injective f ∧ ∀ x, adj x (f x)` **Source:** \"Suppose that $G$ admits a symmetric fractional matching in which $w_X = 1$. Then $G$ admits an $X$-perfect matching ... Two ways to see this are: ... Hall's marriage theorem implies that an $X$-perfect matching exists.\" https://mathoverflow.net/questions/365064 (2020-07-07) **Why:** The formalised claim is the bipartite fact the asker proves in the post; the open question (tripartite hypergraphs) is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196398
+  },
+  "mo-158509": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/158509",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196399"
+   ],
+   "reason": "Community review (issue 196399): **Lean (`main`):** `have hs : Function.Surjective (![0, 0, 1, 1, 2] : Fin 5 → Fin 3)` (disproof of optimality of S₂ = ![0,0,1,0,2]) **Source:** https://mathoverflow.net/questions/158509 (2014-02-24): R(1,2)=0.5657, R(3,4)=0.7899 in the listed matrix; asker claims optimum {1,2,4},{3},{5} with total 2.2041. **Why:** the partition {1,2},{3,4},{5} costs 0.5657+0.7899=1.3556 2.2041, visible directly in the listed data; the asker's claim was simply wrong. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196399
+  },
+  "mo-430848": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/430848",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196400"
+   ],
+   "reason": "Community review (issue 196400): **Lean (`main`):** `∃ e : Spec (.of (A ⊗[ℤ] B)) ≅ (Spec A ⨯ Spec B), ... eSwap = e ≪≫ prod.braiding` **Source:** https://mathoverflow.net/questions/430848 (2022-09-20): question cites Vakil 6.3.5, Hartshorne II.3.3, EGA I 3.2.2 for Spec(A⊗B)=Spec A × Spec B; answer (2023-05-30): \"Spec is naturally monoidal\". **Why:** the formal claim is the textbook fact (Spec sends coproducts to products) plus swapping factors; nothing open. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196400
+  },
+  "mo-260860": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/260860,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196401"
+   ],
+   "reason": "Community review (issue 196401): **Lean (`main`):** `theorem main : ∀ u, ContDiff ℝ ⊤ u → HasCompactSupport u → {κ | Admissible u κ}.Finite` **Source:** \"The number of bound states is indeed finite. This can be proved as follows...\" (answer 260950, https://mathoverflow.net/questions/260860, 2017-01-30); PR 178043 is far later. **Why:** The accepted-style answer already gives the finiteness proof sketch (self-adjointness, Sturm bounds, analyticity of beta). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196401
+  },
+  "mo-510652": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/510652,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196443"
+   ],
+   "reason": "Community review (issue 196443): **Lean (`main`):** `(Nat.primeCounting n : ℂ) = 2 + ∑ k ∈ Finset.Icc 5 n, (Complex.exp (2*π*I*((k-1)!)/k) - 1) / (Complex.exp (-2*π*I/k) - 1)` **Source:** \"This was proved by P.M.H. Laurent way back in 1898 [L]\" (https://mathoverflow.net/questions/510652, 2026-04-24). **Why:** The formal claim is exactly Laurent's formula, proved in 1898 per the source. The MO question asks only whether it is useful. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196443
+  },
+  "mo-50831": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/50831,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196444"
+   ],
+   "reason": "Community review (issue 196444): **Lean (`main`):** `∀ n : ℕ, greedyList n = (List.range' 1 n).filter cantor` **Source:** \"so that the greedy algorithm produces C ∩ {1,2,...,n}. Now, is there an infinite nonaveraging subset T of N such that |C ∩ {1..n}| |T ∩ {1..n}| for all large enough n?\" (https://mathoverflow.net/questions/50831, 2010-12-31). **Why:** The Lean statement formalizes the introductory remark, the greedy set equals the Cantor set. It does not formalize the asked question about a denser nonaveraging T. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196444
+  },
+  "mo-24517": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/24517,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196445"
+   ],
+   "reason": "Community review (issue 196445): **Lean (`main`):** `∃ C : ℝ, ∀ n : ℕ, |S a b n - (a : ℝ) * n * (n + 1) * (n + 2) / 6| ≤ C * n` (a rational) **Source:** \"When a is rational, it is easy to show that |S_n − s_n| is O(n).\" (https://mathoverflow.net/questions/24517, 2010-05-13). **Why:** The Lean statement formalizes the side remark for rational a. The asked questions are the full-measure irrational case and explicit constants C from continued fractions. The statement is also asserted as easy in the source, so the claim itself is already known. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196445
+  },
+  "mo-441448": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/441448",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196447"
+   ],
+   "reason": "Community review (issue 196447): **Lean (`main`):** `∀ᵐ x ∂(P.map X), Tendsto (fun ε = P.real ({Y ∈ C} ∩ {X ∈ ball x ε}) / P.real {X ∈ ball x ε}) (𝓝[] 0) (𝓝 (condDistrib Y X P x C).toReal)` **Source:** \"If $\\mu$ is the Lebesgue measure, then this is precisely the classical Lebesgue differentiation theorem. It is also valid for arbitrary measures on the real line\" (answer 441485); answer 441458: \"Essentially yes ... The limit exists almost everywhere\". https://mathoverflow.net/questions/441448 (2023-02-23) **Why:** The a.e. convergence of ball averages for arbitrary measures on R is the answer already given in the thread (Lebesgue/Besicovitch differentiation), before the PR. mo-342987: FAITHFUL mo-313455: FAITHFUL mo-371920: FAITHFUL mo-156721: FAITHFUL _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196447
+  },
+  "oeis-a018188": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://oeis.org/A018188",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196448"
+   ],
+   "reason": "Community review (issue 196448): **Lean (`main`):** `theorem main : granthamConjecture → ∃ n : ℕ, n 10 ^ 25286 ∧ bpswPseudoprime n` **Source:** \"In particular the above conjecture implies that there is a BPSW pseudoprime smaller than 10^25286. - Charles R Greathouse IV, Sep 28 2019\" https://oeis.org/A018188 **Why:** Open conjecture used as hypothesis plus the OEIS entry's own implication. mo-361894: FAITHFUL mo-485056: FAITHFUL mo-239768: FAITHFUL mo-373082: FAITHFUL _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196448
+  },
+  "mo-356603": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/356603",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196449"
+   ],
+   "reason": "Community review (issue 196449): **Lean (`main`):** `theorem main : ¬ (∀ (X Y : TopCat.{u}) (i : ContinuousMap X Y), (mono in hTop) → ∃ (W) (e) (r), ... )` (proof: X = point, Y = ℚ, i = inclusion of 0) **Source:** Tom Goodwillie, comment 896100 on https://mathoverflow.net/questions/356603 (2020-04-05): \"If $X$ is the terminal object in hTop (a one-point space), then any map $X\\to Y$ is a monomorphism\". PR #166625 created 2026-12-01 (PR 166625 per gh). **Why:** This comment already answers Question 1 with \"no\" (a map from the point to a non-trivial connected space is mono but not a coproduct insertion); the Lean proof only formalizes that counterexample. Checked via the Stack Exchange API: Tom Goodwillie, comment on the question (2020-04-05): \"If $X$ is the terminal object in hTop (a one-point space), then any map $X o Y$ is a monomorphism\". A map from the point into a connected space with more than one point is not, up to homotopy, the insertion of a coproduct summand, which is the counterexample the accepted disproof formalizes (X = point, Y = ℚ). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196449
+  },
+  "mo-241906": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/241906",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196450"
+   ],
+   "reason": "Community review (issue 196450): **Lean (`main`):** `theorem main : ∀ n, 1 ≤ n → ∀ p : ℝ≥0∞, 1 ≤ p → ∀ A, Convex ℝ A → IsClosed A → (interior A).Nonempty → Tendsto (...) (𝓝 (∫⁻ x in frontier A, ...))` (disproved with the half-plane x+y ≥ 0) **Source:** https://mathoverflow.net/questions/241906 answer 279455 (2017-08-24): \"No: unless $p = 2$, these definitions are not equivalent. The value that you define in the question for a rectangle $A$ whose sides are parallel to $y = \\pm x$ is easily found to be $2^{1/2-1/p} \\int_{\\partial A} \\varphi(x) d\\sigma(x)$.\" **Why:** The accepted-level answer, nine years before the PR, already refutes the claim for every p != 2 with a convex counterexample; the Lean disproof just uses another convex set. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196450
+  },
+  "oeis-a375775": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://oeis.org/A375775,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196451"
+   ],
+   "reason": "Community review (issue 196451): **Lean (`main`):** `theorem main : Dickson → ∀ K : ℕ, ∃ p : ℕ, p.Prime ∧ (p + 2).Prime ∧ ∀ i, 1 ≤ i → i ≤ K → (p + i * (i + 1)).Prime` **Source:** \"Dickson's conjecture implies that the sequence should be unbounded.\" (https://oeis.org/A375775, comment, predates PR #168760) **Why:** Open conjecture used only as hypothesis plus the entry's own \"X implies Y\". _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196451
+  },
+  "mo-396913": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/396913,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196452"
+   ],
+   "reason": "Community review (issue 196452): **Lean (`main`):** `theorem main : ∀ m, 2 ≤ m → Even m → (spanning colour classes) ∧ ¬ ∃ σ, rainbow perfect matching` **Source:** \"Proposition 3. k(n) = n'-2 if n' even ... Proof. ... If n' is even then it is known that there is no rainbow matching of size n' consisting of edges which have colors from 0 to n'-1 ... Now we can easily check that G has no rainbow perfect matching.\" (https://mathoverflow.net/questions/396913, 2021-07-06) **Why:** The formal claim is exactly the construction and verification stated in the source's Proposition 3 (classical fact for the cyclic group of even order cited there). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196452
+  },
+  "mo-447167": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/447167,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196453"
+   ],
+   "reason": "Community review (issue 196453): **Lean (`main`):** `∀ c p q, StrictLocMin (cubic c) p → StrictLocMin (cubic c) q → p = q` **Source:** \"A quadratic or cubic polynomial (in two variables) can have at most one strict local minimum ... can be ruled out by evaluating the polynomial along the line connecting the two hypothetical minima.\" (https://mathoverflow.net/questions/447167, 2023-05-20) **Why:** The formal claim is the source's opening assertion together with its own proof sketch (restriction to the line), which is also the proof used. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196453
+  },
+  "mo-369299": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/369299",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196455"
+   ],
+   "reason": "Community review (issue 196455): **Lean (`main`):** `∀ x, ∃ D, HasFDerivAt X D x ∧ ∀ h t, D h t = Y x t h` **Source:** Answer 369513 (2020-08-18): \"This finishes the proof and we have shown that the map E → C^0([0,τ],E), x ↦ X^x is Fréchet differentiable at x with derivative equal to Y^x for all x ∈ E.\" (https://mathoverflow.net/questions/369299) **Why:** The answer gives a complete proof of exactly the formalized claim under the question's hypotheses, years before the PR. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196455
   }
  },
  "checked": {

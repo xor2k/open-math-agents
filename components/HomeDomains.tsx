@@ -1,4 +1,5 @@
 import Link from "@/components/Link";
+import HomeCategories from "@/components/HomeCategories";
 import { num, tx } from "@/lib/i18n";
 import { HOME_DOMAINS_CSS } from "@/lib/physics-style";
 import { HOME_DOMAINS_BIO_CSS } from "@/lib/biology-style";
@@ -74,6 +75,7 @@ export default function HomeDomains({ mathOpen, physicsOpen, biologyOpen, csOpen
           </Link>
         ) : null}
       </div>
+      <HomeCategories />
     </>
   );
 }
