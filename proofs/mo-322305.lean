@@ -1,15 +1,11 @@
 import OMAStatements.S_mo_322305
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_322305.main := by
-  constructor
+  refine ⟨?_, ?_⟩
   · intro D t t₀ k h hle hsum p hp
-    have hdiff : ∑ j ∈ Finset.range (k + 1), (h t₀ j (k - j) - h t j (k - j)) = 0 := by
-      have hsub := Finset.sum_tsub_distrib (Finset.range (k + 1)) (fun j hj ↦
-        hle j (by rw [Finset.mem_range] at hj; omega))
-      rw [hsub, hsum, Nat.sub_self]
-    have hj0 := (Finset.sum_eq_zero_iff.mp hdiff) p (Finset.mem_range.mpr (by omega))
-    have hple := hle p hp
-    omega
-  · intro D _ _ h hlc t t₀ p q
-    exact (hlc p q).apply_eq_of_isPreconnected isPreconnected_univ (Set.mem_univ t) (Set.mem_univ t₀)
+    have hle' : ∀ i ∈ Finset.range (k + 1), h t i (k - i) ≤ h t₀ i (k - i) :=
+      fun i hi => hle i (Nat.lt_succ_iff.mp (Finset.mem_range.mp hi))
+    exact (Finset.sum_eq_sum_iff_of_le hle').mp hsum p
+      (Finset.mem_range.mpr (Nat.lt_succ_of_le hp))
+  · intro D _ _ h hloc t t₀ p q
+    exact (hloc p q).apply_eq_of_preconnectedSpace t t₀

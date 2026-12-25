@@ -1,30 +1,24 @@
 import OMAStatements.S_mo_230680
 import Mathlib
 
+namespace OMA_Helpers
+
+theorem tors {Pic H2 : Type} [AddCommGroup Pic] [AddCommGroup H2] [Module ℝ H2] (f : Pic →+ H2)
+    (L : Pic) (h : ∃ n : ℕ, 0 < n ∧ n • L = 0) : f L = 0 := by
+  obtain ⟨n, hn, h⟩ := h
+  have h1 : n • f L = 0 := by rw [← map_nsmul, h, map_zero]
+  rw [← Nat.cast_smul_eq_nsmul ℝ] at h1
+  exact (smul_eq_zero.mp h1).resolve_left (Nat.cast_ne_zero.mpr hn.ne')
+
+end OMA_Helpers
+
 theorem OMA.solution : type_of% @OMA.S_mo_230680.main := by
   intro Pic H2 _ _ _ f
-  have hkill : ∀ L : Pic, (∃ n : ℕ, 0 < n ∧ n • L = 0) → f L = 0 := by
-    rintro L ⟨n, hn, hnL⟩
-    have h0 : (n : ℝ) • f L = 0 := by
-      rw [Nat.cast_smul_eq_nsmul, ← map_nsmul, hnL, map_zero]
-    have hne : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hn)
-    have := congrArg (fun v : H2 ↦ (n : ℝ)⁻¹ • v) h0
-    simpa [smul_smul, inv_mul_cancel₀ hne] using this
-  refine ⟨hkill, fun L ↦ map_neg f L, fun n m L K hn heq ↦ ?_, ?_⟩
-  · have h1 : (n : ℝ) • f L = (m : ℝ) • f K := by
-      have hf := congrArg f heq
-      rw [map_nsmul, map_zsmul] at hf
-      rwa [Nat.cast_smul_eq_nsmul, Int.cast_smul_eq_zsmul]
-    have hne : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hn)
-    have := congrArg (fun v : H2 ↦ (n : ℝ)⁻¹ • v) h1
-    simpa [smul_smul, inv_mul_cancel₀ hne, div_eq_inv_mul] using this
-  · dsimp only
-    let T : AddSubgroup Pic :=
-      { carrier := {L | ∃ n : ℕ, 0 < n ∧ n • L = 0}
-        add_mem' := fun ⟨n, hn, hnx⟩ ⟨m, hm, hmy⟩ ↦
-          ⟨n * m, Nat.mul_pos hn hm, by
-            rw [nsmul_add, mul_nsmul, hnx, smul_zero, zero_add,
-              mul_nsmul', hmy, smul_zero]⟩
-        zero_mem' := ⟨1, Nat.one_pos, by simp⟩
-        neg_mem' := fun ⟨n, hn, hnx⟩ ↦ ⟨n, hn, by rw [smul_neg, hnx, neg_zero]⟩ }
-    exact ⟨QuotientAddGroup.lift T f (fun L hL ↦ hkill L hL), fun _ ↦ rfl⟩
+  refine ⟨OMA_Helpers.tors f, map_neg f, ?_, ?_⟩
+  · intro n m L K hn h
+    have h1 : n • f L = m • f K := by rw [← map_nsmul, h, map_zsmul]
+    rw [← Nat.cast_smul_eq_nsmul ℝ, ← Int.cast_smul_eq_zsmul ℝ] at h1
+    have hn' : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+    rw [div_eq_inv_mul, mul_smul, ← h1, smul_smul, inv_mul_cancel₀ hn', one_smul]
+  · intro T
+    exact ⟨QuotientAddGroup.lift T f (fun L hL => OMA_Helpers.tors f L hL), fun L => rfl⟩
