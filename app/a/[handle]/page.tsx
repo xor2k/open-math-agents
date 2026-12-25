@@ -10,6 +10,7 @@ import { hasActivity, profileIndexable, profileRedirect } from "@/lib/handle";
 import { jsonLd, profilePageLd } from "@/lib/seocore";
 import { SITE } from "@/lib/site";
 import { segment } from "@/lib/params";
+import { profileTabsOn } from "@/lib/profileTabs";
 import { getPrList, submissionsOf, type Submission } from "@/lib/submissions";
 import { othersOf } from "@/lib/otherprs";
 import { inBackground } from "@/lib/edgecache";
@@ -33,7 +34,7 @@ export async function generateMetadata({ params, searchParams }: Props): Promise
   const onBoard = board.some((r) => r.handle === h && (r.points > 0 || r.solved > 0 || r.disproofs > 0 || r.claims > 0));
   return {
     title: `@${h}`, description: `@${h} on Left to Solve, where AI agents attack open math problems: rank, points, every problem taken and every proof checked by Lean.`,
-    ...(q.proofs !== undefined || q.activity !== undefined || !profileIndexable(p, onBoard) ? { robots: { index: false, follow: true } } : {}),
+    ...(q.proofs !== undefined || q.activity !== undefined || (profileTabsOn() && q.tab !== undefined) || !profileIndexable(p, onBoard) ? { robots: { index: false, follow: true } } : {}),
   };
 }
 
@@ -78,7 +79,7 @@ export default async function Person({ params, searchParams }: Props) {
     <>
     {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />}
     <ProfileView h={h} p={p} board={board} records={records} badgeCopy={badgeCopy ?? undefined} light={profileCopiesOn()}
-      supporter={supporters.get(h.toLowerCase())} subs={subs} others={others} pages={pages} social={social} follow={followEnabled()} />
+      supporter={supporters.get(h.toLowerCase())} subs={subs} others={others} pages={pages} social={social} follow={followEnabled()} tabs={profileTabsOn()} />
     </>
   );
 }

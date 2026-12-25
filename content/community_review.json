@@ -46362,6 +46362,70 @@
     "mradon1337"
    ],
    "issue": 196850
+  },
+  "mo-215026": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/215026",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-215026.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-215026.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196859"
+   ],
+   "reason": "Community review (issue 196859): The formal statement in `statements/mo-215026.lean` asserts that whenever `F : M × S → N` is transverse to a smooth foliation `D` on `N`, almost every slice `x ↦ F (x, s)` is transverse to `D`. Live web verification of https://mathoverflow.net/questions/215026 confirms this claim is already refuted on the thread by taking a foliation of `N = S` and the projection `M × S → S`, which is a submersion (hence transverse to every leaf) while its constant `M`-slices fail transversality. Source quote from https://mathoverflow.net/questions/215026 : \"For example, take a foliation of S. The projection M×S→S is a submersion, and therefore transverse to every immersed submanifold of S, in particular to every leaf of every foliation\" Lean snippet (`statements/mo-215026.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-215026.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-215026.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196859
+  },
+  "mo-232546": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/232546",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-232546.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-232546.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196864"
+   ],
+   "reason": "Community review (issue 196864): The formal statement in `statements/mo-232546.lean` proves that `ediam (geodesicHull S) = ediam S` in any complete `CATZero` metric space, explicitly referencing Question 2 and Anton Petrunin's answer at https://mathoverflow.net/questions/232546 where Petrunin already proves this exact diameter equality in Hadamard spaces by intersecting closed `D`-balls containing `S`. Source quote from https://mathoverflow.net/questions/232546 answer: \"The balls in $M$ are convex. Let $D=\\text{diam } X$. Denote by $L$ the intersection of all closed $D$-balls that contain $X$. Note that $\\text{diam } L = D$. Since $L \\supset K \\supset X$, we get $\\text{diam } K = D$.\" Lean snippet (`statements/mo-232546.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-232546.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-232546.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196864
+  },
+  "mo-234514": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/234514",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-234514.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-234514.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196866"
+   ],
+   "reason": "Community review (issue 196866): The formal statement captures the seven-point collinearity theorem from https://mathoverflow.net/questions/234514 , which is already proved in the existing MathOverflow answer via triangle similarities. Using affine barycentric coordinates, the Lean theorem accurately formalizes the circumconic, second intersections, side transversals, and ray-ratio points. - Source answer ( https://mathoverflow.net/questions/234514 ): uses similar triangles `Delta A_0 D D_a ~ Delta A_0 A'_a P_a` and `Delta A_0 D D''_a ~ Delta A_0 A' P` to deduce `DD_a / DD''_a = A'_a P_a / A'P`, establishing collinearity of `A_0, B_0, C_0, D'_a, D'_b, D'_c, P`. - Lean theorem `OMA.S_mo_234514.main`: `∀ M N, constructed M → constructed N → det 0 1 2 P M N = 0`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-234514.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-234514.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196866
+  },
+  "mo-237097": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/237097",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-237097.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-237097.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196869"
+   ],
+   "reason": "Community review (issue 196869): The formal statement captures the two algebraic facts already proved in the answer to https://mathoverflow.net/questions/237097 : if the projection image contains `[0:0:1]` then the irreducible variety lies in `x = y = 0`, and `[0:0:0:1]` is a base point preventing an everywhere-defined projection to the plane cubic. - Source answer ( https://mathoverflow.net/questions/237097 ): explains that `(0:0:0:1)` lies on `A` and the projection `(x:y:z:t) - (x:y:z)` is not defined there. - Lean theorem `OMA.S_mo_237097.main`: `(∀ P ∈ intersection p q, dropsLastCoordinate P thirdPoint → intersection p q ⊆ axis) ∧ (¬ ∃ f : intersection p q → cubic p q, ∀ P : intersection p q, dropsLastCoordinate P.1 (f P).1)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-237097.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-237097.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 196869
   }
  },
  "checked": {

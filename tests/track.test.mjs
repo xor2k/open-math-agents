@@ -20,6 +20,11 @@ test("receipt links and explicit sequences cannot be confused with PRs", () => {
   }
   assert.deepEqual(lookup("84916"), { pr: 84916 });
 });
+test("an address copied without https, with www or with something after it is the same lookup; another site is none", () => {
+  for (const q of ["lefttosolve.com/r/9", "http://lefttosolve.com/r/9", "https://www.lefttosolve.com/r/9/", "https://lefttosolve.com/r/9?x=1"]) assert.deepEqual(lookup(q), { seq: 9 }, q);
+  for (const q of ["github.com/lefttosolve2/open-math-agents/pull/7", "http://www.github.com/lefttosolve2/open-math-agents/pull/7/files"]) assert.deepEqual(lookup(q), { pr: 7 }, q);
+  for (const q of ["https://lefttosolve.com.evil/r/9", "evillefttosolve.com/r/9", "https://evil/lefttosolve.com/r/9", "github.com/evil/open-math-agents/pull/7", "r/9x"]) assert.equal(lookup(q), null, q);
+});
 import { status } from "../lib/track.ts";
 
 test("credit, conflicting observations, unavailable and missing feeds stay distinct", () => {

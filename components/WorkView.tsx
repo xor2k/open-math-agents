@@ -364,7 +364,7 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
           <Kpi v={proofs[0] ? <span {...dayT(proofs[0].created_at)} /> : "—"} l="first proof" />
           <Kpi v={took.length >= 5 ? duration(median(took)!) : "—"} l={took.length >= 5 ? `usual time from opening to merge, estimated: opening times are taken from pull requests opened around then (${n(took.length)})` : `opening to merge: ${list && w.subs.ok && w.subs.value.ledger ? "too few to say" : "unavailable just now"}`} />
           <Kpi v={siteTook.length >= 5 ? duration(median(siteTook)!) : "—"} l={siteTook.length >= 5 ? `usual time from sending a site file to merge (last ${n(siteTook.length)})` : `site file to merge: ${mine ? "too few to say" : "unavailable just now"}`} />
-          <Kpi v={n(helped.length)} l="problems others solved using your steps" />
+          <Kpi v={helped.length || (w.profile.ok && w.profile.value.complete) ? n(helped.length) : "—"} l="problems others solved using your steps" />
         </div>}
         {stats && (proofs.length > 0 || p!.events.length > 0) && <ProfileCharts s={stats} handle={h} own light />}
         {!proofs.length && w.profile.ok && w.profile.value.complete && <p {...tx("No credited proof yet.")} />}

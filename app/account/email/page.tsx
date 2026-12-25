@@ -5,7 +5,7 @@ import LinkToken from "@/components/LinkToken";
 import { mailLinksOpen, mailSettings } from "@/lib/accountmail";
 import { authSettings } from "@/lib/auth";
 import { TOKEN } from "@/lib/mailcore";
-import { N, texts, tx } from "@/lib/i18n";
+import { N, texts, tr, tx } from "@/lib/i18n";
 
 // Where the links of the emails lead. Never cached (worker/entry.ts skips /account). Opening it changes nothing: the button
 // does. A confirmation's token is after a "#" (components/LinkToken.tsx): the server's logs never see it. A stop link has
@@ -36,8 +36,9 @@ export default async function Email({ searchParams }: { searchParams: Promise<Re
   const stop = token(q.stop), done = typeof q.done === "string" && Object.hasOwn(DONE, q.done) ? q.done : null;
   const both = mailSettings().waiting;
   const said = done && [DONE[done][0], (authSettings().passwords && WITH_PASSWORDS[done]) || (both && BOTH[done]) || DONE[done][1]];
+  const cutStop = !stop && !done && q.stop !== undefined; // (a link to stop the emails that lost its end is not a confirmation)
   const cut = texts(["This link is incomplete. Open it again from the message, or ask for another in"]);
-  if (!stop && !done) return (
+  if (!stop && !done && !cutStop) return (
     <main className="wrap prose" style={{ maxWidth: 720 }}>
       <h1 {...tx("Confirm your email address")} />
       <LinkToken name="confirm" field="t" action="/api/mail/confirm"
@@ -53,13 +54,13 @@ export default async function Email({ searchParams }: { searchParams: Promise<Re
   return (
     <main className="wrap prose" style={{ maxWidth: 720 }}>
       <h1 {...tx(title)} />
-      <p {...tx(text)} />
+      {cutStop ? <p {...tr("This link is incomplete. Open it again from the message, or untick the box in <a>your account settings</a>.", { a: "/account/work?settings=open#email" })} /> : <p {...tx(text)} />}
       {stop ? (
         <form method="post" action="/api/mail/unsubscribe">
           <input type="hidden" name="t" value={stop} />
           <button type="submit" className="btn primary" {...tx("Stop these emails")} />
         </form>
-      ) : <p><Link href="/account/work?settings=open#email" {...tx("Account settings")} /></p>}
+      ) : !cutStop && <p><Link href="/account/work?settings=open#email" {...tx("Account settings")} /></p>}
     </main>
   );
 }

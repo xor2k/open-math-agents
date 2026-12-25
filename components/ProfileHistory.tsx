@@ -146,7 +146,7 @@ export function Submissions({ ctx, feed, proofs, partial }: { ctx: Context; feed
     <section className="panel profile-list" id="submissions">
       <div className="profile-heading"><h2 {...tx("Submissions")} />
         <form action={`/a/${encodeURIComponent(h)}#submissions`} role="search" {...ta("aria-label", "Search submissions")}>
-          {(["proofs", "credit", "event", "activity", "notes", "kind", "days", "status"] as const).map(k =>
+          {(["proofs", "credit", "event", "activity", "notes", "kind", "days", "status", "tab"] as const).map(k =>
             scalar(pages[k]) && <input key={k} type="hidden" name={k} value={scalar(pages[k]).slice(0, 400)} />)}
           <input key={q} type="search" name="q" maxLength={400} defaultValue={q} {...tas({ "aria-label": N("Problem ID or PR number"), placeholder: N("Problem ID or PR") })} />
           <button className="btn" {...tx("Search")} />
@@ -231,7 +231,7 @@ export function Activity({ ctx, rows, title }: { ctx: Context; rows: Profile["ev
   return (
     <section id="activity" className="panel profile-list">
       <h2 {...tx("Recent activity")} />
-      <p className="sub" {...tr("Filters count recent desk events. Pages group them by problem, latest first. See <a>Submissions</a> for merge status.", { a: "#submissions" })} />
+      <p className="sub" {...tr("Filters count recent desk events. Pages group them by problem, latest first. See <a>Submissions</a> for merge status.", { a: ctx.pages.tab ? profileHref(ctx.h, { tab: "submissions" }, "submissions") : "#submissions" })} />
       {controls}
       {page.rows.map(group => {
         const latest = group[0], id = latest.problem_id;

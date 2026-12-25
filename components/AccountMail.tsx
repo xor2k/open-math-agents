@@ -12,7 +12,7 @@ const NOTES: Record<string, string> = {
   login_again: N("Nothing was changed: this needs your password, or a login with GitHub or Google less than 15 minutes ago."),
   removed: N("Your address is removed."),
   on: N("Saved: you will get an email when your pull requests and proofs are accepted."),
-  off: N("Saved: no more emails about your pull requests and proofs."),
+  off: N("Saved: no more emails about your pull requests and proofs. Any other email box works only when the first one is ticked."),
 };
 
 /** Where accounts have no password (AUTH_PASSWORDS off), none is asked for. */
@@ -81,7 +81,7 @@ function AlsoLate({ on }: { on: boolean }) {
     <label style={{ display: "flex", gap: 10, alignItems: "flex-start", maxWidth: 520, margin: "0 0 14px 24px" }}>
       <input type="hidden" name="waits" value="1" />
       <input type="checkbox" name="waiting" value="1" defaultChecked={on} style={{ marginTop: 5 }} />
-      <span {...tx("Also at most one email a week when something you sent over 14 days ago still waits.")} />
+      <span><span {...tx("Also at most one email a week when something you sent over 14 days ago still waits.")} />{" "}<span className="sub" {...tx("It works only when the first box is ticked too.")} /></span>
     </label>
   );
 }

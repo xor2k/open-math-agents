@@ -191,6 +191,7 @@ const share = page.locator(".profile-share .prompt");
 await page.evaluate(() => {
   Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("denied"); } } });
 });
+await page.locator(".pt-actions > details > summary").click();   // (the link is under "•••")
 await share.getByRole("button").click();
 await share.getByRole("status").filter({ hasText: "Automatic copy is unavailable" }).waitFor();
 ok("copy denial reveals and selects the profile link", await share.locator("code").isVisible() &&

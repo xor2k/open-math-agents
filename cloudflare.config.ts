@@ -74,6 +74,8 @@ export default defineConfig({
       ACCOUNT_SIGNOUT: bindings.text("1"),
       // Following problems and people (lib/followcore.ts): "1" only while login is on and 048 is applied. With "0", its line on /privacy goes back under "not switched on yet".
       ACCOUNT_FOLLOW: bindings.text("1"),
+      // The profile page in tabs (lib/profileTabs.ts). "0": the page in one column, as before.
+      PROFILE_TABS: bindings.text("1"),
       SUPABASE_URL: bindings.text("https://fcuptmutkcstnaxmqsmg.supabase.co"),
       // Set with the secrets API, never in this file.
       SUPABASE_PUBLISHABLE_KEY: bindings.secret(),

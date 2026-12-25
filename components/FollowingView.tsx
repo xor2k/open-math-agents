@@ -2,6 +2,7 @@ import AsOf from "@/components/AsOf";
 import Link from "@/components/Link";
 import { dayT, fit, N, num, ta, tr, tx } from "@/lib/i18n";
 import type { FollowingPage } from "@/lib/follownews";
+import { NOT_SAVED } from "@/lib/followwords";
 import { ACCEPTED_LIST, byNews, FOLLOW_MAX, freshText, LATE_MS, type Followed } from "@/lib/followcore";
 
 const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
@@ -12,7 +13,6 @@ const NEWS = [N("Proof accepted"), N("Disproof accepted"), N("Proof received"), 
   N("Step received"), N("Step refused"), N("Step received and merged"), N("Result accepted"), N("Result accepted ({wordout})"), N("proved"), N("disproved"), N("certified"), N("reproduced"), N("reviewed"), N("Reduced to {n} smaller step"), N("Reduced to {n} smaller steps"), N("Proof accepted: {title}"), N("Disproof accepted: {title}")];
 const FRESH = [N("{n} accepted"), N("{n} received"), N("{n} refused"), N("{n} reduction"), N("{n} reductions")];
 const MISSING = [N("accepted results"), N("open pull requests"), N("reductions"), N("files sent through the site")];
-const SAID = [N("Log in to follow."), N("There is no such problem or person here."), N("This could not be saved just now. Try again in a few minutes.")];
 
 function Row({ f, name, unread, id }: { f: Followed; name: string; unread: boolean; id: string }) {
   const href = f.kind === "problem" ? `/p/${encodeURIComponent(f.shown)}` : `/a/${encodeURIComponent(f.shown)}`;
@@ -52,7 +52,7 @@ export default function FollowingView({ page, title, message }: { page: Followin
       <div className="eyebrow2" {...tx("Only you can see this page")} />
       <h1 {...tx("Following")} />
       <nav className="section-links" {...ta("aria-label", "Your pages")}><a className="btn" href="/account" {...tx("Account")} /></nav>
-      {message && <p className="callout" role="alert" {...fit(message, SAID)} />}
+      {message && <p className="callout" role="alert" {...fit(message, NOT_SAVED)} />}
       {!page ? <p className="callout" role="status" {...tx("Your list cannot be read just now. Nothing is lost: try again in a few minutes.")} /> : !rows.length ? (
         <div className="panel">
           <p {...tx("You do not follow anything yet.")} />

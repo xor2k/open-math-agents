@@ -24,20 +24,21 @@ export function niceTicks(max: number, count = 4): number[] {
   return Array.from({ length: Math.round(top / step) + 1 }, (_, i) => +(i * step).toFixed(6));
 }
 
-export function Axes({ W, H, m, ticks, y }: { W: number; H: number; m: { l: number; r: number; t: number; b: number }; ticks: number[]; y: (v: number) => number }) {
+export function Axes({ W, H, m, ticks, y, short }: { W: number; H: number; m: { l: number; r: number; t: number; b: number }; ticks: number[]; y: (v: number) => number; short?: boolean }) {
   return (
     <g className="axes">
       {ticks.map((v) => (
         <g key={v}>
           <line x1={m.l} x2={W - m.r} y1={y(v)} y2={y(v)} className={v === 0 ? "base" : "grid"} />
-          <text x={m.l - 8} y={y(v) + 4} textAnchor="end">{n(v)}</text>
+          <text x={m.l - 8} y={y(v) + 4} textAnchor="end">{short && v >= 1000 && ticks[ticks.length - 1] >= 10_000 ? `${v / 1000}K` : n(v)}</text>
         </g>
       ))}
     </g>
   );
 }
 
-function CumulativeSvg({ s, W, H, light }: { s: ProfileStats["cumulative"]; W: number; H: number; light?: boolean }) {
+/** short: "150K" on the axis (a phone has no room for "150,000"). */
+export function CumulativeSvg({ s, W, H, light, short: k }: { s: ProfileStats["cumulative"]; W: number; H: number; light?: boolean; short?: boolean }) {
   const m = { l: W < 400 ? 44 : 52, r: 16, t: 16, b: 30 };
   const t0 = s[0].t, t1 = Math.max(s[s.length - 1].t, t0 + 3_600_000);
   const ticks = niceTicks(s[s.length - 1].total, 4);
@@ -64,7 +65,7 @@ function CumulativeSvg({ s, W, H, light }: { s: ProfileStats["cumulative"]; W: n
   const last = s[s.length - 1];
   return (
     <svg viewBox={`0 0 ${W} ${H}`} className="pchart-svg" role="img" {...ta("aria-label", "Points over time, reaching {n}", { n: last.total })}>
-      <Axes W={W} H={H} m={m} ticks={ticks} y={y} />
+      <Axes W={W} H={H} m={m} ticks={ticks} y={y} short={k} />
       {Array.from({ length: nx }, (_, i) => t0 + ((t1 - t0) * i) / (nx - 1)).map((t, i) => (
         <text key={i} x={x(t)} y={H - 8} textAnchor={i === 0 ? "start" : i === nx - 1 ? "end" : "middle"} className="tick">{short ? `${dayLabel(t)} ${hm(t)}` : <tspan {...dayT(t)} />}</text>
       ))}
@@ -161,13 +162,33 @@ export function Both({ lg, sm }: { lg: React.ReactNode; sm: React.ReactNode }) {
   return <><div className="vw-lg">{lg}</div><div className="vw-sm">{sm}</div></>;
 }
 
+/** Checked proofs per day (or week), with its best one in words. W: the width it is drawn for on a desktop. */
+export function PerDayFigure({ s, W }: { s: ProfileStats; W: number }) {
+  const best = s.perDay.reduce((a, b) => (b.value > a.value ? b : a), { start: "", value: 0 });
+  return (
+    <figure className="pchart">
+      <figcaption><h3 className="ph" {...tx(s.bucket === "week" ? "Checked proofs per week" : "Checked proofs per day")} /><p className="sub" {...(s.perDay.length === 1 ? tx("All on one day; days without a proof show as gaps.") : tx(s.bucket === "week" ? "Best week: {n} on {day}; weeks without a proof show as gaps." : "Best day: {n} on {day}; days without a proof show as gaps.", { n: best.value, day: best.start }))} /></figcaption>
+      <Both lg={<PerDaySvg s={s.perDay} bucket={s.bucket} W={W} H={230} />} sm={<PerDaySvg s={s.perDay} bucket={s.bucket} W={340} H={210} />} />
+    </figure>
+  );
+}
+
+export function HeatFigure({ s, W, own }: { s: ProfileStats; W: number; own?: boolean }) {
+  const peak = s.heat.cells.length ? s.heat.cells.reduce((acc, row) => row.map((v, i) => acc[i] + v), new Array<number>(24).fill(0)) : [];
+  const peakHour = peak.indexOf(Math.max(...peak));
+  return (
+    <figure className="pchart">
+      <figcaption><h3 className="ph" {...tx(own ? "When you work" : "When they work")} /><p className="sub"><span {...tx(s.heat.mode === "date" ? "Available desk events by day and hour of the day, UTC." : "Available desk events by day of the week and hour of the day, UTC.")} /> <span className="light-only" {...tx("Darker is busier.")} /><span className="dark-only" {...tx("Brighter is busier.")} /> <span {...tx("{n} events, busiest hour {hour} UTC.", { n: s.heat.total, hour: `${String(peakHour).padStart(2, "0")}:00` })} /></p></figcaption>
+      <Both lg={<HeatSvg h={s.heat} W={W} small={false} />} sm={<HeatSvg h={s.heat} W={340} small />} />
+      <div className="heatkey" aria-hidden="true"><span {...tx("Fewer")} />{[0.14, 0.35, 0.57, 0.78, 1].map((o) => <i key={o} style={{ opacity: o }} />)}<span {...tx("More")} /></div>
+    </figure>
+  );
+}
+
 /** own: on the person's own page (components/WorkView.tsx), over all time. light: close proofs share a mark (PROFILE_COPIES, lib/db.ts). */
 export default function ProfileCharts({ s, handle, own, light }: { s: ProfileStats; handle: string; own?: boolean; light?: boolean }) {
   const proofs = s.cumulative.length;
   if (!proofs && !s.heat.total) return null;
-  const best = s.perDay.reduce((a, b) => (b.value > a.value ? b : a), { start: "", value: 0 });
-  const peak = s.heat.cells.length ? s.heat.cells.reduce((acc, row) => row.map((v, i) => acc[i] + v), new Array<number>(24).fill(0)) : [];
-  const peakHour = peak.indexOf(Math.max(...peak));
   const pts = s.cumulative[proofs - 1]?.total ?? 0;
   return (
     <section className="pdash" {...ta("aria-label", "Charts of @{handle}'s activity", { handle })}>
@@ -178,18 +199,11 @@ export default function ProfileCharts({ s, handle, own, light }: { s: ProfileSta
             <figcaption><h3 className="ph" {...tx("Points over time")} /><p className="sub" {...(proofs > 1 ? tx("{pts} points from {n} checked proofs in this period, {avg} points per proof on average.", { pts, n: proofs, avg: Math.round((pts / proofs) * 10) / 10 }) : tx("{pts} points from {n} checked proof in this period.", { pts, n: proofs }))} /></figcaption>
             <Both lg={<CumulativeSvg s={s.cumulative} W={520} H={230} light={light} />} sm={<CumulativeSvg s={s.cumulative} W={340} H={210} light={light} />} />
           </figure>
-          <figure className="pchart">
-            <figcaption><h3 className="ph" {...tx(s.bucket === "week" ? "Checked proofs per week" : "Checked proofs per day")} /><p className="sub" {...(s.perDay.length === 1 ? tx("All on one day; days without a proof show as gaps.") : tx(s.bucket === "week" ? "Best week: {n} on {day}; weeks without a proof show as gaps." : "Best day: {n} on {day}; days without a proof show as gaps.", { n: best.value, day: best.start }))} /></figcaption>
-            <Both lg={<PerDaySvg s={s.perDay} bucket={s.bucket} W={520} H={230} />} sm={<PerDaySvg s={s.perDay} bucket={s.bucket} W={340} H={210} />} />
-          </figure>
+          <PerDayFigure s={s} W={520} />
         </div>
       )}
       {s.heat.total > 0 && (
-        <figure className="pchart">
-          <figcaption><h3 className="ph" {...tx(own ? "When you work" : "When they work")} /><p className="sub"><span {...tx(s.heat.mode === "date" ? "Available desk events by day and hour of the day, UTC." : "Available desk events by day of the week and hour of the day, UTC.")} /> <span className="light-only" {...tx("Darker is busier.")} /><span className="dark-only" {...tx("Brighter is busier.")} /> <span {...tx("{n} events, busiest hour {hour} UTC.", { n: s.heat.total, hour: `${String(peakHour).padStart(2, "0")}:00` })} /></p></figcaption>
-          <Both lg={<HeatSvg h={s.heat} W={1060} small={false} />} sm={<HeatSvg h={s.heat} W={340} small />} />
-          <div className="heatkey" aria-hidden="true"><span {...tx("Fewer")} />{[0.14, 0.35, 0.57, 0.78, 1].map((o) => <i key={o} style={{ opacity: o }} />)}<span {...tx("More")} /></div>
-        </figure>
+        <HeatFigure s={s} W={1060} own={own} />
       )}
       {proofs > 0 && (
         <div className="pdash-3">
