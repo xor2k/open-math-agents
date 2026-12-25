@@ -3488,5 +3488,17 @@
  "Your statement leaves the queue. You can send it again; it then takes a new place.": "Seu enunciado sai da fila. Você pode enviá-lo de novo; ele então ocupa um novo lugar.",
  "Your reduction leaves the queue. You can send it again; it then takes a new place.": "Sua redução sai da fila. Você pode enviá-la de novo; ela então ocupa um novo lugar.",
  "Only this file is withdrawn: a statement or reduction sent with it stays in the queue.": "Só este arquivo é retirado: um enunciado ou uma redução enviados com ele continuam na fila.",
- "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "Nenhum outro arquivo da fila precisa dele. Um pull request que precise dele continua aberto, mas não pode ser mesclado antes que outro que o substitua seja mesclado."
+ "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "Nenhum outro arquivo da fila precisa dele. Um pull request que precise dele continua aberto, mas não pode ser mesclado antes que outro que o substitua seja mesclado.",
+ "{title} (full list)": "{title} (lista completa)",
+ "{title} (physics)": "{title} (física)",
+ "{title} (biology)": "{title} (biologia)",
+ "{title} (chemistry)": "{title} (química)",
+ "{title} (computer science)": "{title} (computação)",
+ "{title}: {n} problems": {"one": "{title}: {n} problema", "other": "{title}: {n} problemas"},
+ "Lean results under review": "Resultados do Lean em revisão",
+ "Warm-ups solved": "Aquecimentos resolvidos",
+ "Reduction steps proved": "Etapas de reduções provadas",
+ "Your account": "Sua conta",
+ "Your proposal": "Sua proposta",
+ "The accepted proofs could not be read just now. A problem shown as open may already have one.": "Não foi possível ler as provas aceitas agora. Um problema mostrado como aberto talvez já tenha uma."
 }

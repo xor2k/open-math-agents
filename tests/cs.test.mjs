@@ -118,7 +118,7 @@ test("a problem whose Lean proof was accepted is no longer open nor handed out, 
     assert.ok(brief.includes(PROVED[proved].text) && brief.includes(`.com/p/${LEAN.id}.`));
     assert.doesNotMatch(brief, /HOW TO WORK\n-|oma\.sh next/);
   }
-  for (const [f, fn] of [["app/cs/page.tsx", "chemProvedKept()"], ["app/api/cs/route.ts", "csProved()"], ["app/cs/p/[id]/page.tsx", "chemProvedOneKept(csProofId(p))"], ["app/cs/p/[id]/agent.txt/route.ts", "chemProvedOne(csProofId(p))"]]) {
+  for (const [f, fn] of [["app/cs/page.tsx", "chemProvedKept()"], ["app/api/cs/route.ts", "chemProvedKept()"], ["app/cs/p/[id]/page.tsx", "chemProvedOneKept(csProofId(p))"], ["app/cs/p/[id]/agent.txt/route.ts", "chemProvedOneKept(csProofId(p))"]]) {
     assert.ok(read(f).includes(`await ${fn}`), f);
     assert.doesNotMatch(read(f), /csStatus\(p\)/, f);
   }

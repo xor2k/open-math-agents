@@ -3473,5 +3473,17 @@
  "Your statement leaves the queue. You can send it again; it then takes a new place.": "Su enunciado sale de la cola. Puede enviarlo de nuevo; entonces ocupa un lugar nuevo.",
  "Your reduction leaves the queue. You can send it again; it then takes a new place.": "Su reducción sale de la cola. Puede enviarla de nuevo; entonces ocupa un lugar nuevo.",
  "Only this file is withdrawn: a statement or reduction sent with it stays in the queue.": "Solo se retira este archivo: un enunciado o una reducción enviados con él siguen en la cola.",
- "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "Ningún otro archivo de la cola lo necesita. Una pull request que lo necesite sigue abierta, pero no puede fusionarse antes de que se fusione otro que lo sustituya."
+ "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "Ningún otro archivo de la cola lo necesita. Una pull request que lo necesite sigue abierta, pero no puede fusionarse antes de que se fusione otro que lo sustituya.",
+ "{title} (full list)": "{title} (lista completa)",
+ "{title} (physics)": "{title} (física)",
+ "{title} (biology)": "{title} (biología)",
+ "{title} (chemistry)": "{title} (química)",
+ "{title} (computer science)": "{title} (informática)",
+ "{title}: {n} problems": "{title}: {n} problemas",
+ "Lean results under review": "Resultados de Lean en revisión",
+ "Warm-ups solved": "Calentamientos resueltos",
+ "Reduction steps proved": "Pasos de reducciones demostrados",
+ "Your account": "Su cuenta",
+ "Your proposal": "Su propuesta",
+ "The accepted proofs could not be read just now. A problem shown as open may already have one.": "No se han podido leer las demostraciones aceptadas en este momento. Un problema que aparece como abierto quizá ya tenga una."
 }

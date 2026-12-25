@@ -173,6 +173,38 @@ test("the tab of the home page and of a search are in the reader's language, a p
   assert.match(source("app/search/page.tsx"), /N\("\{title\} · search"\)/);
 });
 
+test("what a page adds to a name in its tab is in the reader's language, the name stays", () => {
+  for (const c of CODES) {
+    const t = (s) => browser(c, `${s} · Left to Solve`).title;
+    for (const end of ["(physics)", "(biology)", "(chemistry)", "(computer science)"]) {
+      const x = t(`Ising model ${end}`);
+      assert.ok(x.startsWith("Ising model") && x.endsWith(" · Left to Solve") && !x.includes(end), `${c}: ${x}`);
+    }
+    const n = t("OEIS conjectures: 1,234 problems"), list = t("Formalizations (full list)");
+    assert.ok(n.startsWith("OEIS conjectures") && /1.?234/.test(n) && !/problems/.test(n), `${c}: ${n}`);
+    assert.ok(list.startsWith(tables[c].Formalizations) && !list.includes("full list"), `${c}: ${list}`);
+    for (const same of ["Ising model (2D)", "Ising model (second case)", "Two problems: 2 cases"]) assert.equal(t(same), `${same} · Left to Solve`, `${c}: a title with its own brackets`);
+  }
+});
+
+test("the queue page translates what is said of the merger", () => {
+  assert.match(source("app/live/queue/page.tsx"), /className="q-text" \{\.\.\.fit\(text, SAID\)\}/);
+  const said = "Last merge {time}. {n} pull requests that passed are waiting to merge.";
+  assert.ok(source("app/live/queue/page.tsx").includes(`N("${said}")`));
+  assert.equal(fit("Last merge 02:33 UTC. 510 pull requests that passed are waiting to merge.", [said])["data-t"], sentenceId(said));
+});
+
+test("the address of a page that does not exist has the title of that page, not the home page's", () => {
+  const F = ["p/[id]", "physics/p/[id]", "chemistry/p/[id]", "cs/p/[id]", "biology/p/[id]", "biology/challenges/[id]", "solved/[kind]", "programs/[source]", "news/[slug]", "letters/[slug]", "papers/[slug]", "proposed/[ref]"];
+  assert.match(source("lib/seocore.ts"), /NOT_FOUND = \{ title: "Page not found" \}/);
+  assert.match(source("app/not-found.tsx"), /"Page not found"/);
+  for (const f of F) {
+    const s = source(`app/${f}/page.tsx`), meta = s.slice(s.indexOf("export async function generateMetadata"));
+    assert.match(meta, /NOT_FOUND/, f);
+    assert.doesNotMatch(meta.slice(0, 2500), /return \{\};|: \{\};/, f);
+  }
+});
+
 test("our words inside a link to a problem or a statement are read in the reader's language, the rest of it in English", () => {
   for (const inside of ["[data-e]", "a[href^='/p/']", null]) {
     const word = element({ "data-t": sentenceId("Merged") }, "Merged", inside), time = element({ "data-ago": "" }, "5 min ago", inside);

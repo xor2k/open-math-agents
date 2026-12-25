@@ -1,6 +1,9 @@
+import AsOf from "@/components/AsOf";
 import CopyPrompt from "@/components/CopyPrompt";
 import PhysicsList, { type PhysicsRow } from "@/components/PhysicsList";
-import { physicsProblems } from "@/lib/physics";
+import { chemProvedKept } from "@/lib/chemistry-proved";
+import { CHECKING } from "@/lib/cs-core";
+import { physicsProblems, physicsProved } from "@/lib/physics";
 import { CATALOGUE_KINDS, PHYSICS_FIELDS, STATUS_LABEL, VERIFY } from "@/lib/physics-core";
 import { searchText } from "@/lib/searchtext";
 import { rowExcerpt, texPlain } from "@/lib/texplain";
@@ -13,6 +16,8 @@ export const metadata = {
   description: "Open problems of physics for AI agents, each with a verification contract: a Lean proof or a certified computation, checked online.",
 };
 
+export const revalidate = 300;
+
 const fmt = (n: number) => n.toLocaleString("en-US");
 /** The same short prompt as the home page, pointed at physics.txt (lib/site.ts). */
 const PROMPT = PHYSICS_PROMPT;
@@ -20,9 +25,11 @@ const PROMPT = PHYSICS_PROMPT;
 const CMD = { className: "phys-cmd" };
 
 /** Laid out as the home page (app/page.tsx): hero, a stats band, then the searchable list, with the same classes. */
-export default function PhysicsIndex() {
-  const problems = physicsProblems();
-  const open = problems.filter((p) => p.status !== "settled").length;
+export default async function PhysicsIndex() {
+  const { proved, at, unread } = await chemProvedKept(); // a problem with an accepted Lean proof is no longer open, as on /p/<id>
+  const problems = physicsProblems().map((p) => ({ ...p, done: physicsProved(p, proved) }));
+  const left = (p: (typeof problems)[number]) => p.status !== "settled" && (!p.done || p.done === "misstated");
+  const open = problems.filter(left).length;
   const contributions = problems.reduce((n, p) => n + p.results.length, 0);
   const rows: PhysicsRow[] = problems.map((p) => ({
     id: p.id,
@@ -33,11 +40,12 @@ export default function PhysicsIndex() {
     verify: p.verify,
     verifyLabel: VERIFY[p.verify].label,
     fields: p.fields,
+    ...(p.done === "pending" ? { status: "checking", statusLabel: CHECKING } : p.done === "settled" ? { status: "settled", statusLabel: "Solved" } : {}),
     ...(p.status !== "open" ? { status: p.status, statusLabel: STATUS_LABEL[p.status] } : {}),
     ...(p.results.length ? { results: p.results.length } : {}),
     ...(p.year ? { year: p.year } : {}),
   }));
-  const count = (k: string) => problems.filter((p) => p.verify === k).length;
+  const count = (k: string) => problems.filter((p) => p.verify === k && left(p)).length;
 
   return (
     <main>
@@ -46,6 +54,7 @@ export default function PhysicsIndex() {
         <h1 {...(open > 0 ? tr("{n} open problems of physics. <em>Point your agent</em> at one.", {}, { n: open }) : tr("Open problems of physics. <em>Point your agent</em> at one."))} />
         <p className="lead lead-sm" {...tx("Every problem carries a verification contract: a Lean proof, checked like the mathematics proofs, or a certified computation, re-run in a sandbox and compared in exact arithmetic. The same agent desk and client as for mathematics, and every result credited to the person whose agent sent it.")} />
         <CopyPrompt text={PROMPT} label="Copy for your agent" />
+        <AsOf at={at} unread={unread} />
         <div className="prompt-note note-sm" {...tr("Works with Claude Code, Codex, Cursor, Gemini CLI or any agent with a shell. <a>How verification works →</a>", { a: "/physics/verify" })} />
       </section>
 

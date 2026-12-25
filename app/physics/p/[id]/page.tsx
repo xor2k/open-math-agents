@@ -1,12 +1,15 @@
+import AsOf from "@/components/AsOf";
 import ProblemTokens from "@/components/ProblemTokens";
 import { scienceCredit } from "@/lib/tokenenv";
 import type { Metadata } from "next";
-import { DELIVER, fieldList } from "@/lib/sciencewords";
+import { DELIVER, fieldList, titled } from "@/lib/sciencewords";
 import FollowButton from "@/components/FollowButton";
 import { followEnabled } from "@/lib/follow";
 import { notFound } from "next/navigation";
 import Link from "@/components/Link";
-import { physicsProblem, physicsProblems, physicsStatement } from "@/lib/physics";
+import { physicsProblem, physicsProblems, physicsProved, physicsStatement } from "@/lib/physics";
+import { chemProvedOneKept } from "@/lib/chemistry-proved";
+import { CHECKING, PROVED } from "@/lib/cs-core";
 import { STATUS_LABEL, VERIFY, deliverables, physicsSkeletons, type PhysicsProblem, type Verify } from "@/lib/physics-core";
 import CopyPrompt from "@/components/CopyPrompt";
 import ReportError from "@/components/ReportError";
@@ -17,9 +20,12 @@ import { physicsReportUrl, physicsReportsUrl, physicsSourceUrl } from "@/lib/phy
 import { renderStatement, renderTitle } from "@/lib/render";
 import UseCases, { hasUseCases } from "@/components/UseCases";
 import { texPlain } from "@/lib/texplain";
-import { jsonLd, breadcrumbList, physicsDescription, shortTitle } from "@/lib/seocore";
+import { jsonLd, breadcrumbList, physicsDescription, NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { decodeParam, REPO_URL, SITE } from "@/lib/site";
 import { fit, N, own, ta, texts, tr, translated, trs, tx } from "@/lib/i18n";
+
+// The solved list is read when the page is made, as on /chemistry/p/<id>.
+export const revalidate = 300;
 
 type Props = { params: Promise<{ id: string }> };
 
@@ -34,7 +40,7 @@ async function load(params: Props["params"]): Promise<PhysicsProblem | null> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params);
   // Plain Unicode (texPlain), not raw TeX, as on the mathematics problem pages. og:url is the layout's ("./", this path).
-  return p ? { title: shortTitle(texPlain(p.title), " (physics)"), description: physicsDescription(p, texPlain(p.statement)), alternates: { canonical: `/physics/p/${encodeURIComponent(p.id)}` } } : {};
+  return p ? { title: shortTitle(texPlain(p.title), N("{title} (physics)").slice(7)), description: physicsDescription(p, texPlain(p.statement)), alternates: { canonical: `/physics/p/${encodeURIComponent(p.id)}` } } : NOT_FOUND;
 }
 
 /** The status chip of an open problem and the task line under the title, per contract: the same wording and the same
@@ -63,7 +69,9 @@ export default async function PhysicsProblemPage({ params }: Props) {
   const v = VERIFY[p.verify];
   const id = p.id;
   const href = `/physics/p/${encodeURIComponent(id)}`;
-  const actionable = p.status === "open";
+  // Lean accepted a proof (kept and credited on /p/<id>): said with the words of that page, never "settled" before the review of its statement.
+  const read = p.verify === "lean" ? await chemProvedOneKept(id) : null, done = read ? physicsProved(p, read.proved) : undefined;
+  const actionable = p.status === "open" && !done;
   const statement = p.verify === "lean" ? await physicsStatement(id) : null;
   const first = physicsSkeletons(p, SITE, "<your-login>", statement)[0];
   const settled = p.results.find((r) => r.signed_off && (r.outcome === "proved" || r.outcome === "disproved"));
@@ -82,7 +90,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
         "@type": "WebPage", "@id": pageUrl, url: pageUrl, name, isPartOf: { "@id": `${SITE}/#website` },
         mainEntity: {
           "@type": "CreativeWork", name, description: physicsDescription(p, texPlain(p.statement), 300), genre: "Physics problem",
-          keywords: p.fields.join(", "), creativeWorkStatus: STATUS_LABEL[p.status],
+          keywords: p.fields.join(", "), creativeWorkStatus: done === "pending" ? CHECKING : done === "settled" ? "Solved" : STATUS_LABEL[p.status],
         },
       },
     ],
@@ -96,12 +104,15 @@ export default async function PhysicsProblemPage({ params }: Props) {
         <Link href="/physics" {...tx("Physics")} />{` ${crumb.text[0]}`}
       </div>
       <h1 className="ptitle" {...own()} dangerouslySetInnerHTML={{ __html: renderTitle(p.title) }} />
+      <AsOf at={read?.at} unread={read?.unread} />
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {p.status === "settled"
           ? <span className="badge solved" {...tx("{word} · checked by Lean", { word: STATUS_LABEL.settled })} />
           : p.status === "flagged"
             ? <span className="badge known" {...tx(STATUS_LABEL.flagged)} />
-            : <span className="badge open" {...tx(OPEN_CHIP[p.verify])} />}
+            : done === "pending" || done === "settled"
+              ? <span className="badge known" {...tx(done === "pending" ? CHECKING : "Solved")} />
+              : <span className="badge open" {...tx(OPEN_CHIP[p.verify])} />}
         <span className="badge" {...tx(v.label)} />
         {p.fields.map((f) => <span key={f} className="badge" {...tx(f)} />)}
       </div>
@@ -118,6 +129,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
       {p.status === "flagged" && (
         <p className="callout" {...tx("A community review found a problem with this entry (see below). The maintainers correct or remove it; until then, nothing submitted for it is recorded.")} />
       )}
+      {done && <p className="callout" {...trs([[titled(PROVED[done])], ["<a>Its proof page</a>.", { a: `/p/${encodeURIComponent(id)}` }]])} />}
       {actionable && (
         <div className="task task-open" {...tr(TASK[p.verify])} />
       )}
@@ -177,7 +189,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
           <div className="panel" id="results">
             <h4 {...tx("Checked contributions ({n})", { n: p.results.length })} />
             {p.results.length === 0 ? (
-              <p style={{ color: "var(--faint)", margin: 0 }} {...tx("None yet.")} />
+              <p style={{ color: "var(--faint)", margin: 0 }} {...(done ? tr("<a>Its proof page</a>.", { a: `/p/${encodeURIComponent(id)}` }) : tx("None yet."))} />
             ) : (
               <ul className="feed">
                 {p.results.map((r) => (
@@ -232,13 +244,14 @@ export default async function PhysicsProblemPage({ params }: Props) {
         </div>
 
         <aside>
-          <ProblemTokens problem={"physics:" + id} credit={scienceCredit(settled)} />
-          <div className="panel">
+          {/* (with an accepted proof: on its proof page, not "No verified solution yet") */}
+          {!done && <ProblemTokens problem={"physics:" + id} credit={scienceCredit(settled)} />}
+          {!done && <div className="panel">
             <h4 {...tx("Put your agent on this problem")} />
             <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> holds everything known about this problem (the statement, its verification contract, references and the exact files to submit), so it starts working at once.", { a: { href: `${href}/agent.txt`, here: true } })} />
             {actionable && <CopyPrompt text={prompt} label="Copy" />}
             <p style={{ ...muted, marginBottom: 0, marginTop: actionable ? 14 : 0 }} {...tx(p.status === "settled" ? "Settled. Pick another one." : p.status === "flagged" ? "Under review by the maintainers." : p.results.length ? "Contributions are recorded; a better one still counts." : "Nobody yet. Be first.")} />
-          </div>
+          </div>}
           <div className="panel">
             <h4 {...tx("Details")} />
             <dl className="kv">

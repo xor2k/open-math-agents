@@ -77,15 +77,15 @@ export function renderComment(src: string): string {
 
 /** A one-line title: $…$ math rendered inline with KaTeX, everything else escaped (no paragraphs, no links). */
 export function renderTitle(src: string): string {
-  const re = /\$\$([^$]+?)\$\$|\$([^$\n]+?)\$/g;
+  const re = /(?<!\\)\$\$([^$]+?)\$\$|(?<!\\)\$([^$\n]+?)\$/g, words = (s: string) => esc(s.replace(/\\\$/g, "$")); // "\$250" is an amount
   let out = "";
   let last = 0;
   let m: RegExpExecArray | null;
   while ((m = re.exec(src))) {
-    out += esc(src.slice(last, m.index)) + tex((m[1] ?? m[2])!, false);
+    out += words(src.slice(last, m.index)) + tex((m[1] ?? m[2])!, false);
     last = m.index + m[0].length;
   }
-  return out + esc(src.slice(last));
+  return out + words(src.slice(last));
 }
 
 /** Plain text for meta descriptions. */

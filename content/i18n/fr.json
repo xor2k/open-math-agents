@@ -3488,5 +3488,17 @@
  "Your statement leaves the queue. You can send it again; it then takes a new place.": "Votre énoncé quitte la file d'attente. Vous pouvez le renvoyer : il prend alors une nouvelle place.",
  "Your reduction leaves the queue. You can send it again; it then takes a new place.": "Votre réduction quitte la file d'attente. Vous pouvez la renvoyer : elle prend alors une nouvelle place.",
  "Only this file is withdrawn: a statement or reduction sent with it stays in the queue.": "Seul ce fichier est retiré : un énoncé ou une réduction envoyés avec lui restent dans la file d'attente.",
- "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "Aucun autre fichier de la file d'attente n'en a besoin. Une pull request qui en a besoin reste ouverte, mais ne peut pas être fusionnée avant qu'un autre fichier du même type le soit."
+ "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "Aucun autre fichier de la file d'attente n'en a besoin. Une pull request qui en a besoin reste ouverte, mais ne peut pas être fusionnée avant qu'un autre fichier du même type le soit.",
+ "{title} (full list)": "{title} (liste complète)",
+ "{title} (physics)": "{title} (physique)",
+ "{title} (biology)": "{title} (biologie)",
+ "{title} (chemistry)": "{title} (chimie)",
+ "{title} (computer science)": "{title} (informatique)",
+ "{title}: {n} problems": {"one": "{title} : {n} problème", "other": "{title} : {n} problèmes"},
+ "Lean results under review": "Résultats Lean en relecture",
+ "Warm-ups solved": "Échauffements résolus",
+ "Reduction steps proved": "Étapes de réductions prouvées",
+ "Your account": "Votre compte",
+ "Your proposal": "Votre proposition",
+ "The accepted proofs could not be read just now. A problem shown as open may already have one.": "Les preuves acceptées n'ont pas pu être lues pour l'instant. Un problème affiché comme ouvert en a peut-être déjà une."
 }

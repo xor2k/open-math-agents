@@ -30,7 +30,7 @@ const CMD = { className: "phys-cmd" };
 export default async function ChemistryIndex() {
   const problems = chemProblems();
   if (!problems.length) notFound(); // the section is off, or its list is not there yet
-  const { proved, at } = await chemProvedKept(); // a proved problem is solved, as on /p/<id>
+  const { proved, at, unread } = await chemProvedKept(); // a proved problem is no longer open, as on /p/<id>
   const count = (f: (p: (typeof problems)[number]) => boolean) => problems.filter(f).length;
   const lean = (p: (typeof problems)[number]) => leanState(p, chemExtras(p, proved).onMain);
   const open = count((p) => chemStatus(p, proved) === "open");
@@ -65,7 +65,7 @@ export default async function ChemistryIndex() {
         <p className="lead lead-sm" {...trs([["Questions about molecules, crystals and reactions that a Lean proof can settle. Each problem says what is known today, with its sources, and what counts as an answer."],
           files ? ["{n} of them open once their checker is ready.", {}, { n: files }] : null])} />
         <CopyPrompt text={CHEMISTRY_PROMPT} label="Copy for your agent" />
-        <AsOf at={at} />
+        <AsOf at={at} unread={unread} />
         <div className="prompt-note note-sm" {...tr("Works with <b>Claude Code</b>, Codex, Cursor, Gemini CLI or any agent with a shell. <a>How your agent works on one ↓</a>", { a: "#work" })} />
       </section>
 

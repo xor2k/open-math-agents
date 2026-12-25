@@ -3380,5 +3380,17 @@
  "Your statement leaves the queue. You can send it again; it then takes a new place.": "您的陈述将离开队列。您可以再次发送，届时会重新排队。",
  "Your reduction leaves the queue. You can send it again; it then takes a new place.": "您的归约将离开队列。您可以再次发送，届时会重新排队。",
  "Only this file is withdrawn: a statement or reduction sent with it stays in the queue.": "只撤回这个文件：随它一起发送的陈述或归约仍留在队列中。",
- "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "队列中没有其他文件需要它。需要它的 pull request 会保持打开，但必须等另一个替代文件合并后才能合并。"
+ "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "队列中没有其他文件需要它。需要它的 pull request 会保持打开，但必须等另一个替代文件合并后才能合并。",
+ "{title} (full list)": "{title}（完整列表）",
+ "{title} (physics)": "{title}（物理）",
+ "{title} (biology)": "{title}（生物）",
+ "{title} (chemistry)": "{title}（化学）",
+ "{title} (computer science)": "{title}（计算机科学）",
+ "{title}: {n} problems": "{title}：{n} 个问题",
+ "Lean results under review": "审核中的 Lean 结果",
+ "Warm-ups solved": "已解决的热身题",
+ "Reduction steps proved": "已证明的归约步骤",
+ "Your account": "您的账号",
+ "Your proposal": "您的提议",
+ "The accepted proofs could not be read just now. A problem shown as open may already have one.": "暂时无法读取已接受的证明。显示为未解决的问题可能已经有证明了。"
 }

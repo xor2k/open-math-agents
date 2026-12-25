@@ -9,7 +9,7 @@ import { N, tx } from "@/lib/i18n";
 
 // Per proposal and per key: never stored by the page cache (worker/entry.ts skips /submit).
 export const dynamic = "force-dynamic";
-export const metadata: Metadata = { title: "Your proposal", robots: { index: false, follow: false } };
+export const metadata: Metadata = { title: N("Your proposal"), robots: { index: false, follow: false } };
 
 // (the words of lib/proposals-core.ts STATUS_LABEL)
 const LABELS = [N("Waiting for review"), N("Approved"), N("Not accepted")];

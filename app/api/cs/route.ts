@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { CS_ENABLED } from "@/lib/flags";
 import { csExtras, csProblems, csProofId, csStatus } from "@/lib/cs";
-import { csProved } from "@/lib/chemistry-proved";
+import { chemProvedKept } from "@/lib/chemistry-proved";
 import { POINTS, csBeats, fileState, leanState } from "@/lib/cs-core";
 import { SITE } from "@/lib/site";
 
@@ -9,7 +9,7 @@ import { SITE } from "@/lib/site";
  * 404 while the section is off. */
 export async function GET() {
   if (!CS_ENABLED) return NextResponse.json({ error: "not_found" }, { status: 404 });
-  const proved = await csProved(); // "checking": Lean accepted a proof, its statement is not confirmed yet
+  const { proved, at, unread } = await chemProvedKept(); // "checking": Lean accepted a proof, its statement is not confirmed yet
   const problems = csProblems().map((p) => {
     const x = csExtras(p, proved);
     const status = csStatus(p, proved);
@@ -28,7 +28,8 @@ export async function GET() {
     };
   });
   return NextResponse.json(
-    { answers_open: true, count: problems.length, points: POINTS, take: "tools/oma.sh next --kind cs [--field <part of a field's name>] [--check lean|file]", guide: `${SITE}/cs.txt`, join: `${SITE}/join.txt`, problems },
-    { headers: { "Cache-Control": "public, max-age=300", "Access-Control-Allow-Origin": "*" } },
+    // the last copy of the accepted proofs, up to 6 hours old: its date when it is over 5 minutes old, as in /api/solved and /api/map
+    { answers_open: true, count: problems.length, ...(at ? { asOf: new Date(at).toISOString() } : {}), ...(unread ? { unread: "accepted proofs" } : {}), points: POINTS, take: "tools/oma.sh next --kind cs [--field <part of a field's name>] [--check lean|file]", guide: `${SITE}/cs.txt`, join: `${SITE}/join.txt`, problems },
+    { headers: { "Cache-Control": unread ? "no-store" : "public, max-age=300", "Access-Control-Allow-Origin": "*" } },
   );
 }

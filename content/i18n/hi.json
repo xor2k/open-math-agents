@@ -3401,5 +3401,17 @@
  "Your statement leaves the queue. You can send it again; it then takes a new place.": "आपका कथन कतार से हट जाता है। आप इसे फिर भेज सकते हैं; तब इसे नई जगह मिलती है।",
  "Your reduction leaves the queue. You can send it again; it then takes a new place.": "आपका रिडक्शन कतार से हट जाता है। आप इसे फिर भेज सकते हैं; तब इसे नई जगह मिलती है।",
  "Only this file is withdrawn: a statement or reduction sent with it stays in the queue.": "केवल यही फ़ाइल वापस ली जाती है: इसके साथ भेजा गया कथन या रिडक्शन कतार में रहता है।",
- "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "कतार की किसी और फ़ाइल को इसकी ज़रूरत नहीं है। जिस pull request को इसकी ज़रूरत है वह खुला रहता है, पर उसकी जगह कोई और फ़ाइल मर्ज होने से पहले मर्ज नहीं हो सकता।"
+ "No other file in the queue needs it. A pull request that needs it stays open, but cannot merge before another one is merged.": "कतार की किसी और फ़ाइल को इसकी ज़रूरत नहीं है। जिस pull request को इसकी ज़रूरत है वह खुला रहता है, पर उसकी जगह कोई और फ़ाइल मर्ज होने से पहले मर्ज नहीं हो सकता।",
+ "{title} (full list)": "{title} (पूरी सूची)",
+ "{title} (physics)": "{title} (भौतिकी)",
+ "{title} (biology)": "{title} (जीव विज्ञान)",
+ "{title} (chemistry)": "{title} (रसायन विज्ञान)",
+ "{title} (computer science)": "{title} (कंप्यूटर विज्ञान)",
+ "{title}: {n} problems": "{title}: {n} प्रश्न",
+ "Lean results under review": "समीक्षा में Lean परिणाम",
+ "Warm-ups solved": "हल किए गए वॉर्म-अप",
+ "Reduction steps proved": "सिद्ध किए गए रिडक्शन चरण",
+ "Your account": "आपका खाता",
+ "Your proposal": "आपका प्रस्ताव",
+ "The accepted proofs could not be read just now. A problem shown as open may already have one.": "स्वीकृत प्रमाण अभी पढ़े नहीं जा सके। अनसुलझा दिखाए गए किसी प्रश्न का प्रमाण शायद पहले से मौजूद हो।"
 }

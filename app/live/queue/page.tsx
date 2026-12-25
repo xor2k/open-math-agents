@@ -7,7 +7,7 @@ import { sourceProblems } from "@/lib/catalog";
 import { opsView, type Hour } from "@/lib/opsstatus";
 import { AGE_LABELS, assess, SAMPLE_STALE_MS, spell, type Level } from "@/lib/opsstatus-core";
 import { statementReviews } from "@/lib/outcome";
-import { N, num as count, own, ta, texts, tr, tx } from "@/lib/i18n";
+import { fit, N, num as count, own, ta, texts, tr, tx } from "@/lib/i18n";
 
 export const dynamic = "force-dynamic"; // (stored for a minute by worker/entry.ts, never served older)
 export const metadata = { title: "Queue", description: "Where submissions to Left to Solve are right now: waiting, being checked, waiting to land and landed, with hourly history." };
@@ -44,7 +44,7 @@ const PILL: Record<Level, string> = { ok: N("Moving"), slow: N("Slow"), down: N(
 const Lane = ({ title, level, text, children }: { title: string; level?: Level; text?: string; children: ReactNode }) => (
   <section className="q-lane">
     <div className="q-head"><h2 {...tx(title)} />{level && <span className={`q-pill ${level}`} {...tx(PILL[level])} />}</div>
-    {text && <p className="q-text" {...own()}>{text}</p>}
+    {text && <p className="q-text" {...fit(text, SAID)} />}
     {children}
   </section>
 );

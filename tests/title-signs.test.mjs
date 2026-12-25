@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 // Run: node --experimental-strip-types --no-warnings --test tests/title-signs.test.mjs
 import assert from "node:assert/strict";
 import test from "node:test";
-import { plainTitle, rowExcerpt, texPlain } from "../lib/texplain.ts";
+import { plainTitle, reasonPlain, rowExcerpt, texPlain } from "../lib/texplain.ts";
 
 test("a product, a set and a long exponent are not cut", () => {
   assert.equal(texPlain("Numbers of the form 3*2^y"), "Numbers of the form 3*2^y");
@@ -67,4 +67,15 @@ test("pages write names and states as the lists do", () => {
   assert.match(page, /\{reported && <p className="callout"><b \{\.\.\.tx\("Reported solved elsewhere, being checked"\)\} \/> · <span \{\.\.\.tx\("Someone sent a link to a solution published elsewhere\. It is not confirmed yet/);
   // /vote#field: the row is on the page before it is scrolled to
   assert.match(src("components/VoteBoard.tsx"), /requestAnimationFrame\(\(\) => document\.getElementById\(rows\[at\]\.id\)\?\.scrollIntoView/);
+});
+
+test("a reviewer's sentence is shown without raw TeX; Lean between code marks and amounts stay as written", () => {
+  assert.equal(reasonPlain("For $n \\ge 2$ it holds, see `$x` and `a$b`."), "For n ≥ 2 it holds, see `$x` and `a$b`.");
+  assert.equal(reasonPlain("A prize of \\$250."), "A prize of $250.");
+  assert.equal(reasonPlain("It costs $5."), "It costs $5.");
+  assert.equal(reasonPlain("First $250, then $500, for $x_1$."), "First $250, then $500, for x₁.");
+  assert.equal(reasonPlain("From $5 to $6."), "From $5 to $6.");
+  const page = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  for (const f of ["app/review/page.tsx", "app/p/[id]/page.tsx"]) assert.match(page(f), /reasonPlain\(/, f);
+  assert.match(page("components/Credit.tsx"), /plainTitle\(title\)/);
 });

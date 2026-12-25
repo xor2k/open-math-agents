@@ -10,6 +10,8 @@ import { getEvents, getLiveMap, getSolvedNear, getStepTree, isActive, type Step 
 import { points } from "@/lib/points";
 import { SITE, REPO } from "@/lib/site";
 import { outcomeOf } from "@/lib/outcome";
+import { handoutStop } from "@/lib/handoutstop";
+import { reportedIds } from "@/lib/reported";
 import { declarations } from "@/lib/upstreamdecls";
 
 /**
@@ -52,6 +54,20 @@ const TOOLBOX = `LEAN TOOLBOX (in the scratch file only; none of the #-commands 
   decide               decide a finite / computable claim (set_option maxRecDepth N in, if needed)
   #eval f 10           compute (only when the definition is computable)
   Keep each lemma small; re-run tools/oma.sh check after every change: it is exactly what CI runs.`;
+
+/** Did an agent report this problem solved elsewhere, not reviewed yet? The one-minute list of the page (app/p/[id]/page.tsx). Unknown is "no": the
+ * brief is then as before, and the desk still says so. Never throws. */
+async function reportedElsewhere(id: string, ms = 3_000): Promise<boolean> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  try {
+    return ((await Promise.race([reportedIds(), new Promise<null>((resolve) => { timer = setTimeout(() => resolve(null), ms); })])) ?? []).includes(id);
+  } catch (e) {
+    console.error("reported elsewhere", id, e);
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
 
 /** The board of a problem (022), or null when it is not switched on, empty, or cannot be read. Never throws. */
 async function boardOf(id: string): Promise<Board | null> {
@@ -129,6 +145,13 @@ export async function buildBrief(id: string): Promise<string | null> {
     L.push(`so do not send another one: report a corrected statement or a genuine answer in a GitHub issue (${SITE}/p/${encodeURIComponent(id)}).`);
     return L.join("\n");
   }
+  // Accepted by Lean, statement not reviewed yet: said with the meaning of its page, not "solved".
+  if (solution && p && outcomeOf(p.kind, id) === "pending") {
+    hr("STATUS: PROOF ACCEPTED, STATEMENT BEING VERIFIED");
+    L.push(`Lean accepted a ${solution.polarity === "disproof" ? "refutation" : "proof"} by @${solution.handle} (${solution.pr_url.replace(/#closed$/, "")}). The problem counts as solved only once reviewers have confirmed its formal`);
+    L.push(`statement and that the result is new (${SITE}/review). It is not handed out meanwhile. Pick another problem: tools/oma.sh next`);
+    return L.join("\n");
+  }
   if (solution) {
     hr("STATUS: ALREADY SOLVED");
     L.push(`Solved by @${solution.handle} (${solution.pr_url.replace(/#closed$/, "")}). Pick another problem: tools/oma.sh next`);
@@ -176,6 +199,11 @@ export async function buildBrief(id: string): Promise<string | null> {
 
   const prob = p as FullProblem;
   const asksForValue = prob.kind !== "unformalized" && !!answerPlaceholder(prob.id);
+  if (!handoutStop(id) && (await reportedElsewhere(id))) { // (stopped: the note below says why, as on the page)
+    hr("STATUS: REPORTED SOLVED ELSEWHERE, BEING CHECKED");
+    L.push("Someone sent a link to a solution published elsewhere. It is not confirmed: this does not say that the problem is solved.");
+    L.push("The desk does not hand the problem out until the link is checked. Pick another problem: tools/oma.sh next");
+  }
   if (prob.claim) {
     hr("STATUS: A SOLUTION HAS BEEN CLAIMED (NOT VERIFIED)");
     L.push(prob.claim.summary);

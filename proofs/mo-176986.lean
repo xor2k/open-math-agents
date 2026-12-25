@@ -1,231 +1,156 @@
 import OMAStatements.S_mo_176986
-import Mathlib
 
 open OMA.S_mo_176986
 
+private theorem ker_index {p : ℕ} {G Q : Type*} [Group G] [Group Q]
+    [Finite Q] (h : Nat.Coprime p (Nat.card Q)) (f : G →* Q) :
+    IsPrimeToPNormal p G f.ker := by
+  let e := QuotientGroup.quotientKerEquivRange f
+  refine ⟨inferInstance, Finite.of_injective e e.injective, ?_⟩
+  rw [Nat.card_congr e.toEquiv]
+  exact h.of_dvd_right (Subgroup.card_subgroup_dvd_card f.range)
+
+private theorem residual_le {p : ℕ} {G : Type*} [Group G]
+    {N : Subgroup G} (h : IsPrimeToPNormal p G N) : primeToPKer p G ≤ N :=
+  (iInf_le _ N).trans (iInf_le _ h)
+
+private theorem comap_mk_ker {G H : Type*} [Group G] [Group H]
+    (f : G →* H) (N : Subgroup H) [N.Normal] :
+    ((QuotientGroup.mk' N).comp f).ker = N.comap f := by
+  ext x
+  change (↑(f x) : H ⧸ N) = 1 ↔ f x ∈ N
+  exact QuotientGroup.eq_one_iff _
+
+private theorem lift_unique {G Q : Type*} [Group G] [Group Q]
+    (N : Subgroup G) [N.Normal] {a b : G ⧸ N →* Q}
+    (h : a.comp (QuotientGroup.mk' N) = b.comp (QuotientGroup.mk' N)) : a = b := by
+  apply MonoidHom.ext
+  intro x
+  obtain ⟨g, rfl⟩ := QuotientGroup.mk'_surjective N x
+  exact DFunLike.congr_fun h g
+
 theorem OMA.solution : type_of% @OMA.S_mo_176986.main := by
   intro p G H _ _
-  have hker_prime : ∀ {K Q : Type _} [Group K] [Group Q] [Finite Q],
-      Nat.Coprime p (Nat.card Q) → ∀ (phi : K →* Q), IsPrimeToPNormal p K phi.ker := by
-    intro K Q _ _ _ hcop phi
-    let e : (K ⧸ phi.ker) ≃* phi.range := QuotientGroup.quotientKerEquivRange phi
-    haveI : Finite (K ⧸ phi.ker) := Finite.of_equiv _ e.symm.toEquiv
-    have hcard : Nat.card (K ⧸ phi.ker) = Nat.card phi.range := Nat.card_congr e.toEquiv
-    have hdvd : Nat.card phi.range ∣ Nat.card Q := Subgroup.card_subgroup_dvd_card phi.range
-    exact ⟨inferInstance, inferInstance, hcop.coprime_dvd_right (hcard ▸ hdvd)⟩
-  have hcomap_prime : ∀ (f : G →* H) (N : Subgroup H),
-      IsPrimeToPNormal p H N → IsPrimeToPNormal p G (N.comap f) := by
-    intro f N ⟨hN, hfin, hcop⟩
-    haveI := hN
-    haveI := hfin
-    let phi : G →* (H ⧸ N) := (QuotientGroup.mk' N).comp f
-    have hker : phi.ker = N.comap f := by
-      ext g
-      simp [phi, MonoidHom.mem_ker, QuotientGroup.eq_one_iff]
-    rw [← hker]
-    exact hker_prime hcop phi
-  have hnorm : (primeToPKer p G).Normal := by
-    refine ⟨fun n hn g => ?_⟩
-    rw [primeToPKer, Subgroup.mem_iInf] at hn ⊢
-    intro N
-    rw [Subgroup.mem_iInf]
-    intro hN
-    haveI := hN.1
-    have hnN : n ∈ N := (Subgroup.mem_iInf.mp (hn N)) hN
-    exact hN.1.conj_mem n hnN g
-  have hnormH : (primeToPKer p H).Normal := by
-    refine ⟨fun n hn g => ?_⟩
-    rw [primeToPKer, Subgroup.mem_iInf] at hn ⊢
-    intro N
-    rw [Subgroup.mem_iInf]
-    intro hN
-    have hnN : n ∈ N := (Subgroup.mem_iInf.mp (hn N)) hN
-    exact hN.1.conj_mem n hnN g
-  haveI := hnorm
-  haveI := hnormH
-  refine ⟨hnorm, ?_, ?_, ?_⟩
-  · intro Q _ _ hcop phi
-    have hle : primeToPKer p G ≤ phi.ker :=
-      iInf₂_le phi.ker (hker_prime hcop phi)
-    refine ⟨hle, QuotientGroup.lift (primeToPKer p G) phi hle, ?_, ?_⟩
-    · ext g; rfl
-    · intro psi hpsi
-      apply QuotientGroup.monoidHom_ext
-      simpa using hpsi
+  refine ⟨inferInstance, ?_, ?_, ?_⟩
+  · intro Q _ _ h f
+    have hf := residual_le (ker_index h f)
+    refine ⟨hf, ⟨QuotientGroup.lift _ f hf, rfl, ?_⟩⟩
+    intro a ha
+    exact lift_unique _ ha
   · intro f
-    have hle : primeToPKer p G ≤ (primeToPKer p H).comap f := by
-      intro g hg
-      change f g ∈ primeToPKer p H
-      rw [primeToPKer, Subgroup.mem_iInf]
-      intro N
-      rw [Subgroup.mem_iInf]
-      intro hN
-      exact (Subgroup.mem_iInf.mp ((Subgroup.mem_iInf.mp hg) (N.comap f))) (hcomap_prime f N hN)
-    let fbar : G ⧸ primeToPKer p G →* H ⧸ primeToPKer p H :=
-      QuotientGroup.map (primeToPKer p G) (primeToPKer p H) f hle
-    refine ⟨hle, fbar, ?_, ?_⟩
-    · ext g; rfl
-    · intro hfact
-      have hinj : Function.Injective fbar := by
-        rw [injective_iff_map_eq_one]
-        intro q hq
-        refine Quotient.inductionOn' q (fun g hg => ?_) hq
-        have hfg : f g ∈ primeToPKer p H := by
-          have : QuotientGroup.mk (f g) = (1 : H ⧸ primeToPKer p H) := hg
-          exact (QuotientGroup.eq_one_iff _).mp this
-        have hgker : g ∈ primeToPKer p G := by
-          rw [primeToPKer, Subgroup.mem_iInf]
-          intro N
-          rw [Subgroup.mem_iInf]
-          intro hN
-          haveI := hN.1
-          haveI := hN.2.1
-          obtain ⟨psi, hpsi⟩ := hfact (G ⧸ N) hN.2.2 (QuotientGroup.mk' N)
-          have hlepsi : primeToPKer p H ≤ psi.ker := iInf₂_le psi.ker (hker_prime hN.2.2 psi)
-          have h1 : psi (f g) = 1 := hlepsi hfg
-          have h2 : QuotientGroup.mk' N g = 1 := by
-            have := congrArg (fun k => k g) hpsi
-            simpa [MonoidHom.comp_apply, h1] using this.symm
-          exact (QuotientGroup.eq_one_iff g).mp h2
-        exact (QuotientGroup.eq_one_iff g).mpr hgker
-      refine ⟨hinj, fun hsurj => ⟨hinj, fun y => ?_⟩⟩
-      refine Quotient.inductionOn' y fun h => ?_
-      obtain ⟨g, rfl⟩ := hsurj h
-      exact ⟨QuotientGroup.mk g, rfl⟩
-  · intro f hsurj hbij
-    let idxH := { N : Subgroup H // IsPrimeToPNormal p H N }
-    let idxG := { M : Subgroup G // IsPrimeToPNormal p G M }
-    let eIdx : idxH ≃ idxG :=
-      Equiv.ofBijective (fun N => ⟨N.1.comap f, hcomap_prime f N.1 N.2⟩)
-        ⟨by
-          intro N1 N2 heq
-          have hM : N1.1.comap f = N2.1.comap f := congrArg Subtype.val heq
-          obtain ⟨_, _, huniq⟩ := hbij (N1.1.comap f) (hcomap_prime f N1.1 N1.2)
-          exact Subtype.ext ((huniq N1.1 ⟨N1.2, rfl⟩).trans (huniq N2.1 ⟨N2.2, hM.symm⟩).symm),
-        by
-          intro M
-          obtain ⟨N, ⟨hN, hNM⟩, _⟩ := hbij M.1 M.2
-          exact ⟨⟨N, hN⟩, Subtype.ext hNM⟩⟩
-    have hmap_bij : ∀ N : idxH,
-        Function.Bijective (QuotientGroup.map (N.1.comap f) N.1 f le_rfl) := by
-      intro N
-      haveI := N.2.1
-      haveI := (hcomap_prime f N.1 N.2).1
-      refine ⟨?_, @hsurj N.1 N.2.1 N.2⟩
-      rw [injective_iff_map_eq_one]
-      intro q hq
-      refine Quotient.inductionOn' q (fun g hg => ?_) hq
-      have hfg : f g ∈ N.1 := (QuotientGroup.eq_one_iff _).mp hg
-      exact (QuotientGroup.eq_one_iff g).mpr hfg
-    let eQuot : ∀ N : idxH, (G ⧸ N.1.comap f) ≃* (H ⧸ N.1) := fun N => by
-      haveI := N.2.1
-      haveI := (hcomap_prime f N.1 N.2).1
-      exact MulEquiv.ofBijective (QuotientGroup.map (N.1.comap f) N.1 f le_rfl) (hmap_bij N)
-    let toHom : profinitePrimeToPSubgroup p G →* profinitePrimeToPSubgroup p H :=
-      { toFun := fun x =>
-          ⟨fun N => eQuot N (x.1 (eIdx N)), by
-            intro N1 N2 hle
-            haveI := N1.2.1; haveI := N2.2.1
-            haveI := (hcomap_prime f N1.1 N1.2).1
-            haveI := (hcomap_prime f N2.1 N2.2).1
-            have hcompat := x.2 (eIdx N1) (eIdx N2) (Subgroup.comap_mono hle)
-            change QuotientGroup.map N1.1 N2.1 (MonoidHom.id H) hle (eQuot N1 (x.1 (eIdx N1))) =
-              eQuot N2 (x.1 (eIdx N2))
-            rw [← hcompat]
-            refine Quotient.inductionOn' (x.1 (eIdx N1)) fun g => rfl⟩
-        map_one' := Subtype.ext (funext fun N => map_one (eQuot N))
-        map_mul' := fun a b => Subtype.ext (funext fun N => map_mul (eQuot N) (a.1 (eIdx N)) (b.1 (eIdx N))) }
-    have hinf_prime : ∀ N1 N2 : idxH, IsPrimeToPNormal p H (N1.1 ⊓ N2.1) := by
-      intro N1 N2
-      haveI := N1.2.1; haveI := N2.2.1
-      haveI := N1.2.2.1; haveI := N2.2.2.1
-      let phi : H →* (H ⧸ N1.1) × (H ⧸ N2.1) :=
-        MonoidHom.prod (QuotientGroup.mk' N1.1) (QuotientGroup.mk' N2.1)
-      have hker : phi.ker = N1.1 ⊓ N2.1 := by
-        ext h
-        simp [phi, MonoidHom.mem_ker, Prod.ext_iff, QuotientGroup.eq_one_iff]
-      rw [← hker]
-      exact hker_prime (by
-        rw [Nat.card_prod]
-        exact N1.2.2.2.mul_right N2.2.2.2) phi
-    have hle_of_comap_le : ∀ N1 N2 : idxH, N1.1.comap f ≤ N2.1.comap f → N1.1 ≤ N2.1 := by
-      intro N1 N2 hle h hh
-      have h12 : IsPrimeToPNormal p H (N1.1 ⊓ N2.1) := hinf_prime N1 N2
-      haveI := N1.2.1; haveI := N2.2.1; haveI := h12.1
-      haveI := (hcomap_prime f (N1.1 ⊓ N2.1) h12).1
-      obtain ⟨q, hq⟩ := @hsurj (N1.1 ⊓ N2.1) h12.1 h12 (QuotientGroup.mk h)
-      refine Quotient.inductionOn' q (fun g hg => ?_) hq
-      have hrel : (f g)⁻¹ * h ∈ N1.1 ⊓ N2.1 := QuotientGroup.eq.mp hg
-      have hfg1 : f g ∈ N1.1 := by
-        have := N1.1.mul_mem hh (N1.1.inv_mem hrel.1)
-        simpa using this
-      have hfg2 : f g ∈ N2.1 := hle hfg1
-      have := N2.1.mul_mem hfg2 hrel.2
-      simpa using this
-    refine ⟨MulEquiv.ofBijective toHom ⟨?_, ?_⟩⟩
-    · intro a b hab
+    have hf : primeToPKer p G ≤ (primeToPKer p H).comap f := by
+      intro x hx
+      change f x ∈ primeToPKer p H
+      simp only [primeToPKer, Subgroup.mem_iInf]
+      intro N hN
+      letI := hN.1
+      letI := hN.2.1
+      have h := residual_le (ker_index hN.2.2 ((QuotientGroup.mk' N).comp f))
+      rw [comap_mk_ker] at h
+      exact h hx
+    let b := QuotientGroup.map (primeToPKer p G) (primeToPKer p H) f hf
+    refine ⟨hf, b, rfl, ?_⟩
+    intro h
+    have hi : Function.Injective b := by
+      apply (MonoidHom.ker_eq_bot_iff b).mp
+      apply bot_unique
+      intro x hx
+      obtain ⟨g, rfl⟩ := QuotientGroup.mk'_surjective (primeToPKer p G) x
+      have hg : f g ∈ primeToPKer p H := QuotientGroup.eq_one_iff _ |>.mp hx
+      change (↑g : G ⧸ primeToPKer p G) = 1
+      apply (QuotientGroup.eq_one_iff _).mpr
+      simp only [primeToPKer, Subgroup.mem_iInf]
+      intro N hN
+      letI := hN.1
+      letI := hN.2.1
+      obtain ⟨a, ha⟩ := h (G ⧸ N) hN.2.2 (QuotientGroup.mk' N)
+      apply (QuotientGroup.eq_one_iff _).mp
+      exact (DFunLike.congr_fun ha g).symm.trans ((residual_le (ker_index hN.2.2 a)) hg)
+    refine ⟨hi, fun hs => ⟨hi, ?_⟩⟩
+    intro y
+    obtain ⟨k, rfl⟩ := QuotientGroup.mk'_surjective (primeToPKer p H) y
+    obtain ⟨g, rfl⟩ := hs k
+    exact ⟨QuotientGroup.mk' _ g, rfl⟩
+  · intro f hs hu
+    let I := {N : Subgroup H // IsPrimeToPNormal p H N}
+    let J := {N : Subgroup G // IsPrimeToPNormal p G N}
+    let c : I → J := fun N => ⟨N.1.comap f, by
+      letI := N.2.2.1
+      simpa only [comap_mk_ker] using ker_index N.2.2.2 ((QuotientGroup.mk' N.1).comp f)⟩
+    have hc : Function.Bijective c := by
+      constructor
+      · intro N M h
+        obtain ⟨K, _, hk⟩ := hu (c N).1 (c N).2
+        exact Subtype.ext ((hk _ ⟨N.2, rfl⟩).trans
+          (hk _ ⟨M.2, congrArg Subtype.val h.symm⟩).symm)
+      · intro M
+        obtain ⟨N, ⟨hN, he⟩, _⟩ := hu M.1 M.2
+        exact ⟨⟨N, hN⟩, Subtype.ext he⟩
+    have reflect (N M : I) (h : (c N).1 ≤ (c M).1) : N.1 ≤ M.1 := by
+      letI := N.2.2.1
+      letI := M.2.2.1
+      let a := (QuotientGroup.mk' N.1).prod (QuotientGroup.mk' M.1)
+      have ha : IsPrimeToPNormal p H a.ker := ker_index
+        (by rw [Nat.card_prod]; exact N.2.2.2.mul_right M.2.2.2) a
+      have hk : a.ker = N.1 ⊓ M.1 := by
+        ext x
+        change ((↑x : H ⧸ N.1), (↑x : H ⧸ M.1)) = (1, 1) ↔ x ∈ N.1 ∧ x ∈ M.1
+        rw [Prod.mk.injEq, QuotientGroup.eq_one_iff, QuotientGroup.eq_one_iff]
+      intro x hx
+      obtain ⟨y, hy⟩ := hs a.ker ha (QuotientGroup.mk' _ x)
+      obtain ⟨g, rfl⟩ := QuotientGroup.mk'_surjective (a.ker.comap f) y
+      have hm : (f g)⁻¹ * x ∈ a.ker := QuotientGroup.eq.mp hy
+      rw [hk] at hm
+      have hgN : f g ∈ N.1 := by
+        simpa [mul_assoc] using N.1.mul_mem hx (N.1.inv_mem hm.1)
+      have hgM : f g ∈ M.1 := h hgN
+      simpa [mul_assoc] using M.1.mul_mem hgM hm.2
+    let d (N : I) : G ⧸ (c N).1 →* H ⧸ N.1 := QuotientGroup.map _ _ f le_rfl
+    have hd (N : I) : Function.Bijective (d N) := by
+      refine ⟨?_, hs N.1 N.2⟩
+      intro x y h
+      obtain ⟨g, rfl⟩ := QuotientGroup.mk'_surjective (c N).1 x
+      obtain ⟨k, rfl⟩ := QuotientGroup.mk'_surjective (c N).1 y
+      apply QuotientGroup.eq.mpr
+      change f (g⁻¹ * k) ∈ N.1
+      rw [map_mul, map_inv]
+      exact QuotientGroup.eq.mp h
+    have mono (N M : I) (h : N.1 ≤ M.1) : (c N).1 ≤ (c M).1 := fun _ hx => h hx
+    have comm (N M : I) (h : N.1 ≤ M.1) (x) :
+        QuotientGroup.map _ _ (MonoidHom.id H) h (d N x) =
+          d M (QuotientGroup.map _ _ (MonoidHom.id G) (mono N M h) x) := by
+      obtain ⟨g, rfl⟩ := QuotientGroup.mk'_surjective (c N).1 x
+      rfl
+    let F : profinitePrimeToPSubgroup p G →* profinitePrimeToPSubgroup p H :=
+      { toFun := fun x => ⟨fun N => d N (x.val (c N)), fun N M h => by
+          exact (comm N M h _).trans (congrArg (d M)
+            (x.property (c N) (c M) (mono N M h)))⟩
+        map_one' := Subtype.ext (funext fun N => map_one (d N))
+        map_mul' := fun x y => Subtype.ext (funext fun N => map_mul (d N) _ _) }
+    refine ⟨MulEquiv.ofBijective F ⟨?_, ?_⟩⟩
+    · intro x y h
       apply Subtype.ext
       funext M
-      have hN : (eIdx (eIdx.symm M)) = M := eIdx.apply_symm_apply M
-      have := congrFun (congrArg Subtype.val hab) (eIdx.symm M)
-      have heq : a.1 (eIdx (eIdx.symm M)) = b.1 (eIdx (eIdx.symm M)) :=
-        (eQuot (eIdx.symm M)).injective this
-      rw [hN] at heq
-      exact heq
+      obtain ⟨N, rfl⟩ := hc.2 M
+      exact (hd N).1 (congrArg (fun z : profinitePrimeToPSubgroup p H => z.val N) h)
     · intro y
-      let coord : ∀ M : idxG, G ⧸ M.1 := fun M =>
-        let N := eIdx.symm M
-        have hval : N.1.comap f = M.1 := congrArg Subtype.val (eIdx.apply_symm_apply M)
-        haveI := M.2.1; haveI := N.2.1; haveI := (hcomap_prime f N.1 N.2).1
-        QuotientGroup.map (N.1.comap f) M.1 (MonoidHom.id G) hval.le ((eQuot N).symm (y.1 N))
-      have hcoord_compat : ∀ (M1 M2 : idxG) (h : M1.1 ≤ M2.1),
-          haveI := M1.2.1; haveI := M2.2.1
-          QuotientGroup.map M1.1 M2.1 (MonoidHom.id G) h (coord M1) = coord M2 := by
-        intro M1 M2 h
-        set N1 := eIdx.symm M1
-        set N2 := eIdx.symm M2
-        have h1 : N1.1.comap f = M1.1 := congrArg Subtype.val (eIdx.apply_symm_apply M1)
-        have h2 : N2.1.comap f = M2.1 := congrArg Subtype.val (eIdx.apply_symm_apply M2)
-        have hNle : N1.1 ≤ N2.1 := hle_of_comap_le N1 N2 (by rw [h1, h2]; exact h)
-        haveI := M1.2.1; haveI := M2.2.1
-        haveI := N1.2.1; haveI := N2.2.1
-        haveI := (hcomap_prime f N1.1 N1.2).1
-        haveI := (hcomap_prime f N2.1 N2.2).1
-        have hy := y.2 N1 N2 hNle
-        obtain ⟨g1, hg1⟩ := QuotientGroup.mk_surjective ((eQuot N1).symm (y.1 N1))
-        have hfg1 : QuotientGroup.mk (f g1) = y.1 N1 := by
-          have h0 : eQuot N1 (QuotientGroup.mk g1) = y.1 N1 := by
-            rw [hg1]
-            exact (eQuot N1).apply_symm_apply (y.1 N1)
-          exact h0
-        have h2eq : eQuot N2 (QuotientGroup.mk g1) = y.1 N2 := by
-          change QuotientGroup.map N1.1 N2.1 (MonoidHom.id H) hNle (QuotientGroup.mk (f g1)) = y.1 N2
-          rw [hfg1]
-          exact hy
-        have hg2 : QuotientGroup.mk g1 = (eQuot N2).symm (y.1 N2) := by
-          apply (eQuot N2).injective
-          rw [h2eq, (eQuot N2).apply_symm_apply]
-        change QuotientGroup.map M1.1 M2.1 (MonoidHom.id G) h
-            (QuotientGroup.map (N1.1.comap f) M1.1 (MonoidHom.id G) h1.le ((eQuot N1).symm (y.1 N1))) =
-          QuotientGroup.map (N2.1.comap f) M2.1 (MonoidHom.id G) h2.le ((eQuot N2).symm (y.1 N2))
-        rw [← hg1, ← hg2]
-        rfl
-      refine ⟨⟨coord, hcoord_compat⟩, ?_⟩
-      apply Subtype.ext
-      funext N
-      haveI := N.2.1; haveI := (hcomap_prime f N.1 N.2).1
-      have hsymm : eIdx.symm (eIdx N) = N := eIdx.symm_apply_apply N
-      change eQuot N (coord (eIdx N)) = y.1 N
-      have hval : (eIdx.symm (eIdx N)).1.comap f = (eIdx N).1 := congrArg Subtype.val (eIdx.apply_symm_apply (eIdx N))
-      dsimp only [coord]
-      have key : ∀ (N' : idxH) (hNN' : N' = N) (hv : N'.1.comap f = (eIdx N).1),
-          have := N'.2.1; have := (hcomap_prime f N'.1 N'.2).1
-          eQuot N (QuotientGroup.map (N'.1.comap f) (eIdx N).1 (MonoidHom.id G) hv.le ((eQuot N').symm (y.1 N'))) = y.1 N := by
-        intro N' hNN' hv
-        cases hNN'
-        change eQuot N (QuotientGroup.map (N.1.comap f) (N.1.comap f) (MonoidHom.id G) le_rfl ((eQuot N).symm (y.1 N))) = y.1 N
-        have hid : QuotientGroup.map (N.1.comap f) (N.1.comap f) (MonoidHom.id G) le_rfl = MonoidHom.id _ := by
-          ext g; rfl
-        rw [hid]
-        simp
-      exact key (eIdx.symm (eIdx N)) hsymm hval
+      let e : I ≃ J := Equiv.ofBijective c hc
+      let v (N : I) := (MulEquiv.ofBijective (d N) (hd N)).symm (y.val N)
+      have hv (N : I) : d N (v N) = y.val N :=
+        (MulEquiv.ofBijective (d N) (hd N)).apply_symm_apply _
+      let x := Equiv.piCongrLeft (fun M : J => G ⧸ M.1) e v
+      have hx (N : I) : x (c N) = v N :=
+        Equiv.piCongrLeft_apply_apply (fun M : J => G ⧸ M.1) e v N
+      refine ⟨⟨x, ?_⟩, Subtype.ext (funext fun N => ?_)⟩
+      · intro A B h
+        obtain ⟨N, rfl⟩ := hc.2 A
+        obtain ⟨M, rfl⟩ := hc.2 B
+        rw [hx, hx]
+        apply (hd M).1
+        have hr := reflect N M h
+        calc
+          _ = QuotientGroup.map N.1 M.1 (MonoidHom.id H) hr (d N (v N)) :=
+            (comm N M hr (v N)).symm
+          _ = d M (v M) := by rw [hv N, hv M]; exact y.property N M hr
+      · change d N (x (c N)) = y.val N
+        rw [hx, hv]

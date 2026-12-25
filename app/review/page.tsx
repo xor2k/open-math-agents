@@ -8,6 +8,7 @@ import { reviewReportUrl, reviewIssuesUrl } from "@/lib/reviewlinks";
 import { REPO_URL, SITE } from "@/lib/site";
 import { staticChecks, summarize, type StaticCheck } from "@/lib/auditstatic";
 import { getAiFlags } from "@/lib/auditors";
+import { reasonPlain } from "@/lib/texplain";
 import { N, own, texts, tr, trs, tx } from "@/lib/i18n";
 
 export const revalidate = 300;
@@ -146,6 +147,6 @@ export default async function ReviewQueue() {
 
 /** The flag's reason without the night audit's common preamble, cut to a table cell. */
 function aiReason(reason: string) {
-  const r = reason.replace(/^Night audit[^:]*:\s*/u, "");
+  const r = reasonPlain(reason.replace(/^Night audit[^:]*:\s*/u, ""));
   return r.length > 260 ? `${r.slice(0, 259).trimEnd()}…` : r;
 }

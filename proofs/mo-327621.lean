@@ -1,278 +1,224 @@
 import OMAStatements.S_mo_327621
-import Mathlib
-
-namespace OMA.P_mo_327621
 
 open OMA.S_mo_327621
+open scoped Matrix Cardinal
 
-private lemma matI_sq : matI * matI = -1 := by
-  apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-    simp [matI, Matrix.mul_apply, Fin.sum_univ_two, Fin.zero_eta, Fin.mk_one, Complex.I_mul_I]
+universe u
 
-private lemma matJ_sq : matJ * matJ = -1 := by
-  apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-    simp [matJ, Matrix.mul_apply, Fin.sum_univ_two, Fin.zero_eta, Fin.mk_one]
+noncomputable section
 
-private lemma matK_sq : matK * matK = -1 := by
-  apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-    simp [matK, Matrix.mul_apply, Fin.sum_univ_two, Fin.zero_eta, Fin.mk_one, Complex.I_mul_I]
+private theorem matrix_rel :
+    matI * matI = -1 ∧ matJ * matJ = -1 ∧ matK * matK = -1 ∧
+    matI * matJ = matK ∧ matJ * matK = matI ∧ matK * matI = matJ := by
+  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩ <;>
+    apply Matrix.ext <;> intro i j <;> fin_cases i <;> fin_cases j <;>
+    simp [matI, matJ, matK, Matrix.mul_apply, Fin.sum_univ_two, Matrix.one_apply, Complex.I_mul_I]
 
-private lemma matIJ : matI * matJ = matK := by
-  apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-    simp [matI, matJ, matK, Matrix.mul_apply, Fin.sum_univ_two, Fin.zero_eta, Fin.mk_one]
+private def qmat : QuaternionAlgebra ℂ (-1) 0 (-1) →ₐ[ℂ] Matrix (Fin 2) (Fin 2) ℂ :=
+  QuaternionAlgebra.lift ⟨matI, matJ, matK, by simpa using matrix_rel.1,
+    by simpa using matrix_rel.2.1, matrix_rel.2.2.2.1, by
+    apply Matrix.ext
+    intro i j
+    fin_cases i <;> fin_cases j <;>
+      simp [matI, matJ, matK, Matrix.mul_apply, Fin.sum_univ_two]⟩
 
-private lemma matJK : matJ * matK = matI := by
-  apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-    simp [matI, matJ, matK, Matrix.mul_apply, Fin.sum_univ_two, Fin.zero_eta, Fin.mk_one]
+private theorem qmat_entries (q : QuaternionAlgebra ℂ (-1) 0 (-1)) :
+    qmat q 0 0 = q.re + q.imI * Complex.I ∧
+    qmat q 0 1 = -q.imJ - q.imK * Complex.I ∧
+    qmat q 1 0 = q.imJ - q.imK * Complex.I ∧
+    qmat q 1 1 = q.re - q.imI * Complex.I := by
+  refine ⟨?_, ?_, ?_, ?_⟩ <;>
+    simp [qmat, QuaternionAlgebra.lift, QuaternionAlgebra.Basis.liftHom,
+      QuaternionAlgebra.Basis.lift, Algebra.algebraMap_eq_smul_one, matI, matJ, matK,
+      Matrix.one_apply, sub_eq_add_neg] <;> ring
 
-private lemma matKI : matK * matI = matJ := by
-  apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-    simp [matI, matJ, matK, Matrix.mul_apply, Fin.sum_univ_two, Fin.zero_eta, Fin.mk_one, Complex.I_mul_I]
+private theorem qmat_bij : Function.Bijective qmat := by
+  constructor
+  · intro a b h
+    obtain ⟨a₀, a₁, a₂, a₃⟩ := qmat_entries a
+    obtain ⟨b₀, b₁, b₂, b₃⟩ := qmat_entries b
+    rw [h, b₀] at a₀
+    rw [h, b₁] at a₁
+    rw [h, b₂] at a₂
+    rw [h, b₃] at a₃
+    apply QuaternionAlgebra.ext
+    · linear_combination -(a₀ + a₃) / 2
+    · linear_combination Complex.I * (a₀ - a₃) / 2 +
+        (a.imI - b.imI) * Complex.I_sq
+    · linear_combination (a₁ - a₂) / 2
+    · linear_combination -Complex.I * (a₁ + a₂) / 2 +
+        (a.imK - b.imK) * Complex.I_sq
+  · intro M
+    let q : QuaternionAlgebra ℂ (-1) 0 (-1) :=
+      ⟨(M 0 0 + M 1 1) / 2, (M 1 1 - M 0 0) * Complex.I / 2,
+        (M 1 0 - M 0 1) / 2, (M 0 1 + M 1 0) * Complex.I / 2⟩
+    refine ⟨q, Matrix.ext fun i j => ?_⟩
+    obtain ⟨h₀, h₁, h₂, h₃⟩ := qmat_entries q
+    fin_cases i <;> fin_cases j <;> simp only [Fin.isValue]
+    · change qmat q 0 0 = M 0 0
+      rw [h₀]
+      dsimp [q]
+      linear_combination (M 1 1 - M 0 0) / 2 * Complex.I_sq
+    · change qmat q 0 1 = M 0 1
+      rw [h₁]
+      dsimp [q]
+      linear_combination -(M 0 1 + M 1 0) / 2 * Complex.I_sq
+    · change qmat q 1 0 = M 1 0
+      rw [h₂]
+      dsimp [q]
+      linear_combination -(M 0 1 + M 1 0) / 2 * Complex.I_sq
+    · change qmat q 1 1 = M 1 1
+      rw [h₃]
+      dsimp [q]
+      linear_combination -(M 1 1 - M 0 0) / 2 * Complex.I_sq
 
-private lemma biquat_equiv :
-    Nonempty (QuaternionAlgebra ℂ (-1) 0 (-1) ≃ₐ[ℂ] Matrix (Fin 2) (Fin 2) ℂ) := by
-  let toM : QuaternionAlgebra ℂ (-1) 0 (-1) → Matrix (Fin 2) (Fin 2) ℂ := fun q =>
-    Matrix.of ![![q.re + Complex.I * q.imI, -q.imJ - Complex.I * q.imK],
-                ![q.imJ - Complex.I * q.imK, q.re - Complex.I * q.imI]]
-  let invM : Matrix (Fin 2) (Fin 2) ℂ → QuaternionAlgebra ℂ (-1) 0 (-1) := fun M =>
-    ⟨(M 0 0 + M 1 1) / 2,
-     -Complex.I * (M 0 0 - M 1 1) / 2,
-     (M 1 0 - M 0 1) / 2,
-     Complex.I * (M 0 1 + M 1 0) / 2⟩
-  let f : QuaternionAlgebra ℂ (-1) 0 (-1) →ₐ[ℂ] Matrix (Fin 2) (Fin 2) ℂ :=
-    { toFun := toM
-      map_one' := by
-        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-          simp [toM, Matrix.of_apply, Fin.zero_eta, Fin.mk_one]
-      map_mul' := fun z w => by
-        rcases z with ⟨z0, z1, z2, z3⟩
-        rcases w with ⟨w0, w1, w2, w3⟩
-        rw [QuaternionAlgebra.mk_mul_mk]
-        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-          (simp only [toM, Matrix.mul_apply, Fin.sum_univ_two, Matrix.of_apply, Fin.zero_eta,
-             Fin.mk_one, Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one];
-           ring_nf; simp only [Complex.I_sq]; ring)
-      map_zero' := by
-        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-          simp [toM, Matrix.of_apply, Fin.zero_eta, Fin.mk_one]
-      map_add' := fun z w => by
-        rcases z with ⟨z0, z1, z2, z3⟩
-        rcases w with ⟨w0, w1, w2, w3⟩
-        rw [QuaternionAlgebra.mk_add_mk]
-        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-          (simp only [toM, Matrix.add_apply, Matrix.of_apply, Fin.zero_eta, Fin.mk_one,
-             Fin.isValue, Matrix.cons_val_zero, Matrix.cons_val_one]; ring)
-      commutes' := fun c => by
-        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-          simp [toM, Algebra.algebraMap_eq_smul_one, Matrix.of_apply, Fin.zero_eta, Fin.mk_one] }
-  have hleft : Function.LeftInverse invM f := by
-    rintro ⟨a, b, c, d⟩
-    exact QuaternionAlgebra.ext
-      (by simp only [invM, f, AlgHom.coe_mk, RingHom.coe_mk, MonoidHom.coe_mk, OneHom.coe_mk,
-            toM, Matrix.of_apply, Fin.zero_eta, Fin.mk_one, Fin.isValue,
-            Matrix.cons_val_zero, Matrix.cons_val_one]; ring)
-      (by simp only [invM, f, AlgHom.coe_mk, RingHom.coe_mk, MonoidHom.coe_mk, OneHom.coe_mk,
-            toM, Matrix.of_apply, Fin.zero_eta, Fin.mk_one, Fin.isValue,
-            Matrix.cons_val_zero, Matrix.cons_val_one]; ring_nf; simp only [Complex.I_sq]; ring)
-      (by simp only [invM, f, AlgHom.coe_mk, RingHom.coe_mk, MonoidHom.coe_mk, OneHom.coe_mk,
-            toM, Matrix.of_apply, Fin.zero_eta, Fin.mk_one, Fin.isValue,
-            Matrix.cons_val_zero, Matrix.cons_val_one]; ring)
-      (by simp only [invM, f, AlgHom.coe_mk, RingHom.coe_mk, MonoidHom.coe_mk, OneHom.coe_mk,
-            toM, Matrix.of_apply, Fin.zero_eta, Fin.mk_one, Fin.isValue,
-            Matrix.cons_val_zero, Matrix.cons_val_one]; ring_nf; simp only [Complex.I_sq]; ring)
-  have hright : Function.RightInverse invM f := by
-    intro M
-    apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;>
-      (simp only [invM, f, AlgHom.coe_mk, RingHom.coe_mk, MonoidHom.coe_mk, OneHom.coe_mk,
-         toM, Matrix.of_apply, Fin.zero_eta, Fin.mk_one, Fin.isValue,
-         Matrix.cons_val_zero, Matrix.cons_val_one];
-       ring_nf; simp only [Complex.I_sq]; ring)
-  exact ⟨AlgEquiv.ofBijective f ⟨hleft.injective, hright.surjective⟩⟩
+private theorem anti_smul (c : ℂ) (w : ℂ × ℂ) :
+    antipodal (c • w) = star c • antipodal w := by
+  apply Prod.ext <;> simp [antipodal, smul_eq_mul, mul_comm]
 
-private lemma matAct_mul {E : Type*} [AddCommGroup E] [Module ℂ E]
-    (A B : Matrix (Fin 2) (Fin 2) ℂ) :
-    matAct (E := E) (A * B) = matAct A * matAct B := by
-  apply LinearMap.ext; intro x; apply Prod.ext
-  · simp [matAct, Module.End.mul_apply, Matrix.mul_apply, Fin.sum_univ_two,
-      smul_add, add_smul, smul_smul]; abel
-  · simp [matAct, Module.End.mul_apply, Matrix.mul_apply, Fin.sum_univ_two,
-      smul_add, add_smul, smul_smul]; abel
+private theorem anti_sq (w : ℂ × ℂ) : antipodal (antipodal w) = -w := by
+  apply Prod.ext <;> simp [antipodal]
 
-private lemma matAct_one {E : Type*} [AddCommGroup E] [Module ℂ E] :
-    matAct (E := E) 1 = 1 := by
-  ext x <;> simp [matAct]
+private theorem anti_free (w : ℂ × ℂ) (hw : w ≠ 0) (c : ℂ) :
+    antipodal w ≠ c • w := by
+  intro h
+  have hs := anti_sq w
+  rw [h, anti_smul, h, smul_smul] at hs
+  have hp : star c * c + 1 ≠ 0 := by
+    intro he
+    have hr := congrArg Complex.re he
+    simp [Complex.mul_re, Complex.add_re] at hr
+    nlinarith [sq_nonneg c.re, sq_nonneg c.im]
+  apply hw
+  have hz : (star c * c + 1) • w = 0 := by rw [add_smul, hs, one_smul, neg_add_cancel]
+  exact (smul_eq_zero.mp hz).resolve_left hp
 
-private lemma matAct_zero {E : Type*} [AddCommGroup E] [Module ℂ E] :
-    matAct (E := E) 0 = 0 := by
-  ext x <;> simp [matAct]
+private def act (E : Type u) [AddCommGroup E] [Module ℂ E] :
+    Matrix (Fin 2) (Fin 2) ℂ →ₐ[ℂ] Module.End ℂ (E × E) where
+  toFun := matAct
+  map_zero' := by ext x <;> simp [matAct]
+  map_one' := by
+    apply LinearMap.ext
+    intro x
+    apply Prod.ext <;> simp [matAct, Matrix.one_apply]
+  map_add' A B := by
+    apply LinearMap.ext
+    intro x
+    apply Prod.ext <;> simp [matAct, add_smul, add_add_add_comm]
+  map_mul' A B := by
+    apply LinearMap.ext
+    intro x
+    apply Prod.ext <;>
+      simp [matAct, Matrix.mul_apply, Fin.sum_univ_two, add_smul, smul_add, mul_smul,
+        add_add_add_comm]
+  commutes' c := by
+    apply LinearMap.ext
+    intro x
+    apply Prod.ext <;> simp [matAct, Algebra.algebraMap_eq_smul_one, Matrix.one_apply]
 
-private lemma matAct_add {E : Type*} [AddCommGroup E] [Module ℂ E]
-    (A B : Matrix (Fin 2) (Fin 2) ℂ) :
-    matAct (E := E) (A + B) = matAct A + matAct B := by
-  ext x <;> simp [matAct, add_smul, add_add_add_comm]
+private theorem j_smul {E : Type u} [AddCommGroup E] [Module ℂ E] (j : E →ₗ[ℝ] E)
+    (hj : ∀ v, j (Complex.I • v) = -Complex.I • j v) (c : ℂ) (v : E) :
+    j (c • v) = star c • j v := by
+  have hc : c = (c.re : ℂ) + (c.im : ℂ) * Complex.I := by
+    apply Complex.ext <;> simp [Complex.mul_re, Complex.mul_im]
+  have hs : ∀ (r : ℝ) (x : E), (r : ℂ) • x = r • x := fun r x =>
+    IsScalarTower.algebraMap_smul ℂ r x
+  have h (a b : ℝ) :
+      j (((a : ℂ) + (b : ℂ) * Complex.I) • v) =
+        (star ((a : ℂ) + (b : ℂ) * Complex.I)) • j v := by
+    change _ = (starRingEnd ℂ ((a : ℂ) + (b : ℂ) * Complex.I)) • j v
+    rw [map_add, map_mul]
+    rw [Complex.conj_ofReal, Complex.conj_ofReal, Complex.conj_I]
+    simp only [add_smul, mul_smul, hs, map_add, map_smul, hj, neg_smul]
+  exact hc.symm ▸ h c.re c.im
 
-private lemma matAct_neg {E : Type*} [AddCommGroup E] [Module ℂ E]
-    (A : Matrix (Fin 2) (Fin 2) ℂ) :
-    matAct (E := E) (-A) = -matAct A := by
-  ext x <;> simp [matAct, neg_smul, add_comm]
-
-private lemma tau_c_antilin {E : Type*} [AddCommGroup E] [Module ℂ E]
-    (jE : E →ₗ[ℝ] E) (hjI : ∀ v : E, jE (Complex.I • v) = -Complex.I • jE v)
-    (c : ℂ) (x : E × E) : tau jE (c • x) = star c • tau jE x := by
-  have hjc : ∀ v : E, jE (c • v) = star c • jE v := by
-    intro v
-    have hc : c = (c.re : ℝ) • (1 : ℂ) + (c.im : ℝ) • Complex.I := by
-      apply Complex.ext <;> simp
-    have hsc : star c = (c.re : ℝ) • (1 : ℂ) - (c.im : ℝ) • Complex.I := by
-      apply Complex.ext <;> simp
-    have hl : c • v = c.re • v + c.im • (Complex.I • v) := by
-      rw [show c.re • v = (c.re : ℂ) • v from (algebraMap_smul ℂ c.re v).symm,
-          show c.im • (Complex.I • v) = ((c.im : ℂ) * Complex.I) • v by
-            rw [mul_smul]; exact (algebraMap_smul ℂ c.im (Complex.I • v)).symm,
-          ← add_smul]
-      congr 1; apply Complex.ext <;> simp
-    have hr : star c • jE v = c.re • jE v - c.im • (Complex.I • jE v) := by
-      rw [show c.re • jE v = (c.re : ℂ) • jE v from (algebraMap_smul ℂ c.re (jE v)).symm,
-          show c.im • (Complex.I • jE v) = ((c.im : ℂ) * Complex.I) • jE v by
-            rw [mul_smul]; exact (algebraMap_smul ℂ c.im (Complex.I • jE v)).symm,
-          ← sub_smul]
-      congr 1; apply Complex.ext <;> simp
-    rw [hl, map_add, map_smul, map_smul, hjI, neg_smul, smul_neg, hr, sub_eq_add_neg]
-  apply Prod.ext
-  · simp [tau, hjc, smul_neg]
-  · simp [tau, hjc]
-
-end OMA.P_mo_327621
-
-open OMA.P_mo_327621 OMA.S_mo_327621 in
 theorem OMA.solution : type_of% @OMA.S_mo_327621.main := by
-  refine ⟨biquat_equiv, ⟨matI_sq, matJ_sq, matK_sq, matIJ, matJK, matKI, by rw [matIJ, matK_sq]⟩,
-    ⟨?_, ?_, ?_⟩, ?_⟩
-  · intro c w; apply Prod.ext <;> simp [antipodal]
-  · intro w; apply Prod.ext <;> simp [antipodal]
-  · intro w hw c heq
-    have h1 := congrArg Prod.fst heq
-    have h2 := congrArg Prod.snd heq
-    simp only [antipodal, Prod.smul_fst, Prod.smul_snd, smul_eq_mul] at h1 h2
-    have h1s : star w.2 = -c * w.1 := by linear_combination -h1
-    have h2s : w.1 = star c * star w.2 := by
-      have := congrArg star h2
-      simpa [mul_comm] using this
-    have hmul : (c * star c + 1) * w.1 = 0 := by
-      rw [h1s] at h2s
-      linear_combination h2s
-    have hpos : (c * star c + 1 : ℂ) ≠ 0 := by
-      intro hz
-      have hre := congrArg Complex.re hz
-      simp [Complex.mul_re] at hre
-      nlinarith [sq_nonneg c.re, sq_nonneg c.im]
-    have hw1 : w.1 = 0 := (mul_eq_zero.mp hmul).resolve_left hpos
-    have hw2 : w.2 = 0 := by
-      rw [hw1, mul_zero] at h1s
-      simpa using congrArg star h1s
-    exact hw (Prod.ext hw1 hw2)
-  · intro E _ _ n jE hdim hjI hj2
-    have hjc : ∀ c : ℂ, ∀ v : E, jE (c • v) = star c • jE v := fun c v => by
-      have hl : c • v = c.re • v + c.im • (Complex.I • v) := by
-        rw [show c.re • v = (c.re : ℂ) • v from (algebraMap_smul ℂ c.re v).symm,
-            show c.im • (Complex.I • v) = ((c.im : ℂ) * Complex.I) • v by
-              rw [mul_smul]; exact (algebraMap_smul ℂ c.im (Complex.I • v)).symm,
-            ← add_smul]
-        congr 1; apply Complex.ext <;> simp
-      have hr : star c • jE v = c.re • jE v - c.im • (Complex.I • jE v) := by
-        rw [show c.re • jE v = (c.re : ℂ) • jE v from (algebraMap_smul ℂ c.re (jE v)).symm,
-            show c.im • (Complex.I • jE v) = ((c.im : ℂ) * Complex.I) • jE v by
-              rw [mul_smul]; exact (algebraMap_smul ℂ c.im (Complex.I • jE v)).symm,
-            ← sub_smul]
-        congr 1; apply Complex.ext <;> simp
-      rw [hl, map_add, map_smul, map_smul, hjI, neg_smul, smul_neg, hr, sub_eq_add_neg]
-    let φ : Matrix (Fin 2) (Fin 2) ℂ →ₐ[ℂ] Module.End ℂ (E × E) :=
-      { toFun := matAct
-        map_one' := matAct_one
-        map_mul' := matAct_mul
-        map_zero' := matAct_zero
-        map_add' := matAct_add
-        commutes' := fun c => by
-          ext x <;> simp [matAct, Algebra.algebraMap_eq_smul_one] }
-    have htau2 : ∀ x : E × E, tau jE (tau jE x) = x := fun ⟨v0, v1⟩ => by
-      apply Prod.ext <;> simp [tau, hj2]
-    have hcommI : ∀ x : E × E, matAct matI (tau jE x) = tau jE (matAct matI x) := fun ⟨v0, v1⟩ => by
-      apply Prod.ext <;> simp [matAct, matI, tau, hjI, smul_neg]
-    have hcommJ : ∀ x : E × E, matAct matJ (tau jE x) = tau jE (matAct matJ x) := fun ⟨v0, v1⟩ => by
-      apply Prod.ext <;> simp [matAct, matJ, tau]
-    have hcommK : ∀ x : E × E, matAct matK (tau jE x) = tau jE (matAct matK x) := fun x => by
-      rw [← matIJ, matAct_mul, Module.End.mul_apply, Module.End.mul_apply, hcommJ, hcommI]
-    let restrictEnd (M : Matrix (Fin 2) (Fin 2) ℂ)
-        (hM : ∀ x : E × E, matAct M (tau jE x) = tau jE (matAct M x)) :
-        Module.End ℝ (fixedTau jE) :=
-      { toFun := fun x => ⟨matAct M x.1, by
-          change tau jE (matAct M x.1) = matAct M x.1
-          rw [← hM, x.2]⟩
-        map_add' := fun x y => Subtype.ext (map_add (matAct M) x.1 y.1)
-        map_smul' := fun r x => Subtype.ext (by
-          change matAct M (r • x.1) = r • matAct M x.1
-          rw [show r • x.1 = (r : ℂ) • x.1 from (algebraMap_smul ℂ r x.1).symm,
-              map_smul]
-          exact algebraMap_smul ℂ r (matAct M x.1)) }
-    have hres_congr : ∀ {A B : Matrix (Fin 2) (Fin 2) ℂ}
-        (hA : ∀ x : E × E, matAct A (tau jE x) = tau jE (matAct A x))
-        (hB : ∀ x : E × E, matAct B (tau jE x) = tau jE (matAct B x)),
-        A = B → restrictEnd A hA = restrictEnd B hB := by
-      intro A B hA hB h; subst h; rfl
-    have hres_mul : ∀ (A B : Matrix (Fin 2) (Fin 2) ℂ)
-        (hA : ∀ x : E × E, matAct A (tau jE x) = tau jE (matAct A x))
-        (hB : ∀ x : E × E, matAct B (tau jE x) = tau jE (matAct B x))
-        (hAB : ∀ x : E × E, matAct (A * B) (tau jE x) = tau jE (matAct (A * B) x)),
-        restrictEnd A hA * restrictEnd B hB = restrictEnd (A * B) hAB := by
-      intro A B hA hB hAB
-      apply LinearMap.ext; intro x; apply Subtype.ext
-      change matAct A (matAct B x.1) = matAct (A * B) x.1
-      rw [matAct_mul, Module.End.mul_apply]
-    have hres_neg_one : ∀ (A : Matrix (Fin 2) (Fin 2) ℂ)
-        (hA : ∀ x : E × E, matAct A (tau jE x) = tau jE (matAct A x)),
-        A * A = -1 → restrictEnd A hA * restrictEnd A hA = -1 := by
-      intro A hA hsq
-      apply LinearMap.ext; intro x; apply Subtype.ext
-      change matAct A (matAct A x.1) = -x.1
-      rw [← Module.End.mul_apply, ← matAct_mul, hsq, matAct_neg, matAct_one]
-      rfl
-    have hfix_dim : Module.finrank ℝ (fixedTau jE) = 4 * n := by
-      let e : E ≃ₗ[ℝ] fixedTau jE :=
-        { toFun := fun v => ⟨(v, jE v), by apply Prod.ext <;> simp [tau, hj2]⟩
-          invFun := fun x => x.1.1
-          map_add' := fun u v => Subtype.ext (Prod.ext rfl (map_add jE u v))
-          map_smul' := fun r v => Subtype.ext (Prod.ext rfl (map_smul jE r v))
-          left_inv := fun _ => rfl
-          right_inv := fun ⟨⟨v0, v1⟩, h⟩ => Subtype.ext (Prod.ext rfl (by
-            have h2 := congrArg Prod.snd h; simpa [tau] using h2)) }
-      rw [← e.finrank_eq]
-      have hrc : Module.finrank ℝ E = 2 * Module.finrank ℂ E :=
-        (Complex.finrank_real_complex ▸ Module.finrank_mul_finrank ℝ ℂ E).symm
-      rw [hdim] at hrc; omega
-    refine ⟨⟨φ, fun _ => rfl⟩, ?_, tau_c_antilin jE hjI, htau2,
-      fun x => ⟨hcommI x, hcommJ x, hcommK x⟩,
-      ⟨restrictEnd matI hcommI, restrictEnd matJ hcommJ, restrictEnd matK hcommK,
-        hres_neg_one matI hcommI matI_sq,
-        hres_neg_one matJ hcommJ matJ_sq,
-        hres_neg_one matK hcommK matK_sq,
-        (hres_mul matI matJ hcommI hcommJ (by rw [matIJ]; exact hcommK)).trans
-          (hres_congr (by rw [matIJ]; exact hcommK) hcommK matIJ),
-        (hres_mul matJ matK hcommJ hcommK (by rw [matJK]; exact hcommI)).trans
-          (hres_congr (by rw [matJK]; exact hcommI) hcommI matJK),
-        (hres_mul matK matI hcommK hcommI (by rw [matKI]; exact hcommJ)).trans
-          (hres_congr (by rw [matKI]; exact hcommJ) hcommJ matKI)⟩,
-      hfix_dim, ?_⟩
-    · by_cases hfin : Module.Finite ℂ E
-      · rw [Module.finrank_prod, hdim]; ring
-      · have hn0 : n = 0 := by
-          have := Module.finrank_of_not_finite hfin
-          omega
-        have hnp : ¬Module.Finite ℂ (E × E) := fun hp =>
-          hfin (Module.Finite.of_surjective (LinearMap.fst ℂ E E) Prod.fst_surjective)
-        rw [Module.finrank_of_not_finite hnp, hn0]
-    · rintro ⟨w0, w1⟩ ⟨v0, v1⟩ h
-      have hv1 : jE v0 = v1 := by simpa [tau] using congrArg Prod.snd h
-      have hv0 : -jE v1 = v0 := by simpa [tau] using congrArg Prod.fst h
-      simp only [ev, antipodal, map_add, hjc, hv1, smul_neg, neg_smul]
-      rw [show jE v1 = -v0 by rw [← hv0, neg_neg], smul_neg]
-      abel
+  obtain ⟨hI, hJ, hK, hIJ, hJK, hKI⟩ := matrix_rel
+  refine ⟨?_, ⟨hI, hJ, hK, hIJ, hJK, hKI, by rw [hIJ, hK]⟩,
+    ⟨anti_smul, anti_sq, anti_free⟩, ?_⟩
+  · exact ⟨AlgEquiv.ofBijective qmat qmat_bij⟩
+  intro E _ _ n j hf hj hjj
+  have hjc := j_smul j hj
+  have ht : ∀ c : ℂ, ∀ x : E × E, tau j (c • x) = star c • tau j x := by
+    intro c x
+    apply Prod.ext <;> simp [tau, hjc, smul_neg]
+  have hsq : ∀ x : E × E, tau j (tau j x) = x := by
+    intro x
+    apply Prod.ext <;> simp [tau, hjj]
+  have hcomm : ∀ x : E × E, matAct matI (tau j x) = tau j (matAct matI x) ∧
+      matAct matJ (tau j x) = tau j (matAct matJ x) ∧
+      matAct matK (tau j x) = tau j (matAct matK x) := by
+    intro x
+    refine ⟨?_, ?_, ?_⟩ <;> apply Prod.ext <;>
+      simp [matAct, matI, matJ, matK, tau, hj, neg_smul, smul_neg]
+  refine ⟨⟨act E, fun _ => rfl⟩, ?_, ht, hsq, hcomm, ?_, ?_, ?_⟩
+  · by_cases h : Module.rank ℂ E < ℵ₀
+    · letI := Module.rank_lt_aleph0_iff.mp h
+      rw [Module.finrank_prod, hf]
+      omega
+    · have hi := le_of_not_gt h
+      have hz : Module.finrank ℂ E = 0 := Cardinal.toNat_eq_zero.mpr (Or.inr hi)
+      have hp : ℵ₀ ≤ Module.rank ℂ (E × E) := by
+        rw [rank_prod']
+        exact hi.trans le_self_add
+      have hzp : Module.finrank ℂ (E × E) = 0 := Cardinal.toNat_eq_zero.mpr (Or.inr hp)
+      omega
+  · let F (M : Matrix (Fin 2) (Fin 2) ℂ)
+        (hM : ∀ x, matAct M (tau j x) = tau j (matAct M x)) :
+        Module.End ℝ (fixedTau j) :=
+      ((matAct M).restrictScalars ℝ).restrict (fun x hx => by
+        change tau j x = x at hx
+        change tau j (matAct M x) = matAct M x
+        rw [← hM, hx])
+    refine ⟨F matI (fun x => (hcomm x).1), F matJ (fun x => (hcomm x).2.1),
+      F matK (fun x => (hcomm x).2.2), ?_, ?_, ?_, ?_, ?_, ?_⟩
+    all_goals
+      apply LinearMap.ext
+      intro x
+      apply Subtype.ext
+    · change matAct matI (matAct matI x.1) = -x.1
+      have he := congrArg (fun A => act E A x.1) hI
+      simp at he
+      exact he
+    · change matAct matJ (matAct matJ x.1) = -x.1
+      have he := congrArg (fun A => act E A x.1) hJ
+      simp at he
+      exact he
+    · change matAct matK (matAct matK x.1) = -x.1
+      have he := congrArg (fun A => act E A x.1) hK
+      simp at he
+      exact he
+    · change matAct matI (matAct matJ x.1) = matAct matK x.1
+      have he := congrArg (fun A => act E A x.1) hIJ
+      simp at he
+      exact he
+    · change matAct matJ (matAct matK x.1) = matAct matI x.1
+      have he := congrArg (fun A => act E A x.1) hJK
+      simp at he
+      exact he
+    · change matAct matK (matAct matI x.1) = matAct matJ x.1
+      have he := congrArg (fun A => act E A x.1) hKI
+      simp at he
+      exact he
+  · let e : E ≃ₗ[ℝ] fixedTau j :=
+      { toFun := fun v => ⟨(v, j v), by change (-j (j v), j v) = (v, j v); simp [hjj]⟩
+        invFun := fun x => x.1.1
+        left_inv := fun _ => rfl
+        right_inv := fun x => by
+          apply Subtype.ext
+          apply Prod.ext
+          · rfl
+          · have h := congrArg Prod.snd (show tau j x.1 = x.1 from x.2)
+            exact h
+        map_add' := fun a b => Subtype.ext (Prod.ext rfl (j.map_add a b))
+        map_smul' := fun r v => Subtype.ext (Prod.ext rfl (j.map_smul r v)) }
+    rw [← e.finrank_eq, ← Module.finrank_mul_finrank ℝ ℂ E, Complex.finrank_real_complex, hf]
+    omega
+  · intro w x hx
+    change tau j x = x at hx
+    have hx₁ := congrArg Prod.fst hx
+    have hx₂ := congrArg Prod.snd hx
+    change -j x.2 = x.1 at hx₁
+    change j x.1 = x.2 at hx₂
+    have hx₁' : j x.2 = -x.1 := neg_eq_iff_eq_neg.mp hx₁
+    simp [ev, antipodal, hjc, hx₂, hx₁', neg_smul, smul_neg, add_comm]

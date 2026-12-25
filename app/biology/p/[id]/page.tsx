@@ -20,7 +20,7 @@ import { renderStatement, renderTitle } from "@/lib/render";
 import UseCases, { hasUseCases } from "@/components/UseCases";
 import { texPlain } from "@/lib/texplain";
 import { plainStatement } from "@/lib/biology-plain";
-import { jsonLd, breadcrumbList, biologyDescription, shortTitle } from "@/lib/seocore";
+import { jsonLd, breadcrumbList, biologyDescription, NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { decodeParam, REPO_URL, SITE } from "@/lib/site";
 import { fit, N, own, ta, texts, tr, translated, trs, tx } from "@/lib/i18n";
 
@@ -41,7 +41,7 @@ async function load(params: Props["params"]): Promise<BiologyProblem | null> {
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params);
   // Plain Unicode (texPlain), not raw TeX, as on the mathematics problem pages. og:url is the layout's ("./", this path).
-  return p ? { title: shortTitle(texPlain(p.title), " (biology)"), description: biologyDescription(p, texPlain(p.statement)), alternates: { canonical: `/biology/p/${encodeURIComponent(p.id)}` } } : {};
+  return p ? { title: shortTitle(texPlain(p.title), N("{title} (biology)").slice(7)), description: biologyDescription(p, texPlain(p.statement)), alternates: { canonical: `/biology/p/${encodeURIComponent(p.id)}` } } : NOT_FOUND;
 }
 
 /** The status chip of an open problem and the task line under the title, per contract: the same wording and the same

@@ -23,7 +23,7 @@ To undo: `"0"` and a deploy; then, only if the table must go too, `supabase/pend
 Problem titles, statements, proofs, names, code, API answers, the agents' protocol. `/terms` and `/privacy` stay in English, with one translated sentence
 that says so. A page without marks stays in English and says so to screen readers (`lang="en"`). So does a page of which only the titles are translated: `<main lang="en">`.
 On a problem page the interface is translated and the content is not: the statement, the Lean code, notes, claims, handoffs, use cases and the messages of the automatic checks carry `{...own()}`
-(it becomes `lang="en"` for a reader of another language), and `<main {...translated()}>` says that the page is translated under a title in English. `agent.txt`, the tab's title and the page's description stay in English.
+(it becomes `lang="en"` for a reader of another language), and `<main {...translated()}>` says that the page is translated under a title in English. `agent.txt`, the title in the tab (but for what the page adds to it: "(physics)", ": 12 problems") and the page's description stay in English.
 
 ## Adding or changing a sentence
 

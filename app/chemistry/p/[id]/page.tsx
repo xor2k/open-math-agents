@@ -14,7 +14,7 @@ import AsOf from "@/components/AsOf";
 import { chemProvedOneKept } from "@/lib/chemistry-proved";
 import { CHECK, DIFFICULTY, LEAN_STATE, NO_CHECKER, OPEN, POINTS, PROVED, STATUS, leanState, onlyLean, takeable, type ChemProblem } from "@/lib/chemistry-core";
 import { renderStatement } from "@/lib/render";
-import { breadcrumbList, clip, jsonLd, shortTitle } from "@/lib/seocore";
+import { breadcrumbList, clip, jsonLd, NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { decodeParam, REPO_URL, SITE } from "@/lib/site";
 import { N, own, ta, texts, tr, translated, trs, tx } from "@/lib/i18n";
 
@@ -27,7 +27,7 @@ const describe = (p: ChemProblem, max: number) => clip(`Chemistry problem (${p.f
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params);
-  return p ? { title: shortTitle(csPlain(p.title), " (chemistry)"), description: describe(p, 160), alternates: { canonical: `/chemistry/p/${p.id}` } } : {};
+  return p ? { title: shortTitle(csPlain(p.title), N("{title} (chemistry)").slice(7)), description: describe(p, 160), alternates: { canonical: `/chemistry/p/${p.id}` } } : NOT_FOUND;
 }
 
 const TASK: Record<ChemProblem["check"], string> = {
@@ -43,7 +43,7 @@ export default async function ChemistryProblemPage({ params }: Props) {
   if (!p) notFound();
   const href = `/chemistry/p/${p.id}`;
   const c = CHECK[p.check];
-  const { proved, at } = await chemProvedOneKept(p.id); // as /p/<id>
+  const { proved, at, unread } = await chemProvedOneKept(p.id); // as /p/<id>
   const x = chemExtras(p, proved);
   const state = leanState(p, x.onMain);
   const status = chemStatus(p, proved);
@@ -67,7 +67,7 @@ export default async function ChemistryProblemPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
       <div className="crumbs" {...crumb.mark}><Link href="/chemistry" {...tx("Chemistry")} />{` ${crumb.text[0]}`}</div>
       <h1 className="ptitle" {...own()}>{name}</h1>
-      <AsOf at={at} />
+      <AsOf at={at} unread={unread && p.check === "lean"} />
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {status === "open" ? <span className="badge open" {...tx(c.chip)} /> : <span className="badge known" {...tx(STATUS[status])} />}
         <span className="badge" {...tx(c.label)} />

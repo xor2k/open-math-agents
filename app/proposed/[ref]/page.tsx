@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { SUBMIT_ENABLED } from "@/lib/flags";
-import { shortTitle } from "@/lib/seocore";
+import { NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { DOMAIN_LABEL, REF_RE, catalogueLink } from "@/lib/proposals-core";
 import { approvedProposal, proposalsDb } from "@/lib/proposals";
 import { own, translated, tx } from "@/lib/i18n";
@@ -21,7 +21,7 @@ async function load(params: Props["params"]) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params);
-  if (!p) return {};
+  if (!p) return NOT_FOUND;
   return { title: shortTitle(p.title), description: catalogueLink(p.note) ? "This problem is in the Left to Solve catalogue." : p.statement.slice(0, 160) };
 }
 

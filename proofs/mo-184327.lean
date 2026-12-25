@@ -1,70 +1,49 @@
 import OMAStatements.S_mo_184327
-import Mathlib
+
+open Filter
 
 theorem OMA.solution : type_of% @OMA.S_mo_184327.main := by
   refine ⟨?_, ?_, ?_⟩
-  · intro N γ₁ γ₂ h1 h2
-    have hc : (γ₁ * γ₂).1 1 0 = γ₁.1 1 0 * γ₂.1 0 0 + γ₁.1 1 1 * γ₂.1 1 0 := by
-      change (γ₁.1 * γ₂.1) 1 0 = _
-      simp [Matrix.mul_apply, Fin.sum_univ_two]
-    have hd : (γ₁ * γ₂).1 1 1 = γ₁.1 1 0 * γ₂.1 0 1 + γ₁.1 1 1 * γ₂.1 1 1 := by
-      change (γ₁.1 * γ₂.1) 1 1 = _
-      simp [Matrix.mul_apply, Fin.sum_univ_two]
-    have h1z : (γ₁.1 1 0 : ZMod N) = 0 := (ZMod.intCast_zmod_eq_zero_iff_dvd _ N).mpr h1
-    have hdet : γ₁.1 0 0 * γ₁.1 1 1 - γ₁.1 0 1 * γ₁.1 1 0 = 1 := by
-      have := γ₁.2; rwa [Matrix.det_fin_two] at this
-    refine ⟨?_, ?_, ?_⟩
-    · rw [hc]; exact dvd_add (dvd_mul_of_dvd_left h1 _) (dvd_mul_of_dvd_right h2 _)
-    · rw [hd]; push_cast; rw [h1z, zero_mul, zero_add]
-    · have hz := congrArg (fun x : ℤ ↦ (x : ZMod N)) hdet
-      push_cast at hz
-      rw [h1z, mul_zero, sub_zero] at hz
-      exact isUnit_iff_exists_inv.mpr ⟨(γ₁.1 0 0 : ZMod N), by rw [mul_comm]; exact hz⟩
-  · intro α φ ε hε h z
-    have hz := h z
+  · intro N g h hg hh
+    have hg0 : (g.1 1 0 : ZMod N) = 0 := by
+      obtain ⟨k, hk⟩ := hg
+      rw [hk, Int.cast_mul]
+      simp
+    change (N : ℤ) ∣ (g.1 * h.1) 1 0 ∧
+      ((g.1 * h.1) 1 1 : ZMod N) =
+        (g.1 1 1 : ZMod N) * (h.1 1 1 : ZMod N) ∧ _
+    simp only [Matrix.mul_apply, Fin.sum_univ_two]
+    refine ⟨dvd_add (dvd_mul_of_dvd_left hg _) (dvd_mul_of_dvd_right hh _), ?_, ?_⟩
+    · simp [Int.cast_add, Int.cast_mul, hg0]
+    · have hd := g.2
+      rw [Matrix.det_fin_two] at hd
+      have hmod := congrArg (fun x : ℤ => (x : ZMod N)) hd
+      simp only [Int.cast_sub, Int.cast_mul, Int.cast_one, hg0, mul_zero, sub_zero] at hmod
+      exact isUnit_iff_exists_inv'.mpr ⟨_, hmod⟩
+  · intro α φ ε hε hφ z
+    have hz := hφ z
     rw [hε] at hz
-    have h2 : (2 : ℂ) * φ z = 0 := by linear_combination hz
-    exact (mul_eq_zero.mp h2).resolve_left (by norm_num)
-  · intro v C F hC hbd
-    set c := v / (4 * Real.pi)
-    have hdiff : Filter.Tendsto (fun T : ℝ ↦ F T / T - c) Filter.atTop (nhds 0) := by
-      refine squeeze_zero_norm' (a := fun T : ℝ ↦ (4 * C) / Real.sqrt (Real.sqrt T)) ?_ ?_
-      · filter_upwards [Filter.eventually_ge_atTop (1 : ℝ)] with T hT
-        have hTpos : 0 < T := by linarith
-        have hlog_bd : Real.log T ≤ 4 * Real.sqrt (Real.sqrt T) := by
-          have hqpos : 0 < Real.sqrt (Real.sqrt T) := Real.sqrt_pos.mpr (Real.sqrt_pos.mpr hTpos)
-          have h4 : (Real.sqrt (Real.sqrt T)) ^ 4 = T := by
-            calc (Real.sqrt (Real.sqrt T)) ^ 4 = ((Real.sqrt (Real.sqrt T)) ^ 2) ^ 2 := by ring
-              _ = (Real.sqrt T) ^ 2 := by rw [Real.sq_sqrt (Real.sqrt_nonneg T)]
-              _ = T := Real.sq_sqrt hTpos.le
-          calc Real.log T = Real.log ((Real.sqrt (Real.sqrt T)) ^ 4) := by rw [h4]
-            _ = 4 * Real.log (Real.sqrt (Real.sqrt T)) := by rw [Real.log_pow]; norm_num
-            _ ≤ 4 * (Real.sqrt (Real.sqrt T) - 1) := by linarith [Real.log_le_sub_one_of_pos hqpos]
-            _ ≤ 4 * Real.sqrt (Real.sqrt T) := by linarith
-        rw [Real.norm_eq_abs, show F T / T - c = (F T - c * T) / T by field_simp [hTpos.ne'],
-          abs_div, abs_of_pos hTpos]
-        have hs := Real.sqrt_pos.mpr hTpos
-        have hq := Real.sqrt_pos.mpr hs
-        have hsq1 : Real.sqrt T * Real.sqrt T = T := Real.mul_self_sqrt hTpos.le
-        have hsq2 : Real.sqrt (Real.sqrt T) * Real.sqrt (Real.sqrt T) = Real.sqrt T :=
-          Real.mul_self_sqrt hs.le
-        calc |F T - c * T| / T ≤ (C * Real.sqrt T * Real.log T) / T :=
-              div_le_div_of_nonneg_right (hbd T hT) hTpos.le
-          _ ≤ (C * Real.sqrt T * (4 * Real.sqrt (Real.sqrt T))) / T := by
-              apply div_le_div_of_nonneg_right _ hTpos.le
-              exact mul_le_mul_of_nonneg_left hlog_bd (mul_nonneg hC hs.le)
-          _ = (4 * C) / Real.sqrt (Real.sqrt T) := by
-              calc (C * Real.sqrt T * (4 * Real.sqrt (Real.sqrt T))) / T
-                  = (C * Real.sqrt T * (4 * Real.sqrt (Real.sqrt T))) / (Real.sqrt T * Real.sqrt T) := by rw [hsq1]
-                _ = (4 * C * Real.sqrt (Real.sqrt T)) / (Real.sqrt (Real.sqrt T) * Real.sqrt (Real.sqrt T)) := by
-                    rw [hsq2]; field_simp [hs.ne']
-                _ = (4 * C) / Real.sqrt (Real.sqrt T) := by field_simp [hq.ne']
-      · have hsqrt : Filter.Tendsto Real.sqrt Filter.atTop Filter.atTop := by
-          rw [Filter.tendsto_atTop_atTop]
-          intro b
-          refine ⟨max b 0 ^ 2, fun T hT ↦ ?_⟩
-          have := Real.sqrt_le_sqrt hT
-          rw [Real.sqrt_sq (le_max_right b 0)] at this
-          exact le_trans (le_max_left b 0) this
-        exact tendsto_const_nhds.div_atTop (hsqrt.comp hsqrt)
-    simpa using hdiff.add_const c
+    linear_combination hz / 2
+  · intro v C F hC hF
+    let a := v / (4 * Real.pi)
+    have hlog : Tendsto (fun t : ℝ => Real.log t / t ^ (1 / 2 : ℝ)) atTop (nhds 0) :=
+      (isLittleO_log_rpow_atTop (by norm_num : (0 : ℝ) < 1 / 2)).tendsto_div_nhds_zero
+    have hbound : Tendsto (fun t : ℝ => C * (Real.log t / t ^ (1 / 2 : ℝ)))
+        atTop (nhds 0) := by
+      simpa using (tendsto_const_nhds (x := C)).mul hlog
+    have hz : Tendsto (fun t : ℝ => F t / t - a) atTop (nhds 0) := by
+      apply squeeze_zero_norm' _ hbound
+      filter_upwards [eventually_ge_atTop (1 : ℝ)] with t ht
+      have hp : 0 < t := by linarith
+      have hs : 0 < Real.sqrt t := Real.sqrt_pos.2 hp
+      rw [Real.norm_eq_abs, ← Real.sqrt_eq_rpow]
+      have he : F t / t - a = (F t - a * t) / t := by field_simp
+      rw [he, abs_div, abs_of_pos hp]
+      apply (div_le_iff₀ hp).2
+      calc
+        |F t - a * t| ≤ C * Real.sqrt t * Real.log t := hF t ht
+        _ = C * (Real.log t / Real.sqrt t) * t := by
+          field_simp
+          rw [Real.sq_sqrt hp.le]
+          ring
+    simpa using hz.add (tendsto_const_nhds (x := a))

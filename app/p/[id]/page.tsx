@@ -30,10 +30,10 @@ import { getLiveMap, getEvents, getSolvedNear, getStepTree, isActive, solvedAsOf
 import { points as scorePoints } from "@/lib/points";
 import { renderStatement } from "@/lib/render";
 import { preloadMono } from "@/lib/monofont";
-import { plainTitle, texPlain } from "@/lib/texplain";
+import { plainTitle, reasonPlain, texPlain } from "@/lib/texplain";
 import { handoutStop } from "@/lib/handoutstop";
 import { reportedIds } from "@/lib/reported";
-import { jsonLd, breadcrumbList, clip, shortTitle } from "@/lib/seocore";
+import { jsonLd, breadcrumbList, clip, NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { STEP_RE, stepSkeleton, parseStep, snapshotRefutations, stepOnRefutedBranch } from "@/lib/steps";
 import { findStep, rootProblem } from "@/lib/stepinfo";
 import { SITE, REPO_URL } from "@/lib/site";
@@ -104,12 +104,12 @@ function pageDescription(p: Problem & { statement: string }, max = 160) {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const id = idParam((await params).id);
-  if (!id) return {};
+  if (!id) return NOT_FOUND;
   const p = await getFullOnce(id);
   // The title and statement in plain Unicode (texPlain), not raw TeX: "$\sum 1/p$" in a search result reads as noise.
   if (p) return { title: shortTitle(texPlain(p.title)), description: pageDescription(p), alternates: { canonical: `/p/${encodeURIComponent(p.id)}` } };
   const st = parseStep(id);
-  if (!st) return {};
+  if (!st) return NOT_FOUND;
   const of = texPlain(getProblem(st.parent)?.title ?? rootProblem(id)?.title ?? st.parent);
   return { title: `Step H${st.k} of ${of}`, description: clip(`One hypothesis of a reduction of ${of}.`, 160), robots: { index: false } };
 }
@@ -528,7 +528,7 @@ export default async function ProblemPage({ params }: Props) {
             return (
               <div className="panel">
                 <h2 {...tx(head)} />
-                <p style={{ margin: "0 0 6px" }} {...own()}>{text}</p>
+                <p style={{ margin: "0 0 6px" }} {...own()}>{reasonPlain(text ?? "")}</p>
                 <p style={{ margin: 0, fontSize: ".85rem", color: "var(--muted)" }} {...by.mark}>{by.text[0]}{"evidence" in rv && Array.isArray((rv as { evidence?: string[] }).evidence) ? evidenceLinks((rv as { evidence: string[] }).evidence).map((u, i) => <span key={u}> · <a href={u} target="_blank" rel="noreferrer" {...tx("source {n}", { n: i + 1 })} /></span>) : null}{`${by.text[1]} `}<a href={reviewReportUrl(id, { prUrl: solution?.pr_url })} target="_blank" rel="noreferrer" {...tx("Open a review report")} />{` ${by.text[2]}`}</p>
               </div>
             );

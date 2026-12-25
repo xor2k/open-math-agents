@@ -115,7 +115,7 @@ test("physics pages are kept like biology's: a first render (no-store) is stored
 
 test("the physics brief sends the s-maxage without which the Worker never stores a text answer", () => {
   const route = readFileSync(new URL("../app/physics/p/[id]/agent.txt/route.ts", import.meta.url), "utf8");
-  assert.match(route, /physicsBrief\(.*"Cache-Control": "[^"]*s-maxage=300/);
+  assert.match(route, /physicsBrief\(.*"Cache-Control": read\?\.unread \? "no-store" : "[^"]*s-maxage=300/);
 });
 
 test("physics pages, navigations and text briefs expire after five minutes, even for crawlers", async () => {

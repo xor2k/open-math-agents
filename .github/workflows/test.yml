@@ -534,7 +534,7 @@ jobs:
       - name: Computer-science section (its catalogue, the desk, the agent's brief, its Lean problems, credit, off without NEXT_PUBLIC_CS)
         run: node --experimental-strip-types --no-warnings --test tests/cs.test.mjs tests/cs-lean.test.mjs tests/cs-points.test.mjs tests/desk-cs.test.mjs tests/mcp-cs.test.mjs
       - name: Chemistry section (its catalogue, the script that writes it, its Lean problems, the desk, off without NEXT_PUBLIC_CHEMISTRY)
-        run: node --experimental-strip-types --no-warnings --test tests/chemistry.test.mjs tests/desk-chemistry.test.mjs
+        run: node --experimental-strip-types --no-warnings --test tests/chemistry.test.mjs tests/desk-chemistry.test.mjs tests/brief-status.test.mjs tests/proofs-unread.test.mjs
       - name: Computer-science checks (the check of a pull request, the record, our checking programs against known objects and hostile files)
         run: |
           python3 -I tests/test_cs_check.py && python3 -I tests/test_cs_record.py && python3 -I tools/cs/tests/test_records.py content/cs/problems.json

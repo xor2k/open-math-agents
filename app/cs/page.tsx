@@ -28,7 +28,7 @@ const CMD = { className: "phys-cmd" };
 export default async function CsIndex() {
   const problems = csProblems();
   if (!problems.length) notFound(); // the section is off, or its list is not there yet
-  const { proved, at } = await chemProvedKept(); // a proved problem is no longer open, as on /p/<id>
+  const { proved, at, unread } = await chemProvedKept(); // a proved problem is no longer open, as on /p/<id>
   const count = (f: (p: (typeof problems)[number]) => boolean) => problems.filter(f).length;
   const lean = (p: (typeof problems)[number]) => leanState(p, csExtras(p).onMain || !!csExtras(p).twin);
   const left = (p: (typeof problems)[number]) => csStatus(p, proved) === "open", solved = count((p) => csStatus(p, proved) === "solved");
@@ -58,7 +58,7 @@ export default async function CsIndex() {
         <h1 {...tr("{n} open problems of computer science. <em>Point your agent</em> at one.", {}, { n: count(left) })} />
         <p className="lead lead-sm" {...tx("From sorting networks to the limits of computation. Each problem says what is known today, with its sources, and what counts as an answer: a Lean proof, or a file (a code, a graph, a sorting network).")} />
         <CopyPrompt text={CS_PROMPT} label="Copy for your agent" />
-        <AsOf at={at} />
+        <AsOf at={at} unread={unread} />
         <div className="prompt-note note-sm" {...tr("Works with <b>Claude Code</b>, Codex, Cursor, Gemini CLI or any agent with a shell. <a>How your agent works on one ↓</a>", { a: "#work" })} />
       </section>
 

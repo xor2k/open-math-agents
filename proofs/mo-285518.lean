@@ -1,65 +1,64 @@
 import OMAStatements.S_mo_285518
-import Mathlib
 
 open OMA.S_mo_285518
 
 theorem OMA.solution : type_of% @OMA.S_mo_285518.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
-  · intro V α B I hI x y hxy
-    induction hxy with
-    | rel a b hab => exact hI a b hab
-    | refl _ => rfl
-    | symm _ _ _ ih => exact ih.symm
-    | trans _ _ _ _ _ ih1 ih2 => exact ih1.trans ih2
-  · intro V B rho hrho n x y hxy
-    induction hxy with
-    | refl a => simp
-    | up hB _ ih =>
-      have h1 := hrho _ _ hB
-      have habs : |rho _ - rho _| ≤ _ := ih.1
+  · intro V α B I h x y path
+    induction path with
+    | rel x y hxy => exact h x y hxy
+    | refl x => rfl
+    | symm x y _ ih => exact ih.symm
+    | trans x y z _ _ ih₁ ih₂ => exact ih₁.trans ih₂
+  · intro V B rho h n x y path
+    induction path with
+    | refl x => simp
+    | @up n x y z step _ ih =>
+      have hr := h x y step
+      rcases ih with ⟨hb, hp⟩
+      have bounds := abs_le.mp hb
       constructor
-      · rw [abs_le] at habs ⊢
+      · apply abs_le.mpr
+        push_cast
         omega
-      · omega
-    | down hB _ ih =>
-      have h1 := hrho _ _ hB
-      have habs : |rho _ - rho _| ≤ _ := ih.1
+      · push_cast
+        omega
+    | @down n x y z step _ ih =>
+      have hr := h y x step
+      rcases ih with ⟨hb, hp⟩
+      have bounds := abs_le.mp hb
       constructor
-      · rw [abs_le] at habs ⊢
+      · apply abs_le.mpr
+        push_cast
         omega
-      · omega
+      · push_cast
+        omega
   · intro s
     refine ⟨?_, ?_, ?_⟩
-    · cases s; simp [blPt, bdPt]
-    · cases s; simp [blPt, bdPt]
-    · intro h
-      have := congrArg SurfInv.rho h
-      simp [blPt] at this
-  · intro steps
-    induction steps with
-    | nil =>
-      intro s
-      simp [applySteps]
+    · cases s
+      simp [blPt, bdPt]
+    · cases s
+      simp [blPt, bdPt]
+    · intro hs
+      have hk := congrArg SurfInv.K2 hs
+      change s.K2 - 1 = s.K2 at hk
+      omega
+  · intro steps s
+    induction steps generalizing s with
+    | nil => simp [applySteps]
     | cons b rest ih =>
-      intro s
       cases b with
-      | true =>
-        rcases ih (blPt s) with ⟨h1, h2, h3, _, h5, h6⟩
-        dsimp only [applySteps, blPt] at h1 h2 h3 h5 h6 ⊢
-        refine ⟨by omega, h2, by omega, ?_, ?_, ?_⟩
-        · intro hno; omega
-        · simp only [List.count_cons_self]
-          rw [show (true :: rest).count false = rest.count false by simp]
-          omega
-        · simp only [List.length_cons]
-          omega
       | false =>
-        rcases ih (bdPt s) with ⟨h1, h2, h3, _, h5, h6⟩
-        dsimp only [applySteps, bdPt] at h1 h2 h3 h5 h6 ⊢
-        refine ⟨by omega, h2, by omega, ?_, ?_, ?_⟩
-        · intro hno; omega
-        · simp only [List.count_cons_self]
-          rw [show (false :: rest).count true = rest.count true by simp]
-          omega
-        · simp only [List.length_cons]
-          omega
+        obtain ⟨he, hc, hr, _, hn, hp⟩ := ih (bdPt s)
+        simp only [applySteps, List.count_cons, List.length_cons]
+        simp
+        dsimp only [bdPt] at he hc hr hn hp ⊢
+        push_cast
+        refine ⟨?_, hc, ?_, ?_, ?_, ?_⟩ <;> omega
+      | true =>
+        obtain ⟨he, hc, hr, _, hn, hp⟩ := ih (blPt s)
+        simp only [applySteps, List.count_cons, List.length_cons]
+        simp
+        dsimp only [blPt] at he hc hr hn hp ⊢
+        push_cast
+        refine ⟨?_, hc, ?_, ?_, ?_, ?_⟩ <;> omega

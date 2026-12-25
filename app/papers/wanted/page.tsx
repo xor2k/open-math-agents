@@ -20,7 +20,7 @@ export default function Wanted() {
           {all.map((w) => (
             <tr role="row" key={w.problem.id}>
               <td role="cell" className="action-title"><Link href={`/p/${encodeURIComponent(w.problem.id)}`}><MathTitle text={w.problem.title} /></Link></td>
-              <td role="cell">{w.problem.source}</td>
+              <td role="cell" style={{ minWidth: 110 }}>{w.problem.source}</td>
               <td role="cell" style={{ color: "var(--muted)", fontSize: ".85rem" }} {...own()}>{w.note}</td>
               <td role="cell" className="action-links">
                 <a href={w.proofUrl} target="_blank" rel="noreferrer" {...tx("proof⟨link⟩")} />

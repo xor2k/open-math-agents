@@ -83,6 +83,7 @@ export default function PhysicsList({ rows, contracts, fields }: { rows: Physics
             </div>
             <div className="side">
               {r.status === "settled" ? <span className="badge solved" {...both(ta("title", r.statusLabel!), tx("Settled"))} /> : null}
+              {r.status === "checking" ? <span className="badge" {...tx(r.statusLabel!)} /> : null}
               {r.status === "flagged" ? <span className="badge prize" {...both(ta("title", "A community review found a problem with the statement"), tx(r.statusLabel!))} /> : null}
               {r.results ? <span className="badge" {...tx(r.results === 1 ? "{n} checked contribution" : "{n} checked contributions", { n: r.results })} /> : null}
               {r.year ? <span className="badge" {...tx("Posed {year}", { year: String(r.year) })} /> : null}

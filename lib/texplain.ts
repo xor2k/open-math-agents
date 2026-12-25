@@ -97,3 +97,7 @@ export const rowExcerpt = (s: string, cut = 400, max = 200): string => {
   const part = t.length < max ? t : t.slice(0, max - 1), space = part.lastIndexOf(" ");
   return (t.length >= max && space > max * 0.6 ? part.slice(0, space) : part).replace(/[\s,;:.–—-]+$/, "") + "…";
 };
+
+/** A reviewer's sentence: its $…$ formulas in plain characters, the rest as written; what stands between `code marks` is Lean and is not touched,
+ * nor are two amounts ("$250 and then $500"). */
+export const reasonPlain = (s: string) => s.replace(/`[^`]*`|(?<!\\)\$\$[^$]+\$\$|(?<!\\)\$(?!\d[\d,.]*\s[^$\n`\\]*\s\$)[^$\n`]+\$|\\\$/g, (m) => (m[0] === "`" ? m : m === "\\$" ? "$" : plainTitle(m)));

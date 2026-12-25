@@ -22258,6 +22258,979 @@
     "mradon1337"
    ],
    "issue": 196048
+  },
+  "mo-260431": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/260431",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-260431.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-260431.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196050"
+   ],
+   "reason": "Community review (issue 196050): The MathOverflow post asks for the VC dimension of axis-parallel boxes on the `d`-dimensional torus (for general `d`, where the growth turns out to be `Theta(d log d)`). Instead, the Lean statement restricts solely to the `d = 1` family `D` of intervals and their complements on `[0, 1]`, asserting its VC dimension is `3` while omitting all `d = 2`. Source: https://mathoverflow.net/questions/260431 Source quote: \"Let $C$ be the class of all axis-parallel boxes on the $d$-dimensional unit torus. ... Now, what is the VC dimension of $C$?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-260431.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-260431.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196050
+  },
+  "mo-275093": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/275093",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275093.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275093.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196053"
+   ],
+   "reason": "Community review (issue 196053): The MathOverflow post defines 'horribly imbalanced' signed graphs (where half of closed paths of each length are balanced) and asks about their properties, mentioning the all-`-1` signing of a bipartite graph merely as a known introductory example of a balanced graph. Instead, `statements/mo-275093.lean` formalizes only that background bipartite example and omits the imbalance question. Source: https://mathoverflow.net/questions/275093 Verbatim source quote: \"for example, a bipartite graph where all edges are labeled $-1$.\" Verbatim Lean signature (`statements/mo-275093.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-275093.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-275093.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196053
+  },
+  "mo-286138": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/286138",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-286138.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-286138.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196058"
+   ],
+   "reason": "Community review (issue 196058): The MathOverflow post asks whether every profinite group is a quotient of a free profinite group by a free profinite normal subgroup (Q1) and what cohomological properties such quotients have (Q2), recalling as well-known background that every abstract group has this property by Nielsen–Schreier. `statements/mo-286138.lean` formalizes only that classical abstract-group fact and omits profinite groups and both questions. Source: https://mathoverflow.net/questions/286138 Verbatim source quote: \"It is well known that any group is a quotient a free group by a normal subgroup that is free.\" \"Is any profinite group a quotient of a free profinite group by a normal subgroup that is free profinite?\" Verbatim Lean signature (`statements/mo-286138.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-286138.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-286138.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196058
+  },
+  "mo-321989": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/321989",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-321989.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-321989.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196067"
+   ],
+   "reason": "Community review (issue 196067): The MathOverflow post asks whether a solution exists to `4 f_t f_xx = 1` on the half-open domain `[0, T) x (-1, 1)` with `f(T, x) = 0` and `f(t, +-1) = T - t`, without assuming `C^2` regularity up to `t = T` where `f_t` can blow up. Adding global `ContDiff R 2 f` across all of `R x R` forces `f_xx(T, x) = 0` and turns the question into the trivial `C^2` obstruction already pointed out in the comments. Source: https://mathoverflow.net/questions/321989 Source quote: \"$$4 \\frac{\\partial f}{\\partial t} \\frac{\\partial^2 f}{\\partial x^2} = 1 \\quad \\forall (t,x) \\in [0,T) \\times (-1,1)$$\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-321989.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-321989.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196067
+  },
+  "mo-330294": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/330294",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330294.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330294.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196069"
+   ],
+   "reason": "Community review (issue 196069): The formal statement omits the constrained 4x4 matrix minimization and uniqueness questions and substitutes a 2x2 Jordan-block example from a comment. On https://mathoverflow.net/questions/330294 the post asks \"Is there an effective algorithm for solving the following problem?\" over linearly constrained 4x4 matrices and \"How can I make sure that there exists only one unique solution for A?\", while the Lean header admits the algorithmic, constrained 4x4, and uniqueness questions are omitted. The Lean theorem proves only `(∀ ε : ℝ, 0 ε → ∃ A : Matrix (Fin 2) (Fin 2) ℂ, IsUnit A.det ∧ ∀ i j, ‖(A * B * A⁻¹ - 1) i j‖ ε) ∧ ¬ ∃ A : Matrix (Fin 2) (Fin 2) ℂ, IsUnit A.det ∧ A * B * A⁻¹ = 1`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-330294.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-330294.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196069
+  },
+  "mo-348612": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/348612",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-348612.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-348612.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196073"
+   ],
+   "reason": "Community review (issue 196073): The formal statement restricts a general question about the centralizer algebra in C S_N and its maximal commutative subalgebras to the single case N = 3 from a comment correction. On https://mathoverflow.net/questions/348612 the post asks \"What is the structure of the centralizer of H within C S_N?\" and for maximal mutually commuting operators for general N, while the Lean header admits general N, the algebra structure, and maximal commutative subalgebras are omitted. The Lean theorem proves only `(∀ f : MonoidAlgebra ℂ (Equiv.Perm (Fin 3)), e σ * f = f * e σ ↔ f ∈ Submodule.span ℂ {e 1, e σ, e (σ * σ), t}) ∧ LinearIndependent ℂ ![e 1, e σ, e (σ * σ), t]`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-348612.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-348612.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196073
+  },
+  "mo-363689": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/363689",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-363689.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-363689.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196076"
+   ],
+   "reason": "Community review (issue 196076): MathOverflow 363689 asks what is known in general about the torsion subgroup T_hat preserving the integral points E(Z) of an elliptic curve and whether cases with 1 T_hat = T exist. Instead of formalizing any general property or classification, statements/mo-363689.lean checks only five explicit point-addition identities on the single curve 274.b2 taken from an answer. Source: https://mathoverflow.net/questions/363689 Lean declaration (`OMA.S_mo_363689.main`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-363689.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-363689.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196076
+  },
+  "mo-369051": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/369051",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369051.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369051.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196077"
+   ],
+   "reason": "Community review (issue 196077): MathOverflow 369051 asks for algorithms to recognize k-uniform hyper-degree sequences and for their asymptotic proportion as n - infinity. Instead of formalizing any recognition or counting statement, statements/mo-369051.lean states only the elementary preamble remarks that every degree is at most binom(n - 1, k - 1) and k divides the sum of degrees. Source: https://mathoverflow.net/questions/369051 Lean declaration (`OMA.S_mo_369051.main`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-369051.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-369051.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196077
+  },
+  "mo-386737": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/386737",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-386737.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-386737.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196082"
+   ],
+   "reason": "Community review (issue 196082): MathOverflow 386737 asks for a formula or method to compute the Laplace transform int_0^infty (v + 1)^nu (2v + 1)^k v^alpha exp(-p v) dv. Instead of formalizing any evaluation formula for alpha = 0, statements/mo-386737.lean states only a comment's remark that the integrand is not integrable on (0, infinity) when alpha = -1. Source: https://mathoverflow.net/questions/386737 Lean declaration (`OMA.S_mo_386737.main`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-386737.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-386737.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196082
+  },
+  "mo-397788": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/397788",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-397788.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-397788.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196083"
+   ],
+   "reason": "Community review (issue 196083): The formal statement (`OMA.S_mo_397788.main`) formalizes only an already-known introductory fact from https://mathoverflow.net/questions/397788 rather than the question asked. The post notes up front that `L^p` convergence is easily equivalent to uniform integrability of `|X_k|^p`, and then asks for alternative equivalent conditions for `L^p`-convergence of general `L^p` submartingales when `p 1`. The Lean theorem states only the introductory uniform-integrability equivalence. Source quote: \"We can prove easily that $(X_k)_k$ converges in $L^p$ if and only if $(|X_k|^p)_k$ is uniformly integrable. ... In the general case, are there conditions that are equivalent to $L^p$-convergence of any submartingale in $L^p,p1$ ?\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-397788.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-397788.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196083
+  },
+  "mo-398253": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/398253",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-398253.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-398253.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196084"
+   ],
+   "reason": "Community review (issue 196084): The formal statement (`OMA.S_mo_398253.main`) omits both questions asked at https://mathoverflow.net/questions/398253 and instead formalizes an elementary background step explained in a comment. The post treats `s_{2n}(Q) = 2n` or `2n - 1` as already known and asks which values of `2n` satisfy `s_{2n}(Q) = 2n - 1` and what `s_6(Q)` equals. The Lean theorem proves only that `k = N - 2` skewforms over any field share a 2-dimensional common isotropic subspace. Source quote: \"We know that $s_{2n}(\\mathbb{Q}) = 2n$ or $2n-1$ . My question is: • For which values of $2n$, $ s_{2n}(\\mathbb{Q} )= 2n-1 $? ... • What is the value of $s_{6}(\\mathbb{Q})$?\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-398253.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-398253.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196084
+  },
+  "mo-402900": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/402900",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-402900.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-402900.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196086"
+   ],
+   "reason": "Community review (issue 196086): The formal statement (`OMA.S_mo_402900.main`) omits the computational complexity question posed at https://mathoverflow.net/questions/402900 and formalizes a tiny finite congruence calculation from an answer's numerical example. The post asks for the conjectural computational complexity, as a function of `alpha`, of finding `m` in `[n, 2n]` matching a prescribed length-`k` sequence of prime-indicator bits. Instead, the Lean theorem checks that 10 concrete offsets `{1, 31, 33, 39, 63, 91, 159, 169, 219, 235}` force `m` modulo `2, 3, 5, 7`. Source quote: \"What's the computational complexity of this task as a function of $\\alpha$? Is it always polynomial in $\\log n$?\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-402900.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-402900.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196086
+  },
+  "mo-410392": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/410392",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-410392.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-410392.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196087"
+   ],
+   "reason": "Community review (issue 196087): The formal statement (`OMA.S_mo_410392.main`) does not formalize the polygon point-packing question at https://mathoverflow.net/questions/410392 . The post asks how to insert `n` points into an arbitrary polygon `P` with pairwise distance at least `d` and detect when `n` is too large. Instead, the Lean theorem checks a 4-point counterexample in the unit square to an inaccurate upper-bound formula appearing in the answer. Source quote: \"I want to insert $n$ points into arbitrary polygon $P$ described by ordered list of its vertexes $v_1, v_2, ..., v_m$. Each inserted point must distanced from the others on distance at least $d$. In case when $n$ it to large to do it, we should be able to detect such situation.\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-410392.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-410392.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196087
+  },
+  "mo-410566": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/410566",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-410566.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-410566.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196090"
+   ],
+   "reason": "Community review (issue 196090): The formal statement (`OMA.S_mo_410566.main`) omits the algorithmic question at https://mathoverflow.net/questions/410566 and formalizes only an elementary block-matrix remark from a comment on an answer. The post asks how to compute a nontrivial vector in the nullspace of a general matrix `A` using only matrix-vector products `A v`. Instead, the Lean theorem states that when a principal `(m x m)` block `A11` is nonsingular and `A` is singular, `(v1, 1)` lies in the kernel of `A` iff `A11 v1 + a12 = 0`. Source quote: \"Is there any trick I can use to extract a non-trivial solution $\\mathbf{x}$ with a matrix-free solver for general $A$?\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-410566.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-410566.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196090
+  },
+  "mo-426454": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/426454",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-426454.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-426454.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196092"
+   ],
+   "reason": "Community review (issue 196092): The MathOverflow post asks why weak partial derivatives of a plurisubharmonic function `u ≥ 1` on `ℂᵏ` belong to `L²_loc` and converge in `L²_loc` for decreasing PSH sequences `uⱼ`. Instead, `statements/mo-426454.lean` omits plurisubharmonicity and Sobolev spaces completely, formalizing only a commenter's 1D remark that `log |z|²` has Wirtinger derivative `1/z ∉ L²_loc`. Source: https://mathoverflow.net/questions/426454 Verbatim source quote: \"Question: why the partial derivates $\\frac{\\partial u}{\\partial x_{i}}$ (which are defined in the weak sense of distributions) of $u$ belongs to $L^{2}_{loc}$?\" Verbatim Lean signature (`statements/mo-426454.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-426454.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-426454.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196092
+  },
+  "mo-44528": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/44528",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-44528.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-44528.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196093"
+   ],
+   "reason": "Community review (issue 196093): The MathOverflow post studies a covariance decomposition `X = Y + Z` of fractional Brownian motion for `H 1/2`, noting parenthetically in its Background section that `C_Y` is not nonnegative definite for `H 1/2`. Instead, `statements/mo-44528.lean` omits `H 1/2` and the decomposition completely, stating only that `H 1/2` background failure. Source: https://mathoverflow.net/questions/44528 Verbatim source quote: \"As indicated by numerical results (and can probably be easily proved), this is not the case for $H1/2$. For $H1/2$, on the other hand, $C_Y$ is the covariance function of some interesting Gaussian process\" Verbatim Lean signature (`statements/mo-44528.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-44528.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-44528.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196093
+  },
+  "mo-469818": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/469818",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-469818.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-469818.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196095"
+   ],
+   "reason": "Community review (issue 196095): The MathOverflow post asks how to characterize unitary matrices `U₁, U₂` satisfying `U₁† P U₁ + U₂† P U₂ = 0` for generalized Pauli matrices `P ≠ I`, together with the Lie-theoretic structure of `Ad_{g₁*} + Ad_{g₂*}`. Instead, `statements/mo-469818.lean` omits any characterization for even `n ≥ 4` or per-element `P`, stating only the odd-`n` impossibility remark and refuting simultaneous vanishing on `{X, Z, XZ}` at `n = 2`. Source: https://mathoverflow.net/questions/469818 Verbatim source quote: \"The goal is to characterize $U_i$ such that this is 0: $$U_1^\\dagger P U_1 + U_2^\\dagger P U_2=0.$$\" Verbatim Lean signature (`statements/mo-469818.lean`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-469818.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-469818.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196095
+  },
+  "mo-470520": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/470520",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-470520.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-470520.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196099"
+   ],
+   "reason": "Community review (issue 196099): The MathOverflow post asks what conditions allow an increasing function to be realized as the CDF of a probability measure on a possibly countably infinite lattice with infinite intervals. Instead, the formal statement restricts to finite bounded lattices and asserts an unconditional converse already refuted in the thread comments. Source: https://mathoverflow.net/questions/470520 Source quote: \"I specifically want the case where $P$ is a lattice where each element covers a finite number of others, but may be countably infinite and have some infinite intervals.\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-470520.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-470520.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196099
+  },
+  "mo-484326": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/484326",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-484326.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-484326.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196100"
+   ],
+   "reason": "Community review (issue 196100): The MathOverflow post asks whether there is a genuine homological interpretation of the sewing lemma and boundary operator in rough paths theory. Instead of formalizing the sewing lemma or homology, the Lean statement encodes only the \"easy to check\" introductory proposition that `∂g = 0` on the `3`-simplex iff `g = ∂f`. Source: https://mathoverflow.net/questions/484326 Source quote: \"It is easy to check the following proposition. (Proposition) For $g\\in C_2$ we have $\\partial g=0$ iff there is some $f\\in C_1$ with $g=\\partial f$.\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-484326.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-484326.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196100
+  },
+  "mo-489476": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/489476",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-489476.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-489476.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196103"
+   ],
+   "reason": "Community review (issue 196103): The MathOverflow post asks how to compute a shifted-monomial representation `∑ d_i (x - h_i)^i` of a real polynomial `P` with the least number of nonzero coefficients `d_i`. Instead of capturing minimality or an algorithm, the formal statement checks the illustrative degree-`6` identity and asserts only the general upper bound `= ceil((n+1)/2)` from the posted answer. Source: https://mathoverflow.net/questions/489476 Source quote: \"what is known about calculating from the real-valued coefficients of polynomial $P(x)$ in monomial form, i.e. $P(x)=\\sum\\limits_{i=0}^n c_ix^i$ the polynomial $Q(x)=\\sum\\limits_{i=0}^nd_i(x-h_i)^i:\\ P(x)-Q(x)\\equiv 0$ with the least number of non-zero coefficients $d_i$\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-489476.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-489476.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196103
+  },
+  "mo-491013": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/491013",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-491013.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-491013.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196105"
+   ],
+   "reason": "Community review (issue 196105): The MathOverflow post asks whether the Iwahori-Hecke algebra `H_q(n)` embeds into the `q`-Schur algebra `S_q(n, r)` and how to express its generators `T_i` in terms of `e_i`, `f_i`, and `q^h`. Instead, the Lean statement omits `q`, `H_q(n)`, and `S_q(n, r)` entirely, stating only the classical symmetric-group injectivity criterion (`n = r`, citing Bowman-Doty-Martin 2022 Lemma 4.1) from the second answer. Source: https://mathoverflow.net/questions/491013 Source quote: \"Can we embed $\\mathcal H_q (n)$ inside $S_q(n,r)$?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-491013.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-491013.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196105
+  },
+  "mo-495264": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/495264",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-495264.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-495264.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196110"
+   ],
+   "reason": "Community review (issue 196110): The MathOverflow post asks whether `ZF - Regularity` plus Cyclic Extensionality is bi-interpretable with `ZF` or with `ZF - Regularity + Aczel Extensionality`. Instead of formalizing either bi-interpretability question, the Lean statement encodes only two comment remarks by Emil Jeřábek showing that `n = 1` as written collapses the universe and that the corrected schema admits at most one cyclic element. Source: https://mathoverflow.net/questions/495264 Source quote: \"If we add this axiom schema to $\\sf ZF$-$\\sf Reg.$ would the resulting theory be bi-interpretable with $\\sf ZF$?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-495264.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-495264.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196110
+  },
+  "mo-499840": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/499840",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-499840.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-499840.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196114"
+   ],
+   "reason": "Community review (issue 196114): The formal statement (`OMA.S_mo_499840.main`) omits both questions asked at https://mathoverflow.net/questions/499840 and instead formalizes an example the asker explicitly states they can already prove. The post asks how to prove that no additional real forms of the given algebra `g` exist up to `GL(4, R)`-conjugacy and how to determine the number of real-form conjugacy classes in general. Instead, the Lean theorem only checks that `g` and `g_1` are conjugate over `C` but not over `R`. Source quote: \"For example, I can prove that $\\mathfrak{g}_1$ ... is not conjugate to $\\mathfrak{g}$ over $\\mathbb{R}$, but is conjugate over $\\mathbb{C}$. How do I prove there are no other real forms up to conjugacy? (So that I have found them all).\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-499840.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-499840.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196114
+  },
+  "mo-76628": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/76628",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-76628.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-76628.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196115"
+   ],
+   "reason": "Community review (issue 196115): The formal statement (`OMA.S_mo_76628.main`) omits both questions posed at https://mathoverflow.net/questions/76628 and formalizes only an elementary consequence mentioned in passing. The post asks for methods to compute the Hilbert class field of quadratic fields and for bounds on their degrees, adding an illustrative aside that `Q(sqrt(-d))` is not a UFD when `4 | d - 1`. The Lean statement formalizes only that `Z[sqrt(-d)]` is not a UFD for `d 1` with `d = 1 mod 4`, omitting Hilbert class fields and degree bounds altogether. Source quote: \"Is there any method to find the Hilbert Class field of quadratic fields? Is there any bound for their dimensions?\" Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-76628.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-76628.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196115
+  },
+  "mo-89325": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/89325",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-89325.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-89325.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196119"
+   ],
+   "reason": "Community review (issue 196119): The formal statement drops all nonzero parameters a != 0 and replaces the analytic integral evaluation question with the trivial divergence check at a = 0. On https://mathoverflow.net/questions/89325 the post asks \"Is it possible to solve this integral analytically?\" while live verification confirms commenters immediately noted the a = 0 divergence and treated the analytic question for a != 0, and the Lean header admits the closed form for a != 0 is omitted. The Lean statement declares only `theorem main : ∀ b : ℝ, ¬ MeasureTheory.Integrable (integrand 0 b)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-89325.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-89325.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196119
+  },
+  "mo-90430": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/90430",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-90430.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-90430.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196121"
+   ],
+   "reason": "Community review (issue 196121): The formal statement formalizes only the known matrix setup fact and omits the Perron eigenvalue/eigenvector convergence-rate question completely. On https://mathoverflow.net/questions/90430 the post writes \"It is known that there exists a unique r x r principal minor of L that is a permutation matrix for some r\" before asking \"for large k, what we can say about the 'rate of convergence' of the quantities rho(k)^{1/k} and v(k)^{1/k}?\", and live verification plus the Lean header confirm the convergence-rate question is omitted. The Lean theorem proves only `∃ r : ℕ, 1 ≤ r ∧ r ≤ n ∧ ∃! S : Finset (Fin n), S.card = r ∧ IsPermMinor L S`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-90430.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-90430.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196121
+  },
+  "mo-91066": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/91066",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-91066.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-91066.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196125"
+   ],
+   "reason": "Community review (issue 196125): The formal statement substitutes a trivial example from the post's closing remark for the actual regular-language characterization question. On https://mathoverflow.net/questions/91066 the post asks \"if anybody could recognise them, or say any sort of their characterisation, that would be great\" and treats the non-membership of ba^+b as obvious (\"It is quite easy to see that ba^+b cannot be obtained this way\"), while the Lean header admits the characterization request is omitted. The Lean theorem declares only `∀ (n : ℕ) (w : Fin n → List AB) (F : Finset (List (AB ⊕ Fin n))), phi w '' {u | ∀ f ∈ F, ¬ f :+: u} ≠ baPlusB`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-91066.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-91066.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196125
+  },
+  "mo-99685": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/99685",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-99685.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-99685.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196127"
+   ],
+   "reason": "Community review (issue 196127): The formal statement formalizes only the quoted background theorem on connectedness and omits both Q1 and Q2 on zero-dimensionality. On https://mathoverflow.net/questions/99685 the post introduces \"For a simple and well-known connection there is the following theorem: The topological space X is connected iff the ring C(X) has no idempotent element other than 0 and 1\" before asking Q1 and Q2 about C(X) ~= C(Y) and C_b(X) ~= C_b(Y) preserving zero-dimensionality, and live search confirms Q2 while the Lean header admits Q1 and Q2 are omitted. The theorem states only `∀ (X : Type) [TopologicalSpace X], PreconnectedSpace X ↔ ∀ e : C(X, ℝ), e * e = e → e = 0 ∨ e = 1`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-99685.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-99685.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196127
+  },
+  "mo-176179": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/176179",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-176179.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-176179.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196140"
+   ],
+   "reason": "Community review (issue 196140): The MathOverflow post asks how to characterize when a function `f : FinGrp - N` is representable or semirepresentable, listing three \"clearly necessary assumptions\" upfront as background. The formal statement encodes only those three already-known necessary conditions and omits the characterization question. Source: https://mathoverflow.net/questions/176179 Source quote: \"My question is, given a function $f$, when we can say that it is representable? or semirepresentable? Here are some clearly necessary assumptions:\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-176179.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-176179.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196140
+  },
+  "mo-234251": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/234251",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-234251.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-234251.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196142"
+   ],
+   "reason": "Community review (issue 196142): The MathOverflow post asks for metric-space analogues of bounded variation and revises its initial partition definition in `EDIT` and `EDIT II` after a comment noted the initial unmetricized draft assigns infinite variation to `f(x) = x`. Instead, the Lean statement formalizes only that comment's refutation of the superseded first draft. Source: https://mathoverflow.net/questions/234251 Source quote: \"EDIT: Following @August Cleaner's comment: of course something is missing from the above: the metric!\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-234251.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-234251.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196142
+  },
+  "mo-281382": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/281382",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-281382.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-281382.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196144"
+   ],
+   "reason": "Community review (issue 196144): MathOverflow 281382 asks for a formula, procedure, or references to find the minimum-radius circle passing through n integer lattice points, quoting a seven-row brute-force table as known input. Instead of formalizing radius minimality or any general-n formula, statements/mo-281382.lean checks only the lattice-point counts of those seven hardcoded circles. Source: https://mathoverflow.net/questions/281382 Lean declaration (`OMA.S_mo_281382.main`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-281382.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-281382.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196144
+  },
+  "mo-172350": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/172350,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196147"
+   ],
+   "reason": "Community review (issue 196147): **Summary.** The MathOverflow question does not ask *whether* dim R[T] = dim R + 1 holds for Noetherian R. It says the formula is already known and asks only for a *proof method*: a proof through the Coquand–Lombardi characterization that does not use prime ideals. A Lean theorem cannot restrict how it is proved. So `main` states a known theorem, and any proof that uses prime ideals is accepted. The merged proof is such a proof. This report is about the statement and the problem record. The prover did nothing wrong: the PR body says this limitation openly. **Source** (https://mathoverflow.net/questions/172350, question body; 0 answers): If $R$ is Noetherian, we have equality. Every proof I'm aware of uses quite a bit of commutative algebra ... **Question.** Can we use the characterization (*) of the Krull dimension by Coquand-Lombardi above to prove $\\dim(R[T])=\\dim(R)+1$ for Noetherian commutative rings $R$? Such a proof should not use the prime ideal characterization/definition of the Krull dimension. This question is only concerned with a proof of the dimension formula using the Coquand-Lombardi characterization below. If you post something that doesn't mention the characterizat…",
+   "reporter": "jwiedeman",
+   "confirmed_by": [
+    "CydeWeys",
+    "drdedge",
+    "jswiergo"
+   ],
+   "issue": 196147
+  },
+  "mo-33767": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/33767",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-33767.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-33767.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196150"
+   ],
+   "reason": "Community review (issue 196150): MathOverflow 33767 asks for the fraction and an asymptotic upper bound on the number of isomorphism classes of finite groups of order n having a normal Hall subgroup. Instead of formalizing any group-counting bound or fraction, statements/mo-33767.lean states only a comment remark about groups of order 3^k * 2 and the symmetric group S_4. Source: https://mathoverflow.net/questions/33767 Lean declaration (`OMA.S_mo_33767.main`): [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-33767.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-33767.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196150
+  },
+  "mo-375789": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/375789",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-375789.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-375789.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196157"
+   ],
+   "reason": "Community review (issue 196157): The formal statement omits Iwahori subgroups and Macdonald's double-coset index identity completely, formalizing only a negative background remark from the post's Edit. On https://mathoverflow.net/questions/375789 the post asks \"how the fact that the cosets BwB and Bw_alpha B are disjoint implies q(w_alpha w)=q(w_alpha)q(w)\", while the Lean header admits Macdonald's identity for Iwahori subgroups is omitted. The Lean theorem proves only `¬ ∀ (G : Type) [Group G] [Finite G] (B : Subgroup G) (x y : G), Disjoint ...`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-375789.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-375789.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196157
+  },
+  "mo-415945": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/415945",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-415945.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-415945.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196161"
+   ],
+   "reason": "Community review (issue 196161): The formal statement replaces the Galois-group characterization question with the post's already-proved introductory example. On https://mathoverflow.net/questions/415945 the post asks \"Can we characterize the finite groups G such that every Galois extension L/Q with Galois group G is totally real ?\" and immediately proves \"Example. Every finite group G with odd order satisfies this condition\", while live search and the Lean header confirm the characterization is omitted. The Lean statement declares only `∀ (L : Type) [Field L] [NumberField L] [IsGalois ℚ L], Odd (Nat.card (L ≃ₐ[ℚ] L)) → NumberField.IsTotallyReal L`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-415945.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-415945.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196161
+  },
+  "mo-428037": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/428037",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-428037.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-428037.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196163"
+   ],
+   "reason": "Community review (issue 196163): The MathOverflow post asks what Matomäki and Radziwiłł mean by the entropy of the sign sequence of Hecke eigenvalues `lambda_f(n)`. Instead of formalizing anything involving Hecke eigenvalues, the Lean statement encodes a comment's generic definition of word-counting entropy and asserts that `(1/k) log_2 f(k)` converges for every binary sequence. Source: https://mathoverflow.net/questions/428037 Source quote: \"My Question : What is the meaning of entropy of sign of $\\lambda_f(n)$?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-428037.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-428037.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196163
+  },
+  "mo-434721": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/434721",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-434721.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-434721.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196166"
+   ],
+   "reason": "Community review (issue 196166): The MathOverflow post asks how to eliminate redundant convex sets covered by unions of other convex sets in large combinatorial enumerations of addition chains. Instead of formalizing convex sets or the pruning question, the Lean statement encodes only elementary 1894 addition-chain background facts about `l(n) = floor(log_2 n)`, `s(n) = 0`, and `s(2^e + 2^f) = 1`. Source: https://mathoverflow.net/questions/434721 Source quote: \"If $s(n)=0$ we have $n=2^a$. With $s(n)=1$ we have $n=2^a+2^b,ab\\ge0$. These two cases can be seen with simple limits on $n$ and was first done in 1894 [1].\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-434721.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-434721.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196166
+  },
+  "mo-448115": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/448115",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-448115.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-448115.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196169"
+   ],
+   "reason": "Community review (issue 196169): The MathOverflow post asks whether counting perfect matchings stays `#P`-complete after subdividing each edge once to form a bipartite graph. Instead of formalizing `#P`-completeness or 1-subdivision, the Lean statement encodes only Brendan McKay's comment remark that subdividing each edge twice preserves the number of perfect matchings. Source: https://mathoverflow.net/questions/448115 Source quote: \"Bipartite it the obvious way by adding $E$ vertices with one vertex splitting each edge. Is counting the number of perfect matchings in the new graph $\\# P$ complete?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-448115.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-448115.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196169
+  },
+  "mo-487112": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/487112",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-487112.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-487112.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196171"
+   ],
+   "reason": "Community review (issue 196171): The MathOverflow post asks for closed-form properties of `rho(N)` (`Q1`) and whether `rho(p) = O(p^C)` for some `C 1` on a large set of primes (`Q2`). Instead, the Lean statement encodes only a comment's Wilson-theorem observation showing `rho(p) = (p-1)/2` whenever `((p-1)/2)! ≡ -1 (mod p)`, omitting both `Q1` and `Q2`. Source: https://mathoverflow.net/questions/487112 Source quote: \"Q1 Are there any closed form properties of $\\rho(N)$ known? Q2 Is there sufficiently large set of primes such that $\\rho(p)=O(p^C)$ for constant $C1$?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-487112.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-487112.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196171
+  },
+  "mo-258257": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/196239"
+   ],
+   "reason": "Community review (issue 196239): The question's headline object is $$\\operatorname{Var}\\Big(\\sum_{n=1}^N \\delta\\{X_ni_n\\}\\Big)$$ as a function of the correlation of $(X_n)$, and the asker conjectures that the covariance sum increases with the correlation: \"It seems somewhat logical that as the correlation $\\operatorname{Corr}(X_n,X_{n-1})$ increases the value of $\\sum_{1\\le nm\\le N}\\operatorname{Cov}(\\delta\\{X_ni_n\\},\\delta\\{X_mi_m\\})$ will also increase.\" `statements/mo-258257.lean` replaces that by a weak lag-one threshold inequality for finite positive Markov chains: [code] i.e. only $P\\{X_0i,\\,X_1j\\}\\ge P\\{X_0i\\}P\\{X_1j\\}$ for two consecutive times. The file itself records the gap: \"The second part of the sentence (monotonicity in the correlation) and the question about the variance are not stated.\" So the variance of the sum — the problem's headline — and the monotonicity claim are both absent.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196239
+  },
+  "mo-118478": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/118478",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-118478.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-118478.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196244"
+   ],
+   "reason": "Community review (issue 196244): The MathOverflow post asks what is known about S_U = {spec(DU)} for random unitary U, which matrices U share the behavior of the cyclic-permutation example, and concrete matrices U such as finite Fourier transforms. The Lean statement omits all three questions and formalizes only the already-solved introductory cyclic permutation example. See https://mathoverflow.net/questions/118478 Source quote: Is something known about $S_U$ in general? What is $S_U$ for a) random $U$ b)for which $U$ $S_U$ looks like in example 2. c) some concrete $U$, say $U$ being a finite Fourier transform matrices? Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-118478.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-118478.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196244
+  },
+  "mo-119255": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/119255",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-119255.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-119255.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196245"
+   ],
+   "reason": "Community review (issue 196245): The MathOverflow post asks whether pairs of non-isomorphic groups that embed into one another and are epimorphic images of one another can be classified in a weak nontrivial sense. The Lean statement omits that question completely and formalizes only the author's obvious preliminary remark that such groups cannot be Hopfian or co-Hopfian. See https://mathoverflow.net/questions/119255 Source quotes: Can such pairs of groups be 'classified' in some sufficiently weak, but still non-trivial sense, or are they just too common to hope for anything like this? Obviously, groups forming such pairs can neither be Hopfian nor co-Hopfian. Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-119255.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-119255.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196245
+  },
+  "mo-125500": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/125500",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-125500.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-125500.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196247"
+   ],
+   "reason": "Community review (issue 196247): The MathOverflow post presents an explicit one-parameter probability density on (0, infinity), mentions its Brownian motion interpretation and limits, and asks whether it is a well-known distribution. The Lean statement ignores both the identification question and the stated distributional properties, asserting instead only that the given function is nonnegative, integrable, and integrates to 1 on (0, infinity). See https://mathoverflow.net/questions/125500 Source quote: This arises in a paper I am working on and was curious if it is a well known distribution. Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-125500.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-125500.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196247
+  },
+  "mo-13472": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/13472",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-13472.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-13472.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196251"
+   ],
+   "reason": "Community review (issue 196251): The MathOverflow post studies primes `p` for which the largest prime divisor of the multiplicative period `pi_p(lambda)` in `O / pO` is bounded by `n`, noting at the outset that finiteness for `pi_p = n` itself is \"obvious\". The formal statement encodes only that obvious introductory finiteness remark and omits prime factors of `pi_p` altogether. Source: https://mathoverflow.net/questions/13472 Source quote: \"It is obvious that if we fix an integer $n$ the number of $p$'s such that $\\pi_p\\leq n$ is finite, since $\\pi_p=d$ implies that $p|(\\lambda^d-1)$ and there are only finitely many of those.\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-13472.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-13472.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196251
+  },
+  "mo-138353": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/138353",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-138353.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-138353.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196253"
+   ],
+   "reason": "Community review (issue 196253): The MathOverflow post asks how to find the subalgebra (or dimension) generated by `D x D` complex matrices when it is proper in `M_D(C)` and asks for sharp multiplication bounds to generate matrix units. Instead of formalizing either question, the Lean statement encodes only a comment's trivial `D^2` dimension-counting bound. Source: https://mathoverflow.net/questions/138353 Source quote: \"what's the best way to figure out the sub-algebra (or even just its dimension) that you can generate?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-138353.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-138353.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196253
+  },
+  "mo-143399": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/143399",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-143399.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-143399.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196255"
+   ],
+   "reason": "Community review (issue 196255): The MathOverflow post assumes as background that the quaternion algebra `Q = (a, b)` splits over `K = k(t)(sqrt(at^2 + b))` and asks for an involution-preserving isomorphism `(Q, sigma) - M_2(K)` and the translation from skew-hermitian to hermitian forms. Instead, the Lean statement omits involutions and forms altogether and states only the plain `K`-algebra splitting. Source: https://mathoverflow.net/questions/143399 Source quote: \"1.$(Q,\\sigma)$ also splits on $(M_2(K))$ what will be an isomorphism preserving involutions? 2.Given a skew-hermitian form say i,j,k with respect to $\\tau$ how we can explicitly calculate corresponding hermitian form wrt $\\sigma$.\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-143399.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-143399.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196255
+  },
+  "mo-143830": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/143830",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-143830.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-143830.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196257"
+   ],
+   "reason": "Community review (issue 196257): The MathOverflow post asks which number fields `K` have ring of integers `O_K` generated by norm-1 units and what implications this has for ideal class groups. Instead of formalizing a general characterization across number fields or even real quadratic fields, the Lean statement tests only two concrete rings `Z[sqrt(2)]` and `Z[sqrt(3)]`. Source: https://mathoverflow.net/questions/143830 Source quote: \"for what number fields $K$ is $\\mathcal{O}_K$ generated by the norm-1 units? Moreover, does being so generated have analogous implications for $K$ or its ideal class group?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-143830.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-143830.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196257
+  },
+  "mo-155506": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/155506",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-155506.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-155506.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196258"
+   ],
+   "reason": "Community review (issue 196258): The Lean formalization does not capture the actual questions asked in https://mathoverflow.net/questions/155506 about eigenvector degeneration and a jeu de taquin characterization. Instead, it asserts `x₁ * x₂ = x₂ * x₁` for `n = 2`, formalizing a background assumption that a reply explicitly noted is false for the group algebra `H_n` as stated. Verbatim excerpt from https://mathoverflow.net/questions/155506 : These are two commutative subalgebras which can plays the role of a \"Cartan subalgebra\" to constructs families of modules over $H_n$: the one generated by the $y_i$'s, and the one generated by $$x_i=y_i+J_i$$ A comment on https://mathoverflow.net/questions/155506 further noted for `H_n` at `n = 2`: `\"I get x₁ = y₁ and x₂ = y₂ + (12), which don't commute.\"` Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-155506.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-155506.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196258
+  },
+  "mo-161877": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/161877",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-161877.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-161877.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196260"
+   ],
+   "reason": "Community review (issue 196260): The Lean formalization omits both geometric questions asked in https://mathoverflow.net/questions/161877 about cross-sections of the dodecahedron and regular 4-polytopes. Instead, `theorem main` only states that `DihedralGroup 4` does not inject into `Multiplicative (ZMod 2) × alternatingGroup (Fin 5)`, which corresponds to part of a discussion comment rather than either question Q1 or Q2. Verbatim questions from https://mathoverflow.net/questions/161877 : Q1. Does there exist a regular 7-gon, 8-gon, or 9-gon cross-section of the dodecahedron? Q2. Can all five Platonic solids be achieved as cross-sections of one of the six regular 4-polytopes? Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-161877.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-161877.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196260
+  },
+  "mo-166228": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/166228",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-166228.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-166228.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196264"
+   ],
+   "reason": "Community review (issue 196264): The Lean formalization does not state either probabilistic geometry question asked in https://mathoverflow.net/questions/166228 regarding Sylvester's four-point problem and expected convex-hull survival ratios. Instead, `theorem main` formalizes a finite 8-point counterexample `(G₁, G₂)` taken from a comment remark showing that corners of `G₁` and `G₂` need not remain corners of `G₁ ∪ G₂`. Verbatim excerpt from https://mathoverflow.net/questions/166228 : • what is the probability, that 4 points chosen randomly from the euclidean plane are in convex configuration? Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-166228.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-166228.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196264
+  },
+  "mo-168721": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/168721",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-168721.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-168721.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196266"
+   ],
+   "reason": "Community review (issue 196266): The formal statement omits algorithmic complexity completely and replaces the computational lower-bound question with an elementary linear-algebra existence fact. On https://mathoverflow.net/questions/168721 the post asks \"Is the asymptotic lower bound for finding a single vector in null(A) also O(nk^2)?\", while the Lean header admits the complexity claims are omitted. The theorem states only `∀ (k n : ℕ), k n → ∀ A : Matrix (Fin k) (Fin n) ℝ, ∃ v : Fin n → ℝ, v ≠ 0 ∧ A.mulVec v = 0 ∧ ∀ j : Fin n, k + 1 ≤ j.val → v j = 0`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-168721.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-168721.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196266
+  },
+  "mo-179125": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/179125",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-179125.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-179125.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196267"
+   ],
+   "reason": "Community review (issue 196267): The formal statement omits Toda flows and hexagon coordinate embeddings completely, substituting a fixed-spectrum 3x3 characteristic-polynomial computation from a comment. On https://mathoverflow.net/questions/179125 the post asks \"what are the possible ways of giving this hexagon a sense of distance (thus being able to draw Toda flow trajectories)\" and closes by asking about projecting normalized eigenvector components onto the permutahedron (confirmed by live search), while the Lean header admits the coordinate-system question is omitted. The Lean theorem proves only `(∃ x y : ℝ, 0 ≤ x ∧ 0 ≤ y ∧ (!![a, x, 0; x, c, y; 0, y, b] : Matrix (Fin 3) (Fin 3) ℝ).charpoly = (X + 3) * (X - 1) * (X - 2)) ↔ a + c + b = 0 ∧ ...`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-179125.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-179125.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196267
+  },
+  "mo-179414": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/179414",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-179414.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-179414.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196269"
+   ],
+   "reason": "Community review (issue 196269): The formal statement drops all three questions about the topological space Hom(Gamma, S^3) and checks only an elementary quaternion formula from a comment. On https://mathoverflow.net/questions/179414 the post asks for the topological structure of Hom(Gamma, S^3) for Z and S^1, whether connectedness is equivalent to torsion-freeness, and for C*-algebra analogues, while the Lean header admits those questions are omitted. The theorem checks only `q b c d * q b c d = -1 ∧ (∀ z w : ℂ, φ b c d (z * w) = φ b c d z * φ b c d w) ∧ φ b c d 1 = 1 ∧ ∀ z : ℂ, ‖z‖ = 1 → Quaternion.normSq (φ b c d z) = 1`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-179414.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-179414.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196269
+  },
+  "mo-202601": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/202601",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-202601.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-202601.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196275"
+   ],
+   "reason": "Community review (issue 196275): The MathOverflow post asks for conditions characterizing when the Abel complex `A(G)` of a finite group `G` is connected, listing nontrivial centers and direct products as easy illustrative examples. Instead of formalizing a characterization, the Lean statement encodes only those two trivial examples. Source: https://mathoverflow.net/questions/202601 Source quote: \"My question is : for which conditions on $G$, the simplicial complex $\\mathcal{A}(G)$ is connected ???\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-202601.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-202601.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196275
+  },
+  "mo-214586": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/214586",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-214586.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-214586.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196278"
+   ],
+   "reason": "Community review (issue 196278): The MathOverflow post asks whether rational maps `f(x) = g(x)/h(x)` preserving rational solutions on elliptic curves force `g` and `h` to have solvable Galois groups (Question 1) and poses Question 2 about infinite sets of rational points. Instead, the Lean statement omits Galois groups and both questions, verifying only the known `n = 6` quartic background example. Source: https://mathoverflow.net/questions/214586 Source quote: \"Question 1: If both $x$ and $f(x)$ are rational solutions to $(3)$, does that imply $g(x)$ and $h(x)$ have solvable Galois groups?\" Formalized theorem: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-214586.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-214586.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196278
+  },
+  "mo-229705": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/229705",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-229705.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-229705.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196281"
+   ],
+   "reason": "Community review (issue 196281): The MathOverflow post asks for a sensible condition to impose on a strictly increasing sequence of primes p_n so that the ratio set {p_n / p_m} is dense in the positive reals. Instead of formalizing any sufficient condition, the Lean statement only asserts the existence of a sparse prime sequence whose ratios avoid the interval (1/2, 1). See https://mathoverflow.net/questions/229705 Source quote: Is there any sensible condition I could impose on $\\mathbf{p}:=\\{p_n\\}_{n\\geq 1}$ such that the set $ A(\\mathbf{p}):=\\left\\{ \\frac{p_n}{p_m} : m,n\\geq 1\\right\\}$ is dense in $\\mathbb{R}_{0}$? Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-229705.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-229705.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196281
+  },
+  "mo-230836": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/230836",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230836.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230836.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196283"
+   ],
+   "reason": "Community review (issue 196283): The formal statement omits the extended loop algebra and the exponential formal-connection question completely, verifying only that the introductory gauge transformation formula defines a group action. On https://mathoverflow.net/questions/230836 the post introduces gauge transformations as background before asking about the restricted adjoint action of the extended loop group (confirmed by live search, while the Lean header admits the extended loop algebra, its group, and the question are omitted). The Lean theorem checks only `act D 1 x = x ∧ ∀ g h : GL (Fin n) R, act D (g * h) x = act D g (act D h x)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-230836.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-230836.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196283
+  },
+  "mo-231938": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/231938",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-231938.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-231938.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196284"
+   ],
+   "reason": "Community review (issue 196284): The formal statement replaces a literature-reference request for general reductive groups and dense subgroups with an elementary matrix special case for U(n). On https://mathoverflow.net/questions/231938 the author writes \"I have a proof but I think this is a known result, I can't find a reference\" for a reductive algebraic group G, maximal compact K, and dense subgroup H in K, while the Lean header admits general reductive groups, dense subgroups H, and the reference request are omitted. The Lean theorem proves only `(∀ U ∈ Matrix.unitaryGroup (Fin n) ℂ, A * U = U * A) ↔ ∃ c : ℂ, A = Matrix.scalar (Fin n) c`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-231938.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-231938.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196284
+  },
+  "mo-235694": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/235694",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-235694.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-235694.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196287"
+   ],
+   "reason": "Community review (issue 196287): The formal statement omits locally compact Hausdorff spaces and the requested group counterexamples completely, proving only a trivial continuity remark from the comments. On https://mathoverflow.net/questions/235694 the post asks for \"nice examples of LCH topologies on groups such that: i) left multiplication is continuous but right is not ii) left multiplication is continuous but the inverse map is not\", while the Lean header admits Ellis's theorem and the LCH example request are omitted. The Lean theorem proves only the elementary three-way implication for arbitrary topological groups. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-235694.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-235694.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196287
+  },
+  "mo-243842": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/243842",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-243842.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-243842.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196288"
+   ],
+   "reason": "Community review (issue 196288): The formal statement formalizes only the motivating textbook background fact and omits the post's request for further dual-theorem examples. On https://mathoverflow.net/questions/243842 the post states as known motivation that every module is an image of a free module and embeds in an injective module before asking \"I would like to know more such examples\", while the Lean header admits the request for further examples is omitted. The Lean theorem declares only `(∃ (ι : Type) (f : (ι →₀ R) →ₗ[R] M), Function.Surjective f) ∧ (∃ (I : Type) ... Module.Injective R I ∧ ∃ f : M →ₗ[R] I, Function.Injective f)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-243842.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-243842.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196288
+  },
+  "mo-245331": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/245331",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-245331.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-245331.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196289"
+   ],
+   "reason": "Community review (issue 196289): The Lean formalization replaces the `K`-theory question asked in https://mathoverflow.net/questions/245331 with a finite counterexample to an algebraic typo in the introductory formula. While the post asks about the significance of `β(a)` for the `K`-theory of `A`, `theorem main` omits `K`-theory entirely and only negates universal idempotence for `2 × 2` complex matrices. Verbatim question from https://mathoverflow.net/questions/245331 : I wanted to know what does the above $\\beta$ mean for the $K$-theory of $A$? Does it have any significance similar to the classical Bott projection? Lean statement: [code] Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-245331.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-245331.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "jswiergo"
+   ],
+   "issue": 196289
   }
  },
  "known": {
@@ -42703,6 +43676,108 @@
     "mradon1337"
    ],
    "issue": 195984
+  },
+  "mo-362769": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/362769",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-362769.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-362769.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196075"
+   ],
+   "reason": "Community review (issue 196075): The exact weak-dominance question formalized in Lean was already answered negatively on the live MathOverflow thread. On https://mathoverflow.net/questions/362769 the post asks whether in the roommate rent-sharing English auction \"each bidder i is incentivized to never bid higher than their value v_i\", and live verification confirms Timothy Chow's comment directly settled this (\"If you're going to be outbid, it doesn't help you to bid higher than your true value. But here, it does. So bidding your true value is no longer weakly dominant\"). The Lean file formalizes that exact weak-dominance claim `utility v (Function.update b i c) i ≤ utility v (Function.update b i v) i`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-362769.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-362769.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196075
+  },
+  "mo-242502": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/196237"
+   ],
+   "reason": "Community review (issue 196237): The question asks whether, for a homogeneous ideal $I$ in $R=k[x_1,\\dots,x_n]$, $\\operatorname{depth}(R/I)=0$ is equivalent to the homogeneous maximal ideal being an associated prime, and explicitly asks \"is there a nice reference?\" `statements/mo-242502.lean` asserts exactly that equivalence: [code] This is the standard local-ring criterion, stated for instance in the Stacks Project, Lemma 10.63.18: for a Noetherian local ring $(R,\\mathfrak m)$ and a finite module $M$, $\\operatorname{depth}_{\\mathfrak m}M=0$ if and only if $\\mathfrak m\\in\\operatorname{Ass}(M)$; apply it to the localisation at the homogeneous maximal ideal. The page also points at the definitional route: \"This follows more or less from the definition since the minimal primes of a homogeneous ideal is homogeneous\" (Youngsu) and \"Are you taking the depth with respect to $(x_1,\\dots,x_n)$? ... Doesn't that do it?\" (Hoot). So the theorem `main` formalises is already standard; the question itself is a request for the reference.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 196237
+  },
+  "mo-485555": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/485555",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196294"
+   ],
+   "reason": "Community review (issue 196294): **Lean (`main`):** `π m * rate m n * (t n m + t m n) ≤ 1 ∧ π n * rate n m * (t n m + t m n) ≤ 1` **Source:** https://mathoverflow.net/questions/485555 answer 485775 (2025-01-11): \"T_mn is equal to the inverse mean time between consecutive (direct) transitions from n to m. Since after such a transition, the next one occurs no earlier than the first passage from m to n and then from n to m, your inequality follows.\" PR created 2026-12-01. **Why:** the answer proves exactly this inequality (renewal argument) well before the PR. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "NikolaACTesla",
+    "jswiergo"
+   ],
+   "issue": 196294
+  },
+  "mo-37923": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/37923",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196296"
+   ],
+   "reason": "Community review (issue 196296): **Lean (`main`):** `G.CliqueFree 3 → (∀ v, G.degree v ≤ 6) → G.Colorable 5` **Source:** https://mathoverflow.net/questions/37923 answer 518330 (2026-11-30): \"This question has been answered in the affirmative by Gaël Meloux using LLMs ... the Lean proof has been verified\". PR created 2026-12-01T14:34Z. **Why:** the proof (even the Lean one, which the submission adapts from five-colouring-triangle-free) predates the PR. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "NikolaACTesla",
+    "drdedge"
+   ],
+   "issue": 196296
+  },
+  "mo-219315": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/219315,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196298"
+   ],
+   "reason": "Community review (issue 196298): **Lean (`main`):** `∃ S : Finset ℂ, S.card = k ∧ ∀ z ∈ S, ((Polynomial.Chebyshev.T ℂ k).comp (X ^ n - 1)).eval z = 0 ∧ ∃ r : ℝ, 0 r ∧ z = (r : ℂ) * w` **Source:** \"if we take for instance a Chebyshev polynomial T_k(x^n-1), we get trivially k roots on each of the n rays from O through each n-th root of unity\" (https://mathoverflow.net/questions/219315, 2015-09-26) **Why:** the formalized claim is the question's own preliminary remark, stated as trivial. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196298
+  },
+  "mo-108713": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/108713",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196299"
+   ],
+   "reason": "Community review (issue 196299): **Lean (`main`):** periodic Nash inequality `‖f‖₂^(1+n/2) ≤ ‖f‖₁ (C₁‖f‖₂² + C₂‖∇f‖₂²)^(n/4)` on the n-torus **Source:** https://mathoverflow.net/questions/108713 answer 203302 (2015-04-19): \"‖f‖_2^2 ≪_n R^n ‖f‖_1^2 + R^{-2}‖∇f‖_2^2. Now taking R to be optimal a la Nash, you get ... which is even stronger than your inequality\"; answer 108727 (2012) gives the same Fourier argument. **Why:** the answer gives the Fourier-cutoff proof of exactly this inequality (cutoff handling for small R is only sketched). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196299
+  },
+  "oeis-a145027": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://oeis.org/A145027",
+    "https://github.com/lefttosolve2/open-math-agents/issues/196300"
+   ],
+   "reason": "Community review (issue 196300): **Lean (`main`):** `(∀ n, 8 ≤ n → A000382 n = A000382 (n-1) + A000382 (n-2) + A000382 (n-3) - 2) → ∀ n, 4 ≤ n → (a n : ℤ) = A000382 (n+2) - A000382 (n+1)` **Source:** \"If the conjectured recurrence in A000382 is correct, then a(n) = A000382(n+2) - A000382(n+1), n=4. - R. J. Mathar, Jan 30 2011\" (https://oeis.org/A145027) **Why:** open conjecture used only as hypothesis plus the source's own implication. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo"
+   ],
+   "issue": 196300
   }
  },
  "checked": {

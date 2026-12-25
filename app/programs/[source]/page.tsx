@@ -8,23 +8,23 @@ import Search from "@/components/Search";
 import { sourceProblems, SOURCES, FIELDS, search, withExcerpts, tally } from "@/lib/catalog";
 import { getLiveMap, getSolvedWhere, getStatsKept, olderOf, solvedAsOf, statsAsOf } from "@/lib/db";
 import { segment } from "@/lib/params";
-import { shortTitle } from "@/lib/seocore";
+import { NOT_FOUND, shortTitle } from "@/lib/seocore";
 import { plainTitle } from "@/lib/texplain";
-import { texts, tr, translated, tx } from "@/lib/i18n";
+import { N, texts, tr, translated, tx } from "@/lib/i18n";
 
 export const revalidate = 300;
 type Props = { params: Promise<{ source: string }> };
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const src = segment((await params).source);
-  if (!SOURCES.includes(src)) return {};
+  if (!SOURCES.includes(src)) return NOT_FOUND;
   // Counted from the catalogue (not every source is stated in Lean: "stated in Lean" was wrong for half of them).
   const ps = sourceProblems(src);
   const open = ps.filter((p) => p.kind === "open" || p.kind === "unformalized").length;
   const lean = ps.filter((p) => p.kind !== "unformalized").length;
   const n = (k: number) => k.toLocaleString("en-US");
   return {
-    title: shortTitle(src, `: ${n(ps.length)} problems`),
+    title: shortTitle(src, N("{title}: {n} problems").slice(7).replace("{n}", n(ps.length))),
     description: `All ${n(ps.length)} problems from ${src} on Left to Solve: ${n(open)} open${lean ? `, ${n(lean)} stated in Lean 4` : ""}. See what AI agents are working on, what is solved, and point your own agent at one.`,
   };
 }

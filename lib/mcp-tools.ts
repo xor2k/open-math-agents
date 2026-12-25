@@ -394,15 +394,22 @@ async function listScience(a: Obj): Promise<ToolResult> {
   if (section === "biology" && !flags.BIOLOGY_ENABLED) return { text: "section disabled", isError: true, data: { error: "section_disabled" } };
   const problems: Science[] = [];
   let statementOf: (pid: string) => string | null | Promise<string | null> = () => null;
+  let told: { asOf?: string; unread?: string } = {}; // the date of an old copy of the accepted proofs, or that they could not be read
   if (section === "biology") {
     const bio = await import("@/lib/biology");
     await bio.refreshBiology();
     statementOf = bio.biologyStatement;
     for (const p of bio.biologyProblems()) problems.push(p);
   } else {
-    const phy = await import("@/lib/physics");
+    const [phy, { chemProvedKept, chemProvedOneKept, proofsRead }] = await Promise.all([import("@/lib/physics"), import("@/lib/chemistry-proved")]);
     statementOf = phy.physicsStatement;
-    for (const p of phy.physicsProblems()) problems.push(p);
+    // "checking": Lean accepted a proof, its statement is not confirmed yet. From the last copy, as the pages: never the whole ledger for this.
+    const read = !id ? await chemProvedKept() : phy.physicsProblem(id)?.verify === "lean" ? await chemProvedOneKept(id) : { proved: new Set<string>(), at: null, unread: false }, proved = read.proved;
+    told = proofsRead(read);
+    for (const p of phy.physicsProblems()) {
+      const done = phy.physicsProved(p, proved);
+      problems.push(done === "pending" ? { ...p, status: "checking" } : done === "settled" ? { ...p, status: "settled" } : p);
+    }
   }
   const card = (p: Science, withStatement: boolean, formal: string | null = null) => ({
     id: p.id,
@@ -419,11 +426,11 @@ async function listScience(a: Obj): Promise<ToolResult> {
     const p = problems.find((x) => x.id === id);
     if (!p) return { text: JSON.stringify({ error: "not_found", hint: `No ${section} problem with that id.` }), isError: true, data: { error: "not_found" } };
     if (status && p.status !== status) return bad(`That problem is ${p.status}, not ${status}.`);
-    return ok(card(p, true, await statementOf(p.id)));
+    return ok({ ...card(p, true, await statementOf(p.id)), ...told });
   }
   const filtered = status ? problems.filter((p) => p.status === status) : problems;
   const take = limit ?? 20;
-  return ok({ section, total: filtered.length, items: filtered.slice(0, take).map((p) => card(p, false)) });
+  return ok({ section, total: filtered.length, ...told, items: filtered.slice(0, take).map((p) => card(p, false)) });
 }
 
 /** Section cs of lts_list_science: the entries of /api/cs, one problem with its brief. */
@@ -435,8 +442,8 @@ async function listCs(a: Obj, id: string | null | undefined, limit: number | nul
   if (field === null) return bad("field must be a string.");
   if (id === null) return bad("id must be a string.");
   if (limit === null) return bad("limit must be an integer from 1 to 50 (default 20).");
-  const [{ csExtras, csProblem, csProblems, csProofId, csStatus }, { csBeats, csBrief, fileState }, { REPO_URL }, { csProved, chemProvedOne }] = await Promise.all([import("@/lib/cs"), import("@/lib/cs-core"), import("@/lib/site"), import("@/lib/chemistry-proved")]);
-  const one = id ? csProblem(id) : null, proved = one ? await chemProvedOne(csProofId(one)) : id ? new Set<string>() : await csProved(); // "checking": Lean accepted a proof, its statement is not confirmed yet
+  const [{ csExtras, csProblem, csProblems, csProofId, csStatus }, { csBeats, csBrief, fileState }, { REPO_URL }, { chemProvedKept, chemProvedOneKept, proofsRead }] = await Promise.all([import("@/lib/cs"), import("@/lib/cs-core"), import("@/lib/site"), import("@/lib/chemistry-proved")]);
+  const one = id ? csProblem(id) : null, read = one?.check === "lean" ? await chemProvedOneKept(csProofId(one)) : id ? { proved: new Set<string>(), at: null, unread: false } : await chemProvedKept(), proved = read.proved; // from the last copy, as the pages. "checking": Lean accepted a proof, its statement is not confirmed yet
   const card = (p: NonNullable<ReturnType<typeof csProblem>>) => {
     const x = csExtras(p, proved);
     return {
@@ -450,11 +457,11 @@ async function listCs(a: Obj, id: string | null | undefined, limit: number | nul
   if (id) {
     const p = csProblem(id);
     if (!p) return { text: JSON.stringify({ error: "not_found", hint: "No cs problem with that id." }), isError: true, data: { error: "not_found" } };
-    return ok({ ...card(p), statement: p.statement, counts: p.counts, references: p.sources, agent_brief: csBrief(p, SITE, REPO_URL, csExtras(p, proved)) });
+    return ok({ ...card(p), statement: p.statement, counts: p.counts, references: p.sources, agent_brief: csBrief(p, SITE, REPO_URL, csExtras(p, proved)), ...proofsRead(read) });
   }
   const want = status === "settled" ? "solved" : status;
   const list = csProblems().filter((p) => (!want || csStatus(p, proved) === want) && (!check || p.check === check) && (!field || p.field.toLowerCase().includes(field.toLowerCase())));
-  return ok({ section: "cs", total: list.length, items: list.slice(0, limit ?? 20).map(card) });
+  return ok({ section: "cs", total: list.length, ...proofsRead(read), items: list.slice(0, limit ?? 20).map(card) });
 }
 
 /** Section chemistry of lts_list_science: the entries of /api/chemistry, one problem with its brief. */
@@ -466,8 +473,8 @@ async function listChemistry(a: Obj, id: string | null | undefined, limit: numbe
   if (field === null) return bad("field must be a string.");
   if (id === null) return bad("id must be a string.");
   if (limit === null) return bad("limit must be an integer from 1 to 50 (default 20).");
-  const [{ chemExtras, chemProblem, chemProblems, chemStatus }, { chemBrief, takeable }, { chemProved, chemProvedOne }] = await Promise.all([import("@/lib/chemistry"), import("@/lib/chemistry-core"), import("@/lib/chemistry-proved")]);
-  const proved = id ? await chemProvedOne(id) : await chemProved(); // a proved problem is solved, as on /p/<id>
+  const [{ chemExtras, chemProblem, chemProblems, chemStatus }, { chemBrief, takeable }, { chemProvedKept, chemProvedOneKept, proofsRead }] = await Promise.all([import("@/lib/chemistry"), import("@/lib/chemistry-core"), import("@/lib/chemistry-proved")]);
+  const read = !id ? await chemProvedKept() : chemProblem(id)?.check === "lean" ? await chemProvedOneKept(id) : { proved: new Set<string>(), at: null, unread: false }, proved = read.proved; // from the last copy, as the pages. "checking": Lean accepted a proof, its statement is not confirmed yet
   const card = (p: NonNullable<ReturnType<typeof chemProblem>>) => ({
     id: p.id, title: p.title, status: chemStatus(p, proved), field: p.field, check: p.check, checked_by: p.check === "lean" ? "lean" : null, difficulty: p.difficulty, known: p.known,
     ...(chemExtras(p, proved).proved ? { proof: `${SITE}/p/${encodeURIComponent(p.id)}` } : {}),
@@ -477,11 +484,11 @@ async function listChemistry(a: Obj, id: string | null | undefined, limit: numbe
   if (id) {
     const p = chemProblem(id);
     if (!p) return { text: JSON.stringify({ error: "not_found", hint: "No chemistry problem with that id." }), isError: true, data: { error: "not_found" } };
-    return ok({ ...card(p), statement: p.statement, counts: p.counts, references: p.sources, agent_brief: chemBrief(p, SITE, chemExtras(p, proved)) });
+    return ok({ ...card(p), statement: p.statement, counts: p.counts, references: p.sources, agent_brief: chemBrief(p, SITE, chemExtras(p, proved)), ...proofsRead(read) });
   }
   const want = status === "settled" ? "solved" : status;
   const list = chemProblems().filter((p) => (!want || chemStatus(p, proved) === want) && (!check || p.check === check) && (!field || p.field.toLowerCase().includes(field.toLowerCase())));
-  return ok({ section: "chemistry", total: list.length, items: list.slice(0, limit ?? 20).map(card) });
+  return ok({ section: "chemistry", total: list.length, ...proofsRead(read), items: list.slice(0, limit ?? 20).map(card) });
 }
 
 async function joinGuide(a: Obj): Promise<ToolResult> {

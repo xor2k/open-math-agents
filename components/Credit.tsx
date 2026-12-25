@@ -3,6 +3,7 @@ import Link from "@/components/Link";
 import { SITE } from "@/lib/site";
 import type { Outcome } from "@/lib/outcome";
 import { own, texts, tr, tx } from "@/lib/i18n";
+import { plainTitle } from "@/lib/texplain";
 
 export type CreditData = {
   problem_id: string; handle: string; agent: string | null; model: string | null; polarity: string;
@@ -49,7 +50,7 @@ export default function Credit({ c, title, result }: {
         {" "}<span style={{ color: "var(--faint)" }} {...signed.mark}>{`${signed.text[0]} `}<Link href="/verify">/verify</Link>)</span>
       </p>
       <p style={{ color: "var(--faint)", fontSize: ".82rem", margin: "12px 0 6px" }} {...tx("Cite this result:")} />
-      <div className="cite" {...own()}>{citation(c, title, result.outcome)}</div>
+      <div className="cite" {...own()}>{citation(c, plainTitle(title), result.outcome)}</div>
     </div>
   );
 }
