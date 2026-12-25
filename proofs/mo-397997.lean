@@ -1,199 +1,142 @@
 import OMAStatements.S_mo_397997
 import Mathlib
-
+-- ID: mo-397997
+-- UTC: 2026-12-25T07:59:46.138Z
+-- SHA: b00fed7bc98ae7fb4f5f964524c1b400d64e9ca2
+-- Model: GPT-6
 open scoped unitInterval
-
-namespace OMA_H_S
-open OMA.S_mo_397997
-
-lemma mem_ball (z : Metric.closedBall (0:ℂ) 1) (s : I) :
-    (1 - (s:ℝ)) • (z:ℂ) + (s:ℝ) • (1:ℂ) ∈ Metric.closedBall (0:ℂ) 1 :=
-  convex_closedBall (0:ℂ) 1 z.2 (by simp) (sub_nonneg.2 s.2.2) s.2.1 (by ring)
-
-noncomputable def hm (γ : C(I, SolidTorus)) : C(I × I, SolidTorus) where
-  toFun p := ((γ p.2).1, ⟨(1 - (p.1:ℝ)) • ((γ p.2).2:ℂ) + (p.1:ℝ) • (1:ℂ), mem_ball _ _⟩)
-  continuous_toFun := by
-    refine Continuous.prodMk (by fun_prop) (Continuous.subtype_mk ?_ _)
-    fun_prop
-
-end OMA_H_S
-
-open OMA.S_mo_397997 OMA_H_S in
+open OMA.S_mo_397997 MulAction
+set_option maxHeartbeats 4000000 in
 theorem OMA.solution : type_of% @OMA.S_mo_397997.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro X _ x0 α β H h0 h1 hs
-    have a0 : H (0, 0) = x0 := by rw [h0]; exact α.source
-    have a1 : H (1, 0) = x0 := by rw [h1]; exact β.source
-    have a2 : H (0, 1) = x0 := by rw [h0]; exact α.target
-    have a3 : H (1, 1) = x0 := by rw [h1]; exact β.target
-    let p1 : Path ((0:I), (0:I)) (0, 1) :=
-      ⟨⟨fun t => (0, t), by fun_prop⟩, rfl, rfl⟩
-    let p2 : Path ((0:I), (0:I)) (1, 0) :=
-      ⟨⟨fun t => (t, 0), by fun_prop⟩, rfl, rfl⟩
-    let p3 : Path ((1:I), (0:I)) (1, 1) :=
-      ⟨⟨fun t => (1, t), by fun_prop⟩, rfl, rfl⟩
-    let p4 : Path ((0:I), (1:I)) (1, 1) :=
-      ⟨⟨fun t => (t, 1), by fun_prop⟩, rfl, rfl⟩
-    have : ContractibleSpace I := (convex_Icc (0:ℝ) 1).contractibleSpace ⟨0, by simp⟩
-    have hom : Path.Homotopic p1 (p2.trans (p3.trans p4.symm)) :=
-      SimplyConnectedSpace.paths_homotopic _ _
-    let γ : Path x0 x0 := ⟨⟨fun s => H (s, 0), by fun_prop⟩, a0, a1⟩
-    have m := hom.map H
-    have e1 : α = (p1.map H.continuous).cast a0.symm a2.symm := by
-      ext t; exact (h0 t).symm
-    have e2 : γ.trans (β.trans γ.symm) =
-        ((p2.trans (p3.trans p4.symm)).map H.continuous).cast a0.symm a2.symm := by
-      ext t
-      simp only [Path.cast_coe, Path.map_coe, Function.comp_apply, Path.trans_apply]
-      split_ifs
-      · rfl
-      · exact (h1 _).symm
-      · exact hs _
-    have key : Path.Homotopic α (γ.trans (β.trans γ.symm)) := by
-      rw [e1, e2]
-      exact m.pathCast _ _
-    have key' : Path.Homotopic α ((γ.trans β).trans γ.symm) :=
-      key.trans (Path.Homotopic.symm ⟨Path.Homotopy.transAssoc γ β γ.symm⟩)
-    first
-      | exact ⟨loopClass γ, Path.Homotopic.Quotient.eq.2 key⟩
-      | exact ⟨loopClass γ, Path.Homotopic.Quotient.eq.2 key'⟩
-      | exact ⟨(loopClass γ)⁻¹, by rw [inv_inv]; exact Path.Homotopic.Quotient.eq.2 key⟩
-      | exact ⟨(loopClass γ)⁻¹, by rw [inv_inv]; exact Path.Homotopic.Quotient.eq.2 key'⟩
+  classical
+  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  · intro X _ x a b H ha hb he
+    let p : Path x x := ⟨⟨fun s => H (s,0), by fun_prop⟩, (ha 0).trans a.source, (hb 0).trans b.source⟩
+    have e : (a.trans p).Homotopic (p.trans b) := by
+      let u : Path ((0,0) : I × I) (1,1) := .prod (.trans (.refl _) .id) (.trans .id (.refl _))
+      let v : Path ((0,0) : I × I) (1,1) := .prod (.trans .id (.refl _)) (.trans (.refl _) .id)
+      let F : u.Homotopy v :=
+        Path.Homotopic.prodHomotopy (.trans (.reflTrans _) (.symm <| .transRefl _))
+          (.trans (.transRefl _) (.symm <| .reflTrans _))
+      refine ⟨((F.map H).pathCast ((ha 0).trans a.source).symm ((hb 1).trans b.target).symm).cast ?_ ?_⟩
+      all_goals
+        ext t
+        simp [u,v,p,Path.trans_apply]
+        split <;> simp [ha,hb,← he]
+    have eq : loopClass p * loopClass a = loopClass b * loopClass p :=
+      Path.Homotopic.Quotient.eq.mpr e
+    exact ⟨(loopClass p)⁻¹, by rw [inv_inv, mul_assoc, ← eq, inv_mul_cancel_left]⟩
   · intro G _ K _ h
-    classical
-    have : Fintype (G ⧸ K) := Fintype.ofFinite _
-    let φ := MulAction.toPermHom G (G ⧸ K)
-    let P := φ.range
-    have : Fintype P := Fintype.ofFinite _
-    have fix : ∀ p : P, Nonempty (MulAction.fixedBy (G ⧸ K) p) := by
-      rintro ⟨p, x, rfl⟩
-      obtain ⟨g, hg⟩ := h x
-      refine ⟨⟨(g⁻¹ : G), ?_⟩⟩
-      change x • ((g⁻¹ : G) : G ⧸ K) = ((g⁻¹ : G) : G ⧸ K)
-      change ((x * g⁻¹ : G) : G ⧸ K) = _
-      rw [eq_comm, QuotientGroup.eq]
-      simpa [mul_assoc] using hg
-    have tr : MulAction.IsPretransitive P (G ⧸ K) := by
-      constructor
-      intro a b
-      obtain ⟨g, hg⟩ := MulAction.exists_smul_eq G a b
-      exact ⟨⟨φ g, g, rfl⟩, hg⟩
-    have B := MulAction.sum_card_fixedBy_eq_card_orbits_mul_card_group P (G ⧸ K)
-    have : Fintype (Quotient (MulAction.orbitRel P (G ⧸ K))) := Fintype.ofFinite _
-    have one : Fintype.card (Quotient (MulAction.orbitRel P (G ⧸ K))) = 1 := by
-      rw [Fintype.card_eq_one_iff]
-      refine ⟨Quotient.mk _ ((1:G) : G ⧸ K), fun y => ?_⟩
-      induction y using Quotient.inductionOn with
-      | h y =>
-        apply Quotient.sound
-        change y ∈ MulAction.orbit P _
-        exact MulAction.exists_smul_eq P _ y
-    replace B : ∑ p : P, Fintype.card (MulAction.fixedBy (G ⧸ K) p) = Fintype.card P := by
-      refine B.trans ?_
-      refine (congrArg (fun n => n * Fintype.card P) ?_).trans (one_mul _)
-      convert one
-    have le1 : Fintype.card (G ⧸ K) ≤ 1 := by
-      by_contra hc
-      have : ∑ p : P, 1 < ∑ p : P, Fintype.card (MulAction.fixedBy (G ⧸ K) p) := by
-        refine Finset.sum_lt_sum (fun p _ => ?_) ⟨1, Finset.mem_univ _, ?_⟩
-        · have := fix p
-          exact Fintype.card_pos
-        · have : Fintype.card (MulAction.fixedBy (G ⧸ K) (1:P)) = Fintype.card (G ⧸ K) :=
-            Fintype.card_congr (Equiv.subtypeUnivEquiv (fun x => one_smul P x))
-          omega
-      rw [B] at this
+    let X := G ⧸ K
+    let f := MulAction.toPermHom G X
+    let P := f.range
+    letI : Fintype P := Fintype.ofFinite _
+    letI : Fintype X := Fintype.ofFinite _
+    letI : IsPretransitive P X := ⟨fun a b => by
+      obtain ⟨g,hg⟩ := exists_smul_eq G a b
+      exact ⟨⟨f g,g,rfl⟩,hg⟩⟩
+    letI := (pretransitive_iff_subsingleton_quotient P X).mp inferInstance
+    letI : Fintype (orbitRel.Quotient P X) := Fintype.ofFinite _
+    letI (g : P) : Fintype (fixedBy X g) := Fintype.ofFinite _
+    have pos (g : P) : 1 ≤ Fintype.card (fixedBy X g) := by
+      obtain ⟨_,x,rfl⟩ := g
+      obtain ⟨y,hy⟩ := h x
+      apply Fintype.card_pos_iff.mpr
+      refine ⟨⟨(↑(y⁻¹) : G ⧸ K), ?_⟩⟩
+      change ((↑(x * y⁻¹) : G ⧸ K)) = ↑(y⁻¹)
+      symm
+      apply QuotientGroup.eq.mpr
+      simpa [mul_assoc] using hy
+    have sum := sum_card_fixedBy_eq_card_orbits_mul_card_group P X
+    rw [Fintype.card_eq_one_iff.mpr ⟨default, fun _ => Subsingleton.elim _ _⟩, one_mul] at sum
+    have small : Subsingleton X := by
+      by_contra hn
+      letI := not_subsingleton_iff_nontrivial.mp hn
+      have lt : 1 < Fintype.card (fixedBy X (1 : P)) := by
+        exact lt_of_lt_of_le Fintype.one_lt_card (Fintype.card_le_of_injective (fun x : X => (⟨x,one_smul P x⟩ : fixedBy X (1 : P))) (fun _ _ h => congrArg Subtype.val h))
+      have := Finset.sum_lt_sum (s := Finset.univ) (fun g _ => pos g) ⟨1,Finset.mem_univ _,lt⟩
+      rw [sum] at this
       simp at this
-    rw [eq_top_iff]
+    apply top_unique
     intro x _
-    have := Fintype.card_le_one_iff.1 le1 ((1:G) : G ⧸ K) (x : G ⧸ K)
-    rw [QuotientGroup.eq] at this
-    simpa using this
+    simpa using (QuotientGroup.eq.mp (Subsingleton.elim (↑(1:G) : G ⧸ K) ↑x))
   · intro G _ H K h
-    refine ⟨?_, ?_, ?_⟩
-    · intro hK
-      rw [eq_bot_iff]
+    have le (n : K.Normal) : H ≤ K := by
       intro x hx
-      obtain ⟨g, hg⟩ := h x hx
-      rw [hK, Subgroup.mem_bot, conj_eq_one_iff] at hg
-      exact Subgroup.mem_bot.2 hg
-    · intro hK x hx
-      obtain ⟨g, hg⟩ := h x hx
-      have := hK.conj_mem _ hg g⁻¹
-      simpa [mul_assoc] using this
-    · rintro y ⟨x, hx, rfl⟩
-      obtain ⟨g, hg⟩ := h x hx
-      refine ⟨_, hg, ?_⟩
-      simp [mul_comm]
-  · let a : Equiv.Perm (Fin 4) := Equiv.swap 0 1 * Equiv.swap 2 3
-    let b : Equiv.Perm (Fin 4) := Equiv.swap 0 2 * Equiv.swap 1 3
-    let c : Equiv.Perm (Fin 4) := Equiv.swap 0 1
-    let d : Equiv.Perm (Fin 4) := Equiv.swap 2 3
-    let V : Finset (Equiv.Perm (Fin 4)) := {1, a, b, a*b}
-    let W : Finset (Equiv.Perm (Fin 4)) := {1, c, d, c*d}
-    have mk : ∀ S : Finset (Equiv.Perm (Fin 4)), (1 : Equiv.Perm (Fin 4)) ∈ S →
-        (∀ x ∈ S, ∀ y ∈ S, x * y ∈ S) → (∀ x ∈ S, x⁻¹ ∈ S) →
-        ∃ H : Subgroup (Equiv.Perm (Fin 4)), ∀ x, x ∈ H ↔ x ∈ S := by
-      intro S s1 s2 s3
-      refine ⟨⟨⟨⟨{x | x ∈ S}, ?_⟩, ?_⟩, ?_⟩, fun _ => Iff.rfl⟩
-      · intro x y hx hy; exact s2 x hx y hy
-      · exact s1
-      · intro x hx; exact s3 x hx
-    obtain ⟨H, hH⟩ := mk V (by decide) (by decide) (by decide)
-    obtain ⟨K, hK⟩ := mk W (by decide) (by decide) (by decide)
-    refine ⟨H, K, ?_, ?_⟩
-    · have : ∀ h ∈ V, ∃ g : Equiv.Perm (Fin 4), g * h * g⁻¹ ∈ W := by decide
-      intro h hh
-      obtain ⟨g, hg⟩ := this h ((hH h).1 hh)
-      exact ⟨g, (hK _).2 hg⟩
-    · have : ∀ g : Equiv.Perm (Fin 4), ¬ (∀ h ∈ V, g * h * g⁻¹ ∈ W) := by decide
-      intro g hg
-      exact this g (fun h hh => (hK _).1 (hg h ((hH h).2 hh)))
-  · ext p
-    simp only [solidTorusBoundary, solidTorusInterior, Set.mem_compl_iff, Set.mem_setOf_eq, not_lt]
-    have : ‖(p.2:ℂ)‖ ≤ 1 := mem_closedBall_zero_iff.1 p.2.2
-    exact ⟨fun h => h.ge, fun h => le_antisymm this h⟩
-  · intro γ hγ
-    refine ⟨hm γ, fun t => ?_, fun s => ?_, fun t => ?_⟩
-    · refine Prod.ext rfl (Subtype.ext ?_)
-      simp [hm]
-    · simp only [hm, ContinuousMap.coe_mk, hγ]
-    · simp [hm, solidTorusBoundary]
-  · intro y
-    induction y using Path.Homotopic.Quotient.ind with
-    | mk γ =>
-      let δ : Path solidTorusBasepoint solidTorusBasepoint :=
-        { toFun := fun t => ⟨((γ t).1, ⟨1, by simp⟩), by simp [solidTorusBoundary]⟩
-          continuous_toFun := by
-            refine Continuous.subtype_mk (Continuous.prodMk ?_ continuous_const) _
-            exact continuous_fst.comp γ.continuous
-          source' := by
-            apply Subtype.ext
-            apply Prod.ext
-            · exact (congrArg (fun q : SolidTorus => q.1) γ.source : (γ 0).1 = solidTorusBasepoint.1.1)
-            · rfl
-          target' := by
-            apply Subtype.ext
-            apply Prod.ext
-            · exact (congrArg (fun q : SolidTorus => q.1) γ.target : (γ 1).1 = solidTorusBasepoint.1.1)
-            · rfl }
-      refine ⟨Path.Homotopic.Quotient.mk δ, ?_⟩
-      refine Path.Homotopic.Quotient.eq.2 (Path.Homotopic.symm ⟨?_⟩)
-      have g0 : ((γ 0).2 : ℂ) = 1 := by rw [γ.source]; rfl
-      have g1 : ((γ 1).2 : ℂ) = 1 := by rw [γ.target]; rfl
-      refine
-        { toContinuousMap := hm γ.toContinuousMap
-          map_zero_left := fun t => ?_
-          map_one_left := fun t => ?_
-          prop' := fun s t ht => ?_ }
-      · refine Prod.ext rfl (Subtype.ext ?_)
-        simp [hm]
-      · refine Prod.ext rfl (Subtype.ext ?_)
-        simp [hm, δ]
-      · refine Prod.ext rfl (Subtype.ext ?_)
-        rcases ht with rfl | ht
-        · simp [hm, g0, solidTorusBasepoint]
-          linear_combination (-((s:ℝ):ℂ)) * g0
-        · rw [Set.mem_singleton_iff] at ht
-          subst ht
-          simp [hm, g1, solidTorusBasepoint]
-          linear_combination (-((s:ℝ):ℂ)) * g1
+      obtain ⟨g,hg⟩ := h x hx
+      simpa [mul_assoc] using n.conj_mem _ hg g⁻¹
+    refine ⟨fun e => bot_unique (e ▸ le (by rw [e]; infer_instance)), le, ?_⟩
+    rintro _ ⟨x,hx,rfl⟩
+    obtain ⟨g,hg⟩ := h x hx
+    exact ⟨_,hg,by simp [mul_comm,mul_left_comm,mul_assoc]⟩
+  · let a := Equiv.swap (0 : Fin 4) 1 * Equiv.swap 2 3
+    let b := Equiv.swap (0 : Fin 4) 2 * Equiv.swap 1 3
+    let c := Equiv.swap (0 : Fin 4) 3 * Equiv.swap 1 2
+    let H : Subgroup (Equiv.Perm (Fin 4)) :=
+      { carrier := {x | x = 1 ∨ x = a ∨ x = b ∨ x = c}
+        one_mem' := Or.inl rfl
+        mul_mem' := by
+          rintro x y (rfl|rfl|rfl|rfl) (rfl|rfl|rfl|rfl) <;> decide +kernel
+        inv_mem' := by
+          rintro x (rfl|rfl|rfl|rfl) <;> decide +kernel }
+    let K : Subgroup (Equiv.Perm (Fin 4)) :=
+      { carrier := {x | x = 1 ∨ x = a}
+        one_mem' := Or.inl rfl
+        mul_mem' := by
+          rintro x y (rfl|rfl) (rfl|rfl) <;> decide +kernel
+        inv_mem' := by
+          rintro x (rfl|rfl) <;> decide +kernel }
+    refine ⟨H,K,?_,?_⟩
+    · rintro x (rfl|rfl|rfl|rfl)
+      · exact ⟨1,by simp⟩
+      · exact ⟨1,by simpa using (show a ∈ K from Or.inr rfl)⟩
+      · exact ⟨Equiv.swap 1 2,Or.inr (by decide +kernel)⟩
+      · exact ⟨Equiv.swap 1 3,Or.inr (by decide +kernel)⟩
+    · intro g h
+      have aux (x) (hx : x ∈ H) (ne : x ≠ 1) : g * x * g⁻¹ = a := by
+        rcases h x hx with e|e
+        · apply (ne _).elim
+          simpa [mul_assoc] using congrArg (fun z => g⁻¹ * z * g) e
+        · exact e
+      have e := (aux a (Or.inr (Or.inl rfl)) (by decide +kernel)).trans
+        (aux b (Or.inr (Or.inr (Or.inl rfl))) (by decide +kernel)).symm
+      exact (show a ≠ b by decide +kernel) (mul_left_cancel (mul_right_cancel e))
+  · let D := Metric.closedBall (0 : ℂ) 1
+    let F : I → SolidTorus → SolidTorus := fun s x =>
+      (x.1, ⟨AffineMap.lineMap (x.2 : ℂ) 1 (s : ℝ),
+        (convex_closedBall (0 : ℂ) 1).lineMap_mem x.2.property (by simp) s.property⟩)
+    have cont : Continuous (fun z : I × SolidTorus => F z.1 z.2) := by
+      unfold F
+      simp only [AffineMap.lineMap_apply]
+      fun_prop
+    have zero (x) : F 0 x = x := by simp [F]
+    have one (x) : F 1 x ∈ solidTorusBoundary := by simp [F,solidTorusBoundary]
+    have fix (s) : F s solidTorusBasepoint = solidTorusBasepoint := by
+      simp [F,solidTorusBasepoint]
+    refine ⟨?_,?_,?_⟩
+    · ext x
+      have le := x.2.property
+      rw [Metric.mem_closedBall, dist_zero_right] at le
+      simp [solidTorusBoundary, solidTorusInterior]
+      exact ⟨fun h => h.ge,fun h => le_antisymm le h⟩
+    · intro γ h
+      exact ⟨⟨fun z => F z.1 (γ z.2),cont.comp (continuous_fst.prodMk (γ.continuous.comp continuous_snd))⟩,
+        fun t => zero _,fun s => congrArg (F s) h,fun t => one _⟩
+    · intro y
+      obtain ⟨p,rfl⟩ := Path.Homotopic.Quotient.mk_surjective y
+      let q : Path solidTorusBasepoint solidTorusBasepoint :=
+        ⟨⟨fun t => ⟨F 1 (p t),one _⟩,
+          (cont.comp (continuous_const.prodMk p.continuous)).subtype_mk _⟩,
+          Subtype.ext ((congrArg (F 1) p.source).trans (fix _)),
+          Subtype.ext ((congrArg (F 1) p.target).trans (fix _))⟩
+      refine ⟨loopClass q, Eq.symm ?_⟩
+      apply Path.Homotopic.Quotient.eq.mpr
+      refine ⟨⟨⟨⟨fun z => F z.1 (p z.2),cont.comp (continuous_fst.prodMk (p.continuous.comp continuous_snd))⟩,
+        fun t => zero _,fun t => rfl⟩,?_⟩⟩
+      intro s t ht
+      change F s (p t) = p t
+      rcases ht with rfl|ht
+      · rw [p.source]; exact fix _
+      · change t = 1 at ht
+        rw [ht,p.target]; exact fix _
+
