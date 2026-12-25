@@ -74,6 +74,10 @@ fi
 if [[ "$1 $2" == "api graphql" ]]; then
   [[ ${PREFLIGHT_UNAVAILABLE:-} != 1 ]] || exit 1
   filter="${!#}"
+  if [[ -n ${TWIN_PROOF:-} && " $* " == *" path=refs/heads/main:${TWIN_PROOF_PATH:-} "* ]]; then   # a twin's proof on upstream main
+    jq -n --rawfile text "$TWIN_PROOF" '{data:{repository:{main:{target:{oid:"abc"}},object:{__typename:"Blob",isTruncated:false,text:$text}}}}' | jq -r "$filter"
+    exit $?
+  fi
   if [[ -n ${REVISION_CALLS:-} && $PR_OWNER != missing && "$*" == *"viewer { login }"* ]]; then
     if [[ $PR_OWNER == denied ]]; then
       echo '{"errors":[{"path":["viewer"],"message":"Resource not accessible"}],"data":{"viewer":null,"repository":{"main":{"target":{"oid":"abc"}},"object":null}}}' | jq -r "$filter"
@@ -116,11 +120,14 @@ jq -n --arg file "$1" --arg parent "${LOCAL_PARENT:-}" \
 EOF
 # curl, stubbed for the site's list of open pull requests (/api/pending?view=earliest) only: PENDING_MODE=reply answers
 # $PENDING_REPLY, garbage an unreadable 200, anything else (the default) an HTTP error. Every question is logged.
+# (And /api/desk/taken with TAKEN_MODE=reply: $TAKEN_REPLY; otherwise it goes to the mock desk, as every other request.)
 REAL_CURL=$(command -v curl)
 cat > "$T/bin/curl" <<EOF
 #!/usr/bin/env bash
 for a in "\$@"; do
   case "\$a" in
+    *"/api/desk/taken?"*)
+      case "\${TAKEN_MODE:-}" in reply) cat "\$TAKEN_REPLY"; exit 0 ;; esac ;;
     *"/api/pending?view=earliest"*)
       printf '%s\n' "\$*" >> "\${PENDING_LOG:-/dev/null}"
       case "\${PENDING_MODE:-fail}" in
@@ -267,6 +274,22 @@ echo 'theorem r : True := REJECTME' > proofs/p-r.lean; lease p-r
 OUT="$(tools/oma.sh submit p-r 2>&1)"; RC=$?
 check "submit: a failing check is not queued" '[ $RC -ne 0 ] && ! grep -q p-r .oma/batch/queue.tsv'
 rm -f proofs/p-z.lean proofs/p-r.lean .oma/leases/p-z .oma/leases/p-r
+
+# 4b. The proof of its twin (the same problem under its other id) is on upstream main: the site only names the twin,
+# submit reads upstream main itself and does not queue the file, unless tools/prooflen.py finds it shorter.
+printf '%0100d\n' 0 > "$T/twin-proof"
+jq -n '{taken:{"p-tw":{taken:true,why:"on_main",twin:"p-first",hint:"proofs/p-first.lean is already on main"}}}' > "$T/taken.json"
+twin_submit() { OUT="$(TAKEN_MODE=reply TAKEN_REPLY="$T/taken.json" TWIN_PROOF="$T/twin-proof" TWIN_PROOF_PATH=proofs/p-first.lean tools/oma.sh submit p-tw 2>&1)"; RC=$?; }
+cp -R .oma/batch "$T/before-twin"; : > "$MOCK_LOG"
+printf '%0100d\n' 0 > proofs/p-tw.lean; lease p-tw
+twin_submit
+check "submit: its twin's proof is on upstream main and yours is not shorter: refused, not queued, the lease kept" \
+  '[ $RC -ne 0 ] && [[ "$OUT" == *"oma: not sent: proofs/p-first.lean is already on upstream main, and p-first is the same problem as p-tw (listed twice). Yours has 100 counted characters and that proof has 100 "*"naming both ids (p-tw, p-first), at https://github.com/lefttosolve2/open-math-agents/issues"* ]] && [ "$(grep -c . .oma/batch/queue.tsv)" = 3 ] && ! grep -q p-tw .oma/batch/queue.tsv && [ -f .oma/leases/p-tw ] && ! grep -q "\"reason\": \"submitted\"" "$MOCK_LOG"'
+printf '%080d\n' 0 > proofs/p-tw.lean
+twin_submit
+check "submit: a proof shorter than its twin's on upstream main is said so in one line and queued as any other" \
+  '[ $RC -eq 0 ] && [[ "$OUT" == *"Yours is shorter (80 counted characters, that proof has 100): it goes on as usual"*"waits in your batch (4 files)"* && "$OUT" != *WARNING* ]] && grep -q "proofs/p-tw.lean" .oma/batch/queue.tsv'
+rm -rf .oma/batch; mv "$T/before-twin" .oma/batch; rm -f proofs/p-tw.lean .oma/leases/p-tw
 
 # 5. status shows the batch; next tells the desk this client batches, and does not send a batch that is not due.
 OUT="$(tools/oma.sh status 2>&1)"

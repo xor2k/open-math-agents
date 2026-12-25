@@ -1,354 +1,306 @@
 import OMAReductions.R_mo_379489_R1_H3_R1_H3_R1
+import Mathlib
 
--- Step mo-379489.R1.H3.R1.H3.R1.H1: hypothesis H1 of reduction mo-379489.R1.H3.R1.H3.R1
 -- Credit: @ordinarybob
 
-open Finset Set Metric OMA.S_mo_379489
+/-!
+# Proof of mo-379489.R1.H3.R1.H3.R1.H1 (Rectangular Prism Convex Wolff Axiom in ℝ³)
 
-private def other1 : Fin 3 → Fin 3
-  | 0 => 1
-  | 1 => 0
-  | 2 => 0
+For any `δ ∈ (0, 1/2]` and any `δ`-separated finite family `Ω ⊆ S²` of directions with unit
+`δ`-tubes contained in an isometric rectangular prism `R = U([0, a₀] × [0, a₁] × [0, a₂]) + x₀`,
+each direction `ω ∈ Ω_R` generates a rotated cylinder `C_ω` of length `1/2` and cross-section
+`[-δ/32, δ/32]²` (`volume = δ² / 512`) inside the difference body `R - R = U([-a₀, a₀] × [-a₁, a₁] × [-a₂, a₂])`
+(`volume = 8 a₀ a₁ a₂`). Since `Ω` is `δ`-separated, the cylinders `C_ω` are pairwise disjoint,
+yielding `|Ω_R| ≤ 4096 * a₀ * a₁ * a₂ / δ²`.
+-/
 
-private def other2 : Fin 3 → Fin 3
-  | 0 => 2
-  | 1 => 2
-  | 2 => 1
+-- Credit: @bigdegenenergy
 
-private lemma norm_sq_three (x : Space 3) (k : Fin 3) :
-    ‖x‖ ^ 2 = (x k) ^ 2 + (x (other1 k)) ^ 2 + (x (other2 k)) ^ 2 := by
-  rw [EuclideanSpace.norm_sq_eq, Fin.sum_univ_three]
-  simp only [Real.norm_eq_abs, sq_abs]
-  fin_cases k <;> simp [other1, other2] <;> ring
+open OMA.S_mo_379489 OMA.R_mo_379489_R1 OMA.R_mo_379489_R1_H3_R1
+  OMA.R_mo_379489_R1_H3_R1_H3_R1 MeasureTheory Set Metric
+open scoped ENNReal RealInnerProductSpace
 
-private lemma prod_three (a : Fin 3 → ℝ) (k : Fin 3) :
-    a k * a (other1 k) * a (other2 k) = a 0 * a 1 * a 2 := by
-  fin_cases k <;> dsimp [other1, other2] <;> ring
+namespace OMA.P_mo_379489_R1_H3_R1_H3_R1_H1
 
-private lemma abs_sub_lt_of_natFloor_eq {x y : ℝ} (hx : 0 ≤ x) (hy : 0 ≤ y)
-    (heq : ⌊x⌋₊ = ⌊y⌋₊) : |x - y| < 1 := by
-  have hx1 : (⌊x⌋₊ : ℝ) ≤ x := Nat.floor_le hx
-  have hx2 : x < (⌊x⌋₊ : ℝ) + 1 := Nat.lt_floor_add_one x
-  have hy1 : (⌊y⌋₊ : ℝ) ≤ y := Nat.floor_le hy
-  have hy2 : y < (⌊y⌋₊ : ℝ) + 1 := Nat.lt_floor_add_one y
-  rw [heq] at hx1 hx2
-  rw [abs_lt]
-  constructor <;> linarith
+private noncomputable def e0 : Space 3 :=
+  EuclideanSpace.single (0 : Fin 3) (1 : ℝ)
 
-private lemma tube_box_bounds {δ : ℝ} (hδ : 0 < δ)
-    (U : Space 3 ≃ₗᵢ[ℝ] Space 3) (x₀ : Space 3) (a : Fin 3 → ℝ)
-    (cω : Space 3) (ω : Direction 3)
-    (hsub : {x : Space 3 | ∃ t ∈ Set.Icc (0 : ℝ) 1, dist x (cω + t • (ω : Space 3)) ≤ δ} ⊆
+private lemma norm_e0 : ‖e0‖ = 1 := by
+  simp [e0]
+
+private noncomputable def reflectToE0 (ω : Direction 3) : Space 3 ≃ₗᵢ[ℝ] Space 3 :=
+  (ℝ ∙ ((ω : Space 3) - e0))ᗮ.reflection
+
+private lemma reflectToE0_apply (ω : Direction 3) : reflectToE0 ω (ω : Space 3) = e0 := by
+  have h1 : reflectToE0 ω ((ω : Space 3) - e0) = -((ω : Space 3) - e0) :=
+    Submodule.reflection_orthogonalComplement_singleton_eq_neg _
+  have hω_norm : ‖(ω : Space 3)‖ = 1 := by simp
+  have hmem : (ω : Space 3) + e0 ∈ (ℝ ∙ ((ω : Space 3) - e0))ᗮ := by
+    rw [Submodule.mem_orthogonal_singleton_iff_inner_right]
+    rw [inner_sub_left, inner_add_right, inner_add_right,
+      real_inner_self_eq_norm_sq, real_inner_self_eq_norm_sq,
+      real_inner_comm e0 (ω : Space 3), hω_norm, norm_e0]
+    ring
+  have h2 : reflectToE0 ω ((ω : Space 3) + e0) = (ω : Space 3) + e0 :=
+    Submodule.reflection_mem_subspace_eq_self hmem
+  rw [map_sub] at h1
+  rw [map_add] at h2
+  have hsum : (2 : ℝ) • reflectToE0 ω (ω : Space 3) = (2 : ℝ) • e0 := by
+    rw [two_smul, two_smul]
+    calc reflectToE0 ω (ω : Space 3) + reflectToE0 ω (ω : Space 3)
+        = (reflectToE0 ω (ω : Space 3) + reflectToE0 ω e0) +
+            (reflectToE0 ω (ω : Space 3) - reflectToE0 ω e0) := by abel
+      _ = ((ω : Space 3) + e0) + -((ω : Space 3) - e0) := by rw [h2, h1]
+      _ = e0 + e0 := by abel
+  exact smul_right_injective (Space 3) (by norm_num : (2 : ℝ) ≠ 0) hsum
+
+private lemma volume_preimage_linearIsometryEquiv (U : Space 3 ≃ₗᵢ[ℝ] Space 3) (s : Set (Space 3)) :
+    volume (U ⁻¹' s) = volume s := by
+  have hmp : MeasurePreserving U.toMeasurableEquiv volume volume := by
+    simpa [LinearIsometryEquiv.coe_toMeasurableEquiv] using U.measurePreserving
+  have hpre : (U : Space 3 → Space 3) ⁻¹' s = U.toMeasurableEquiv ⁻¹' s := by
+    ext x; simp [LinearIsometryEquiv.coe_toMeasurableEquiv]
+  rw [hpre, hmp.measure_preimage_equiv s]
+
+private noncomputable def toPi3 : Space 3 ≃ᵐ (Fin 3 → ℝ) :=
+  (MeasurableEquiv.toLp 2 (Fin 3 → ℝ)).symm
+
+private lemma mp_toPi3 : MeasurePreserving toPi3 volume volume :=
+  EuclideanSpace.volume_preserving_symm_measurableEquiv_toLp (Fin 3)
+
+private lemma volume_pi_box (S0 S1 S2 : Set ℝ) :
+    volume {x : Space 3 | x 0 ∈ S0 ∧ x 1 ∈ S1 ∧ x 2 ∈ S2} =
+      volume S0 * volume S1 * volume S2 := by
+  let P : Set (Fin 3 → ℝ) := Set.univ.pi ![S0, S1, S2]
+  have hpre : toPi3 ⁻¹' P = {x : Space 3 | x 0 ∈ S0 ∧ x 1 ∈ S1 ∧ x 2 ∈ S2} := by
+    ext x
+    simp only [mem_preimage, P, mem_univ_pi, mem_ofPred_eq]
+    constructor
+    · intro h
+      exact ⟨h 0, h 1, h 2⟩
+    · rintro ⟨h0, h1, h2⟩ i
+      fin_cases i <;> assumption
+  rw [← hpre, mp_toPi3.measure_preimage_equiv P, MeasureTheory.volume_pi_pi]
+  simp [Fin.prod_univ_three, mul_assoc]
+
+private noncomputable def cyl (ω : Direction 3) (δ : ℝ) : Set (Space 3) :=
+  reflectToE0 ω ⁻¹'
+    {z : Space 3 | z 0 ∈ Icc (1 / 2 : ℝ) 1 ∧ z 1 ∈ Icc (-(δ / 32)) (δ / 32) ∧
+      z 2 ∈ Icc (-(δ / 32)) (δ / 32)}
+
+private lemma measurableSet_cyl (ω : Direction 3) (δ : ℝ) : MeasurableSet (cyl ω δ) := by
+  let B : Set (Space 3) :=
+    {z : Space 3 | z 0 ∈ Icc (1 / 2 : ℝ) 1 ∧ z 1 ∈ Icc (-(δ / 32)) (δ / 32) ∧
+      z 2 ∈ Icc (-(δ / 32)) (δ / 32)}
+  have hB : MeasurableSet B := by
+    have heq : B =
+        ((fun z : Space 3 => z 0) ⁻¹' Icc (1 / 2 : ℝ) 1) ∩
+        ((fun z : Space 3 => z 1) ⁻¹' Icc (-(δ / 32)) (δ / 32)) ∩
+        ((fun z : Space 3 => z 2) ⁻¹' Icc (-(δ / 32)) (δ / 32)) := by
+      ext z; simp [B, and_assoc]
+    rw [heq]
+    exact ((measurableSet_Icc.preimage (EuclideanSpace.proj (0 : Fin 3)).continuous.measurable).inter
+      (measurableSet_Icc.preimage (EuclideanSpace.proj (1 : Fin 3)).continuous.measurable)).inter
+      (measurableSet_Icc.preimage (EuclideanSpace.proj (2 : Fin 3)).continuous.measurable)
+  exact hB.preimage (reflectToE0 ω).continuous.measurable
+
+private lemma volume_cyl (ω : Direction 3) {δ : ℝ} (hδ : 0 < δ) :
+    volume (cyl ω δ) = ENNReal.ofReal (δ ^ 2 / 512) := by
+  rw [cyl, volume_preimage_linearIsometryEquiv, volume_pi_box]
+  simp only [Real.volume_Icc]
+  have h0 : (1 : ℝ) - 1 / 2 = 1 / 2 := by ring
+  have h1 : δ / 32 - -(δ / 32) = δ / 16 := by ring
+  rw [h0, h1, ← ENNReal.ofReal_mul (by norm_num), ← ENNReal.ofReal_mul (by positivity)]
+  congr 1; ring
+
+private lemma cyl_disjoint {δ : ℝ} (hδ : 0 < δ) {ω₁ ω₂ : Direction 3}
+    (hsep : δ ≤ dist (ω₁ : Space 3) (ω₂ : Space 3)) :
+    Disjoint (cyl ω₁ δ) (cyl ω₂ δ) := by
+  rw [Set.disjoint_left]
+  intro x hx₁ hx₂
+  let z₁ : Space 3 := reflectToE0 ω₁ x
+  let z₂ : Space 3 := reflectToE0 ω₂ x
+  let t₁ : ℝ := z₁ 0
+  let t₂ : ℝ := z₂ 0
+  have ht₁ : t₁ ∈ Icc (1 / 2 : ℝ) 1 := hx₁.1
+  have ht₂ : t₂ ∈ Icc (1 / 2 : ℝ) 1 := hx₂.1
+  let w₁ : Space 3 := x - t₁ • (ω₁ : Space 3)
+  let w₂ : Space 3 := x - t₂ • (ω₂ : Space 3)
+  have hw₁_lt : ‖w₁‖ < δ / 16 := by
+    have h1 : ‖w₁‖ = ‖z₁ - t₁ • e0‖ := by
+      dsimp [w₁, z₁]
+      rw [← LinearIsometryEquiv.norm_map (reflectToE0 ω₁), map_sub, map_smul, reflectToE0_apply]
+    rw [h1]
+    have hsq : ‖z₁ - t₁ • e0‖ ^ 2 < (δ / 16) ^ 2 := by
+      rw [EuclideanSpace.norm_sq_eq, Fin.sum_univ_three]
+      have hc0 : (z₁ - t₁ • e0) 0 = 0 := by simp [t₁, e0]
+      have hc1 : (z₁ - t₁ • e0) 1 = z₁ 1 := by simp [e0]
+      have hc2 : (z₁ - t₁ • e0) 2 = z₁ 2 := by simp [e0]
+      rw [hc0, hc1, hc2]
+      simp only [Real.norm_eq_abs, sq_abs, abs_zero, zero_pow (by norm_num : 2 ≠ 0), zero_add]
+      have hsq1 : (z₁ 1) ^ 2 ≤ (δ / 32) ^ 2 := by nlinarith [hx₁.2.1.1, hx₁.2.1.2]
+      have hsq2 : (z₁ 2) ^ 2 ≤ (δ / 32) ^ 2 := by nlinarith [hx₁.2.2.1, hx₁.2.2.2]
+      nlinarith
+    nlinarith [norm_nonneg (z₁ - t₁ • e0)]
+  have hw₂_lt : ‖w₂‖ < δ / 16 := by
+    have h2 : ‖w₂‖ = ‖z₂ - t₂ • e0‖ := by
+      dsimp [w₂, z₂]
+      rw [← LinearIsometryEquiv.norm_map (reflectToE0 ω₂), map_sub, map_smul, reflectToE0_apply]
+    rw [h2]
+    have hsq : ‖z₂ - t₂ • e0‖ ^ 2 < (δ / 16) ^ 2 := by
+      rw [EuclideanSpace.norm_sq_eq, Fin.sum_univ_three]
+      have hc0 : (z₂ - t₂ • e0) 0 = 0 := by simp [t₂, e0]
+      have hc1 : (z₂ - t₂ • e0) 1 = z₂ 1 := by simp [e0]
+      have hc2 : (z₂ - t₂ • e0) 2 = z₂ 2 := by simp [e0]
+      rw [hc0, hc1, hc2]
+      simp only [Real.norm_eq_abs, sq_abs, abs_zero, zero_pow (by norm_num : 2 ≠ 0), zero_add]
+      have hsq1 : (z₂ 1) ^ 2 ≤ (δ / 32) ^ 2 := by nlinarith [hx₂.2.1.1, hx₂.2.1.2]
+      have hsq2 : (z₂ 2) ^ 2 ≤ (δ / 32) ^ 2 := by nlinarith [hx₂.2.2.1, hx₂.2.2.2]
+      nlinarith
+    nlinarith [norm_nonneg (z₂ - t₂ • e0)]
+  have hω₁_norm : ‖(ω₁ : Space 3)‖ = 1 := by simp
+  have hω₂_norm : ‖(ω₂ : Space 3)‖ = 1 := by simp
+  have ht₁_diff : |‖x‖ - t₁| < δ / 16 := by
+    have hnt : ‖t₁ • (ω₁ : Space 3)‖ = t₁ := by
+      rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by linarith [ht₁.1]), hω₁_norm, mul_one]
+    rw [← hnt]
+    exact (abs_norm_sub_norm_le x (t₁ • (ω₁ : Space 3))).trans_lt hw₁_lt
+  have ht₂_diff : |‖x‖ - t₂| < δ / 16 := by
+    have hnt : ‖t₂ • (ω₂ : Space 3)‖ = t₂ := by
+      rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by linarith [ht₂.1]), hω₂_norm, mul_one]
+    rw [← hnt]
+    exact (abs_norm_sub_norm_le x (t₂ • (ω₂ : Space 3))).trans_lt hw₂_lt
+  have htdiff : |t₂ - t₁| < δ / 8 := by
+    have h1 := abs_lt.mp ht₁_diff
+    have h2 := abs_lt.mp ht₂_diff
+    rw [abs_lt]
+    constructor <;> linarith
+  have hid : t₁ • ((ω₁ : Space 3) - (ω₂ : Space 3)) =
+      (t₂ - t₁) • (ω₂ : Space 3) + (w₂ - w₁) := by
+    dsimp [w₁, w₂]
+    module
+  have hub : ‖t₁ • ((ω₁ : Space 3) - (ω₂ : Space 3))‖ < δ / 4 := by
+    rw [hid]
+    calc ‖(t₂ - t₁) • (ω₂ : Space 3) + (w₂ - w₁)‖
+        ≤ ‖(t₂ - t₁) • (ω₂ : Space 3)‖ + ‖w₂ - w₁‖ := norm_add_le _ _
+      _ ≤ ‖(t₂ - t₁) • (ω₂ : Space 3)‖ + (‖w₂‖ + ‖w₁‖) := add_le_add le_rfl (norm_sub_le _ _)
+      _ = |t₂ - t₁| + (‖w₂‖ + ‖w₁‖) := by
+          rw [norm_smul, Real.norm_eq_abs, hω₂_norm, mul_one]
+      _ < δ / 8 + (δ / 16 + δ / 16) := by linarith
+      _ = δ / 4 := by ring
+  have hlb : δ / 2 ≤ ‖t₁ • ((ω₁ : Space 3) - (ω₂ : Space 3))‖ := by
+    rw [norm_smul, Real.norm_eq_abs, abs_of_nonneg (by linarith [ht₁.1]), ← dist_eq_norm]
+    nlinarith [ht₁.1]
+  linarith
+
+private noncomputable def diffBox (U : Space 3 ≃ₗᵢ[ℝ] Space 3) (a₀ a₁ a₂ : ℝ) : Set (Space 3) :=
+  U.symm ⁻¹' {z : Space 3 | z 0 ∈ Icc (-a₀) a₀ ∧ z 1 ∈ Icc (-a₁) a₁ ∧ z 2 ∈ Icc (-a₂) a₂}
+
+private lemma volume_diffBox (U : Space 3 ≃ₗᵢ[ℝ] Space 3) {a₀ a₁ a₂ : ℝ}
+    (ha₀ : 0 < a₀) (ha₁ : 0 < a₁) (_ha₂ : 0 < a₂) :
+    volume (diffBox U a₀ a₁ a₂) = ENNReal.ofReal (8 * (a₀ * a₁ * a₂)) := by
+  rw [diffBox, volume_preimage_linearIsometryEquiv, volume_pi_box]
+  simp only [Real.volume_Icc]
+  have h0 : a₀ - -a₀ = 2 * a₀ := by ring
+  have h1 : a₁ - -a₁ = 2 * a₁ := by ring
+  have h2 : a₂ - -a₂ = 2 * a₂ := by ring
+  rw [h0, h1, h2, ← ENNReal.ofReal_mul (by positivity), ← ENNReal.ofReal_mul (by positivity)]
+  congr 1; ring
+
+private lemma cyl_subset_diffBox {δ : ℝ} (hδ : 0 < δ) {ω : Direction 3} {a : Space 3}
+    {U : Space 3 ≃ₗᵢ[ℝ] Space 3} {x₀ : Space 3} {a₀ a₁ a₂ : ℝ}
+    (ha₀ : 0 < a₀) (ha₁ : 0 < a₁) (ha₂ : 0 < a₂)
+    (hsub : {x : Space 3 | ∃ t ∈ Icc (0 : ℝ) 1, dist x (a + t • (ω : Space 3)) ≤ δ} ⊆
       (fun z : Space 3 => U z + x₀) ''
-        {z : Space 3 | z 0 ∈ Set.Icc 0 (a 0) ∧ z 1 ∈ Set.Icc 0 (a 1) ∧ z 2 ∈ Set.Icc 0 (a 2)}) :
-    (∀ i : Fin 3, 2 * δ ≤ a i) ∧ (∀ i : Fin 3, |U.symm (ω : Space 3) i| ≤ a i) := by
-  have hmem : ∀ t ∈ Set.Icc (0 : ℝ) 1, ∀ u : Space 3, ‖u‖ ≤ δ →
-      ∀ i : Fin 3,
-        0 ≤ (U.symm (cω - x₀) + t • U.symm (ω : Space 3) + u) i ∧
-        (U.symm (cω - x₀) + t • U.symm (ω : Space 3) + u) i ≤ a i := by
-    intro t ht u hu
-    have hx : cω + t • (ω : Space 3) + U u ∈
-        {x : Space 3 | ∃ s ∈ Set.Icc (0 : ℝ) 1, dist x (cω + s • (ω : Space 3)) ≤ δ} := by
-      refine ⟨t, ht, ?_⟩
-      rw [dist_eq_norm, add_sub_cancel_left, U.norm_map]
-      exact hu
-    obtain ⟨z, hzB, hzEq⟩ := hsub hx
-    have hzeq : z = U.symm (cω - x₀) + t • U.symm (ω : Space 3) + u := by
-      have h1 : U z = (cω - x₀) + t • (ω : Space 3) + U u := by
-        have : U z = (cω + t • (ω : Space 3) + U u) - x₀ := eq_sub_of_add_eq hzEq
-        rw [this]
-        abel
-      have h2 := congrArg U.symm h1
-      simp only [LinearIsometryEquiv.symm_apply_apply, map_add, map_smul] at h2
-      exact h2
-    rw [← hzeq]
-    intro i
-    fin_cases i
-    · exact hzB.1
-    · exact hzB.2.1
-    · exact hzB.2.2
-  have hunit : ∀ (i : Fin 3) (s : ℝ), |s| = δ → ‖s • EuclideanSpace.single i (1 : ℝ)‖ ≤ δ := by
-    intro i s hs
-    rw [norm_smul, EuclideanSpace.single, PiLp.norm_single, Real.norm_eq_abs, Real.norm_eq_abs,
-      abs_one, mul_one, hs]
-  have hcoord : ∀ i : Fin 3,
-      2 * δ ≤ a i ∧ |U.symm (ω : Space 3) i| ≤ a i := by
-    intro i
-    have h0p := hmem 0 ⟨le_rfl, zero_le_one⟩ (δ • EuclideanSpace.single i 1)
-      (hunit i δ (abs_of_pos hδ)) i
-    have h0m := hmem 0 ⟨le_rfl, zero_le_one⟩ ((-δ) • EuclideanSpace.single i 1)
-      (hunit i (-δ) (by rw [abs_neg, abs_of_pos hδ])) i
-    have h1p := hmem 1 ⟨zero_le_one, le_rfl⟩ (δ • EuclideanSpace.single i 1)
-      (hunit i δ (abs_of_pos hδ)) i
-    have h1m := hmem 1 ⟨zero_le_one, le_rfl⟩ ((-δ) • EuclideanSpace.single i 1)
-      (hunit i (-δ) (by rw [abs_neg, abs_of_pos hδ])) i
-    simp only [zero_smul, one_smul, add_zero, PiLp.add_apply, PiLp.smul_apply,
-      EuclideanSpace.single, PiLp.single_apply, if_true, smul_eq_mul, mul_one] at h0p h0m h1p h1m
-    refine ⟨by linarith, abs_le.mpr ⟨by linarith, by linarith⟩⟩
-  exact ⟨fun i => (hcoord i).1, fun i => (hcoord i).2⟩
+        {z : Space 3 | z 0 ∈ Icc 0 a₀ ∧ z 1 ∈ Icc 0 a₁ ∧ z 2 ∈ Icc 0 a₂}) :
+    cyl ω δ ⊆ diffBox U a₀ a₁ a₂ := by
+  intro x hx
+  let z : Space 3 := reflectToE0 ω x
+  let t : ℝ := z 0
+  have ht0 : 1 / 2 ≤ t := hx.1.1
+  have ht1 : t ≤ 1 := hx.1.2
+  have htpos : 0 < t := by linarith
+  let v : Space 3 := t⁻¹ • x
+  have hv_dist : dist v (ω : Space 3) ≤ δ := by
+    have h1 : dist v (ω : Space 3) = ‖t⁻¹ • z - e0‖ := by
+      rw [dist_eq_norm, ← LinearIsometryEquiv.norm_map (reflectToE0 ω), map_sub, map_smul,
+        reflectToE0_apply]
+    rw [h1]
+    have hsq : ‖t⁻¹ • z - e0‖ ^ 2 ≤ δ ^ 2 := by
+      rw [EuclideanSpace.norm_sq_eq, Fin.sum_univ_three]
+      have hc0 : (t⁻¹ • z - e0) 0 = 0 := by
+        simp [e0, t, inv_mul_cancel₀ htpos.ne']
+      have hc1 : (t⁻¹ • z - e0) 1 = t⁻¹ * z 1 := by simp [e0]
+      have hc2 : (t⁻¹ • z - e0) 2 = t⁻¹ * z 2 := by simp [e0]
+      rw [hc0, hc1, hc2]
+      simp only [Real.norm_eq_abs, sq_abs, abs_zero, zero_pow (by norm_num : 2 ≠ 0), zero_add]
+      have hinv_le : t⁻¹ ≤ 2 := by
+        rw [inv_le_comm₀ htpos (by norm_num : (0 : ℝ) < 2)]
+        linarith
+      have hinv_pos : 0 ≤ t⁻¹ := inv_nonneg.mpr htpos.le
+      have hz1_abs : |z 1| ≤ δ / 32 := abs_le.mpr hx.2.1
+      have hz2_abs : |z 2| ≤ δ / 32 := abs_le.mpr hx.2.2
+      have hb1 : |t⁻¹ * z 1| ≤ δ / 16 := by
+        rw [abs_mul, abs_of_nonneg hinv_pos]
+        nlinarith
+      have hb2 : |t⁻¹ * z 2| ≤ δ / 16 := by
+        rw [abs_mul, abs_of_nonneg hinv_pos]
+        nlinarith
+      have hsq1 : (t⁻¹ * z 1) ^ 2 ≤ (δ / 16) ^ 2 := by
+        rw [← sq_abs]; exact pow_le_pow_left₀ (abs_nonneg _) hb1 2
+      have hsq2 : (t⁻¹ * z 2) ^ 2 ≤ (δ / 16) ^ 2 := by
+        rw [← sq_abs]; exact pow_le_pow_left₀ (abs_nonneg _) hb2 2
+      nlinarith
+    nlinarith [norm_nonneg (t⁻¹ • z - e0)]
+  have ha_in : a ∈ {x : Space 3 | ∃ s ∈ Icc (0 : ℝ) 1, dist x (a + s • (ω : Space 3)) ≤ δ} :=
+    ⟨0, ⟨le_rfl, zero_le_one⟩, by simpa using hδ.le⟩
+  have hav_in : a + v ∈ {x : Space 3 | ∃ s ∈ Icc (0 : ℝ) 1, dist x (a + s • (ω : Space 3)) ≤ δ} := by
+    refine ⟨1, ⟨zero_le_one, le_rfl⟩, ?_⟩
+    simpa [dist_eq_norm] using hv_dist
+  rcases hsub ha_in with ⟨y₁, hy₁, hy₁_eq⟩
+  rcases hsub hav_in with ⟨y₂, hy₂, hy₂_eq⟩
+  have hv_eq : v = U (y₂ - y₁) := by
+    have h1 : U y₂ - U y₁ = (a + v) - a := by rw [← hy₂_eq, ← hy₁_eq]; dsimp only; abel
+    rw [← map_sub, add_sub_cancel_left] at h1
+    exact h1.symm
+  have hx_eq : x = t • v := by
+    dsimp [v]
+    rw [smul_smul, mul_inv_cancel₀ htpos.ne', one_smul]
+  have hUx : U.symm x = t • (y₂ - y₁) := by
+    rw [hx_eq, hv_eq, map_smul, LinearIsometryEquiv.symm_apply_apply]
+  change U.symm x ∈ {z : Space 3 | z 0 ∈ Icc (-a₀) a₀ ∧ z 1 ∈ Icc (-a₁) a₁ ∧ z 2 ∈ Icc (-a₂) a₂}
+  rw [hUx]
+  simp only [mem_ofPred_eq, mem_Icc, PiLp.smul_apply, PiLp.sub_apply, smul_eq_mul]
+  refine ⟨⟨by nlinarith [hy₁.1.1, hy₁.1.2, hy₂.1.1, hy₂.1.2],
+      by nlinarith [hy₁.1.1, hy₁.1.2, hy₂.1.1, hy₂.1.2]⟩,
+    ⟨by nlinarith [hy₁.2.1.1, hy₁.2.1.2, hy₂.2.1.1, hy₂.2.1.2],
+      by nlinarith [hy₁.2.1.1, hy₁.2.1.2, hy₂.2.1.1, hy₂.2.1.2]⟩,
+    ⟨by nlinarith [hy₁.2.2.1, hy₁.2.2.2, hy₂.2.2.1, hy₂.2.2.2],
+      by nlinarith [hy₁.2.2.1, hy₁.2.2.2, hy₂.2.2.1, hy₂.2.2.2]⟩⟩
 
-private lemma two_dim_sep {δ : ℝ} (hδ : 0 < δ) (k : Fin 3) (s : Bool)
-    {u₁ u₂ : Space 3} (hu₁ : ‖u₁‖ = 1) (hu₂ : ‖u₂‖ = 1)
-    (hsep : δ ≤ ‖u₁ - u₂‖)
-    (hs₁ : 1 / 2 ≤ if s then u₁ k else -u₁ k)
-    (hs₂ : 1 / 2 ≤ if s then u₂ k else -u₂ k) :
-    ¬ (|u₁ (other1 k) - u₂ (other1 k)| < δ / 5 ∧ |u₁ (other2 k) - u₂ (other2 k)| < δ / 5) := by
-  rintro ⟨h1, h2⟩
-  have hsq1 : (u₁ k) ^ 2 + (u₁ (other1 k)) ^ 2 + (u₁ (other2 k)) ^ 2 = 1 := by
-    rw [← norm_sq_three u₁ k, hu₁, one_pow]
-  have hsq2 : (u₂ k) ^ 2 + (u₂ (other1 k)) ^ 2 + (u₂ (other2 k)) ^ 2 = 1 := by
-    rw [← norm_sq_three u₂ k, hu₂, one_pow]
-  have hb11 : |u₁ (other1 k)| ≤ 1 := by
-    have : (u₁ (other1 k)) ^ 2 ≤ 1 := by nlinarith [sq_nonneg (u₁ k), sq_nonneg (u₁ (other2 k))]
-    nlinarith [sq_abs (u₁ (other1 k)), abs_nonneg (u₁ (other1 k))]
-  have hb21 : |u₂ (other1 k)| ≤ 1 := by
-    have : (u₂ (other1 k)) ^ 2 ≤ 1 := by nlinarith [sq_nonneg (u₂ k), sq_nonneg (u₂ (other2 k))]
-    nlinarith [sq_abs (u₂ (other1 k)), abs_nonneg (u₂ (other1 k))]
-  have hb12 : |u₁ (other2 k)| ≤ 1 := by
-    have : (u₁ (other2 k)) ^ 2 ≤ 1 := by nlinarith [sq_nonneg (u₁ k), sq_nonneg (u₁ (other1 k))]
-    nlinarith [sq_abs (u₁ (other2 k)), abs_nonneg (u₁ (other2 k))]
-  have hb22 : |u₂ (other2 k)| ≤ 1 := by
-    have : (u₂ (other2 k)) ^ 2 ≤ 1 := by nlinarith [sq_nonneg (u₂ k), sq_nonneg (u₂ (other1 k))]
-    nlinarith [sq_abs (u₂ (other2 k)), abs_nonneg (u₂ (other2 k))]
-  have hsumk : 1 ≤ |u₁ k + u₂ k| := by
-    cases s <;> simp only [Bool.false_eq_true, ↓reduceIte] at hs₁ hs₂
-    · have : u₁ k + u₂ k ≤ -1 := by linarith
-      rw [abs_of_nonpos (by linarith)]
-      linarith
-    · have : 1 ≤ u₁ k + u₂ k := by linarith
-      rw [abs_of_nonneg (by linarith)]
-      exact this
-  have hdiffk : |u₁ k - u₂ k| ≤ 2 * |u₁ (other1 k) - u₂ (other1 k)| + 2 * |u₁ (other2 k) - u₂ (other2 k)| := by
-    have hmul : |u₁ k - u₂ k| * |u₁ k + u₂ k| = |(u₁ k) ^ 2 - (u₂ k) ^ 2| := by
-      rw [← abs_mul]
-      ring_nf
-    have heq : (u₁ k) ^ 2 - (u₂ k) ^ 2 =
-        (u₂ (other1 k) - u₁ (other1 k)) * (u₂ (other1 k) + u₁ (other1 k)) +
-        (u₂ (other2 k) - u₁ (other2 k)) * (u₂ (other2 k) + u₁ (other2 k)) := by
-      linarith
-    have hle1 : |(u₂ (other1 k) - u₁ (other1 k)) * (u₂ (other1 k) + u₁ (other1 k))| ≤
-        2 * |u₁ (other1 k) - u₂ (other1 k)| := by
-      rw [abs_mul, abs_sub_comm]
-      have hadd : |u₂ (other1 k) + u₁ (other1 k)| ≤ 2 :=
-        (abs_add_le _ _).trans (by linarith)
-      nlinarith [abs_nonneg (u₁ (other1 k) - u₂ (other1 k))]
-    have hle2 : |(u₂ (other2 k) - u₁ (other2 k)) * (u₂ (other2 k) + u₁ (other2 k))| ≤
-        2 * |u₁ (other2 k) - u₂ (other2 k)| := by
-      rw [abs_mul, abs_sub_comm]
-      have hadd : |u₂ (other2 k) + u₁ (other2 k)| ≤ 2 :=
-        (abs_add_le _ _).trans (by linarith)
-      nlinarith [abs_nonneg (u₁ (other2 k) - u₂ (other2 k))]
-    have hbound : |(u₁ k) ^ 2 - (u₂ k) ^ 2| ≤
-        2 * |u₁ (other1 k) - u₂ (other1 k)| + 2 * |u₁ (other2 k) - u₂ (other2 k)| := by
-      rw [heq]
-      exact (abs_add_le _ _).trans (add_le_add hle1 hle2)
-    have h1mul : |u₁ k - u₂ k| ≤ |u₁ k - u₂ k| * |u₁ k + u₂ k| := by
-      nlinarith [abs_nonneg (u₁ k - u₂ k)]
-    linarith
-  have hsqk : (u₁ k - u₂ k) ^ 2 ≤
-      8 * ((u₁ (other1 k) - u₂ (other1 k)) ^ 2 + (u₁ (other2 k) - u₂ (other2 k)) ^ 2) := by
-    have h1' : (u₁ k - u₂ k) ^ 2 ≤
-        (2 * |u₁ (other1 k) - u₂ (other1 k)| + 2 * |u₁ (other2 k) - u₂ (other2 k)|) ^ 2 := by
-      rw [← sq_abs (u₁ k - u₂ k)]
-      exact pow_le_pow_left₀ (abs_nonneg _) hdiffk 2
-    have h2' : (2 * |u₁ (other1 k) - u₂ (other1 k)| + 2 * |u₁ (other2 k) - u₂ (other2 k)|) ^ 2 ≤
-        8 * (|u₁ (other1 k) - u₂ (other1 k)| ^ 2 + |u₁ (other2 k) - u₂ (other2 k)| ^ 2) := by
-      have hsq := sq_nonneg (|u₁ (other1 k) - u₂ (other1 k)| - |u₁ (other2 k) - u₂ (other2 k)|)
-      linarith [show (2 * |u₁ (other1 k) - u₂ (other1 k)| + 2 * |u₁ (other2 k) - u₂ (other2 k)|) ^ 2 +
-          4 * (|u₁ (other1 k) - u₂ (other1 k)| - |u₁ (other2 k) - u₂ (other2 k)|) ^ 2 =
-          8 * (|u₁ (other1 k) - u₂ (other1 k)| ^ 2 + |u₁ (other2 k) - u₂ (other2 k)| ^ 2) by ring]
-    rw [sq_abs, sq_abs] at h2'
-    exact h1'.trans h2'
-  have hnorm : δ ^ 2 ≤ (u₁ k - u₂ k) ^ 2 + (u₁ (other1 k) - u₂ (other1 k)) ^ 2 +
-      (u₁ (other2 k) - u₂ (other2 k)) ^ 2 := by
-    have h1' : δ ^ 2 ≤ ‖u₁ - u₂‖ ^ 2 := pow_le_pow_left₀ (le_of_lt hδ) hsep 2
-    rw [norm_sq_three (u₁ - u₂) k] at h1'
-    simpa [PiLp.sub_apply] using h1'
-  have hs1 : (u₁ (other1 k) - u₂ (other1 k)) ^ 2 < δ ^ 2 / 25 := by
-    rw [← sq_abs (u₁ (other1 k) - u₂ (other1 k))]
-    have hlt := sq_lt_sq' (by linarith [abs_nonneg (u₁ (other1 k) - u₂ (other1 k))]) h1
-    linarith [show (δ / 5) ^ 2 = δ ^ 2 / 25 by ring]
-  have hs2 : (u₁ (other2 k) - u₂ (other2 k)) ^ 2 < δ ^ 2 / 25 := by
-    rw [← sq_abs (u₁ (other2 k) - u₂ (other2 k))]
-    have hlt := sq_lt_sq' (by linarith [abs_nonneg (u₁ (other2 k) - u₂ (other2 k))]) h2
-    linarith [show (δ / 5) ^ 2 = δ ^ 2 / 25 by ring]
-  have hδ2 : 0 < δ ^ 2 := sq_pos_of_pos hδ
-  linarith only [hnorm, hsqk, hs1, hs2, hδ2]
+end OMA.P_mo_379489_R1_H3_R1_H3_R1_H1
 
 theorem OMA.solution : OMA.R_mo_379489_R1_H3_R1_H3_R1.H1 := by
-  classical
-  intro δ hδ hδhalf Ω c hsep U x₀ a₀ a₁ a₂ ha₀ ha₁ ha₂ Ω_R hsubΩ htube
-  let a : Fin 3 → ℝ := ![a₀, a₁, a₂]
-  have ha_pos : ∀ i : Fin 3, 0 < a i := by
-    intro i; fin_cases i <;> simpa [a]
-  have ha_prod : a 0 * a 1 * a 2 = a₀ * a₁ * a₂ := by simp [a]
-  let v : Direction 3 → Space 3 := fun ω => U.symm (ω : Space 3)
-  have hv_norm : ∀ ω : Direction 3, ‖v ω‖ = 1 := by
-    intro ω
-    simp [v, mem_sphere_zero_iff_norm.mp ω.property]
-  have hv_sep : ∀ ω₁ ∈ Ω_R, ∀ ω₂ ∈ Ω_R, ω₁ ≠ ω₂ → δ ≤ ‖v ω₁ - v ω₂‖ := by
+  open OMA.P_mo_379489_R1_H3_R1_H3_R1_H1 in
+  intro δ hδpos _hδhalf Ω c hsep U x₀ a₀ a₁ a₂ ha₀ ha₁ ha₂ Ω_R hΩ_R_sub hΩ_R_in
+  have hdisj : Set.PairwiseDisjoint (Ω_R : Set (Direction 3)) (fun ω => cyl ω δ) := by
     intro ω₁ h₁ ω₂ h₂ hne
-    have h1 := hsep ω₁ (hsubΩ h₁) ω₂ (hsubΩ h₂) hne
-    rw [← dist_eq_norm]
-    simpa [v, LinearIsometryEquiv.dist_map] using h1
-  have hbox : ∀ ω ∈ Ω_R, (∀ i : Fin 3, 2 * δ ≤ a i) ∧ (∀ i : Fin 3, |v ω i| ≤ a i) := by
-    intro ω hω
-    have ht := htube ω hω
-    exact tube_box_bounds hδ U x₀ a (c ω) ω (by simpa [a] using ht)
-  let bucket : Fin 3 × Bool → Finset (Direction 3) := fun p =>
-    Ω_R.filter fun ω => 1 / 2 ≤ if p.2 then v ω p.1 else -v ω p.1
-  have hcover : Ω_R ⊆ Finset.univ.biUnion bucket := by
-    intro ω hω
-    rw [Finset.mem_biUnion]
-    have hsq : (v ω 0) ^ 2 + (v ω 1) ^ 2 + (v ω 2) ^ 2 = 1 := by
-      have h1 := norm_sq_three (v ω) 0
-      rw [hv_norm ω, one_pow] at h1
-      simpa [other1, other2] using h1.symm
-    have hex : ∃ k : Fin 3, 1 / 2 ≤ |v ω k| := by
-      by_contra h
-      push Not at h
-      have h0 : (v ω 0) ^ 2 < 1 / 4 := by
-        rw [← sq_abs (v ω 0)]
-        nlinarith [h 0, abs_nonneg (v ω 0)]
-      have h1 : (v ω 1) ^ 2 < 1 / 4 := by
-        rw [← sq_abs (v ω 1)]
-        nlinarith [h 1, abs_nonneg (v ω 1)]
-      have h2 : (v ω 2) ^ 2 < 1 / 4 := by
-        rw [← sq_abs (v ω 2)]
-        nlinarith [h 2, abs_nonneg (v ω 2)]
-      linarith
-    obtain ⟨k, hk⟩ := hex
-    by_cases hpos : 0 ≤ v ω k
-    · refine ⟨(k, true), Finset.mem_univ _, ?_⟩
-      simp only [bucket, Finset.mem_filter, ↓reduceIte]
-      exact ⟨hω, by rwa [abs_of_nonneg hpos] at hk⟩
-    · refine ⟨(k, false), Finset.mem_univ _, ?_⟩
-      simp only [bucket, Finset.mem_filter, Bool.false_eq_true, ↓reduceIte]
-      exact ⟨hω, by rwa [abs_of_neg (not_le.mp hpos)] at hk⟩
-  have hbucket_le : ∀ p : Fin 3 × Bool,
-      ((bucket p).card : ℝ) ≤ 242 * (a₀ * a₁ * a₂) / δ ^ 2 := by
-    rintro ⟨k, s⟩
-    by_cases hne : (bucket (k, s)).Nonempty
-    · obtain ⟨ω₀, hω₀⟩ := hne
-      have hω₀R : ω₀ ∈ Ω_R := (Finset.mem_filter.mp hω₀).1
-      have h2δ : ∀ i : Fin 3, 2 * δ ≤ a i := (hbox ω₀ hω₀R).1
-      have hak : 1 / 2 ≤ a k := by
-        have h1 : 1 / 2 ≤ if s then v ω₀ k else -v ω₀ k := (Finset.mem_filter.mp hω₀).2
-        have h2 : |v ω₀ k| ≤ a k := (hbox ω₀ hω₀R).2 k
-        cases s <;> simp only [Bool.false_eq_true, ↓reduceIte] at h1
-        · exact h1.trans ((neg_le_abs _).trans h2)
-        · exact h1.trans ((le_abs_self _).trans h2)
-      let i₁ := other1 k
-      let i₂ := other2 k
-      let step : ℝ := δ / 5
-      have hstep : 0 < step := by positivity
-      let N₁ : ℕ := ⌊2 * a i₁ / step⌋₊
-      let N₂ : ℕ := ⌊2 * a i₂ / step⌋₊
-      let grid : Finset (ℕ × ℕ) := Finset.range (N₁ + 1) ×ˢ Finset.range (N₂ + 1)
-      let f : Direction 3 → ℕ × ℕ := fun ω =>
-        (⌊(v ω i₁ + a i₁) / step⌋₊, ⌊(v ω i₂ + a i₂) / step⌋₊)
-      have hmaps : Set.MapsTo f (bucket (k, s)) grid := by
-        intro ω hω
-        have hωR : ω ∈ Ω_R := (Finset.mem_filter.mp hω).1
-        have hb1 : |v ω i₁| ≤ a i₁ := (hbox ω hωR).2 i₁
-        have hb2 : |v ω i₂| ≤ a i₂ := (hbox ω hωR).2 i₂
-        have hu1 : (v ω i₁ + a i₁) / step ≤ 2 * a i₁ / step :=
-          div_le_div_of_nonneg_right (by linarith [(abs_le.mp hb1).2]) (le_of_lt hstep)
-        have hu2 : (v ω i₂ + a i₂) / step ≤ 2 * a i₂ / step :=
-          div_le_div_of_nonneg_right (by linarith [(abs_le.mp hb2).2]) (le_of_lt hstep)
-        simp only [grid, f, Finset.mem_coe, Finset.mem_product, Finset.mem_range]
-        exact ⟨Nat.lt_succ_of_le (Nat.floor_mono hu1), Nat.lt_succ_of_le (Nat.floor_mono hu2)⟩
-      have hinj : Set.InjOn f (bucket (k, s)) := by
-        intro ω₁ h₁ ω₂ h₂ hEq
-        by_contra hneq
-        have h₁R : ω₁ ∈ Ω_R := (Finset.mem_filter.mp h₁).1
-        have h₂R : ω₂ ∈ Ω_R := (Finset.mem_filter.mp h₂).1
-        have hs₁ : 1 / 2 ≤ if s then v ω₁ k else -v ω₁ k := (Finset.mem_filter.mp h₁).2
-        have hs₂ : 1 / 2 ≤ if s then v ω₂ k else -v ω₂ k := (Finset.mem_filter.mp h₂).2
-        have hnn11 : 0 ≤ (v ω₁ i₁ + a i₁) / step :=
-          div_nonneg (by linarith [(abs_le.mp ((hbox ω₁ h₁R).2 i₁)).1]) (le_of_lt hstep)
-        have hnn21 : 0 ≤ (v ω₂ i₁ + a i₁) / step :=
-          div_nonneg (by linarith [(abs_le.mp ((hbox ω₂ h₂R).2 i₁)).1]) (le_of_lt hstep)
-        have hnn12 : 0 ≤ (v ω₁ i₂ + a i₂) / step :=
-          div_nonneg (by linarith [(abs_le.mp ((hbox ω₁ h₁R).2 i₂)).1]) (le_of_lt hstep)
-        have hnn22 : 0 ≤ (v ω₂ i₂ + a i₂) / step :=
-          div_nonneg (by linarith [(abs_le.mp ((hbox ω₂ h₂R).2 i₂)).1]) (le_of_lt hstep)
-        have hf1 : ⌊(v ω₁ i₁ + a i₁) / step⌋₊ = ⌊(v ω₂ i₁ + a i₁) / step⌋₊ :=
-          congrArg Prod.fst hEq
-        have hf2 : ⌊(v ω₁ i₂ + a i₂) / step⌋₊ = ⌊(v ω₂ i₂ + a i₂) / step⌋₊ :=
-          congrArg Prod.snd hEq
-        have hd1 : |v ω₁ i₁ - v ω₂ i₁| < δ / 5 := by
-          have hlt := abs_sub_lt_of_natFloor_eq hnn11 hnn21 hf1
-          have hrew : (v ω₁ i₁ + a i₁) / step - (v ω₂ i₁ + a i₁) / step =
-              (v ω₁ i₁ - v ω₂ i₁) / step := by ring
-          rw [hrew, abs_div, abs_of_pos hstep, div_lt_one hstep] at hlt
-          exact hlt
-        have hd2 : |v ω₁ i₂ - v ω₂ i₂| < δ / 5 := by
-          have hlt := abs_sub_lt_of_natFloor_eq hnn12 hnn22 hf2
-          have hrew : (v ω₁ i₂ + a i₂) / step - (v ω₂ i₂ + a i₂) / step =
-              (v ω₁ i₂ - v ω₂ i₂) / step := by ring
-          rw [hrew, abs_div, abs_of_pos hstep, div_lt_one hstep] at hlt
-          exact hlt
-        exact two_dim_sep hδ k s (hv_norm ω₁) (hv_norm ω₂)
-          (hv_sep ω₁ h₁R ω₂ h₂R hneq) hs₁ hs₂ ⟨hd1, hd2⟩
-      have hcard_nat : (bucket (k, s)).card ≤ grid.card :=
-        Finset.card_le_card_of_injOn f hmaps hinj
-      have hgrid_card : (grid.card : ℝ) = ((N₁ : ℝ) + 1) * ((N₂ : ℝ) + 1) := by
-        simp only [grid, Finset.card_product, Finset.card_range, Nat.cast_mul, Nat.cast_add,
-          Nat.cast_one]
-      have hai1 : 0 < a i₁ := ha_pos i₁
-      have hai2 : 0 < a i₂ := ha_pos i₂
-      have hN1 : (N₁ : ℝ) + 1 ≤ 11 * a i₁ / δ := by
-        have hfl : (N₁ : ℝ) ≤ 2 * a i₁ / step := Nat.floor_le (by positivity)
-        have h1 : 1 ≤ a i₁ / δ := by
-          rw [one_le_div hδ]
-          linarith [h2δ i₁]
-        have h2 : 2 * a i₁ / step = 10 * a i₁ / δ := by
-          simp only [step]; ring
-        have h3 : 10 * a i₁ / δ + a i₁ / δ = 11 * a i₁ / δ := by ring
-        linarith only [hfl, h1, h2, h3]
-      have hN2 : (N₂ : ℝ) + 1 ≤ 11 * a i₂ / δ := by
-        have hfl : (N₂ : ℝ) ≤ 2 * a i₂ / step := Nat.floor_le (by positivity)
-        have h1 : 1 ≤ a i₂ / δ := by
-          rw [one_le_div hδ]
-          linarith [h2δ i₂]
-        have h2 : 2 * a i₂ / step = 10 * a i₂ / δ := by
-          simp only [step]; ring
-        have h3 : 10 * a i₂ / δ + a i₂ / δ = 11 * a i₂ / δ := by ring
-        linarith only [hfl, h1, h2, h3]
-      have hcard_r : ((bucket (k, s)).card : ℝ) ≤ (11 * a i₁ / δ) * (11 * a i₂ / δ) := by
-        have h1 : ((bucket (k, s)).card : ℝ) ≤ (grid.card : ℝ) := by exact_mod_cast hcard_nat
-        rw [hgrid_card] at h1
-        exact h1.trans (mul_le_mul hN1 hN2 (by positivity) (by positivity))
-      have hmul : (11 * a i₁ / δ) * (11 * a i₂ / δ) ≤
-          (2 * a k) * ((11 * a i₁ / δ) * (11 * a i₂ / δ)) := by
-        have hpos : 0 ≤ (11 * a i₁ / δ) * (11 * a i₂ / δ) := by positivity
-        nlinarith only [hak, hpos]
-      have hrew : (2 * a k) * ((11 * a i₁ / δ) * (11 * a i₂ / δ)) =
-          242 * (a₀ * a₁ * a₂) / δ ^ 2 := by
-        have hp : a k * a i₁ * a i₂ = a₀ * a₁ * a₂ := by
-          rw [← ha_prod]; exact prod_three a k
-        calc (2 * a k) * ((11 * a i₁ / δ) * (11 * a i₂ / δ))
-            = 242 * (a k * a i₁ * a i₂) / δ ^ 2 := by ring
-          _ = 242 * (a₀ * a₁ * a₂) / δ ^ 2 := by rw [hp]
-      linarith
-    · rw [Finset.not_nonempty_iff_eq_empty.mp hne, Finset.card_empty, Nat.cast_zero]
-      positivity
-  have hsum : (Ω_R.card : ℝ) ≤ ∑ p : Fin 3 × Bool, ((bucket p).card : ℝ) := by
-    have h1 : Ω_R.card ≤ ∑ p : Fin 3 × Bool, (bucket p).card :=
-      (Finset.card_le_card hcover).trans Finset.card_biUnion_le
-    exact_mod_cast h1
-  have htot : ∑ p : Fin 3 × Bool, ((bucket p).card : ℝ) ≤
-      ∑ _p : Fin 3 × Bool, (242 * (a₀ * a₁ * a₂) / δ ^ 2) :=
-    Finset.sum_le_sum fun p _ => hbucket_le p
-  have hsix : ∑ _p : Fin 3 × Bool, (242 * (a₀ * a₁ * a₂) / δ ^ 2) =
-      1452 * (a₀ * a₁ * a₂) / δ ^ 2 := by
-    simp only [Finset.sum_const, Finset.card_univ, Fintype.card_prod, Fintype.card_fin,
-      Fintype.card_bool, nsmul_eq_mul]
-    ring
-  have hfin : 1452 * (a₀ * a₁ * a₂) / δ ^ 2 ≤ 4096 * (a₀ * a₁ * a₂) / δ ^ 2 := by
-    have hpos : 0 ≤ a₀ * a₁ * a₂ / δ ^ 2 := by positivity
-    have h1 : 1452 * (a₀ * a₁ * a₂) / δ ^ 2 = 1452 * (a₀ * a₁ * a₂ / δ ^ 2) := by ring
-    have h2 : 4096 * (a₀ * a₁ * a₂) / δ ^ 2 = 4096 * (a₀ * a₁ * a₂ / δ ^ 2) := by ring
-    linarith only [hpos, h1, h2]
-  linarith only [hsum, htot, hsix, hfin]
+    exact cyl_disjoint hδpos (hsep ω₁ (hΩ_R_sub h₁) ω₂ (hΩ_R_sub h₂) hne)
+  have hsub : (⋃ ω ∈ Ω_R, cyl ω δ) ⊆ diffBox U a₀ a₁ a₂ :=
+    iUnion₂_subset fun ω hω => cyl_subset_diffBox hδpos ha₀ ha₁ ha₂ (hΩ_R_in ω hω)
+  have henn : (Ω_R.card : ℝ≥0∞) * ENNReal.ofReal (δ ^ 2 / 512) ≤
+      ENNReal.ofReal (8 * (a₀ * a₁ * a₂)) := by
+    calc (Ω_R.card : ℝ≥0∞) * ENNReal.ofReal (δ ^ 2 / 512)
+        = ∑ _ω ∈ Ω_R, ENNReal.ofReal (δ ^ 2 / 512) := by simp [Finset.sum_const, nsmul_eq_mul]
+      _ = ∑ ω ∈ Ω_R, volume (cyl ω δ) :=
+          Finset.sum_congr rfl fun ω _ => (volume_cyl ω hδpos).symm
+      _ = volume (⋃ ω ∈ Ω_R, cyl ω δ) :=
+          (measure_biUnion_finset hdisj (fun ω _ => measurableSet_cyl ω δ)).symm
+      _ ≤ volume (diffBox U a₀ a₁ a₂) := measure_mono hsub
+      _ = ENNReal.ofReal (8 * (a₀ * a₁ * a₂)) := volume_diffBox U ha₀ ha₁ ha₂
+  have hreal : (Ω_R.card : ℝ) * (δ ^ 2 / 512) ≤ 8 * (a₀ * a₁ * a₂) := by
+    have h := ENNReal.toReal_mono ENNReal.ofReal_ne_top henn
+    rwa [ENNReal.toReal_mul, ENNReal.toReal_natCast, ENNReal.toReal_ofReal (by positivity),
+      ENNReal.toReal_ofReal (by positivity)] at h
+  rw [le_div_iff₀ (sq_pos_of_pos hδpos)]
+  linarith

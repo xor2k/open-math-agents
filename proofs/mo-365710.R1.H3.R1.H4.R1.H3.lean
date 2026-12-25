@@ -1,768 +1,619 @@
 import OMAReductions.R_mo_365710_R1_H3_R1_H4_R1
+import Mathlib
 
--- Step mo-365710.R1.H3.R1.H4.R1.H3: hypothesis H3 of reduction mo-365710.R1.H3.R1.H4.R1
 -- Credit: @ordinarybob
--- Simplicity of the 2nd Weyl algebra over a characteristic zero field.
 
-namespace OMA.P_mo_365710_R1_H3_R1_H4_R1_H3
+-- Credit: @bigdegenenergy
+
+/-!
+# Simplicity of the 2nd Weyl algebra over a characteristic zero field
+
+We prove `OMA.R_mo_365710_R1_H3_R1_H4_R1.H3`: every ring homomorphism
+`Φ : WeylAlgebra L 2 →+* D` from the 2nd Weyl algebra over a characteristic zero field `L`
+into a division ring `D` is injective.
+-/
 
 open OMA.S_mo_365710
 
-section WeylSimplicity
+namespace OMA.P_mo_365710_R1_H3_R1_H4_R1_H3
+
+noncomputable section WeylSimple
 
 variable {L : Type} [Field L]
 
 private abbrev W (L : Type) [Field L] := WeylAlgebra L 2
-private abbrev qW (L : Type) [Field L] : Operators L 2 →+* W L :=
+private abbrev mkW (L : Type) [Field L] : Operators L 2 →+* W L :=
   RingCon.mk' (ringConGen (WeylRel L 2))
-private abbrev x0 : W L := qW L (FreeAlgebra.ι L (.inl 0))
-private abbrev x1 : W L := qW L (FreeAlgebra.ι L (.inl 1))
-private abbrev d0 : W L := qW L (FreeAlgebra.ι L (.inr 0))
-private abbrev d1 : W L := qW L (FreeAlgebra.ι L (.inr 1))
 
-private lemma rel_eq {a b : Operators L 2} (h : WeylRel L 2 a b) : qW L a = qW L b :=
+private def x0 (L : Type) [Field L] : W L := mkW L (FreeAlgebra.ι L (.inl 0))
+private def x1 (L : Type) [Field L] : W L := mkW L (FreeAlgebra.ι L (.inl 1))
+private def d0 (L : Type) [Field L] : W L := mkW L (FreeAlgebra.ι L (.inr 0))
+private def d1 (L : Type) [Field L] : W L := mkW L (FreeAlgebra.ι L (.inr 1))
+
+private lemma weyl_rel {a b : Operators L 2} (h : WeylRel L 2 a b) : mkW L a = mkW L b :=
   Quotient.sound' (RingConGen.Rel.of _ _ h)
 
-private lemma comm_x0_x1 : Commute (x0 (L := L)) (x1 (L := L)) := by
-  simpa only [Commute, SemiconjBy, x0, x1, ← map_mul] using rel_eq (WeylRel.positions (0 : Fin 2) 1)
+private lemma comm_x0_x1 : Commute (x0 L) (x1 L) := by
+  change x0 L * x1 L = x1 L * x0 L
+  simpa only [x0, x1, map_mul] using weyl_rel (WeylRel.positions (K := L) (r := 2) 0 1)
 
-private lemma comm_d0_d1 : Commute (d0 (L := L)) (d1 (L := L)) := by
-  simpa only [Commute, SemiconjBy, d0, d1, ← map_mul] using rel_eq (WeylRel.derivatives (0 : Fin 2) 1)
+private lemma comm_d0_d1 : Commute (d0 L) (d1 L) := by
+  change d0 L * d1 L = d1 L * d0 L
+  simpa only [d0, d1, map_mul] using weyl_rel (WeylRel.derivatives (K := L) (r := 2) 0 1)
 
-private lemma comm_d0_x1 : Commute (d0 (L := L)) (x1 (L := L)) := by
-  have h := rel_eq (L := L) (WeylRel.mixed (0 : Fin 2) 1)
+private lemma comm_d0_x1 : Commute (d0 L) (x1 L) := by
+  change d0 L * x1 L = x1 L * d0 L
+  have h := weyl_rel (WeylRel.mixed (K := L) (r := 2) 0 1)
   have hne : (0 : Fin 2) ≠ 1 := by decide
-  simpa only [Commute, SemiconjBy, d0, x1, hne, ↓reduceIte, add_zero, map_mul] using h
+  simpa only [d0, x1, hne, ↓reduceIte, add_zero, map_mul] using h
 
-private lemma comm_d1_x0 : Commute (d1 (L := L)) (x0 (L := L)) := by
-  have h := rel_eq (L := L) (WeylRel.mixed (1 : Fin 2) 0)
+private lemma comm_d1_x0 : Commute (d1 L) (x0 L) := by
+  change d1 L * x0 L = x0 L * d1 L
+  have h := weyl_rel (WeylRel.mixed (K := L) (r := 2) 1 0)
   have hne : (1 : Fin 2) ≠ 0 := by decide
-  simpa only [Commute, SemiconjBy, d1, x0, hne, ↓reduceIte, add_zero, map_mul] using h
+  simpa only [d1, x0, hne, ↓reduceIte, add_zero, map_mul] using h
 
-private lemma d0_mul_x0 : (d0 (L := L)) * x0 = x0 * d0 + 1 := by
-  have h := rel_eq (L := L) (WeylRel.mixed (0 : Fin 2) 0)
+private lemma rel_d0_x0 : d0 L * x0 L = x0 L * d0 L + 1 := by
+  have h := weyl_rel (WeylRel.mixed (K := L) (r := 2) 0 0)
   simpa only [d0, x0, ↓reduceIte, map_mul, map_add, map_one] using h
 
-private lemma d1_mul_x1 : (d1 (L := L)) * x1 = x1 * d1 + 1 := by
-  have h := rel_eq (L := L) (WeylRel.mixed (1 : Fin 2) 1)
+private lemma rel_d1_x1 : d1 L * x1 L = x1 L * d1 L + 1 := by
+  have h := weyl_rel (WeylRel.mixed (K := L) (r := 2) 1 1)
   simpa only [d1, x1, ↓reduceIte, map_mul, map_add, map_one] using h
 
-private lemma weyl_pow_left {R : Type*} [Ring R] {d x : R} (hdx : d * x = x * d + 1) :
-    ∀ k : ℕ, d * x ^ k = x ^ k * d + (k : R) * x ^ (k - 1)
-  | 0 => by simp
-  | k + 1 => by
-    have ih := weyl_pow_left hdx k
+private lemma alg_comm (c : L) (w : W L) : algebraMap L (W L) c * w = w * algebraMap L (W L) c :=
+  Algebra.commutes c w
+
+private lemma comm_pow_gen {R : Type} [Ring R] {a b : R} (h : a * b = b * a + 1) :
+    ∀ n : ℕ, a * b ^ n = b ^ n * a + (n : R) * b ^ (n - 1) := by
+  intro n
+  induction n with
+  | zero => simp
+  | succ k ih =>
     cases k with
-    | zero =>
-      simp [hdx]
-    | succ k' =>
-      have hnat : ((k' + 1 : ℕ) : R) * x = x * ((k' + 1 : ℕ) : R) :=
-        (Nat.cast_commute (k' + 1) x).eq
-      simp only [Nat.add_sub_cancel] at ih ⊢
-      calc
-        d * x ^ (k' + 1 + 1) = (d * x) * x ^ (k' + 1) := by rw [pow_succ', mul_assoc]
-        _ = (x * d + 1) * x ^ (k' + 1) := by rw [hdx]
-        _ = x * (d * x ^ (k' + 1)) + x ^ (k' + 1) := by rw [add_mul, one_mul, mul_assoc]
-        _ = x * (x ^ (k' + 1) * d + ((k' + 1 : ℕ) : R) * x ^ k') + x ^ (k' + 1) := by rw [ih]
-        _ = x ^ (k' + 1 + 1) * d + (x * ((k' + 1 : ℕ) : R)) * x ^ k' + x ^ (k' + 1) := by
-          rw [mul_add, ← mul_assoc x (x ^ (k' + 1)), ← pow_succ', ← mul_assoc x]
-        _ = x ^ (k' + 1 + 1) * d + ((k' + 1 : ℕ) : R) * x ^ (k' + 1) + x ^ (k' + 1) := by
-          rw [← hnat, mul_assoc, ← pow_succ']
-        _ = x ^ (k' + 1 + 1) * d + ((k' + 1 + 1 : ℕ) : R) * x ^ (k' + 1) := by
-          rw [add_assoc, ← add_one_mul, ← Nat.cast_succ]
+    | zero => simp [h]
+    | succ m =>
+      have hk : m + 1 - 1 = m := by omega
+      have hk2 : m + 1 + 1 - 1 = m + 1 := by omega
+      rw [pow_succ', ← mul_assoc, h, add_mul, one_mul, mul_assoc, ih]
+      rw [hk, hk2, mul_add, ← mul_assoc b (b ^ (m + 1)), ← pow_succ']
+      have hcomm : b * ((m + 1 : ℕ) : R) = ((m + 1 : ℕ) : R) * b := by
+        simpa only [Nat.cast_comm] using (Nat.cast_comm (m + 1) b).symm
+      rw [← mul_assoc b ((m + 1 : ℕ) : R), hcomm, mul_assoc ((m + 1 : ℕ) : R), ← pow_succ']
+      push_cast
+      noncomm_ring
 
-private lemma weyl_pow_right {R : Type*} [Ring R] {d x : R} (hdx : d * x = x * d + 1) :
-    ∀ k : ℕ, d ^ k * x = x * d ^ k + (k : R) * d ^ (k - 1)
-  | 0 => by simp
-  | k + 1 => by
-    have ih := weyl_pow_right hdx k
+private lemma pow_comm_gen {R : Type} [Ring R] {a b : R} (h : a * b = b * a + 1) :
+    ∀ n : ℕ, a ^ n * b = b * a ^ n + (n : R) * a ^ (n - 1) := by
+  intro n
+  induction n with
+  | zero => simp
+  | succ k ih =>
     cases k with
-    | zero =>
-      simp [hdx]
-    | succ k' =>
-      have hnat : d * ((k' + 1 : ℕ) : R) = ((k' + 1 : ℕ) : R) * d :=
-        (Nat.cast_commute (k' + 1) d).symm.eq
-      simp only [Nat.add_sub_cancel] at ih ⊢
-      calc
-        d ^ (k' + 1 + 1) * x = d * (d ^ (k' + 1) * x) := by rw [pow_succ', mul_assoc]
-        _ = d * (x * d ^ (k' + 1) + ((k' + 1 : ℕ) : R) * d ^ k') := by rw [ih]
-        _ = (d * x) * d ^ (k' + 1) + (d * ((k' + 1 : ℕ) : R)) * d ^ k' := by
-          rw [mul_add, ← mul_assoc d x, ← mul_assoc d]
-        _ = (x * d + 1) * d ^ (k' + 1) + ((k' + 1 : ℕ) : R) * (d * d ^ k') := by
-          rw [hdx, hnat, mul_assoc]
-        _ = x * d ^ (k' + 1 + 1) + d ^ (k' + 1) + ((k' + 1 : ℕ) : R) * d ^ (k' + 1) := by
-          rw [add_mul, one_mul, mul_assoc, ← pow_succ', ← pow_succ']
-        _ = x * d ^ (k' + 1 + 1) + ((k' + 1 + 1 : ℕ) : R) * d ^ (k' + 1) := by
-          rw [add_assoc, add_comm (d ^ (k' + 1)), ← add_one_mul, ← Nat.cast_succ]
+    | zero => simp [h]
+    | succ m =>
+      have hk : m + 1 - 1 = m := by omega
+      have hk2 : m + 1 + 1 - 1 = m + 1 := by omega
+      rw [pow_succ, mul_assoc, h, mul_add, mul_one, ← mul_assoc, ih]
+      rw [hk, hk2, add_mul, mul_assoc b, ← pow_succ]
+      rw [mul_assoc ((m + 1 : ℕ) : R), ← pow_succ]
+      push_cast
+      noncomm_ring
 
-private abbrev Idx := ℕ × ℕ × ℕ × ℕ
+private abbrev Mon := Fin 4 →₀ ℕ
+private abbrev e (i : Fin 4) : Mon := Finsupp.single i 1
+private lemma e_self (i : Fin 4) : e i i = 1 := Finsupp.single_eq_same
+private lemma e_ne {i j : Fin 4} (h : i ≠ j) : e i j = 0 := Finsupp.single_eq_of_ne h.symm
 
-private def monW (e : Idx) : W L :=
-  (x0 (L := L)) ^ e.1 * x1 ^ e.2.1 * d0 ^ e.2.2.1 * d1 ^ e.2.2.2
+private def monVal (L : Type) [Field L] (m : Mon) : W L :=
+  x0 L ^ (m 0) * x1 L ^ (m 1) * d0 L ^ (m 2) * d1 L ^ (m 3)
 
-private noncomputable def evalW (P : Idx →₀ L) : W L :=
-  P.sum fun e r => algebraMap L (W L) r * monW e
+private def nfVal (L : Type) [Field L] (f : Mon →₀ L) : W L :=
+  f.sum (fun m c => algebraMap L (W L) c * monVal L m)
 
-private lemma evalW_zero : evalW (L := L) 0 = 0 := by
-  simp [evalW]
+private lemma nfVal_zero : nfVal L 0 = 0 := by
+  simp [nfVal]
 
-private lemma evalW_single (e : Idx) (r : L) :
-    evalW (L := L) (Finsupp.single e r) = algebraMap L (W L) r * monW e := by
-  simp [evalW]
+private lemma nfVal_add (f g : Mon →₀ L) : nfVal L (f + g) = nfVal L f + nfVal L g := by
+  unfold nfVal
+  apply Finsupp.sum_add_index'
+  · intro m; simp
+  · intro m c1 c2; rw [map_add, add_mul]
 
-private lemma evalW_add (P Q : Idx →₀ L) :
-    evalW (L := L) (P + Q) = evalW P + evalW Q := by
-  unfold evalW
-  rw [Finsupp.sum_add_index']
-  · intro _; simp
-  · intro _ _ _; rw [map_add, add_mul]
+private lemma nfVal_single (m : Mon) (c : L) :
+    nfVal L (Finsupp.single m c) = algebraMap L (W L) c * monVal L m := by
+  unfold nfVal
+  rw [Finsupp.sum_single_index]
+  simp
 
-private lemma evalW_sum {α : Type*} (s : Finset α) (f : α → Idx →₀ L) :
-    evalW (L := L) (∑ i ∈ s, f i) = ∑ i ∈ s, evalW (f i) := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp [evalW_zero]
-  | insert a s ha ih => rw [Finset.sum_insert ha, Finset.sum_insert ha, evalW_add, ih]
+private lemma nfVal_smul (a : L) (f : Mon →₀ L) :
+    nfVal L (a • f) = algebraMap L (W L) a * nfVal L f := by
+  induction f using Finsupp.induction_linear with
+  | zero => simp [nfVal_zero]
+  | add f g hf hg => rw [smul_add, nfVal_add, nfVal_add, mul_add, hf, hg]
+  | single m c =>
+    rw [Finsupp.smul_single, nfVal_single, nfVal_single, smul_eq_mul, map_mul, mul_assoc]
 
-private lemma evalW_finsupp_sum {α : Type*} {M : Type*} [Zero M]
-    (g : α →₀ M) (f : α → M → Idx →₀ L) :
-    evalW (L := L) (g.sum f) = g.sum (fun a m => evalW (f a m)) := by
-  unfold Finsupp.sum
-  exact evalW_sum g.support (fun a => f a (g a))
+private lemma monVal_mul_d1 (m : Mon) :
+    monVal L m * d1 L = monVal L (m + e 3) := by
+  unfold monVal
+  have h0 : (m + e 3) 0 = m 0 := by simp
+  have h1 : (m + e 3) 1 = m 1 := by simp
+  have h2 : (m + e 3) 2 = m 2 := by simp
+  have h3 : (m + e 3) 3 = m 3 + 1 := by simp
+  rw [h0, h1, h2, h3, pow_succ, mul_assoc]
 
-private lemma monW_mul_d1 (a b c d : ℕ) :
-    monW (L := L) (a, b, c, d) * d1 = monW (a, b, c, d + 1) := by
-  simp only [monW, pow_succ, mul_assoc]
+private lemma monVal_mul_d0 (m : Mon) :
+    monVal L m * d0 L = monVal L (m + e 2) := by
+  unfold monVal
+  have h0 : (m + e 2) 0 = m 0 := by simp
+  have h1 : (m + e 2) 1 = m 1 := by simp
+  have h2 : (m + e 2) 2 = m 2 + 1 := by simp
+  have h3 : (m + e 2) 3 = m 3 := by simp
+  have hc : Commute (d1 L ^ (m 3)) (d0 L) := (Commute.symm comm_d0_d1).pow_left (m 3)
+  rw [h0, h1, h2, h3, mul_assoc (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2), hc.eq,
+      ← mul_assoc (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2),
+      mul_assoc (x0 L ^ m 0 * x1 L ^ m 1), ← pow_succ]
 
-private lemma monW_mul_d0 (a b c d : ℕ) :
-    monW (L := L) (a, b, c, d) * d0 = monW (a, b, c + 1, d) := by
-  have hc : (d1 (L := L)) ^ d * d0 = d0 * d1 ^ d :=
-    (comm_d0_d1.symm.pow_left d).eq
-  simp only [monW]
-  calc
-    x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d * d0
-        = x0 ^ a * x1 ^ b * d0 ^ c * (d1 ^ d * d0) := by simp only [mul_assoc]
-    _ = x0 ^ a * x1 ^ b * d0 ^ c * (d0 * d1 ^ d) := by rw [hc]
-    _ = x0 ^ a * x1 ^ b * (d0 ^ c * d0) * d1 ^ d := by simp only [mul_assoc]
-    _ = x0 ^ a * x1 ^ b * d0 ^ (c + 1) * d1 ^ d := by rw [← pow_succ]
+private lemma monVal_mul_x1 (m : Mon) :
+    monVal L m * x1 L =
+      monVal L (m + e 1) +
+      (if m 3 = 0 then 0 else algebraMap L (W L) (m 3 : L) * monVal L (m - e 3)) := by
+  have h0 : (m + e 1) 0 = m 0 := by simp
+  have h1 : (m + e 1) 1 = m 1 + 1 := by simp
+  have h2 : (m + e 1) 2 = m 2 := by simp
+  have h3 : (m + e 1) 3 = m 3 := by simp
+  have hc_d0x1 : Commute (d0 L ^ m 2) (x1 L) := (comm_d0_x1 (L := L)).pow_left (m 2)
+  have hd1x1 : d1 L ^ m 3 * x1 L = x1 L * d1 L ^ m 3 + (m 3 : W L) * d1 L ^ (m 3 - 1) :=
+    pow_comm_gen (rel_d1_x1 (L := L)) (m 3)
+  have hmain : monVal L m * x1 L =
+      monVal L (m + e 1) +
+      (m 3 : W L) * (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2 * d1 L ^ (m 3 - 1)) := by
+    unfold monVal
+    rw [h0, h1, h2, h3, mul_assoc (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2), hd1x1, mul_add]
+    congr 1
+    · rw [← mul_assoc (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2),
+          mul_assoc (x0 L ^ m 0 * x1 L ^ m 1), hc_d0x1.eq,
+          ← mul_assoc (x0 L ^ m 0 * x1 L ^ m 1), mul_assoc (x0 L ^ m 0), ← pow_succ]
+    · rw [← mul_assoc (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2),
+          ← Nat.cast_comm (m 3) (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2), mul_assoc]
+  rw [hmain]
+  split_ifs with hm3
+  · simp [hm3]
+  · congr 1
+    rw [map_natCast]
+    congr 1
+    unfold monVal
+    have hs0 : (m - e 3) 0 = m 0 := by simp
+    have hs1 : (m - e 3) 1 = m 1 := by simp
+    have hs2 : (m - e 3) 2 = m 2 := by simp
+    have hs3 : (m - e 3) 3 = m 3 - 1 := by simp
+    rw [hs0, hs1, hs2, hs3]
 
-private lemma monW_mul_x1 (a b c d : ℕ) :
-    monW (L := L) (a, b, c, d) * x1 =
-      monW (a, b + 1, c, d) + algebraMap L (W L) (d : L) * monW (a, b, c, d - 1) := by
-  have hc0 : (d0 (L := L)) ^ c * x1 = x1 * d0 ^ c := (comm_d0_x1.pow_left c).eq
-  have h1 := weyl_pow_right (d1_mul_x1 (L := L)) d
-  have hnat : (d : W L) = algebraMap L (W L) (d : L) := by simp
-  simp only [monW]
-  rw [mul_assoc (x0 ^ a * x1 ^ b * d0 ^ c) (d1 ^ d) x1, h1, mul_add]
-  congr 1
-  · calc
-      (x0 (L := L)) ^ a * x1 ^ b * d0 ^ c * (x1 * d1 ^ d)
-          = x0 ^ a * x1 ^ b * (d0 ^ c * x1) * d1 ^ d := by simp only [mul_assoc]
-      _ = x0 ^ a * x1 ^ b * (x1 * d0 ^ c) * d1 ^ d := by rw [hc0]
-      _ = x0 ^ a * (x1 ^ b * x1) * d0 ^ c * d1 ^ d := by simp only [mul_assoc]
-      _ = x0 ^ a * x1 ^ (b + 1) * d0 ^ c * d1 ^ d := by rw [← pow_succ]
-  · rw [hnat, ← mul_assoc, ← Algebra.commutes (d : L) (x0 ^ a * x1 ^ b * d0 ^ c), mul_assoc]
+private lemma monVal_mul_x0 (m : Mon) :
+    monVal L m * x0 L =
+      monVal L (m + e 0) +
+      (if m 2 = 0 then 0 else algebraMap L (W L) (m 2 : L) * monVal L (m - e 2)) := by
+  have h0 : (m + e 0) 0 = m 0 + 1 := by simp
+  have h1 : (m + e 0) 1 = m 1 := by simp
+  have h2 : (m + e 0) 2 = m 2 := by simp
+  have h3 : (m + e 0) 3 = m 3 := by simp
+  have hc_d1x0 : Commute (d1 L ^ m 3) (x0 L) := (comm_d1_x0 (L := L)).pow_left (m 3)
+  have hc_x1x0 : Commute (x1 L ^ m 1) (x0 L) := (Commute.symm (comm_x0_x1 (L := L))).pow_left (m 1)
+  have hd0x0 : d0 L ^ m 2 * x0 L = x0 L * d0 L ^ m 2 + (m 2 : W L) * d0 L ^ (m 2 - 1) :=
+    pow_comm_gen (rel_d0_x0 (L := L)) (m 2)
+  have hmain : monVal L m * x0 L =
+      monVal L (m + e 0) +
+      (m 2 : W L) * (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ (m 2 - 1) * d1 L ^ m 3) := by
+    unfold monVal
+    rw [h0, h1, h2, h3, mul_assoc (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2), hc_d1x0.eq,
+        ← mul_assoc (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2),
+        mul_assoc (x0 L ^ m 0 * x1 L ^ m 1), hd0x0, mul_add, add_mul]
+    congr 1
+    · rw [← mul_assoc (x0 L ^ m 0 * x1 L ^ m 1), mul_assoc (x0 L ^ m 0), hc_x1x0.eq,
+          ← mul_assoc (x0 L ^ m 0), ← pow_succ]
+    · rw [← mul_assoc (x0 L ^ m 0 * x1 L ^ m 1),
+          ← Nat.cast_comm (m 2) (x0 L ^ m 0 * x1 L ^ m 1), mul_assoc ((m 2 : W L)),
+          mul_assoc ((m 2 : W L))]
+  rw [hmain]
+  split_ifs with hm2
+  · simp [hm2]
+  · congr 1
+    rw [map_natCast]
+    congr 1
+    unfold monVal
+    have hs0 : (m - e 2) 0 = m 0 := by simp
+    have hs1 : (m - e 2) 1 = m 1 := by simp
+    have hs2 : (m - e 2) 2 = m 2 - 1 := by simp
+    have hs3 : (m - e 2) 3 = m 3 := by simp
+    rw [hs0, hs1, hs2, hs3]
 
-private lemma monW_mul_x0 (a b c d : ℕ) :
-    monW (L := L) (a, b, c, d) * x0 =
-      monW (a + 1, b, c, d) + algebraMap L (W L) (c : L) * monW (a, b, c - 1, d) := by
-  have hcd1 : (d1 (L := L)) ^ d * x0 = x0 * d1 ^ d := (comm_d1_x0.pow_left d).eq
-  have hcx1 : (x1 (L := L)) ^ b * x0 = x0 * x1 ^ b := (comm_x0_x1.symm.pow_left b).eq
-  have h0 := weyl_pow_right (d0_mul_x0 (L := L)) c
-  have hnat : (c : W L) = algebraMap L (W L) (c : L) := by simp
-  simp only [monW]
-  calc
-    x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d * x0
-        = x0 ^ a * x1 ^ b * d0 ^ c * (d1 ^ d * x0) := by simp only [mul_assoc]
-    _ = x0 ^ a * x1 ^ b * d0 ^ c * (x0 * d1 ^ d) := by rw [hcd1]
-    _ = x0 ^ a * x1 ^ b * (d0 ^ c * x0) * d1 ^ d := by simp only [mul_assoc]
-    _ = x0 ^ a * x1 ^ b * (x0 * d0 ^ c + (c : W L) * d0 ^ (c - 1)) * d1 ^ d := by rw [h0]
-    _ = x0 ^ a * x1 ^ b * (x0 * d0 ^ c) * d1 ^ d +
-          x0 ^ a * x1 ^ b * ((c : W L) * d0 ^ (c - 1)) * d1 ^ d := by rw [mul_add, add_mul]
-    _ = x0 ^ (a + 1) * x1 ^ b * d0 ^ c * d1 ^ d +
-          algebraMap L (W L) (c : L) * (x0 ^ a * x1 ^ b * d0 ^ (c - 1) * d1 ^ d) := by
-        congr 1
-        · calc
-            x0 ^ a * x1 ^ b * (x0 * d0 ^ c) * d1 ^ d
-                = x0 ^ a * (x1 ^ b * x0) * d0 ^ c * d1 ^ d := by simp only [mul_assoc]
-            _ = x0 ^ a * (x0 * x1 ^ b) * d0 ^ c * d1 ^ d := by rw [hcx1]
-            _ = (x0 ^ a * x0) * x1 ^ b * d0 ^ c * d1 ^ d := by simp only [mul_assoc]
-            _ = x0 ^ (a + 1) * x1 ^ b * d0 ^ c * d1 ^ d := by rw [← pow_succ]
-        · rw [hnat, ← mul_assoc (x0 ^ a * x1 ^ b),
-              ← Algebra.commutes (c : L) (x0 ^ a * x1 ^ b)]
-          simp only [mul_assoc]
-
-private lemma range_evalW_mul_gen (P : Idx →₀ L) (g : Fin 2 ⊕ Fin 2) :
-    ∃ Q : Idx →₀ L, evalW (L := L) P * qW L (FreeAlgebra.ι L g) = evalW Q := by
-  have step_single : ∀ (e : Idx) (r : L),
-      ∃ Q : Idx →₀ L, (algebraMap L (W L) r * monW e) * qW L (FreeAlgebra.ι L g) = evalW Q := by
-    intro ⟨a, b, c, d⟩ r
-    rcases g with i | i <;> fin_cases i
-    · refine ⟨Finsupp.single (a + 1, b, c, d) r + Finsupp.single (a, b, c - 1, d) (r * (c : L)), ?_⟩
-      change algebraMap L (W L) r * monW (a, b, c, d) * x0 = _
-      rw [mul_assoc, monW_mul_x0, mul_add, evalW_add, evalW_single, evalW_single, map_mul, mul_assoc]
-    · refine ⟨Finsupp.single (a, b + 1, c, d) r + Finsupp.single (a, b, c, d - 1) (r * (d : L)), ?_⟩
-      change algebraMap L (W L) r * monW (a, b, c, d) * x1 = _
-      rw [mul_assoc, monW_mul_x1, mul_add, evalW_add, evalW_single, evalW_single, map_mul, mul_assoc]
-    · refine ⟨Finsupp.single (a, b, c + 1, d) r, ?_⟩
-      change algebraMap L (W L) r * monW (a, b, c, d) * d0 = _
-      rw [mul_assoc, monW_mul_d0, evalW_single]
-    · refine ⟨Finsupp.single (a, b, c, d + 1) r, ?_⟩
-      change algebraMap L (W L) r * monW (a, b, c, d) * d1 = _
-      rw [mul_assoc, monW_mul_d1, evalW_single]
-  classical
-  induction P using Finsupp.induction_linear with
-  | zero => exact ⟨0, by simp [evalW_zero]⟩
-  | add P1 P2 h1 h2 =>
-    rcases h1 with ⟨Q1, hQ1⟩
-    rcases h2 with ⟨Q2, hQ2⟩
-    exact ⟨Q1 + Q2, by rw [evalW_add, add_mul, hQ1, hQ2, evalW_add]⟩
-  | single e r =>
-    rw [evalW_single]
-    exact step_single e r
-
-private lemma evalW_surjective : Function.Surjective (evalW (L := L)) := by
-  have hmul : ∀ (p : Operators L 2) (P : Idx →₀ L),
-      ∃ Q : Idx →₀ L, evalW (L := L) P * qW L p = evalW Q := by
-    intro p
-    induction p using FreeAlgebra.induction with
-    | grade0 r =>
-      intro P
-      refine ⟨r • P, ?_⟩
-      have halg : qW L (algebraMap L (Operators L 2) r) = algebraMap L (W L) r := rfl
-      rw [halg, ← Algebra.commutes r (evalW P)]
-      classical
-      induction P using Finsupp.induction_linear with
-      | zero => simp [evalW_zero]
-      | add P1 P2 h1 h2 => rw [smul_add, evalW_add, evalW_add, mul_add, h1, h2]
-      | single e s => rw [Finsupp.smul_single, evalW_single, evalW_single, smul_eq_mul, map_mul, mul_assoc]
-    | grade1 g =>
-      intro P
-      exact range_evalW_mul_gen P g
-    | add p1 p2 h1 h2 =>
-      intro P
-      rcases h1 P with ⟨Q1, hQ1⟩
-      rcases h2 P with ⟨Q2, hQ2⟩
-      exact ⟨Q1 + Q2, by rw [map_add, mul_add, hQ1, hQ2, evalW_add]⟩
-    | mul p1 p2 h1 h2 =>
-      intro P
-      rcases h1 P with ⟨Q1, hQ1⟩
-      rcases h2 Q1 with ⟨Q2, hQ2⟩
-      exact ⟨Q2, by rw [map_mul, ← mul_assoc, hQ1, hQ2]⟩
+private lemma nfVal_surjective : Function.Surjective (nfVal L) := by
+  have hmul_gen : ∀ (f : Mon →₀ L) (g : Fin 2 ⊕ Fin 2),
+      ∃ f' : Mon →₀ L, nfVal L f' = nfVal L f * mkW L (FreeAlgebra.ι L g) := by
+    intro f g
+    induction f using Finsupp.induction_linear with
+    | zero => exact ⟨0, by simp [nfVal_zero]⟩
+    | add f1 f2 h1 h2 =>
+      rcases h1 with ⟨f1', hf1⟩
+      rcases h2 with ⟨f2', hf2⟩
+      exact ⟨f1' + f2', by rw [nfVal_add, hf1, hf2, nfVal_add, add_mul]⟩
+    | single m c =>
+      rw [nfVal_single]
+      cases g with
+      | inl i =>
+        fin_cases i
+        · change ∃ f', nfVal L f' = algebraMap L (W L) c * monVal L m * x0 L
+          rw [mul_assoc, monVal_mul_x0]
+          by_cases hm2 : m 2 = 0
+          · refine ⟨Finsupp.single (m + e 0) c, ?_⟩
+            simp [hm2, nfVal_single]
+          · refine ⟨Finsupp.single (m + e 0) c +
+                Finsupp.single (m - e 2) (c * (m 2 : L)), ?_⟩
+            rw [nfVal_add, nfVal_single, nfVal_single, if_neg hm2, mul_add, map_mul, mul_assoc]
+        · change ∃ f', nfVal L f' = algebraMap L (W L) c * monVal L m * x1 L
+          rw [mul_assoc, monVal_mul_x1]
+          by_cases hm3 : m 3 = 0
+          · refine ⟨Finsupp.single (m + e 1) c, ?_⟩
+            simp [hm3, nfVal_single]
+          · refine ⟨Finsupp.single (m + e 1) c +
+                Finsupp.single (m - e 3) (c * (m 3 : L)), ?_⟩
+            rw [nfVal_add, nfVal_single, nfVal_single, if_neg hm3, mul_add, map_mul, mul_assoc]
+      | inr i =>
+        fin_cases i
+        · change ∃ f', nfVal L f' = algebraMap L (W L) c * monVal L m * d0 L
+          refine ⟨Finsupp.single (m + e 2) c, ?_⟩
+          rw [nfVal_single, mul_assoc, monVal_mul_d0]
+        · change ∃ f', nfVal L f' = algebraMap L (W L) c * monVal L m * d1 L
+          refine ⟨Finsupp.single (m + e 3) c, ?_⟩
+          rw [nfVal_single, mul_assoc, monVal_mul_d1]
+  have hmul_free : ∀ (q : Operators L 2) (f : Mon →₀ L),
+      ∃ f' : Mon →₀ L, nfVal L f' = nfVal L f * mkW L q := by
+    intro q
+    induction q using FreeAlgebra.induction with
+    | grade0 a =>
+      intro f
+      refine ⟨a • f, ?_⟩
+      have h1 : mkW L (algebraMap L (Operators L 2) a) = algebraMap L (W L) a := rfl
+      rw [h1, nfVal_smul, alg_comm]
+    | grade1 g => intro f; exact hmul_gen f g
+    | add p q hp hq =>
+      intro f
+      rcases hp f with ⟨f1, hf1⟩
+      rcases hq f with ⟨f2, hf2⟩
+      exact ⟨f1 + f2, by rw [nfVal_add, hf1, hf2, map_add, mul_add]⟩
+    | mul p q hp hq =>
+      intro f
+      rcases hp f with ⟨f1, hf1⟩
+      rcases hq f1 with ⟨f2, hf2⟩
+      exact ⟨f2, by rw [hf2, hf1, map_mul, mul_assoc]⟩
   intro w
-  rcases Quotient.exists_rep w with ⟨p, rfl⟩
-  rcases hmul p (Finsupp.single (0, 0, 0, 0) 1) with ⟨Q, hQ⟩
-  refine ⟨Q, ?_⟩
-  have h1 : evalW (L := L) (Finsupp.single (0, 0, 0, 0) 1) = 1 := by
-    simp [evalW_single, monW]
-  rw [h1, one_mul] at hQ
-  exact hQ.symm
+  rcases Quotient.exists_rep w with ⟨q, rfl⟩
+  rcases hmul_free q (Finsupp.single (0 : Mon) (1 : L)) with ⟨f', hf'⟩
+  refine ⟨f', ?_⟩
+  have h1 : nfVal L (Finsupp.single (0 : Mon) (1 : L)) = 1 := by
+    rw [nfVal_single, map_one, one_mul]
+    simp [monVal]
+  rw [hf', h1, one_mul]
+  rfl
 
-private noncomputable def diff0 (P : Idx →₀ L) : Idx →₀ L :=
-  P.sum fun e r => match e.1 with
-    | 0 => 0
-    | a' + 1 => Finsupp.single (a', e.2.1, e.2.2.1, e.2.2.2) (r * ((a' + 1 : ℕ) : L))
+private def derivF (L : Type) [Field L] (i : Fin 4) (f : Mon →₀ L) : Mon →₀ L :=
+  f.sum (fun m c => if m i = 0 then 0 else Finsupp.single (m - e i) ((m i : L) * c))
 
-private noncomputable def diff1 (P : Idx →₀ L) : Idx →₀ L :=
-  P.sum fun e r => match e.2.1 with
-    | 0 => 0
-    | b' + 1 => Finsupp.single (e.1, b', e.2.2.1, e.2.2.2) (r * ((b' + 1 : ℕ) : L))
+private lemma derivF_zero (i : Fin 4) : derivF L i 0 = 0 := by simp [derivF]
 
-private noncomputable def diff2 (P : Idx →₀ L) : Idx →₀ L :=
-  P.sum fun e r => match e.2.2.1 with
-    | 0 => 0
-    | c' + 1 => Finsupp.single (e.1, e.2.1, c', e.2.2.2) (r * ((c' + 1 : ℕ) : L))
-
-private noncomputable def diff3 (P : Idx →₀ L) : Idx →₀ L :=
-  P.sum fun e r => match e.2.2.2 with
-    | 0 => 0
-    | d' + 1 => Finsupp.single (e.1, e.2.1, e.2.2.1, d') (r * ((d' + 1 : ℕ) : L))
-
-private lemma diff0_apply (P : Idx →₀ L) (a b c d : ℕ) :
-    diff0 P (a, b, c, d) = P (a + 1, b, c, d) * ((a + 1 : ℕ) : L) := by
-  classical
-  unfold diff0
-  rw [Finsupp.sum_apply]
-  unfold Finsupp.sum
-  by_cases hmem : (a + 1, b, c, d) ∈ P.support
-  · rw [Finset.sum_eq_single (a + 1, b, c, d)]
+private lemma derivF_add (i : Fin 4) (f g : Mon →₀ L) :
+    derivF L i (f + g) = derivF L i f + derivF L i g := by
+  unfold derivF
+  apply Finsupp.sum_add_index'
+  · intro m; split_ifs <;> simp
+  · intro m c1 c2
+    split_ifs
     · simp
-    · intro e _ hne
-      rcases e with ⟨ea, eb, ec, ed⟩
-      cases ea with
-      | zero => simp
-      | succ ea' =>
-        simp only [Finsupp.single_apply]
-        split_ifs with heq
-        · exfalso
-          apply hne
-          rcases Prod.mk.inj heq with ⟨rfl, h2⟩
-          rcases Prod.mk.inj h2 with ⟨rfl, h3⟩
-          rcases Prod.mk.inj h3 with ⟨rfl, rfl⟩
-          rfl
-        · rfl
-    · intro habs; exact (habs hmem).elim
-  · have hzero : P (a + 1, b, c, d) = 0 := Finsupp.notMem_support_iff.mp hmem
-    rw [hzero, zero_mul]
-    apply Finset.sum_eq_zero
-    intro e he
-    rcases e with ⟨ea, eb, ec, ed⟩
-    cases ea with
-    | zero => simp
-    | succ ea' =>
-      simp only [Finsupp.single_apply]
-      split_ifs with heq
-      · exfalso
-        apply hmem
-        rcases Prod.mk.inj heq with ⟨rfl, h2⟩
-        rcases Prod.mk.inj h2 with ⟨rfl, h3⟩
-        rcases Prod.mk.inj h3 with ⟨rfl, rfl⟩
-        exact he
-      · rfl
+    · rw [mul_add, Finsupp.single_add]
 
-private lemma diff1_apply (P : Idx →₀ L) (a b c d : ℕ) :
-    diff1 P (a, b, c, d) = P (a, b + 1, c, d) * ((b + 1 : ℕ) : L) := by
-  classical
-  unfold diff1
-  rw [Finsupp.sum_apply]
-  unfold Finsupp.sum
-  by_cases hmem : (a, b + 1, c, d) ∈ P.support
-  · rw [Finset.sum_eq_single (a, b + 1, c, d)]
-    · simp
-    · intro e _ hne
-      rcases e with ⟨ea, eb, ec, ed⟩
-      cases eb with
-      | zero => simp
-      | succ eb' =>
-        simp only [Finsupp.single_apply]
-        split_ifs with heq
-        · exfalso
-          apply hne
-          rcases Prod.mk.inj heq with ⟨rfl, h2⟩
-          rcases Prod.mk.inj h2 with ⟨rfl, h3⟩
-          rcases Prod.mk.inj h3 with ⟨rfl, rfl⟩
-          rfl
-        · rfl
-    · intro habs; exact (habs hmem).elim
-  · have hzero : P (a, b + 1, c, d) = 0 := Finsupp.notMem_support_iff.mp hmem
-    rw [hzero, zero_mul]
-    apply Finset.sum_eq_zero
-    intro e he
-    rcases e with ⟨ea, eb, ec, ed⟩
-    cases eb with
-    | zero => simp
-    | succ eb' =>
-      simp only [Finsupp.single_apply]
-      split_ifs with heq
-      · exfalso
-        apply hmem
-        rcases Prod.mk.inj heq with ⟨rfl, h2⟩
-        rcases Prod.mk.inj h2 with ⟨rfl, h3⟩
-        rcases Prod.mk.inj h3 with ⟨rfl, rfl⟩
-        exact he
-      · rfl
+private lemma derivF_single (i : Fin 4) (m : Mon) (c : L) :
+    derivF L i (Finsupp.single m c) =
+      if m i = 0 then 0 else Finsupp.single (m - e i) ((m i : L) * c) := by
+  unfold derivF
+  rw [Finsupp.sum_single_index]
+  split_ifs <;> simp
 
-private lemma diff2_apply (P : Idx →₀ L) (a b c d : ℕ) :
-    diff2 P (a, b, c, d) = P (a, b, c + 1, d) * ((c + 1 : ℕ) : L) := by
-  classical
-  unfold diff2
-  rw [Finsupp.sum_apply]
-  unfold Finsupp.sum
-  by_cases hmem : (a, b, c + 1, d) ∈ P.support
-  · rw [Finset.sum_eq_single (a, b, c + 1, d)]
-    · simp
-    · intro e _ hne
-      rcases e with ⟨ea, eb, ec, ed⟩
-      cases ec with
-      | zero => simp
-      | succ ec' =>
-        simp only [Finsupp.single_apply]
-        split_ifs with heq
-        · exfalso
-          apply hne
-          rcases Prod.mk.inj heq with ⟨rfl, h2⟩
-          rcases Prod.mk.inj h2 with ⟨rfl, h3⟩
-          rcases Prod.mk.inj h3 with ⟨rfl, rfl⟩
-          rfl
-        · rfl
-    · intro habs; exact (habs hmem).elim
-  · have hzero : P (a, b, c + 1, d) = 0 := Finsupp.notMem_support_iff.mp hmem
-    rw [hzero, zero_mul]
-    apply Finset.sum_eq_zero
-    intro e he
-    rcases e with ⟨ea, eb, ec, ed⟩
-    cases ec with
-    | zero => simp
-    | succ ec' =>
-      simp only [Finsupp.single_apply]
-      split_ifs with heq
-      · exfalso
-        apply hmem
-        rcases Prod.mk.inj heq with ⟨rfl, h2⟩
-        rcases Prod.mk.inj h2 with ⟨rfl, h3⟩
-        rcases Prod.mk.inj h3 with ⟨rfl, rfl⟩
-        exact he
-      · rfl
+private lemma x0_mul_monVal (m : Mon) :
+    x0 L * monVal L m = monVal L (m + e 0) := by
+  unfold monVal
+  have h0 : (m + e 0) 0 = m 0 + 1 := by simp
+  have h1 : (m + e 0) 1 = m 1 := by simp
+  have h2 : (m + e 0) 2 = m 2 := by simp
+  have h3 : (m + e 0) 3 = m 3 := by simp
+  rw [h0, h1, h2, h3, pow_succ']
+  simp only [mul_assoc]
 
-private lemma diff3_apply (P : Idx →₀ L) (a b c d : ℕ) :
-    diff3 P (a, b, c, d) = P (a, b, c, d + 1) * ((d + 1 : ℕ) : L) := by
-  classical
-  unfold diff3
-  rw [Finsupp.sum_apply]
-  unfold Finsupp.sum
-  by_cases hmem : (a, b, c, d + 1) ∈ P.support
-  · rw [Finset.sum_eq_single (a, b, c, d + 1)]
-    · simp
-    · intro e _ hne
-      rcases e with ⟨ea, eb, ec, ed⟩
-      cases ed with
-      | zero => simp
-      | succ ed' =>
-        simp only [Finsupp.single_apply]
-        split_ifs with heq
-        · exfalso
-          apply hne
-          rcases Prod.mk.inj heq with ⟨rfl, h2⟩
-          rcases Prod.mk.inj h2 with ⟨rfl, h3⟩
-          rcases Prod.mk.inj h3 with ⟨rfl, rfl⟩
-          rfl
-        · rfl
-    · intro habs; exact (habs hmem).elim
-  · have hzero : P (a, b, c, d + 1) = 0 := Finsupp.notMem_support_iff.mp hmem
-    rw [hzero, zero_mul]
-    apply Finset.sum_eq_zero
-    intro e he
-    rcases e with ⟨ea, eb, ec, ed⟩
-    cases ed with
-    | zero => simp
-    | succ ed' =>
-      simp only [Finsupp.single_apply]
-      split_ifs with heq
-      · exfalso
-        apply hmem
-        rcases Prod.mk.inj heq with ⟨rfl, h2⟩
-        rcases Prod.mk.inj h2 with ⟨rfl, h3⟩
-        rcases Prod.mk.inj h3 with ⟨rfl, rfl⟩
-        exact he
-      · rfl
+private lemma x1_mul_monVal (m : Mon) :
+    x1 L * monVal L m = monVal L (m + e 1) := by
+  unfold monVal
+  have h0 : (m + e 1) 0 = m 0 := by simp
+  have h1 : (m + e 1) 1 = m 1 + 1 := by simp
+  have h2 : (m + e 1) 2 = m 2 := by simp
+  have h3 : (m + e 1) 3 = m 3 := by simp
+  have hc : Commute (x1 L) (x0 L ^ m 0) := (Commute.symm (comm_x0_x1 (L := L))).pow_right (m 0)
+  rw [h0, h1, h2, h3, ← mul_assoc (x1 L), ← mul_assoc (x1 L), ← mul_assoc (x1 L), hc.eq,
+      mul_assoc (x0 L ^ m 0), ← pow_succ']
 
-private lemma evalW_diff0 (P : Idx →₀ L) :
-    evalW (L := L) (diff0 P) = d0 * evalW P - evalW P * d0 := by
-  unfold diff0
-  rw [evalW_finsupp_sum]
-  unfold evalW Finsupp.sum
-  rw [Finset.mul_sum, Finset.sum_mul, ← Finset.sum_sub_distrib]
-  refine Finset.sum_congr rfl fun e _ => ?_
-  rcases e with ⟨a, b, c, d⟩
-  have hr : d0 * algebraMap L (W L) (P (a, b, c, d)) =
-      algebraMap L (W L) (P (a, b, c, d)) * d0 :=
-    (Algebra.commutes (P (a, b, c, d)) d0).symm
-  rw [← mul_assoc d0, hr, mul_assoc (algebraMap L (W L) (P (a, b, c, d))),
-      mul_assoc (algebraMap L (W L) (P (a, b, c, d))), ← mul_sub]
-  have hd0x : d0 * monW (L := L) (a, b, c, d) - monW (a, b, c, d) * d0 =
-      algebraMap L (W L) (a : L) * monW (a - 1, b, c, d) := by
-    have hdx := weyl_pow_left (d0_mul_x0 (L := L)) a
-    have hcx1 : (d0 (L := L)) * x1 ^ b = x1 ^ b * d0 := (comm_d0_x1.pow_right b).eq
-    have hcd0 : (d0 (L := L)) * d0 ^ c = d0 ^ c * d0 := (Commute.refl d0).pow_right c
-    have hcd1 : (d0 (L := L)) * d1 ^ d = d1 ^ d * d0 := (comm_d0_d1.pow_right d).eq
-    have hnat : (a : W L) = algebraMap L (W L) (a : L) := by simp
-    have hlhs : d0 * monW (L := L) (a, b, c, d) =
-        monW (a, b, c, d) * d0 + algebraMap L (W L) (a : L) * monW (a - 1, b, c, d) := by
-      simp only [monW]
+private lemma d0_mul_monVal (m : Mon) :
+    d0 L * monVal L m =
+      monVal L (m + e 2) +
+      (if m 0 = 0 then 0 else algebraMap L (W L) (m 0 : L) * monVal L (m - e 0)) := by
+  have h0 : (m + e 2) 0 = m 0 := by simp
+  have h1 : (m + e 2) 1 = m 1 := by simp
+  have h2 : (m + e 2) 2 = m 2 + 1 := by simp
+  have h3 : (m + e 2) 3 = m 3 := by simp
+  have hc_d0x1 : Commute (d0 L) (x1 L ^ m 1) := (comm_d0_x1 (L := L)).pow_right (m 1)
+  have hd0x0 : d0 L * x0 L ^ m 0 = x0 L ^ m 0 * d0 L + (m 0 : W L) * x0 L ^ (m 0 - 1) :=
+    comm_pow_gen (rel_d0_x0 (L := L)) (m 0)
+  have hmain : d0 L * monVal L m =
+      monVal L (m + e 2) +
+      (m 0 : W L) * (x0 L ^ (m 0 - 1) * x1 L ^ m 1 * d0 L ^ m 2 * d1 L ^ m 3) := by
+    unfold monVal
+    rw [h0, h1, h2, h3, ← mul_assoc (d0 L), ← mul_assoc (d0 L), ← mul_assoc (d0 L), hd0x0,
+        add_mul, add_mul, add_mul]
+    congr 1
+    · rw [mul_assoc (x0 L ^ m 0), hc_d0x1.eq, ← mul_assoc (x0 L ^ m 0),
+          mul_assoc (x0 L ^ m 0 * x1 L ^ m 1), ← pow_succ']
+    · simp only [mul_assoc]
+  rw [hmain]
+  split_ifs with hm0
+  · simp [hm0]
+  · congr 1
+    rw [map_natCast]
+    congr 1
+    unfold monVal
+    have hs0 : (m - e 0) 0 = m 0 - 1 := by simp
+    have hs1 : (m - e 0) 1 = m 1 := by simp
+    have hs2 : (m - e 0) 2 = m 2 := by simp
+    have hs3 : (m - e 0) 3 = m 3 := by simp
+    rw [hs0, hs1, hs2, hs3]
+
+private lemma d1_mul_monVal (m : Mon) :
+    d1 L * monVal L m =
+      monVal L (m + e 3) +
+      (if m 1 = 0 then 0 else algebraMap L (W L) (m 1 : L) * monVal L (m - e 1)) := by
+  have h0 : (m + e 3) 0 = m 0 := by simp
+  have h1 : (m + e 3) 1 = m 1 := by simp
+  have h2 : (m + e 3) 2 = m 2 := by simp
+  have h3 : (m + e 3) 3 = m 3 + 1 := by simp
+  have hc_d1x0 : Commute (d1 L) (x0 L ^ m 0) := (comm_d1_x0 (L := L)).pow_right (m 0)
+  have hc_d1d0 : Commute (d1 L) (d0 L ^ m 2) := (Commute.symm (comm_d0_d1 (L := L))).pow_right (m 2)
+  have hd1x1 : d1 L * x1 L ^ m 1 = x1 L ^ m 1 * d1 L + (m 1 : W L) * x1 L ^ (m 1 - 1) :=
+    comm_pow_gen (rel_d1_x1 (L := L)) (m 1)
+  have hmain : d1 L * monVal L m =
+      monVal L (m + e 3) +
+      (m 1 : W L) * (x0 L ^ m 0 * x1 L ^ (m 1 - 1) * d0 L ^ m 2 * d1 L ^ m 3) := by
+    unfold monVal
+    rw [h0, h1, h2, h3, ← mul_assoc (d1 L), ← mul_assoc (d1 L), ← mul_assoc (d1 L), hc_d1x0.eq,
+        mul_assoc (x0 L ^ m 0), hd1x1, mul_add, add_mul, add_mul]
+    congr 1
+    · rw [← mul_assoc (x0 L ^ m 0), mul_assoc (x0 L ^ m 0 * x1 L ^ m 1), hc_d1d0.eq,
+          ← mul_assoc (x0 L ^ m 0 * x1 L ^ m 1), mul_assoc (x0 L ^ m 0 * x1 L ^ m 1 * d0 L ^ m 2),
+          ← pow_succ']
+    · rw [← mul_assoc (x0 L ^ m 0), ← Nat.cast_comm (m 1) (x0 L ^ m 0)]
+      simp only [mul_assoc]
+  rw [hmain]
+  split_ifs with hm1
+  · simp [hm1]
+  · congr 1
+    rw [map_natCast]
+    congr 1
+    unfold monVal
+    have hs0 : (m - e 1) 0 = m 0 := by simp
+    have hs1 : (m - e 1) 1 = m 1 - 1 := by simp
+    have hs2 : (m - e 1) 2 = m 2 := by simp
+    have hs3 : (m - e 1) 3 = m 3 := by simp
+    rw [hs0, hs1, hs2, hs3]
+
+private lemma nfVal_deriv0 (f : Mon →₀ L) :
+    nfVal L (derivF L 0 f) = d0 L * nfVal L f - nfVal L f * d0 L := by
+  induction f using Finsupp.induction_linear with
+  | zero => simp [derivF_zero, nfVal_zero]
+  | add f g hf hg => rw [derivF_add, nfVal_add, nfVal_add, hf, hg, mul_add, add_mul]; abel
+  | single m c =>
+    rw [derivF_single, nfVal_single, ← mul_assoc (d0 L), ← alg_comm c (d0 L), mul_assoc,
+        d0_mul_monVal, mul_assoc, monVal_mul_d0, mul_add]
+    split_ifs with hm0
+    · simp [nfVal_zero]
+    · rw [nfVal_single, mul_comm (m 0 : L) c, map_mul, mul_assoc]
+      abel
+
+private lemma nfVal_deriv1 (f : Mon →₀ L) :
+    nfVal L (derivF L 1 f) = d1 L * nfVal L f - nfVal L f * d1 L := by
+  induction f using Finsupp.induction_linear with
+  | zero => simp [derivF_zero, nfVal_zero]
+  | add f g hf hg => rw [derivF_add, nfVal_add, nfVal_add, hf, hg, mul_add, add_mul]; abel
+  | single m c =>
+    rw [derivF_single, nfVal_single, ← mul_assoc (d1 L), ← alg_comm c (d1 L), mul_assoc,
+        d1_mul_monVal, mul_assoc, monVal_mul_d1, mul_add]
+    split_ifs with hm1
+    · simp [nfVal_zero]
+    · rw [nfVal_single, mul_comm (m 1 : L) c, map_mul, mul_assoc]
+      abel
+
+private lemma nfVal_deriv2 (f : Mon →₀ L) :
+    nfVal L (derivF L 2 f) = nfVal L f * x0 L - x0 L * nfVal L f := by
+  induction f using Finsupp.induction_linear with
+  | zero => simp [derivF_zero, nfVal_zero]
+  | add f g hf hg => rw [derivF_add, nfVal_add, nfVal_add, hf, hg, mul_add, add_mul]; abel
+  | single m c =>
+    rw [derivF_single, nfVal_single, ← mul_assoc (x0 L), ← alg_comm c (x0 L),
+        mul_assoc (algebraMap L (W L) c) (x0 L), x0_mul_monVal,
+        mul_assoc (algebraMap L (W L) c), monVal_mul_x0, mul_add]
+    split_ifs with hm2
+    · simp [nfVal_zero]
+    · rw [nfVal_single, mul_comm (m 2 : L) c, map_mul, mul_assoc]
+      abel
+
+private lemma nfVal_deriv3 (f : Mon →₀ L) :
+    nfVal L (derivF L 3 f) = nfVal L f * x1 L - x1 L * nfVal L f := by
+  induction f using Finsupp.induction_linear with
+  | zero => simp [derivF_zero, nfVal_zero]
+  | add f g hf hg => rw [derivF_add, nfVal_add, nfVal_add, hf, hg, mul_add, add_mul]; abel
+  | single m c =>
+    rw [derivF_single, nfVal_single, ← mul_assoc (x1 L), ← alg_comm c (x1 L),
+        mul_assoc (algebraMap L (W L) c) (x1 L), x1_mul_monVal,
+        mul_assoc (algebraMap L (W L) c), monVal_mul_x1, mul_add]
+    split_ifs with hm3
+    · simp [nfVal_zero]
+    · rw [nfVal_single, mul_comm (m 3 : L) c, map_mul, mul_assoc]
+      abel
+
+private def monDeg (m : Mon) : ℕ := m 0 + m 1 + m 2 + m 3
+
+private def degF (f : Mon →₀ L) : ℕ := f.support.sup monDeg
+
+private lemma derivF_apply (i : Fin 4) (f : Mon →₀ L) (m : Mon) :
+    derivF L i f m = ((m i + 1 : ℕ) : L) * f (m + e i) := by
+  induction f using Finsupp.induction_linear with
+  | zero => simp [derivF_zero]
+  | add f g hf hg => simp only [derivF_add, Finsupp.add_apply, hf, hg, mul_add]
+  | single m0 c =>
+    rw [derivF_single]
+    by_cases h0 : m0 i = 0
+    · rw [if_pos h0, Finsupp.zero_apply]
+      have hne : m + e i ≠ m0 := by
+        intro heq
+        have hval : (m + e i) i = m0 i := congrArg (fun x => x i) heq
+        simp only [Finsupp.add_apply, e_self, h0] at hval
+        omega
+      rw [Finsupp.single_eq_of_ne hne, mul_zero]
+    · rw [if_neg h0]
+      by_cases heq : m0 - e i = m
+      · have hm0 : m0 = m + e i := by
+          ext j
+          have hj := congrArg (fun x => x j) heq
+          by_cases hji : j = i
+          · subst hji
+            simp only [Finsupp.tsub_apply, Finsupp.add_apply, e_self] at hj ⊢
+            omega
+          · simp only [Finsupp.tsub_apply, Finsupp.add_apply, e_ne (Ne.symm hji),
+              Nat.sub_zero, add_zero] at hj ⊢
+            exact hj
+        subst hm0
+        rw [heq, Finsupp.single_eq_same, Finsupp.single_eq_same]
+        simp only [Finsupp.add_apply, e_self]
+      · have hne : m + e i ≠ m0 := by
+          intro h
+          apply heq
+          ext j
+          have hj := congrArg (fun x => x j) h
+          by_cases hji : j = i
+          · subst hji
+            simp only [Finsupp.tsub_apply, Finsupp.add_apply, e_self] at hj ⊢
+            omega
+          · simp only [Finsupp.tsub_apply, Finsupp.add_apply, e_ne (Ne.symm hji),
+              Nat.sub_zero, add_zero] at hj ⊢
+            exact hj.symm
+        rw [Finsupp.single_eq_of_ne (Ne.symm heq), Finsupp.single_eq_of_ne hne, mul_zero]
+
+private lemma degF_derivF_lt (i : Fin 4) (f : Mon →₀ L) (hd : 0 < degF f) :
+    degF (derivF L i f) < degF f := by
+  refine (Finset.sup_lt_iff hd).mpr (fun m hm => ?_)
+  rw [Finsupp.mem_support_iff, derivF_apply] at hm
+  have hne : f (m + e i) ≠ 0 := by
+    intro h0; exact hm (by rw [h0, mul_zero])
+  have hmem : m + e i ∈ f.support := Finsupp.mem_support_iff.mpr hne
+  have hle : monDeg (m + e i) ≤ degF f := Finset.le_sup hmem
+  have hstep : monDeg (m + e i) = monDeg m + 1 := by
+    fin_cases i <;> simp [monDeg, e] <;> omega
+  omega
+
+private lemma ker_nfVal_eq_zero [CharZero L] {D : Type} [DivisionRing D] (Φ : W L →+* D) :
+    ∀ n : ℕ, ∀ f : Mon →₀ L, degF f ≤ n → Φ (nfVal L f) = 0 → f = 0 := by
+  intro n
+  induction n with
+  | zero =>
+    intro f hdeg hΦ
+    by_contra hne
+    have hsup_nonempty : f.support.Nonempty := Finsupp.support_nonempty_iff.mpr hne
+    have hzero : ∀ m ∈ f.support, m = 0 := by
+      intro m hm
+      have hle : monDeg m ≤ 0 := le_trans (Finset.le_sup hm) hdeg
+      unfold monDeg at hle
+      ext j
+      fin_cases j <;> simp <;> omega
+    have hf0 : f = Finsupp.single 0 (f 0) := by
+      ext m
+      by_cases hm : m = 0
+      · subst hm; simp
+      · rw [Finsupp.single_eq_of_ne (Ne.symm hm).symm]
+        by_contra hfm
+        exact hm (hzero m (Finsupp.mem_support_iff.mpr hfm))
+    have hc_ne : f 0 ≠ 0 := by
+      intro hc0
+      apply hne
+      rw [hf0, hc0, Finsupp.single_zero]
+    have hval : nfVal L f = algebraMap L (W L) (f 0) := by
+      nth_rw 1 [hf0]
+      rw [nfVal_single]
+      have : monVal L 0 = 1 := by simp [monVal]
+      rw [this, mul_one]
+    have h1 : (1 : D) = 0 := by
+      have h1w : algebraMap L (W L) (f 0 * (f 0)⁻¹) = 1 := by
+        rw [mul_inv_cancel₀ hc_ne, map_one]
       calc
-        d0 * (x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d)
-            = (d0 * x0 ^ a) * x1 ^ b * d0 ^ c * d1 ^ d := by simp only [mul_assoc]
-        _ = (x0 ^ a * d0 + (a : W L) * x0 ^ (a - 1)) * x1 ^ b * d0 ^ c * d1 ^ d := by rw [hdx]
-        _ = x0 ^ a * d0 * x1 ^ b * d0 ^ c * d1 ^ d +
-              ((a : W L) * x0 ^ (a - 1)) * x1 ^ b * d0 ^ c * d1 ^ d := by simp only [add_mul]
-        _ = x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d * d0 +
-              algebraMap L (W L) (a : L) * (x0 ^ (a - 1) * x1 ^ b * d0 ^ c * d1 ^ d) := by
-            congr 1
-            · calc
-                x0 ^ a * d0 * x1 ^ b * d0 ^ c * d1 ^ d
-                    = x0 ^ a * (d0 * x1 ^ b) * d0 ^ c * d1 ^ d := by simp only [mul_assoc]
-                _ = x0 ^ a * (x1 ^ b * d0) * d0 ^ c * d1 ^ d := by rw [hcx1]
-                _ = x0 ^ a * x1 ^ b * (d0 * d0 ^ c) * d1 ^ d := by simp only [mul_assoc]
-                _ = x0 ^ a * x1 ^ b * (d0 ^ c * d0) * d1 ^ d := by rw [hcd0]
-                _ = x0 ^ a * x1 ^ b * d0 ^ c * (d0 * d1 ^ d) := by simp only [mul_assoc]
-                _ = x0 ^ a * x1 ^ b * d0 ^ c * (d1 ^ d * d0) := by rw [hcd1]
-                _ = x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d * d0 := by simp only [mul_assoc]
-            · rw [hnat]; simp only [mul_assoc]
-    rw [hlhs, add_sub_cancel_left]
-  rw [hd0x]
-  cases a with
-  | zero => simp
-  | succ a' =>
-    change evalW (L := L) (Finsupp.single (a', b, c, d) (P (a' + 1, b, c, d) * ((a' + 1 : ℕ) : L))) = _
-    rw [evalW_single, map_mul, mul_assoc]
-    rfl
+        (1 : D) = Φ 1 := (map_one Φ).symm
+        _ = Φ (algebraMap L (W L) (f 0 * (f 0)⁻¹)) := by rw [h1w]
+        _ = Φ (algebraMap L (W L) (f 0)) * Φ (algebraMap L (W L) (f 0)⁻¹) := by
+          rw [map_mul, map_mul]
+        _ = 0 * Φ (algebraMap L (W L) (f 0)⁻¹) := by rw [← hval, hΦ]
+        _ = 0 := zero_mul _
+    exact one_ne_zero h1
+  | succ k ih =>
+    intro f hdeg hΦ
+    by_cases hd0 : degF f = 0
+    · exact ih f (by omega) hΦ
+    · have hpos : 0 < degF f := Nat.pos_of_ne_zero hd0
+      have hderiv_zero : ∀ i : Fin 4, derivF L i f = 0 := by
+        intro i
+        have hlt : degF (derivF L i f) < degF f := degF_derivF_lt i f hpos
+        apply ih (derivF L i f) (by omega)
+        fin_cases i
+        · change Φ (nfVal L (derivF L 0 f)) = 0
+          rw [nfVal_deriv0, map_sub, map_mul, map_mul, hΦ, mul_zero, zero_mul, sub_self]
+        · change Φ (nfVal L (derivF L 1 f)) = 0
+          rw [nfVal_deriv1, map_sub, map_mul, map_mul, hΦ, mul_zero, zero_mul, sub_self]
+        · change Φ (nfVal L (derivF L 2 f)) = 0
+          rw [nfVal_deriv2, map_sub, map_mul, map_mul, hΦ, mul_zero, zero_mul, sub_self]
+        · change Φ (nfVal L (derivF L 3 f)) = 0
+          rw [nfVal_deriv3, map_sub, map_mul, map_mul, hΦ, mul_zero, zero_mul, sub_self]
+      by_contra hne
+      have hnonempty : f.support.Nonempty := Finsupp.support_nonempty_iff.mpr hne
+      rcases Finset.exists_mem_eq_sup f.support hnonempty monDeg with ⟨m0, hm0_mem, hm0_deg⟩
+      have hm0_pos : 0 < monDeg m0 := by rw [← hm0_deg]; exact hpos
+      have hex_i : ∃ i : Fin 4, 0 < m0 i := by
+        unfold monDeg at hm0_pos
+        by_contra hall
+        push Not at hall
+        have h0 : m0 0 = 0 := Nat.eq_zero_of_le_zero (hall 0)
+        have h1 : m0 1 = 0 := Nat.eq_zero_of_le_zero (hall 1)
+        have h2 : m0 2 = 0 := Nat.eq_zero_of_le_zero (hall 2)
+        have h3 : m0 3 = 0 := Nat.eq_zero_of_le_zero (hall 3)
+        omega
+      rcases hex_i with ⟨i, hi⟩
+      let m1 : Mon := m0 - e i
+      have hm1_add : m1 + e i = m0 := by
+        ext j
+        by_cases hji : j = i
+        · subst hji
+          simp only [m1, Finsupp.add_apply, Finsupp.tsub_apply, e_self]
+          omega
+        · simp only [m1, Finsupp.add_apply, Finsupp.tsub_apply, e_ne (Ne.symm hji),
+            Nat.sub_zero, add_zero]
+      have hval := congrArg (fun g : Mon →₀ L => g m1) (hderiv_zero i)
+      rw [derivF_apply, Finsupp.zero_apply, hm1_add] at hval
+      have hc_ne : ((m1 i + 1 : ℕ) : L) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero _)
+      have hfm0_ne : f m0 ≠ 0 := Finsupp.mem_support_iff.mp hm0_mem
+      exact mul_ne_zero hc_ne hfm0_ne hval
 
-private lemma evalW_diff1 (P : Idx →₀ L) :
-    evalW (L := L) (diff1 P) = d1 * evalW P - evalW P * d1 := by
-  unfold diff1
-  rw [evalW_finsupp_sum]
-  unfold evalW Finsupp.sum
-  rw [Finset.mul_sum, Finset.sum_mul, ← Finset.sum_sub_distrib]
-  refine Finset.sum_congr rfl fun e _ => ?_
-  rcases e with ⟨a, b, c, d⟩
-  have hr : d1 * algebraMap L (W L) (P (a, b, c, d)) =
-      algebraMap L (W L) (P (a, b, c, d)) * d1 :=
-    (Algebra.commutes (P (a, b, c, d)) d1).symm
-  rw [← mul_assoc d1, hr, mul_assoc (algebraMap L (W L) (P (a, b, c, d))),
-      mul_assoc (algebraMap L (W L) (P (a, b, c, d))), ← mul_sub]
-  have hd1x : d1 * monW (L := L) (a, b, c, d) - monW (a, b, c, d) * d1 =
-      algebraMap L (W L) (b : L) * monW (a, b - 1, c, d) := by
-    have hdx := weyl_pow_left (d1_mul_x1 (L := L)) b
-    have hcx0 : (d1 (L := L)) * x0 ^ a = x0 ^ a * d1 := (comm_d1_x0.pow_right a).eq
-    have hcd0 : (d1 (L := L)) * d0 ^ c = d0 ^ c * d1 := (comm_d0_d1.symm.pow_right c).eq
-    have hcd1 : (d1 (L := L)) * d1 ^ d = d1 ^ d * d1 := (Commute.refl d1).pow_right d
-    have hnat : (b : W L) = algebraMap L (W L) (b : L) := by simp
-    have hlhs : d1 * monW (L := L) (a, b, c, d) =
-        monW (a, b, c, d) * d1 + algebraMap L (W L) (b : L) * monW (a, b - 1, c, d) := by
-      simp only [monW]
-      calc
-        d1 * (x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d)
-            = (d1 * x0 ^ a) * x1 ^ b * d0 ^ c * d1 ^ d := by simp only [mul_assoc]
-        _ = x0 ^ a * (d1 * x1 ^ b) * d0 ^ c * d1 ^ d := by rw [hcx0]; simp only [mul_assoc]
-        _ = x0 ^ a * (x1 ^ b * d1 + (b : W L) * x1 ^ (b - 1)) * d0 ^ c * d1 ^ d := by rw [hdx]
-        _ = x0 ^ a * (x1 ^ b * d1) * d0 ^ c * d1 ^ d +
-              x0 ^ a * ((b : W L) * x1 ^ (b - 1)) * d0 ^ c * d1 ^ d := by simp only [mul_add, add_mul]
-        _ = x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d * d1 +
-              algebraMap L (W L) (b : L) * (x0 ^ a * x1 ^ (b - 1) * d0 ^ c * d1 ^ d) := by
-            congr 1
-            · calc
-                x0 ^ a * (x1 ^ b * d1) * d0 ^ c * d1 ^ d
-                    = x0 ^ a * x1 ^ b * (d1 * d0 ^ c) * d1 ^ d := by simp only [mul_assoc]
-                _ = x0 ^ a * x1 ^ b * (d0 ^ c * d1) * d1 ^ d := by rw [hcd0]
-                _ = x0 ^ a * x1 ^ b * d0 ^ c * (d1 * d1 ^ d) := by simp only [mul_assoc]
-                _ = x0 ^ a * x1 ^ b * d0 ^ c * (d1 ^ d * d1) := by rw [hcd1]
-                _ = x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d * d1 := by simp only [mul_assoc]
-            · rw [hnat, ← mul_assoc (x0 ^ a), ← Algebra.commutes (b : L) (x0 ^ a)]
-              simp only [mul_assoc]
-    rw [hlhs, add_sub_cancel_left]
-  rw [hd1x]
-  cases b with
-  | zero => simp
-  | succ b' =>
-    change evalW (L := L) (Finsupp.single (a, b', c, d) (P (a, b' + 1, c, d) * ((b' + 1 : ℕ) : L))) = _
-    rw [evalW_single, map_mul, mul_assoc]
-    rfl
-
-private lemma evalW_diff2 (P : Idx →₀ L) :
-    evalW (L := L) (diff2 P) = evalW P * x0 - x0 * evalW P := by
-  unfold diff2
-  rw [evalW_finsupp_sum]
-  unfold evalW Finsupp.sum
-  rw [Finset.sum_mul, Finset.mul_sum, ← Finset.sum_sub_distrib]
-  refine Finset.sum_congr rfl fun e _ => ?_
-  rcases e with ⟨a, b, c, d⟩
-  have hr : x0 * algebraMap L (W L) (P (a, b, c, d)) =
-      algebraMap L (W L) (P (a, b, c, d)) * x0 :=
-    (Algebra.commutes (P (a, b, c, d)) x0).symm
-  rw [← mul_assoc x0, hr, mul_assoc (algebraMap L (W L) (P (a, b, c, d))),
-      mul_assoc (algebraMap L (W L) (P (a, b, c, d))), ← mul_sub]
-  have hx0 : monW (L := L) (a, b, c, d) * x0 - x0 * monW (a, b, c, d) =
-      algebraMap L (W L) (c : L) * monW (a, b, c - 1, d) := by
-    rw [monW_mul_x0]
-    have hlhs : x0 * monW (L := L) (a, b, c, d) = monW (a + 1, b, c, d) := by
-      simp only [monW, pow_succ', mul_assoc]
-    rw [hlhs, add_sub_cancel_left]
-  rw [hx0]
-  cases c with
-  | zero => simp
-  | succ c' =>
-    change evalW (L := L) (Finsupp.single (a, b, c', d) (P (a, b, c' + 1, d) * ((c' + 1 : ℕ) : L))) = _
-    rw [evalW_single, map_mul, mul_assoc]
-    rfl
-
-private lemma evalW_diff3 (P : Idx →₀ L) :
-    evalW (L := L) (diff3 P) = evalW P * x1 - x1 * evalW P := by
-  unfold diff3
-  rw [evalW_finsupp_sum]
-  unfold evalW Finsupp.sum
-  rw [Finset.sum_mul, Finset.mul_sum, ← Finset.sum_sub_distrib]
-  refine Finset.sum_congr rfl fun e _ => ?_
-  rcases e with ⟨a, b, c, d⟩
-  have hr : x1 * algebraMap L (W L) (P (a, b, c, d)) =
-      algebraMap L (W L) (P (a, b, c, d)) * x1 :=
-    (Algebra.commutes (P (a, b, c, d)) x1).symm
-  rw [← mul_assoc x1, hr, mul_assoc (algebraMap L (W L) (P (a, b, c, d))),
-      mul_assoc (algebraMap L (W L) (P (a, b, c, d))), ← mul_sub]
-  have hx1 : monW (L := L) (a, b, c, d) * x1 - x1 * monW (a, b, c, d) =
-      algebraMap L (W L) (d : L) * monW (a, b, c, d - 1) := by
-    rw [monW_mul_x1]
-    have hcx0 : (x1 (L := L)) * x0 ^ a = x0 ^ a * x1 := (comm_x0_x1.symm.pow_right a).eq
-    have hlhs : x1 * monW (L := L) (a, b, c, d) = monW (a, b + 1, c, d) := by
-      simp only [monW]
-      calc
-        x1 * (x0 ^ a * x1 ^ b * d0 ^ c * d1 ^ d)
-            = (x1 * x0 ^ a) * x1 ^ b * d0 ^ c * d1 ^ d := by simp only [mul_assoc]
-        _ = x0 ^ a * (x1 * x1 ^ b) * d0 ^ c * d1 ^ d := by rw [hcx0]; simp only [mul_assoc]
-        _ = x0 ^ a * x1 ^ (b + 1) * d0 ^ c * d1 ^ d := by rw [← pow_succ']
-    rw [hlhs, add_sub_cancel_left]
-  rw [hx1]
-  cases d with
-  | zero => simp
-  | succ d' =>
-    change evalW (L := L) (Finsupp.single (a, b, c, d') (P (a, b, c, d' + 1) * ((d' + 1 : ℕ) : L))) = _
-    rw [evalW_single, map_mul, mul_assoc]
-    rfl
-
-private def idxDeg (e : Idx) : ℕ := e.1 + e.2.1 + e.2.2.1 + e.2.2.2
-
-private noncomputable def polyDeg (P : Idx →₀ L) : ℕ :=
-  P.support.sup idxDeg
-
-private lemma polyDeg_diff0_lt {P : Idx →₀ L} (hpos : 0 < polyDeg P) :
-    polyDeg (diff0 P) < polyDeg P := by
-  have hle : polyDeg (diff0 P) ≤ polyDeg P - 1 := by
-    unfold polyDeg
-    refine Finset.sup_le fun e he => ?_
-    rcases e with ⟨a, b, c, d⟩
-    have hne : diff0 P (a, b, c, d) ≠ 0 := Finsupp.mem_support_iff.mp he
-    rw [diff0_apply] at hne
-    have hp : (a + 1, b, c, d) ∈ P.support :=
-      Finsupp.mem_support_iff.mpr (left_ne_zero_of_mul hne)
-    have hsup : idxDeg (a + 1, b, c, d) ≤ P.support.sup idxDeg := Finset.le_sup hp
-    simp only [idxDeg] at hsup ⊢
-    omega
-  omega
-
-private lemma polyDeg_diff1_lt {P : Idx →₀ L} (hpos : 0 < polyDeg P) :
-    polyDeg (diff1 P) < polyDeg P := by
-  have hle : polyDeg (diff1 P) ≤ polyDeg P - 1 := by
-    unfold polyDeg
-    refine Finset.sup_le fun e he => ?_
-    rcases e with ⟨a, b, c, d⟩
-    have hne : diff1 P (a, b, c, d) ≠ 0 := Finsupp.mem_support_iff.mp he
-    rw [diff1_apply] at hne
-    have hp : (a, b + 1, c, d) ∈ P.support :=
-      Finsupp.mem_support_iff.mpr (left_ne_zero_of_mul hne)
-    have hsup : idxDeg (a, b + 1, c, d) ≤ P.support.sup idxDeg := Finset.le_sup hp
-    simp only [idxDeg] at hsup ⊢
-    omega
-  omega
-
-private lemma polyDeg_diff2_lt {P : Idx →₀ L} (hpos : 0 < polyDeg P) :
-    polyDeg (diff2 P) < polyDeg P := by
-  have hle : polyDeg (diff2 P) ≤ polyDeg P - 1 := by
-    unfold polyDeg
-    refine Finset.sup_le fun e he => ?_
-    rcases e with ⟨a, b, c, d⟩
-    have hne : diff2 P (a, b, c, d) ≠ 0 := Finsupp.mem_support_iff.mp he
-    rw [diff2_apply] at hne
-    have hp : (a, b, c + 1, d) ∈ P.support :=
-      Finsupp.mem_support_iff.mpr (left_ne_zero_of_mul hne)
-    have hsup : idxDeg (a, b, c + 1, d) ≤ P.support.sup idxDeg := Finset.le_sup hp
-    simp only [idxDeg] at hsup ⊢
-    omega
-  omega
-
-private lemma polyDeg_diff3_lt {P : Idx →₀ L} (hpos : 0 < polyDeg P) :
-    polyDeg (diff3 P) < polyDeg P := by
-  have hle : polyDeg (diff3 P) ≤ polyDeg P - 1 := by
-    unfold polyDeg
-    refine Finset.sup_le fun e he => ?_
-    rcases e with ⟨a, b, c, d⟩
-    have hne : diff3 P (a, b, c, d) ≠ 0 := Finsupp.mem_support_iff.mp he
-    rw [diff3_apply] at hne
-    have hp : (a, b, c, d + 1) ∈ P.support :=
-      Finsupp.mem_support_iff.mpr (left_ne_zero_of_mul hne)
-    have hsup : idxDeg (a, b, c, d + 1) ≤ P.support.sup idxDeg := Finset.le_sup hp
-    simp only [idxDeg] at hsup ⊢
-    omega
-  omega
-
-private lemma evalW_ker_eq_zero [CharZero L] {D : Type} [DivisionRing D]
-    (Φ : W L →+* D) : ∀ (N : ℕ) (P : Idx →₀ L), polyDeg P ≤ N → Φ (evalW P) = 0 → P = 0 := by
-  intro N
-  induction N using Nat.strong_induction_on with
-  | h N ih =>
-    intro P hdeg hker
-    by_cases hpos : 0 < polyDeg P
-    · have h0 : diff0 P = 0 := by
-        apply ih (polyDeg (diff0 P)) (lt_of_lt_of_le (polyDeg_diff0_lt hpos) hdeg) _ le_rfl
-        rw [evalW_diff0, map_sub, map_mul, map_mul, hker, mul_zero, zero_mul, sub_self]
-      have h1 : diff1 P = 0 := by
-        apply ih (polyDeg (diff1 P)) (lt_of_lt_of_le (polyDeg_diff1_lt hpos) hdeg) _ le_rfl
-        rw [evalW_diff1, map_sub, map_mul, map_mul, hker, mul_zero, zero_mul, sub_self]
-      have h2 : diff2 P = 0 := by
-        apply ih (polyDeg (diff2 P)) (lt_of_lt_of_le (polyDeg_diff2_lt hpos) hdeg) _ le_rfl
-        rw [evalW_diff2, map_sub, map_mul, map_mul, hker, mul_zero, zero_mul, sub_self]
-      have h3 : diff3 P = 0 := by
-        apply ih (polyDeg (diff3 P)) (lt_of_lt_of_le (polyDeg_diff3_lt hpos) hdeg) _ le_rfl
-        rw [evalW_diff3, map_sub, map_mul, map_mul, hker, mul_zero, zero_mul, sub_self]
-      have hdeg0 : polyDeg P = 0 := by
-        apply Nat.eq_zero_of_le_zero
-        unfold polyDeg
-        refine Finset.sup_le fun e he => ?_
-        rcases e with ⟨a, b, c, d⟩
-        have hpne : P (a, b, c, d) ≠ 0 := Finsupp.mem_support_iff.mp he
-        have ha : a = 0 := by
-          cases a with
-          | zero => rfl
-          | succ a' =>
-            have h0a := congrArg (fun f : Idx →₀ L => f (a', b, c, d)) h0
-            rw [diff0_apply, Finsupp.zero_apply] at h0a
-            have hnz : ((a' + 1 : ℕ) : L) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero a')
-            exact (hpne ((mul_eq_zero.mp h0a).resolve_right hnz)).elim
-        have hb : b = 0 := by
-          cases b with
-          | zero => rfl
-          | succ b' =>
-            have h1b := congrArg (fun f : Idx →₀ L => f (a, b', c, d)) h1
-            rw [diff1_apply, Finsupp.zero_apply] at h1b
-            have hnz : ((b' + 1 : ℕ) : L) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero b')
-            exact (hpne ((mul_eq_zero.mp h1b).resolve_right hnz)).elim
-        have hc : c = 0 := by
-          cases c with
-          | zero => rfl
-          | succ c' =>
-            have h2c := congrArg (fun f : Idx →₀ L => f (a, b, c', d)) h2
-            rw [diff2_apply, Finsupp.zero_apply] at h2c
-            have hnz : ((c' + 1 : ℕ) : L) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero c')
-            exact (hpne ((mul_eq_zero.mp h2c).resolve_right hnz)).elim
-        have hd : d = 0 := by
-          cases d with
-          | zero => rfl
-          | succ d' =>
-            have h3d := congrArg (fun f : Idx →₀ L => f (a, b, c, d')) h3
-            rw [diff3_apply, Finsupp.zero_apply] at h3d
-            have hnz : ((d' + 1 : ℕ) : L) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero d')
-            exact (hpne ((mul_eq_zero.mp h3d).resolve_right hnz)).elim
-        simp [idxDeg, ha, hb, hc, hd]
-      omega
-    · have hdeg0 : polyDeg P = 0 := by omega
-      have honly : ∀ e ∈ P.support, e = (0, 0, 0, 0) := by
-        intro e he
-        have hle : idxDeg e ≤ 0 := hdeg0 ▸ Finset.le_sup he
-        rcases e with ⟨a, b, c, d⟩
-        simp only [idxDeg] at hle
-        have ha : a = 0 := by omega
-        have hb : b = 0 := by omega
-        have hc : c = 0 := by omega
-        have hd : d = 0 := by omega
-        simp [ha, hb, hc, hd]
-      have hPeq : P = Finsupp.single (0, 0, 0, 0) (P (0, 0, 0, 0)) := by
-        ext e
-        by_cases he : e = (0, 0, 0, 0)
-        · subst he; simp
-        · rw [Finsupp.single_apply, if_neg (Ne.symm he)]
-          by_contra hne
-          exact he (honly e (Finsupp.mem_support_iff.mpr hne))
-      set r := P (0, 0, 0, 0)
-      have heval : evalW (L := L) P = algebraMap L (W L) r := by
-        rw [hPeq, evalW_single]
-        simp [monW]
-      have hr0 : r = 0 := by
-        by_contra hrne
-        have h1 : Φ (algebraMap L (W L) r) * Φ (algebraMap L (W L) r⁻¹) = 1 := by
-          rw [← map_mul, ← map_mul, mul_inv_cancel₀ hrne, map_one, map_one]
-        rw [← heval, hker, zero_mul] at h1
-        exact zero_ne_one h1
-      rw [hPeq, hr0, Finsupp.single_zero]
-
-end WeylSimplicity
+end WeylSimple
 
 end OMA.P_mo_365710_R1_H3_R1_H4_R1_H3
 
@@ -770,7 +621,8 @@ theorem OMA.solution : OMA.R_mo_365710_R1_H3_R1_H4_R1.H3 := by
   intro L _ _ D _ Φ
   rw [injective_iff_map_eq_zero]
   intro w hw
-  rcases OMA.P_mo_365710_R1_H3_R1_H4_R1_H3.evalW_surjective w with ⟨P, rfl⟩
-  have hP := OMA.P_mo_365710_R1_H3_R1_H4_R1_H3.evalW_ker_eq_zero Φ
-    (OMA.P_mo_365710_R1_H3_R1_H4_R1_H3.polyDeg P) P le_rfl hw
-  rw [hP, OMA.P_mo_365710_R1_H3_R1_H4_R1_H3.evalW_zero]
+  rcases OMA.P_mo_365710_R1_H3_R1_H4_R1_H3.nfVal_surjective (L := L) w with ⟨f, rfl⟩
+  have hf0 : f = 0 :=
+    OMA.P_mo_365710_R1_H3_R1_H4_R1_H3.ker_nfVal_eq_zero Φ
+      (OMA.P_mo_365710_R1_H3_R1_H4_R1_H3.degF f) f le_rfl hw
+  rw [hf0, OMA.P_mo_365710_R1_H3_R1_H4_R1_H3.nfVal_zero]
