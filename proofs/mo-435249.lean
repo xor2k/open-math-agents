@@ -1,17 +1,12 @@
 import OMAStatements.S_mo_435249
-import Mathlib
 
+-- Credit: @vavo
 theorem OMA.solution : type_of% @OMA.S_mo_435249.main := by
   intro R _ n₁ n₂
   refine ⟨?_, ?_, ?_⟩
   · intro A₁ A₂ D₁ D₂ B₁ B₂
-    refine ⟨?_, Matrix.det_fromBlocks_zero₂₁ A₁ B₁ D₁⟩
-    rw [Matrix.fromBlocks_multiply]
-    simp
+    exact ⟨by simp [Matrix.fromBlocks_multiply], Matrix.det_fromBlocks_zero₂₁ _ _ _⟩
   · intro B₁ B₂
-    refine ⟨?_, by rw [Matrix.det_fromBlocks_zero₂₁, Matrix.det_one, Matrix.det_one, mul_one]⟩
-    rw [Matrix.fromBlocks_multiply]
-    simp [add_comm]
+    simp [Matrix.fromBlocks_multiply, Matrix.det_fromBlocks_zero₂₁, add_comm B₂ B₁]
   · intro A Ai D Di B hA hD
-    rw [Matrix.fromBlocks_multiply, Matrix.fromBlocks_multiply]
-    simp [hA, hD]
+    simp [Matrix.fromBlocks_multiply, hA, hD]
