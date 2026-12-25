@@ -1,41 +1,22 @@
 import OMAStatements.S_mo_89799
+import Mathlib
 
-open OMA.S_mo_89799
-open scoped Matrix
-
+open OMA.S_mo_89799 in
 theorem OMA.solution : type_of% @OMA.S_mo_89799.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · ext i j; fin_cases i <;> fin_cases j <;> decide
-  · ext i j; fin_cases i <;> fin_cases j <;> decide
+  refine ⟨by decide, by decide, ?_, ?_, by decide +kernel, by decide +kernel, by decide +kernel,
+    ?_, by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
+    by decide +kernel, ?_⟩
   · intro v
-    simp only [normG2, Matrix.mulVec, dotProduct, Fin.sum_univ_two, s1,
-      Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.empty_val', Matrix.head_cons, Matrix.head_fin_const]
+    simp [normG2, s1, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
     ring
   · intro v
-    simp only [normG2, Matrix.mulVec, dotProduct, Fin.sum_univ_two, s2,
-      Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.empty_val', Matrix.head_cons, Matrix.head_fin_const]
+    simp [normG2, s2, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
     ring
-  · ext i j; fin_cases i <;> fin_cases j <;> decide
-  · intro h
-    have := congr_fun (congr_fun h 0) 1
-    revert this; decide
-  · intro h
-    have := congr_fun (congr_fun h 0) 0
-    revert this; decide
   · intro q
-    simp only [Matrix.det_fin_two, coxeterG2, s1, s2, Matrix.sub_apply, Matrix.smul_apply,
-      Matrix.one_apply, Matrix.mul_apply, Fin.sum_univ_two, smul_eq_mul,
-      Matrix.of_apply, Matrix.cons_val', Matrix.cons_val_zero, Matrix.cons_val_one,
-      Matrix.empty_val', Matrix.head_cons, Matrix.head_fin_const,
-      Fin.isValue, ↓reduceIte, zero_ne_one, one_ne_zero, mul_zero, mul_one, add_zero, zero_add]
+    have hc : coxeterG2 = !![2, -3; 1, -1] := by decide +kernel
+    rw [hc, Matrix.det_fin_two]
+    simp only [Matrix.sub_apply, Matrix.smul_apply, Matrix.one_apply, smul_eq_mul]
+    norm_num
     ring
-  · decide
-  · decide
-  · decide
-  · decide
-  · decide
   · intro q
-    refine ⟨by ring, ?_⟩
-    exact ⟨q ^ 6 * (q - 1) ^ 2 * (q + 1) ^ 2 * (q ^ 2 + q + 1), by ring⟩
+    refine ⟨by ring, ⟨q ^ 6 * (q - 1) ^ 2 * (q + 1) ^ 2 * (q ^ 2 + q + 1), by ring⟩⟩

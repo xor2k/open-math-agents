@@ -1,81 +1,50 @@
 import OMAStatements.S_mo_268678
 import Mathlib
 
-open OMA.S_mo_268678
-
+open OMA.S_mo_268678 in
 theorem OMA.solution : type_of% @OMA.S_mo_268678.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) ω⁻ is alternating, nondegenerate, and Δ is Lagrangian
-    intro R V _ _ _ ω halt hnd
+  · intro R V _ _ _ ω halt hnd
     refine ⟨?_, ?_, ?_, ?_⟩
     · intro u
-      change ω u.1 u.1 - ω u.2 u.2 = 0
-      rw [halt u.1, halt u.2, sub_self]
-    · intro u hu
-      have h1 : ∀ y : V, ω u.1 y = 0 := fun y => by
-        have := hu (y, 0)
-        change ω u.1 y - ω u.2 0 = 0 at this
-        simpa using this
-      have h2 : ∀ y : V, ω u.2 y = 0 := fun y => by
-        have := hu (0, y)
-        change ω u.1 0 - ω u.2 y = 0 at this
-        simpa using this
-      exact Prod.ext (hnd u.1 h1) (hnd u.2 h2)
-    · rintro u ⟨x, rfl⟩ w ⟨y, rfl⟩
-      change ω x y - ω x y = 0
-      exact sub_self _
-    · intro u hu
-      have hdiff : ∀ y : V, ω (u.1 - u.2) y = 0 := fun y => by
-        have := hu (y, y) ⟨y, rfl⟩
-        change ω u.1 y - ω u.2 y = 0 at this
-        simpa [map_sub] using this
-      have heq : u.1 = u.2 := sub_eq_zero.mp (hnd (u.1 - u.2) hdiff)
-      exact ⟨u.1, Prod.ext rfl heq⟩
-  · -- (2) finrank Δ = finrank V = (1/2) finrank (V × V)
-    intro K V _ _ _ _
-    have hinj : Function.Injective (LinearMap.id.prod LinearMap.id : V →ₗ[K] V × V) := by
-      intro x y h
-      exact congrArg Prod.fst h
-    have hrk : Module.finrank K (diagSubmodule K V) = Module.finrank K V :=
-      LinearMap.finrank_range_of_inj hinj
-    rw [hrk, Module.finrank_prod]
-    omega
-  · -- (3) Graph of f is isotropic iff f preserves ω
-    intro R V _ _ _ ω f
+      simp [sympProdForm, halt]
+    · intro u h
+      refine Prod.ext (hnd _ fun y => ?_) (hnd _ fun y => ?_)
+      · simpa [sympProdForm] using h (y, 0)
+      · simpa [sympProdForm] using h (0, y)
+    · rintro _ ⟨a, rfl⟩ _ ⟨b, rfl⟩
+      simp [sympProdForm]
+    · intro u h
+      have h1 : u.1 - u.2 = 0 := hnd _ fun y => by
+        simpa [sympProdForm] using h (y, y) ⟨y, rfl⟩
+      exact ⟨u.1, Prod.ext rfl (sub_eq_zero.mp h1)⟩
+  · intro K V _ _ _ _
+    have hinj : Function.Injective (LinearMap.id.prod LinearMap.id : V →ₗ[K] V × V) :=
+      fun a b h => congrArg Prod.fst h
+    rw [diagSubmodule, LinearMap.finrank_range_of_inj hinj, Module.finrank_prod, two_mul]
+  · intro R V _ _ _ ω f
     constructor
     · intro h x y
-      have := h (x, f x) ⟨x, rfl⟩ (y, f y) ⟨y, rfl⟩
-      change ω x y - ω (f x) (f y) = 0 at this
-      exact (sub_eq_zero.mp this).symm
-    · rintro hf u ⟨x, rfl⟩ w ⟨y, rfl⟩
-      change ω x y - ω (f x) (f y) = 0
-      rw [hf x y, sub_self]
-  · -- (4) Graph of a symplectomorphism is maximally isotropic
-    intro R V _ _ _ ω hnd e he u hu
-    have hdiff : ∀ y : V, ω (e u.1 - u.2) (e y) = 0 := fun y => by
-      have := hu (y, e y) ⟨y, rfl⟩
-      change ω u.1 y - ω u.2 (e y) = 0 at this
-      have hsub : ω (e u.1 - u.2) (e y) = ω (e u.1) (e y) - ω u.2 (e y) := by
-        simp [map_sub]
-      rw [hsub, he u.1 y, this]
-    have hall : ∀ z : V, ω (e u.1 - u.2) z = 0 := fun z => by
-      have := hdiff (e.symm z)
-      simpa using this
-    have heq : e u.1 = u.2 := sub_eq_zero.mp (hnd (e u.1 - u.2) hall)
-    exact ⟨u.1, Prod.ext rfl heq⟩
-  · -- (5) Swap involution reverses ω⁻ and fixes Δ
-    intro R V _ _ _ ω u w
+      have h1 := h (x, f x) ⟨x, rfl⟩ (y, f y) ⟨y, rfl⟩
+      exact (sub_eq_zero.mp h1).symm
+    · rintro h _ ⟨a, rfl⟩ _ ⟨b, rfl⟩
+      exact sub_eq_zero.mpr (h a b).symm
+  · intro R V _ _ _ ω hnd e he u h
+    have h1 : u.1 - e.symm u.2 = 0 := hnd _ fun y => by
+      have h2 : ω u.1 y - ω u.2 (e y) = 0 := h (y, e y) ⟨y, rfl⟩
+      have h3 := he (e.symm u.2) y
+      rw [e.apply_symm_apply] at h3
+      rw [map_sub, LinearMap.sub_apply, ← h3, h2]
+    refine ⟨u.1, Prod.ext rfl ?_⟩
+    change e u.1 = u.2
+    rw [sub_eq_zero.mp h1, e.apply_symm_apply]
+  · intro R V _ _ _ ω u w
     refine ⟨?_, ?_⟩
-    · change ω u.2 w.2 - ω u.1 w.1 = -(ω u.1 w.1 - ω u.2 w.2)
-      ring
-    · rintro ⟨x, rfl⟩
+    · simp [sympProdForm]
+    · rintro ⟨a, rfl⟩
       rfl
-  · -- (6) Shifted-degree product and unit degree arithmetic
-    intro d x y u
-    refine ⟨by omega, ?_⟩
-    constructor
-    · intro h
-      have := h 0
+  · intro d x y u
+    refine ⟨by ring, fun h => ?_, fun h z => ?_⟩
+    · have := h 0
       omega
-    · rintro rfl z
-      omega
+    · omega

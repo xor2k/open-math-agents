@@ -1,179 +1,102 @@
 import OMAStatements.S_mo_103620
 import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_103620
 
-private lemma cocycle_sub_proj {R A H : Type*} [CommRing R] [Ring A] [Algebra R A]
-    [AddCommGroup H] [Module R H] (S : HodgeSDR R A H) {a : A} (ha : S.d a = 0) :
-    a - S.h (S.f a) = S.d (S.G a) := by
-  have hs := S.hsdr a
-  rw [ha, map_zero, add_zero] at hs
-  exact hs
+universe u v w w'
 
-private lemma prod_harm_closed {R A H : Type*} [CommRing R] [Ring A] [Algebra R A]
-    [AddCommGroup H] [Module R H] (S : HodgeSDR R A H) (x y : H) :
-    S.d (S.h x * S.h y) = 0 := by
-  rw [S.hleib, S.hdh x, S.hdh y, zero_mul, mul_zero, add_zero]
+variable {R : Type u} {A : Type v} {H : Type w} {K : Type w'}
+  [CommRing R] [Ring A] [Algebra R A] [AddCommGroup H] [Module R H]
+  [AddCommGroup K] [Module R K]
 
+lemma proj (S : HodgeSDR R A H) (a : A) (ha : S.d a = 0) :
+    S.h (S.f a) = a - S.d (S.G a) := by
+  have h1 := S.hsdr a
+  rw [ha, map_zero, add_zero] at h1
+  rw [← h1]; abel
+
+lemma cocyc (S : HodgeSDR R A H) (x y : H) : S.d (S.h x * S.h y) = 0 := by
+  rw [S.hleib, S.hdh, S.hdh, zero_mul, mul_zero, add_zero]
+
+lemma left_exact (S : HodgeSDR R A H) (g : A →ₗ[R] K) (hg : ∀ a, g (S.d a) = 0)
+    (a b : A) (hb : S.d b = 0) : g (S.d a * b) = 0 := by
+  have h1 := hg (a * b)
+  rwa [S.hleib, hb, mul_zero, add_zero] at h1
+
+lemma d_right (S : HodgeSDR R A H) (x : H) (s : R) (hx : isHomogSign S x s) (b : A) :
+    S.d (S.h x * b) = s • (S.h x * S.d b) := by
+  rw [S.hleib, S.hdh, zero_mul, zero_add, hx.2, smul_mul_assoc]
+
+lemma right_exact (S : HodgeSDR R A H) (g : A →ₗ[R] K) (hg : ∀ a, g (S.d a) = 0)
+    (x : H) (s : R) (hx : isHomogSign S x s) (b : A) : g (S.h x * S.d b) = 0 := by
+  have h1 := hg (S.h x * b)
+  rw [d_right S x s hx, map_smul] at h1
+  rcases hx.1 with rfl | rfl
+  · simpa using h1
+  · simpa using h1
+
+lemma defect (S : HodgeSDR R A H) (x y z : H) :
+    m2 S (m2 S x y) z - m2 S x (m2 S y z) =
+      S.f (S.h x * S.d (S.G (S.h y * S.h z)) - S.d (S.G (S.h x * S.h y)) * S.h z) := by
+  unfold m2
+  rw [proj S _ (cocyc S x y), proj S _ (cocyc S y z), ← map_sub]
+  congr 1
+  noncomm_ring
+
+end OMA_Helpers
+
+open OMA_Helpers OMA.S_mo_103620 in
 theorem OMA.solution : type_of% @OMA.S_mo_103620.main := by
   intro R A H H' _ _ _ _ _ _ _ S
-  have h1 : ∀ a : A, S.h (S.f (S.h (S.f a))) = S.h (S.f a) ∧ S.d (S.h (S.f a)) = 0 ∧
-      S.h (S.f (S.d a)) = 0 ∧ (S.d a = 0 → a - S.h (S.f a) = S.d (S.G a)) := by
-    intro a
-    refine ⟨by rw [S.hfh], S.hdh _, by rw [S.hfd, map_zero], fun ha => cocycle_sub_proj S ha⟩
-  have h2 : ∀ x y : H, S.d (S.h x * S.h y) = 0 ∧
-      S.h y * S.h x - S.h (m2 S y x) = S.d (S.G (S.h y * S.h x)) := fun x y =>
-    ⟨prod_harm_closed S x y, cocycle_sub_proj S (prod_harm_closed S y x)⟩
-  have h3 : ∀ u : H, S.h u = 1 → ∀ x : H, m2 S u x = x ∧ m2 S x u = x := fun u hu x => by
+  refine ⟨?_, ?_, ?_, ?_, defect S, ?_, ?_, ?_⟩
+  · intro a
+    refine ⟨by rw [S.hfh], S.hdh _, by rw [S.hfd, map_zero], fun ha => ?_⟩
+    rw [proj S a ha]; abel
+  · intro x y
+    refine ⟨cocyc S x y, ?_⟩
+    unfold m2
+    rw [proj S _ (cocyc S y x)]; abel
+  · intro u hu x
     unfold m2
     rw [hu, one_mul, mul_one, S.hfh]
     exact ⟨rfl, rfl⟩
-  have h4 : ∀ (x y : H) (s : R), S.h x * S.h y = s • (S.h y * S.h x) →
-      m2 S x y = s • m2 S y x := fun x y s hxy => by
+  · intro x y s hs
     unfold m2
-    rw [hxy, map_smul]
-  have h5 : ∀ x y z : H, m2 S (m2 S x y) z - m2 S x (m2 S y z) =
-      S.f (S.h x * S.d (S.G (S.h y * S.h z)) - S.d (S.G (S.h x * S.h y)) * S.h z) := by
-    intro x y z
-    have hxy := cocycle_sub_proj S (prod_harm_closed S x y)
-    have hyz := cocycle_sub_proj S (prod_harm_closed S y z)
-    have hL : S.h (S.f (S.h x * S.h y)) = S.h x * S.h y - S.d (S.G (S.h x * S.h y)) :=
-      eq_sub_of_add_eq (by rw [← hxy]; abel)
-    have hR : S.h (S.f (S.h y * S.h z)) = S.h y * S.h z - S.d (S.G (S.h y * S.h z)) :=
-      eq_sub_of_add_eq (by rw [← hyz]; abel)
-    unfold m2
-    rw [← map_sub]
-    congr 1
-    rw [hL, hR, sub_mul, mul_sub, mul_assoc]
-    abel
-  have h6 : ∀ (x y z : H) (s : R), isHomogSign S x s →
-      m2 S (m2 S x y) z = m2 S x (m2 S y z) := by
-    intro x y z s ⟨hs, heps⟩
-    apply sub_eq_zero.mp
-    rw [h5 x y z, map_sub]
-    have hA : S.f (S.h x * S.d (S.G (S.h y * S.h z))) = 0 := by
-      have hd : S.d (S.h x * S.G (S.h y * S.h z)) =
-          s • (S.h x * S.d (S.G (S.h y * S.h z))) := by
-        rw [S.hleib, S.hdh x, zero_mul, zero_add, heps, smul_mul_assoc]
-      have hfd := S.hfd (S.h x * S.G (S.h y * S.h z))
-      rw [hd, map_smul] at hfd
-      rcases hs with rfl | rfl
-      · simpa using hfd
-      · simpa using congrArg Neg.neg hfd
-    have hB : S.f (S.d (S.G (S.h x * S.h y)) * S.h z) = 0 := by
-      have hd : S.d (S.G (S.h x * S.h y) * S.h z) =
-          S.d (S.G (S.h x * S.h y)) * S.h z := by
-        rw [S.hleib, S.hdh z, mul_zero, add_zero]
-      rw [← hd, S.hfd]
-    rw [hA, hB, sub_self]
-  have h7 : ∀ (S' : HodgeSDR R A H'), S'.d = S.d → S'.eps = S.eps →
-      (∀ x : H, S.f (S'.h (S'.f (S.h x))) = x) ∧
-      (∀ y : H', S'.f (S.h (S.f (S'.h y))) = y) ∧
-      (∀ (x y : H) (s : R), isHomogSign S x s →
-        S'.f (S.h (m2 S x y)) = m2 S' (S'.f (S.h x)) (S'.f (S.h y))) := by
-    intro S' hd hε
-    have hc1 : ∀ a : A, S.d a = 0 → a - S'.h (S'.f a) = S.d (S'.G a) := fun a ha => by
-      have := cocycle_sub_proj S' (hd ▸ ha)
-      rw [hd] at this; exact this
-    have hc2 : ∀ a : A, S.d a = 0 → a - S.h (S.f a) = S.d (S.G a) := fun a ha =>
-      cocycle_sub_proj S ha
-    have hf'd : ∀ a : A, S'.f (S.d a) = 0 := fun a => by rw [← hd, S'.hfd]
-    have hdh' : ∀ y : H', S.d (S'.h y) = 0 := fun y => by rw [← hd, S'.hdh]
-    refine ⟨?_, ?_, ?_⟩
-    · intro x
-      have hx := hc1 (S.h x) (S.hdh x)
-      have := congrArg S.f hx
-      rw [map_sub, S.hfh, S.hfd] at this
-      exact (sub_eq_zero.mp this).symm
-    · intro y
-      have hy := hc2 (S'.h y) (hdh' y)
-      have := congrArg S'.f hy
-      rw [map_sub, S'.hfh, hf'd] at this
-      exact (sub_eq_zero.mp this).symm
-    · intro x y s ⟨hs, heps⟩
-      have hxy := hc2 (S.h x * S.h y) (prod_harm_closed S x y)
-      have hstep1 : S'.f (S.h (m2 S x y)) = S'.f (S.h x * S.h y) := by
-        unfold m2
-        have := congrArg S'.f hxy
-        rw [map_sub, hf'd] at this
-        exact (sub_eq_zero.mp this).symm
-      rw [hstep1]
+    rw [hs, map_smul]
+  · intro x y z s hx
+    rw [← sub_eq_zero, defect, map_sub, right_exact S S.f S.hfd x s hx,
+      left_exact S S.f S.hfd _ _ (S.hdh z), sub_zero]
+  · intro S' hd _
+    have hg : ∀ a, S'.f (S.d a) = 0 := fun a => by rw [← hd]; exact S'.hfd a
+    have hp : ∀ a, S.d a = 0 → S'.h (S'.f a) = a - S.d (S'.G a) := fun a ha => by
+      rw [proj S' a (by rw [hd]; exact ha), hd]
+    refine ⟨fun x => ?_, fun y => ?_, fun x y s hx => ?_⟩
+    · rw [hp _ (S.hdh x), map_sub, S.hfd, S.hfh, sub_zero]
+    · rw [proj S _ (by rw [← hd]; exact S'.hdh y), map_sub, hg, S'.hfh, sub_zero]
+    · have hy : S.d (S'.h (S'.f (S.h y))) = 0 := by rw [← hd]; exact S'.hdh _
       unfold m2
-      apply sub_eq_zero.mp
-      rw [← map_sub]
-      have hx_diff := hc1 (S.h x) (S.hdh x)
-      have hy_diff := hc1 (S.h y) (S.hdh y)
-      have halg : S.h x * S.h y - S'.h (S'.f (S.h x)) * S'.h (S'.f (S.h y)) =
-          S.d (S'.G (S.h x)) * S'.h (S'.f (S.h y)) + S.h x * S.d (S'.G (S.h y)) := by
-        rw [← hx_diff, ← hy_diff, sub_mul, mul_sub]
-        abel
-      rw [halg, map_add]
-      have hA : S'.f (S.d (S'.G (S.h x)) * S'.h (S'.f (S.h y))) = 0 := by
-        have hdA : S.d (S'.G (S.h x) * S'.h (S'.f (S.h y))) =
-            S.d (S'.G (S.h x)) * S'.h (S'.f (S.h y)) := by
-          rw [S.hleib, hdh', mul_zero, add_zero]
-        rw [← hdA, hf'd]
-      have hB : S'.f (S.h x * S.d (S'.G (S.h y))) = 0 := by
-        have hdB : S.d (S.h x * S'.G (S.h y)) = s • (S.h x * S.d (S'.G (S.h y))) := by
-          rw [S.hleib, S.hdh x, zero_mul, zero_add, heps, smul_mul_assoc]
-        have hfB := hf'd (S.h x * S'.G (S.h y))
-        rw [hdB, map_smul] at hfB
-        rcases hs with rfl | rfl
-        · simpa using hfB
-        · simpa using congrArg Neg.neg hfB
-      rw [hA, hB, add_zero]
-  have h8 : ∀ (x y z : H) (s : R), isHomogSign S x s → m2 S x y = 0 → m2 S y z = 0 →
-      S.d (S.h x * S.G (S.h y * S.h z) - s • (S.G (S.h x * S.h y) * S.h z)) = 0 ∧
-      ∀ (u v : A), S.d u = 0 → S.d v = 0 →
-        S.f (S.h x * (S.G (S.h y * S.h z) + v) - s • ((S.G (S.h x * S.h y) + u) * S.h z)) -
-        S.f (S.h x * S.G (S.h y * S.h z) - s • (S.G (S.h x * S.h y) * S.h z)) =
-        m2 S x (S.f v) - s • m2 S (S.f u) z := by
-    intro x y z s ⟨hs, heps⟩ hxy0 hyz0
-    have hdxy : S.d (S.G (S.h x * S.h y)) = S.h x * S.h y := by
-      have := cocycle_sub_proj S (prod_harm_closed S x y)
-      change S.h x * S.h y - S.h (m2 S x y) = _ at this
-      rw [hxy0, map_zero, sub_zero] at this
-      exact this.symm
-    have hdyz : S.d (S.G (S.h y * S.h z)) = S.h y * S.h z := by
-      have := cocycle_sub_proj S (prod_harm_closed S y z)
-      change S.h y * S.h z - S.h (m2 S y z) = _ at this
-      rw [hyz0, map_zero, sub_zero] at this
-      exact this.symm
-    refine ⟨?_, ?_⟩
-    · rw [map_sub, map_smul, S.hleib, S.hleib, S.hdh x, S.hdh z, zero_mul, mul_zero,
-        zero_add, add_zero, heps, hdxy, hdyz, smul_mul_assoc, mul_assoc, sub_self]
-    · intro u v hu hv
-      have halg : S.h x * (S.G (S.h y * S.h z) + v) - s • ((S.G (S.h x * S.h y) + u) * S.h z) -
-          (S.h x * S.G (S.h y * S.h z) - s • (S.G (S.h x * S.h y) * S.h z)) =
-          S.h x * v - s • (u * S.h z) := by
-        rw [mul_add, add_mul, smul_add]
-        abel
-      rw [← map_sub, halg, map_sub, map_smul]
-      have hv_diff := cocycle_sub_proj S hv
-      have hu_diff := cocycle_sub_proj S hu
-      have hv_eq : S.f (S.h x * v) = m2 S x (S.f v) := by
-        unfold m2
-        have hsub : S.h x * v - S.h x * S.h (S.f v) = S.h x * S.d (S.G v) := by
-          rw [← mul_sub, hv_diff]
-        have hd : S.d (S.h x * S.G v) = s • (S.h x * S.d (S.G v)) := by
-          rw [S.hleib, S.hdh x, zero_mul, zero_add, heps, smul_mul_assoc]
-        have hfd := S.hfd (S.h x * S.G v)
-        rw [hd, map_smul] at hfd
-        have h0 : S.f (S.h x * S.d (S.G v)) = 0 := by
-          rcases hs with rfl | rfl
-          · simpa using hfd
-          · simpa using congrArg Neg.neg hfd
-        have := congrArg S.f hsub
-        rw [map_sub, h0] at this
-        exact sub_eq_zero.mp this
-      have hu_eq : S.f (u * S.h z) = m2 S (S.f u) z := by
-        unfold m2
-        have hsub : u * S.h z - S.h (S.f u) * S.h z = S.d (S.G u) * S.h z := by
-          rw [← sub_mul, hu_diff]
-        have hd : S.d (S.G u * S.h z) = S.d (S.G u) * S.h z := by
-          rw [S.hleib, S.hdh z, mul_zero, add_zero]
-        have := congrArg S.f hsub
-        rw [map_sub, ← hd, S.hfd] at this
-        exact sub_eq_zero.mp this
-      rw [hv_eq, hu_eq]
-  exact ⟨h1, h2, h3, h4, h5, h6, h7, h8⟩
+      rw [proj S _ (cocyc S x y), map_sub, hg, sub_zero, hp _ (S.hdh x), sub_mul, map_sub,
+        left_exact S S'.f hg _ _ hy, sub_zero, hp _ (S.hdh y), mul_sub, map_sub,
+        right_exact S S'.f hg x s hx, sub_zero]
+  · intro x y z s hx hxy hyz
+    have e1 : S.d (S.G (S.h x * S.h y)) = S.h x * S.h y := by
+      have h1 := proj S _ (cocyc S x y)
+      have h2 : S.f (S.h x * S.h y) = 0 := hxy
+      rw [h2, map_zero] at h1
+      exact (sub_eq_zero.mp h1.symm).symm
+    have e2 : S.d (S.G (S.h y * S.h z)) = S.h y * S.h z := by
+      have h1 := proj S _ (cocyc S y z)
+      have h2 : S.f (S.h y * S.h z) = 0 := hyz
+      rw [h2, map_zero] at h1
+      exact (sub_eq_zero.mp h1.symm).symm
+    refine ⟨?_, fun u v hu hv => ?_⟩
+    · rw [map_sub, map_smul, d_right S x s hx, e2, S.hleib, e1, S.hdh, mul_zero, add_zero,
+        mul_assoc, sub_self]
+    · unfold m2
+      rw [proj S u hu, proj S v hv, mul_sub, sub_mul, map_sub S.f (S.h x * v),
+        map_sub S.f (u * S.h z), right_exact S S.f S.hfd x s hx,
+        left_exact S S.f S.hfd _ _ (S.hdh z), sub_zero, sub_zero, mul_add, add_mul,
+        smul_add]
+      simp only [map_sub, map_add, map_smul]
+      abel
