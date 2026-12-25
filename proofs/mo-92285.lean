@@ -3,24 +3,25 @@ import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_92285.main := by
   refine ⟨?_, ?_, ?_⟩
-  · intro x y hxy
-    have hne : x - y ≠ 0 := sub_ne_zero.mpr hxy
-    refine ⟨by congr 1; ring, ?_⟩
-    have hsub : HasDerivAt (fun z : ℂ ↦ x - z) (-1) y := by
-      simpa using (hasDerivAt_id y).const_sub x
-    have hinv := hsub.inv hne
-    refine hinv.congr_deriv ?_
+  · intro x y h
+    have h1 : x - y ≠ 0 := sub_ne_zero.mpr h
+    refine ⟨by rw [← neg_sub y x, neg_sq], ?_⟩
+    have h2 := ((hasDerivAt_id y).const_sub x).inv h1
+    refine h2.congr_deriv ?_
+    simp
+  · intro S ι W Pk per hW dW
+    refine ⟨?_, ?_⟩
+    · intro p q
+      change (1 / 2 : ℂ) * W Pk q * W p Pk = (1 / 2 : ℂ) * W Pk p * W q Pk
+      rw [hW Pk q, hW Pk p]
+      ring
+    · intro h j q
+      have e : (fun p ↦ dW p q) = ((1 / 2 : ℂ) * W Pk q) • (fun p ↦ W p Pk) := by
+        funext p
+        rfl
+      rw [e, map_smul, h j, smul_zero]
+  · intro x lam h
+    have h2 := (((hasDerivAt_id x).sub_const lam).inv h).const_mul (1 / 2 : ℂ)
+    refine h2.congr_deriv ?_
+    simp only [id]
     ring
-  · intro S ι W Pk per hsym
-    dsimp only
-    refine ⟨fun p q ↦ ?_, fun hper j q ↦ ?_⟩
-    · rw [hsym Pk q, hsym p Pk, hsym Pk p, hsym q Pk]; ring
-    · have hfn : (fun p : S ↦ (1 / 2 : ℂ) * W Pk q * W p Pk) =
-          ((1 / 2 : ℂ) * W Pk q) • (fun p : S ↦ W p Pk) := by
-        funext p; rfl
-      rw [hfn, map_smul, hper j, smul_zero]
-  · intro x lam hne
-    have hsub : HasDerivAt (fun t : ℂ ↦ t - lam) 1 x := (hasDerivAt_id x).sub_const lam
-    have hinv := (hsub.inv hne).const_mul (1 / 2 : ℂ)
-    refine hinv.congr_deriv ?_
-    field_simp [hne]
