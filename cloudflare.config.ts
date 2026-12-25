@@ -104,7 +104,8 @@ export default defineConfig({
       MAIL_SHORTER_MAX: bindings.text("25"),
       MAIL_FROM: bindings.text("notifications@mail.lefttosolve.com"),
       MAIL_REPLY_TO: bindings.text(""),
-      MAIL_DAILY_MAX: bindings.text("500"),
+      // 900: Cloudflare's own daily sending quota for this account is 1,000 (its email of 25 Dec 2026). Kept a tenth below it; raise it only once that quota is raised.
+      MAIL_DAILY_MAX: bindings.text("900"),
       // Full statements, Lean sources, the full-text index and the pinned upstream Lean files (data/gen/catalog.sql).
       CATALOG: bindings.d1({ id: "740a3c15-d8dd-460c-bcdd-938e38df77b7", name: "oma-catalog" }),
       // The biology desk's own database (docs/biology-desk-launch.md): leases, notes, board and roles of biology problems.
@@ -163,6 +164,9 @@ export default defineConfig({
       SHARED_PAGES: bindings.text("1"),
       // Why a file was refused, in plain words, on the pages that list refused files. "0" = the checker's message alone.
       REFUSAL_WHY: bindings.text("1"),
+      // The page "My proof was refused. What now?" (app/refused/page.tsx, lib/refusal.ts): "1" = /refused answers, and each refused file shown on the site
+      // links to its entry of it. Absent or "0": the page is a 404 and no link shows.
+      REFUSED_HELP: bindings.text("1"),
       // An email to the owner alone when fewer pull requests are merged (lib/opsnotice.ts, docs/ops-notice.md): "1" only once 053 is applied and its
       // one row is set (the document says how), and /owner answers; "0": nothing is read, stored or sent.
       OPS_NOTICE: bindings.text("0"),

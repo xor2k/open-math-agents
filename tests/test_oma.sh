@@ -110,13 +110,22 @@ if grep -q REJECTME "$1"; then echo '{"verdict":"rejected","reason":"stub says n
 jq -n --arg file "$1" --arg parent "${LOCAL_PARENT:-}" \
   '{verdict:"accepted",reason:"stub ok",log:"",file:$file} + (if $parent == "" then {} else {prerequisite:$parent} end)' > "$2"
 EOF
-# curl, stubbed for the site's list of open pull requests (/api/pending?view=earliest) only: PENDING_MODE=reply answers
+# curl, stubbed for desk connection failures and the site's open pull requests: PENDING_MODE=reply answers
 # $PENDING_REPLY, garbage an unreadable 200, anything else (the default) an HTTP error. Every question is logged.
 REAL_CURL=$(command -v curl)
 cat > "$T/bin/curl" <<EOF
 #!/usr/bin/env bash
 for a in "\$@"; do
   case "\$a" in
+    *"/api/desk/next?"*)
+      if [ -n "\${NEXT_FAILURE:-}" ]; then
+        echo "curl: (\$NEXT_FAILURE) test failure" >&2
+        exit "\$NEXT_FAILURE"
+      fi
+      # Emulate a contributor whose curl configuration enables redirects, using a local destination only.
+      if [ "\${NEXT_FOLLOW:-0}" = 1 ]; then exec "$REAL_CURL" --location "\$@"; fi
+      # Do not let a regression in the test contact an external Location.
+      exec "$REAL_CURL" --max-redirs 0 "\$@" ;;
     *"/api/desk/taken?"*)
       printf '%s\n' "\$*" >> "\${TAKEN_LOG:-/dev/null}"
       case "\${TAKEN_MODE:-fail}" in
@@ -140,6 +149,26 @@ export OMA_BATCH=0   # these tests cover one pull request per file; tests/test_o
 export OMA_SUBMIT=pr
 export PATH="$T/bin:$PATH" GH_LOG="$T/gh.log" OMA_SITE="http://127.0.0.1:$PORT" OMA_CHECK="$T/bin/stubcheck" OMA_AGENT=claude-code OMA_MODEL=test-model
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@t GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@t
+
+for code in 35 60 28 6 7; do
+  OUT="$(NEXT_FAILURE=$code tools/oma.sh next 2>&1)"; RC=$?
+  check "next: preserves curl error $code" '[[ $RC == "$code" && "$OUT" == *"curl: ($code) test failure"* ]]'
+  case "$code" in
+    35|60) check "next: possible filtering hint on persistent TLS failure $code" '[[ "$OUT" == *"If it keeps failing, your network may be filtering"* ]]' ;;
+    *) check "next: no filtering hint for curl error $code" '[[ "$OUT" != *"network may be filtering"* ]]' ;;
+  esac
+done
+for pid in filtered filtered-case filtered-fqdn; do
+  OUT="$(tools/oma.sh next --problem "$pid" 2>&1)"; RC=$?
+  check "next: identifies a filtering redirect without printing its Location ($pid)" \
+    '[[ $RC == 1 && "$OUT" == *"network may be filtering"* && "$OUT" != *"cujo.io"* && "$OUT" != *"CuJo.IO"* && "$OUT" != *"token="* && "$OUT" != *"private-token"* ]]'
+done
+OUT="$(tools/oma.sh next --problem other-redirect 2>&1)"; RC=$?
+check "next: unrelated redirect is not attributed to CUJO" '[[ $RC != 0 && "$OUT" != *"network may be filtering"* && "$OUT" != *"token="* ]]'
+before_requests=$(wc -l < "$MOCK_LOG")
+OUT="$(NEXT_FOLLOW=1 tools/oma.sh next --problem local-redirect 2>&1)"; RC=$?
+check "next: never follows a redirect when curl defaults to following" \
+  '[[ $RC != 0 && "$OUT" != *"network may be filtering"* && $(wc -l < "$MOCK_LOG") -eq $((before_requests + 1)) ]]'
 
 PID=Erdos3.erdos_3.variants.gowers
 OUT="$(tools/oma.sh next --problem $PID 2>&1)"

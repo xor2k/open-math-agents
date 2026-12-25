@@ -77,7 +77,7 @@ const ELSEWHERE = {
   "/track": "app/live/queue/page.tsx", "/live/tokens": "components/ProblemTokens.tsx", "/contributors/hardest": "app/contributors/page.tsx", "/review": "app/contributors/page.tsx", "/compare": "components/WeekRanks.tsx", "/verify": "components/Credit.tsx",
   "/vote": "components/VoteHome.tsx", "/submit": "components/SubmitBand.tsx", "/proposed": "components/SubmitBand.tsx", "/propose": "app/papers/how/page.tsx",
   "/biology/challenges": "app/biology/page.tsx", "/biology/verify": "app/biology/page.tsx", "/physics/verify": "app/physics/page.tsx",
-  "/login": "components/Nav.tsx", "/login/forgot": "app/login/page.tsx", "/account/work": "components/Nav.tsx", "/account": "components/Nav.tsx", "/account/following": "app/account/work/page.tsx",
+  "/refused": "lib/refusal.ts", "/login": "components/Nav.tsx", "/login/forgot": "app/login/page.tsx", "/account/work": "components/Nav.tsx", "/account": "components/Nav.tsx", "/account/following": "app/account/work/page.tsx",
 };
 const UNLINKED = ["/account/settings", "/account/email", "/login/reset", "/owner/proposals", "/owner/reports", "/owner/attempts", "/labs"]; // from a message, a redirect, or for the owner alone
 

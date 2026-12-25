@@ -43,6 +43,19 @@ class H(BaseHTTPRequestHandler):
                 return self.send(200, {"lease": "11111111-1111-1111-1111-111111111111", "task": "formalize", "points": 0,
                     "problem": {"id": "opg-x", "title": "X", "kind": "unformalized", "source": "OPG", "ref": "https://x"},
                     "file": "statements/opg-x.lean", "skeleton": "import Mathlib\n-- statement skeleton\n", "othersWorking": 0, "instructions": "state it"})
+            if pid in {"filtered", "filtered-case", "filtered-fqdn", "other-redirect", "local-redirect"}:
+                self.send_response(302)
+                location = {
+                    "filtered": "https://block.charter-prod.hosted.cujo.io/warn.html?token=private-token",
+                    "filtered-case": "https://block.CuJo.IO:443/?token=private-token",
+                    "filtered-fqdn": "https://block.cujo.io./?token=private-token",
+                    "other-redirect": "https://cujo.io.example.invalid/?token=private-token",
+                    "local-redirect": "/api/stats",
+                }[pid]
+                self.send_header("Location", location)
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
             if pid == "nope":
                 return self.send(404, {"error": "not_found", "hint": "no such problem"})
             if pid == "Elsewhere.p":

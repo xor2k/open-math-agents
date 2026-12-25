@@ -34,7 +34,7 @@ Code: `lib/mailcore.ts` (rules and texts, no Workers imports), `lib/accountmail.
 | `MAIL_REFUSED_MAX` | not set: 25 | the most of those emails in 24 hours |
 | `MAIL_FROM` | `notifications@mail.lefttosolve.com` | must equal the binding's `allowedSenderAddresses` and be on a domain set up in Email Sending |
 | `MAIL_REPLY_TO` | empty | where answers go |
-| `MAIL_DAILY_MAX` | `500` | messages in 24 hours, all together. Each kind has its own share and uses no other: 30% the messages about a change of address or login, 25% confirmations, 25% resets, 20% accepted emails together with those about a long wait, about shorter versions and about refused files |
+| `MAIL_DAILY_MAX` | `900` | messages in 24 hours, all together. Each kind has its own share and uses no other: 30% the messages about a change of address or login, 25% confirmations, 25% resets, 20% accepted emails together with those about a long wait, about shorter versions and about refused files |
 
 With `MAIL_ENABLED` `0` the pages and routes are 404, `/account/settings` shows no address field, the cron's step returns at once.
 To switch on (done on 24 Dec 2026; again for another domain): apply 030, 038, 041 and 046 in that order, set up the domain and turn its "Email preview" off (below), add `EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["notifications@mail.lefttosolve.com"] })` and set `MAIL_ENABLED` to `1` in one change, with
@@ -85,7 +85,7 @@ It is not a step of the cron, whose memory is nearly used up. The merger posts i
 that post, with the list already in memory, a run takes up to 40 people who are due and sends up to 12 messages. Nobody due, or no room: one database call.
 If the merger stops, these emails stop too, so none is written from an old list.
 
-Limits, counted in the database: one message in 7 days for an account and for a mailbox, 50 an hour, a tenth of `MAIL_DAILY_MAX` in 24 hours (50 today), and
+Limits, counted in the database: one message in 7 days for an account and for a mailbox, 50 an hour, a tenth of `MAIL_DAILY_MAX` in 24 hours (90 today), and
 none once half of `MAIL_DAILY_MAX` is used by all the messages together. They and the accepted emails
 fit in the 20% of the accepted ones together, both ways, so a day never has more than `MAIL_DAILY_MAX` and the shares of confirmations, resets and warnings
 are never touched: an accepted email without room leaves later. Everybody is looked at once a day, those never looked at first: that spreads the first sending.

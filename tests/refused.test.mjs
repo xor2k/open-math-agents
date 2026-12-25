@@ -279,7 +279,7 @@ test("started by the merger's post, after the lists are kept and outside the ans
   assert.match(route, /await writeSnapshot\(kv, PRS_KEY[\s\S]*refused = \(\) => runRefusedNews\(list\);[\s\S]*inBackground\(refused\(\), "refused mail"\);\s*inBackground\(late\(\), "waiting mail"\);\s*return json\(/);
   assert.match(page, /note === "refs_fail" \? REFS_FAIL/);
   assert.match(form, /if \(!refs\) return back\(saved \? "refs_fail" : "first_only"\);/);
-  assert.ok(!/await refused\(\)|await runRefusedNews/.test(route) && !/refused/i.test(worker), "never awaited by the post, never in the minute's cron");
+  assert.ok(!/await refused\(\)|await runRefusedNews/.test(route) && !/refused(?!\|sponsors)/i.test(worker), "never awaited by the post, never in the minute's cron"); // (but for the page /refused in the list of stored pages)
   assert.match(page, /\{s\.refused !== undefined && <AlsoRefused on=\{s\.refused\} \/>\}/);
   assert.match(source("lib/accountmail.ts"), /box\(cfg\.refused, "mail_ref_on", "ref_on"\)/);
   assert.match(form, /!form\.has\("refs"\) \|\| await setRefused\(me\.account\.account, ticked && form\.get\("refused"\) === "1"\)/);

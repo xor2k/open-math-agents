@@ -149,7 +149,7 @@ const ROUTE_TTL: [RegExp, number][] = [
   // rendered every time: 24 Dec, /status 2.4 s and /join 0.8 s where a stored page takes 0.1 to 0.4 s.
   ...(FAST_CLICKS ? [
     [/^\/status$/, 300],
-    [/^\/(about|faq|impact|join|map|privacy|sponsors|support|terms|verify)$/, 600],
+    [/^\/(about|faq|impact|join|map|privacy|refused|sponsors|support|terms|verify)$/, 600],
     [/^\/(letters|news|papers)(\/[^/]+)?$/, 600],
   ] as [RegExp, number][] : []),
 ];
