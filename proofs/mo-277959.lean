@@ -5,10 +5,6 @@ namespace OMA.P_mo_277959
 
 open OMA.S_mo_277959
 
-private lemma star_quat_ext {a b : Quaternion ℝ} (hre : a.re = b.re) (hi : a.imI = b.imI)
-    (hj : a.imJ = b.imJ) (hk : a.imK = b.imK) : a = b :=
-  Quaternion.ext a b hre hi hj hk
-
 private lemma quat_neg_star (a b c d : ℝ) :
     -star (⟨a, b, c, d⟩ : QuaternionAlgebra ℝ (-1) 0 (-1)) = ⟨-a, b, c, d⟩ := by
   exact QuaternionAlgebra.ext (by simp) (by simp) (by simp) (by simp)
@@ -36,71 +32,27 @@ private lemma quat_star_mk (a b c d : ℝ) :
 private lemma star_mul_comm_spPQ {m : ℕ} {A B : Matrix (Fin (m + 1)) (Fin (m + 1)) (Quaternion ℝ)}
     (hA : A ∈ spPQ m) (hB : B ∈ spPQ m) : A * B - B * A ∈ spPQ m := by
   intro i j
-  have hsign_sq : ∀ k : Fin (m + 1), signM m k * signM m k = 1 := by
-    intro k; unfold signM; split_ifs <;> norm_num
-  have hterm : ∀ (X Y : Matrix (Fin (m + 1)) (Fin (m + 1)) (Quaternion ℝ)),
-      X ∈ spPQ m → Y ∈ spPQ m →
-      (signM m i * signM m j) • star ((X * Y) j i) = (Y * X) i j := by
-    intro X Y hX hY
+  have hterm : ∀ X Y : Matrix (Fin (m + 1)) (Fin (m + 1)) (Quaternion ℝ), X ∈ spPQ m → Y ∈ spPQ m →
+      (signM m i * signM m j) • star ((X * Y) j i) = (Y * X) i j := fun X Y hX hY => by
     simp only [Matrix.mul_apply, star_sum, star_mul, Finset.smul_sum]
-    apply Finset.sum_congr rfl; intro k _
-    have hx := hX k j
-    have hy := hY i k
-    have hs1 : (signM m i * signM m j) = (signM m i * signM m k) * (signM m k * signM m j) := by
-      have hk := hsign_sq k
-      calc signM m i * signM m j
-          = signM m i * signM m j * (signM m k * signM m k) := by rw [hk, mul_one]
-        _ = (signM m i * signM m k) * (signM m k * signM m j) := by ring
-    rw [hs1, mul_smul]
-    calc (signM m i * signM m k) • (signM m k * signM m j) • (star (Y k i) * star (X j k))
-        = (signM m i * signM m k) • (star (Y k i) * ((signM m k * signM m j) • star (X j k))) := by
-          rw [mul_smul_comm]
-      _ = ((signM m i * signM m k) • star (Y k i)) * ((signM m k * signM m j) • star (X j k)) := by
-          rw [smul_mul_assoc]
-      _ = (-Y i k) * (-X k j) := by rw [hy, hx]
-      _ = Y i k * X k j := by rw [neg_mul_neg]
+    refine Finset.sum_congr rfl fun k _ => ?_
+    rw [← neg_mul_neg (Y i k), ← hY i k, ← hX k j, smul_mul_smul_comm]
+    congr 1
+    unfold signM
+    split_ifs <;> norm_num
   simp only [Matrix.sub_apply, star_sub, smul_sub, hterm A B hA hB, hterm B A hB hA]
   abel
 
 private lemma finrank_spQ (n : ℕ) : Module.finrank ℝ (spQ n) = n * (2 * n + 1) := by
   let P := {p : Fin n × Fin n // p.1 < p.2}
   let I := (Fin n × Fin 3) ⊕ (P × Fin 4)
-  have hPcard : Fintype.card P = n * (n - 1) / 2 := by
-    rw [show Fintype.card P = ((Finset.univ : Finset (Fin n)).powersetCard 2).card by
-      rw [← Finset.card_univ]
-      apply Finset.card_bij (fun p _ => {p.1.1, p.1.2})
-      · intro p _; exact Finset.mem_powersetCard.mpr ⟨Finset.subset_univ _, Finset.card_pair (ne_of_lt p.2)⟩
-      · intro p _ q _ heq
-        have ha : p.1.1 ∈ ({q.1.1, q.1.2} : Finset (Fin n)) := heq ▸ by simp
-        have hb : p.1.2 ∈ ({q.1.1, q.1.2} : Finset (Fin n)) := heq ▸ by simp
-        simp only [Finset.mem_insert, Finset.mem_singleton] at ha hb
-        rcases ha with ha | ha <;> rcases hb with hb | hb
-        · exfalso; have := p.2; rw [ha, hb] at this; exact lt_irrefl _ this
-        · exact Subtype.ext (Prod.ext ha hb)
-        · exfalso; exact lt_asymm p.2 (ha ▸ hb ▸ q.2)
-        · exfalso; have := p.2; rw [ha, hb] at this; exact lt_irrefl _ this
-      · intro s hs
-        obtain ⟨a, b, hab, rfl⟩ := Finset.card_eq_two.mp (Finset.mem_powersetCard.mp hs).2
-        rcases lt_or_gt_of_ne hab with hlt | hgt
-        · exact ⟨⟨(a, b), hlt⟩, Finset.mem_univ _, rfl⟩
-        · exact ⟨⟨(b, a), hgt⟩, Finset.mem_univ _, Finset.pair_comm b a⟩]
-    rw [Finset.card_powersetCard, Finset.card_univ, Fintype.card_fin, Nat.choose_two_right]
   have hIcard : Fintype.card I = n * (2 * n + 1) := by
-    simp only [I, Fintype.card_sum, Fintype.card_prod, Fintype.card_fin, hPcard]
-    have hev : 2 ∣ n * (n - 1) := by
-      rcases Nat.even_or_odd n with ⟨k, rfl⟩ | ⟨k, rfl⟩
-      · exact ⟨k * (2 * k - 1), by ring⟩
-      · exact ⟨(2 * k + 1) * k, by simp; ring⟩
-    rcases hev with ⟨q, hq⟩
-    rw [hq, Nat.mul_div_cancel_left _ (by norm_num)]
-    cases n with
-    | zero => simp at hq ⊢; omega
-    | succ r =>
-      have : (r + 1) * r = 2 * q := by simpa using hq
-      have h1 : (r + 1) * (2 * (r + 1) + 1) = (r + 1) * 3 + 2 * ((r + 1) * r) := by ring
-      omega
+    simp only [I, P, Fintype.card_sum, Fintype.card_prod, Fintype.card_fin, Fintype.card_subtype,
+      Fintype.card_product_filter_lt]
+    qify
+    rw [Nat.cast_choose_two]
+    ring
   let qMk (a b c d : ℝ) : Quaternion ℝ := ⟨a, b, c, d⟩
-  have hstar_mk : ∀ a b c d : ℝ, star (qMk a b c d) = qMk a (-b) (-c) (-d) := quat_star_mk
   let entryFn (v : I → ℝ) (i j : Fin n) : Quaternion ℝ :=
     if h : i < j then
       qMk (v (Sum.inr (⟨(i, j), h⟩, 0))) (v (Sum.inr (⟨(i, j), h⟩, 1)))
@@ -193,16 +145,6 @@ private lemma finrank_spQ (n : ℕ) : Module.finrank ℝ (spQ n) = n * (2 * n + 
           QuaternionAlgebra ℝ (-1) 0 (-1)) := quat_neg_star _ _ _ _
       rw [hst]
   rw [← (LinearEquiv.ofBijective _ ⟨hinj, hsurj⟩).finrank_eq, Module.finrank_pi, hIcard]
-
-private lemma finrank_quat : Module.finrank ℝ (Quaternion ℝ) = 4 := by
-  let e : Quaternion ℝ ≃ₗ[ℝ] (Fin 4 → ℝ) :=
-    { toFun := fun q => ![q.re, q.imI, q.imJ, q.imK]
-      invFun := fun v => ⟨v 0, v 1, v 2, v 3⟩
-      map_add' := fun a b => by funext i; fin_cases i <;> rfl
-      map_smul' := fun c a => by funext i; fin_cases i <;> rfl
-      left_inv := fun q => by apply Quaternion.ext <;> rfl
-      right_inv := fun v => by funext i; fin_cases i <;> rfl }
-  rw [e.finrank_eq, Module.finrank_fin_fun]
 
 private lemma finrank_kPart (m : ℕ) : Module.finrank ℝ (kPart m) = m * (2 * m + 1) + 3 := by
   let e : kPart m ≃ₗ[ℝ] (spQ m × spQ 1) :=
@@ -311,9 +253,8 @@ private lemma finrank_pPart (m : ℕ) : Module.finrank ℝ (pPart m) = 4 * m := 
       right_inv := fun v => by
         funext i
         simp [Matrix.of_apply, i.isLt, Fin.val_last] }
-  rw [e.finrank_eq, Module.finrank_pi_fintype, Finset.sum_congr rfl fun _ _ => finrank_quat,
-    Finset.sum_const, Finset.card_fin, smul_eq_mul]
-  ring
+  rw [e.finrank_eq, Module.finrank_pi_fintype]
+  simp [Quaternion.finrank_eq_four, mul_comm]
 
 end OMA.P_mo_277959
 

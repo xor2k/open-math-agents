@@ -1,99 +1,67 @@
 import OMAStatements.S_mo_315133
-import Mathlib
 
 open OMA.S_mo_315133
 
-private lemma isDivChain_all_gt_one : ∀ ks : List ℕ, isDivChain ks → ∀ x ∈ ks, 1 < x
-  | [], _, _, hx => by cases hx
-  | [k], hk, x, hx => by
-    simp only [List.mem_singleton] at hx; subst hx; exact hk
+private lemma divChain_all_gt_one : ∀ ks : List ℕ, isDivChain ks → ∀ x ∈ ks, 1 < x
+  | [], _, _, h => by simp at h
+  | [k], hk, x, hx => by simp at hx; subst hx; exact hk
   | k1 :: k2 :: rest, ⟨h1, _, hrest⟩, x, hx => by
-    simp only [List.mem_cons] at hx
+    rw [List.mem_cons] at hx
     rcases hx with rfl | hx
     · exact h1
-    · exact isDivChain_all_gt_one (k2 :: rest) hrest x (by simpa using hx)
+    · exact divChain_all_gt_one (k2 :: rest) hrest x hx
 
-private lemma isDivChain_tail : ∀ (k : ℕ) (rest : List ℕ),
-    isDivChain (k :: rest) → isDivChain rest
-  | _, [], _ => trivial
-  | _, _ :: _, ⟨_, _, h⟩ => h
-
-private lemma isDivChain_head_dvd_all : ∀ (k : ℕ) (rest : List ℕ),
-    isDivChain (k :: rest) → ∀ x ∈ k :: rest, k ∣ x
-  | k, [], _, x, hx => by
-    simp only [List.mem_singleton] at hx; subst hx; exact dvd_refl _
-  | k, k2 :: rest, ⟨_, h12, hrest⟩, x, hx => by
-    simp only [List.mem_cons] at hx
+private lemma divChain_head_dvd : ∀ ks : List ℕ, isDivChain ks → ∀ h : ks ≠ [], ∀ x ∈ ks, ks.head h ∣ x
+  | [], _, h, _, _ => absurd rfl h
+  | [k], _, _, x, hx => by simp at hx; subst hx; exact dvd_refl _
+  | k1 :: k2 :: rest, ⟨_, h12, hrest⟩, _, x, hx => by
+    rw [List.mem_cons] at hx
     rcases hx with rfl | hx
     · exact dvd_refl _
-    · exact dvd_trans h12 (isDivChain_head_dvd_all k2 rest hrest x (by simpa using hx))
+    · exact dvd_trans h12 (divChain_head_dvd (k2 :: rest) hrest (List.cons_ne_nil _ _) x hx)
 
-private lemma prefProd_inj : ∀ (ks1 ks2 : List ℕ),
-    isDivChain ks1 → isDivChain ks2 → prefProd ks1 = prefProd ks2 → ks1 = ks2
+private lemma pow_le_prod_of_gt_one : ∀ ks : List ℕ, (∀ x ∈ ks, 1 < x) → 2 ^ ks.length ≤ ks.prod
+  | [], _ => by simp
+  | k :: rest, h => by
+    simp only [List.length_cons, List.prod_cons, pow_succ']
+    exact Nat.mul_le_mul (h k (by simp)) (pow_le_prod_of_gt_one rest (fun x hx => h x (by simp [hx])))
+
+private lemma pow_dvd_prod_of_dvd : ∀ ks : List ℕ, ∀ p : ℕ, (∀ x ∈ ks, p ∣ x) → p ^ ks.length ∣ ks.prod
+  | [], _, _ => by simp
+  | k :: rest, p, h => by
+    simp only [List.length_cons, List.prod_cons, pow_succ']
+    exact mul_dvd_mul (h k (by simp)) (pow_dvd_prod_of_dvd rest p (fun x hx => h x (by simp [hx])))
+
+private lemma prefProd_inj : ∀ ks1 ks2 : List ℕ,
+    (∀ x ∈ ks1, 0 < x) → (∀ x ∈ ks2, 0 < x) → prefProd ks1 = prefProd ks2 → ks1 = ks2
   | [], [], _, _, _ => rfl
   | [], _ :: _, _, _, h => by simp [prefProd] at h
   | _ :: _, [], _, _, h => by simp [prefProd] at h
   | k1 :: r1, k2 :: r2, h1, h2, h => by
     simp only [prefProd, List.cons.injEq] at h
-    obtain ⟨hk, hmap⟩ := h
-    subst hk
-    have hk_pos : 0 < k1 := by
-      have := isDivChain_all_gt_one (k1 :: r1) h1 k1 (by simp)
-      omega
+    rcases h with ⟨rfl, hmap⟩
     have hpre : prefProd r1 = prefProd r2 :=
-      List.map_injective_iff.mpr (mul_right_injective₀ hk_pos.ne') hmap
-    congr 1
-    exact prefProd_inj r1 r2 (isDivChain_tail k1 r1 h1) (isDivChain_tail k1 r2 h2) hpre
+      List.map_injective_iff.mpr (fun _ _ hab => Nat.eq_of_mul_eq_mul_left (h1 k1 (by simp)) hab) hmap
+    rw [prefProd_inj r1 r2 (fun x hx => h1 x (by simp [hx])) (fun x hx => h2 x (by simp [hx])) hpre]
 
 theorem OMA.solution : type_of% @OMA.S_mo_315133.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) Lower bound 2^len <= prod, all > 1, and prime-power divisibility
-    intro ks hch
-    have hgt := isDivChain_all_gt_one ks hch
-    have hpow : ∀ l : List ℕ, (∀ x ∈ l, 1 < x) → 2 ^ l.length ≤ l.prod := by
-      intro l
-      induction l with
-      | nil => intro _; simp
-      | cons a rest ih =>
-        intro hl
-        simp only [List.length_cons, List.prod_cons, pow_succ']
-        have ha : 2 ≤ a := hl a (by simp)
-        have hrest := ih (fun x hx => hl x (by simp [hx]))
-        exact Nat.mul_le_mul ha hrest
-    have hdvd : ∀ (l : List ℕ) (p : ℕ), (∀ x ∈ l, p ∣ x) → p ^ l.length ∣ l.prod := by
-      intro l p
-      induction l with
-      | nil => intro _; simp
-      | cons a rest ih =>
-        intro hl
-        simp only [List.length_cons, List.prod_cons, pow_succ']
-        exact mul_dvd_mul (hl a (by simp)) (ih (fun x hx => hl x (by simp [hx])))
-    exact ⟨hpow ks hgt, hgt, hdvd ks⟩
-  · -- (2) Uniqueness from prefix products
-    intro ks1 ks2 h1 h2 hp
-    exact prefProd_inj ks1 ks2 h1 h2 hp
-  · -- (3) Boundary and closed connected-sum Euler characteristics
-    intro cA cB
-    refine ⟨rfl, ?_, ?_⟩ <;> (unfold connSumChi; norm_num)
-  · -- (4) Closed 5-manifold Poincare duality
-    intro b0 b1 b2; ring
-  · -- (5) Torsion cardinality divisibility for H_2 of Barden manifolds
-    intro ks p hch hp
-    cases ks with
-    | nil => simp
-    | cons k rest =>
-      have hpk : p ∣ k := hp (List.cons_ne_nil _ _)
-      have hall : ∀ x ∈ k :: rest, p ∣ x := fun x hx =>
-        dvd_trans hpk (isDivChain_head_dvd_all k rest hch x hx)
-      have hdvd : p ^ (k :: rest).length ∣ (k :: rest).prod := by
-        have haux : ∀ l : List ℕ, (∀ x ∈ l, p ∣ x) → p ^ l.length ∣ l.prod := by
-          intro l
-          induction l with
-          | nil => intro _; simp
-          | cons a r ih =>
-            intro hl
-            simp only [List.length_cons, List.prod_cons, pow_succ']
-            exact mul_dvd_mul (hl a (by simp)) (ih (fun x hx => hl x (by simp [hx])))
-        exact haux (k :: rest) hall
-      have hsq := pow_dvd_pow_of_dvd hdvd 2
-      rwa [← pow_mul, mul_comm (k :: rest).length 2] at hsq
+  · intro ks hks
+    have hgt := divChain_all_gt_one ks hks
+    exact ⟨pow_le_prod_of_gt_one ks hgt, hgt, fun p hp => pow_dvd_prod_of_dvd ks p hp⟩
+  · intro ks1 ks2 h1 h2 hpre
+    exact prefProd_inj ks1 ks2
+      (fun x hx => Nat.lt_trans Nat.zero_lt_one (divChain_all_gt_one ks1 h1 x hx))
+      (fun x hx => Nat.lt_trans Nat.zero_lt_one (divChain_all_gt_one ks2 h2 x hx))
+      hpre
+  · intro cA cB
+    simp [bdConnSumChi, connSumChi]
+  · intro b0 b1 b2; ring
+  · intro ks p hks hp
+    have hdvd : ∀ x ∈ ks, p ∣ x := by
+      intro x hx
+      have hne : ks ≠ [] := by rintro rfl; simp at hx
+      exact dvd_trans (hp hne) (divChain_head_dvd ks hks hne x hx)
+    have h1 := pow_dvd_prod_of_dvd ks p hdvd
+    rw [mul_comm, pow_mul]
+    exact pow_dvd_pow_of_dvd h1 2
