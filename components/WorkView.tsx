@@ -17,10 +17,13 @@ import { submissionMeaning, type PublishedPr } from "@/lib/submissions";
 import { REPO_URL } from "@/lib/site";
 import { parseStep } from "@/lib/steps";
 import { plain, PLANNED_ROUND, saysFile, type Bit } from "@/lib/waitcore";
+import WithdrawFile from "@/components/WithdrawFile";
 import { isLate, type Work } from "@/lib/work";
+import { isSaid, SAID } from "@/lib/withdrawcore";
+import { withdrawOn } from "@/lib/workflag";
 import {
   boardNames, clock, DESK_STATES, duration, fileLabel, fillDays, GROUP_KEYS, GROUPS, joinDesks, median, NO_DESK, openedAt, placeOf, pointsBy, proofPage, proofRows, reasonCounts,
-  SHOWS, sitePlace, streaks, UNLISTED, waitCtx, waitingOf, waitText, type DeskState, type Group, type ProofRow, type Show, type Waiting,
+  SHOWS, sitePlace, streaks, UNLISTED, waitCtx, waitingOf, waitText, type DeskState, type Group, type ProofRow, type Show, type SiteFile, type Waiting,
 } from "@/lib/workcore";
 
 /** The work of a signed-in person, from its data (lib/work.ts). Whose page it is, the way out and the settings are in app/account/work/page.tsx. */
@@ -47,10 +50,10 @@ const WHYS = [
   N("It is marked for a person to read before it can be merged."), N("Its last try ended on our side with no answer. It is tried again. Nothing for you to do."), N("The statement or reduction it needs is not on main, and no open pull request brings it. It has to be sent first."),
   N("The queue list could not be read just now."), N("The list has no result for it."), N("Most often its check never started, or ended on our side with no answer: it is then run again in turn."), N("It is the next one."), N("Up to about {n} are checked before it."), N("About {n} to {n1} are checked before it."),
   N("With a conflict on GitHub it is not checked: update it from main."), N("If it adds the statement, that is on main already and no second one is taken."), N("Just opened: no word of its check yet."), N("If GitHub does not start it, we run it in turn."),
-  N("Set aside: its check ran out of memory."), N("Set aside: its file ({n} lines) is too long for the memory of our machines."), N("That says nothing about your proof."), N("It is tried again alone, once a week."), N("No points recorded for it"), N("No points of its own"), N("Its points could not be read just now"), N("Credit on its way"), N("Credit on hold"), N("Credit withheld: no points"), N("Credit refused: no points"), N("No reason recorded"),
+  N("Set aside: its check ran out of memory."), N("Set aside: its file ({n} lines) is too long for the memory of our machines."), N("That says nothing about your proof."), N("It is tried again alone, once a week."), N("No points recorded for it"), N("No points of its own"), N("Its points could not be read just now"), N("Credit on its way"), N("Credit on hold"), N("Credit withheld: no points"), N("Credit refused: no points"), N("No reason recorded"), N("You can send it again"),
 ];
 const STATE = [N("Merged"), N("Disproof merged"), N("In line for a verdict"), N("Waiting for a check"), N("Waiting for a person"), N("Blocked by another pull request"), N("Waiting for its check or its turn"), N("Already proved meanwhile"), N("Rejected, still open"), N("Rejected, nothing to fix"),
-  N("Site file, waiting"), N("Site file, rejected"), N("Site file, rejected, nothing to fix"), N("Site file, set aside"), N("Opened"), N("Rejected"), N("Received"), N("All"), N("Waiting")];
+  N("Site file, waiting"), N("Site file, rejected"), N("Site file, rejected, nothing to fix"), N("Site file, set aside"), N("Opened"), N("Rejected"), N("Received"), N("All"), N("Waiting"), N("Withdrawn"), N("Site file, withdrawn by you")];
 const ABOUT = [N("The check is done. The merger takes them roughly oldest first (failed ones go earlier) and merges or rejects each one."), N("Lean has not finished with these yet. A pass puts them in line for a verdict."), N("Marked for a manual review."), N("These cannot merge before the one they depend on."),
   N("Not in line for a verdict yet. Each line says why, then about how long."), N("Someone's file was merged first. Each line says what that means for yours."), N("Push a fix to the same pull request."), N("A file merged first settles these. Only a clearly shorter proof can still replace the one on main. If yours was opened before that one was merged, leave it open."),
   N("Only pull requests whose title is a problem id are listed. Others, such as [batch] ones, are not shown here even when they are open.")];
@@ -176,7 +179,7 @@ const Kpi = ({ v, l }: { v: ReactNode; l: string | ReturnType<typeof tx> }) => <
 /** The map has no steps: they, and repeats, are not sent to the browser (nearly half of the proofs). */
 const onMap = (ids: string[]) => [...new Set(ids)].filter((id) => !parseStep(id));
 
-const CHIP_OF = { merged: "chk ok", waiting: "chk", rejected: "chk bad" } as const;
+const CHIP_OF = { merged: "chk ok", waiting: "chk", rejected: "chk bad", withdrawn: "chk" } as const;
 /** Everyone's points, one bar each and yours marked. One path, not one element for each of the 500: a few KB. */
 function BoardSvg({ scores, mine }: { scores: number[]; mine: number }) {
   const max = Math.max(1, scores[0]), step = 300 / scores.length, W = Math.max(step, 0.6);
@@ -203,10 +206,13 @@ function EventsSvg({ events }: { events: { kind: string; created_at: string }[] 
   );
 }
 
-function ProofLine({ r, h }: { r: ProofRow; h: string }) {
+/** "Withdraw" for a site file that waits, or why it cannot be (ACCOUNT_WITHDRAW; the server decides again: app/api/account/withdraw). */
+const TakeBack = ({ f }: { f: SiteFile }) => { const no = f.busy ? "claimed" : f.stays; return no ? <span className="queue-note" {...tx(SAID[no])} /> : <WithdrawFile seq={f.seq} path={f.path} />; };
+
+function ProofLine({ r, h, f }: { r: ProofRow; h: string; f?: SiteFile }) {
   return (
     <div className="history-row">
-      <span className={CHIP_OF[r.show]}>{r.show === "merged" ? "✓ " : ""}<span {...fit(SHOWS[r.show], STATE)} /></span>
+      <span className={CHIP_OF[r.show]}>{r.show === "merged" ? "✓ " : ""}<span {...fit(r.show === "withdrawn" ? "Withdrawn" : SHOWS[r.show], STATE)} /></span>
       <div>
         <Link href={`/p/${encodeURIComponent(r.id)}`}>{r.id}</Link>
         {r.url && r.pr && <a href={r.url} target="_blank" rel="noreferrer">PR #{r.pr}</a>}
@@ -214,6 +220,7 @@ function ProofLine({ r, h }: { r: ProofRow; h: string }) {
         {r.show === "merged" && (r.key.startsWith("c") || /\.R\d{1,2}$/.test(r.id)) && certPdf(r.id, h)}
         {title(r.id)}
         {(r.state !== "Merged" || r.note || r.wait) && <span className="queue-note">{r.state !== "Merged" && <span {...fit(r.state, STATE)} />}{r.note && <>{r.state !== "Merged" && ". "}<Said text={r.note.slice(0, 400)} /></>}{r.wait && <>{/[.!?]$/.test(r.note ?? "") ? " " : ". "}<b {...fit(`${r.wait}.`, TIMES)} /></>}</span>}
+        {f && <TakeBack f={f} />}
       </div>
       <time dateTime={r.at} title={r.at && utc(r.at)}><span {...fit(r.when, STATE)} /> {r.at && <span {...dayT(r.at)} />}</time>
       <span className="profile-points">
@@ -236,7 +243,7 @@ function openingRows(prs: PublishedPr[]) {
   return r;
 }
 
-export type WorkQuery = { show?: string | string[]; page?: string | string[] };
+export type WorkQuery = { show?: string | string[]; page?: string | string[]; withdraw?: string | string[] };
 export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
   const h = w.handle, now = w.at;
   const late = isLate(w), Missing = late ? Still : Unread;
@@ -289,7 +296,8 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
   const shown = proofPage(all, q.show, q.page);
   const count = (k: Show) => (k === "all" ? all.length : all.filter((r) => r.show === k).length);
   const unread = [!list ? "open pull requests" : "", !w.profile.ok || !w.profile.value.complete ? "credited proofs" : "", !w.subs.ok ? "pull requests" : !w.subs.value.ledger ? "merged pull requests" : "", mine ? "" : "site files", late && !w.others.ok ? "other pull requests" : ""].filter(Boolean);
-  const sent = mine ? mine.counts.waiting + mine.counts.landed + mine.counts.rejected + mine.counts.parked : 0;
+  const sent = mine ? mine.counts.waiting + mine.counts.landed + mine.counts.rejected + mine.counts.parked + (mine.counts.withdrawn ?? 0) : 0;
+  const back = withdrawOn(), mayGo = new Map(back ? mine?.waiting.map((f) => [`s${f.seq}`, f]) : []);
   const desk = w.desk.ok || w.bio.ok ? joinDesks(w.desk.ok ? w.desk.value : NO_DESK, w.bio.ok ? w.bio.value : NO_DESK) : null;
   const sessions = desk ? Object.values(desk.counts).reduce((a, b) => a + b, 0) : 0;
 
@@ -403,6 +411,7 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
         {!list ? <Stopped /> : !w.subs.ok ? <Missing what="Your pull requests" /> : <>
           <p className="sub" {...tx(fresh ? "List of {time}, renewed about every 15 minutes." : "List of {time}, renewed about every 15 minutes. It is late, so the times are rougher.", { time: utc(list.at) })} />
           <p className="sub" {...fit(UNLISTED, ABOUT)} />
+          {back && waiting.length > 0 && <p className="sub" {...tx("A pull request is yours on GitHub: to withdraw one, open it and close it on GitHub.")} />}
           {!waiting.length && <p {...tx("None of yours is listed.")} />}
           {GROUP_KEYS.filter((g) => by(g).length).map((g) => (
             <div key={g} id={`w-${g}`} style={{ marginTop: 18 }}>
@@ -426,11 +435,13 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
 
       <section id="site-files" className="panel profile-list">
         <h2 {...tx("Files sent through the site")} />
+        {back && isSaid(q.withdraw) && <p className="callout" role="status" {...tx(SAID[q.withdraw])} />}
         {!mine ? <Missing what="Your files sent through the site" /> : sent === 0
           ? <p {...tx("None received from @{handle}. Files sent with the desk's script and signed with a key of this GitHub account appear here.", { handle: h })} />
           : <>
             <p className="sub">
               <span {...tx("{n} waiting", { n: mine.counts.waiting })} /> · <span {...tx("{n} merged", { n: mine.counts.landed })} /> · <span {...tx("{n} rejected", { n: mine.counts.rejected })} />
+              {!!mine.counts.withdrawn && <> · <span {...tx("{n} withdrawn by you", { n: mine.counts.withdrawn })} /></>}
               {mine.counts.parked > 0 && <> · <span {...tx("{n} set aside", { n: mine.counts.parked })} /></>}
               {mine.counts.owed > 0 && <> · <span {...tx("{n} merged, credit on its way", { n: mine.counts.owed })} /></>}
               {mine.counts.held > 0 && <> · <span {...tx("{n} merged, credit on hold", { n: mine.counts.held })} /></>}
@@ -446,7 +457,7 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
               const l = fileLabel(f.path), say = saysFile(f, ctx);
               return <div className="history-row" key={f.seq}>
                 <span className="chk" {...fit(l.kind, DESK)} />
-                <div><a href={`/r/${f.seq}`}>{l.id}</a><Why time={say.time} bits={say.why} /></div>
+                <div><a href={`/r/${f.seq}`}>{l.id}</a><Why time={say.time} bits={say.why} />{back && <TakeBack f={f} />}</div>
                 <time dateTime={f.at} title={utc(f.at)}><span {...tx("Received")} /> <span {...dayT(f.at)} /></time>
                 <span className="profile-points">{line ? <><b {...tx("about #{n}", { n: sitePlace(line, f.seq) })} /><small {...tx("of {n} by date received", { n: line.total })} /></> : <small {...tx("Place unavailable")} />}</span>
               </div>;
@@ -462,13 +473,13 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
           {(Object.keys(SHOWS) as Show[]).map((k) => <a key={k} className={k === shown.show ? "btn primary" : "btn"} aria-current={k === shown.show ? "true" : undefined} href={where(k, 1)}><span {...fit(SHOWS[k], STATE)} />{(count(k) > 0 || !unread.length) && <> · <span {...num(count(k))} /></>}</a>)}
         </nav>
         {!shown.total && <p {...tx(unread.length || !list ? "Nothing to show from what could be read." : shown.show === "all" ? "Nothing sent yet." : "None.")} />}
-        {shown.rows.map((r) => <ProofLine key={r.key} r={r} h={h} />)}
+        {shown.rows.map((r) => <ProofLine key={r.key} r={r} h={h} f={mayGo.get(r.key)} />)}
         {shown.pages > 1 && <nav className="section-links" {...ta("aria-label", "Pages")} style={{ alignItems: "center" }}>
           {shown.page > 1 && <a className="btn" href={where(shown.show, shown.page - 1)} {...tx("Newer")} />}
           <span className="sub" {...tx("Page {page} of {last}", { page: shown.page, last: shown.pages })} />
           {shown.page < shown.pages && <a className="btn" href={where(shown.show, shown.page + 1)} {...tx("Older")} />}
         </nav>}
-        {mine?.cut && <p className="sub" {...tx("Of your {all} site files, {n} are listed: those waiting, then the latest sent.", { all: sent, n: mine.waiting.length + mine.parked.length + mine.rejected.length + mine.landed.length })} />}
+        {mine?.cut && <p className="sub" {...tx("Of your {all} site files, {n} are listed: those waiting, then the latest sent.", { all: sent, n: mine.waiting.length + mine.parked.length + mine.rejected.length + mine.landed.length + (mine.withdrawn?.length ?? 0) })} />}
       </section>
 
       <Compensations rows={extra} />

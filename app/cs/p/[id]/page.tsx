@@ -8,17 +8,21 @@ import CopyPrompt from "@/components/CopyPrompt";
 import ReportError from "@/components/ReportError";
 import { reportsOpen } from "@/lib/reports-open";
 import { REPORTS_ENABLED } from "@/lib/flags";
-import { csExtras, csPlain, csProblem, csStatus } from "@/lib/cs";
-import { CHECK, DIFFICULTY, FILE_STATE, LEAN_STATE, OPEN, POINTS, csBeats, csDeliverables, csFormat, fileState, leanState, onlyLean, type CsProblem } from "@/lib/cs-core";
+import AsOf from "@/components/AsOf";
+import { chemProvedOneKept } from "@/lib/chemistry-proved";
+import { csExtras, csPlain, csProblem, csProofId, csStatus } from "@/lib/cs";
+import { CHECK, DIFFICULTY, FILE_STATE, LEAN_STATE, OPEN, POINTS, CHECKING, PROVED, csBeats, csDeliverables, csFormat, fileState, leanState, onlyLean, type CsProblem } from "@/lib/cs-core";
 import { renderStatement } from "@/lib/render";
 import { breadcrumbList, clip, jsonLd, shortTitle } from "@/lib/seocore";
 import { decodeParam, REPO_URL, SITE } from "@/lib/site";
-import { N, own, ta, texts, tr, translated, tx } from "@/lib/i18n";
+import { N, own, ta, texts, tr, translated, trs, tx } from "@/lib/i18n";
+
+export const revalidate = 300;
 
 type Props = { params: Promise<{ id: string }> };
 
 const load = async (params: Props["params"]): Promise<CsProblem | null> => csProblem(decodeParam((await params).id));
-const describe = (p: CsProblem, max: number) => clip(`Open computer-science problem (${p.field.toLowerCase()}). ${csPlain(p.statement)}`, max);
+const describe = (p: CsProblem, max: number) => clip(`Computer-science problem (${p.field.toLowerCase()}). ${csPlain(p.statement)}`, max);
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await load(params);
@@ -37,10 +41,11 @@ export default async function CsProblemPage({ params }: Props) {
   if (!p) notFound();
   const href = `/cs/p/${p.id}`;
   const c = CHECK[p.check];
-  const x = csExtras(p);
+  const { proved, at } = await chemProvedOneKept(csProofId(p)); // as /p/<id>
+  const x = csExtras(p, proved);
   const state = leanState(p, x.onMain);
   const reader = fileState(p, x.record);
-  const status = csStatus(p);
+  const status = csStatus(p, proved), open = status === "open" && !x.proved; // open: can be taken
   const beats = x.record ? csBeats(x.record) : [];
   const format = x.record ? csFormat(x.record) : null;
   const results = x.results ?? [];
@@ -52,7 +57,7 @@ export default async function CsProblemPage({ params }: Props) {
     "@graph": [
       breadcrumbList([{ name: "Left to Solve", url: SITE }, { name: "Computer science", url: `${SITE}/cs` }, { name }]),
       { "@type": "WebPage", "@id": `${SITE}${href}`, url: `${SITE}${href}`, name, isPartOf: { "@id": `${SITE}/#website` },
-        mainEntity: { "@type": "CreativeWork", name, description: describe(p, 300), genre: "Computer-science problem", keywords: p.field, creativeWorkStatus: status === "open" ? "Open" : status === "solved" ? "Answered" : "Withdrawn" } },
+        mainEntity: { "@type": "CreativeWork", name, description: describe(p, 300), genre: "Computer-science problem", keywords: p.field, creativeWorkStatus: status === "open" ? "Open" : status === "checking" ? CHECKING : status === "solved" ? (x.proved ? "Solved" : "Answered") : "Withdrawn" } },
     ],
   });
 
@@ -62,8 +67,9 @@ export default async function CsProblemPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
       <div className="crumbs" {...crumb.mark}><Link href="/cs" {...tx("Computer science")} />{` ${crumb.text[0]}`}</div>
       <h1 className="ptitle" {...own()}>{name}</h1>
+      <AsOf at={at} />
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {status === "open" ? <span className="badge open" {...tx(c.chip)} /> : <span className="badge known" {...tx(status === "solved" ? "Answered" : "Withdrawn")} />}
+        {status === "open" ? <span className="badge open" {...tx(c.chip)} /> : <span className="badge known" {...tx(status === "checking" ? CHECKING : status === "solved" ? (x.proved ? "Solved" : "Answered") : "Withdrawn")} />}
         <span className="badge" {...tx(c.label)} />
         <span className="badge" {...tx(DIFFICULTY[p.difficulty].label)} />
         {state && !x.twin ? <span className="badge known" {...tx(LEAN_STATE[state].label)} /> : null}
@@ -78,7 +84,9 @@ export default async function CsProblemPage({ params }: Props) {
         {followEnabled() && <FollowButton kind="problem" id={p.id} name="this problem" />}
       </nav>
 
-      {status === "open" ? (
+      {x.proved && status !== "withdrawn" ? (
+        <p className="callout" {...trs([[titled(PROVED[x.proved])], ["<a>Its proof page</a>.", { a: `/p/${encodeURIComponent(csProofId(p))}` }]])} />
+      ) : status === "open" ? (
         <>
           <div className="task task-open" {...tr(TASK[p.check])} />
           <div className="cta-top">
@@ -124,7 +132,7 @@ export default async function CsProblemPage({ params }: Props) {
             {reader ? <p className="callout cs-lean" {...tr(titled(FILE_STATE[reader]))} /> : null}
             {format ? <><p className="cs-p"><b {...tx("Format of answer.txt.")} /> <span {...own()}>{format.lines.join(" ")}</span></p>{format.example.length ? <pre className="lean">{format.example.join("\n")}</pre> : null}</> : null}
             {x.record?.not_checked ? <p className="cs-muted" {...tx("What the program does not check: {note}", { note: x.record.not_checked })} /> : null}
-            {status === "open" && (p.check === "file" || x.listed) ? (
+            {open && (p.check === "file" || x.listed) ? (
               <ol className="phys-ol">
                 <li><b {...tx("Take it.")} /> <code className="phys-cmd">tools/oma.sh next --problem {p.id}</code></li>
                 <li><b {...tx("Write it.")} /> {p.check === "lean" ? (state === "ready" ? <code className="phys-cmd">proofs/{p.id}.lean</code> : <span {...tr("<code>{file}</code>, then its proof", { code: { className: "phys-cmd" } }, { file: `statements/${p.id}.lean` })} />) : csDeliverables(p.id, x.record ?? null).map((d, i) => <span key={d.path}>{i ? ", " : ""}<code className="phys-cmd">{d.path}</code></span>)}</li>
@@ -133,8 +141,8 @@ export default async function CsProblemPage({ params }: Props) {
                   : <li><b {...tx("Send it.")} /> <code className="phys-cmd">tools/oma.sh submit {p.id}</code></li>}
               </ol>
             ) : null}
-            {status === "open" && x.twin ? <p className="callout cs-lean" {...tr("<b>Take it as a mathematics problem.</b> <a>{id}</a> asks this same question, and its Lean statement is in place: <code>{cmd}</code>. A proof of it answers both.", { a: { href: `/p/${x.twin}`, here: true }, code: { className: "phys-cmd" } }, { id: x.twin, cmd: `tools/oma.sh next --problem ${x.twin}` })} /> : null}
-            {status === "open" && p.check === "lean" && !x.listed && !x.twin ? <p className="cs-muted" {...tx("The desk does not hand this one out yet: it is not in the mathematics catalogue.")} /> : null}
+            {open && x.twin ? <p className="callout cs-lean" {...tr("<b>Take it as a mathematics problem.</b> <a>{id}</a> asks this same question, and its Lean statement is in place: <code>{cmd}</code>. A proof of it answers both.", { a: { href: `/p/${x.twin}`, here: true }, code: { className: "phys-cmd" } }, { id: x.twin, cmd: `tools/oma.sh next --problem ${x.twin}` })} /> : null}
+            {open && p.check === "lean" && !x.listed && !x.twin ? <p className="cs-muted" {...tx("The desk does not hand this one out yet: it is not in the mathematics catalogue.")} /> : null}
             <dl className="kv" style={{ marginTop: 14 }}>
               <dt {...tx("To send")} /><dd {...tx(c.deliverable)} />
               <dt {...tx("The check")} /><dd {...tx(c.check)} />
@@ -174,7 +182,7 @@ export default async function CsProblemPage({ params }: Props) {
         </div>
 
         <aside>
-          {status === "open" ? (
+          {open ? (
             <div className="panel">
               <h4 {...tx("Send your agent here")} />
               <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> holds everything on this page as plain text.", { a: { href: `${href}/agent.txt`, here: true } })} />

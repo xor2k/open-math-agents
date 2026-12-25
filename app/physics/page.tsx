@@ -3,7 +3,7 @@ import PhysicsList, { type PhysicsRow } from "@/components/PhysicsList";
 import { physicsProblems } from "@/lib/physics";
 import { CATALOGUE_KINDS, PHYSICS_FIELDS, STATUS_LABEL, VERIFY } from "@/lib/physics-core";
 import { searchText } from "@/lib/searchtext";
-import { texPlain } from "@/lib/texplain";
+import { rowExcerpt, texPlain } from "@/lib/texplain";
 import { PHYSICS_PROMPT } from "@/lib/site";
 import { fit, num, tr, tx } from "@/lib/i18n";
 import { ACCEPTED_MEANS, COUNTS } from "@/lib/sciencewords";
@@ -29,7 +29,7 @@ export default function PhysicsIndex() {
     // Plain text, as the mathematics rows (lib/catalog.ts toCard): the problem page renders real KaTeX.
     title: texPlain(p.title),
     haystack: searchText(`${p.title} ${p.statement} ${p.fields.join(" ")} ${(p.authors ?? []).join(" ")} ${p.id}`),
-    excerpt: texPlain(p.statement).slice(0, 200),
+    excerpt: rowExcerpt(p.statement, Infinity),
     verify: p.verify,
     verifyLabel: VERIFY[p.verify].label,
     fields: p.fields,

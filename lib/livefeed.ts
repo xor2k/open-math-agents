@@ -11,6 +11,7 @@ import { solvedDays } from "@/lib/solveddays";
 import { submitStore } from "@/lib/submitenv";
 import { texPlain } from "@/lib/texplain";
 import type { D1Like } from "@/lib/submitstore";
+import { withdrawnSql } from "@/lib/withdrawcore";
 import { curve, inOrder, kindOfEvent, NOW_STALE_MS, partText, reasonText, recordLink, stepOf, weeks, withSolved, withoutTwice, type LiveFeed, type LiveItem } from "@/lib/livefeed-core";
 
 /**
@@ -58,7 +59,7 @@ async function receipts(db: D1Like): Promise<{ item: LiveItem; hrefs: string[] }
  *  at once instead of reading every refusal ever made, and the view shows none. */
 async function refusals(db: D1Like): Promise<LiveItem[]> {
   const { results } = await db.prepare(`SELECT q.seq, q.updated_at AS at, q.reason, r.handle, r.path FROM sub_queue q INDEXED BY sub_queue_rejected_at
-    JOIN sub_receipts r ON r.seq = q.seq WHERE q.state = 'rejected' ORDER BY q.updated_at DESC LIMIT ?1`).bind(REFUSALS).all<Refusal>();
+    JOIN sub_receipts r ON r.seq = q.seq WHERE q.state = 'rejected' AND (${withdrawnSql("q.")}) IS NOT TRUE ORDER BY q.updated_at DESC LIMIT ?1`).bind(REFUSALS).all<Refusal>();
   return results.map((r) => ({ k: `x${r.seq}`, t: Date.parse(r.at), kind: "refused", ...subject(fileId(r.path)), by: r.handle, verdict: "Not accepted",
     text: reasonText(r.reason), link: { label: `Receipt ${r.seq}`, href: `/track?q=r/${r.seq}` } }));
 }

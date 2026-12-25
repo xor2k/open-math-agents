@@ -56,3 +56,7 @@ export const ONE_STEP_ENABLED = process.env.NEXT_PUBLIC_ONE_STEP === "1";
 /** NEXT_PUBLIC_COMPARE=1 turns on /compare (two people or two AI models side by side, lib/compare.ts) and the links to it on the
  * profiles and on /contributors?window=models. The models need NEXT_PUBLIC_RANKINGS too. Off by default: the page answers 404. */
 export const COMPARE_ENABLED = process.env.NEXT_PUBLIC_COMPARE === "1";
+
+/** NEXT_PUBLIC_EXPLAIN=1 turns on the block "In plain words" on the page of a solved problem or step (components/PlainWords.tsx) and
+ * scripts/explain.mjs, which reads what the authors wrote in their Lean files. Off by default: the page is as before. */
+export const EXPLAIN_ENABLED = process.env.NEXT_PUBLIC_EXPLAIN === "1";

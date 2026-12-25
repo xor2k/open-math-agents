@@ -5,8 +5,8 @@ import { META, search, withExcerpts, getFullMany } from "@/lib/catalog";
 import { getLiveMap, getStatsForPage } from "@/lib/db";
 import { cachedJSON } from "@/lib/edgecache";
 
-/** "limit=abc" is the usual number, not an empty list. */
-const number = (v: string | null, usual: number) => (v !== null && Number.isFinite(Number(v)) ? Number(v) : usual);
+/** "limit=abc" and "limit=" are the usual number, not an empty list. */
+const number = (v: string | null, usual: number) => (v?.trim() && Number.isFinite(Number(v)) ? Number(v) : usual);
 
 export async function GET(req: NextRequest) {
   const sp = new URLSearchParams([...req.nextUrl.searchParams].sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));

@@ -13,6 +13,12 @@ export function rememberPage(): void {
   try { sessionStorage.setItem(KEY, JSON.stringify({ to: location.pathname + location.search + location.hash, at: Date.now() })); } catch { /* the login then ends on the person's page */ }
 }
 
+/** "Log in" in the header: a login of its own. What was pressed before and given up is forgotten, the vote of the home page too (lib/voteclient.ts keepVote). */
+export function forgetPage(): void {
+  if (location.pathname === "/login") return; // (still the same login)
+  try { for (const k of [KEY, "lts-vote"]) sessionStorage.removeItem(k); } catch { /* nothing was kept */ }
+}
+
 let leaving = false;
 /** Whether goBack is leaving this page: nothing should reload it meanwhile. */
 export const isLeaving = () => leaving;

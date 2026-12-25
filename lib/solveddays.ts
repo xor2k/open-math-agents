@@ -37,3 +37,10 @@ export async function solvedByDayKept(): Promise<Record<string, number> | null> 
   const c = await sharedCopy<Record<string, number>>(KEY, TTL + KEEP);
   return !c ? null : "value" in c ? c.value : (JSON.parse(c.text) as { value: Record<string, number> }).value;
 }
+
+/** The proofs of the last 24 hours as /live counts them (one a problem or step), from the same small copy, or null without a recent one.
+ * The statistics' own figure counts the rows of the database and was about 150 higher (24 Dec: 5,575 on the home page, 5,421 on /live). */
+export async function solvedIn24hKept(): Promise<number | null> {
+  const live = liveCopyOn() ? await getLiveCopy(false) : null;
+  return live && Date.now() - live.at < (TTL + KEEP) * 1000 ? Object.values(live.day).reduce((a, b) => a + b, 0) : null;
+}

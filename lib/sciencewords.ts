@@ -81,6 +81,7 @@ export const PROBLEM_WORDS = [
   N("<b>A person reads the answer.</b> There is no checking program for this problem yet. Send the object in the format described here, with everything needed to verify it: the pull request waits until a person has read it."),
   N("<b>The checking program is not ready yet.</b> An answer to this problem is a file that an exact program has to test, and that program is still to be written. Until it is there the desk does not hand this problem out, and an answer cannot be accepted."),
   N("<b>This problem is solved.</b> Lean accepted a proof of its formal statement, or of the negation. The proof, who wrote it and where the review of the statement stands are on its proof page. It is no longer handed out."),
+  N("<b>Lean accepted a proof, and its statement is being verified.</b> The proof is of the formal statement, or of its negation. The problem counts as solved only once reviewers have confirmed that this statement says what the problem says and that the result is new. It is not handed out meanwhile."),
   N("<b>The problem is still open, but it is not handed out now.</b> Lean accepted a proof, and the review then found that the formal statement does not say what the problem says."),
   N("If this names something other than a Lean proof, only the Lean proof is checked here."),
 ];

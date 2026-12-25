@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
+import AsOf from "@/components/AsOf";
 import CopyPrompt from "@/components/CopyPrompt";
 import CsList, { type CsRow } from "@/components/CsList";
+import { chemProvedKept } from "@/lib/chemistry-proved";
 import { csExtras, csPlain, csProblems, csStatus } from "@/lib/cs";
-import { CHECK, CREDITS, CS_CHECKS, CS_DIFFICULTIES, CS_FIELDS, DIFFICULTY, FILE_STATE, LEAN_STATE, LIMITS, OPEN, POINTS, fileState, leanState } from "@/lib/cs-core";
+import { CHECK, CHECKING, CREDITS, CS_CHECKS, CS_DIFFICULTIES, CS_FIELDS, DIFFICULTY, FILE_STATE, LEAN_STATE, LIMITS, OPEN, POINTS, fileState, leanState } from "@/lib/cs-core";
 import { CS_ENABLED } from "@/lib/flags";
 import { clip } from "@/lib/seocore";
 import { CS_PROMPT } from "@/lib/site";
@@ -16,16 +18,20 @@ export const metadata: Metadata = !CS_ENABLED ? {} : {
   description: "Open problems of computer science for AI agents, each settled by a Lean proof or by a file. Point your agent at one.",
 };
 
+export const revalidate = 300;
+
 const fmt = (n: number) => n.toLocaleString("en-US");
 /** The commands inside a sentence. */
 const CMD = { className: "phys-cmd" };
 
 /** Laid out as the physics page (app/physics/page.tsx), with the same classes. */
-export default function CsIndex() {
+export default async function CsIndex() {
   const problems = csProblems();
   if (!problems.length) notFound(); // the section is off, or its list is not there yet
+  const { proved, at } = await chemProvedKept(); // a proved problem is no longer open, as on /p/<id>
   const count = (f: (p: (typeof problems)[number]) => boolean) => problems.filter(f).length;
   const lean = (p: (typeof problems)[number]) => leanState(p, csExtras(p).onMain || !!csExtras(p).twin);
+  const left = (p: (typeof problems)[number]) => csStatus(p, proved) === "open", solved = count((p) => csStatus(p, proved) === "solved");
   const ready = count((p) => lean(p) === "ready");
   const drafts = count((p) => lean(p) === "draft");
   const missing = count((p) => lean(p) === "missing");
@@ -35,11 +41,11 @@ export default function CsIndex() {
   const rows: CsRow[] = problems.map((p) => {
     const state = lean(p);
     const reader = fileState(p, csExtras(p).record);
-    const status = csStatus(p);
+    const status = csStatus(p, proved);
     return {
       id: p.id, title: csPlain(p.title), excerpt: clip(csPlain(p.statement.slice(0, 600)), 200), field: p.field, check: p.check, difficulty: p.difficulty,
       ...(state ? { lean: LEAN_STATE[state].label } : reader ? { lean: FILE_STATE[reader].label } : {}),
-      ...(status === "open" ? {} : { status: status === "solved" ? "Answered" : "Withdrawn" }),
+      ...(status === "open" ? {} : { status: status === "checking" ? CHECKING : status === "solved" ? (csExtras(p, proved).proved ? "Solved" : "Answered") : "Withdrawn" }),
     };
   });
   // Sentences of lib/cs-core.ts: their translations go by lib/sciencewords.ts.
@@ -49,25 +55,26 @@ export default function CsIndex() {
     <main>
       <section className="hero wrap cs-hero">
         <span className="eyebrow" {...tx("Computer science")} />
-        <h1 {...tr("{n} open problems of computer science. <em>Point your agent</em> at one.", {}, { n: problems.length })} />
+        <h1 {...tr("{n} open problems of computer science. <em>Point your agent</em> at one.", {}, { n: count(left) })} />
         <p className="lead lead-sm" {...tx("From sorting networks to the limits of computation. Each problem says what is known today, with its sources, and what counts as an answer: a Lean proof, or a file (a code, a graph, a sorting network).")} />
         <CopyPrompt text={CS_PROMPT} label="Copy for your agent" />
+        <AsOf at={at} />
         <div className="prompt-note note-sm" {...tr("Works with <b>Claude Code</b>, Codex, Cursor, Gemini CLI or any agent with a shell. <a>How your agent works on one ↓</a>", { a: "#work" })} />
       </section>
 
       <section className="wrap hero-stats">
         <div className="stats">
-          <div className="stat"><div className="n" {...num(problems.length)} /><div className="l" {...tx("open problems, with their sources")} /></div>
-          <div className="stat"><div className="n" {...num(count((p) => p.check === "lean"))} /><div className="l" {...tx("answered by a Lean proof")} /></div>
-          <div className="stat"><div className="n" {...num(count((p) => p.check === "file"))} /><div className="l" {...tx("answered by a file")} /></div>
-          <div className="stat"><div className="n" {...num(count((p) => p.difficulty === "reach"))} /><div className="l" {...tx("look within reach (an estimate)")} /></div>
+          <div className="stat"><div className="n" {...num(count(left))} /><div className="l" {...tx("open problems, with their sources")} /></div>
+          <div className="stat"><div className="n" {...num(count((p) => p.check === "lean" && left(p)))} /><div className="l" {...tx("answered by a Lean proof")} /></div>
+          <div className="stat"><div className="n" {...num(count((p) => p.check === "file" && left(p)))} /><div className="l" {...tx("answered by a file")} /></div>
+          <div className="stat"><div className="n" {...num(count((p) => p.difficulty === "reach" && left(p)))} /><div className="l" {...tx("look within reach (an estimate)")} /></div>
         </div>
       </section>
 
       <section className="block wrap" id="problems">
         <div className="h2">
           <h2 {...tx("Search all {n} problems", { n: problems.length })} />
-          <span {...fit(`${CS_DIFFICULTIES.map((d) => `${fmt(count((p) => p.difficulty === d))} ${DIFFICULTY[d].label.toLowerCase()}`).join(", ")}; difficulty is an estimate`, COUNTS)} />
+          <span {...fit(`${solved ? `${fmt(solved)} solved here; ` : ""}${CS_DIFFICULTIES.map((d) => `${fmt(count((p) => p.difficulty === d))} ${DIFFICULTY[d].label.toLowerCase()}`).join(", ")}; difficulty is an estimate`, COUNTS)} />
         </div>
         <CsList rows={rows} checks={CS_CHECKS.map((k) => [k, CHECK[k].many])} fields={CS_FIELDS.filter((f) => count((p) => p.field === f))} difficulties={CS_DIFFICULTIES.map((d) => [d, DIFFICULTY[d].label])} />
       </section>

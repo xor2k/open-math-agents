@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { N, ta, tx } from "@/lib/i18n";
-import { keepVote, logIn, readMine, sendVote, takeVote, type Waiting } from "@/lib/voteclient";
+import { changeVote, keepVote, logIn, readMine, takeVote, type Waiting } from "@/lib/voteclient";
 import { shares, VOTE_ERRORS, VOTERS_MIN, VOTES_EACH, type MyVotes, type VoteError, type VoteTotals } from "@/lib/votecore";
 import type { Card } from "@/lib/votehome";
 
@@ -22,7 +22,7 @@ export default function VoteHomeCards({ first, open, all }: { first: Card[]; ope
   const [totals, setTotals] = useState<VoteTotals | null>(null);
   const [mine, setMine] = useState<MyVotes | null>(null);
   const [signed, setSigned] = useState(false);
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState<string[]>([]); // (the fields pressed, until each is answered)
   const [say, setSay] = useState<VoteError | null>(null);
   const [saved, setSaved] = useState(false);
   const [acted, setActed] = useState(false); // (what changes before is not read out)
@@ -75,16 +75,16 @@ export default function VoteHomeCards({ first, open, all }: { first: Card[]; ope
 
   /** back: after a login, without another click. It then never leads to the login again. */
   async function press(field: string, on: boolean, back = false) {
-    if (busy) return;
+    if (busy.includes(field)) return;
     did.current.press = true;
     setActed(true); setSaved(false); setSay(null);
-    if (on && mine && mine.votes.length >= VOTES_EACH) { setSay("full"); return; }
-    setBusy(field);
-    const a = await sendVote(field, on);
-    setBusy("");
-    if (typeof a !== "string") { setMine(a); setSaved(true); }
-    else if (a === "not_signed_in" && !back) toLogin(field);
-    else { setSay(a); if (a === "not_signed_in") setSigned(false); }
+    setBusy((b) => [...b, field]);
+    const { mine: now, error } = await changeVote(field, on);
+    setBusy((b) => b.filter((x) => x !== field));
+    if (now) setMine(now);
+    if (!error) setSaved(true);
+    else if (error === "not_signed_in" && !back) toLogin(field);
+    else { setSay(error); if (error === "not_signed_in") setSigned(false); }
   }
   function toLogin(field: string) {
     keepVote(field, cards.map((c) => c.id));
@@ -109,7 +109,7 @@ export default function VoteHomeCards({ first, open, all }: { first: Card[]; ope
                   : <><span className="vh-bar" aria-hidden="true"><i style={{ width: `${most ? (100 * tenths) / most : 0}%` }} /></span>
                     <span className="vh-p" {...ta("title", count, { n: votes })}><span {...tx("{x}%", { x: tenths / 10 })} /></span></>}
               </div>
-              {!open ? null : signed ? <button type="button" className="vh-btn" id={`vb-${c.id}`} aria-pressed={on} aria-labelledby={names} aria-disabled={busy === c.id || undefined} onClick={() => press(c.id, !on)}>
+              {!open ? null : signed ? <button type="button" className="vh-btn" id={`vb-${c.id}`} aria-pressed={on} aria-labelledby={names} aria-disabled={busy.includes(c.id) || undefined} onClick={() => press(c.id, !on)}>
                 {on && <svg viewBox="0 0 16 16" width="14" height="14" aria-hidden="true"><path d="M3 8.5l3.2 3.2L13 5" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" /></svg>}
                 <span {...tx(on ? "Voted" : "Vote")} /></button>
                 : <a className="vh-btn" id={`vb-${c.id}`} href={`/vote#${c.id}`} aria-labelledby={names} onClick={link(c.id)} {...tx("Vote")} />}

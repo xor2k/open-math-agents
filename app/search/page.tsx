@@ -4,7 +4,7 @@ import Finder from "@/components/Finder";
 import { FIELDS, META, SOURCES } from "@/lib/catalog";
 import { answer, optionsOf } from "@/lib/find";
 import { SEARCH_ENABLED } from "@/lib/flags";
-import { tx } from "@/lib/i18n";
+import { N, tx } from "@/lib/i18n";
 import { filtersOf, queryOf } from "@/lib/searchwords";
 
 // Reads nothing of the request but its query, so that worker/entry.ts keeps one copy per address for everybody.
@@ -20,7 +20,7 @@ export async function generateMetadata({ searchParams }: Props): Promise<Metadat
   if (!SEARCH_ENABLED) return {};
   const { f } = await read(searchParams);
   return {
-    title: f.q ? `${f.q.slice(0, 40)} · search` : "Search the problems",
+    title: f.q ? N("{title} · search").replace("{title}", () => f.q.slice(0, 40)) : "Search the problems",
     description: `Search ${META.total.toLocaleString("en-US")} mathematics problems by plain words, field, difficulty, year, source or state.`,
     alternates: { canonical: "/search" }, ...(queryOf(f) ? { robots: { index: false } } : {}),
   };

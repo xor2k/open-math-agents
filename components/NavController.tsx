@@ -1,5 +1,6 @@
 "use client";
 import { useEffect } from "react";
+import { forgetPage } from "@/lib/backto";
 import { navPlace } from "@/lib/navplace";
 import { usePathname, useRouter } from "next/navigation";
 import { AHEAD, startAhead } from "@/lib/ahead";
@@ -17,6 +18,7 @@ export default function NavController() {
     const onToggle = (e: Event) => { const d = e.target as HTMLDetailsElement; if (d.open) closeAll(d); };
     const onClick = (e: MouseEvent) => {
       const t = e.target as Element;
+      if (t.closest('nav.nav a[href="/login"]')) forgetPage();
       const inside = t.closest("nav.nav details.drop");
       if (!inside) closeAll();
       else if (t.closest(".menu a")) closeAll();

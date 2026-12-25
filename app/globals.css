@@ -1242,6 +1242,13 @@ html { scroll-padding-block-start: 76px; }
 .history-row, .history-group { border-top: 1px solid var(--line); padding: 11px 0; }
 .history-row > div > a:first-child { font-weight: 600; color: var(--text); }
 .history-row .queue-note { display: block; margin-top: 2px; color: var(--muted); font-size: .8rem; line-height: 1.35; }
+.withdraw { margin-top: 4px; font-size: .83rem; }
+.withdraw summary { display: inline-block; padding: 4px 0; cursor: pointer; text-decoration: underline; }
+.withdraw p { margin: 4px 0 8px; max-width: 62ch; }
+.withdraw p:empty { display: none; }
+.withdraw-said { margin: 6px 0 0; font-size: .83rem; }
+/* (just withdrawn: what the row said of its wait is no longer true) */
+.history-row:has(.withdraw-said) :is(.queue-note, .profile-points), #proofs .history-row:has(.withdraw-said) .chk { display: none; }
 .history-row .queue-note.is-blocker { color: var(--warn); background: var(--warn-tint); border: 1px solid var(--warn-line); border-radius: 8px; padding: 4px 8px; }
 .history-row > div > a + a, .history-group time { margin-left: 8px; }
 .history-row > div > a:not(:first-child) { font-size: .83rem; }

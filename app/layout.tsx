@@ -6,7 +6,7 @@ import { THEME_SCRIPT } from "@/lib/theme";
 import LangSync from "@/components/LangSync";
 import LangChoice from "@/components/LangPicker";
 import { LANGS_ENABLED } from "@/lib/flags";
-import { langHead, ta, tr, tx } from "@/lib/i18n";
+import { langHead, N, ta, tas, tr, tx } from "@/lib/i18n";
 // One static file per language (scripts/build_i18n.mjs), loaded only by the browser of someone who chose it: here, their addresses.
 import fr from "@/data/gen/i18n/fr.js?url";
 import es from "@/data/gen/i18n/es.js?url";
@@ -61,7 +61,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <header className="top">
           <div className="wrap">
             {/* A plain link, not the client router: always a full return to the top of the home page. */}
-            <a href="/" className="brand" aria-label="Left to Solve, home page" {...ta("title", "Left to Solve: back to the home page")}>
+            <a href="/" className="brand" {...tas({ "aria-label": N("Left to Solve, home page"), title: N("Left to Solve: back to the home page") })}>
               {/* eslint-disable-next-line @next/next/no-img-element */}
               <img src="/logo-mark.png" alt="" width={30} height={30} />
               <b>Left to Solve</b>

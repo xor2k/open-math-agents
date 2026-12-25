@@ -10,9 +10,13 @@ import { getProblem } from "@/lib/catalog";
 import { outcomeOf } from "@/lib/outcome";
 import { REPO_URL } from "@/lib/site";
 import { submitStore } from "@/lib/submitenv";
+import { isWithdrawn } from "@/lib/withdrawcore";
 import { redirect } from "next/navigation";
-import { own, tr, tx } from "@/lib/i18n";
+import { fit, N, own, tr, tx } from "@/lib/i18n";
 import { receiptState } from "@/lib/receiptwords";
+
+/** The reason of a file its author took back (lib/withdrawcore.ts withdrawnReason): it says all, the state adds nothing. */
+const TAKEN_BACK = [N("withdrawn by its author on {date}, before a decision")];
 
 export const dynamic = "force-dynamic";
 export const metadata = { title: "Track submission", description: "Find a pull request or a file sent to Left to Solve: received, being checked, accepted or refused.", robots: { index: false } };
@@ -83,7 +87,7 @@ async function result(q: string) {
     {!sub.receipts.length && <p {...tx("No files received a receipt. Review intake exclusions below.")} />}
     <ol>{sub.receipts.filter(x => !r || r.seq === x.seq).map(x => <li key={x.seq}>
       <span {...tr("<a>Receipt {seq}</a> · {path} by @{who}", { a: `/r/${x.seq}` }, { seq: String(x.seq), path: x.path, who: x.handle })} />
-      <p><span {...tx("Received {date}", { date: utc(x.receivedAt) })} /> · <span {...receiptState(x.state ?? "received")} /> <span {...own()}>{x.reason}</span></p>
+      <p><span {...tx("Received {date}", { date: utc(x.receivedAt) })} /> · {isWithdrawn(x.reason) ? <span {...fit(x.reason!, TAKEN_BACK)} /> : <><span {...receiptState(x.state ?? "received")} /> <span {...own()}>{x.reason}</span></>}</p>
       {x.landed && <a href={`${REPO_URL}/commit/${x.landed}`} {...tx("View landing commit")} />}
       {x.state === "queued" && <p {...tx("Filed {dur} ago. Wait for processing. No verdict time is available.", { dur: pendingFor(x.receivedAt, Date.now()) ?? "" })} />}
     </li>)}</ol>

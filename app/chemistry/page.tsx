@@ -39,7 +39,7 @@ export default async function ChemistryIndex() {
   const drafts = count((p) => lean(p) === "draft");
   const missing = count((p) => lean(p) === "missing");
   const files = count((p) => p.check === "file");
-  const reach = count((p) => p.difficulty === "reach");
+  const reach = count((p) => p.difficulty === "reach" && chemStatus(p, proved) === "open");
   const existing = chemExisting(proved);
   const fields = [...new Set(problems.map((p) => p.field))].sort();
   const rows: CsRow[] = problems.map((p) => {
@@ -72,7 +72,7 @@ export default async function ChemistryIndex() {
       <section className="wrap hero-stats">
         <div className="stats">
           <div className="stat"><div className="n" {...num(open)} /><div className="l" {...tx("open problems, with their sources")} /></div>
-          <div className="stat"><div className="n" {...num(count((p) => p.check === "lean"))} /><div className="l" {...tx("to be settled by a Lean proof")} /></div>
+          <div className="stat"><div className="n" {...num(count((p) => p.check === "lean" && chemStatus(p, proved) === "open"))} /><div className="l" {...tx("to be settled by a Lean proof")} /></div>
           <div className="stat"><div className="n" {...num(files)} /><div className="l" {...tx(files === 1 ? "opens once its checker is ready" : "open once their checker is ready")} /></div>
           <div className="stat"><div className="n" {...num(reach)} /><div className="l" {...tx(reach === 1 ? "looks within reach (an estimate)" : "look within reach (an estimate)")} /></div>
         </div>

@@ -475,7 +475,7 @@ jobs:
           cache: npm
       - run: npm ci
       - name: Submissions through the site (signed manifests, door checks, receipt chain, D1 store, the queue)
-        run: node --experimental-strip-types --no-warnings --test tests/submit.test.mjs tests/prereqhold.test.mjs tests/hzreceipt.test.mjs tests/acceptshadow.test.mjs tests/acceptroute.test.mjs tests/acceptaudit.test.mjs tests/acceptledger9.test.mjs tests/acceptledger10.test.mjs tests/acceptledger12.test.mjs
+        run: node --experimental-strip-types --no-warnings --test tests/submit.test.mjs tests/withdraw.test.mjs tests/prereqhold.test.mjs tests/hzreceipt.test.mjs tests/acceptshadow.test.mjs tests/acceptroute.test.mjs tests/acceptaudit.test.mjs tests/acceptledger9.test.mjs tests/acceptledger10.test.mjs tests/acceptledger12.test.mjs
       - name: The site's index of main (lib/mainindex.ts, tools/main_sync.py, the main_sync queue action, --main-observe)
         run: node --experimental-strip-types --no-warnings --test tests/mainindex.test.mjs && bash tests/test_main_sync.sh && bash tests/test_main_observe.sh
       - name: Status and queue pages (rules, collector, alerts)
@@ -492,7 +492,7 @@ jobs:
         id: rewrites
         run: node --no-warnings --test tests/rewrites.test.mjs
       - name: Search-engine helpers (sitemap index and children, JSON-LD, problem descriptions)
-        run: node --experimental-strip-types --no-warnings --test tests/seo.test.mjs tests/find.test.mjs tests/plain-title.test.mjs tests/title-signs.test.mjs
+        run: node --experimental-strip-types --no-warnings --test tests/seo.test.mjs tests/find.test.mjs tests/plain-title.test.mjs tests/title-signs.test.mjs tests/explain.test.mjs
       - name: Light and dark (the script in the page head, the remembered choice, the colours)
         run: node --experimental-strip-types --no-warnings --test tests/theme.test.mjs tests/mobile.test.mjs
       - name: Hosted MCP (JSON-RPC, tools/list, HTTP errors)
@@ -547,7 +547,7 @@ jobs:
       - name: Log in with GitHub, Google, X and LinkedIn (state and PKCE, signed cookies, providers off unless set, profiles claimed only through GitHub OAuth; the login tables on PostgreSQL)
         id: auth
         run: |
-          node --experimental-strip-types --no-warnings --test tests/auth.test.mjs tests/password.test.mjs tests/mail.test.mjs tests/account-work.test.mjs tests/i18n.test.mjs tests/follow.test.mjs tests/vote.test.mjs tests/profile-light.test.mjs tests/signout.test.mjs tests/legal.test.mjs tests/reports.test.mjs tests/attempt-records.test.mjs
+          node --experimental-strip-types --no-warnings --test tests/auth.test.mjs tests/password.test.mjs tests/mail.test.mjs tests/account-work.test.mjs tests/i18n.test.mjs tests/follow.test.mjs tests/vote.test.mjs tests/api-inputs.test.mjs tests/profile-light.test.mjs tests/signout.test.mjs tests/legal.test.mjs tests/reports.test.mjs tests/attempt-records.test.mjs
           # the runner's preinstalled PostgreSQL (off by default), for supabase/migrations/030_social_login.sql
           sudo systemctl start postgresql.service
           for i in $(seq 1 30); do pg_isready -q && break; sleep 1; done

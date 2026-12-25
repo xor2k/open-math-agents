@@ -2,11 +2,10 @@ import "server-only";
 import { META, PROBLEMS, FIELDS, SOURCES, getProblem, inOrder, resolveId, withExcerpts, type Card, type Problem } from "@/lib/catalog";
 import { catalogMatch } from "@/lib/d1";
 import { cachedJSON } from "@/lib/edgecache";
-import CLEARED from "@/data/elsewhere_cleared.json";
-import { getElsewhereReports, getLiveMap, getStatsKept, statsAsOf } from "@/lib/db";
-import { openReports, type Cleared } from "@/lib/elsewherestore";
+import { getLiveMap, getStatsKept, statsAsOf } from "@/lib/db";
 import { handoutStop } from "@/lib/handoutstop";
 import { outcomeOf, shownSolved, statementUnderReview } from "@/lib/outcome";
+import { reportedIds } from "@/lib/reported";
 import { solvedIds } from "@/lib/solved-index";
 import { twinOf } from "@/lib/taken-core";
 import { withdrawnFrom } from "@/lib/withdrawn";
@@ -81,13 +80,6 @@ const HERE = new Set(["solved", "checking", "done"]), KIND_OF: Record<string, st
 /** stateOf(p) === want, without judging the problems that cannot be in that state (most of the catalogue). */
 const stateIs = (p: Problem, want: string, k: Known) =>
   (!HERE.has(want) || k.solved.has(p.id)) && (want !== "reported" || k.reported.has(p.id)) && (!KIND_OF[want] || p.kind === KIND_OF[want]) && stateOf(p, k) === want;
-
-/** The reports the desk reads (lib/db.ts), without those a review cleared: their problems only, one copy a minute in the data
- * centre. Null when there is none at all: the list could not be read (it has thousands), and the answer says so. */
-const reportedIds = () => cachedJSON<string[] | null>("find3:reported", 60, async () => {
-  const ids = Object.keys(openReports(await getElsewhereReports(), (CLEARED as unknown as { entries: Record<string, Cleared> }).entries));
-  return ids.length ? ids : null;
-});
 
 /** Words of the titles and fields (4 letters or more, in three titles or more) with their number of titles: read only when
  * a search finds next to nothing, and made once a day per data centre. */

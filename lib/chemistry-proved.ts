@@ -1,6 +1,6 @@
 import "server-only";
 import type { Proved } from "@/lib/chemistry";
-import { getSolvedNear, getStats, getStatsKept, solvedAsOf, statsAsOf } from "@/lib/db";
+import { getSolvedNear, getStats, getStatsForPage, getStatsKept, solvedAsOf, statsAsOf } from "@/lib/db";
 import { solvedIds } from "@/lib/solved-index";
 
 // Which chemistry problems have an accepted Lean proof: read where the mathematics pages read it, the list for the lists
@@ -20,6 +20,8 @@ const orNone = async (read: () => Promise<Proved>, ms = 10_000): Promise<Proved>
 };
 /** The solved ids of the whole site. */
 export const chemProved = (): Promise<Proved> => orNone(async () => solvedIds((await getStats()).solved));
+/** The same for the computer-science lists: the last copy (lib/db.ts getStatsForPage) is good enough there, and no visitor then waits for the ledger. */
+export const csProved = (): Promise<Proved> => orNone(async () => solvedIds((await getStatsForPage()).solved));
 /** The same for the page /chemistry, from the last copy whatever its age up to 6 h, with its date (24 Dec 2026, lib/db.ts getStatsKept). */
 export async function chemProvedKept(): Promise<{ proved: Proved; at: number | null }> {
   let at: number | null = null;

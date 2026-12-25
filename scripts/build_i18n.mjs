@@ -53,6 +53,8 @@ export async function sentences() {
   for (const m of tasks.replace(/\/\*[^]*?\*\//g, "").matchAll(/"(?:[^"\\\n]|\\.)*"/g)) if (m[0].includes(" ")) add(JSON.parse(m[0]), "lib/catalog.ts");
   const left = fs.readFileSync(path.join(ROOT, "lib/signout.ts"), "utf8").split("const NOTE:")[1].split("};")[0];
   for (const m of left.matchAll(/\w+: ("(?:[^"\\]|\\.)*")/g)) add(JSON.parse(m[1]), "lib/signout.ts");
+  const back = await import("../lib/withdrawcore.ts");
+  for (const s of [...Object.values(back.SAID), ...Object.values(back.WARN)]) add(s, "lib/withdrawcore.ts");
   const { LEVELS, SORTS, STATES } = await import("../lib/searchwords.ts");
   for (const [, name] of [...LEVELS, ...SORTS, ...STATES]) add(name, "lib/searchwords.ts");
   const held = fs.readFileSync(path.join(ROOT, "lib/find.ts"), "utf8").split("const HELD_TEXT = {")[1].split("} as const")[0];

@@ -174,7 +174,7 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
                   <Link href={`/p/${encodeURIComponent(id)}`}>{title(id)}</Link>
                   {note(id) ? <span style={{ color: "var(--muted)", fontSize: ".85rem" }}> · <span {...tx("variant (special case)")} /></span> : null}
                   {" · "}
-                  {prs.slice(0, 3).map((x, i) => <span key={x.pr}>{i ? ", " : ""}<a href={`${REPO_URL}/pull/${x.pr}`} target="_blank" rel="noreferrer">PR #{x.pr}</a> by @{x.by}</span>)}
+                  {prs.slice(0, 3).map((x, i) => <span key={x.pr}>{i ? ", " : ""}<a href={`${REPO_URL}/pull/${x.pr}`} target="_blank" rel="noreferrer">PR #{x.pr}</a> <span {...tx("by @{who}", { who: x.by })} /></span>)}
                   {prs.length > 3 ? ` +${prs.length - 3}` : ""}
                 </li>
               );

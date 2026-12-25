@@ -686,6 +686,25 @@ test("300 visits at once ask GitHub once in one isolate, five times at most over
     for (const l of keys) { assert.match(l.k, /^[a-z]{1,10}:[0-9a-f]{64}$/); assert.deepEqual([l.max, l.secs], [5, 3600]); }
   });
 });
+test("since: a yes from before that moment does not count, wherever it is kept; one from after it does", async () => {
+  reset(older()); T.kv = kv(); T.colo = colo();
+  const t = Date.now(), ids = (at) => [{ provider: "github", handle: "ann", name: null, verified_at: new Date(at).toISOString(), github_id: "4211" }];
+  await github(user(4211, "ann"), async (asked) => {
+    assert.equal(await W.confirmName(ids(t - 60_000), "ann", CFG, t, t - 120_000), "yes");
+    assert.equal(asked.length, 0, "a login after the file came is enough");
+    assert.equal(await W.confirmName(ids(t - 60_000), "ann", CFG, t, t - 1000), "yes");
+    assert.equal(asked.length, 1, "a login from before it is not");
+    assert.equal(await W.confirmName(ids(t - 60_000), "ann", CFG, t + 5000, t - 500), "yes");
+    assert.equal(asked.length, 1, "that answer is kept, and is from after the file");
+  });
+  // renamed since: the kept yes is not believed for what came after it, though it still serves the page
+  await github(user(4211, "ann-new"), async (asked) => {
+    assert.equal(await W.confirmName(ids(t - 60_000), "ann", CFG, t + 9000), "yes");
+    assert.equal(asked.length, 0);
+    assert.equal(await W.confirmName(ids(t - 60_000), "ann", CFG, t + 9000, t + 8000), "changed");
+    assert.equal(asked.length, 1);
+  });
+});
 test("a refused question keeps nothing, so it never hides an answer; no count, no question", async () => {
   reset(older()); T.kv = kv(); T.colo = colo(); T.take = () => 60;
   await github(user(4211, "ann"), async (asked) => {

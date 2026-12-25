@@ -92,7 +92,6 @@ function Curve({ days }: { days: CurveDay[] }) {
   const W = 320, H = 92, w = W / days.length, top = Math.max(...known), y = (n: number) => H - (n / top) * (H - 6);
   let d = "";
   days.forEach((x, i) => { if (x.avg !== null) d += `${i && days[i - 1].avg !== null ? "L" : "M"}${(i * w + w / 2).toFixed(1)} ${y(x.avg).toFixed(1)}`; });
-  const day = (s: string) => new Date(`${s}T00:00:00Z`).toLocaleDateString("en-GB", { day: "numeric", month: "short", timeZone: "UTC" });
   const lastAvg = days.findLast((x) => x.avg !== null)?.avg;
   return (
     <figure className="lv-curve">
@@ -101,7 +100,7 @@ function Curve({ days }: { days: CurveDay[] }) {
         {days.map((x, i) => (
           <g key={x.day}>
             {x.n !== null && <rect className={x.partial ? "part" : ""} x={i * w + 1} y={y(x.n)} width={w - 2} height={H - y(x.n)} rx={1.5} />}
-            <rect className="hit" x={i * w} y={0} width={w} height={H}><title>{`${day(x.day)}: ${x.n === null ? "not recorded" : num(x.n)}${x.partial ? " so far" : ""}`}</title></rect>
+            <rect className="hit" x={i * w} y={0} width={w} height={H}><title {...(x.n === null ? tx("{day}: not recorded", { day: x.day }) : tx(x.partial ? "{day}: {n} so far" : "{day}: {n}", { day: x.day, n: x.n }))} /></rect>
           </g>
         ))}
         <path d={d} />

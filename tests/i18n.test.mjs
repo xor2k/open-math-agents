@@ -145,3 +145,79 @@ test("one word with two meanings, a sentence found again for an attribute or wit
   assert.equal(b.children, "3 points"); assert.equal(b.title, "By a");
   assert.doesNotMatch(tr("<a>x</a>", { a: { href: "https://example.org", here: true } }).dangerouslySetInnerHTML.__html, /target/);
 });
+
+/** The browser part of one language, run on a page with a title and nothing else: `add` gives it elements, as they arrive. */
+function browser(code, title = "", add = []) {
+  const { document: doc, seen } = { document: { documentElement: { setAttribute() {} }, readyState: "complete", title, getElementById: () => null, addEventListener: (_, f) => { doc.ready = f; } }, seen: [] };
+  class Observer { constructor(f) { this.f = f; seen.push(this); } observe() {} }
+  vm.runInNewContext(langFile(code, tables[code]), { document: doc, MutationObserver: Observer, requestAnimationFrame: () => 0, Intl });
+  doc.ready();
+  seen[0].f([{ type: "childList", target: { nodeType: 9 }, addedNodes: add }]);
+  return doc;
+}
+/** An element with these marks, inside (or not) something that is left in English. */
+const element = (marks, text, inside) => ({ nodeType: 1, tagName: "SPAN", textContent: text, lang: "", matches: () => true, querySelectorAll: () => [],
+  getAttribute: (k) => marks[k] ?? null, hasAttribute: (k) => k in marks, parentElement: { closest: (q) => (inside && q.split(",").includes(inside) ? {} : null) } });
+
+test("the tab of the home page and of a search are in the reader's language, a problem's stays as it is", () => {
+  const n = LANGS.length - 1, home = new Set(), found = new Set();
+  for (const c of CODES) {
+    const a = browser(c, "Left to Solve: 24,833 open math problems, attacked by AI agents").title, b = browser(c, "x · graphe · search · Left to Solve").title;
+    assert.ok(!a.includes("open math problems") && /24.833/.test(a), `${c}: ${a}`);
+    assert.ok(b.startsWith("x · graphe · ") && b.endsWith(" · Left to Solve") && !b.includes("· search"), `${c}: ${b}`);
+    home.add(a); found.add(b);
+    assert.equal(browser(c, "P versus NP · Left to Solve").title, "P versus NP · Left to Solve");
+  }
+  assert.equal(home.size, n); assert.equal(found.size, n);
+  assert.match(source("app/page.tsx"), /title = N\("Left to Solve: \{n\} open math problems, attacked by AI agents"\)/);
+  assert.match(source("app/search/page.tsx"), /N\("\{title\} · search"\)/);
+});
+
+test("our words inside a link to a problem or a statement are read in the reader's language, the rest of it in English", () => {
+  for (const inside of ["[data-e]", "a[href^='/p/']", null]) {
+    const word = element({ "data-t": sentenceId("Merged") }, "Merged", inside), time = element({ "data-ago": "" }, "5 min ago", inside);
+    browser("fr", "", [word, time]);
+    assert.equal(word.textContent, "Fusionné"); assert.equal(word.lang, inside ? "fr" : "");
+    assert.match(time.textContent, /^il y a 5/); assert.equal(time.lang, inside ? "fr" : "");
+  }
+});
+
+test("a percentage and a list of amounts are written as the language does", () => {
+  const e = element({ "data-t": sentenceId("{share} faster than usual."), "data-v": '{"share":"83%"}' }, "", null);
+  browser("fr", "", [e]);
+  assert.match(e.textContent, /^83\s%\s/u);
+  const none = element({ "data-t": sentenceId("{n} open problems solved"), "data-v": '{"n":0}' }, "", null);
+  browser("fr", "", [none]);
+  assert.equal(none.textContent, "0 problème ouvert résolu");
+  const prizes = Object.keys(tables.fr).find((s) => s.startsWith("Some problems carry cash prizes") && s.includes("{list}"));
+  for (const [c, and] of [["fr", "$26,720 et £25"], ["es", "$26,720 y £25"], ["pt", "$26,720 e £25"]]) {
+    const p = element({ "data-t": sentenceId(prizes), "data-v": '{"list":"$26,720 and £25","n":49}' }, "", null);
+    browser(c, "", [p]);
+    assert.ok(p.textContent.includes(and), `${c}: ${p.textContent}`);
+  }
+});
+
+test("the header's names for screen readers and the medals of a profile are translated", async () => {
+  assert.doesNotMatch(source("app/layout.tsx") + source("components/ThemeToggle.tsx") + source("components/ProfileHistory.tsx"), /aria-label="[A-Z]|aria-label=\{section/);
+  const { computeBadges } = await import("../lib/badges.ts");
+  const { OTHER_LABELS } = await import("../lib/otherprs-core.ts");
+  const list = (name) => [...source("components/ProfileBadges.tsx").split(`const ${name} = [`)[1].split("\n];")[0].split("];")[0].matchAll(/N\(("(?:[^"\\]|\\.)*")\)/g)].map((m) => JSON.parse(m[1]));
+  for (const s of Object.values(OTHER_LABELS)) assert.ok(s in tables.fr, s);
+  const day = (i) => `2026-12-${String(i).padStart(2, "0")}T10:00:00Z`, ids = Array.from({ length: 12 }, (_, i) => `p${i}`);
+  const info = (id) => ({ outcome: "open", fields: [`F${id}`] });
+  for (const k of [1, 12]) for (const ahead of [0, 1]) {
+    const mine = ids.slice(0, k).map((id, i) => ({ problem_id: id, handle: "ann", polarity: "disproof", created_at: day(i + 2) }));
+    const theirs = ahead ? Array.from({ length: 20 }, (_, i) => ({ problem_id: `q${i}`, handle: "bob", polarity: "proof", created_at: day(i + 1) })) : [];
+    const board = [{ handle: "ann", points: 1200, solved: 12, disproofs: k }, ...(ahead ? [{ handle: "bob", points: 9000, solved: 20, disproofs: 20 }] : [])];
+    const badges = computeBadges({ handle: "ann", board, records: [...mine, ...theirs], solutions: mine, events: [], info });
+    assert.ok(badges.length >= 5);
+    for (const b of badges) {
+      assert.ok(fit(b.title, list("TITLES"))["data-t"], b.title);
+      if (!b.sub.startsWith("×")) assert.ok(fit(b.sub, list("SUBS"))["data-t"], b.sub);
+      const why = fit(b.why, list("WHYS"));
+      assert.ok(why["data-t"], b.why); assert.equal(why.children, b.why); assert.equal(fit(b.title, list("TITLES")).children, b.title);
+      const word = JSON.parse(fit(b.title, list("TITLES"))["data-v"] ?? "{}").word;
+      if (word) assert.ok(word in tables.fr, word);
+    }
+  }
+});

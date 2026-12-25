@@ -1,4 +1,4 @@
-import { dayT, fit, N, num, tx } from "@/lib/i18n";
+import { dayT, fit, N, num, ta, tx } from "@/lib/i18n";
 import type { ProfileStats, Bar } from "@/lib/profilestats";
 
 /**
@@ -63,7 +63,7 @@ function CumulativeSvg({ s, W, H, light }: { s: ProfileStats["cumulative"]; W: n
   const short = t1 - t0 < 4 * DAYMS;
   const last = s[s.length - 1];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="pchart-svg" role="img" aria-label={`Points over time, reaching ${n(last.total)}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="pchart-svg" role="img" {...ta("aria-label", "Points over time, reaching {n}", { n: last.total })}>
       <Axes W={W} H={H} m={m} ticks={ticks} y={y} />
       {Array.from({ length: nx }, (_, i) => t0 + ((t1 - t0) * i) / (nx - 1)).map((t, i) => (
         <text key={i} x={x(t)} y={H - 8} textAnchor={i === 0 ? "start" : i === nx - 1 ? "end" : "middle"} className="tick">{short ? `${dayLabel(t)} ${hm(t)}` : <tspan {...dayT(t)} />}</text>
@@ -91,7 +91,7 @@ function PerDaySvg({ s, bucket, W, H }: { s: ProfileStats["perDay"]; bucket: Pro
   const every = Math.ceil(s.length / (W < 400 ? 4 : 7));
   const labelled = s.length <= (W < 400 ? 7 : 14);
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="pchart-svg" role="img" aria-label={`Checked proofs per ${bucket}`}>
+    <svg viewBox={`0 0 ${W} ${H}`} className="pchart-svg" role="img" {...ta("aria-label", bucket === "week" ? "Checked proofs per week" : "Checked proofs per day")}>
       <Axes W={W} H={H} m={m} ticks={ticks} y={y} />
       {s.map((b, i) => {
         const cx = m.l + slot * i + slot / 2, top = y(b.value), base = y(0), r = Math.min(4, bw / 2, base - top);
@@ -116,7 +116,7 @@ function HeatSvg({ h, W, small }: { h: ProfileStats["heat"]; W: number; small: b
   const H = top + h.rows.length * ch + 22;
   const hours = small ? [0, 6, 12, 18] : [0, 3, 6, 9, 12, 15, 18, 21];
   return (
-    <svg viewBox={`0 0 ${W} ${H}`} className="pchart-svg" role="img" aria-label="Activity by day and UTC hour">
+    <svg viewBox={`0 0 ${W} ${H}`} className="pchart-svg" role="img" {...ta("aria-label", "Activity by day and UTC hour")}>
       {h.rows.map((r, ri) => (
         <g key={ri}>
           <text x={lw - 8} y={top + ri * ch + ch / 2 + 4} textAnchor="end" className="tick">{small ? r.short : r.label}</text>
@@ -170,7 +170,7 @@ export default function ProfileCharts({ s, handle, own, light }: { s: ProfileSta
   const peakHour = peak.indexOf(Math.max(...peak));
   const pts = s.cumulative[proofs - 1]?.total ?? 0;
   return (
-    <section className="pdash" aria-label={`Charts of @${handle}'s activity`}>
+    <section className="pdash" {...ta("aria-label", "Charts of @{handle}'s activity", { handle })}>
       <div className="h2" style={{ marginBottom: 12 }}><span {...tx(own ? "All time · UTC · hover a mark for details" : "Selected period · UTC · hover a mark for details")} /></div>
       {proofs > 0 && (
         <div className="pdash-2">

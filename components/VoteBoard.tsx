@@ -2,7 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { flushSync } from "react-dom";
 import { ta, tr, tx } from "@/lib/i18n";
-import { logIn, readMine, sendVote } from "@/lib/voteclient";
+import { changeVote, logIn, readMine } from "@/lib/voteclient";
 import { shares, VOTE_ERRORS, VOTERS_MIN, VOTES_EACH, type MyVotes, type VoteError, type VoteTotals } from "@/lib/votecore";
 import { VOTE_FIELDS, VOTE_GROUPS, VOTE_IDS } from "@/lib/votefields";
 import css from "./Vote.module.css";
@@ -27,7 +27,7 @@ export default function VoteBoard({ totals, open }: { totals: VoteTotals | null;
   const [mine, setMine] = useState<MyVotes | null>(null);
   const [unread, setUnread] = useState(false);
   const [out, setOut] = useState(false); // (the login ended since: the links again)
-  const [busy, setBusy] = useState("");
+  const [busy, setBusy] = useState<string[]>([]); // (the fields pressed, until each is answered)
   const [say, setSay] = useState<{ field: string; error: VoteError } | null>(null);
   const [saved, setSaved] = useState(false);
 
@@ -49,7 +49,8 @@ export default function VoteBoard({ totals, open }: { totals: VoteTotals | null;
       const at = rows.findIndex((r) => r.id === location.hash.slice(1));
       if (at < 0) return;
       flushSync(() => { setQ(""); setHits(null); setGroup(""); setShown((n) => Math.max(n, Math.ceil((at + 1) / STEP) * STEP)); });
-      document.getElementById(rows[at].id)?.scrollIntoView({ block: "center" });
+      // (at the next frame: as the page opens, React writes the row only after this effect, and a hidden row cannot be scrolled to)
+      requestAnimationFrame(() => document.getElementById(rows[at].id)?.scrollIntoView({ block: "center" }));
     };
     go();
     addEventListener("hashchange", go);
@@ -70,14 +71,14 @@ export default function VoteBoard({ totals, open }: { totals: VoteTotals | null;
   const choose = (g: string) => { setGroup(g); setShown(STEP); };
 
   async function press(field: string, on: boolean) {
-    if (busy) return;
-    if (on && mine && mine.votes.length >= VOTES_EACH) { setSay({ field, error: "full" }); return; }
-    setBusy(field); setSay(null); setSaved(false);
-    const a = await sendVote(field, on);
-    setBusy("");
-    if (typeof a !== "string") { setMine(a); setUnread(false); setSaved(true); }
-    else if (a === "not_signed_in") logIn(field);
-    else setSay({ field, error: a });
+    if (busy.includes(field)) return;
+    setBusy((b) => [...b, field]); setSay(null); setSaved(false);
+    const { mine: now, error } = await changeVote(field, on);
+    setBusy((b) => b.filter((x) => x !== field));
+    if (now) { setMine(now); setUnread(false); }
+    if (!error) setSaved(true);
+    else if (error === "not_signed_in") logIn(field, true);
+    else setSay({ field, error });
   }
   const link = (field?: string) => (e: React.MouseEvent) => { if (e.button || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return; e.preventDefault(); logIn(field); };
 
@@ -143,7 +144,7 @@ export default function VoteBoard({ totals, open }: { totals: VoteTotals | null;
                   : <><span className={css.bar} aria-hidden="true"><i style={{ width: `${most ? (100 * r.tenths) / most : 0}%` }} /></span>
                     <b className={css.pct} {...ta("title", r.votes === 1 ? "{n} vote" : "{n} votes", { n: r.votes })}><span {...tx("{x}%", { x: r.tenths / 10 })} /></b></>}
               </div>
-              {open && !out && <button type="button" id={`b-${r.id}`} className={`${css.btn} follow-in`} aria-pressed={on} aria-labelledby={`b-${r.id} n-${r.id}`} disabled={!mine && !unread} aria-disabled={busy === r.id || undefined} onClick={() => press(r.id, !on)}>
+              {open && !out && <button type="button" id={`b-${r.id}`} className={`${css.btn} follow-in`} aria-pressed={on} aria-labelledby={`b-${r.id} n-${r.id}`} disabled={!mine && !unread} aria-disabled={busy.includes(r.id) || undefined} onClick={() => press(r.id, !on)}>
                 {on && <Check />}<span {...tx(on ? "Voted" : "Vote")} /></button>}
               {open && <a id={`l-${r.id}`} className={out ? css.btn : `${css.btn} follow-out`} href="/login" onClick={link(r.id)} aria-labelledby={`l-${r.id} n-${r.id}`} {...tx("Vote")} />}
             </article>

@@ -113,8 +113,8 @@ test("the numbers and the kinds are those of the database", () => {
 test("the receipts: the latest 5 of each path, through the indexes only", () => {
   const db = new DatabaseSync(":memory:");
   db.exec(`CREATE TABLE sub_receipts (seq INTEGER PRIMARY KEY, received_at TEXT, handle TEXT, path TEXT); CREATE INDEX sub_receipts_path ON sub_receipts (path, seq);
-    CREATE TABLE sub_queue (seq INTEGER PRIMARY KEY, state TEXT, updated_at TEXT)`);
-  for (let i = 1; i <= 40; i++) db.exec(`INSERT INTO sub_receipts VALUES (${i}, 't${i}', 'h', 'proofs/${i % 2 ? "X" : "it''s"}.lean'); INSERT INTO sub_queue VALUES (${i}, 'queued', 'u')`);
+    CREATE TABLE sub_queue (seq INTEGER PRIMARY KEY, state TEXT, updated_at TEXT, reason TEXT)`);
+  for (let i = 1; i <= 40; i++) db.exec(`INSERT INTO sub_receipts VALUES (${i}, 't${i}', 'h', 'proofs/${i % 2 ? "X" : "it''s"}.lean'); INSERT INTO sub_queue VALUES (${i}, 'queued', 'u', NULL)`);
   const q = db.prepare(lib.RECEIPTS_SQL), arg = JSON.stringify(["X", "it's", "none"].flatMap(core.pathsOf));
   assert.deepEqual(q.all(arg).map((r) => r.seq).sort((a, b) => a - b), [31, 32, 33, 34, 35, 36, 37, 38, 39, 40]);
   const plan = db.prepare(`EXPLAIN QUERY PLAN ${lib.RECEIPTS_SQL}`).all(arg).map((r) => r.detail);
@@ -287,7 +287,7 @@ test("a problem settled without Lean: its accepted results are its news, new unt
 });
 
 test("after a login asked for by Follow: back to that page, once, in this tab, and only on this site", async (t) => {
-  const { goBack, rememberPage, samePage } = await import("../lib/backto.ts"), tick = () => new Promise((r) => setTimeout(r, 5));
+  const { forgetPage, goBack, rememberPage, samePage } = await import("../lib/backto.ts"), tick = () => new Promise((r) => setTimeout(r, 5));
   const kept = new Map(), went = [], at = (pathname, search = "") => { globalThis.location = { pathname, search, hash: "", replace: (x) => went.push(x) }; };
   globalThis.sessionStorage = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => kept.set(k, v), removeItem: (k) => kept.delete(k) };
   t.after(() => { delete globalThis.location; delete globalThis.sessionStorage; });
@@ -298,6 +298,9 @@ test("after a login asked for by Follow: back to that page, once, in this tab, a
   assert.deepEqual(went, [], "not before the browser has what it must have (the account's language)"); ready(); await tick(); assert.deepEqual(went, ["/physics/p/bb84-x"]);
   kept.set("lts-back", JSON.stringify({ to: "/p/Y", at: Date.now() })); goBack(async () => { throw new Error("no answer"); }); await tick(); assert.equal(went.pop(), "/p/Y", "it goes back all the same");
   kept.set("lts-back", JSON.stringify({ to: "/p/X", at: Date.now() - 16 * 60_000 })); goBack(); await tick(); assert.equal(went.length, 1, "too old");
+  went.length = 0; at("/p/Z"); rememberPage(); kept.set("lts-vote", "{}"); at("/login"); forgetPage(); assert.equal(kept.size, 2, "the same login");
+  at("/vote"); forgetPage(); at("/account/work"); goBack(); await tick(); assert.deepEqual([kept.size, went], [0, []], "given up, then Log in from the header: one's own page");
+  assert.match(read("components/NavController.tsx"), /closest\('nav\.nav a\[href="\/login"\]'\)\) forgetPage\(\)/);
   for (const to of ["//evil.example", "/\\evil.example", "https://evil.example", "javascript:alert(1)", "/login", "/account/work", "/api/x", "", null, 3]) assert.equal(samePage(to), false, String(to));
 });
 

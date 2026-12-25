@@ -5,7 +5,7 @@
  * (lib/cs-core.ts). One difference: no checking program exists yet for chemistry answers sent as a file, so such a problem
  * is listed with "Checker not ready yet" and the desk does not hand it out.
  */
-import { CHECK as CS_CHECK, CS_CHECKS, CS_DIFFICULTIES, DIFFICULTY, LEAN_STATE, POINTS as CS_POINTS, csLeanNotes, leanState, onlyLean, type CsCheck, type CsProblem } from "@/lib/cs-core";
+import { CHECK as CS_CHECK, CS_CHECKS, CS_DIFFICULTIES, DIFFICULTY, LEAN_STATE, POINTS as CS_POINTS, PROVED, csLeanNotes, leanState, onlyLean, type CsCheck, type CsProblem } from "@/lib/cs-core";
 
 export type ChemProblem = CsProblem;
 /** A chemistry question that the site already has in another catalogue: linked, not listed twice (content/chemistry/existing.json). */
@@ -31,11 +31,7 @@ export const chemStatusOf = (p: Pick<ChemProblem, "id" | "withdrawn">, results: 
   p.withdrawn ? "withdrawn" : proved === "settled" || results.some((r) => r.problem === p.id && r.signed_off) ? "solved" : "open";
 export const STATUS: Record<ChemStatus, string> = { open: "Open", solved: "Solved", withdrawn: "Withdrawn" };
 
-/** What the page and the brief say of a problem that has a Lean proof; its page in the mathematics catalogue (/p/<id>) has the rest. */
-export const PROVED: Record<NonNullable<ChemExtras["proved"]>, { title: string; text: string }> = {
-  settled: { title: "This problem is solved", text: "Lean accepted a proof of its formal statement, or of the negation. The proof, who wrote it and where the review of the statement stands are on its proof page. It is no longer handed out." },
-  misstated: { title: "The problem is still open, but it is not handed out now", text: "Lean accepted a proof, and the review then found that the formal statement does not say what the problem says." },
-};
+export { PROVED };
 
 export const OPEN = {
   title: "Answers are open",

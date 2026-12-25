@@ -39,7 +39,8 @@ function Tabs({ at }: { at: string }) {
 }
 
 export default async function Contributors({ searchParams }: Props) {
-  const { window: w = "all", field } = await searchParams;
+  const { window: asked = "all", field } = await searchParams;
+  const w = TABS.some(([k]) => k === asked) ? asked : "all"; // an unknown view is the all-time board, with its tab and its words
   const view = RANKINGS_ENABLED ? RANK_VIEWS.find(([k]) => k === w)?.[0] : undefined;
   if (view) {
     const ranks = await getWeekRanks().catch(() => null);

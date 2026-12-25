@@ -27,9 +27,11 @@ const script = (map: Record<string, string>, mark: string) => (_: string, body: 
 /** Rough TeX/Markdown → Unicode for one-line titles and excerpts (problem pages render real KaTeX). */
 export function texPlain(s: string): string {
   let t = s
+    // a table ("\begin{cases} n/2 & n even \\ 3n+1 & n odd \end{cases}"): its rows one after the other
+    .replace(/\\begin\s*\{([a-z]+\*?)\}([\s\S]*?)(?:\\end\s*\{\1\}|$)/g, (_: string, _env: string, rows: string) => ` ${rows.replace(/[,;.]?\s*\\\\(?:\[[^\]]*\])?/g, "; ").replace(/(?<!\\)&/g, " ")} `)
     .replace(/\\\$/g, "\u0001")                             // a literal dollar sign
     .replace(/\\\{/g, "\u0002").replace(/\\\}/g, "\u0003")  // set braces
-    .replace(/\$[^$]+\$/g, (m: string) => m.replace(/\*/g, "\u0004")).replace(/\^\s*(?:\*|\{\s*\*\s*\})|\*(?=-)/g, (m: string) => m.replace(/\*/g, "\u0004")) // stars that are mathematics: in a formula, C^*, "C*-algebra"
+    .replace(/\$\$[^$]+\$\$|\$[^$]+\$/g, (m: string) => m.replace(/\*/g, "\u0004")).replace(/\^\s*(?:\*|\{\s*\*\s*\})|\*(?=-)/g, (m: string) => m.replace(/\*/g, "\u0004")) // stars that are mathematics: in a formula, C^*, "C*-algebra"
     .replace(/\\_/g, "_").replace(/\\%/g, "%").replace(/\\&/g, "&").replace(/\\#/g, "#")
     .replace(/\\not\s*=/g, "≠").replace(/\\\|/g, "‖")                                 // a norm bar
     .replace(/(\\[A-Za-z]+)(?=\\(?:mathbb|Bbb|(?:wide)?tilde|(?:wide)?hat|overline|bar|[dt]?frac)(?![A-Za-z]))/g, "$1 ")   // "\times\mathbb{T}" is not "\timesT"
@@ -39,6 +41,8 @@ export function texPlain(s: string): string {
     .replace(/\\pmod\s*(?:\{([^{}]*)\}|([A-Za-z0-9]))/g, (_: string, a: string, b: string) => ` (mod ${a ?? b})`);
   for (let i = 0; i < 3; i++) {
     t = t
+      // "\mathrm{Cl}" is "Cl": its braces hid a fraction, a root or an exponent around it
+      .replace(/(\\[A-Za-z]+)?\\(?:mathrm|mathbf|mathcal|mathsf|mathit|mathfrak|operatorname\*?|text|textrm|textit|textbf|boldsymbol)\s*\{([^{}]*)\}/g, (_: string, before: string, body: string) => (before ? `${before} ` : "") + body)
       .replace(/\^\s*\{([^{}]*)\}/g, script(SUP, "^"))
       .replace(/_\s*\{([^{}]*)\}/g, script(SUB, "_"))
       .replace(/\\[dt]?frac\s*\{([^{}]*)\}\s*\{([^{}]*)\}/g, (_: string, a: string, b: string) => frac(a, b))
@@ -78,4 +82,18 @@ export const plainTitle = (s: string) => {
   if (!/\\|\$[^$]+\$/.test(s) || MONEY.test(s)) return s;
   const t = texPlain(s);
   return LOST.test(t) ? s : t;
+};
+
+/** The first 200 characters of a statement for a list row, ended on a whole word with "…". `s` may be only its first `cut` characters
+ * (lib/d1.ts excerpts): a formula cut in two there is left out, or the row would end on "= frac Ω_E Reg_E". */
+export const rowExcerpt = (s: string, cut = 400, max = 200): string => {
+  const cutOff = s.length >= cut;
+  if (cutOff) {
+    const half = s.replace(/\\\$/g, "  ").replace(/\$\$[^$]+\$\$|\$[^$]+\$/g, (m) => " ".repeat(m.length)).indexOf("$");
+    if (half > 0) s = s.slice(0, half);
+  }
+  const t = texPlain(s);
+  if (t.length <= max && !cutOff) return t;
+  const part = t.length < max ? t : t.slice(0, max - 1), space = part.lastIndexOf(" ");
+  return (t.length >= max && space > max * 0.6 ? part.slice(0, space) : part).replace(/[\s,;:.–—-]+$/, "") + "…";
 };

@@ -7,7 +7,7 @@ const day = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "n
 const time = (iso: string) => `${day(iso)}, ${new Date(iso).toISOString().slice(11, 16)} UTC`;
 
 /** What lib/follownews.ts and lib/followcore.ts write; a news line keeps the problem's title after it. */
-const NEWS = [N("Proof accepted"), N("Disproof accepted"), N("Proof received"), N("Proof refused"), N("Proof received and merged"), N("Statement received"), N("Statement refused"), N("Statement received and merged"), N("Reduction received"), N("Reduction refused"), N("Reduction received and merged"),
+const NEWS = [N("Proof accepted"), N("Disproof accepted"), N("Proof received"), N("Proof refused"), N("Proof received and merged"), N("Proof received, then withdrawn by its author"), N("Statement received, then withdrawn by its author"), N("Statement received"), N("Statement refused"), N("Statement received and merged"), N("Reduction received"), N("Reduction refused"), N("Reduction received and merged"),
   N("Step received"), N("Step refused"), N("Step received and merged"), N("Result accepted"), N("Result accepted ({wordout})"), N("proved"), N("disproved"), N("certified"), N("reproduced"), N("reviewed"), N("Reduced to {n} smaller step"), N("Reduced to {n} smaller steps"), N("Proof accepted: {title}"), N("Disproof accepted: {title}")];
 const FRESH = [N("{n} accepted"), N("{n} received"), N("{n} refused"), N("{n} reduction"), N("{n} reductions")];
 const MISSING = [N("accepted results"), N("open pull requests"), N("reductions"), N("files sent through the site")];

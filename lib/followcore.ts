@@ -87,7 +87,7 @@ export function followed(list: readonly Follow[], since: string | null, src: Sou
       const m = /^(proofs|statements)\/(.+)\.lean$/.exec(r.path), mine = m && problems.get(m[2]);
       if (!mine || credited.has(String(r.seq))) continue;
       const what = m[1] === "proofs" ? "Proof" : "Statement", refused = r.state === "rejected", merged = r.state === "landed" || r.state === "accepted";
-      mine.push({ kind: refused ? "refused" : "received", at: (refused && r.decided) || r.at, text: `${what} ${refused ? "refused" : merged ? "received and merged" : "received"}`, by: r.handle, href: `/track?q=r/${r.seq}` });
+      mine.push({ kind: refused ? "refused" : "received", at: (refused && r.decided) || r.at, text: `${what} ${refused ? "refused" : merged ? "received and merged" : r.state === "withdrawn" ? "received, then withdrawn by its author" : "received"}`, by: r.handle, href: `/track?q=r/${r.seq}` });
     }
     const reductions = new Map<string, { row: StepRow; n: number }>();
     for (const s of src.steps ?? []) {

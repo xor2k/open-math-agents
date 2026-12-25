@@ -1,6 +1,6 @@
 import { N, tx } from "@/lib/i18n";
 
-const STATES: Record<string, string> = { received: N("received⟨receipt⟩"), queued: N("queued⟨receipt⟩"), landed: N("landed⟨receipt⟩"), rejected: N("rejected⟨receipt⟩"), quarantined: N("quarantined⟨receipt⟩") };
+const STATES: Record<string, string> = { received: N("received⟨receipt⟩"), queued: N("queued⟨receipt⟩"), landed: N("landed⟨receipt⟩"), rejected: N("rejected⟨receipt⟩"), quarantined: N("quarantined⟨receipt⟩"), withdrawn: N("withdrawn⟨receipt⟩") };
 /** The state of a site receipt (lib/submitstore.ts), as the props of its element. One that is not here stays in English. */
 export const receiptState = (s: string) => tx(STATES[s] ?? s);
 

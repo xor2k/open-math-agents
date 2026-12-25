@@ -9,6 +9,7 @@ import { recentQueue } from "@/lib/queueplace";
 import { above, factsOf, KEEP_OPEN, pathOf, plain, provedSay, reductionOf, saysFile, saysPr, spanText, type Say, type WaitCtx } from "@/lib/waitcore";
 import { SITE } from "@/lib/site";
 import { fieldWorkId } from "@/lib/otherprs-core";
+import type { Stays } from "@/lib/withdrawcore";
 
 // --- whose data ---------------------------------------------------------------------------------------------------------
 export const GITHUB_FRESH_MS = 24 * 3600_000;
@@ -134,16 +135,18 @@ export function factPaths(prs: { id: string; kind?: string | null; f?: string; s
 export const SITE_BUCKET = 500;
 /** Files waiting per block of SITE_BUCKET receipt numbers, as [block, count]. */
 export type SiteLine = { buckets: [number, number][]; total: number };
-/** busy: a checking server has it now. */
-export type SiteFile = { seq: number; path: string; at: string; reason: string | null; busy?: true };
+/** busy: a checking server has it now. stays: why it cannot be withdrawn, though it waits (lib/withdrawcore.ts). */
+export type SiteFile = { seq: number; path: string; at: string; reason: string | null; busy?: true; stays?: Stays };
 export type SiteMine = {
-  counts: { waiting: number; landed: number; rejected: number; parked: number; owed: number; held: number; withheld: number; refused: number };
+  counts: { waiting: number; landed: number; rejected: number; parked: number; owed: number; held: number; withheld: number; refused: number; withdrawn?: number };
   /** Oldest first. */
   waiting: SiteFile[];
   /** Neither waiting nor decided. */
   parked: SiteFile[];
   /** Latest first. */
   rejected: (SiteFile & { decided: string })[];
+  /** Taken back by the person, latest first; none: not there. */
+  withdrawn?: (SiteFile & { decided: string })[];
   /** Merged, latest first; at: when. credit: what became of it (lib/submitcore.ts CreditState), "" when not recorded. */
   landed: (SiteFile & { credit: string })[];
   /** Not every file is listed (lib/work.ts MINE_ROWS); the counts are always of all. */
@@ -191,9 +194,9 @@ export function creditNote(f: { path: string; credit: string }, known: boolean):
   return (plain ? `${what}. ` : "") + (Object.hasOwn(text, f.credit) ? text[f.credit] : "Credit not recorded");
 }
 export type ProofRow = {
-  key: string; show: Exclude<Show, "all">; id: string; at: string;
+  key: string; show: Exclude<Show, "all"> | "withdrawn"; id: string; at: string;
   /** What the date is: when it was merged, rejected, opened or received. */
-  when: "Merged" | "Rejected" | "Opened" | "Received";
+  when: "Merged" | "Rejected" | "Withdrawn" | "Opened" | "Received";
   state: string; url: string | null; pr: number | null; note: string | null;
   points: number | null; held: number; place: number | null; of: number | null; wait: string | null;
 };
@@ -239,6 +242,7 @@ export function proofRows(a: {
     out.push({ ...file(f), show: "waiting", when: "Received", state: "Site file, waiting", place: a.line ? sitePlace(a.line, f.seq) : null, of: a.line?.total ?? null, ...(say ? { note: plain(say.why), wait: say.time } : {}) });
   }
   for (const f of a.site?.rejected ?? []) out.push({ ...file(f), show: "rejected", at: f.decided || f.at, when: f.decided ? "Rejected" : "Received", state: isFinal(f.reason ?? "") ? "Site file, rejected, nothing to fix" : "Site file, rejected", note: f.reason ?? "No reason recorded" });
+  for (const f of a.site?.withdrawn ?? []) out.push({ ...file(f), show: "withdrawn", at: f.decided || f.at, when: "Withdrawn", state: "Site file, withdrawn by you", note: "You can send it again" });
   for (const f of a.site?.parked ?? []) out.push({ ...file(f), show: "waiting", when: "Received", state: "Site file, set aside" });
   for (const f of a.site?.landed ?? []) if (!receipts.has(f.seq)) out.push({ ...file(f), show: "merged", when: "Merged", state: "Merged", note: creditNote(f, a.known) });
   return out.sort((x, y) => (Date.parse(y.at) || 0) - (Date.parse(x.at) || 0) || x.key.localeCompare(y.key));
@@ -512,6 +516,7 @@ export function exportCsv(x: ReturnType<typeof exportOf>): string {
   for (const f of x.siteFiles?.waiting ?? []) rows.push(["site file", f.path, f.at, "Waiting", null, null, null, null, null, null, null, `${f.why} ${f.wait}`, `${SITE}/r/${f.seq}`]);
   for (const f of x.siteFiles?.parked ?? []) rows.push(["site file", f.path, f.at, "Set aside", null, null, null, null, null, null, null, f.reason, `${SITE}/r/${f.seq}`]);
   for (const f of x.siteFiles?.rejected ?? []) rows.push(["site file", f.path, f.decided, "Rejected", null, null, null, null, null, null, null, f.reason, `${SITE}/r/${f.seq}`]);
+  for (const f of x.siteFiles?.withdrawn ?? []) rows.push(["site file", f.path, f.decided, "Withdrawn", null, null, null, null, null, null, null, f.reason, `${SITE}/r/${f.seq}`]);
   for (const s of x.proofs ?? []) rows.push(["proof", s.problem_id, s.created_at, s.polarity === "disproof" ? "Merged disproof" : "Merged proof", null, null, null, null, null, s.points, s.held ?? 0, null, s.pr_url]);
   for (const c of x.compensation) rows.push(["compensation", c.problem_id, c.created_at, "Points added", null, null, null, null, null, c.points, c.held ?? 0, null, c.pr_url]);
   const paid = new Set((x.proofs ?? []).map((s) => /\/r\/(\d+)(?:#|$)/.exec(s.pr_url)?.[1]));

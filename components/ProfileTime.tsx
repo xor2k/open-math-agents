@@ -45,7 +45,7 @@ export function ProfileClock({ children }: { children: ReactNode }) {
         <input type="checkbox" disabled={!zone} checked={local} onChange={e => {
           setLocal(e.target.checked);
           try { localStorage.setItem("profile-local-time", e.target.checked ? "yes" : "no"); } catch { /* optional */ }
-        }} /> Use local time for lists{zone && local ? " · " + zone : ""}
+        }} /> <span {...tx("Use local time for lists")} />{zone && local ? " · " + zone : ""}
       </label>
       {children}
     </Local.Provider>

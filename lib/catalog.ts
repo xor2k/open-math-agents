@@ -392,7 +392,9 @@ export function erdosSummary(list: Problem[]) {
 export function prizeBoard() {
   const list = PROBLEMS.filter((p) => (p.kind === "open" || p.kind === "unformalized") && prizeValue(p) > 0).sort((a, b) => prizeValue(b) - prizeValue(a) || b.fame - a.fame);
   const clay = new Set(list.filter((p) => CLAY[p.id]).map((p) => CLAY[p.id]));
-  return { list, clayCount: clay.size, ...erdosSummary(list) };
+  const erdos = erdosSummary(list);
+  // prizes: one a row of /prizes, where the forms of one prize share a row
+  return { list, prizes: clay.size + erdos.erdosCount + list.filter((p) => !CLAY[p.id] && !(p.erdos && p.prize)).length, clayCount: clay.size, ...erdos };
 }
 
 // Keep at most twelve views and 128k references (no cloned problems). Never expose
@@ -509,7 +511,7 @@ export async function search(query: Query) {
 }
 
 export { texPlain } from "@/lib/texplain";
-import { plainTitle, texPlain } from "@/lib/texplain";
+import { plainTitle, rowExcerpt, texPlain } from "@/lib/texplain";
 
 /** Compact card shape sent to the browser. The excerpt comes from D1 (see withExcerpts). */
 export function toCard(p: Problem, excerpt = "") {
@@ -531,7 +533,7 @@ export type Card = ReturnType<typeof toCard>;
 /** Cards for the rows a page shows, with their excerpt (one or two D1 queries for the whole page). */
 export async function withExcerpts(ps: Problem[]): Promise<Card[]> {
   const ex = await excerpts(ps, MO_BUCKETS);
-  return ps.map((p) => toCard(p, texPlain(ex.get(p.id) ?? "").slice(0, 200)));
+  return ps.map((p) => toCard(p, rowExcerpt(ex.get(p.id) ?? "")));
 }
 
 /** The Lean skeleton an agent fills in. `type_of%` pins the exact upstream statement. */

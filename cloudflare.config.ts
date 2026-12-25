@@ -65,6 +65,9 @@ export default defineConfig({
       // A signed-in person's own page (app/account/work and its file, app/account/export): "1" switches it on, and only while
       // login itself is on and 042 is applied. "0": both answer 404 and /account has no link to them.
       ACCOUNT_WORK: bindings.text("1"),
+      // On that page, "Withdraw" beside a file of one's own that still waits (lib/withdrawcore.ts, docs/site-submissions.md), on since 25 Dec 2026
+      // (the state is the one the merger's side agreed to). It works without migrations/submissions/0022_sub_queue_withdrawn.sql, but /api/queue then counts these files as rejected. "0": no button, and its address answers 404.
+      ACCOUNT_WITHDRAW: bindings.text("1"),
       // That page starts to arrive before its reads have answered, and fills in as they do (lib/workflag.ts); "0": nothing shows until all are read.
       ACCOUNT_FAST: bindings.text("1"),
       // "Sign out" in the header, on /account and on /account/work (lib/signout.ts, docs/auth-setup.md); "0": only "Log out" at the end of /account.

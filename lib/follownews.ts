@@ -9,6 +9,7 @@ import { HANDLE_RE, ID_RE } from "@/lib/params";
 import { parseStep } from "@/lib/steps";
 import { getPrList } from "@/lib/submissions";
 import { texPlain } from "@/lib/texplain";
+import { withdrawnSql } from "@/lib/withdrawcore";
 
 /** What a page or a form names, as it is kept: a problem or step of the site (its physics, biology, computer science and chemistry pages too), or a GitHub name. null: neither. */
 export function followTarget(kind: unknown, id: unknown): { kind: FollowKind; shown: string; target: string } | null {
@@ -24,7 +25,7 @@ export function followTarget(kind: unknown, id: unknown): { kind: FollowKind; sh
 
 type Db = { prepare(sql: string): { bind(...a: unknown[]): { all<T>(): Promise<{ results: T[] }> } } };
 /** ?1: the paths, as JSON. The latest 5 receipts of each (index sub_receipts_path), and where each file stands (primary key). */
-export const RECEIPTS_SQL = `SELECT r.path, r.seq, r.handle, r.received_at AS at, q.state, q.updated_at AS decided
+export const RECEIPTS_SQL = `SELECT r.path, r.seq, r.handle, r.received_at AS at, CASE WHEN ${withdrawnSql("q.")} THEN 'withdrawn' ELSE q.state END AS state, q.updated_at AS decided
 FROM json_each(?1) j CROSS JOIN sub_receipts r ON r.seq IN (SELECT x.seq FROM sub_receipts x WHERE x.path = j.value ORDER BY x.seq DESC LIMIT 5)
 LEFT JOIN sub_queue q ON q.seq = r.seq`;
 async function readReceipts(ids: string[]): Promise<ReceiptRow[]> {

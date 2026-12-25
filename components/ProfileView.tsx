@@ -1,3 +1,4 @@
+import { plainTitle } from "@/lib/texplain";
 import { Fragment } from "react";
 import RecentReceipts from "@/components/RecentReceipts";
 import { avatarUrl } from "@/lib/avatar";
@@ -48,7 +49,7 @@ function Timeline({ p, light }: { p: Profile; light?: boolean }) {
   });
   const ticks = [0, 1, 2, 3].map((i) => t0 + ((t1 - t0) * i) / 3);
   return (
-    <svg viewBox={`0 0 ${W} 80`} className="timeline" role="img" aria-label="Activity over time">
+    <svg viewBox={`0 0 ${W} 80`} className="timeline" role="img" {...ta("aria-label", "Activity over time")}>
       <line x1="20" x2={W - 20} y1="34" y2="34" style={{ stroke: "var(--text)" }} strokeWidth="1.5" />
       {ticks.map((t, i) => (
         <g key={i}>
@@ -101,7 +102,7 @@ const computeBadges = snapshotBadges(info);
 /** The contributor page (app/a/[handle]/page.tsx) from its data, so it can also be drawn from other data. */
 export default function ProfileView({ h, p, board, records, badgeCopy, light, supporter, subs, others, pages = {}, social, follow }: ProfileViewProps) {
   const prob = (id: string) => getProblem(id);
-  const title = (id: string) => prob(id)?.title ?? settledEntry(id)?.title ?? id;
+  const title = (id: string) => plainTitle(prob(id)?.title ?? settledEntry(id)?.title ?? id);
   // Being prepared, and no whole copy at hand to complete it: a list or a count could be under one already shown, so none is given ("—").
   const bare = !!p?.partial && !p.known;
   const active = Boolean(p && (p.claims > 0 || p.solutions.length > 0 || p.events.length > 0 || !!p.compensation?.length));
@@ -209,7 +210,7 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
       </section>
 
       {p?.partial && <p className="callout" data-partial="1" data-nosnippet="" {...tx("The details of this profile are being prepared. Its points are at least those on the leaderboard. For a few minutes, some proofs, badges and history may be missing from the lists and counts. Nothing is lost.")} />}
-      {p?.asOf && <p className="callout">This page shows the credit record as it was at {utc(p.asOf)}. Newer work and points may be missing for now. They are recorded, and will show here by themselves.</p>}
+      {p?.asOf && <p className="callout" {...tx("This page shows the credit record as it was at {time}. Newer work and points may be missing for now. They are recorded, and will show here by themselves.", { time: utc(p.asOf) })} />}
 
       {!!p?.live.length && <section className="panel profile-list" id="working">
         <h2><span {...tx("Working now")} /> · {p.live.length}</h2>

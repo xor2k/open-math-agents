@@ -28,7 +28,8 @@ test("nothing of the mathematics is lost", () => {
     ["distributed as $\\frac n{2\\ln(n)}$?", "distributed as (n)/(2ln(n))?"],
     ["Is $\\sqrt[3]{x+1}$ small?", "Is √[3](x+1) small?"],
   ]) assert.equal(plainTitle(t), want);
-  const nested = "Estimates for $\\frac{\\operatorname{Tr}(AB)}{\\operatorname{Tr}(A)}$";   // no faithful one-line form: left as it is written
+  assert.equal(plainTitle("Estimates for $\\frac{\\operatorname{Tr}(AB)}{\\operatorname{Tr}(A)}$"), "Estimates for (Tr(AB))/(Tr(A))");
+  const nested = "Estimates for $\\frac{\\hat{ab}(x)}{\\overline{cd}(y)}$";   // no faithful one-line form: left as it is written
   assert.equal(plainTitle(nested), nested);
   assert.equal(plainTitle("A prize of $500 or $1,000"), "A prize of $500 or $1,000");
 });
