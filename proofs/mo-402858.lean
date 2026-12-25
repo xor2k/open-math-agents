@@ -1,71 +1,38 @@
 import OMAStatements.S_mo_402858
+import Mathlib
 
-/-!
-# Proper classes and Russell's class: proofs
-
-Source: https://mathoverflow.net/questions/402858
--/
-
+namespace OMA_Helpers
 open OMA.S_mo_402858
 
-private lemma toClass_inj {x y : ZFSet.{0}} (h : toClass x = toClass y) : x = y := by
-  apply ZFSet.ext
-  intro z
-  show z ∈ toClass x ↔ z ∈ toClass y
-  rw [h]
-
-private lemma elem_iff (A : Set ZFSet.{0}) : (∃ B : Set ZFSet.{0}, ElemOf A B) ↔ IsSetClass A := by
-  constructor
-  · rintro ⟨B, x, hx, -⟩
-    exact ⟨x, hx⟩
-  · rintro ⟨x, hx⟩
-    exact ⟨Set.univ, x, hx, Set.mem_univ x⟩
-
-private lemma russell_not_set : ¬ IsSetClass russell := by
+theorem russell_not : ¬ IsSetClass russell := by
   rintro ⟨x, hx⟩
   have h : x ∈ toClass x ↔ x ∈ russell := by rw [hx]
-  have h2 : x ∈ x ↔ x ∉ x := h
-  by_cases hxx : x ∈ x
-  · exact (h2.mp hxx) hxx
-  · exact hxx (h2.mpr hxx)
+  have h' : x ∈ x ↔ x ∉ x := h
+  tauto
 
-private lemma single_empty_iff (A : Set ZFSet.{0}) : ¬ IsSetClass A ↔ singletonClass A = ∅ := by
-  constructor
-  · intro h
-    ext y
-    constructor
-    · intro hy
-      exact absurd ⟨y, hy⟩ h
-    · intro hy
-      exact False.elim hy
-  · rintro h ⟨x, hx⟩
-    have hmem : x ∈ singletonClass A := hx
-    rw [h] at hmem
-    exact False.elim hmem
+theorem russell_univ : russell = Set.univ := by
+  ext x
+  exact ⟨fun _ => trivial, fun _ => ZFSet.mem_irrefl x⟩
 
-private lemma single_set (x : ZFSet.{0}) : singletonClass (toClass x) = {x} := by
+theorem empty_iff (A : Set ZFSet.{0}) : ¬ IsSetClass A ↔ singletonClass A = ∅ := by
+  rw [Set.eq_empty_iff_forall_notMem]
+  exact ⟨fun h x hx => h ⟨x, hx⟩, fun h ⟨x, hx⟩ => h x hx⟩
+
+end OMA_Helpers
+
+open OMA.S_mo_402858 in
+theorem OMA.solution : type_of% @OMA.S_mo_402858.main := by
+  refine ⟨fun A => ⟨fun ⟨_, x, hx, _⟩ => ⟨x, hx⟩, fun ⟨x, hx⟩ => ⟨Set.univ, x, hx, trivial⟩⟩,
+    OMA_Helpers.russell_not, fun B ⟨x, hx, _⟩ => OMA_Helpers.russell_not ⟨x, hx⟩,
+    ⟨_, rfl⟩, (OMA_Helpers.empty_iff _).1 OMA_Helpers.russell_not,
+    OMA_Helpers.empty_iff, fun x => ?_, OMA_Helpers.russell_univ,
+    OMA_Helpers.russell_univ ▸ OMA_Helpers.russell_not⟩
   ext y
   constructor
-  · intro hy
-    exact Set.mem_singleton_iff.mpr (toClass_inj hy)
-  · intro hy
-    rw [Set.mem_singleton_iff.mp hy]
-    exact (rfl : toClass x = toClass x)
-
-private lemma russell_univ : russell = Set.univ := by
-  ext x
-  constructor
-  · intro _
-    exact Set.mem_univ x
-  · intro _
-    show x ∉ x
-    exact ZFSet.mem_irrefl x
-
-theorem OMA.solution : type_of% @OMA.S_mo_402858.main := by
-  refine ⟨elem_iff, russell_not_set, ?_, ⟨russell, rfl⟩, ?_, single_empty_iff, single_set,
-    russell_univ, ?_⟩
-  · rintro B ⟨x, hx, -⟩
-    exact russell_not_set ⟨x, hx⟩
-  · exact (single_empty_iff russell).mp russell_not_set
-  · rw [← russell_univ]
-    exact russell_not_set
+  · intro h
+    have h' : toClass y = toClass x := h
+    exact ZFSet.ext fun z => Set.ext_iff.1 h' z
+  · intro h
+    have h' : y = x := h
+    subst h'
+    exact rfl

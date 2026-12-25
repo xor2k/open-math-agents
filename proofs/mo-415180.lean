@@ -1,380 +1,341 @@
 import OMAStatements.S_mo_415180
+import Mathlib
 
-open OMA.S_mo_415180 MeasureTheory Filter Topology
-
-namespace OMA.P415180
+namespace OMA_Helpers
+open MeasureTheory OMA.S_mo_415180 Filter Topology
 
 variable {d : ℕ} {ι : Type} [Fintype ι]
 
-/-! ### Scaling of integrals -/
+lemma scale_int (F : Sp d → ℝ) {r : ℝ} (hr : 0 < r) :
+    ∫ x, F (r • x) = r ^ (-(d : ℝ)) * ∫ x, F x := by
+  rw [Measure.integral_comp_smul, finrank_euclideanSpace_fin, abs_of_pos (by positivity),
+    smul_eq_mul, Real.rpow_neg hr.le, Real.rpow_natCast]
 
-theorem int_dil (f : Sp d → ℝ) {r : ℝ} (hr : 0 < r) : ∫ x, f (r • x) = r ^ (-(d : ℝ)) * ∫ x, f x := by
-  rw [Measure.integral_comp_smul, finrank_euclideanSpace, Fintype.card_fin, smul_eq_mul,
-    abs_of_nonneg (inv_nonneg.2 (pow_nonneg hr.le _)), Real.rpow_neg hr.le, Real.rpow_natCast]
+lemma fd_dil {f : Sp d → ℝ} (hf : ContDiff ℝ (⊤ : ℕ∞) f) (c r : ℝ) (x : Sp d) :
+    fderiv ℝ (fun x => c * f (r • x)) x = (c * r) • fderiv ℝ f (r • x) := by
+  have h1 : DifferentiableAt ℝ (fun x => f (r • x)) x :=
+    ((hf.differentiable (by simp)).comp (differentiable_id.const_smul r)) x
+  rw [fderiv_const_mul h1, fderiv_comp_smul, smul_smul]
 
-theorem fderiv_dil (f : Sp d → ℝ) (hf : Differentiable ℝ f) (s r : ℝ) (x : Sp d) :
-    fderiv ℝ (fun x => r ^ s * f (r • x)) x = (r ^ s * r) • fderiv ℝ f (r • x) := by
-  have h1 : HasFDerivAt (fun x : Sp d => r • x) (r • ContinuousLinearMap.id ℝ (Sp d)) x :=
-    (hasFDerivAt_id x).const_smul r
-  have h2 := ((hf (r • x)).hasFDerivAt.comp x h1).const_mul (r ^ s)
-  have h3 : fderiv ℝ (fun x => r ^ s * f (r • x)) x = _ := h2.fderiv
-  rw [h3]
-  ext v
-  simp [mul_assoc]
-
-theorem kin_dil (φ : ι → Sp d → ℝ) (hφ : IsTest φ) (s : ℝ) {r : ℝ} (hr : 0 < r) :
+lemma kin_dil {φ : ι → Sp d → ℝ} (hφ : IsTest φ) (s : ℝ) {r : ℝ} (hr : 0 < r) :
     kin (dil (fun _ => s) r φ) = r ^ (2 * s + 2 - d) * kin φ := by
-  rw [kin, kin, Finset.mul_sum]
-  apply Finset.sum_congr rfl
-  intro i _
-  have hd : Differentiable ℝ (φ i) := (hφ i).1.differentiable (by simp)
-  have h1 : ∀ x, ‖fderiv ℝ (dil (fun _ => s) r φ i) x‖ ^ 2 = r ^ (2 * s + 2) * ‖fderiv ℝ (φ i) (r • x)‖ ^ 2 := by
+  unfold kin dil
+  rw [Finset.mul_sum]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  have h : ∀ x, ‖fderiv ℝ (fun x => r ^ s * φ i (r • x)) x‖ ^ 2
+      = (r ^ s * r) ^ 2 * (fun y => ‖fderiv ℝ (φ i) y‖ ^ 2) (r • x) := by
     intro x
-    have h2 := fderiv_dil (φ i) hd s r x
-    have h3 : fderiv ℝ (dil (fun _ => s) r φ i) x = (r ^ s * r) • fderiv ℝ (φ i) (r • x) := h2
-    rw [h3, norm_smul, mul_pow, Real.norm_of_nonneg (by positivity), Real.rpow_add hr, two_mul, Real.rpow_add hr,
-      Real.rpow_two]
-    ring
-  simp only [h1]
-  rw [integral_const_mul, int_dil (fun x => ‖fderiv ℝ (φ i) x‖ ^ 2) hr, ← mul_assoc, ← Real.rpow_add hr]
-  rfl
+    rw [fd_dil (hφ i).1, norm_smul, mul_pow, Real.norm_eq_abs, sq_abs]
+  simp_rw [h]
+  rw [integral_const_mul, scale_int (fun y => ‖fderiv ℝ (φ i) y‖ ^ 2) hr, ← mul_assoc]
+  congr 1
+  rw [show 2 * s + 2 - (d : ℝ) = s + s + 1 + 1 + -(d : ℝ) by ring, Real.rpow_add hr,
+    Real.rpow_add hr, Real.rpow_add hr, Real.rpow_add hr, Real.rpow_one]
+  ring
 
-theorem kin₁_dil (G : ι → ι → Fin d → ℝ) (φ : ι → Sp d → ℝ) (hφ : IsTest φ) (s : ℝ) {r : ℝ} (hr : 0 < r) :
+lemma kin₁_dil (G : ι → ι → Fin d → ℝ) {φ : ι → Sp d → ℝ} (hφ : IsTest φ) (s : ℝ) {r : ℝ}
+    (hr : 0 < r) :
     kin₁ G (dil (fun _ => s) r φ) = r ^ (2 * s + 1 - d) * kin₁ G φ := by
-  have h1 : ∀ x, (∑ i, ∑ j, ∑ μ, G i j μ * (dil (fun _ => s) r φ i x *
-      fderiv ℝ (dil (fun _ => s) r φ j) x (EuclideanSpace.single μ 1))) =
-      r ^ (2 * s + 1) * (fun y => ∑ i, ∑ j, ∑ μ, G i j μ * (φ i y * fderiv ℝ (φ j) y (EuclideanSpace.single μ 1))) (r • x) := by
+  unfold kin₁ dil
+  have h : ∀ x, (∑ i, ∑ j, ∑ μ, G i j μ * (r ^ s * φ i (r • x) *
+      fderiv ℝ (fun x => r ^ s * φ j (r • x)) x (EuclideanSpace.single μ 1)))
+      = (r ^ s * r ^ s * r) * (fun y => ∑ i, ∑ j, ∑ μ, G i j μ * (φ i y *
+      fderiv ℝ (φ j) y (EuclideanSpace.single μ 1))) (r • x) := by
     intro x
     simp only [Finset.mul_sum]
-    apply Finset.sum_congr rfl; intro i _
-    apply Finset.sum_congr rfl; intro j _
-    apply Finset.sum_congr rfl; intro μ _
-    have hd : Differentiable ℝ (φ j) := (hφ j).1.differentiable (by simp)
-    have h2 := fderiv_dil (φ j) hd s r x
-    have h3 : fderiv ℝ (dil (fun _ => s) r φ j) x = (r ^ s * r) • fderiv ℝ (φ j) (r • x) := h2
-    rw [h3, Real.rpow_add hr, two_mul, Real.rpow_add hr, Real.rpow_one]
-    simp only [dil, ContinuousLinearMap.smul_apply, smul_eq_mul]
+    refine Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ =>
+      Finset.sum_congr rfl fun μ _ => ?_
+    rw [fd_dil (hφ j).1, ContinuousLinearMap.smul_apply, smul_eq_mul]
     ring
-  rw [kin₁]
-  simp only [h1]
-  rw [integral_const_mul, int_dil (fun y => ∑ i, ∑ j, ∑ μ, G i j μ * (φ i y * fderiv ℝ (φ j) y (EuclideanSpace.single μ 1))) hr,
-    ← mul_assoc, ← Real.rpow_add hr]
-  rfl
+  simp_rw [h]
+  rw [integral_const_mul, scale_int (fun y => ∑ i, ∑ j, ∑ μ, G i j μ * (φ i y *
+      fderiv ℝ (φ j) y (EuclideanSpace.single μ 1))) hr, ← mul_assoc]
+  congr 1
+  rw [show 2 * s + 1 - (d : ℝ) = s + s + 1 + -(d : ℝ) by ring, Real.rpow_add hr,
+    Real.rpow_add hr, Real.rpow_add hr, Real.rpow_one]
 
-theorem inv_iff (S : (ι → Sp d → ℝ) → ℝ) (s e : ℝ)
-    (hS : ∀ φ, IsTest φ → ∀ r : ℝ, 0 < r → S (dil (fun _ => s) r φ) = r ^ e * S φ)
-    (h0 : ∃ φ, IsTest φ ∧ S φ ≠ 0) : ScaleInv d (fun _ : ι => s) S ↔ e = 0 := by
-  constructor
-  · intro h
-    obtain ⟨φ, hφ, hne⟩ := h0
-    have h1 := h φ hφ 2 two_pos
-    rw [hS φ hφ 2 two_pos] at h1
-    have h2 : (2 : ℝ) ^ e = 1 := mul_right_cancel₀ hne (h1.trans (one_mul _).symm)
-    have h3 := congrArg Real.log h2
-    rw [Real.log_rpow two_pos, Real.log_one] at h3
-    exact (mul_eq_zero.1 h3).resolve_right (Real.log_pos one_lt_two).ne'
-  · rintro rfl φ hφ r hr
-    rw [hS φ hφ r hr, Real.rpow_zero, one_mul]
+lemma exp_zero {a c : ℝ} (hc : c ≠ 0) (h : (2 : ℝ) ^ a * c = c) : a = 0 := by
+  have h1 : (2 : ℝ) ^ a = 1 := mul_right_cancel₀ hc (by rw [h, one_mul])
+  have h2 := congrArg Real.log h1
+  rw [Real.log_rpow two_pos, Real.log_one] at h2
+  exact (mul_eq_zero.1 h2).resolve_right (Real.log_pos one_lt_two).ne'
 
-/-! ### Test functions -/
+lemma exists_bump (d : ℕ) (hd : 1 ≤ d) : ∃ f : Sp d → ℝ, ContDiff ℝ (⊤ : ℕ∞) f ∧
+    HasCompactSupport f ∧ (∀ x, 0 ≤ f x) ∧ f 0 = 1 ∧ ∃ y, f y = 0 := by
+  let χ : ContDiffBump (0 : Sp d) := ⟨1, 2, one_pos, one_lt_two⟩
+  refine ⟨χ, χ.contDiff, χ.hasCompactSupport, fun x => χ.nonneg, ?_,
+    EuclideanSpace.single ⟨0, hd⟩ 3, ?_⟩
+  · exact χ.one_of_mem_closedBall (by simp [χ])
+  · apply χ.zero_of_le_dist
+    simp [χ]
+    norm_num
 
-/-- A bump function. -/
-noncomputable def bmp (d : ℕ) : ContDiffBump (0 : Sp d) := ⟨1, 2, one_pos, one_lt_two⟩
+lemma kin_ne (d : ℕ) (hd : 1 ≤ d) : ∃ φ : Unit → Sp d → ℝ, IsTest φ ∧ kin φ ≠ 0 := by
+  obtain ⟨f, h1, h2, h3, h4, y, h5⟩ := exists_bump d hd
+  refine ⟨fun _ => f, fun _ => ⟨h1, h2⟩, ?_⟩
+  have hc : Continuous (fderiv ℝ f) := h1.continuous_fderiv (by simp)
+  have hne : ∃ x, fderiv ℝ f x ≠ 0 := by
+    by_contra hcon
+    push Not at hcon
+    have := is_const_of_fderiv_eq_zero (h1.differentiable (by simp)) hcon 0 y
+    rw [h4, h5] at this
+    exact one_ne_zero this
+  obtain ⟨x, hx⟩ := hne
+  have : 0 < ∫ x, ‖fderiv ℝ f x‖ ^ 2 := by
+    refine Continuous.integral_pos_of_hasCompactSupport_nonneg_nonzero (x := x)
+      (by fun_prop) ?_ (fun x => by positivity) (by simpa using hx)
+    exact (h2.fderiv (𝕜 := ℝ)).comp_left (g := fun v => ‖v‖ ^ 2) (by simp)
+  simpa [kin] using this.ne'
 
-theorem bmp_smooth : ContDiff ℝ (⊤ : ℕ∞) (bmp d) := (bmp d).contDiff
-
-theorem bmp_supp : HasCompactSupport (bmp d) := (bmp d).hasCompactSupport
-
-theorem bmp_zero : bmp d 0 = 1 := (bmp d).one_of_mem_closedBall (by simp [bmp])
-
-theorem bmp_int (n : ℕ) (hn : n ≠ 0) : 0 < ∫ x, (bmp d x) ^ n := by
-  have hc : Continuous fun x : Sp d => (bmp d x) ^ n := bmp_smooth.continuous.pow n
-  refine hc.integral_pos_of_hasCompactSupport_nonneg_nonzero (x := 0) ?_ ?_ ?_
-  · exact bmp_supp.comp_left (g := fun t : ℝ => t ^ n) (zero_pow hn)
-  · intro x; exact pow_nonneg (bmp d).nonneg _
-  · simp only [bmp_zero, one_pow]; exact one_ne_zero
-
-theorem kin_bmp (hd : 1 ≤ d) : ∃ φ : Unit → Sp d → ℝ, IsTest φ ∧ kin φ ≠ 0 := by
-  refine ⟨fun _ => bmp d, fun _ => ⟨bmp_smooth, bmp_supp⟩, ?_⟩
-  intro h
-  have hdiff : Differentiable ℝ (bmp d) := bmp_smooth.differentiable (by simp)
-  have hc : Continuous fun x : Sp d => ‖fderiv ℝ (bmp d) x‖ ^ 2 :=
-    ((bmp_smooth.continuous_fderiv (by simp)).norm.pow 2)
-  have hs : HasCompactSupport fun x : Sp d => ‖fderiv ℝ (bmp d) x‖ ^ 2 :=
-    (bmp_supp.fderiv ℝ).comp_left (g := fun L : Sp d →L[ℝ] ℝ => ‖L‖ ^ 2) (by simp)
-  have h0 : ∀ x : Sp d, fderiv ℝ (bmp d) x = 0 := by
-    intro x
-    by_contra hx
-    have := hc.integral_pos_of_hasCompactSupport_nonneg_nonzero (μ := volume) (x := x) hs
-      (fun x => by positivity) (by simpa using hx)
-    simp only [kin, Finset.univ_unique, Finset.sum_singleton] at h
-    exact this.ne' h
-  haveI : Nonempty (Fin d) := ⟨⟨0, hd⟩⟩
-  have h1 : ∀ x : Sp d, bmp d x = 1 := fun x => (is_const_of_fderiv_eq_zero hdiff h0 x 0).trans bmp_zero
-  have h2 := bmp_supp (d := d)
-  have h3 : (bmp d : Sp d → ℝ) = fun _ => 1 := funext h1
-  rw [h3, HasCompactSupport, tsupport, Function.support_const one_ne_zero, closure_univ] at h2
-  exact noncompact_univ (Sp d) h2
-
-/-! ### The potential term -/
-
-/-- The integral of a monomial in the fields. -/
-noncomputable def mint (φ : ι → Sp d → ℝ) (m : ι →₀ ℕ) : ℝ := ∫ x, ∏ i, φ i x ^ m i
-
-theorem mono_int (φ : ι → Sp d → ℝ) (hφ : IsTest φ) (m : ι →₀ ℕ) (hm : m ≠ 0) :
-    Integrable fun x => ∏ i, φ i x ^ m i := by
+lemma integrable_mono {φ : ι → Sp d → ℝ} (hφ : IsTest φ) {m : ι →₀ ℕ} (hm : m ≠ 0) :
+    Integrable (fun x => ∏ i, φ i x ^ m i) := by
+  obtain ⟨j, hj⟩ := Finsupp.ne_iff.1 hm
+  have hj : m j ≠ 0 := by simpa using hj
   apply Continuous.integrable_of_hasCompactSupport
-  · exact continuous_finset_prod _ fun i _ => (hφ i).1.continuous.pow _
-  · obtain ⟨i, hi⟩ := Finsupp.ne_iff.1 hm
-    refine (hφ i).2.mono ?_
-    intro x hx hx0
-    apply hx
-    exact Finset.prod_eq_zero (Finset.mem_univ i) (by rw [hx0]; exact zero_pow hi)
+  · exact continuous_finset_prod _ fun i _ => ((hφ i).1.continuous).pow _
+  · refine (hφ j).2.mono fun x hx => ?_
+    rw [Function.mem_support] at hx ⊢
+    intro h0
+    exact hx (Finset.prod_eq_zero (Finset.mem_univ j) (by rw [h0, zero_pow hj]))
 
-theorem pot_eq (P : MvPolynomial ι ℝ) (h0 : P.coeff 0 = 0) (φ : ι → Sp d → ℝ) (hφ : IsTest φ) :
-    pot P φ = ∑ m ∈ P.support, P.coeff m * mint φ m := by
-  simp only [pot, MvPolynomial.eval_eq']
-  rw [integral_finset_sum]
-  · apply Finset.sum_congr rfl
-    intro m _
-    rw [integral_const_mul]; rfl
-  · intro m hm
-    apply (mono_int φ hφ m ?_).const_mul
-    rintro rfl
-    exact MvPolynomial.mem_support_iff.1 hm h0
-
-theorem dil_test (w : ι → ℝ) (r : ℝ) (hr : 0 < r) (φ : ι → Sp d → ℝ) (hφ : IsTest φ) : IsTest (dil w r φ) := by
+lemma dil_test {φ : ι → Sp d → ℝ} (hφ : IsTest φ) (w : ι → ℝ) {r : ℝ} (hr : 0 < r) :
+    IsTest (dil w r φ) := by
   intro i
-  constructor
-  · exact contDiff_const.mul ((hφ i).1.comp (contDiff_const_smul r))
-  · exact ((hφ i).2.comp_smul hr.ne').mul_left
+  refine ⟨contDiff_const.mul ((hφ i).1.comp (contDiff_const_smul r)), ?_⟩
+  exact ((hφ i).2.comp_smul hr.ne').mul_left
 
-theorem mint_dil (w : ι → ℝ) {r : ℝ} (hr : 0 < r) (φ : ι → Sp d → ℝ) (m : ι →₀ ℕ) :
-    mint (dil w r φ) m = r ^ (wt w m - d) * mint φ m := by
-  have h1 : ∀ x, ∏ i, dil w r φ i x ^ m i = r ^ wt w m * (fun y => ∏ i, φ i y ^ m i) (r • x) := by
-    intro x
-    simp only [dil, mul_pow, Finset.prod_mul_distrib]
+lemma pot_dil {φ : ι → Sp d → ℝ} (hφ : IsTest φ) (w : ι → ℝ) (P : MvPolynomial ι ℝ)
+    (hP : P.coeff 0 = 0) {r : ℝ} (hr : 0 < r) :
+    pot P (dil w r φ) = ∑ m ∈ P.support, P.coeff m *
+      (r ^ (wt w m - d) * ∫ x, ∏ i, φ i x ^ m i) := by
+  unfold pot
+  simp_rw [MvPolynomial.eval_eq']
+  rw [integral_finset_sum]
+  · refine Finset.sum_congr rfl fun m _ => ?_
+    rw [integral_const_mul]
     congr 1
-    rw [wt, Real.rpow_sum_of_pos hr]
-    apply Finset.prod_congr rfl
-    intro i _
-    rw [← Real.rpow_natCast, ← Real.rpow_mul hr.le, mul_comm]
-  rw [mint]
-  simp only [h1]
-  rw [integral_const_mul, int_dil (fun y => ∏ i, φ i y ^ m i) hr, ← mul_assoc, ← Real.rpow_add hr]
-  rfl
+    have h : ∀ x, ∏ i, dil w r φ i x ^ m i
+        = r ^ wt w m * (fun y => ∏ i, φ i y ^ m i) (r • x) := by
+      intro x
+      simp only [dil, mul_pow, Finset.prod_mul_distrib, wt]
+      rw [Real.rpow_sum_of_pos hr]
+      congr 1
+      refine Finset.prod_congr rfl fun i _ => ?_
+      rw [mul_comm, Real.rpow_mul hr.le, Real.rpow_natCast]
+    simp_rw [h]
+    rw [integral_const_mul, scale_int (fun y => ∏ i, φ i y ^ m i) hr, ← mul_assoc,
+      ← Real.rpow_add hr, sub_eq_add_neg]
+  · intro m hm
+    refine (integrable_mono (dil_test hφ w hr) ?_).const_mul _
+    rintro rfl
+    exact (MvPolynomial.mem_support_iff.1 hm) hP
 
-theorem pot_dil (P : MvPolynomial ι ℝ) (h0 : P.coeff 0 = 0) (w : ι → ℝ) (φ : ι → Sp d → ℝ) (hφ : IsTest φ)
-    {r : ℝ} (hr : 0 < r) :
-    pot P (dil w r φ) = ∑ m ∈ P.support, P.coeff m * mint φ m * r ^ (wt w m - d) := by
-  rw [pot_eq P h0 _ (dil_test w r hr φ hφ)]
-  apply Finset.sum_congr rfl
-  intro m _
-  rw [mint_dil w hr]; ring
-
-/-- A nonempty part of the monomials of `P` gives a nonzero functional. -/
-theorem exists_test (P : MvPolynomial ι ℝ) (h0 : P.coeff 0 = 0) (s : Finset (ι →₀ ℕ)) (hs : s ⊆ P.support)
-    (hne : s.Nonempty) : ∃ φ : ι → Sp d → ℝ, IsTest φ ∧ ∑ m ∈ s, P.coeff m * mint φ m ≠ 0 := by
+lemma key (s : Finset (ι →₀ ℕ)) (c e : (ι →₀ ℕ) → ℝ) (hc : ∀ m ∈ s, c m ≠ 0)
+    (h : ∀ t : ι → ℝ, ∃ B : ℝ, ∀ r : ℝ, 1 ≤ r →
+      |∑ m ∈ s, c m * (r ^ e m * ∏ i, t i ^ m i)| ≤ B) : ∀ m ∈ s, e m ≤ 0 := by
   classical
-  let J : (ι →₀ ℕ) → ℝ := fun m => ∫ x : Sp d, bmp d x ^ (∑ i, m i)
-  let Q : MvPolynomial ι ℝ := ∑ m ∈ s, MvPolynomial.monomial m (P.coeff m * J m)
-  have hQ : Q ≠ 0 := by
-    obtain ⟨m, hm⟩ := hne
-    intro h
-    have h1 : Q.coeff m = P.coeff m * J m := by
-      simp only [Q, MvPolynomial.coeff_sum, MvPolynomial.coeff_monomial]
-      rw [Finset.sum_ite_eq' s m, if_pos hm]
-    rw [h, MvPolynomial.coeff_zero] at h1
-    have h2 := MvPolynomial.mem_support_iff.1 (hs hm)
-    have h3 : ∑ i, m i ≠ 0 := by
-      intro h3
-      apply h2
+  by_contra hcon
+  push Not at hcon
+  obtain ⟨m1, hm1, he1⟩ := hcon
+  obtain ⟨m0, hm0, hmax⟩ := s.exists_max_image e ⟨m1, hm1⟩
+  have he0 : 0 < e m0 := he1.trans_le (hmax m1 hm1)
+  let Q : MvPolynomial ι ℝ :=
+    ∑ m ∈ s, MvPolynomial.monomial m (if e m = e m0 then c m else 0)
+  have hQ : Q = 0 := by
+    apply MvPolynomial.funext
+    intro t
+    obtain ⟨B, hB⟩ := h t
+    have h1 : Tendsto (fun r : ℝ => r ^ (-e m0) * ∑ m ∈ s, c m * (r ^ e m * ∏ i, t i ^ m i))
+        atTop (𝓝 0) := by
+      have h0 : Tendsto (fun r : ℝ => r ^ (-e m0) * B) atTop (𝓝 0) := by
+        simpa using (tendsto_rpow_neg_atTop he0).mul_const B
+      refine squeeze_zero_norm' ?_ h0
+      filter_upwards [eventually_ge_atTop 1] with r hr
+      have hp : 0 ≤ r ^ (-e m0) := Real.rpow_nonneg (by linarith) _
+      rw [norm_mul, Real.norm_of_nonneg hp]
+      exact mul_le_mul_of_nonneg_left (hB r hr) hp
+    have h2 : Tendsto (fun r : ℝ => r ^ (-e m0) * ∑ m ∈ s, c m * (r ^ e m * ∏ i, t i ^ m i))
+        atTop (𝓝 (∑ m ∈ s, (if e m = e m0 then c m else 0) * ∏ i, t i ^ m i)) := by
+      have h3 : Tendsto (fun r : ℝ => ∑ m ∈ s, r ^ (e m - e m0) * (c m * ∏ i, t i ^ m i))
+          atTop (𝓝 (∑ m ∈ s, (if e m = e m0 then c m else 0) * ∏ i, t i ^ m i)) := by
+        refine tendsto_finset_sum _ fun m hm => ?_
+        by_cases hem : e m = e m0
+        · simp [hem]
+        · have hlt : 0 < e m0 - e m := sub_pos.2 (lt_of_le_of_ne (hmax m hm) hem)
+          have := (tendsto_rpow_neg_atTop hlt).mul_const (c m * ∏ i, t i ^ m i)
+          simpa [hem] using this
+      refine h3.congr' ?_
+      filter_upwards [eventually_ge_atTop 1] with r hr
+      rw [Finset.mul_sum]
+      refine Finset.sum_congr rfl fun m _ => ?_
+      rw [sub_eq_add_neg, Real.rpow_add (by linarith)]
+      ring
+    have h4 := tendsto_nhds_unique h2 h1
+    simp only [Q, map_sum, map_zero, MvPolynomial.eval_monomial]
+    refine Eq.trans (Finset.sum_congr rfl fun m _ => ?_) h4
+    rw [Finsupp.prod_fintype _ _ (by simp)]
+  have h5 := congrArg (MvPolynomial.coeff m0) hQ
+  simp only [Q, MvPolynomial.coeff_sum, MvPolynomial.coeff_monomial, MvPolynomial.coeff_zero] at h5
+  rw [Finset.sum_eq_single m0 (fun b _ hb => by simp [hb]) (fun hh => absurd hm0 hh)] at h5
+  exact hc m0 hm0 (by simpa using h5)
+
+lemma test_family (hd : 1 ≤ d) (w : ι → ℝ) (P : MvPolynomial ι ℝ) (hP : P.coeff 0 = 0) :
+    ∃ c : (ι →₀ ℕ) → ℝ, (∀ m ∈ P.support, c m ≠ 0) ∧ ∀ t : ι → ℝ, ∃ φ : ι → Sp d → ℝ,
+      IsTest φ ∧ ∀ r : ℝ, 0 < r → pot P (dil w r φ) =
+        ∑ m ∈ P.support, c m * (r ^ (wt w m - d) * ∏ i, t i ^ m i) := by
+  obtain ⟨f, h1, h2, h3, h4, -⟩ := exists_bump d hd
+  refine ⟨fun m => P.coeff m * ∫ x, f x ^ (∑ i, m i), fun m hm => ?_, fun t => ?_⟩
+  · refine mul_ne_zero (MvPolynomial.mem_support_iff.1 hm) (ne_of_gt ?_)
+    have hm0 : ∑ i, m i ≠ 0 := by
+      intro h0
       have : m = 0 := by
         ext i
-        exact (Finset.sum_eq_zero_iff.1 h3) i (Finset.mem_univ i)
-      rw [this, h0]
-    exact mul_ne_zero h2 (bmp_int _ h3).ne' h1.symm
-  obtain ⟨t, ht⟩ : ∃ t : ι → ℝ, MvPolynomial.eval t Q ≠ 0 := by
-    by_contra h
-    push Not at h
-    exact hQ (MvPolynomial.funext fun t => by rw [h t, map_zero])
-  refine ⟨fun i x => t i * bmp d x, fun i => ⟨contDiff_const.mul bmp_smooth, bmp_supp.mul_left⟩, ?_⟩
-  have h1 : MvPolynomial.eval t Q = ∑ m ∈ s, P.coeff m * mint (fun i (x : Sp d) => t i * bmp d x) m := by
-    simp only [Q, map_sum, MvPolynomial.eval_monomial]
-    apply Finset.sum_congr rfl
-    intro m _
-    rw [Finsupp.prod_fintype _ _ (fun i => pow_zero _), mint]
-    simp only [mul_pow, Finset.prod_mul_distrib, Finset.prod_pow_eq_pow_sum]
+        exact (Finset.sum_eq_zero_iff.1 h0) i (Finset.mem_univ i)
+      exact (MvPolynomial.mem_support_iff.1 hm) (this ▸ hP)
+    refine Continuous.integral_pos_of_hasCompactSupport_nonneg_nonzero (x := 0)
+      (h1.continuous.pow _) ?_ (fun x => pow_nonneg (h3 x) _) (by simp [h4])
+    exact h2.comp_left (g := fun v => v ^ (∑ i, m i)) (by simp [hm0])
+  · have hT : IsTest (fun i x => t i * f x : ι → Sp d → ℝ) :=
+      fun i => ⟨contDiff_const.mul h1, h2.mul_left⟩
+    refine ⟨_, hT, fun r hr => ?_⟩
+    rw [pot_dil hT w P hP hr]
+    refine Finset.sum_congr rfl fun m _ => ?_
+    simp_rw [mul_pow, Finset.prod_mul_distrib, Finset.prod_pow_eq_pow_sum]
     rw [integral_const_mul]
     ring
-  rwa [← h1]
 
-theorem uv_iff (w : ι → ℝ) (P : MvPolynomial ι ℝ) (h0 : P.coeff 0 = 0) :
+lemma uv_iff (hd : 1 ≤ d) (w : ι → ℝ) (P : MvPolynomial ι ℝ) (hP : P.coeff 0 = 0) :
     UVBounded d w (pot P) ↔ ∀ m ∈ P.support, wt w m ≤ d := by
-  classical
   constructor
-  · intro hB
-    by_contra hcon
-    push Not at hcon
-    obtain ⟨m₁, hm₁, hlt⟩ := hcon
-    obtain ⟨m₀, hm₀, hmax⟩ := P.support.exists_max_image (wt w) ⟨m₁, hm₁⟩
-    have hpos : 0 < wt w m₀ - d := by linarith [hmax m₁ hm₁]
-    obtain ⟨φ, hφ, hne⟩ := exists_test (d := d) P h0 (P.support.filter fun m => wt w m = wt w m₀)
-      (Finset.filter_subset _ _) ⟨m₀, Finset.mem_filter.2 ⟨hm₀, rfl⟩⟩
-    obtain ⟨B, hB⟩ := hB φ hφ
-    have h1 : Tendsto (fun r : ℝ => ∑ m ∈ P.support, P.coeff m * mint φ m * r ^ (wt w m - wt w m₀)) atTop
-        (𝓝 (∑ m ∈ P.support, if wt w m = wt w m₀ then P.coeff m * mint φ m else 0)) := by
-      apply tendsto_finset_sum
-      intro m hm
-      split_ifs with h
-      · simp [h]
-      · have hlt : 0 < wt w m₀ - wt w m := by
-          have := lt_of_le_of_ne (hmax m hm) h
-          linarith
-        have := (tendsto_rpow_neg_atTop hlt).const_mul (P.coeff m * mint φ m)
-        rw [mul_zero, neg_sub] at this
-        exact this
-    rw [← Finset.sum_filter] at h1
-    have h2 : Tendsto (fun r : ℝ => pot P (dil w r φ) * r ^ (-(wt w m₀ - d))) atTop (𝓝 0) := by
-      have h3 := (tendsto_rpow_neg_atTop hpos).const_mul B
-      rw [mul_zero] at h3
-      apply squeeze_zero_norm' _ h3
-      filter_upwards [eventually_ge_atTop 1] with r hr
-      have hr0 : 0 < r := by linarith
-      rw [norm_mul, Real.norm_eq_abs, Real.norm_of_nonneg (Real.rpow_nonneg hr0.le _)]
-      exact mul_le_mul_of_nonneg_right (hB r hr) (Real.rpow_nonneg hr0.le _)
-    refine hne (tendsto_nhds_unique h1 (h2.congr' ?_))
-    filter_upwards [eventually_gt_atTop 0] with r hr
-    rw [pot_dil P h0 w φ hφ hr, Finset.sum_mul]
-    apply Finset.sum_congr rfl
-    intro m _
-    rw [mul_assoc, ← Real.rpow_add hr]
-    congr 2; ring
+  · intro h m hm
+    obtain ⟨c, hc, hT⟩ := test_family hd w P hP
+    refine sub_nonpos.1 (key P.support c (fun m => wt w m - d) hc (fun t => ?_) m hm)
+    obtain ⟨φ, hφ, he⟩ := hT t
+    obtain ⟨B, hB⟩ := h φ hφ
+    exact ⟨B, fun r hr => by rw [← he r (by linarith)]; exact hB r hr⟩
   · intro h φ hφ
-    refine ⟨∑ m ∈ P.support, |P.coeff m * mint φ m|, fun r hr => ?_⟩
+    refine ⟨∑ m ∈ P.support, |P.coeff m * ∫ x, ∏ i, φ i x ^ m i|, fun r hr => ?_⟩
     have hr0 : 0 < r := by linarith
-    rw [pot_dil P h0 w φ hφ hr0]
+    rw [pot_dil hφ w P hP hr0]
     refine (Finset.abs_sum_le_sum_abs _ _).trans (Finset.sum_le_sum fun m hm => ?_)
-    rw [abs_mul, abs_of_nonneg (Real.rpow_nonneg hr0.le _)]
-    exact mul_le_of_le_one_right (abs_nonneg _) (Real.rpow_le_one_of_one_le_of_nonpos hr (by linarith [h m hm]))
+    rw [mul_left_comm, abs_mul, abs_of_pos (Real.rpow_pos_of_pos hr0 _)]
+    exact mul_le_of_le_one_left (abs_nonneg _)
+      (Real.rpow_le_one_of_one_le_of_nonpos hr (sub_nonpos.2 (h m hm)))
 
-theorem scale_iff (w : ι → ℝ) (P : MvPolynomial ι ℝ) (h0 : P.coeff 0 = 0) :
+lemma inv_iff (hd : 1 ≤ d) (w : ι → ℝ) (P : MvPolynomial ι ℝ) (hP : P.coeff 0 = 0) :
     ScaleInv d w (pot P) ↔ ∀ m ∈ P.support, wt w m = d := by
-  classical
   constructor
-  · intro hI
-    have hle : ∀ m ∈ P.support, wt w m ≤ d := by
-      rw [← uv_iff w P h0]
-      intro φ hφ
-      exact ⟨|pot P φ|, fun r hr => by rw [hI φ hφ r (by linarith)]⟩
-    by_contra hcon
-    push Not at hcon
-    obtain ⟨m₁, hm₁, hne₁⟩ := hcon
-    obtain ⟨φ, hφ, hne⟩ := exists_test (d := d) P h0 (P.support.filter fun m => ¬ wt w m = d)
-      (Finset.filter_subset _ _) ⟨m₁, Finset.mem_filter.2 ⟨hm₁, hne₁⟩⟩
-    have h1 : Tendsto (fun r : ℝ => ∑ m ∈ P.support, P.coeff m * mint φ m * r ^ (wt w m - d)) atTop
-        (𝓝 (∑ m ∈ P.support, if wt w m = d then P.coeff m * mint φ m else 0)) := by
-      apply tendsto_finset_sum
-      intro m hm
-      split_ifs with h
-      · simp [h]
-      · have hlt : 0 < (d : ℝ) - wt w m := by
-          have := lt_of_le_of_ne (hle m hm) h
-          linarith
-        have := (tendsto_rpow_neg_atTop hlt).const_mul (P.coeff m * mint φ m)
-        rw [mul_zero, neg_sub] at this
-        exact this
-    rw [← Finset.sum_filter] at h1
-    have h2 : Tendsto (fun r : ℝ => ∑ m ∈ P.support, P.coeff m * mint φ m * r ^ (wt w m - d)) atTop
-        (𝓝 (pot P φ)) := by
-      refine tendsto_const_nhds.congr' ?_
-      filter_upwards [eventually_gt_atTop 0] with r hr
-      rw [← pot_dil P h0 w φ hφ hr, hI φ hφ r hr]
-    have h3 := tendsto_nhds_unique h1 h2
-    rw [pot_eq P h0 φ hφ, ← Finset.sum_filter_add_sum_filter_not P.support (fun m => wt w m = d)] at h3
-    exact hne (left_eq_add.1 h3)
+  · intro h m hm
+    apply le_antisymm
+    · refine (uv_iff hd w P hP).1 (fun φ hφ => ⟨|pot P φ|, fun r hr => ?_⟩) m hm
+      rw [h φ hφ r (by linarith)]
+    · obtain ⟨c, hc, hT⟩ := test_family hd w P hP
+      have := key P.support c (fun m => -(wt w m - d)) hc (fun t => ?_) m hm
+      · linarith
+      obtain ⟨φ, hφ, he⟩ := hT t
+      refine ⟨|pot P φ|, fun r hr => ?_⟩
+      have hr0 : 0 < r := by linarith
+      have h1 := he r⁻¹ (inv_pos.2 hr0)
+      rw [h φ hφ _ (inv_pos.2 hr0)] at h1
+      rw [h1]
+      simp only [Real.inv_rpow hr0.le, Real.rpow_neg hr0.le, le_refl]
   · intro h φ hφ r hr
-    rw [pot_dil P h0 w φ hφ hr, pot_eq P h0 φ hφ]
-    apply Finset.sum_congr rfl
-    intro m hm
-    rw [h m hm, sub_self, Real.rpow_zero, mul_one]
+    have h1 := pot_dil hφ w P hP hr
+    have h2 := pot_dil hφ w P hP one_pos
+    have h3 : dil w 1 φ = φ := by
+      funext i x
+      simp [dil]
+    rw [h3] at h2
+    rw [h1, h2]
+    refine Finset.sum_congr rfl fun m hm => ?_
+    simp [h m hm]
 
-theorem fin_mono (w : ι → ℝ) (hw : ∀ i, 0 < w i) : {m : ι →₀ ℕ | wt w m ≤ d}.Finite := by
+lemma fin_wt (w : ι → ℝ) (hw : ∀ i, 0 < w i) : {m : ι →₀ ℕ | wt w m ≤ d}.Finite := by
   classical
-  let M : ι →₀ ℕ := Finsupp.equivFunOnFinite.symm fun i => ⌊(d : ℝ) / w i⌋₊
-  refine (Set.finite_Iic M).subset ?_
+  refine (Set.finite_Iic (Finsupp.equivFunOnFinite.symm fun i => ⌊(d : ℝ) / w i⌋₊)).subset ?_
   intro m hm i
-  have h1 : (m i : ℝ) * w i ≤ wt w m :=
-    Finset.single_le_sum (f := fun i => (m i : ℝ) * w i) (fun j _ => mul_nonneg (Nat.cast_nonneg _) (hw j).le)
-      (Finset.mem_univ i)
-  have h2 : m i ≤ ⌊(d : ℝ) / w i⌋₊ := Nat.le_floor ((le_div_iff₀ (hw i)).2 (h1.trans hm))
-  exact h2
+  have hm : ∑ i, (m i : ℝ) * w i ≤ d := hm
+  have h1 : (m i : ℝ) * w i ≤ ∑ i, (m i : ℝ) * w i :=
+    Finset.single_le_sum (f := fun i => (m i : ℝ) * w i)
+      (fun j _ => mul_nonneg (Nat.cast_nonneg _) (hw j).le) (Finset.mem_univ i)
+  exact Nat.le_floor ((le_div_iff₀ (hw i)).2 (h1.trans hm))
 
-theorem deg_iff (P : MvPolynomial ι ℝ) (hd : 1 ≤ d) :
-    (∀ m ∈ P.support, wt (fun _ : ι => ((d : ℝ) - 2) / 2) m ≤ d) ↔ (P.totalDegree : ℝ) * ((d : ℝ) - 2) ≤ 2 * d := by
-  have hd1 : (1 : ℝ) ≤ d := by exact_mod_cast hd
-  have h1 : ∀ m : ι →₀ ℕ, wt (fun _ : ι => ((d : ℝ) - 2) / 2) m = ((m.sum fun _ e => e : ℕ) : ℝ) * (((d : ℝ) - 2) / 2) := by
+lemma scalar (hd : 1 ≤ d) (P : MvPolynomial ι ℝ) (hP : P.coeff 0 = 0) :
+    UVBounded d (fun _ : ι => ((d : ℝ) - 2) / 2) (fun φ => 1 / 2 * kin φ + pot P φ) ↔
+        (P.totalDegree : ℝ) * ((d : ℝ) - 2) ≤ 2 * d := by
+  have hk : ∀ φ : ι → Sp d → ℝ, IsTest φ → ∀ r : ℝ, 1 ≤ r →
+      kin (dil (fun _ : ι => ((d : ℝ) - 2) / 2) r φ) = kin φ := by
+    intro φ hφ r hr
+    rw [kin_dil hφ _ (by linarith), show 2 * (((d : ℝ) - 2) / 2) + 2 - d = 0 by ring]
+    simp
+  have h1 : UVBounded d (fun _ : ι => ((d : ℝ) - 2) / 2) (fun φ => 1 / 2 * kin φ + pot P φ) ↔
+      UVBounded d (fun _ : ι => ((d : ℝ) - 2) / 2) (pot P) := by
+    constructor
+    · intro h φ hφ
+      obtain ⟨B, hB⟩ := h φ hφ
+      refine ⟨B + |1 / 2 * kin φ|, fun r hr => ?_⟩
+      have := hB r hr
+      simp only [hk φ hφ r hr] at this
+      have h2 := abs_sub (1 / 2 * kin φ + pot P (dil (fun _ : ι => ((d : ℝ) - 2) / 2) r φ))
+        (1 / 2 * kin φ)
+      rw [add_sub_cancel_left] at h2
+      linarith
+    · intro h φ hφ
+      obtain ⟨B, hB⟩ := h φ hφ
+      refine ⟨|1 / 2 * kin φ| + B, fun r hr => ?_⟩
+      simp only [hk φ hφ r hr]
+      exact (abs_add_le _ _).trans (by linarith [hB r hr])
+  rw [h1, uv_iff hd _ P hP]
+  have hw : ∀ m : ι →₀ ℕ, wt (fun _ : ι => ((d : ℝ) - 2) / 2) m
+      = ((m.sum fun _ e => e : ℕ) : ℝ) * (((d : ℝ) - 2) / 2) := by
     intro m
-    rw [wt, ← Finset.sum_mul, Finsupp.sum_fintype _ _ (fun _ => rfl), Nat.cast_sum]
-  simp only [h1]
+    rw [Finsupp.sum_fintype _ _ (by simp)]
+    simp [wt, Finset.sum_mul]
+  simp_rw [hw]
+  have hd' : (1 : ℝ) ≤ d := by exact_mod_cast hd
   constructor
   · intro h
-    rcases P.support.eq_empty_or_nonempty with he | hne
-    · rw [MvPolynomial.support_eq_empty.1 he, MvPolynomial.totalDegree_zero, Nat.cast_zero, zero_mul]
-      linarith
-    · obtain ⟨m, hm, he⟩ := P.support.exists_mem_eq_sup hne fun m => m.sum fun _ e => e
+    by_cases h0 : P = 0
+    · subst h0
+      simp
+    · obtain ⟨m, hm, he⟩ := P.support.exists_mem_eq_sup (MvPolynomial.support_nonempty.2 h0)
+        (fun m => m.sum fun _ e => e)
       have := h m hm
-      rw [MvPolynomial.totalDegree, he]
+      rw [← he] at this
+      change (P.totalDegree : ℝ) * _ ≤ _ at this
       linarith
   · intro h m hm
-    have h2 : ((m.sum fun _ e => e : ℕ) : ℝ) ≤ P.totalDegree := by exact_mod_cast MvPolynomial.le_totalDegree hm
-    have h3 : (0 : ℝ) ≤ ((m.sum fun _ e => e : ℕ) : ℝ) := Nat.cast_nonneg _
-    rcases le_total (2 : ℝ) d with hd2 | hd2
-    · nlinarith
-    · nlinarith
+    have hle : ((m.sum fun _ e => e : ℕ) : ℝ) ≤ P.totalDegree := by
+      exact_mod_cast MvPolynomial.le_totalDegree hm
+    have hn : (0 : ℝ) ≤ ((m.sum fun _ e => e : ℕ) : ℝ) := Nat.cast_nonneg _
+    rcases le_total (d : ℝ) 2 with h2 | h2
+    · have := mul_nonneg hn (sub_nonneg.2 h2)
+      linarith
+    · have := mul_le_mul_of_nonneg_right hle (sub_nonneg.2 h2)
+      linarith
 
-theorem action_iff (P : MvPolynomial ι ℝ) :
-    UVBounded d (fun _ : ι => ((d : ℝ) - 2) / 2) (fun φ => 1 / 2 * kin φ + pot P φ) ↔
-      UVBounded d (fun _ : ι => ((d : ℝ) - 2) / 2) (pot P) := by
-  have hk : ∀ φ : ι → Sp d → ℝ, IsTest φ → ∀ r : ℝ, 0 < r → kin (dil (fun _ => ((d : ℝ) - 2) / 2) r φ) = kin φ := by
-    intro φ hφ r hr
-    rw [kin_dil φ hφ _ hr, show 2 * (((d : ℝ) - 2) / 2) + 2 - d = 0 by ring, Real.rpow_zero, one_mul]
-  constructor
-  · intro h φ hφ
-    obtain ⟨B, hB⟩ := h φ hφ
-    refine ⟨B + |1 / 2 * kin φ|, fun r hr => ?_⟩
-    have h1 := hB r hr
-    simp only [hk φ hφ r (by linarith)] at h1
-    have h2 := abs_sub (1 / 2 * kin φ + pot P (dil (fun _ => ((d : ℝ) - 2) / 2) r φ)) (1 / 2 * kin φ)
-    rw [add_sub_cancel_left] at h2
-    linarith
-  · intro h φ hφ
-    obtain ⟨B, hB⟩ := h φ hφ
-    refine ⟨|1 / 2 * kin φ| + B, fun r hr => ?_⟩
-    simp only [hk φ hφ r (by linarith)]
-    exact (abs_add_le _ _).trans (add_le_add le_rfl (hB r hr))
+end OMA_Helpers
 
-end OMA.P415180
-
-open OMA.P415180
-
+open OMA_Helpers OMA.S_mo_415180 in
 theorem OMA.solution : type_of% @OMA.S_mo_415180.main := by
   intro d hd
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro s
-    rw [inv_iff kin s (2 * s + 2 - d) (fun φ hφ r hr => kin_dil φ hφ s hr) (kin_bmp hd)]
-    constructor <;> intro h <;> linarith
-  · intro ι _ G hG s
-    rw [inv_iff (kin₁ G) s (2 * s + 1 - d) (fun φ hφ r hr => kin₁_dil G φ hφ s hr) hG]
-    constructor <;> intro h <;> linarith
-  · intro ι _ w P h0
-    exact ⟨uv_iff w P h0, scale_iff w P h0⟩
-  · intro ι _ w hw
-    exact fin_mono w hw
-  · intro ι _ P h0
-    rw [action_iff, uv_iff _ P h0, deg_iff P hd]
-  · intro α β _ _ P h0
-    rw [uv_iff _ P h0]
+  refine ⟨fun s => ⟨fun h => ?_, fun h φ hφ r hr => ?_⟩, fun ι _ G hG s =>
+    ⟨fun h => ?_, fun h φ hφ r hr => ?_⟩, fun ι _ w P hP => ⟨uv_iff hd w P hP, inv_iff hd w P hP⟩,
+    fun ι _ w hw => fin_wt w hw, fun ι _ P hP => scalar hd P hP, fun α β _ _ P hP => ?_⟩
+  · obtain ⟨φ, hφ, h0⟩ := kin_ne d hd
+    have h1 := h φ hφ 2 two_pos
+    rw [kin_dil hφ s two_pos] at h1
+    linarith [exp_zero h0 h1]
+  · rw [kin_dil hφ s hr, h, show 2 * (((d : ℝ) - 2) / 2) + 2 - d = 0 by ring]
+    simp
+  · obtain ⟨φ, hφ, h0⟩ := hG
+    have h1 := h φ hφ 2 two_pos
+    rw [kin₁_dil G hφ s two_pos] at h1
+    linarith [exp_zero h0 h1]
+  · rw [kin₁_dil G hφ s hr, h, show 2 * (((d : ℝ) - 1) / 2) + 1 - d = 0 by ring]
+    simp
+  · rw [uv_iff hd _ P hP]
     refine forall₂_congr fun m _ => ?_
-    simp only [wt, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, Nat.cast_sum, ← Finset.sum_mul]
+    simp only [wt, Fintype.sum_sum_type, Sum.elim_inl, Sum.elim_inr, ← Finset.sum_mul,
+      Nat.cast_sum]
     constructor <;> intro h <;> linarith

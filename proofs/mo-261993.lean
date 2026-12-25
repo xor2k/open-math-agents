@@ -1,436 +1,291 @@
 import OMAStatements.S_mo_261993
+import Mathlib
 
-open OMA.S_mo_261993
+namespace OMA_Helpers
+open OMA.S_mo_261993 Finset
 
-namespace OMA.P261993
-
-open Finset
-
-section general
+section gen
 variable {Ω : Type} [Fintype Ω] [DecidableEq Ω] {P : Matrix Ω Ω ℝ}
 
-theorem reach_succ (T : ℕ) (x : Ω) (L : Finset Ω) : reach P (T + 1) x L = ∑ y, P x y * reach P T y L := by
-  unfold reach
-  rw [pow_succ']
-  simp only [Matrix.mul_apply]
-  rw [Finset.sum_comm]
-  exact Finset.sum_congr rfl fun y _ => (Finset.mul_sum _ _ _).symm
-
-theorem reach_zero (x : Ω) (L : Finset Ω) : reach P 0 x L = if x ∈ L then 1 else 0 := by
-  unfold reach
-  rw [pow_zero]
-  simp only [Matrix.one_apply]
-  exact Finset.sum_ite_eq L x _
-
-theorem reach_nonneg (hP : IsStochastic P) (L : Finset Ω) (T : ℕ) : ∀ x, 0 ≤ reach P T x L := by
+lemma pow_stoch (h : IsStochastic P) (T : ℕ) : IsStochastic (P ^ T) := by
   induction T with
-  | zero => intro x; rw [reach_zero]; split_ifs <;> norm_num
-  | succ T ih =>
-    intro x
-    rw [reach_succ]
-    exact Finset.sum_nonneg fun y _ => mul_nonneg (hP.1 x y) (ih y)
-
-theorem reach_le_one (hP : IsStochastic P) (L : Finset Ω) (T : ℕ) : ∀ x, reach P T x L ≤ 1 := by
-  induction T with
-  | zero => intro x; rw [reach_zero]; split_ifs <;> norm_num
-  | succ T ih =>
-    intro x
-    rw [reach_succ, ← hP.2 x]
-    exact Finset.sum_le_sum fun y _ => mul_le_of_le_one_right (hP.1 x y) (ih y)
-
-/-- success probability of the ideal chain with `j` stages to go -/
-noncomputable def G (p : ℝ) : ℕ → ℕ → ℝ
-  | _, 0 => 1
-  | 0, _ + 1 => 0
-  | t + 1, j + 1 => p * G p t j + (1 - p) * G p t (j + 1)
-
-theorem G_zero (p : ℝ) (t : ℕ) : G p t 0 = 1 := by cases t <;> rfl
-
-theorem G_succ (p : ℝ) (t j : ℕ) : G p (t + 1) (j + 1) = p * G p t j + (1 - p) * G p t (j + 1) := rfl
-
-variable {p : ℝ}
-
-theorem G_nonneg (h0 : 0 ≤ p) (h1 : p ≤ 1) (t : ℕ) : ∀ j, 0 ≤ G p t j := by
-  induction t with
-  | zero => intro j; cases j <;> simp [G]
-  | succ t ih =>
-    intro j
-    cases j with
-    | zero => rw [G_zero]; norm_num
-    | succ j =>
-      rw [G_succ]
-      exact add_nonneg (mul_nonneg h0 (ih j)) (mul_nonneg (by linarith) (ih _))
-
-theorem G_anti (h0 : 0 ≤ p) (h1 : p ≤ 1) (t : ℕ) : ∀ j, G p t (j + 1) ≤ G p t j := by
-  induction t with
-  | zero => intro j; cases j <;> simp [G]
-  | succ t ih =>
-    intro j
-    have hle : G p (t + 1) (j + 1) ≤ G p t j := by
-      rw [G_succ]
-      nlinarith [ih j]
-    cases j with
-    | zero => rw [G_zero] at hle ⊢; exact hle
-    | succ j =>
-      rw [G_succ p t (j + 1), G_succ p t j]
-      have h2 := mul_le_mul_of_nonneg_left (ih j) h0
-      have h3 := mul_le_mul_of_nonneg_left (ih (j + 1)) (by linarith : (0 : ℝ) ≤ 1 - p)
-      linarith
-
-theorem G_mono (h0 : 0 ≤ p) (h1 : p ≤ 1) (t j : ℕ) : G p t j ≤ G p (t + 1) j := by
-  cases j with
-  | zero => rw [G_zero, G_zero]
-  | succ j =>
-    rw [G_succ]
-    nlinarith [G_anti h0 h1 t j]
-
-theorem G_mono' (h0 : 0 ≤ p) (h1 : p ≤ 1) (t m j : ℕ) : G p t j ≤ G p (t + m) j := by
-  induction m with
-  | zero => exact le_rfl
-  | succ m ih => exact ih.trans (G_mono h0 h1 (t + m) j)
-
-theorem G_block (h0 : 0 ≤ p) (h1 : p ≤ 1) (t j m : ℕ) :
-    (1 - (1 - p) ^ m) * G p t j ≤ G p (t + m) (j + 1) := by
-  induction m with
-  | zero => simpa using G_nonneg h0 h1 t (j + 1)
-  | succ m ih =>
-    rw [← add_assoc, G_succ]
-    have h2 := mul_le_mul_of_nonneg_left (G_mono' h0 h1 t m j) h0
-    have h3 := mul_le_mul_of_nonneg_left ih (by linarith : (0 : ℝ) ≤ 1 - p)
-    calc _ = p * G p t j + (1 - p) * ((1 - (1 - p) ^ m) * G p t j) := by ring
-      _ ≤ _ := add_le_add h2 h3
-
-theorem G_bound (h0 : 0 ≤ p) (h1 : p ≤ 1) (m j : ℕ) : (1 - (1 - p) ^ m) ^ j ≤ G p (j * m) j := by
-  induction j with
-  | zero => rw [G_zero, pow_zero]
-  | succ j ih =>
-    have h2 : (0 : ℝ) ≤ 1 - (1 - p) ^ m := by
-      have := pow_le_one₀ (n := m) (by linarith : (0 : ℝ) ≤ 1 - p) (by linarith)
-      linarith
-    rw [Nat.succ_mul, pow_succ, mul_comm]
-    exact (mul_le_mul_of_nonneg_left ih h2).trans (G_block h0 h1 _ _ _)
-
-theorem ladder (hP : IsStochastic P) (n : ℕ) (S : ℕ → Finset Ω) (e : ℝ) (h0 : 0 ≤ p) (h1 : p ≤ 1) (he : 0 ≤ e)
-    (hS : IsLadder P n S p e) (t : ℕ) : ∀ k j, k + j = n → ∀ x ∈ S k, G p t j - t * e ≤ reach P t x (S n) := by
-  induction t with
   | zero =>
-    intro k j hkj x hx
-    cases j with
-    | zero =>
-      have : k = n := by omega
-      subst this
-      rw [reach_zero, if_pos hx, G_zero]
-      simp
-    | succ j =>
-      have := reach_nonneg hP (S n) 0 x
-      simpa [G] using this
-  | succ t ih =>
-    intro k j hkj x hx
-    have hr := reach_nonneg hP (S n) t
-    have hte : (0 : ℝ) ≤ t * e := by positivity
-    have hl := hS.longevity k (by omega) x hx
-    rw [reach_succ]
-    have key : ∀ h : Ω → ℝ, (∀ y, h y - t * e ≤ reach P t y (S n)) →
-        (∑ y, P x y * h y) - t * e ≤ ∑ y, P x y * reach P t y (S n) := by
-      intro h hh
-      calc (∑ y, P x y * h y) - t * e = ∑ y, P x y * (h y - t * e) := by
-            simp only [mul_sub, Finset.sum_sub_distrib]
-            rw [← Finset.sum_mul, hP.2 x, one_mul]
-        _ ≤ _ := Finset.sum_le_sum fun y _ => mul_le_mul_of_nonneg_left (hh y) (hP.1 x y)
-    have hsum : ∀ (A : Finset Ω) (c : ℝ), ∑ y, P x y * (if y ∈ A then c else 0) = (∑ y ∈ A, P x y) * c := by
-      intro A c
-      simp only [mul_ite, mul_zero]
-      rw [Finset.sum_ite_mem, Finset.univ_inter, Finset.sum_mul]
-    push_cast
-    cases j with
-    | zero =>
-      have : k = n := by omega
-      subst this
-      have h2 := key (fun y => if y ∈ S k then 1 else 0) (by
-        intro y
-        by_cases hy : y ∈ S k
-        · have := ih k 0 rfl y hy
-          rw [G_zero] at this
-          simpa only [if_pos hy] using this
-        · simp only [if_neg hy]
-          linarith [hr y])
-      rw [hsum] at h2
-      rw [G_zero]
-      linarith
-    | succ j =>
-      have hk : k < n := by omega
-      have ha := hS.advance k hk x hx
-      have hG := G_anti h0 h1 t j
-      have hG0 := G_nonneg h0 h1 t (j + 1)
-      have hG1 : G p t (j + 1) ≤ 1 := by
-        have : ∀ i, G p t i ≤ 1 := by
-          intro i
-          induction i with
-          | zero => rw [G_zero]
-          | succ i ih => exact (G_anti h0 h1 t i).trans ih
-        exact this _
-      have h2 := key (fun y => (if y ∈ S k then G p t (j + 1) else 0) +
-          (if y ∈ S (k + 1) then G p t j - G p t (j + 1) else 0)) (by
-        intro y
-        by_cases hy : y ∈ S (k + 1)
-        · have := ih (k + 1) j (by omega) y hy
-          simp only [if_pos hy, if_pos (hS.decreasing k hk hy)]
-          linarith
-        · simp only [if_neg hy, add_zero]
-          by_cases hy' : y ∈ S k
-          · simp only [if_pos hy']
-            exact ih k (j + 1) hkj y hy'
-          · simp only [if_neg hy']
-            linarith [hr y])
-      simp only [mul_add, Finset.sum_add_distrib] at h2
-      rw [hsum, hsum] at h2
-      rw [G_succ]
-      have h3 := mul_le_mul_of_nonneg_right ha (sub_nonneg.2 hG)
-      have h4 := mul_le_mul_of_nonneg_right hl hG0
-      have h5 := mul_le_mul_of_nonneg_left hG1 he
-      linarith
-
-theorem direct (hP : IsStochastic P) (L : Finset Ω) (q : ℝ) (hq : 0 ≤ q) (h : ∀ x ∉ L, ∑ y ∈ L, P x y ≤ q)
-    (T : ℕ) : ∀ A ∉ L, reach P T A L ≤ T * q := by
-  induction T with
-  | zero => intro A hA; rw [reach_zero, if_neg hA]; simp
+    refine ⟨fun x y => ?_, fun x => ?_⟩
+    · rw [pow_zero, Matrix.one_apply]; split_ifs <;> norm_num
+    · simp [Matrix.one_apply]
   | succ T ih =>
-    intro A hA
-    have hTq : (0 : ℝ) ≤ T * q := by positivity
-    rw [reach_succ]
-    calc ∑ y, P A y * reach P T y L ≤ ∑ y, ((if y ∈ L then P A y else 0) + P A y * (T * q)) := by
-          refine Finset.sum_le_sum fun y _ => ?_
-          by_cases hy : y ∈ L
-          · rw [if_pos hy]
-            have h1 := mul_le_mul_of_nonneg_left (reach_le_one hP L T y) (hP.1 A y)
-            have h2 := mul_nonneg (hP.1 A y) hTq
-            linarith
-          · rw [if_neg hy, zero_add]
-            exact mul_le_mul_of_nonneg_left (ih y hy) (hP.1 A y)
-      _ = ∑ y ∈ L, P A y + T * q := by
-          rw [Finset.sum_add_distrib, Finset.sum_ite_mem, Finset.univ_inter, ← Finset.sum_mul, hP.2 A, one_mul]
-      _ ≤ _ := by
-          push_cast
-          linarith [h A hA]
+    refine ⟨fun x y => ?_, fun x => ?_⟩
+    · rw [pow_succ, Matrix.mul_apply]
+      exact sum_nonneg fun z _ => mul_nonneg (ih.1 _ _) (h.1 _ _)
+    · simp only [pow_succ, Matrix.mul_apply]
+      rw [sum_comm]
+      simp only [← mul_sum, h.2, mul_one, ih.2]
 
-end general
+lemma reach_add (a b : ℕ) (A : Ω) (L : Finset Ω) :
+    reach P (a + b) A L = ∑ y, (P ^ a) A y * reach P b y L := by
+  simp only [reach, pow_add, Matrix.mul_apply, mul_sum]
+  rw [sum_comm]
+
+lemma reach_one (A : Ω) (L : Finset Ω) : reach P 1 A L = ∑ y ∈ L, P A y := by
+  simp [reach]
+
+lemma reach_nonneg (h : IsStochastic P) (T : ℕ) (A : Ω) (L : Finset Ω) : 0 ≤ reach P T A L :=
+  sum_nonneg fun y _ => (pow_stoch h T).1 _ _
+
+lemma reach_le_one (h : IsStochastic P) (T : ℕ) (A : Ω) (L : Finset Ω) : reach P T A L ≤ 1 := by
+  rw [← (pow_stoch h T).2 A]
+  exact sum_le_sum_of_subset_of_nonneg (subset_univ _) fun y _ _ => (pow_stoch h T).1 _ _
+
+lemma sum_ite_reach (T : ℕ) (A : Ω) (L : Finset Ω) (c : ℝ) :
+    ∑ y, (P ^ T) A y * (if y ∈ L then c else 0) = c * reach P T A L := by
+  simp only [reach, mul_ite, mul_zero, sum_ite_mem, univ_inter, mul_sum]
+  exact sum_congr rfl fun _ _ => mul_comm _ _
+
+lemma stage (h : IsStochastic P) {U V : Finset Ω} {p e : ℝ} (hp1 : p ≤ 1) (hp : 0 ≤ p)
+    (he : 0 ≤ e) (hUV : U ⊆ V)
+    (adv : ∀ x ∈ V, p ≤ ∑ y ∈ U, P x y) (lV : ∀ x ∈ V, 1 - e ≤ ∑ y ∈ V, P x y)
+    (lU : ∀ x ∈ U, 1 - e ≤ ∑ y ∈ U, P x y) (x : Ω) (hx : x ∈ V) (m : ℕ) :
+    1 - m * e ≤ reach P m x V ∧ 1 - (1 - p) ^ m - m * e ≤ reach P m x U := by
+  induction m with
+  | zero =>
+    refine ⟨?_, ?_⟩
+    · simp [reach, Matrix.one_apply, hx]
+    · simpa using reach_nonneg h 0 x U
+  | succ m ih =>
+    obtain ⟨h1, h2⟩ := ih
+    have a1 := reach_le_one h m x U
+    have b1 := reach_le_one h m x V
+    refine ⟨?_, ?_⟩
+    · have : (1 - e) * reach P m x V ≤ reach P (m + 1) x V := by
+        rw [reach_add, ← sum_ite_reach]
+        refine sum_le_sum fun y _ => mul_le_mul_of_nonneg_left ?_ ((pow_stoch h m).1 _ _)
+        split_ifs with hy
+        · rw [reach_one]; exact lV y hy
+        · exact reach_nonneg h _ _ _
+      push_cast
+      nlinarith
+    · have : (1 - e - p) * reach P m x U + p * reach P m x V ≤ reach P (m + 1) x U := by
+        rw [reach_add, ← sum_ite_reach, ← sum_ite_reach, ← sum_add_distrib]
+        refine sum_le_sum fun y _ => ?_
+        rw [← mul_add]
+        refine mul_le_mul_of_nonneg_left ?_ ((pow_stoch h m).1 _ _)
+        by_cases hy : y ∈ U
+        · rw [if_pos hy, if_pos (hUV hy), reach_one]; linarith [lU y hy]
+        · by_cases hy' : y ∈ V
+          · rw [if_neg hy, if_pos hy', reach_one]; linarith [adv y hy']
+          · rw [if_neg hy, if_neg hy', add_zero]; exact reach_nonneg h _ _ _
+      have k1 := mul_le_mul_of_nonneg_left h2 (sub_nonneg.2 hp1)
+      have k2 := mul_le_mul_of_nonneg_left h1 hp
+      have k3 := mul_le_mul_of_nonneg_left a1 he
+      push_cast
+      rw [pow_succ]
+      nlinarith
+
+lemma ladder (h : IsStochastic P) (n : ℕ) (S : ℕ → Finset Ω) (p e : ℝ) (hp : 0 ≤ p) (hp1 : p ≤ 1)
+    (he : 0 ≤ e) (H : IsLadder P n S p e) (m : ℕ) (A : Ω) (hA : A ∈ S 0) :
+    (1 - (1 - p) ^ m) ^ n - (n * m : ℕ) * e ≤ reach P (n * m) A (S n) := by
+  have r0 : 0 ≤ 1 - (1 - p) ^ m := sub_nonneg.2 (pow_le_one₀ (by linarith) (by linarith))
+  have r1 : 1 - (1 - p) ^ m ≤ 1 := by
+    have : 0 ≤ (1 - p) ^ m := pow_nonneg (by linarith) _
+    linarith
+  suffices ∀ k ≤ n, (1 - (1 - p) ^ m) ^ k - (k * m : ℕ) * e ≤ reach P (k * m) A (S k) from
+    this n le_rfl
+  intro k
+  induction k with
+  | zero => intro _; simp [reach, Matrix.one_apply, hA]
+  | succ k ih =>
+    intro hk
+    have ih := ih (by omega)
+    have key : (1 - (1 - p) ^ m - m * e) * reach P (k * m) A (S k)
+        ≤ reach P ((k + 1) * m) A (S (k + 1)) := by
+      rw [Nat.succ_mul, reach_add, ← sum_ite_reach]
+      refine sum_le_sum fun y _ => mul_le_mul_of_nonneg_left ?_ ((pow_stoch h _).1 _ _)
+      split_ifs with hy
+      · exact (stage h hp1 hp he (H.decreasing k hk) (H.advance k hk) (H.longevity k (by omega))
+          (H.longevity (k + 1) hk) y hy m).2
+      · exact reach_nonneg h _ _ _
+    have c1 := reach_le_one h (k * m) A (S k)
+    have me : 0 ≤ (m : ℝ) * e := by positivity
+    have kme : 0 ≤ (k : ℝ) * m * e := by positivity
+    have k1 := mul_le_mul_of_nonneg_left ih r0
+    have k2 := mul_le_mul_of_nonneg_left c1 me
+    have k3 := mul_le_mul_of_nonneg_right r1 kme
+    push_cast at *
+    rw [pow_succ]
+    nlinarith
+
+lemma direct (h : IsStochastic P) (L : Finset Ω) (q : ℝ) (hq : 0 ≤ q)
+    (H : ∀ x ∉ L, ∑ y ∈ L, P x y ≤ q) (T : ℕ) (A : Ω) (hA : A ∉ L) :
+    reach P T A L ≤ T * q := by
+  induction T with
+  | zero =>
+    simp only [reach, pow_zero, Matrix.one_apply]
+    simp [hA]
+  | succ T ih =>
+    have : reach P (T + 1) A L ≤ 1 * reach P T A L + q := by
+      rw [reach_add, ← sum_ite_reach]
+      have e1 : q = ∑ y, (P ^ T) A y * q := by rw [← sum_mul, (pow_stoch h T).2, one_mul]
+      conv_rhs => rw [e1]
+      rw [← sum_add_distrib]
+      refine sum_le_sum fun y _ => ?_
+      rw [← mul_add]
+      refine mul_le_mul_of_nonneg_left ?_ ((pow_stoch h _).1 _ _)
+      split_ifs with hy
+      · linarith [reach_le_one h 1 y L]
+      · rw [reach_one]; linarith [H y hy]
+    push_cast
+    linarith
+end gen
 
 section parts
 variable {n : ℕ} {p : ℝ}
 
-theorem weight_sum : ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) = 1 := by
-  rw [Fin.sum_pow_mul_eq_add_pow]
-  simp
+lemma parts_sum (keep : Prop) [Decidable keep] (X : Finset (Fin n)) (L : Finset (Finset (Fin n))) :
+    ∑ Y ∈ L, parts n p keep X Y = ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) *
+      (if (if X = Finset.univ ∨ keep then X ∪ R else R) ∈ L then 1 else 0) := by
+  simp only [parts]
+  rw [sum_comm]
+  refine sum_congr rfl fun R _ => ?_
+  rw [← mul_sum, sum_ite_eq]
 
-theorem weight_nonneg (h0 : 0 ≤ p) (h1 : p ≤ 1) (R : Finset (Fin n)) : 0 ≤ p ^ R.card * (1 - p) ^ (n - R.card) :=
-  mul_nonneg (pow_nonneg h0 _) (pow_nonneg (by linarith) _)
+lemma w_sum : ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) = 1 := by
+  have := Fintype.sum_pow_mul_eq_add_pow (Fin n) p (1 - p)
+  simpa using this
 
-theorem parts_sum (keep : Prop) [Decidable keep] (X : Finset (Fin n)) (A : Finset (Finset (Fin n))) :
-    ∑ Y ∈ A, parts n p keep X Y = ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) *
-      (if (if X = Finset.univ ∨ keep then X ∪ R else R) ∈ A then 1 else 0) := by
-  unfold parts
-  rw [Finset.sum_comm]
-  refine Finset.sum_congr rfl fun R _ => ?_
-  rw [← Finset.mul_sum, Finset.sum_ite_eq]
+lemma w_nonneg (hp : 0 ≤ p) (hp1 : p ≤ 1) (R : Finset (Fin n)) :
+    0 ≤ p ^ R.card * (1 - p) ^ (n - R.card) :=
+  mul_nonneg (pow_nonneg hp _) (pow_nonneg (by linarith) _)
 
-theorem parts_stoch (h0 : 0 ≤ p) (h1 : p ≤ 1) (keep : Prop) [Decidable keep] : IsStochastic (parts n p keep) := by
-  constructor
-  · intro X Y
-    refine Finset.sum_nonneg fun R _ => mul_nonneg (weight_nonneg h0 h1 R) ?_
-    split_ifs <;> norm_num
-  · intro X
-    rw [parts_sum]
-    simp only [Finset.mem_univ, if_true, mul_one]
-    exact weight_sum
-
-theorem weight_avoid (i : Fin n) :
-    ∑ R ∈ (Finset.univ.erase i).powerset, p ^ R.card * (1 - p) ^ (n - R.card) = 1 - p := by
-  have hn : 0 < n := i.pos
-  have hc : (Finset.univ.erase i : Finset (Fin n)).card = n - 1 := by
-    rw [Finset.card_erase_of_mem (Finset.mem_univ i), Finset.card_univ, Fintype.card_fin]
-  have h := Finset.sum_pow_mul_eq_add_pow p (1 - p) (Finset.univ.erase i : Finset (Fin n))
-  rw [hc, add_sub_cancel, one_pow] at h
-  calc _ = ∑ R ∈ (Finset.univ.erase i).powerset, (1 - p) * (p ^ R.card * (1 - p) ^ (n - 1 - R.card)) := by
-        refine Finset.sum_congr rfl fun R hR => ?_
-        have h2 := Finset.card_le_card (Finset.mem_powerset.1 hR)
-        rw [hc] at h2
-        rw [show n - R.card = (n - 1 - R.card) + 1 by omega, pow_succ]
-        ring
-    _ = _ := by rw [← Finset.mul_sum, h, mul_one]
-
-theorem weight_hit (i : Fin n) :
+lemma w_mem (i : Fin n) :
     ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) * (if i ∈ R then 1 else 0) = p := by
-  have h1 := weight_sum (n := n) (p := p)
-  have h2 := weight_avoid (p := p) i
-  have h3 : ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) * (if i ∈ R then (0 : ℝ) else 1) = 1 - p := by
-    refine Eq.trans ?_ h2
-    simp only [mul_ite, mul_one, mul_zero]
-    rw [Finset.sum_ite, Finset.sum_const_zero, zero_add]
-    refine Finset.sum_congr ?_ fun _ _ => rfl
+  have h1 : ∑ R ∈ (univ.erase i).powerset, p ^ R.card * (1 - p) ^ (n - R.card) = 1 - p := by
+    have h2 := Finset.sum_pow_mul_eq_add_pow p (1 - p) (univ.erase i)
+    have hc : (univ.erase i).card = n - 1 := by simp
+    have hn := i.pos
+    rw [hc, add_sub_cancel, one_pow] at h2
+    have h2' := congrArg (fun t => (1 - p) * t) h2
+    simp only [mul_one, mul_sum] at h2'
+    refine Eq.trans ?_ h2'
+    refine sum_congr rfl fun R hR => ?_
+    have := card_le_card (mem_powerset.1 hR)
+    rw [hc] at this
+    rw [show n - R.card = (n - 1 - R.card) + 1 by omega, pow_succ]
+    ring
+  have h3 : ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) * (if i ∈ R then 0 else 1)
+      = 1 - p := by
+    refine Eq.trans ?_ h1
+    simp only [mul_ite, mul_zero, mul_one]
+    rw [sum_ite, sum_const_zero, zero_add]
+    refine sum_congr ?_ fun _ _ => rfl
     ext R
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_powerset, Finset.subset_erase,
-      Finset.subset_univ]
-  have h4 : ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) * (if i ∈ R then 1 else 0) +
-      ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) * (if i ∈ R then (0 : ℝ) else 1) = 1 := by
-    rw [← Finset.sum_add_distrib]
-    refine Eq.trans (Finset.sum_congr rfl fun R _ => ?_) h1
+    simp [subset_erase]
+  have h4 := w_sum (n := n) (p := p)
+  have h5 : ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) * (if i ∈ R then 1 else 0)
+    + ∑ R : Finset (Fin n), p ^ R.card * (1 - p) ^ (n - R.card) * (if i ∈ R then 0 else 1)
+      = 1 := by
+    refine Eq.trans ?_ h4
+    rw [← sum_add_distrib]
+    refine sum_congr rfl fun R _ => ?_
     split_ifs <;> ring
   linarith
 
-theorem parts_ladder (h0 : 0 ≤ p) (h1 : p ≤ 1) :
-    IsLadder (parts n p True) n (fun k => Finset.univ.filter fun X : Finset (Fin n) => k ≤ X.card) p 0 := by
-  have hall : ∀ k (X : Finset (Fin n)), k ≤ X.card →
-      ∑ Y ∈ Finset.univ.filter (fun X : Finset (Fin n) => k ≤ X.card), parts n p True X Y = 1 := by
-    intro k X hX
-    rw [parts_sum]
-    refine Eq.trans (Finset.sum_congr rfl fun R _ => ?_) (weight_sum (n := n) (p := p))
-    rw [if_pos (Or.inr trivial), if_pos, mul_one]
-    rw [Finset.mem_filter]
-    exact ⟨Finset.mem_univ _, hX.trans (Finset.card_le_card Finset.subset_union_left)⟩
-  constructor
-  · intro k _ X hX
-    rw [Finset.mem_filter] at hX ⊢
-    exact ⟨hX.1, by omega⟩
-  · intro k hk X hX
-    rw [Finset.mem_filter] at hX
-    by_cases hc : k + 1 ≤ X.card
-    · rw [hall _ X hc]
-      exact h1
-    · have hne : X ≠ Finset.univ := by
-        rintro rfl
-        rw [Finset.card_univ, Fintype.card_fin] at hc
+lemma parts_stoch (keep : Prop) [Decidable keep] (hp : 0 ≤ p) (hp1 : p ≤ 1) :
+    IsStochastic (parts n p keep) := by
+  refine ⟨fun X Y => sum_nonneg fun R _ => mul_nonneg (w_nonneg hp hp1 R) ?_, fun X => ?_⟩
+  · split_ifs <;> norm_num
+  · rw [parts_sum]; simpa using w_sum
+
+lemma parts_ladder (hp : 0 ≤ p) (hp1 : p ≤ 1) :
+    IsLadder (parts n p True) n (fun k => univ.filter fun X => k ≤ X.card) p 0 := by
+  refine ⟨fun k _ X hX => ?_, fun k hk X hX => ?_, fun k _ X hX => ?_⟩
+  · simp only [mem_filter, mem_univ, true_and] at *; omega
+  · simp only [mem_filter, mem_univ, true_and] at hX
+    have : ∃ i, ∀ R : Finset (Fin n), i ∈ R → k + 1 ≤ (X ∪ R).card := by
+      by_cases hu : X = univ
+      · refine ⟨⟨k, hk⟩, fun R _ => ?_⟩
+        have := card_le_card (subset_union_left (s₁ := X) (s₂ := R))
+        rw [hu, card_univ, Fintype.card_fin] at this
+        rw [hu]
         omega
-      obtain ⟨i, hi⟩ : ∃ i, i ∉ X := by
-        by_contra hcon
-        push Not at hcon
-        exact hne (Finset.eq_univ_iff_forall.2 hcon)
-      rw [parts_sum]
-      calc p = _ := (weight_hit (p := p) i).symm
-        _ ≤ _ := by
-          refine Finset.sum_le_sum fun R _ => mul_le_mul_of_nonneg_left ?_ (weight_nonneg h0 h1 R)
-          rw [if_pos (Or.inr trivial)]
-          by_cases hR : i ∈ R
-          · rw [if_pos hR, if_pos]
-            rw [Finset.mem_filter]
-            refine ⟨Finset.mem_univ _, ?_⟩
-            have h2 : insert i X ⊆ X ∪ R := by
-              intro z hz
-              rw [Finset.mem_insert] at hz
-              rw [Finset.mem_union]
-              rcases hz with rfl | hz
-              · exact Or.inr hR
-              · exact Or.inl hz
-            have h3 := Finset.card_le_card h2
-            rw [Finset.card_insert_of_notMem hi] at h3
-            omega
-          · rw [if_neg hR]
-            split_ifs <;> norm_num
-  · intro k _ X hX
-    rw [Finset.mem_filter] at hX
-    rw [hall k X hX.2]
-    norm_num
+      · obtain ⟨i, hi⟩ : ∃ i, i ∉ X := by
+          by_contra hc; push Not at hc; exact hu (eq_univ_iff_forall.2 hc)
+        refine ⟨i, fun R hR => ?_⟩
+        have := card_le_card (show insert i X ⊆ X ∪ R from
+          insert_subset (mem_union_right _ hR) subset_union_left)
+        rw [card_insert_of_notMem hi] at this
+        omega
+    obtain ⟨i, hi⟩ := this
+    rw [parts_sum]
+    conv_lhs => rw [← w_mem (p := p) i]
+    refine sum_le_sum fun R _ => mul_le_mul_of_nonneg_left ?_ (w_nonneg hp hp1 R)
+    by_cases hR : i ∈ R
+    · have := hi R hR
+      rw [if_pos hR, if_pos (Or.inr trivial), if_pos (by simpa using this)]
+    · rw [if_neg hR]; split_ifs <;> norm_num
+  · simp only [mem_filter, mem_univ, true_and] at hX
+    rw [parts_sum, sub_zero]
+    conv_lhs => rw [← w_sum (n := n) (p := p)]
+    refine sum_le_sum fun R _ => ?_
+    have : k ≤ (X ∪ R).card := hX.trans (card_le_card subset_union_left)
+    simp [this]
 
-theorem parts_direct (X : Finset (Fin n)) (hX : X ∉ ({Finset.univ} : Finset (Finset (Fin n)))) :
-    ∑ Y ∈ ({Finset.univ} : Finset (Finset (Fin n))), parts n p False X Y ≤ p ^ n := by
-  rw [Finset.mem_singleton] at hX
-  have hX' : ¬ (X = Finset.univ ∨ False) := by
-    rintro (h | h)
-    · exact hX h
-    · exact h
+lemma parts_direct (X : Finset (Fin n)) (hX : X ∉ ({univ} : Finset (Finset (Fin n)))) :
+    ∑ Y ∈ {univ}, parts n p False X Y ≤ p ^ n := by
   rw [parts_sum]
-  apply le_of_eq
-  rw [Finset.sum_eq_single Finset.univ]
-  · rw [if_neg hX', if_pos (Finset.mem_singleton_self _), Finset.card_univ, Fintype.card_fin,
-      Nat.sub_self, pow_zero, mul_one, mul_one]
-  · intro R _ hR
-    rw [if_neg hX', if_neg (fun h => hR (Finset.mem_singleton.1 h)), mul_zero]
-  · intro h
-    exact absurd (Finset.mem_univ _) h
-
-theorem filter_top : (Finset.univ.filter fun X : Finset (Fin n) => n ≤ X.card) = {Finset.univ} := by
-  ext X
-  rw [Finset.mem_filter, Finset.mem_singleton]
-  constructor
-  · rintro ⟨-, h⟩
-    apply Finset.eq_univ_of_card
-    rw [Fintype.card_fin]
-    exact le_antisymm (by simpa using Finset.card_le_univ X) h
-  · rintro rfl
-    exact ⟨Finset.mem_univ _, by simp⟩
+  have : X ≠ univ := by simpa using hX
+  simp [this]
 
 end parts
+end OMA_Helpers
 
-theorem gap (n : ℕ) (hn : 1 < n) (d : ℝ) (hd : 0 < d) : ∃ p : ℝ, 0 < p ∧ p ≤ 1 ∧
-      IsStochastic (parts n p True) ∧ IsStochastic (parts n p False) ∧ ∃ T : ℕ,
-        1 - d ≤ reach (parts n p True) T ∅ {Finset.univ} ∧ reach (parts n p False) T ∅ {Finset.univ} ≤ d := by
-  obtain ⟨c, hc⟩ := exists_nat_ge ((n : ℝ) / d)
-  obtain ⟨N0, hN0⟩ := exists_nat_ge ((n : ℝ) * c / d)
-  let N : ℕ := N0 + 1
-  have hN : (0 : ℝ) < N := by positivity
-  have hN1 : (1 : ℝ) ≤ N := by simp [N]
-  let p : ℝ := 1 / N
-  have hp0 : 0 < p := by positivity
-  have hp1 : p ≤ 1 := by
-    rw [div_le_one hN]
-    exact hN1
-  have hn0 : (0 : ℝ) < n := by exact_mod_cast (by omega : 0 < n)
-  refine ⟨p, hp0, hp1, parts_stoch hp0.le hp1 _, parts_stoch hp0.le hp1 _, n * (N * c), ?_, ?_⟩
-  · have h1 := ladder (parts_stoch hp0.le hp1 True) n _ 0 hp0.le hp1 le_rfl (parts_ladder hp0.le hp1) (n * (N * c)) 0 n
-      (zero_add n) ∅ (by simp)
-    rw [filter_top, mul_zero, sub_zero] at h1
-    refine le_trans ?_ ((G_bound hp0.le hp1 (N * c) n).trans h1)
-    have h2 : (1 - p) ^ (N * c) ≤ 1 / (c + 1) := by
-      have h3 : 1 - p ≤ Real.exp (-p) := Real.one_sub_le_exp_neg p
-      calc (1 - p) ^ (N * c) ≤ Real.exp (-p) ^ (N * c) := pow_le_pow_left₀ (by linarith) h3 _
-        _ = Real.exp (-c) := by
-            rw [← Real.exp_nat_mul]
-            congr 1
-            push_cast
-            simp only [p]
-            field_simp
-        _ ≤ _ := by
-            rw [Real.exp_neg, ← one_div]
-            exact one_div_le_one_div_of_le (by positivity) (Real.add_one_le_exp _)
-    have h4 : (n : ℝ) * (1 / (c + 1)) ≤ d := by
-      rw [mul_one_div, div_le_iff₀ (by positivity)]
-      rw [div_le_iff₀ hd] at hc
-      nlinarith
-    have h5 : (0 : ℝ) ≤ (1 - p) ^ (N * c) := pow_nonneg (by linarith) _
-    have h6 : (1 - p) ^ (N * c) ≤ 1 := pow_le_one₀ (by linarith) (by linarith)
-    have h7 := one_add_mul_le_pow (a := -(1 - p) ^ (N * c)) (by linarith) n
-    have h8 := mul_le_mul_of_nonneg_left h2 hn0.le
-    calc 1 - d ≤ 1 + n * -(1 - p) ^ (N * c) := by linarith
-      _ ≤ _ := h7
-      _ = _ := by rw [← sub_eq_add_neg]
-  · have h1 := direct (parts_stoch hp0.le hp1 False) {Finset.univ} (p ^ n) (by positivity) parts_direct (n * (N * c)) ∅ (by
-      rw [Finset.mem_singleton]
-      intro h
-      have := congrArg Finset.card h
-      rw [Finset.card_univ, Fintype.card_fin, Finset.card_empty] at this
-      omega)
-    refine h1.trans ?_
-    have h2 : p ^ n ≤ p ^ 2 := pow_le_pow_of_le_one hp0.le hp1 hn
-    have h3 : (n : ℝ) * c ≤ d * N := by
-      rw [div_le_iff₀ hd] at hN0
-      have : (N : ℝ) = N0 + 1 := by simp [N]
-      rw [this]
-      nlinarith
-    have h4 : ((n * (N * c) : ℕ) : ℝ) * p ^ 2 = n * c / N := by
-      push_cast
-      simp only [p]
-      field_simp
-    calc ((n * (N * c) : ℕ) : ℝ) * p ^ n ≤ ((n * (N * c) : ℕ) : ℝ) * p ^ 2 :=
-          mul_le_mul_of_nonneg_left h2 (by positivity)
-      _ = n * c / N := h4
-      _ ≤ d := by rw [div_le_iff₀ hN]; exact h3
-
-end OMA.P261993
-
+open OMA_Helpers OMA.S_mo_261993 in
 theorem OMA.solution : type_of% @OMA.S_mo_261993.main := by
-  refine ⟨?_, ?_, OMA.P261993.gap⟩
-  · intro Ω _ _ P hP n S p e h0 h1 he hS m A hA
-    have h2 := OMA.P261993.ladder hP n S e h0 h1 he hS (n * m) 0 n (zero_add n) A hA
-    have h3 := OMA.P261993.G_bound h0 h1 m n
+  refine ⟨fun Ω _ _ P h n S p e hp hp1 he H m A hA => ladder h n S p e hp hp1 he H m A hA,
+    fun Ω _ _ P h L q hq H T A hA => direct h L q hq H T A hA, fun n hn d hd => ?_⟩
+  have hn0 : (0 : ℝ) < n := by exact_mod_cast (by omega : 0 < n)
+  obtain ⟨K, hK⟩ : ∃ K : ℕ, Real.exp (-1) ^ K < d / n :=
+    exists_pow_lt_of_lt_one (by positivity) (by simp)
+  obtain ⟨M, hM⟩ := exists_nat_gt ((n * K : ℝ) / d)
+  have hM0 : (0 : ℝ) < M := lt_of_le_of_lt (by positivity) hM
+  have hM1 : (1 : ℝ) ≤ M := by exact_mod_cast (by exact_mod_cast hM0 : 0 < M)
+  have hp : (0 : ℝ) < 1 / M := by positivity
+  have hp1 : (1 : ℝ) / M ≤ 1 := by rw [div_le_one hM0]; exact hM1
+  refine ⟨1 / M, hp, hp1, parts_stoch _ hp.le hp1, parts_stoch _ hp.le hp1, n * (M * K), ?_, ?_⟩
+  · have h1 := ladder (parts_stoch True hp.le hp1) n _ _ 0 hp.le hp1 le_rfl
+      (parts_ladder (n := n) hp.le hp1) (M * K) ∅ (by simp)
+    have h2 : (Finset.univ.filter fun X : Finset (Fin n) => n ≤ X.card) = {Finset.univ} := by
+      ext X
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
+      rw [← Finset.card_eq_iff_eq_univ, Fintype.card_fin]
+      have := Finset.card_le_univ X
+      rw [Fintype.card_fin] at this
+      omega
+    simp only [h2, mul_zero, sub_zero] at h1
+    refine le_trans ?_ h1
+    have h3 : (1 - 1 / (M : ℝ)) ^ (M * K) ≤ Real.exp (-1) ^ K := by
+      rw [pow_mul]
+      refine pow_le_pow_left₀ (pow_nonneg (by linarith) _) ?_ _
+      have := pow_le_pow_left₀ (by linarith) (Real.one_sub_le_exp_neg (1 / (M : ℝ))) M
+      refine this.trans (le_of_eq ?_)
+      rw [← Real.exp_nat_mul]
+      congr 1
+      field_simp
+    have h0 : 0 ≤ (1 - 1 / (M : ℝ)) ^ (M * K) := pow_nonneg (by linarith) _
+    have h5 : (1 - 1 / (M : ℝ)) ^ (M * K) ≤ 1 := pow_le_one₀ (by linarith) (by linarith)
+    have h4 := one_add_mul_le_pow (a := -(1 - 1 / (M : ℝ)) ^ (M * K)) (by linarith) n
+    rw [← sub_eq_add_neg] at h4
+    refine le_trans ?_ h4
+    have h6 := (h3.trans hK.le)
+    rw [le_div_iff₀ hn0] at h6
     linarith
-  · intro Ω _ _ P hP L q hq h T A hA
-    exact OMA.P261993.direct hP L q hq h T A hA
+  · refine (direct (parts_stoch False hp.le hp1) _ ((1 / (M : ℝ)) ^ n) (by positivity)
+      (parts_direct (n := n)) _ ∅ ?_).trans ?_
+    · have : NeZero n := ⟨by omega⟩
+      simpa using (Finset.univ_nonempty (α := Fin n)).ne_empty.symm
+    · have h1 : (1 / (M : ℝ)) ^ n ≤ (1 / (M : ℝ)) ^ 2 := pow_le_pow_of_le_one hp.le hp1 hn
+      rw [div_lt_iff₀ hd] at hM
+      calc ((n * (M * K) : ℕ) : ℝ) * (1 / (M : ℝ)) ^ n
+          ≤ ((n * (M * K) : ℕ) : ℝ) * (1 / (M : ℝ)) ^ 2 :=
+            mul_le_mul_of_nonneg_left h1 (Nat.cast_nonneg _)
+        _ = n * K / M := by push_cast; field_simp
+        _ ≤ d := by rw [div_le_iff₀ hM0]; linarith

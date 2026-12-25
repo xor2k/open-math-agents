@@ -1,192 +1,133 @@
 import OMAStatements.S_mo_83672
-
+import Mathlib
+-- ID: mo-83672
+-- UTC: 2026-12-25T17:08:21Z
+-- SHA: f6f560546c5acbc42518d27a34999c4a86354bef
+-- Model: GPT-6
 open OMA.S_mo_83672
-open Polynomial
-
-namespace OMA.P83672
-
-section ring
-
-variable {A : Type} [CommRing A]
-
-theorem uniq {r : ℕ} {H lam : A} {P Q : A[X]} (hP : IsObstructionChern r H lam P)
-    (hQ : IsObstructionChern r H lam Q) : P = Q := by
-  have h : P * (X - C lam) = Q * (X - C lam) := by
-    unfold IsObstructionChern at hP hQ
-    rw [hP, hQ]
-  exact (monic_X_sub_C lam).isRegular.right h
-
-/-- The explicit solution. -/
-noncomputable def sol (r : ℕ) (H lam : A) : A[X] :=
-  ∑ k ∈ Finset.range (r + 1), (X - C lam) ^ k * C H ^ (r - k) * (((r + 1).choose (k + 1) : ℕ) : A[X])
-
-theorem sol_spec (r : ℕ) (H lam : A) (hH : H ^ (r + 1) = 0) : IsObstructionChern r H lam (sol r H lam) := by
-  unfold IsObstructionChern
-  have e : (X + C (H - lam) : A[X]) = (X - C lam) + C H := by rw [C_sub]; ring
-  have h0 : (C H : A[X]) ^ (r + 1) = 0 := by rw [← C_pow, hH, C_0]
-  rw [e, add_pow, Finset.sum_range_succ', sol, Finset.sum_mul]
-  have z : (X - C lam : A[X]) ^ 0 * C H ^ (r + 1 - 0) * (((r + 1).choose 0 : ℕ) : A[X]) = 0 := by
-    rw [Nat.sub_zero, h0]
-    ring
-  rw [z, add_zero]
-  refine Finset.sum_congr rfl fun k _ => ?_
-  rw [Nat.add_sub_add_right, pow_succ]
-  ring
-
-theorem sol_eval (r : ℕ) (H lam : A) (hr : 1 ≤ r) (hl : lam ^ 2 = 0) : (sol r H lam).eval 0 =
-    ((r + 1 : ℕ) : A) * H ^ r - (((r + 1).choose 2 : ℕ) : A) * (H ^ (r - 1) * lam) := by
-  obtain ⟨s, rfl⟩ : ∃ s, r = s + 1 := ⟨r - 1, by omega⟩
-  unfold sol
-  rw [Finset.sum_range_succ', Finset.sum_range_succ', eval_add, eval_add, eval_finset_sum]
-  have z : ∑ k ∈ Finset.range s, eval 0 ((X - C lam : A[X]) ^ (k + 1 + 1) * C H ^ (s + 1 - (k + 1 + 1))
-      * (((s + 1 + 1).choose (k + 1 + 1 + 1) : ℕ) : A[X])) = 0 := by
-    refine Finset.sum_eq_zero fun k _ => ?_
-    simp only [eval_mul, eval_pow, eval_sub, eval_X, eval_C, eval_natCast]
-    have : (0 - lam) ^ (k + 1 + 1) = 0 := by
-      have e : (0 - lam) ^ (k + 1 + 1) = (0 - lam) ^ k * lam ^ 2 := by ring
-      rw [e, hl, mul_zero]
-    rw [this, zero_mul, zero_mul]
-  rw [z]
-  simp only [eval_mul, eval_pow, eval_sub, eval_X, eval_C, eval_natCast]
-  have c1 : (s + 1 + 1).choose (0 + 1) = s + 1 + 1 := by rw [zero_add, Nat.choose_one_right]
-  have c2 : (s + 1 + 1).choose (0 + 1 + 1) = (s + 1 + 1).choose 2 := rfl
-  have e1 : s + 1 - (0 + 1) = s := by omega
-  have e3 : s + 1 - 0 = s + 1 := by omega
-  rw [c1, c2, e1, e3]
-  ring
-
-theorem part1 (r : ℕ) (H lam : A) (hr : 1 ≤ r) (hH : H ^ (r + 1) = 0) (hl : lam ^ 2 = 0) :
+open Polynomial TrivSqZeroExt DualNumber
+set_option maxHeartbeats 4000000 in
+theorem OMA.solution : type_of% @OMA.S_mo_83672.main := by
+  have general :
+    (∀ (A : Type) [CommRing A] (r : ℕ) (H lam : A), 1 ≤ r → H ^ (r + 1) = 0 → lam ^ 2 = 0 →
       (∃! P : A[X], IsObstructionChern r H lam P) ∧
       ∀ P : A[X], IsObstructionChern r H lam P →
         P.Monic ∧ (Nontrivial A → P.natDegree = r) ∧
-        P.eval 0 = ((r + 1 : ℕ) : A) * H ^ r - (((r + 1).choose 2 : ℕ) : A) * (H ^ (r - 1) * lam) := by
-  refine ⟨⟨sol r H lam, sol_spec r H lam hH, fun Q hQ => uniq hQ (sol_spec r H lam hH)⟩, fun P hP => ?_⟩
-  have hm : (X - C lam : A[X]).Monic := monic_X_sub_C lam
-  have hpow : ((X + C (H - lam) : A[X]) ^ (r + 1)).Monic := (monic_X_add_C _).pow _
-  have hPm : P.Monic := by
-    have h : (P * (X - C lam)).Monic := by
-      unfold IsObstructionChern at hP
-      rw [hP]
-      exact hpow
-    exact Monic.of_mul_monic_right hm h
-  refine ⟨hPm, fun hA => ?_, ?_⟩
-  · have h := congrArg natDegree hP
-    rw [hPm.natDegree_mul hm, (monic_X_add_C _).natDegree_pow, natDegree_X_sub_C, natDegree_X_add_C] at h
+        P.eval 0 = ((r + 1 : ℕ) : A) * H ^ r - (((r + 1).choose 2 : ℕ) : A) * (H ^ (r - 1) * lam)) := by
+    intro A _ r H l hr hH hl
+    have aux (n : ℕ) : ∃ P : A[X],
+        P * (X - C l) + C (H^(n+2)) = (X + C (H-l))^(n+2) ∧
+        P.eval 0 = ((n+2 : ℕ) : A) * H^(n+1) - (((n+2).choose 2 : ℕ) : A) * (H^n*l) := by
+      induction n with
+      | zero =>
+        refine ⟨X + C (2*H-l), ?_, ?_⟩
+        · simp only [map_sub, map_mul, map_ofNat, map_pow]; ring
+        · norm_num
+      | succ n ih =>
+        obtain ⟨P,hP,he⟩ := ih
+        refine ⟨P * (X + C (H-l)) + C (H^(n+2)), ?_, ?_⟩
+        · rw [show n.succ+2 = (n+2)+1 by omega, pow_succ H, pow_succ (X + _), ← hP,
+            map_mul, map_sub]
+          simp only [map_pow]
+          ring
+        · simp only [eval_add, eval_mul, eval_X, eval_C, he, zero_add]
+          rw [show n.succ+2 = (n+2)+1 by omega, Nat.choose_succ_succ (n+2) 1, Nat.choose_one_right]
+          push_cast
+          linear_combination ((↑((n+2).choose 2) : A) * H^n) * hl
+    obtain ⟨n,rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show r ≠ 0 by omega)
+    obtain ⟨Q,hQ,he⟩ := aux n
+    rw [hH, map_zero, add_zero] at hQ
+    have uniq (P : A[X]) (h : IsObstructionChern (n+1) H l P) : P = Q := by
+      apply sub_eq_zero.mp
+      apply (monic_X_sub_C l).mul_left_eq_zero_iff.mp
+      rw [sub_mul, hQ, show P * _ = _ from h, sub_self]
+    refine ⟨⟨Q,hQ,uniq⟩, ?_⟩
+    intro P h
+    unfold IsObstructionChern at h
+    have hm := (monic_X_sub_C l).of_mul_monic_right
+      (show (P * (X - C l)).Monic by rw [h]; exact (monic_X_add_C _).pow _)
+    refine ⟨hm, ?_, by rw [uniq P h]; exact he⟩
+    intro hnt
+    have hd := congrArg natDegree h
+    rw [hm.natDegree_mul (monic_X_sub_C l), natDegree_X_sub_C, natDegree_pow_X_add_C] at hd
     omega
-  · rw [uniq hP (sol_spec r H lam hH)]
-    exact sol_eval r H lam hr hl
-
-end ring
-
-theorem part2 {A : Type} [CommRing A] [Algebra ℚ A] (r : ℕ) (H lam : A) (I : A →ₗ[ℚ] ℚ) (P : A[X])
-    (hr : 1 ≤ r) (hH : H ^ (r + 1) = 0) (hl : lam ^ 2 = 0) (hI : I (H ^ r * lam) = 1 / 24)
-    (hP : IsObstructionChern r H lam P) : I (H * P.eval 0) = -(r * (r + 1) : ℚ) / 48 := by
-  have h1 := ((part1 r H lam hr hH hl).2 P hP).2.2
-  have h2 : H * H ^ (r - 1) = H ^ r := by
-    rw [← pow_succ', Nat.sub_add_cancel hr]
-  have h3 : H * H ^ r = 0 := by rw [← pow_succ', hH]
-  have e : H * P.eval 0 = -((((r + 1).choose 2 : ℕ) : ℚ) • (H ^ r * lam)) := by
-    rw [h1, Algebra.smul_def, map_natCast]
-    linear_combination ((r + 1 : ℕ) : A) * h3 - (((r + 1).choose 2 : ℕ) : A) * lam * h2
-  rw [e, map_neg, map_smul, hI, Nat.cast_choose_two, smul_eq_mul]
-  push_cast
-  ring
-
-theorem model (r : ℕ) : ∃ (A : Type) (_ : CommRing A) (_ : Algebra ℚ A) (H lam : A) (I : A →ₗ[ℚ] ℚ),
-      H ^ (r + 1) = 0 ∧ lam ^ 2 = 0 ∧ I (H ^ r * lam) = 1 / 24 := by
-  let B : Type := AdjoinRoot (X ^ (r + 1) : ℚ[X])
-  let x : B := AdjoinRoot.root (X ^ (r + 1) : ℚ[X])
-  have hx : ∀ k : ℕ, x ^ k = AdjoinRoot.mk (X ^ (r + 1) : ℚ[X]) (X ^ k) := by
-    intro k
-    rw [map_pow, AdjoinRoot.mk_X]
-  have x0 : x ^ (r + 1) = 0 := by rw [hx, AdjoinRoot.mk_self]
-  have x1 : x ^ r ≠ 0 := by
-    rw [hx, Ne, AdjoinRoot.mk_eq_zero, X_pow_dvd_iff]
-    intro h
-    have := h r (Nat.lt_succ_self r)
-    rw [coeff_X_pow_self] at this
-    exact one_ne_zero this
-  let H : TrivSqZeroExt B B := TrivSqZeroExt.inl x
-  let lam : TrivSqZeroExt B B := TrivSqZeroExt.inr 1
-  have hv : H ^ r * lam ≠ 0 := by
-    intro h
-    have h1 := congrArg TrivSqZeroExt.snd h
-    have h2 : TrivSqZeroExt.snd (H ^ r * lam) = x ^ r := by
-      change TrivSqZeroExt.snd ((TrivSqZeroExt.inl x : TrivSqZeroExt B B) ^ r * TrivSqZeroExt.inr 1) = x ^ r
-      rw [TrivSqZeroExt.inl_pow, TrivSqZeroExt.inl_mul_inr, TrivSqZeroExt.snd_inr, smul_eq_mul, mul_one]
-    rw [h2] at h1
-    exact x1 h1
-  obtain ⟨φ, hφ⟩ : ∃ φ : Module.Dual ℚ (TrivSqZeroExt B B), φ (H ^ r * lam) ≠ 0 := by
-    by_contra hcon
-    push Not at hcon
-    exact hv ((Module.forall_dual_apply_eq_zero_iff ℚ _).1 hcon)
-  refine ⟨TrivSqZeroExt B B, inferInstance, inferInstance, H, lam, (1 / 24 / φ (H ^ r * lam)) • φ, ?_, ?_, ?_⟩
-  · change (TrivSqZeroExt.inl x : TrivSqZeroExt B B) ^ (r + 1) = 0
-    rw [TrivSqZeroExt.inl_pow, x0, TrivSqZeroExt.inl_zero]
-  · change (TrivSqZeroExt.inr 1 : TrivSqZeroExt B B) ^ 2 = 0
-    rw [pow_two, TrivSqZeroExt.inr_mul_inr]
-  · rw [LinearMap.smul_apply, smul_eq_mul, div_mul_cancel₀ _ hφ]
-
-theorem dims (r k : ℕ) (e : Fin k → ℕ) : dimGhost r k e = virtualDim r 1 (∑ i, e i) + (r - k) := by
-  unfold dimGhost virtualDim dimRational
-  have : ∑ i, (((r : ℤ) + 1) * (e i : ℤ) + r - 3 + 1) = (r + 1) * ∑ i, (e i : ℤ) + k * (r - 2) := by
-    rw [Finset.mul_sum]
-    have h : ∀ i, ((r : ℤ) + 1) * (e i : ℤ) + r - 3 + 1 = (r + 1) * (e i : ℤ) + (r - 2) := fun i => by ring
-    simp only [h, Finset.sum_add_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-  rw [this]
-  push_cast
-  ring
-
-theorem obstruction_eq {A : Type} [CommRing A] (H lam psi : A) (P : A[X]) (hH : H ^ 4 = 0) (hl : lam ^ 2 = 0)
-    (hP : IsObstructionChern 3 H lam P) :
-    obstruction P lam psi = 6 * H ^ 2 + 4 * H * psi + psi ^ 2 - lam * (4 * H + psi) := by
-  have hl' : (C lam : A[X]) ^ 2 = 0 := by rw [← C_pow, hl, C_0]
-  have hH' : (C H : A[X]) ^ 4 = 0 := by rw [← C_pow, hH, C_0]
-  have e : P = X ^ 3 + (4 * C H - 3 * C lam) * X ^ 2 + (6 * C H ^ 2 - 8 * C H * C lam) * X
-      + (4 * C H ^ 3 - 6 * C H ^ 2 * C lam) := by
-    apply uniq hP
-    unfold IsObstructionChern
-    rw [C_sub]
-    linear_combination (4 * C H * C lam - 4 * C H * X - C lam ^ 2 + 4 * C lam * X - 3 * X ^ 2) * hl' - hH'
-  rcases subsingleton_or_nontrivial A with hA | hA
-  · exact Subsingleton.elim _ _
-  let n : A := lam + psi
-  let q : A[X] := X ^ 2 + C (4 * H - 3 * lam + n) * X + C (6 * H ^ 2 - 8 * H * lam + n * (4 * H - 3 * lam) + n ^ 2)
-  let ρ : A := 4 * H ^ 3 - 6 * H ^ 2 * lam + n * (6 * H ^ 2 - 8 * H * lam + n * (4 * H - 3 * lam) + n ^ 2)
-  have hdiv : P /ₘ (X - C (lam + psi)) = q := by
-    refine (div_modByMonic_unique q (C ρ) (monic_X_sub_C (lam + psi)) ⟨?_, ?_⟩).1
-    · rw [e]
-      simp only [q, ρ, n, C_add, C_sub, C_mul, C_pow, map_ofNat]
-      ring
-    · rw [degree_X_sub_C]
-      exact lt_of_le_of_lt degree_C_le zero_lt_one
-  unfold obstruction
-  rw [hdiv]
-  simp only [q, n, eval_add, eval_mul, eval_pow, eval_X, eval_C]
-  linear_combination (-2) * hl
-
-theorem part4 {A : Type} [CommRing A] [Algebra ℚ A] (H lam psi : A) (P : A[X])
-    (hH : H ^ 4 = 0) (hl : lam ^ 2 = 0) (hP : IsObstructionChern 3 H lam P) :
-        obstruction P lam psi = 6 * H ^ 2 + 4 * H * psi + psi ^ 2 - lam * (4 * H + psi) ∧
-        ∀ (I : A →ₗ[ℚ] ℚ) (gam : A) (d N : ℚ),
-          I (H ^ 2 * gam) = 0 → I (H * psi * gam) = 0 → I (psi ^ 2 * gam) = 0 →
-          I (lam * H * gam) = d * N / 24 → I (lam * psi * gam) = -2 * N / 24 →
-            I (obstruction P lam psi * gam) = -(2 * d - 1) * N / 12 := by
-  have ho := obstruction_eq H lam psi P hH hl hP
-  refine ⟨ho, fun I gam d N h1 h2 h3 h4 h5 => ?_⟩
-  have e : obstruction P lam psi * gam = (6 : ℚ) • (H ^ 2 * gam) + (4 : ℚ) • (H * psi * gam) + psi ^ 2 * gam
-      - (4 : ℚ) • (lam * H * gam) - lam * psi * gam := by
-    rw [ho]
-    simp only [Algebra.smul_def, map_ofNat]
+  refine ⟨general, ?_, ?_, ?_, ?_⟩
+  · intro A _ _ r H l I P hr hH hl hi hp
+    rw [((general A r H l hr hH hl).2 P hp).2.2]
+    have eq : H * (((r+1 : ℕ) : A) * H^r - (((r+1).choose 2 : ℕ) : A) * (H^(r-1)*l)) =
+        - ((r+1).choose 2 • (H^r*l)) := by
+      rw [mul_sub, mul_left_comm, ← pow_succ', hH, mul_zero, zero_sub, nsmul_eq_mul,
+        mul_left_comm H, ← mul_assoc H, ← pow_succ', Nat.sub_add_cancel hr]
+    rw [eq, map_neg, map_nsmul, hi, nsmul_eq_mul, Nat.cast_choose_two]
+    push_cast
     ring
-  rw [e]
-  simp only [map_add, map_sub, map_smul, h1, h2, h3, h4, h5, smul_eq_mul]
-  ring
-
-end OMA.P83672
-
-open OMA.P83672 in
-theorem OMA.solution : type_of% @OMA.S_mo_83672.main := by
-  refine ⟨fun A _ r H lam hr hH hl => part1 r H lam hr hH hl,
-    fun A _ _ r H lam I P hr hH hl hI hP => part2 r H lam I P hr hH hl hI hP, model, dims,
-    fun A _ _ H lam psi P hH hl hP => part4 H lam psi P hH hl hP⟩
+  · intro r
+    let p : ℚ[X] := X^(r+1)
+    let B := AdjoinRoot p
+    let x := AdjoinRoot.mk p X
+    let F : B →ₗ[ℚ] ℚ := (lcoeff ℚ r).comp (AdjoinRoot.modByMonicHom (monic_X_pow (r+1)))
+    let G : DualNumber B →ₗ[ℚ] B := (sndHom B B).restrictScalars ℚ
+    refine ⟨DualNumber B, inferInstance, inferInstance, (inlHom B B) x, ε,
+      (1/24 : ℚ) • (F.comp G), ?_, eps_pow_two, ?_⟩
+    · unfold x
+      rw [← map_pow, ← map_pow, show (X : ℚ[X])^(r+1) = p from rfl, AdjoinRoot.mk_self, map_zero]
+    · have hx : F (x^r) = 1 := by
+        unfold x
+        rw [← map_pow]
+        change ((AdjoinRoot.modByMonicHom (monic_X_pow (r+1))) (AdjoinRoot.mk p (X^r))).coeff r = 1
+        rw [AdjoinRoot.modByMonicHom_mk, (modByMonic_eq_self_iff (monic_X_pow _)).mpr (by rw [degree_X_pow, degree_X_pow]; exact WithBot.coe_lt_coe.mpr (Nat.lt_succ_self r))]
+        simp
+      rw [← map_pow, LinearMap.smul_apply, LinearMap.comp_apply]
+      change (1/24 : ℚ) • F (snd ((inlHom B B) (x^r) * ε)) = _
+      rw [DualNumber.snd_mul]
+      simp [hx]
+  · intro r k e
+    simp [dimGhost, virtualDim, dimRational, Finset.sum_add_distrib, Finset.sum_sub_distrib,
+      ← Finset.mul_sum]
+    ring
+  · intro A _ _ H l s P hH hl hp
+    have result : obstruction P l s = 6 * H^2 + 4*H*s + s^2 - l*(4*H+s) := by
+      rcases subsingleton_or_nontrivial A with h | h
+      · exact Subsingleton.elim _ _
+      let a := 4*H-3*l
+      let b := 6*H^2-8*H*l
+      let c := 4*H^3-6*H^2*l
+      let t := l+s
+      have ep : P = X^3 + C a * X^2 + C b * X + C c := by
+        apply sub_eq_zero.mp
+        apply (monic_X_sub_C l).mul_left_eq_zero_iff.mp
+        unfold IsObstructionChern at hp
+        rw [sub_mul, hp]
+        dsimp [a,b,c]
+        simp only [map_sub, map_mul, map_pow, map_ofNat]
+        have h1 : (C H)^4 = 0 := by rw [← map_pow,hH,map_zero]
+        have h2 : (C l)^2 = 0 := by rw [← map_pow,hl,map_zero]
+        linear_combination h1 + (3*X^2 + 4*C H*X - 4*(X+C H)*C l + (C l)^2) * h2
+      let Q := X^2 + C (a+t) * X + C (b+(a+t)*t)
+      have hd : P /ₘ (X - C t) = Q := by
+        apply (div_modByMonic_unique Q (C (c+(b+(a+t)*t)*t)) (monic_X_sub_C t) ?_).1
+        constructor
+        · rw [ep]
+          dsimp [Q]
+          simp only [map_add, map_mul]
+          ring
+        · rw [degree_X_sub_C]
+          exact lt_of_le_of_lt degree_C_le (by norm_num)
+      unfold obstruction
+      rw [hd]
+      simp only [Q, eval_add, eval_pow, eval_X, eval_mul, eval_C, a, b, t]
+      linear_combination -2 * hl
+    refine ⟨result, ?_⟩
+    intro I g d N h1 h2 h3 h4 h5
+    rw [result]
+    have eq : (6 * H^2 + 4*H*s + s^2 - l*(4*H+s))*g =
+        (6 : ℕ) • (H^2*g) + (4 : ℕ) • (H*s*g) + s^2*g -
+        ((4 : ℕ) • (l*H*g) + l*s*g) := by
+      simp only [nsmul_eq_mul]
+      push_cast
+      ring
+    rw [eq, map_sub, map_add, map_add, map_add, map_nsmul, map_nsmul, map_nsmul,
+      h1,h2,h3,h4,h5]
+    simp only [nsmul_eq_mul]
+    push_cast
+    ring

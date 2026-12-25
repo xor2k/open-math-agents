@@ -1,97 +1,53 @@
 import OMAStatements.S_mo_436902
+import Mathlib
 
 open Polynomial
 
 theorem OMA.solution : type_of% @OMA.S_mo_436902.main := by
   intro K _ _ M _ _ _ D hD
-  classical
-  have hD0 : D 0 = 0 := by
-    have h := hD 0 0
-    simpa using h
-  have comm : ∀ (a b : K[X]) (m : M), a • (b • m) = b • (a • m) := by
-    intro a b m
-    rw [smul_smul, mul_comm, ← smul_smul]
-  have torD : ∀ t : M, (∃ b : K[X], b ≠ 0 ∧ b • t = 0) →
-      (∃ b : K[X], b ≠ 0 ∧ b • D t = 0) := by
-    rintro t ⟨b, hb, hbt⟩
-    refine ⟨b * b, mul_ne_zero hb hb, ?_⟩
-    have h1 := hD b t
-    rw [hbt, hD0] at h1
-    have h2 : b • (derivative b • t) = 0 := by rw [comm, hbt, smul_zero]
-    calc (b * b) • D t = b • (b • D t) := mul_smul _ _ _
-      _ = b • (derivative b • t + b • D t) - b • (derivative b • t) := by
-          rw [smul_add]; abel
-      _ = 0 := by rw [← h1, smul_zero, h2, sub_zero]
-  have annD : ∀ a : K[X], (∀ t : M, (∃ b : K[X], b ≠ 0 ∧ b • t = 0) → a • t = 0) →
-      (∀ t : M, (∃ b : K[X], b ≠ 0 ∧ b • t = 0) → derivative a • t = 0) := by
-    intro a ha t ht
-    have h1 := hD a t
-    rw [ha t ht, hD0, ha (D t) (torD t ht), add_zero] at h1
-    exact h1.symm
-  -- a nonzero polynomial killing every torsion element
-  have fin : ∀ s : Finset M, (∀ x ∈ s, ∃ b : K[X], b ≠ 0 ∧ b • x = 0) →
-      ∃ q : K[X], q ≠ 0 ∧ ∀ t ∈ Submodule.span K[X] (s : Set M), q • t = 0 := by
-    intro s
-    induction s using Finset.induction_on with
-    | empty =>
-      intro _
-      refine ⟨1, one_ne_zero, ?_⟩
-      intro t ht
-      simp only [Finset.coe_empty, Submodule.span_empty, Submodule.mem_bot] at ht
-      simp [ht]
-    | insert x s hxs ih =>
-      intro hs
-      obtain ⟨q, hq, hqs⟩ := ih (fun y hy => hs y (Finset.mem_insert_of_mem hy))
-      obtain ⟨b, hb, hbx⟩ := hs x (Finset.mem_insert_self x s)
-      refine ⟨b * q, mul_ne_zero hb hq, ?_⟩
-      intro t ht
-      rw [Finset.coe_insert, Submodule.mem_span_insert] at ht
-      obtain ⟨a, z, hz, rfl⟩ := ht
-      have e1 : (b * q) • (a • x) = 0 := by
-        have e : b * q * a = q * a * b := by ring
-        rw [smul_smul, e, ← smul_smul, hbx, smul_zero]
-      have e2 : (b * q) • z = 0 := by
-        rw [mul_smul, hqs z hz, smul_zero]
-      rw [smul_add, e1, e2, add_zero]
-  have hT : (Submodule.torsion K[X] M).FG := IsNoetherian.noetherian _
-  obtain ⟨s, hs⟩ := hT
-  have hsT : ∀ x ∈ s, ∃ b : K[X], b ≠ 0 ∧ b • x = 0 := by
-    intro x hx
-    have hxT : x ∈ Submodule.torsion K[X] M := hs ▸ Submodule.subset_span hx
-    obtain ⟨a, ha⟩ := (Submodule.mem_torsion_iff x).mp hxT
-    exact ⟨a, nonZeroDivisors.coe_ne_zero a, ha⟩
-  obtain ⟨q0, hq0, hq0s⟩ := fin s hsT
-  have hex : ∃ n : ℕ, ∃ q : K[X], q ≠ 0 ∧
-      (∀ t : M, (∃ b : K[X], b ≠ 0 ∧ b • t = 0) → q • t = 0) ∧ q.natDegree = n := by
-    refine ⟨q0.natDegree, q0, hq0, ?_, rfl⟩
-    rintro t ⟨b, hb, hbt⟩
-    apply hq0s
-    rw [hs]
-    exact (Submodule.mem_torsion_iff t).mpr ⟨⟨b, mem_nonZeroDivisors_of_ne_zero hb⟩, hbt⟩
-  obtain ⟨q, hq, hqa, hqn⟩ := Nat.find_spec hex
-  have htf : ∀ (p : K[X]) (m : M), p ≠ 0 → p • m = 0 → m = 0 := by
-    intro p m hp hpm
-    by_cases hdeg : q.natDegree = 0
-    · have hqC := eq_C_of_natDegree_eq_zero hdeg
-      have hc : q.coeff 0 ≠ 0 := by
-        intro h
-        apply hq
-        rw [hqC, h, C_0]
-      have hqm : q • m = 0 := hqa m ⟨p, hp, hpm⟩
-      calc m = (C (q.coeff 0)⁻¹ * q) • m := by
-            rw [hqC, coeff_C_zero, ← C_mul, inv_mul_cancel₀ hc, C_1, one_smul]
-        _ = 0 := by rw [mul_smul, hqm, smul_zero]
-    · exfalso
-      have hd0 : derivative q ≠ 0 := by
-        intro h
-        exact hdeg (derivative_eq_zero.mp h)
-      have hlt : (derivative q).natDegree < Nat.find hex := by
-        rw [← hqn]
-        exact natDegree_derivative_lt hdeg
-      exact Nat.find_min hex hlt ⟨derivative q, hd0, annD q hqa, rfl⟩
-  refine ⟨htf, ?_⟩
-  have : NoZeroSMulDivisors K[X] M := ⟨fun {c x} h => by
-    by_cases hc : c = 0
-    · exact Or.inl hc
-    · exact Or.inr (htf c x hc h)⟩
+  have hD0 : D 0 = 0 := by simpa using hD 0 0
+  have hstab : ∀ (q : K[X]) (m : M), q ≠ 0 → q • m = 0 → ∃ r : K[X], r ≠ 0 ∧ r • D m = 0 := by
+    intro q m hq h
+    refine ⟨q * q, mul_ne_zero hq hq, ?_⟩
+    have h1 := hD q m
+    rw [h, hD0] at h1
+    have h2 : q • (derivative q • m + q • D m) = 0 := by rw [← h1, smul_zero]
+    rw [smul_add, smul_comm q (derivative q) m, h, smul_zero, zero_add] at h2
+    rw [mul_smul, h2]
+  have key : ∀ (n : ℕ) (p : K[X]), p.natDegree = n → p ≠ 0 →
+      (∀ (q : K[X]) (m : M), q ≠ 0 → q • m = 0 → p • m = 0) →
+      ∀ (q : K[X]) (m : M), q ≠ 0 → q • m = 0 → m = 0 := by
+    intro n
+    induction n using Nat.strong_induction_on with
+    | _ n ih =>
+      intro p hpn hp hann
+      by_cases hd : p.natDegree = 0
+      · intro q m hq h
+        obtain ⟨c, rfl⟩ := natDegree_eq_zero.mp hd
+        have hc : c ≠ 0 := by rintro rfl; simp at hp
+        have h1 := hann q m hq h
+        have h2 : (C c⁻¹ : K[X]) • ((C c : K[X]) • m) = 0 := by rw [h1, smul_zero]
+        rwa [← mul_smul, ← C_mul, inv_mul_cancel₀ hc, C_1, one_smul] at h2
+      · refine ih _ (hpn ▸ natDegree_derivative_lt hd) (derivative p) rfl ?_ ?_
+        · intro h0
+          exact hd (natDegree_eq_zero_of_derivative_eq_zero h0)
+        · intro q m hq h
+          obtain ⟨r, hr, hr'⟩ := hstab q m hq h
+          have h1 := hD p m
+          rw [hann q m hq h, hD0, hann r (D m) hr hr', add_zero] at h1
+          exact h1.symm
+  have tf : ∀ (p : K[X]) (m : M), p ≠ 0 → p • m = 0 → m = 0 := by
+    obtain ⟨p, hp1, hp2⟩ := Submodule.annihilator_top_inter_nonZeroDivisors
+      (Submodule.torsion_isTorsion (R := K[X]) (M := M))
+    refine key _ p rfl (nonZeroDivisors.ne_zero hp2) ?_
+    intro q m hq h
+    have hm : m ∈ Submodule.torsion K[X] M :=
+      ⟨⟨q, mem_nonZeroDivisors_of_ne_zero hq⟩, h⟩
+    have := Submodule.mem_annihilator.mp hp1 ⟨m, hm⟩ trivial
+    exact congrArg Subtype.val this
+  refine ⟨tf, ?_⟩
+  haveI : Module.IsTorsionFree K[X] M := by
+    refine ⟨fun r hr a b hab => ?_⟩
+    have h : r • (a - b) = 0 := by rw [smul_sub]; exact sub_eq_zero.mpr hab
+    exact sub_eq_zero.mp (tf r _ hr.ne_zero h)
   exact Module.free_of_finite_type_torsion_free'

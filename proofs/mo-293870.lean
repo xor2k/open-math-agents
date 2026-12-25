@@ -1,266 +1,227 @@
 import OMAStatements.S_mo_293870
-
-open MvPolynomial OMA.S_mo_293870
-
-namespace OMA.P293870
-
-noncomputable def psi (k : Type) [Field k] (d : ℕ) :
-    MvPolynomial (Fin d) k →ₐ[k] TrivSqZeroExt k (Fin d → k) :=
-  aeval fun i => TrivSqZeroExt.inr (Pi.single i 1)
-
+import Mathlib
+open OMA.S_mo_293870 MvPolynomial
+namespace OMA_Helpers
+noncomputable section
 variable {k : Type} [Field k] {d : ℕ}
 
-theorem psi_C (a : k) : psi k d (C a) = TrivSqZeroExt.inl a := by
-  rw [psi, aeval_C]
-  first
-    | rfl
-    | simp [TrivSqZeroExt.algebraMap_eq_inl]
+def lin : MvPolynomial (Fin d) k →ₗ[k] (Fin d → k) :=
+  LinearMap.pi fun i => (aeval (R := k) (0 : Fin d → k)).toLinearMap ∘ₗ (pderiv i).toLinearMap
 
-theorem psi_X (i : Fin d) : psi k d (X i) = TrivSqZeroExt.inr (Pi.single i 1) := by
-  rw [psi, aeval_X]
+lemma lin_apply (p : MvPolynomial (Fin d) k) (i : Fin d) :
+    lin p i = aeval (0 : Fin d → k) (pderiv i p) := rfl
 
-theorem linForm_add (b c : Fin d → k) :
-    linForm k d (b + c) = linForm k d b + linForm k d c := by
-  simp only [linForm, Pi.add_apply, add_smul, Finset.sum_add_distrib]
+def L : (Fin d → k) →ₗ[k] MvPolynomial (Fin d) k where
+  toFun := linForm k d
+  map_add' a b := by simp [linForm, add_smul, Finset.sum_add_distrib]
+  map_smul' a b := by simp [linForm, Finset.smul_sum, mul_smul]
 
-theorem linForm_smul (a : k) (b : Fin d → k) : linForm k d (a • b) = a • linForm k d b := by
-  simp only [linForm, Pi.smul_apply, smul_eq_mul, Finset.smul_sum, smul_smul]
+lemma L_apply (c : Fin d → k) : L c = linForm k d c := rfl
 
-theorem linForm_zero : linForm k d 0 = 0 := by simp [linForm]
+lemma X_mem (i : Fin d) : (X i : MvPolynomial (Fin d) k) ∈ originIdeal k d :=
+  Ideal.subset_span ⟨i, rfl⟩
 
-theorem psi_lin (c : Fin d → k) : psi k d (linForm k d c) = TrivSqZeroExt.inr c := by
-  rw [linForm, map_sum]
-  simp_rw [map_smul, psi_X]
-  refine TrivSqZeroExt.ext ?_ ?_
-  · simp [TrivSqZeroExt.fst_sum]
-  · funext j
-    simp [TrivSqZeroExt.snd_sum, Finset.sum_apply, Pi.single_apply]
-
-theorem fst_psi_of_mem {p : MvPolynomial (Fin d) k} (hp : p ∈ originIdeal k d) :
-    (psi k d p).fst = 0 := by
-  have hp' : p ∈ Submodule.span (MvPolynomial (Fin d) k)
-      (Set.range (X : Fin d → MvPolynomial (Fin d) k)) := hp
-  clear hp
-  induction hp' using Submodule.span_induction with
-  | mem x hx =>
-    obtain ⟨i, rfl⟩ := hx
-    rw [psi_X]
-    rfl
-  | zero => simp
-  | add x y _ _ hx hy => simp [hx, hy]
-  | smul r x _ hx => simp [hx]
-
-theorem psi_sq {p : MvPolynomial (Fin d) k} (hp : p ∈ originIdeal k d ^ 2) : psi k d p = 0 := by
-  have h : originIdeal k d ^ 2 ≤ RingHom.ker (psi k d) := by
-    rw [pow_two, Ideal.mul_le]
-    intro r hr s hs
-    rw [RingHom.mem_ker, map_mul]
-    refine TrivSqZeroExt.ext ?_ ?_
-    · simp [fst_psi_of_mem hr, fst_psi_of_mem hs]
-    · simp [TrivSqZeroExt.snd_mul, fst_psi_of_mem hr, fst_psi_of_mem hs]
-  exact h hp
-
-theorem lin_mem (c : Fin d → k) : linForm k d c ∈ originIdeal k d := by
-  rw [linForm]
-  refine Ideal.sum_mem _ (fun i _ => ?_)
+lemma L_mem (c : Fin d → k) : L c ∈ originIdeal k d := by
+  rw [L_apply, linForm]
+  refine Ideal.sum_mem _ fun i _ => ?_
   rw [smul_eq_C_mul]
-  exact Ideal.mul_mem_left _ _ (Ideal.subset_span ⟨i, rfl⟩)
+  exact Ideal.mul_mem_left _ _ (X_mem i)
 
-theorem linForm_single (i : Fin d) (a : k) : linForm k d (Pi.single i a) = C a * X i := by
-  rw [linForm, ← smul_eq_C_mul, Finset.sum_eq_single i]
-  · simp
-  · intro j _ hj
-    simp [Pi.single_apply, hj]
-  · intro h
-    exact absurd (Finset.mem_univ i) h
+lemma aeval_L (c : Fin d → k) : aeval (0 : Fin d → k) (L c) = 0 := by
+  simp [L_apply, linForm]
 
-theorem decomp (p : MvPolynomial (Fin d) k) :
-    ∃ (a : k) (b : Fin d → k) (q : MvPolynomial (Fin d) k), q ∈ originIdeal k d ^ 2 ∧
-      p = C a + linForm k d b + q := by
-  induction p using MvPolynomial.induction_on
-  next a =>
-    exact ⟨a, 0, 0, Submodule.zero_mem _, by simp [linForm_zero]⟩
-  next p q hp hq =>
-    obtain ⟨a, b, r, hr, rfl⟩ := hp
-    obtain ⟨a', b', r', hr', rfl⟩ := hq
-    exact ⟨a + a', b + b', r + r', add_mem hr hr', by rw [C_add, linForm_add]; ring⟩
-  next p i hp =>
-    obtain ⟨a, b, r, hr, rfl⟩ := hp
-    refine ⟨0, Pi.single i a, linForm k d b * X i + r * X i, add_mem ?_ ?_, ?_⟩
-    · rw [pow_two]
-      exact Ideal.mul_mem_mul (lin_mem b) (Ideal.subset_span ⟨i, rfl⟩)
-    · exact Ideal.mul_mem_right _ _ hr
-    · rw [linForm_single, C_0]
-      ring
+lemma cc_L (c : Fin d → k) : constantCoeff (L c) = 0 := by
+  simp [L_apply, linForm]
 
-noncomputable def T (W : Submodule k (Fin d → k)) : Ideal (MvPolynomial (Fin d) k) where
-  carrier := {p | (psi k d p).fst = 0 ∧ (psi k d p).snd ∈ W}
-  add_mem' := by
-    intro x y hx hy
-    simp only [Set.mem_setOf_eq, map_add, TrivSqZeroExt.fst_add, TrivSqZeroExt.snd_add] at *
-    exact ⟨by rw [hx.1, hy.1, add_zero], W.add_mem hx.2 hy.2⟩
+lemma lin_X (j : Fin d) : lin (X j : MvPolynomial (Fin d) k) = Pi.single j 1 := by
+  funext i
+  rw [lin_apply, pderiv_X]
+  by_cases h : i = j
+  · subst h; simp
+  · simp [Pi.single_apply, h, Ne.symm h, eq_comm]
+
+lemma lin_L (c : Fin d → k) : lin (L c) = c := by
+  rw [L_apply, linForm, map_sum]
+  simp only [map_smul, lin_X]
+  funext i
+  simp [Pi.single_apply]
+
+lemma lin_mul (p q : MvPolynomial (Fin d) k) :
+    lin (p * q) = aeval (0 : Fin d → k) p • lin q + aeval (0 : Fin d → k) q • lin p := by
+  funext i
+  simp [lin_apply, Derivation.leibniz]
+
+lemma L_single (j : Fin d) (a : k) : L (a • Pi.single j 1) = C a * (X j : MvPolynomial (Fin d) k) := by
+  rw [map_smul, L_apply, linForm, smul_eq_C_mul]
+  congr 1
+  simp [Pi.single_apply]
+
+lemma sub_mem_of (p : MvPolynomial (Fin d) k)
+    (h : p - C (aeval (0 : Fin d → k) p) - L (lin p) ∈ originIdeal k d ^ 2) :
+    p - C (aeval (0 : Fin d → k) p) ∈ originIdeal k d := by
+  have := Ideal.add_mem _ (Ideal.pow_le_self two_ne_zero h) (L_mem (lin p))
+  simpa using this
+
+lemma taylor (p : MvPolynomial (Fin d) k) :
+    p - C (aeval (0 : Fin d → k) p) - L (lin p) ∈ originIdeal k d ^ 2 := by
+  induction p using MvPolynomial.induction_on with
+  | C a =>
+    have : lin (C a : MvPolynomial (Fin d) k) = 0 := by funext i; simp [lin_apply]
+    simp [this]
+  | add p q hp hq =>
+    convert Ideal.add_mem _ hp hq using 1
+    simp only [map_add]; ring
+  | mul_X p j hp =>
+    have h := Ideal.mul_mem_mul (sub_mem_of p hp) (X_mem (k := k) j)
+    rw [← pow_two] at h
+    convert h using 1
+    rw [lin_mul, lin_X]
+    simp only [map_mul, aeval_X, Pi.zero_apply, zero_smul, add_zero, L_single, mul_zero, map_zero]
+    ring
+
+def J (W : Submodule k (Fin d → k)) : Ideal (MvPolynomial (Fin d) k) where
+  carrier := {p | aeval (0 : Fin d → k) p = 0 ∧ lin p ∈ W}
   zero_mem' := by simp
+  add_mem' := by
+    rintro a b ⟨h1, h2⟩ ⟨h3, h4⟩
+    exact ⟨by rw [map_add, h1, h3, add_zero], by rw [map_add]; exact W.add_mem h2 h4⟩
   smul_mem' := by
-    intro r x hx
-    simp only [Set.mem_setOf_eq, smul_eq_mul, map_mul, TrivSqZeroExt.fst_mul,
-      TrivSqZeroExt.snd_mul] at *
-    refine ⟨by rw [hx.1, mul_zero], ?_⟩
-    rw [hx.1]
-    simp only [MulOpposite.op_zero, zero_smul, add_zero]
-    exact W.smul_mem _ hx.2
+    rintro r p ⟨h1, h2⟩
+    refine ⟨by rw [smul_eq_mul, map_mul, h1, mul_zero], ?_⟩
+    rw [smul_eq_mul, lin_mul, h1, zero_smul, add_zero]
+    exact W.smul_mem _ h2
 
-theorem mem_T {W : Submodule k (Fin d → k)} {p : MvPolynomial (Fin d) k} :
-    p ∈ T W ↔ (psi k d p).fst = 0 ∧ (psi k d p).snd ∈ W := Iff.rfl
+lemma mem_J (W : Submodule k (Fin d → k)) (p : MvPolynomial (Fin d) k) :
+    p ∈ J W ↔ aeval (0 : Fin d → k) p = 0 ∧ lin p ∈ W := Iff.rfl
 
-theorem fat_eq_T (W : Submodule k (Fin d → k)) : fatIdeal k d W = T W := by
+lemma origin_zero {p : MvPolynomial (Fin d) k} (h : p ∈ originIdeal k d) :
+    aeval (0 : Fin d → k) p = 0 := by
+  have : originIdeal k d ≤ RingHom.ker (aeval (R := k) (0 : Fin d → k)) := by
+    apply Ideal.span_le.mpr
+    rintro _ ⟨i, rfl⟩
+    simp [RingHom.mem_ker]
+  exact this h
+
+lemma mem_origin {p : MvPolynomial (Fin d) k} (h : aeval (0 : Fin d → k) p = 0) :
+    p ∈ originIdeal k d := by
+  simpa [h] using sub_mem_of p (taylor p)
+
+lemma fat_eq (W : Submodule k (Fin d → k)) : fatIdeal k d W = J W := by
   apply le_antisymm
-  · refine sup_le (Ideal.span_le.2 ?_) (fun p hp => ?_)
-    · rintro _ ⟨w, hw, rfl⟩
-      show (psi k d (linForm k d w)).fst = 0 ∧ (psi k d (linForm k d w)).snd ∈ W
-      rw [psi_lin]
-      exact ⟨rfl, hw⟩
-    · rw [mem_T, psi_sq hp]
-      exact ⟨rfl, W.zero_mem⟩
-  · intro p hp
-    obtain ⟨a, b, q, hq, rfl⟩ := decomp p
-    rw [mem_T, map_add, map_add, psi_C, psi_lin, psi_sq hq] at hp
-    simp only [TrivSqZeroExt.fst_add, TrivSqZeroExt.fst_inl, TrivSqZeroExt.fst_inr,
-      TrivSqZeroExt.fst_zero, TrivSqZeroExt.snd_add, TrivSqZeroExt.snd_inl,
-      TrivSqZeroExt.snd_inr, TrivSqZeroExt.snd_zero, add_zero, zero_add] at hp
-    obtain ⟨rfl, hb⟩ := hp
-    rw [C_0, zero_add]
-    unfold fatIdeal
-    exact Ideal.add_mem _ (Ideal.mem_sup_left (Ideal.subset_span ⟨b, hb, rfl⟩))
-      (Ideal.mem_sup_right hq)
+  · refine sup_le (Ideal.span_le.mpr ?_) ?_
+    · rintro _ ⟨c, hc, rfl⟩
+      exact ⟨aeval_L c, by rw [← L_apply, lin_L]; exact hc⟩
+    · rw [pow_two, Ideal.mul_le]
+      intro r hr s hs
+      rw [mem_J, map_mul, lin_mul, origin_zero hr, origin_zero hs]
+      simp
+  · rintro p ⟨h1, h2⟩
+    have h := taylor p
+    rw [h1, map_zero, sub_zero] at h
+    have h3 : L (lin p) ∈ fatIdeal k d W :=
+      Ideal.mem_sup_left (Ideal.subset_span ⟨_, h2, rfl⟩)
+    have h4 := Ideal.add_mem (fatIdeal k d W) (Ideal.mem_sup_right h) h3
+    rwa [sub_add_cancel] at h4
 
-theorem mem_fat_lin {W : Submodule k (Fin d → k)} (w : Fin d → k) :
-    linForm k d w ∈ fatIdeal k d W ↔ w ∈ W := by
-  rw [fat_eq_T, mem_T, psi_lin]
-  simp
+def phi (W : Submodule k (Fin d → k)) :
+    MvPolynomial (Fin d) k →ₗ[k] k × ((Fin d → k) ⧸ W) :=
+  (aeval (R := k) (0 : Fin d → k)).toLinearMap.prod (W.mkQ ∘ₗ lin)
 
-noncomputable def g (W : Submodule k (Fin d → k)) :
-    MvPolynomial (Fin d) k →ₗ[k] k × ((Fin d → k) ⧸ W) where
-  toFun p := ((psi k d p).fst, W.mkQ (psi k d p).snd)
-  map_add' p q := by simp
-  map_smul' c p := by simp
+lemma phi_surj (W : Submodule k (Fin d → k)) : Function.Surjective (phi W) := by
+  rintro ⟨a, b⟩
+  obtain ⟨c, rfl⟩ := W.mkQ_surjective b
+  refine ⟨C a + L c, ?_⟩
+  have : lin (C a : MvPolynomial (Fin d) k) = 0 := by funext i; simp [lin_apply]
+  simp [phi, cc_L, lin_L, this]
 
-theorem ker_g (W : Submodule k (Fin d → k)) :
-    LinearMap.ker (g W) = (fatIdeal k d W).restrictScalars k := by
+lemma phi_ker (W : Submodule k (Fin d → k)) :
+    LinearMap.ker (phi W) = (fatIdeal k d W).restrictScalars k := by
   ext p
-  rw [LinearMap.mem_ker, Submodule.restrictScalars_mem, fat_eq_T, mem_T]
-  simp [g, Prod.ext_iff, Submodule.Quotient.mk_eq_zero]
+  rw [fat_eq, Submodule.restrictScalars_mem, mem_J]
+  simp [phi]
 
-theorem g_surj (W : Submodule k (Fin d → k)) : Function.Surjective (g W) := by
-  rintro ⟨a, v⟩
-  obtain ⟨b, rfl⟩ := W.mkQ_surjective v
-  refine ⟨C a + linForm k d b, ?_⟩
-  have e1 : psi k d (C a + linForm k d b) = TrivSqZeroExt.inl a + TrivSqZeroExt.inr b := by
-    rw [map_add, psi_C, psi_lin]
-  show ((psi k d (C a + linForm k d b)).fst, W.mkQ (psi k d (C a + linForm k d b)).snd) =
-    (a, W.mkQ b)
-  rw [e1]
-  simp
-
-theorem finrank_fat (W : Submodule k (Fin d → k)) :
+lemma finrank_fat (W : Submodule k (Fin d → k)) :
     Module.finrank k (MvPolynomial (Fin d) k ⧸ fatIdeal k d W) + Module.finrank k W = d + 1 := by
-  have e : (MvPolynomial (Fin d) k ⧸ fatIdeal k d W) ≃ₗ[k] k × ((Fin d → k) ⧸ W) :=
-    ((Submodule.Quotient.restrictScalarsEquiv k (fatIdeal k d W)).symm.trans
-      (Submodule.quotEquivOfEq _ _ (ker_g W).symm)).trans
-      ((g W).quotKerEquivOfSurjective (g_surj W))
-  rw [e.finrank_eq, Module.finrank_prod, Module.finrank_self]
-  have := Submodule.finrank_quotient_add_finrank W
-  rw [Module.finrank_fin_fun] at this
+  have e := ((Submodule.quotEquivOfEq _ _ (phi_ker W).symm).trans
+    ((phi W).quotKerEquivOfSurjective (phi_surj W))).finrank_eq
+  have e' : Module.finrank k (MvPolynomial (Fin d) k ⧸ fatIdeal k d W) =
+    Module.finrank k (k × ((Fin d → k) ⧸ W)) := e
+  have h := W.finrank_quotient_add_finrank
+  rw [Module.finrank_fin_fun] at h
+  rw [e', Module.finrank_prod, Module.finrank_self]
   omega
 
-theorem converse (I : Ideal (MvPolynomial (Fin d) k))
-    (h3 : Module.finrank k (MvPolynomial (Fin d) k ⧸ I) = 3)
-    (ht : 3 ≤ Module.finrank k (MvPolynomial (Fin d) k ⧸ (I ⊔ originIdeal k d ^ 2))) :
-    ∃ W : Submodule k (Fin d → k), Module.finrank k W + 2 = d ∧ I = fatIdeal k d W := by
-  haveI : Module.Finite k (MvPolynomial (Fin d) k ⧸ I) := Module.finite_of_finrank_pos (by omega)
+lemma sq_le (I : Ideal (MvPolynomial (Fin d) k))
+    (h : Module.finrank k (MvPolynomial (Fin d) k ⧸ I) = 3)
+    (h' : 3 ≤ Module.finrank k (MvPolynomial (Fin d) k ⧸ (I ⊔ originIdeal k d ^ 2))) :
+    originIdeal k d ^ 2 ≤ I := by
+  have : Module.Finite k (MvPolynomial (Fin d) k ⧸ I) :=
+    Module.finite_of_finrank_pos (by omega)
+  have : Module.Finite k (MvPolynomial (Fin d) k ⧸ (I ⊔ originIdeal k d ^ 2)) :=
+    Module.finite_of_finrank_pos (by omega)
   let f := (Ideal.Quotient.factorₐ k (le_sup_left : I ≤ I ⊔ originIdeal k d ^ 2)).toLinearMap
-  have hf : ∀ x, f (Ideal.Quotient.mk I x) = Ideal.Quotient.mk (I ⊔ originIdeal k d ^ 2) x :=
-    fun x => rfl
-  have fs : Function.Surjective f := by
-    intro y
-    obtain ⟨x, rfl⟩ := Ideal.Quotient.mk_surjective y
-    exact ⟨Ideal.Quotient.mk I x, hf x⟩
-  haveI : Module.Finite k (MvPolynomial (Fin d) k ⧸ (I ⊔ originIdeal k d ^ 2)) :=
-    Module.Finite.of_surjective f fs
-  have hle := LinearMap.finrank_range_le f
-  rw [LinearMap.range_eq_top.2 fs, finrank_top] at hle
-  have fi : Function.Injective f :=
-    (LinearMap.injective_iff_surjective_of_finrank_eq_finrank (by omega)).2 fs
-  have hm2 : originIdeal k d ^ 2 ≤ I := by
-    intro x hx
-    have h0 : f (Ideal.Quotient.mk I x) = f 0 := by
-      rw [hf, map_zero]
-      exact Ideal.Quotient.eq_zero_iff_mem.2 (Ideal.mem_sup_right hx)
-    exact Ideal.Quotient.eq_zero_iff_mem.1 (fi h0)
-  have hI : I ≠ ⊤ := by
-    rintro rfl
-    haveI : Subsingleton (MvPolynomial (Fin d) k ⧸ (⊤ : Ideal (MvPolynomial (Fin d) k))) :=
-      ⟨fun a b => by
-        obtain ⟨x, rfl⟩ := Ideal.Quotient.mk_surjective a
-        obtain ⟨y, rfl⟩ := Ideal.Quotient.mk_surjective b
-        exact Ideal.Quotient.eq.2 Submodule.mem_top⟩
-    rw [Module.finrank_zero_of_subsingleton] at h3
-    exact absurd h3 (by norm_num)
-  let L : (Fin d → k) →ₗ[k] MvPolynomial (Fin d) k :=
-    { toFun := linForm k d, map_add' := linForm_add, map_smul' := linForm_smul }
-  let W : Submodule k (Fin d → k) := (I.restrictScalars k).comap L
-  have hW : ∀ b, b ∈ W ↔ linForm k d b ∈ I := fun b => Iff.rfl
-  have hIW : I = fatIdeal k d W := by
-    apply le_antisymm
-    · intro p hp
-      obtain ⟨a, b, q, hq, rfl⟩ := decomp p
-      have hab : C a + linForm k d b ∈ I := by
-        have := I.sub_mem hp (hm2 hq)
-        simpa using this
-      have ha : a = 0 := by
-        by_contra ha
-        apply hI
-        have h1 : (C a + linForm k d b) * (C a - linForm k d b) ∈ I := I.mul_mem_right _ hab
-        have h2 : linForm k d b * linForm k d b ∈ I :=
-          hm2 (by rw [pow_two]; exact Ideal.mul_mem_mul (lin_mem b) (lin_mem b))
-        have h3' : C (a * a) ∈ I := by
-          have := I.add_mem h1 h2
-          rw [C_mul]
-          convert this using 1
-          ring
-        have h4 : C ((a * a)⁻¹) * C (a * a) ∈ I := I.mul_mem_left _ h3'
-        rw [← C_mul, inv_mul_cancel₀ (mul_ne_zero ha ha), C_1] at h4
-        exact (Ideal.eq_top_iff_one I).2 h4
-      subst ha
-      have hb : linForm k d b ∈ I := by simpa using hab
-      rw [C_0, zero_add]
-      unfold fatIdeal
-      exact Ideal.add_mem _ (Ideal.mem_sup_left (Ideal.subset_span ⟨b, (hW b).2 hb, rfl⟩))
-        (Ideal.mem_sup_right hq)
-    · unfold fatIdeal
-      refine sup_le (Ideal.span_le.2 ?_) hm2
-      rintro _ ⟨w, hw, rfl⟩
-      exact (hW w).1 hw
-  refine ⟨W, ?_, hIW⟩
-  have := finrank_fat W
-  rw [← hIW, h3] at this
-  omega
+  have hs : Function.Surjective f := Ideal.Quotient.factor_surjective le_sup_left
+  have hf := LinearMap.finrank_le_finrank_of_surjective hs
+  have hi := (LinearMap.injective_iff_surjective_of_finrank_eq_finrank (by omega)).mpr hs
+  intro p hp
+  apply Ideal.Quotient.eq_zero_iff_mem.mp
+  apply hi
+  rw [map_zero]
+  exact Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.mem_sup_right hp)
 
-end OMA.P293870
+lemma le_origin (I : Ideal (MvPolynomial (Fin d) k)) (hI : I ≠ ⊤)
+    (h : originIdeal k d ^ 2 ≤ I) {p : MvPolynomial (Fin d) k} (hp : p ∈ I) :
+    aeval (0 : Fin d → k) p = 0 := by
+  by_contra h0
+  apply hI
+  set a := aeval (0 : Fin d → k) p
+  have hq : (p - C a) ^ 2 ∈ I := h (Ideal.pow_mem_pow (sub_mem_of p (taylor p)) 2)
+  have hc : C (a ^ 2) ∈ I := by
+    have := Ideal.sub_mem _ hq (Ideal.mul_mem_right (p - 2 * C a) _ hp)
+    convert this using 1
+    rw [C_pow]; ring
+  exact Ideal.eq_top_of_isUnit_mem _ hc ((isUnit_iff_ne_zero.mpr (pow_ne_zero 2 h0)).map C)
 
-open OMA.P293870 in
+end
+end OMA_Helpers
+
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_293870.main := by
   intro k _ d
-  refine ⟨fun W hW => ?_, fun W W' h => ?_, fun I h3 ht => converse I h3 ht⟩
-  · have hle : originIdeal k d ^ 2 ≤ fatIdeal k d W := le_sup_right
-    have h3 : Module.finrank k (MvPolynomial (Fin d) k ⧸ fatIdeal k d W) = 3 := by
-      have := finrank_fat W
+  refine ⟨fun W hW => ?_, fun W W' h => ?_, fun I h h' => ?_⟩
+  · have h1 : originIdeal k d ^ 2 ≤ fatIdeal k d W := le_sup_right
+    have h2 := finrank_fat W
+    refine ⟨h1, ?_, by omega, ?_⟩
+    · rw [fat_eq]
+      exact fun p hp => mem_origin hp.1
+    · rw [sup_eq_left.mpr h1]; omega
+  · rw [fat_eq, fat_eq] at h
+    ext c
+    have := congrArg (fun K => L c ∈ K) h
+    simpa [mem_J, cc_L, lin_L] using this
+  · have hs := sq_le I h h'
+    have hI : I ≠ ⊤ := by
+      rintro rfl
+      have : Subsingleton (MvPolynomial (Fin d) k ⧸ (⊤ : Ideal (MvPolynomial (Fin d) k))) :=
+        Ideal.Quotient.subsingleton_iff.mpr rfl
+      rw [Module.finrank_zero_of_subsingleton] at h
       omega
-    refine ⟨hle, ?_, h3, ?_⟩
-    · unfold fatIdeal
-      refine sup_le (Ideal.span_le.2 ?_) (Ideal.pow_le_self two_ne_zero)
-      rintro _ ⟨w, _, rfl⟩
-      exact lin_mem w
-    · rw [sup_eq_left.2 hle]
-      exact h3
-  · ext w
-    rw [← mem_fat_lin (W := W), h, mem_fat_lin]
+    let W : Submodule k (Fin d → k) := (I.restrictScalars k).comap L
+    have e : I = fatIdeal k d W := by
+      apply le_antisymm
+      · intro p hp
+        have h0 := le_origin I hI hs hp
+        rw [fat_eq]
+        refine ⟨h0, ?_⟩
+        have ht := hs (taylor p)
+        rw [h0, map_zero, sub_zero] at ht
+        have := Ideal.sub_mem _ hp ht
+        rw [sub_sub_cancel] at this
+        exact this
+      · refine sup_le (Ideal.span_le.mpr ?_) hs
+        rintro _ ⟨c, hc, rfl⟩
+        exact hc
+    refine ⟨W, ?_, e⟩
+    have := finrank_fat W
+    rw [← e] at this
+    omega

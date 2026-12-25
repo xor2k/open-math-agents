@@ -1,106 +1,89 @@
 import OMAStatements.S_mo_80784
 
-open OMA.S_mo_80784 Polynomial
-
-namespace OMA.P80784
-
-theorem crit_val {K : Type} [Field K] (A B : K) (p q : ℕ) (hA : A ≠ 0) (hB : B ≠ 0) (hS : A + B ≠ 0) :
-    (A + B) ^ (p + q) / (A ^ p * B ^ q) * (A / (A + B)) ^ p * (B / (A + B)) ^ q = 1 := by
-  rw [div_pow, div_pow, pow_add]
-  field_simp
-
-theorem part1 (K : Type) [Field K] [CharZero K] (m n : ℕ) (hm : 0 < m) (hn : 0 < n) :
-      (belyi K m n).eval 0 = 0 ∧ (belyi K m n).eval 1 = 0 ∧
-      (belyi K m n).eval ((m : K) / ((m + n : ℕ) : K)) = 1 ∧
-      (∀ x : K, (derivative (belyi K m n)).eval x = 0 →
-        x = 0 ∨ x = 1 ∨ x = (m : K) / ((m + n : ℕ) : K)) ∧
-      (∀ x : K, (derivative (belyi K m n)).eval x = 0 →
-        (belyi K m n).eval x = 0 ∨ (belyi K m n).eval x = 1) := by
-  obtain ⟨a, rfl⟩ : ∃ a, m = a + 1 := ⟨m - 1, by omega⟩
-  obtain ⟨b, rfl⟩ : ∃ b, n = b + 1 := ⟨n - 1, by omega⟩
-  have hA : ((a + 1 : ℕ) : K) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero a
-  have hB : ((b + 1 : ℕ) : K) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero b
-  have hSn : ((a + 1 + (b + 1) : ℕ) : K) = ((a + 1 : ℕ) : K) + ((b + 1 : ℕ) : K) := by push_cast; ring
-  have hS : ((a + 1 + (b + 1) : ℕ) : K) ≠ 0 := by exact_mod_cast (by omega : a + 1 + (b + 1) ≠ 0)
-  obtain ⟨c, hc⟩ : ∃ c : K, c = ((a + 1 + (b + 1) : ℕ) : K) ^ (a + 1 + (b + 1)) /
-      (((a + 1 : ℕ) : K) ^ (a + 1) * ((b + 1 : ℕ) : K) ^ (b + 1)) := ⟨_, rfl⟩
-  have hc0 : c ≠ 0 := by
-    rw [hc]; exact div_ne_zero (pow_ne_zero _ hS) (mul_ne_zero (pow_ne_zero _ hA) (pow_ne_zero _ hB))
-  have hbel : belyi K (a + 1) (b + 1) = C c * X ^ (a + 1) * (1 - X) ^ (b + 1) := by
-    rw [hc]; rfl
-  have hev : ∀ x : K, (belyi K (a + 1) (b + 1)).eval x = c * x ^ (a + 1) * (1 - x) ^ (b + 1) := by
-    intro x; rw [hbel]; simp
-  have hder : ∀ x : K, (derivative (belyi K (a + 1) (b + 1))).eval x =
-      c * x ^ a * (1 - x) ^ b * (((a + 1 : ℕ) : K) - ((a + 1 + (b + 1) : ℕ) : K) * x) := by
-    intro x
-    rw [hbel]
-    simp only [derivative_mul, derivative_C, derivative_X_pow_succ, derivative_pow_succ, derivative_sub,
-      derivative_one, derivative_X, eval_mul, eval_add, eval_C, eval_pow, eval_X, eval_sub, eval_one,
-      eval_zero, zero_mul, zero_add]
-    push_cast
-    ring
-  have hlam : (1 : K) - ((a + 1 : ℕ) : K) / ((a + 1 + (b + 1) : ℕ) : K) =
-      ((b + 1 : ℕ) : K) / ((a + 1 + (b + 1) : ℕ) : K) := by
-    rw [hSn] at hS ⊢
-    field_simp
-    ring
-  have h0 : (belyi K (a + 1) (b + 1)).eval 0 = 0 := by rw [hev]; simp
-  have h1 : (belyi K (a + 1) (b + 1)).eval 1 = 0 := by rw [hev]; simp
-  have h2 : (belyi K (a + 1) (b + 1)).eval (((a + 1 : ℕ) : K) / ((a + 1 + (b + 1) : ℕ) : K)) = 1 := by
-    rw [hev, hlam, hc, hSn]
-    rw [hSn] at hS
-    exact crit_val _ _ _ _ hA hB hS
-  have hcrit : ∀ x : K, (derivative (belyi K (a + 1) (b + 1))).eval x = 0 →
-      x = 0 ∨ x = 1 ∨ x = ((a + 1 : ℕ) : K) / ((a + 1 + (b + 1) : ℕ) : K) := by
-    intro x hx
-    rw [hder] at hx
-    rcases mul_eq_zero.1 hx with h | h
-    · rcases mul_eq_zero.1 h with h | h
-      · rcases mul_eq_zero.1 h with h | h
-        · exact absurd h hc0
-        · exact Or.inl (eq_zero_of_pow_eq_zero h)
-      · right; left
-        have := eq_zero_of_pow_eq_zero h
-        linear_combination -this
-    · right; right
-      rw [eq_div_iff hS]
-      linear_combination -h
-  refine ⟨h0, h1, h2, hcrit, ?_⟩
-  intro x hx
-  rcases hcrit x hx with rfl | rfl | rfl
-  · exact Or.inl h0
-  · exact Or.inl h1
-  · exact Or.inr h2
-
-theorem part2 (q : ℚ) (h0 : q ≠ 0) (h1 : q ≠ 1) :
-    (0 < q ∧ q < 1) ∨ (0 < 1 / q ∧ 1 / q < 1) ∨ (0 < q / (q - 1) ∧ q / (q - 1) < 1) := by
-  rcases lt_or_gt_of_ne h0 with hq | hq
-  · right; right
-    have hq1 : q - 1 < 0 := by linarith
-    refine ⟨div_pos_of_neg_of_neg hq hq1, ?_⟩
-    rw [div_lt_one_of_neg hq1]
-    linarith
-  · rcases lt_or_gt_of_ne h1 with hq' | hq'
-    · exact Or.inl ⟨hq, hq'⟩
-    · right; left
-      exact ⟨by positivity, (div_lt_one (by linarith)).2 hq'⟩
-
-theorem part3 (q : ℚ) (h0 : 0 < q) (h1 : q < 1) :
-    ∃ m n : ℕ, 0 < m ∧ 0 < n ∧ q = (m : ℚ) / ((m + n : ℕ) : ℚ) := by
-  have hnum : 0 < q.num := Rat.num_pos.mpr h0
-  have hden : (0 : ℚ) < q.den := by exact_mod_cast q.pos
-  have hq : (q.num : ℚ) / q.den = q := Rat.num_div_den q
-  have hlt : q.num < q.den := by
-    have : (q.num : ℚ) / q.den < 1 := by rw [hq]; exact h1
-    rw [div_lt_one hden] at this
-    exact_mod_cast this
-  have e1 : ((q.num.toNat : ℕ) : ℤ) = q.num := Int.toNat_of_nonneg hnum.le
-  refine ⟨q.num.toNat, q.den - q.num.toNat, by omega, by omega, ?_⟩
-  have e2 : q.num.toNat + (q.den - q.num.toNat) = q.den := by omega
-  have e3 : ((q.num.toNat : ℕ) : ℚ) = (q.num : ℚ) := by exact_mod_cast e1
-  rw [e2, e3, hq]
-
-end OMA.P80784
-
-theorem OMA.solution : type_of% @OMA.S_mo_80784.main :=
-  ⟨OMA.P80784.part1, OMA.P80784.part2, OMA.P80784.part3⟩
+theorem OMA.solution : type_of% @OMA.S_mo_80784.main := by
+  open OMA.S_mo_80784 in
+  refine ⟨?_, ?_, ?_⟩
+  · intro K _ _ m n hm hn
+    have hm0 : (m : K) ≠ 0 := Nat.cast_ne_zero.mpr hm.ne'
+    have hn0 : (n : K) ≠ 0 := Nat.cast_ne_zero.mpr hn.ne'
+    have hmn0 : ((m + n : ℕ) : K) ≠ 0 := Nat.cast_ne_zero.mpr (by omega)
+    set c : K := ((m + n : ℕ) : K) ^ (m + n) / ((m : K) ^ m * (n : K) ^ n)
+    have hc0 : c ≠ 0 := div_ne_zero (pow_ne_zero _ hmn0)
+      (mul_ne_zero (pow_ne_zero _ hm0) (pow_ne_zero _ hn0))
+    have heval : ∀ x : K, (belyi K m n).eval x = c * x ^ m * (1 - x) ^ n := by
+      intro x; simp [belyi, c]
+    have hderiv : ∀ x : K, (Polynomial.derivative (belyi K m n)).eval x =
+        c * x ^ (m - 1) * (1 - x) ^ (n - 1) * ((m : K) - ((m + n : ℕ) : K) * x) := by
+      intro x
+      have h1 : Polynomial.derivative (1 - Polynomial.X : Polynomial K) = -1 := by
+        simp [Polynomial.derivative_sub]
+      rw [belyi]
+      change (Polynomial.derivative (Polynomial.C c * Polynomial.X ^ m * (1 - Polynomial.X) ^ n)).eval x = _
+      simp only [Polynomial.derivative_mul, Polynomial.derivative_C, zero_mul, zero_add,
+        Polynomial.derivative_pow, Polynomial.derivative_X, h1,
+        Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
+        Polynomial.eval_pow, Polynomial.eval_sub, Polynomial.eval_one, Polynomial.eval_X,
+        Polynomial.eval_neg, mul_one]
+      have hxm : x ^ m = x ^ (m - 1) * x := by
+        conv_lhs => rw [show m = (m - 1) + 1 by omega, pow_succ]
+      have h1xn : (1 - x) ^ n = (1 - x) ^ (n - 1) * (1 - x) := by
+        conv_lhs => rw [show n = (n - 1) + 1 by omega, pow_succ]
+      rw [hxm, h1xn]
+      push_cast
+      ring
+    have he0 : (belyi K m n).eval 0 = 0 := by
+      rw [heval, zero_pow hm.ne', mul_zero, zero_mul]
+    have he1 : (belyi K m n).eval 1 = 0 := by
+      rw [heval, sub_self, zero_pow hn.ne', mul_zero]
+    have hem : (belyi K m n).eval ((m : K) / ((m + n : ℕ) : K)) = 1 := by
+      rw [heval]
+      have hsub : (1 : K) - (m : K) / ((m + n : ℕ) : K) = (n : K) / ((m + n : ℕ) : K) := by
+        field_simp [hmn0]; push_cast; ring
+      rw [hsub, div_pow, div_pow]
+      dsimp only [c]
+      rw [pow_add]
+      field_simp [hm0, hn0, hmn0]
+    have hcrit : ∀ x : K, (Polynomial.derivative (belyi K m n)).eval x = 0 →
+        x = 0 ∨ x = 1 ∨ x = (m : K) / ((m + n : ℕ) : K) := by
+      intro x hx
+      rw [hderiv] at hx
+      by_cases hx0 : x = 0
+      · exact Or.inl hx0
+      by_cases hx1 : x = 1
+      · exact Or.inr (Or.inl hx1)
+      have h1x : (1 : K) - x ≠ 0 := sub_ne_zero.mpr (Ne.symm hx1)
+      have hlin : (m : K) - ((m + n : ℕ) : K) * x = 0 := by
+        have hnz : c * x ^ (m - 1) * (1 - x) ^ (n - 1) ≠ 0 :=
+          mul_ne_zero (mul_ne_zero hc0 (pow_ne_zero _ hx0)) (pow_ne_zero _ h1x)
+        exact (mul_eq_zero.mp hx).resolve_left hnz
+      refine Or.inr (Or.inr ?_)
+      rw [eq_div_iff hmn0]
+      linear_combination -hlin
+    refine ⟨he0, he1, hem, hcrit, fun x hx => ?_⟩
+    rcases hcrit x hx with rfl | rfl | rfl
+    · exact Or.inl he0
+    · exact Or.inl he1
+    · exact Or.inr hem
+  · intro q hq0 hq1
+    rcases lt_or_gt_of_ne hq0 with hneg | hpos
+    · refine Or.inr (Or.inr ⟨div_pos_of_neg_of_neg hneg (by linarith), ?_⟩)
+      rw [div_lt_one_of_neg (by linarith)]; linarith
+    · rcases lt_or_gt_of_ne hq1 with hlt1 | hgt1
+      · exact Or.inl ⟨hpos, hlt1⟩
+      · exact Or.inr (Or.inl ⟨div_pos one_pos hpos, (div_lt_one hpos).mpr hgt1⟩)
+  · intro q hq0 hq1
+    have hnum_pos : (0 : ℤ) < q.num := Rat.num_pos.mpr hq0
+    have hden_pos : (0 : ℕ) < q.den := q.pos
+    have hq_eq : q = (q.num : ℚ) / (q.den : ℚ) := (Rat.num_div_den q).symm
+    have hlt : q.num < (q.den : ℤ) := by
+      have h : (q.num : ℚ) < (q.den : ℚ) := by
+        have hd : (0 : ℚ) < (q.den : ℚ) := by exact_mod_cast hden_pos
+        rwa [hq_eq, div_lt_one hd] at hq1
+      exact_mod_cast h
+    refine ⟨q.num.natAbs, q.den - q.num.natAbs, by omega, by omega, ?_⟩
+    conv_lhs => rw [hq_eq]
+    have hm : ((q.num.natAbs : ℕ) : ℚ) = (q.num : ℚ) := by
+      have : ((q.num.natAbs : ℤ) : ℚ) = (q.num : ℚ) := congrArg (fun z : ℤ => (z : ℚ)) (Int.natAbs_of_nonneg hnum_pos.le)
+      simpa using this
+    have hsum : q.num.natAbs + (q.den - q.num.natAbs) = q.den := by omega
+    rw [hm, hsum]

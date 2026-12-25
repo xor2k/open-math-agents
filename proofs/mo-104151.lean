@@ -1,441 +1,328 @@
 import OMAStatements.S_mo_104151
+import Mathlib
 
-namespace OMA.P_mo_104151
-
+namespace OMA_Helpers
 open OMA.S_mo_104151 FirstOrder
 
-/-! ### Finite fields as points of rings of finite type over the integers -/
-
-lemma jac_int : IsJacobsonRing ℤ := by
+theorem jacZ : IsJacobsonRing ℤ := by
   rw [isJacobsonRing_iff_prime_eq]
   intro P hP
-  by_cases h : P = ⊥
-  · subst h
-    refine le_antisymm (fun x hx => ?_) Ideal.le_jacobson
-    rw [Ideal.mem_bot]
-    by_contra hx0
-    obtain ⟨p, hp, hpp⟩ := Nat.exists_infinite_primes (x.natAbs + 1)
-    have hpZ : Prime (p : ℤ) := Nat.prime_iff_prime_int.1 hpp
-    have hprime : (Ideal.span {(p : ℤ)}).IsPrime := (Ideal.span_singleton_prime hpZ.ne_zero).2 hpZ
-    have hmax : (Ideal.span {(p : ℤ)}).IsMaximal :=
-      hprime.isMaximal (by rw [Ne, Ideal.span_singleton_eq_bot]; exact hpZ.ne_zero)
-    have hm : x ∈ Ideal.span {(p : ℤ)} := by
-      rw [Ideal.jacobson, Submodule.mem_sInf] at hx
-      exact hx _ ⟨bot_le, hmax⟩
-    rw [Ideal.mem_span_singleton] at hm
-    have h1 := Int.natAbs_dvd_natAbs.2 hm
-    rw [Int.natAbs_natCast] at h1
-    have h2 := Nat.le_of_dvd (Int.natAbs_pos.2 hx0) h1
+  by_cases h0 : P = ⊥
+  · subst h0
+    rw [eq_bot_iff]
+    intro n hn
+    by_contra hne
+    have hn0 : n ≠ 0 := by simpa using hne
+    obtain ⟨p, hp1, hp2⟩ := Nat.exists_infinite_primes (n.natAbs + 1)
+    have hpi : Prime (p : ℤ) := Nat.prime_iff_prime_int.mp hp2
+    have hm : (Ideal.span {(p : ℤ)}).IsMaximal :=
+      PrincipalIdealRing.isMaximal_of_irreducible hpi.irreducible
+    have := (Ideal.mem_sInf.mp hn) (I := Ideal.span {(p : ℤ)}) ⟨bot_le, hm⟩
+    rw [Ideal.mem_span_singleton] at this
+    have h3 := Int.natAbs_dvd_natAbs.mpr this
+    have h4 := Nat.le_of_dvd (Int.natAbs_pos.mpr hn0) h3
+    simp at h4
     omega
-  · haveI : P.IsMaximal := hP.isMaximal h
+  · have := hP.isMaximal h0
     exact Ideal.jacobson_eq_self_of_isMaximal
 
-lemma finite_field (k : Type) [Field k] [inst : Algebra ℤ k] [Algebra.FiniteType ℤ k] : Finite k := by
-  obtain rfl : inst = Ring.toIntAlgebra k := Subsingleton.elim _ _
-  haveI := jac_int
-  haveI : Module.Finite ℤ k := finite_of_finite_type_of_isJacobsonRing ℤ k
-  by_cases hinj : Function.Injective (algebraMap ℤ k)
-  · exact absurd (isField_of_isIntegral_of_isField hinj (Field.toIsField k)) Int.not_isField
-  · have : ∃ n : ℤ, n ≠ 0 ∧ (n : k) = 0 := by
-      rw [injective_iff_map_eq_zero] at hinj
-      push Not at hinj
-      obtain ⟨n, h1, h2⟩ := hinj
-      exact ⟨n, h2, by rwa [eq_intCast] at h1⟩
-    obtain ⟨n, hn, hn0⟩ := this
-    apply Module.finite_of_fg_torsion k
-    intro x
-    refine ⟨⟨n, mem_nonZeroDivisors_of_ne_zero hn⟩, ?_⟩
-    show n • x = 0
-    rw [zsmul_eq_mul, hn0, zero_mul]
+theorem finField (k : Type) [Field k] (f : ℤ →+* k) (hft : f.FiniteType) : Finite k := by
+  have := jacZ
+  rw [Subsingleton.elim f (algebraMap ℤ k)] at hft
+  have hft' : Algebra.FiniteType ℤ k := RingHom.finiteType_algebraMap.mp hft
+  have hf : Module.Finite ℤ k := finite_of_finite_type_of_isJacobsonRing ℤ k
+  have hni : ¬ Function.Injective (algebraMap ℤ k) := by
+    intro hi
+    have : Algebra.IsIntegral ℤ k := inferInstance
+    exact Int.not_isField (isField_of_isIntegral_of_isField hi (Field.toIsField k))
+  rw [injective_iff_map_eq_zero] at hni
+  push Not at hni
+  obtain ⟨n, hn, hn0⟩ := hni
+  have hfg : AddGroup.FG k := Module.Finite.iff_addGroup_fg.mp hf
+  refine AddCommGroup.finite_of_fg_torsion k ?_
+  intro x
+  rw [isOfFinAddOrder_iff_zsmul_eq_zero]
+  exact ⟨n, hn0, by rw [zsmul_eq_mul, ← eq_intCast (algebraMap ℤ k), hn, zero_mul]⟩
 
-lemma field_point (R : Type) [CommRing R] [IsDomain R] [Algebra.FiniteType ℤ R] (δ : R) (hδ : δ ≠ 0) :
-    ∃ (k : Type) (_ : Field k) (_ : Finite k) (ψ : R →+* k), ψ δ ≠ 0 := by
-  haveI := jac_int
-  haveI : IsJacobsonRing R := isJacobsonRing_of_finiteType (A := ℤ)
-  have h1 : (⊥ : Ideal R).jacobson = ⊥ := IsJacobsonRing.out ‹_› (Ideal.isPrime_bot).isRadical
-  have h2 : δ ∉ (⊥ : Ideal R).jacobson := by
-    rw [h1, Ideal.mem_bot]; exact hδ
-  rw [Ideal.jacobson, Submodule.mem_sInf] at h2
-  push Not at h2
-  obtain ⟨m, ⟨-, hm⟩, hδm⟩ := h2
-  letI := Ideal.Quotient.field m
-  haveI : Algebra.FiniteType ℤ (R ⧸ m) :=
-    Algebra.FiniteType.of_surjective (Ideal.Quotient.mkₐ ℤ m) (Ideal.Quotient.mkₐ_surjective ℤ m)
-  refine ⟨R ⧸ m, inferInstance, finite_field _, Ideal.Quotient.mk m, ?_⟩
-  rw [Ne, Ideal.Quotient.eq_zero_iff_mem]
-  exact hδm
-
-/-! ### Residual finiteness -/
-
-lemma bound (l : List ℕ) : ∃ N, ∀ i ∈ l, i < N := by
-  induction l with
-  | nil => exact ⟨0, by simp⟩
-  | cons a l ih =>
-    obtain ⟨N, hN⟩ := ih
-    refine ⟨max N (a + 1), fun i hi => ?_⟩
-    rcases List.mem_cons.1 hi with rfl | h
-    · exact lt_of_lt_of_le (Nat.lt_succ_self _) (le_max_right _ _)
-    · exact lt_of_lt_of_le (hN i h) (le_max_left _ _)
-
-lemma bound_inst (q : Instance ℕ) : ∃ N, (∀ e ∈ q.1, (∀ i ∈ e.1, i < N) ∧ ∀ i ∈ e.2, i < N) ∧
-    (∀ i ∈ q.2.1, i < N) ∧ ∀ i ∈ q.2.2, i < N := by
-  obtain ⟨N, hN⟩ := bound ((q.1.flatMap fun e => e.1 ++ e.2) ++ (q.2.1 ++ q.2.2))
-  refine ⟨N, fun e he => ⟨fun i hi => hN i ?_, fun i hi => hN i ?_⟩, fun i hi => hN i ?_, fun i hi => hN i ?_⟩
-  · exact List.mem_append_left _ (List.mem_flatMap.2 ⟨e, he, List.mem_append_left _ hi⟩)
-  · exact List.mem_append_left _ (List.mem_flatMap.2 ⟨e, he, List.mem_append_right _ hi⟩)
-  · exact List.mem_append_right _ (List.mem_append_left _ hi)
-  · exact List.mem_append_right _ (List.mem_append_right _ hi)
-
-variable {K : Type} [Field K]
-
-lemma rf_matrix (q : Instance ℕ) (hq : HoldsInFiniteMonoids q) (n : ℕ) (A : ℕ → Matrix (Fin n) (Fin n) K)
-    (h : ∀ e ∈ q.1, (e.1.map A).prod = (e.2.map A).prod) : (q.2.1.map A).prod = (q.2.2.map A).prod := by
-  by_contra hne
-  have : ∃ r s, (q.2.1.map A).prod r s ≠ (q.2.2.map A).prod r s := by
-    by_contra hh
-    push Not at hh
-    exact hne (Matrix.ext hh)
-  obtain ⟨r, s, hrs⟩ := this
-  obtain ⟨N, hN1, hN2, hN3⟩ := bound_inst q
-  let T : Set K := Set.range fun t : Fin N × Fin n × Fin n => A t.1 t.2.1 t.2.2
-  let R : Subalgebra ℤ K := Algebra.adjoin ℤ T
-  haveI : Algebra.FiniteType ℤ R :=
-    (Subalgebra.fg_iff_finiteType R).1 (Subalgebra.fg_def.2 ⟨T, Set.finite_range _, rfl⟩)
-  let A' : ℕ → Matrix (Fin n) (Fin n) R := fun i =>
-    if h : i < N then fun r s => ⟨A i r s, Algebra.subset_adjoin ⟨(⟨i, h⟩, r, s), rfl⟩⟩ else 1
-  let φ : R →+* K := R.val.toRingHom
-  have hφ : Function.Injective φ := Subtype.val_injective
-  have hA : ∀ i, i < N → φ.mapMatrix (A' i) = A i := by
-    intro i hi
-    have hi' : A' i = fun r s => ⟨A i r s, Algebra.subset_adjoin ⟨(⟨i, hi⟩, r, s), rfl⟩⟩ := dif_pos hi
-    rw [hi']
-    rfl
-  have hw : ∀ w : List ℕ, (∀ i ∈ w, i < N) → φ.mapMatrix (w.map A').prod = (w.map A).prod := by
-    intro w hw
-    rw [map_list_prod, List.map_map]
-    congr 1
-    exact List.map_congr_left fun i hi => hA i (hw i hi)
-  let δ : R := (q.2.1.map A').prod r s - (q.2.2.map A').prod r s
-  have hδ : δ ≠ 0 := by
-    intro h0
-    apply hrs
-    rw [← hw _ hN2, ← hw _ hN3]
-    show φ _ = φ _
-    rw [sub_eq_zero.1 h0]
-  obtain ⟨k, _, _, ψ, hψ⟩ := field_point R δ hδ
-  have key := hq (Matrix (Fin n) (Fin n) k) (fun i => ψ.mapMatrix (A' i)) (by
-    intro e he
-    have e1 : (e.1.map A').prod = (e.2.map A').prod := by
-      have h1 := h e he
-      rw [← hw _ (hN1 e he).1, ← hw _ (hN1 e he).2] at h1
-      ext r s
-      have := congrFun (congrFun h1 r) s
-      exact congrArg Subtype.val (hφ this)
-    have h2 := congrArg ψ.mapMatrix e1
-    rw [map_list_prod, map_list_prod, List.map_map, List.map_map] at h2
-    exact h2)
-  have key2 : ψ.mapMatrix (q.2.1.map A').prod = ψ.mapMatrix (q.2.2.map A').prod := by
-    rw [map_list_prod, map_list_prod, List.map_map, List.map_map]
-    exact key
-  apply hψ
-  rw [map_sub, sub_eq_zero]
-  exact congrFun (congrFun key2 r) s
-
-lemma rf_end (q : Instance ℕ) (hq : HoldsInFiniteMonoids q) (W : Type) [AddCommGroup W] [Module K W]
-    [FiniteDimensional K W] (A : ℕ → Module.End K W)
-    (h : ∀ e ∈ q.1, (e.1.map A).prod = (e.2.map A).prod) : (q.2.1.map A).prod = (q.2.2.map A).prod := by
-  let Φ : Module.End K W ≃ₐ[K] Matrix (Fin (Module.finrank K W)) (Fin (Module.finrank K W)) K :=
-    LinearMap.toMatrixAlgEquiv (Module.finBasis K W)
-  have hw : ∀ w : List ℕ, Φ (w.map A).prod = (w.map fun i => Φ (A i)).prod := by
+/-- Malcev for matrices. -/
+theorem malcev (K : Type) [Field K] (n : Type) [Fintype n] [DecidableEq n]
+    (g : Bool → Matrix n n K) (u v : List Bool) (h : (u.map g).prod ≠ (v.map g).prod) :
+    ∃ (T : Type) (_ : Monoid T) (_ : Finite T) (h : Bool → T),
+      (∀ u v : List Bool, (u.map g).prod = (v.map g).prod → (u.map h).prod = (v.map h).prod) ∧
+      (u.map h).prod ≠ (v.map h).prod := by
+  classical
+  let s : Set K := Set.range fun p : Bool × n × n => g p.1 p.2.1 p.2.2
+  let R := Algebra.adjoin ℤ s
+  have hft : Algebra.FiniteType ℤ R := Algebra.FiniteType.adjoin_of_finite (Set.finite_range _)
+  have := jacZ
+  have hJ : IsJacobsonRing R := isJacobsonRing_of_finiteType (A := ℤ)
+  let g' : Bool → Matrix n n R := fun b i j => ⟨g b i j, Algebra.subset_adjoin ⟨(b, i, j), rfl⟩⟩
+  let φ : Matrix n n R →+* Matrix n n K := (R.val.toRingHom).mapMatrix
+  have hφ : Function.Injective φ := by
+    intro A B hAB
+    ext i j
+    exact congrFun (congrFun hAB i) j
+  have hg : ∀ w : List Bool, φ (w.map g').prod = (w.map g).prod := by
     intro w
     rw [map_list_prod, List.map_map]
     rfl
-  apply Φ.injective
-  rw [hw, hw]
-  refine rf_matrix q hq _ _ fun e he => ?_
-  rw [← hw, ← hw, h e he]
+  have hne : (u.map g').prod ≠ (v.map g').prod := fun e => h (by rw [← hg, ← hg, e])
+  obtain ⟨i, j, hij⟩ : ∃ i j, (u.map g').prod i j ≠ (v.map g').prod i j := by
+    by_contra hc
+    push Not at hc
+    exact hne (Matrix.ext hc)
+  have hjb : (⊥ : Ideal R).jacobson = ⊥ := isJacobsonRing_iff_prime_eq.mp hJ ⊥ Ideal.isPrime_bot
+  have hc : (u.map g').prod i j - (v.map g').prod i j ∉ (⊥ : Ideal R).jacobson := by
+    rw [hjb]
+    simpa [sub_eq_zero] using hij
+  rw [Ideal.jacobson, Ideal.mem_sInf] at hc
+  push Not at hc
+  obtain ⟨m, ⟨-, hm⟩, hcm⟩ := hc
+  have hfk : Finite (R ⧸ m) := by
+    letI := Ideal.Quotient.field m
+    exact finField (R ⧸ m) ((Ideal.Quotient.mk m).comp (algebraMap ℤ R))
+      ((RingHom.FiniteType.of_surjective _ Ideal.Quotient.mk_surjective).comp
+        (RingHom.finiteType_algebraMap.mpr hft))
+  let ψ : Matrix n n R →+* Matrix n n (R ⧸ m) := (Ideal.Quotient.mk m).mapMatrix
+  have hψ : ∀ w : List Bool, (w.map fun b => ψ (g' b)).prod = ψ (w.map g').prod := by
+    intro w
+    rw [map_list_prod, List.map_map]
+    rfl
+  refine ⟨Matrix n n (R ⧸ m), inferInstance, inferInstance, fun b => ψ (g' b), ?_, ?_⟩
+  · intro u v huv
+    rw [hψ, hψ]
+    congr 1
+    apply hφ
+    rw [hg, hg, huv]
+  · rw [hψ, hψ]
+    intro e
+    apply hcm
+    rw [← Ideal.Quotient.eq]
+    exact congrFun (congrFun e i) j
 
-/-! ### The translation of words -/
+/-- false is the projection, true is the shift. -/
+def enc (u : List ℕ) : List Bool := u.flatMap (fun i => false :: List.replicate (i + 1) true)
 
-/-- The letter i becomes the word y x^(i+1), and a word is closed by y.  Here y is false and x is true. -/
-def trWord (w : List ℕ) : List Bool :=
-  (w.flatMap fun i => false :: (List.range (i + 1)).map fun _ => true) ++ [false]
+def enc1 (u : List ℕ) : List Bool := enc u ++ [false]
 
-def tr (q : Instance ℕ) : Instance Bool :=
-  (q.1.map fun e => (trWord e.1, trWord e.2), (trWord q.2.1, trWord q.2.2))
+def red (q : Instance ℕ) : Instance Bool :=
+  (([false, false], [false]) :: q.1.map (fun e => (enc1 e.1, enc1 e.2)), (enc1 q.2.1, enc1 q.2.2))
 
-lemma trWord_primrec : Primrec trWord := by
-  refine Primrec.list_append.comp (Primrec.list_flatMap Primrec.id ?_) (Primrec.const _)
-  refine Primrec.list_cons.comp (Primrec.const _) ?_
-  exact Primrec.list_map (Primrec.list_range.comp (Primrec.succ.comp Primrec.snd)) (Primrec.const true).to₂
+theorem comp_enc1 : Primrec enc1 := by
+  have h1 : Primrec (fun i : ℕ => false :: List.replicate (i + 1) true) := by
+    have : (fun i : ℕ => false :: List.replicate (i + 1) true)
+        = fun i : ℕ => false :: (List.range (i + 1)).map (fun _ => true) := by
+      funext i; simp
+    rw [this]
+    exact Primrec.list_cons.comp (Primrec.const _)
+      (Primrec.list_map (Primrec.list_range.comp Primrec.succ) (Primrec.const true).to₂)
+  exact Primrec.list_append.comp (Primrec.list_flatMap Primrec.id (h1.comp Primrec.snd).to₂)
+    (Primrec.const _)
 
-lemma tr_primrec : Primrec tr := by
-  refine Primrec.pair (Primrec.list_map Primrec.fst ?_) ?_
-  · exact Primrec.pair (trWord_primrec.comp (Primrec.fst.comp Primrec.snd))
-      (trWord_primrec.comp (Primrec.snd.comp Primrec.snd))
-  · exact Primrec.pair (trWord_primrec.comp (Primrec.fst.comp Primrec.snd))
-      (trWord_primrec.comp (Primrec.snd.comp Primrec.snd))
+theorem comp_red : Computable red := by
+  apply Primrec.to_comp
+  refine Primrec.pair (Primrec.list_cons.comp (Primrec.const _)
+    (Primrec.list_map Primrec.fst ?_)) ?_
+  · exact (Primrec.pair (comp_enc1.comp (Primrec.fst.comp Primrec.snd))
+      (comp_enc1.comp (Primrec.snd.comp Primrec.snd))).to₂
+  · exact Primrec.pair (comp_enc1.comp (Primrec.fst.comp Primrec.snd))
+      (comp_enc1.comp (Primrec.snd.comp Primrec.snd))
 
-lemma trWord_prod {M : Type} [Monoid M] (b : Bool → M) (w : List ℕ) :
-    ((trWord w).map b).prod = (w.map fun i => b false * b true ^ (i + 1)).prod * b false := by
-  have h1 : ((w.flatMap fun i => false :: (List.range (i + 1)).map fun _ => true).map b).prod =
-      (w.map fun i => b false * b true ^ (i + 1)).prod := by
+def Sat {T : Type} [Monoid T] (g : Bool → T) (e : List Bool × List Bool) : Prop :=
+  (e.1.map g).prod = (e.2.map g).prod
+
+theorem fin_enc (q : Instance ℕ) (hq : HoldsInFiniteMonoids q) (T : Type) [Monoid T] [Finite T]
+    (g : Bool → T) (h : ∀ e ∈ (red q).1, Sat g e) : Sat g (red q).2 := by
+  have hy : g false * g false = g false := by
+    have := h ([false, false], [false]) (by simp [red])
+    simpa [Sat] using this
+  let P := {t : T // g false * t = t}
+  let a : ℕ → Function.End P := fun i t =>
+    ⟨g false * (g true ^ (i + 1) * t.1), by rw [← mul_assoc, hy]⟩
+  have key : ∀ (u : List ℕ) (t : P), ((u.map a).prod t).1 = ((enc u).map g).prod * t.1 := by
+    intro u
+    induction u with
+    | nil => intro t; simp [enc]; rfl
+    | cons i u ih =>
+      intro t
+      have : ((List.map a (i :: u)).prod t) = a i ((u.map a).prod t) := by
+        rw [List.map_cons, List.prod_cons]; rfl
+      rw [this]
+      change g false * (g true ^ (i + 1) * ((u.map a).prod t).1) = _
+      rw [ih]
+      simp [enc, mul_assoc]
+  have key2 : ∀ u v : List ℕ, (u.map a).prod = (v.map a).prod ↔ Sat g (enc1 u, enc1 v) := by
+    intro u v
+    simp only [Sat, enc1, List.map_append, List.prod_append, List.map_cons, List.map_nil,
+      List.prod_singleton]
+    constructor
+    · intro e
+      have := congrArg Subtype.val (congrFun e ⟨g false, hy⟩)
+      rwa [key, key] at this
+    · intro e
+      funext t
+      apply Subtype.ext
+      rw [key, key, ← t.2, ← mul_assoc, ← mul_assoc, e]
+  have : Finite (Function.End P) := inferInstanceAs (Finite (P → P))
+  refine (key2 _ _).mp (hq (Function.End P) a ?_)
+  intro e he
+  exact (key2 _ _).mpr (h _ (by simp only [red, List.mem_cons, List.mem_map]; exact Or.inr ⟨e, he, rfl⟩))
+
+theorem enc_fin (q : Instance ℕ)
+    (hq : ∀ (P : Type) [Finite P] (g : Bool → Function.End P),
+      (∀ e ∈ (red q).1, Sat g e) → Sat g (red q).2) : HoldsInFiniteMonoids q := by
+  intro S _ _ a ha
+  obtain ⟨N, hN1, hN2, hN3⟩ : ∃ N : ℕ, (∀ e ∈ q.1, (∀ i ∈ e.1, i < N) ∧ (∀ i ∈ e.2, i < N)) ∧
+      (∀ i ∈ q.2.1, i < N) ∧ (∀ i ∈ q.2.2, i < N) := by
+    let L := (q.1.flatMap fun e => e.1 ++ e.2) ++ q.2.1 ++ q.2.2
+    have hL : ∀ i ∈ L, i < L.sum + 1 := fun i hi => Nat.lt_succ_of_le (List.le_sum_of_mem hi)
+    refine ⟨L.sum + 1, fun e he => ⟨fun i hi => hL i ?_, fun i hi => hL i ?_⟩,
+      fun i hi => hL i ?_, fun i hi => hL i ?_⟩
+    · simp only [L, List.mem_append, List.mem_flatMap]; exact Or.inl (Or.inl ⟨e, he, Or.inl hi⟩)
+    · simp only [L, List.mem_append, List.mem_flatMap]; exact Or.inl (Or.inl ⟨e, he, Or.inr hi⟩)
+    · simp only [L, List.mem_append]; exact Or.inl (Or.inr hi)
+    · simp only [L, List.mem_append]; exact Or.inr hi
+  let c : ℕ → S := fun j => Nat.casesOn j 1 a
+  let P := Fin (N + 1) × S
+  let x : Function.End P := fun p => (⟨min (p.1.1 + 1) N, by omega⟩, p.2)
+  let y : Function.End P := fun p => (0, c p.1.1 * p.2)
+  let g : Bool → Function.End P := fun b => cond b x y
+  have hx : ∀ (k : ℕ) (s : S), (x ^ k) (0, s) = (⟨min k N, by omega⟩, s) := by
+    intro k
+    induction k with
+    | zero => intro s; exact Prod.ext (Fin.ext (Nat.zero_min N).symm) rfl
+    | succ k ih =>
+      intro s
+      rw [pow_succ']
+      change x ((x ^ k) (0, s)) = _
+      rw [ih]
+      refine Prod.ext (Fin.ext ?_) rfl
+      change min (min k N + 1) N = min (k + 1) N
+      omega
+  have key : ∀ u : List ℕ, (∀ i ∈ u, i < N) → ∀ s : S,
+      ((enc u).map g).prod (0, s) = (0, (u.map a).prod * s) := by
+    intro u
+    induction u with
+    | nil => intro _ s; simp [enc]; rfl
+    | cons i u ih =>
+      intro hu s
+      have h1 : ((enc (i :: u)).map g).prod = y * (x ^ (i + 1) * ((enc u).map g).prod) := by
+        simp [enc, g, mul_assoc]
+      rw [h1]
+      change y ((x ^ (i + 1)) (((enc u).map g).prod (0, s))) = _
+      rw [ih (fun j hj => hu j (List.mem_cons_of_mem _ hj)), hx]
+      have hi : min (i + 1) N = i + 1 := by have := hu i List.mem_cons_self; omega
+      simp only [y, hi, c, List.map_cons, List.prod_cons, mul_assoc]
+  have key2 : ∀ u v : List ℕ, (∀ i ∈ u, i < N) → (∀ i ∈ v, i < N) →
+      (Sat g (enc1 u, enc1 v) ↔ (u.map a).prod = (v.map a).prod) := by
+    intro u v hu hv
+    simp only [Sat, enc1, List.map_append, List.prod_append, List.map_cons, List.map_nil,
+      List.prod_singleton]
+    constructor
+    · intro e
+      have := congrFun e ((0, 1) : P)
+      change ((enc u).map g).prod (0, 1 * 1) = ((enc v).map g).prod (0, 1 * 1) at this
+      rw [key u hu, key v hv] at this
+      have h3 : (u.map a).prod * (1 * 1) = (v.map a).prod * (1 * 1) := congrArg Prod.snd this
+      simpa using h3
+    · intro e
+      funext p
+      change ((enc u).map g).prod (0, c p.1.1 * p.2) = ((enc v).map g).prod (0, c p.1.1 * p.2)
+      rw [key u hu, key v hv, e]
+  refine (key2 _ _ hN2 hN3).mp (hq P g ?_)
+  intro e he
+  simp only [red, List.mem_cons, List.mem_map] at he
+  rcases he with rfl | ⟨e, he, rfl⟩
+  · simp only [Sat, List.map_cons, List.map_nil, List.prod_cons, List.prod_nil, mul_one]
+    funext p
+    change ((0 : Fin (N+1)), (1 : S) * (c p.1.1 * p.2)) = (0, c p.1.1 * p.2)
+    rw [one_mul]
+  · exact (key2 _ _ (hN1 e he).1 (hN1 e he).2).mpr (ha e he)
+
+theorem horn_iff (K V : Type) [Field K] [AddCommGroup V] [Module K V] [Module (FreeAlgebra K Bool) V]
+    [IsScalarTower K (FreeAlgebra K Bool) V] (g : Bool → Module.End K V)
+    (hg : ∀ b v, g b v = FreeAlgebra.ι K b • v) (q : Instance Bool) :
+    @Language.Sentence.Realize opLang V (moduleStructure K V) (horn q) ↔
+      ((∀ e ∈ q.1, Sat g e) → Sat g q.2) := by
+  letI := moduleStructure K V
+  have hw : ∀ (w : List Bool) (z : Empty ⊕ Fin 1 → V),
+      (wordTerm w).realize z = (w.map g).prod (z (Sum.inr 0)) := by
+    intro w z
     induction w with
     | nil => rfl
-    | cons i w ih =>
-      rw [List.flatMap_cons, List.map_append, List.prod_append, ih, List.map_cons (l := w), List.prod_cons]
-      congr 1
-      rw [List.map_cons, List.prod_cons, List.map_map]
-      congr 1
-      have : (b ∘ fun _ : ℕ => true) = fun _ => b true := rfl
-      rw [this, List.map_const', List.prod_replicate, List.length_range]
-  rw [trWord, List.map_append, List.prod_append, h1]
-  simp
-
-/-! ### The meaning of the sentences -/
-
-/-- The statement about two operators which the sentence expresses. -/
-def OpHolds (V : Type) [AddCommGroup V] [Module K V] (b : Bool → Module.End K V) (q : Instance Bool) : Prop :=
-  (∀ e ∈ q.1, (e.1.map b).prod = (e.2.map b).prod) → (q.2.1.map b).prod = (q.2.2.map b).prod
-
-section
-variable (V : Type) [AddCommGroup V] [Module (FreeAlgebra K Bool) V]
-
-lemma realize_word (w : List Bool) (xs : Empty ⊕ Fin 1 → V) :
-    @Language.Term.realize opLang V (moduleStructure K V) _ xs (wordTerm w) =
-      (w.map (FreeAlgebra.ι K)).prod • xs (Sum.inr 0) := by
-  letI := moduleStructure K V
-  induction w with
-  | nil => rw [List.map_nil, List.prod_nil, one_smul]; rfl
-  | cons b w ih =>
-    rw [List.map_cons, List.prod_cons, mul_smul, ← ih]
-    rfl
-
-lemma realize_identity (e : List Bool × List Bool) (v : Empty → V) (xs : Fin 0 → V) :
-    @Language.BoundedFormula.Realize opLang V (moduleStructure K V) _ _ (identity e) v xs ↔
-      ∀ m : V, (e.1.map (FreeAlgebra.ι K)).prod • m = (e.2.map (FreeAlgebra.ι K)).prod • m := by
-  letI := moduleStructure K V
-  refine forall_congr' fun m => ?_
-  show Language.Term.realize _ (wordTerm e.1) = Language.Term.realize _ (wordTerm e.2) ↔ _
-  rw [realize_word, realize_word]
-  have : (Sum.elim v (Fin.snoc xs m : Fin 1 → V)) (Sum.inr 0) = m := by
-    show (Fin.snoc xs m : Fin (0 + 1) → V) (Fin.last 0) = m
-    rw [Fin.snoc_last]
-  rw [this]
-
-lemma realize_horn (q : Instance Bool) :
-    @Language.Sentence.Realize opLang V (moduleStructure K V) (horn q) ↔
-      ((∀ e ∈ q.1, ∀ m : V, (e.1.map (FreeAlgebra.ι K)).prod • m = (e.2.map (FreeAlgebra.ι K)).prod • m) →
-        ∀ m : V, (q.2.1.map (FreeAlgebra.ι K)).prod • m = (q.2.2.map (FreeAlgebra.ι K)).prod • m) := by
-  letI := moduleStructure K V
-  show Language.BoundedFormula.Realize (((q.1.map identity).foldr (· ⊓ ·) ⊤).imp (identity q.2)) _ _ ↔ _
-  rw [Language.BoundedFormula.realize_imp, realize_identity, Language.BoundedFormula.realize_foldr_inf]
-  refine imp_congr ?_ Iff.rfl
-  rw [List.forall_mem_map]
-  exact forall₂_congr fun e _ => realize_identity V e _ _
-
-end
-
-lemma true_iff (q : Instance Bool) : TrueInFdModules K (horn q) ↔
-    ∀ (V : Type) [AddCommGroup V] [Module K V] [FiniteDimensional K V] (b : Bool → Module.End K V), OpHolds V b q := by
-  constructor
-  · intro h V _ _ _ b
-    letI : Module (FreeAlgebra K Bool) V := Module.compHom V (FreeAlgebra.lift K b).toRingHom
-    have hs : ∀ (z : FreeAlgebra K Bool) (m : V), z • m = FreeAlgebra.lift K b z m := fun _ _ => rfl
-    haveI : IsScalarTower K (FreeAlgebra K Bool) V := by
-      refine ⟨fun c z m => ?_⟩
-      rw [hs, hs, map_smul]
+    | cons b w ih =>
+      rw [List.map_cons, List.prod_cons, Module.End.mul_apply, ← ih, hg]
       rfl
-    have hw : ∀ (w : List Bool) (m : V), (w.map (FreeAlgebra.ι K)).prod • m = (w.map b).prod m := by
-      intro w m
-      rw [hs, map_list_prod, List.map_map]
-      have : (⇑(FreeAlgebra.lift K b) ∘ FreeAlgebra.ι K) = b := FreeAlgebra.ι_comp_lift b
-      rw [this]
-    have h1 := (realize_horn V q).1 (h V)
-    intro h2
-    ext m
-    rw [← hw, ← hw]
-    refine h1 (fun e he m => ?_) m
-    rw [hw, hw, h2 e he]
-  · intro h V _ _ _ _ _
-    rw [realize_horn]
-    let ρ : FreeAlgebra K Bool →ₐ[K] Module.End K V := Algebra.lsmul K K V
-    have hw : ∀ (w : List Bool) (m : V),
-        (w.map (FreeAlgebra.ι K)).prod • m = (w.map fun i => ρ (FreeAlgebra.ι K i)).prod m := by
-      intro w m
-      show ρ _ m = _
-      rw [map_list_prod, List.map_map]
-      rfl
-    intro h1 m
-    rw [hw, hw]
-    refine LinearMap.congr_fun (h V (fun i => ρ (FreeAlgebra.ι K i)) fun e he => ?_) m
-    ext m
-    rw [← hw, ← hw]
-    exact h1 e he m
+  have hid : ∀ (e : List Bool × List Bool) (d : Empty → V) (xs : Fin 0 → V),
+      Language.BoundedFormula.Realize (identity e) d xs ↔ Sat g e := by
+    intro e d xs
+    rw [identity, Language.BoundedFormula.realize_all]
+    simp only [Language.BoundedFormula.realize_bdEqual, hw]
+    exact ⟨fun h => LinearMap.ext h, fun h a => LinearMap.congr_fun h _⟩
+  rw [horn, Language.Sentence.Realize, Language.Formula.Realize,
+    Language.BoundedFormula.realize_imp, Language.BoundedFormula.realize_foldr_inf, hid]
+  simp only [List.mem_map, forall_exists_index, and_imp, forall_apply_eq_imp_iff₂, hid]
 
-/-! ### From finite monoids to modules -/
-
-lemma forward (q : Instance ℕ) (hq : HoldsInFiniteMonoids q) (V : Type) [AddCommGroup V] [Module K V]
-    [FiniteDimensional K V] (b : Bool → Module.End K V) : OpHolds V b (tr q) := by
-  let B : ℕ → Module.End K V := fun i => b false * b true ^ (i + 1)
-  let W : Submodule K V := LinearMap.range (b false)
-  let A : ℕ → Module.End K W := fun i => (B i).restrict (p := W) (q := W) fun v _ => ⟨(b true ^ (i + 1)) v, rfl⟩
-  have hAB : ∀ (w : List ℕ) (z : W), (((w.map A).prod z : W) : V) = (w.map B).prod (z : V) := by
+theorem sat_inj {A B : Type} [Monoid A] [Monoid B] (f : A → B) (h1 : f 1 = 1)
+    (hm : ∀ a b, f (a * b) = f a * f b) (hf : Function.Injective f)
+    (g : Bool → A) (e : List Bool × List Bool) : Sat (fun b => f (g b)) e ↔ Sat g e := by
+  have : ∀ w : List Bool, (w.map fun b => f (g b)).prod = f (w.map g).prod := by
     intro w
     induction w with
-    | nil => intro z; rfl
-    | cons i w ih =>
-      intro z
-      rw [List.map_cons, List.prod_cons, List.map_cons, List.prod_cons]
-      show B i (((w.map A).prod z : W) : V) = B i ((w.map B).prod (z : V))
-      rw [ih]
-  have hiff : ∀ w w' : List ℕ, ((trWord w).map b).prod = ((trWord w').map b).prod ↔ (w.map A).prod = (w'.map A).prod := by
-    intro w w'
-    rw [trWord_prod, trWord_prod]
-    constructor
-    · intro h
-      refine LinearMap.ext fun z => Subtype.ext ?_
-      obtain ⟨z, v, rfl⟩ := z
-      rw [hAB, hAB]
-      exact LinearMap.congr_fun h v
-    · intro h
-      refine LinearMap.ext fun v => ?_
-      have := congrArg Subtype.val (LinearMap.congr_fun h ⟨b false v, v, rfl⟩)
-      rw [hAB, hAB] at this
-      exact this
-  intro h
-  refine (hiff _ _).2 (rf_end q hq W A fun e he => (hiff _ _).1 ?_)
-  exact h _ (List.mem_map.2 ⟨e, he, rfl⟩)
+    | nil => simp [h1]
+    | cons b w ih => rw [List.map_cons, List.prod_cons, List.map_cons, List.prod_cons, hm, ih]
+  simp only [Sat, this, hf.eq_iff]
 
-/-! ### From modules to finite monoids -/
-
-section
-variable {W : Type} [AddCommGroup W] [Module K W] {N : ℕ}
-
-/-- The shift. -/
-def shift : Module.End K (Fin (N + 1) → W) :=
-  LinearMap.pi (Fin.cases 0 fun i => LinearMap.proj i.castSucc)
-
-lemma shift_zero (v : Fin (N + 1) → W) : (shift (K := K) v) 0 = 0 := rfl
-lemma shift_succ (v : Fin (N + 1) → W) (i : Fin N) : (shift (K := K) v) i.succ = v i.castSucc := rfl
-
-/-- The projection to the first coordinate, twisted by the operators. -/
-def pro (A : ℕ → Module.End K W) : (Fin (N + 1) → W) →ₗ[K] W :=
-  (LinearMap.proj 0 : (Fin (N + 1) → W) →ₗ[K] W) + ∑ i : Fin N, A i ∘ₗ (LinearMap.proj i.succ : (Fin (N + 1) → W) →ₗ[K] W)
-
-lemma pro_apply (A : ℕ → Module.End K W) (v : Fin (N + 1) → W) : pro A v = v 0 + ∑ i : Fin N, A i (v i.succ) := by
-  simp [pro]
-
-lemma shift_pow (w : W) (k : ℕ) (j : Fin (N + 1)) :
-    ((shift (K := K) ^ k) (Pi.single 0 w)) j = if j.val = k then w else 0 := by
-  induction k generalizing j with
-  | zero =>
-    rw [pow_zero]
-    show (Pi.single 0 w : Fin (N + 1) → W) j = _
-    by_cases h : j = 0
-    · subst h; simp
-    · rw [Pi.single_eq_of_ne h, if_neg fun h' : j.val = 0 => h (Fin.ext h')]
-  | succ k ih =>
-    rw [pow_succ']
-    show (shift (K := K) ((shift (K := K) ^ k) (Pi.single 0 w))) j = _
-    refine Fin.cases ?_ (fun i => ?_) j
-    · rw [shift_zero, if_neg (by simp)]
-    · rw [shift_succ, ih]
-      simp
-
-/-- The two operators. -/
-def ops (A : ℕ → Module.End K W) : Bool → Module.End K (Fin (N + 1) → W)
-  | false => LinearMap.single K (fun _ => W) 0 ∘ₗ pro A
-  | true => shift
-
-lemma ops_letter (A : ℕ → Module.End K W) (i : ℕ) (hi : i < N) (w : W) :
-    pro A ((ops (N := N) A true ^ (i + 1)) (Pi.single 0 w)) = A i w := by
-  rw [pro_apply]
-  show ((shift (K := K) ^ (i + 1)) (Pi.single 0 w)) 0 + ∑ j : Fin N, A j (((shift (K := K) ^ (i + 1)) (Pi.single 0 w)) j.succ) = _
-  rw [shift_pow, if_neg (by simp), zero_add, Finset.sum_eq_single ⟨i, hi⟩]
-  · rw [shift_pow, if_pos (by simp)]
-  · intro j _ hj
-    rw [shift_pow, if_neg, map_zero]
+theorem red_iff (K : Type) [Field K] (q : Instance ℕ) :
+    HoldsInFiniteMonoids q ↔ TrueInFdModules K (horn (red q)) := by
+  constructor
+  · intro hq V _ _ _ _ _
+    let g : Bool → Module.End K V := fun b => Algebra.lsmul K K V (FreeAlgebra.ι K b)
+    rw [horn_iff K V g (fun b v => rfl)]
     intro h
-    apply hj
-    ext
-    simpa using h
-  · intro h
-    exact absurd (Finset.mem_univ _) h
+    let B := Module.finBasis K V
+    let F := LinearMap.toMatrixAlgEquiv B
+    have hF : ∀ e, Sat (fun b => F (g b)) e ↔ Sat g e :=
+      sat_inj F (map_one F) (map_mul F) F.injective g
+    rw [← hF]
+    by_contra hc
+    obtain ⟨T, _, _, k, hk1, hk2⟩ := malcev K _ (fun b => F (g b)) _ _ hc
+    exact hk2 (fin_enc q hq T k fun e he => hk1 _ _ ((hF e).mpr (h e he)))
+  · intro hq
+    apply enc_fin
+    intro P _ g h
+    let F : Function.End P →* Module.End K (P →₀ K) :=
+      { toFun := fun f => Finsupp.lmapDomain K K f
+        map_one' := Finsupp.lmapDomain_id K K
+        map_mul' := fun f g => Finsupp.lmapDomain_comp K K g f }
+    have hF : Function.Injective F := by
+      intro f f' e
+      funext p
+      have h4 : Finsupp.mapDomain f (Finsupp.single p (1 : K))
+        = Finsupp.mapDomain f' (Finsupp.single p (1 : K)) := LinearMap.congr_fun e _
+      have h5 : Finsupp.single (f p) (1 : K) = Finsupp.single (f' p) (1 : K) :=
+        (Finsupp.mapDomain_single (f := f)).symm.trans
+          (h4.trans (Finsupp.mapDomain_single (f := f')))
+      exact Finsupp.single_left_injective one_ne_zero h5
+    let L : FreeAlgebra K Bool →ₐ[K] Module.End K (P →₀ K) := FreeAlgebra.lift K fun b => F (g b)
+    letI : Module (FreeAlgebra K Bool) (P →₀ K) := Module.compHom _ L.toRingHom
+    have : IsScalarTower K (FreeAlgebra K Bool) (P →₀ K) := by
+      constructor
+      intro k r v
+      change L (k • r) v = k • L r v
+      rw [map_smul]; rfl
+    have h2 := hq (P →₀ K)
+    rw [horn_iff K (P →₀ K) (fun b => F (g b)) (by
+      intro b v
+      change _ = L (FreeAlgebra.ι K b) v
+      simp [L])] at h2
+    have h3 := sat_inj F (map_one F) (map_mul F) hF g
+    exact (h3 _).mp (h2 fun e he => (h3 e).mpr (h e he))
 
-lemma ops_word (A : ℕ → Module.End K W) (w : List ℕ) (hw : ∀ i ∈ w, i < N) (v : Fin (N + 1) → W) :
-    ((trWord w).map (ops (N := N) A)).prod v = Pi.single 0 ((w.map A).prod (pro A v)) := by
-  rw [trWord_prod]
-  induction w with
-  | nil => rfl
-  | cons i w ih =>
-    have ih' := ih fun j hj => hw j (List.mem_cons_of_mem _ hj)
-    rw [List.map_cons, List.prod_cons, mul_assoc]
-    show (ops (N := N) A false) ((ops (N := N) A true ^ (i + 1)) (((w.map _).prod * ops (N := N) A false) v)) = _
-    rw [ih']
-    show (Pi.single 0 (pro A ((ops (N := N) A true ^ (i + 1)) _)) : Fin (N + 1) → W) = _
-    rw [ops_letter A i (hw i List.mem_cons_self), List.map_cons, List.prod_cons]
-    rfl
+end OMA_Helpers
 
-end
-
-/-- The regular representation of a monoid on functions. -/
-def reg (S : Type) [Monoid S] : S →* Module.End K (S → K) where
-  toFun s := LinearMap.funLeft K K fun t => t * s
-  map_one' := by
-    ext f t
-    simp [LinearMap.funLeft_apply]
-  map_mul' s s' := by
-    refine LinearMap.ext fun f => funext fun t => ?_
-    show f (t * (s * s')) = f (t * s * s')
-    rw [mul_assoc]
-
-lemma reg_inj (S : Type) [Monoid S] : Function.Injective (reg (K := K) S) := by
-  classical
-  intro s s' h
-  by_contra hne
-  have h1 := congrFun (LinearMap.congr_fun h (Pi.single s 1)) 1
-  change (Pi.single s 1 : S → K) (1 * s) = (Pi.single s 1 : S → K) (1 * s') at h1
-  rw [one_mul, one_mul, Pi.single_eq_same, Pi.single_eq_of_ne (Ne.symm hne)] at h1
-  exact one_ne_zero h1
-
-lemma backward (q : Instance ℕ)
-    (h : ∀ (V : Type) [AddCommGroup V] [Module K V] [FiniteDimensional K V] (b : Bool → Module.End K V), OpHolds V b (tr q)) :
-    HoldsInFiniteMonoids q := by
-  intro S _ _ a h1
-  obtain ⟨N, hN1, hN2, hN3⟩ := bound_inst q
-  let A : ℕ → Module.End K (S → K) := fun i => reg S (a i)
-  have hA : ∀ w : List ℕ, (w.map A).prod = reg S (w.map a).prod := by
-    intro w
-    rw [map_list_prod, List.map_map]
-    rfl
-  have h2 := h (Fin (N + 1) → S → K) (ops (N := N) A) (by
-    intro e' he'
-    obtain ⟨e, he, rfl⟩ := List.mem_map.1 he'
-    refine LinearMap.ext fun v => ?_
-    show ((trWord e.1).map (ops (N := N) A)).prod v = ((trWord e.2).map (ops (N := N) A)).prod v
-    rw [ops_word A _ (hN1 e he).1, ops_word A _ (hN1 e he).2, hA, hA, h1 e he])
-  have h3 : reg (K := K) S (q.2.1.map a).prod = reg S (q.2.2.map a).prod := by
-    refine LinearMap.ext fun w => ?_
-    have h4 := LinearMap.congr_fun h2 (Pi.single 0 w)
-    change ((trWord q.2.1).map (ops (N := N) A)).prod _ = ((trWord q.2.2).map (ops (N := N) A)).prod _ at h4
-    rw [ops_word A _ hN2, ops_word A _ hN3, hA, hA] at h4
-    have h5 : pro (N := N) A (Pi.single 0 w) = w := by
-      rw [pro_apply, Pi.single_eq_same, Finset.sum_eq_zero, add_zero]
-      intro i _
-      rw [Pi.single_eq_of_ne (Fin.succ_ne_zero i), map_zero]
-    rw [h5] at h4
-    exact Pi.single_injective _ h4
-  exact reg_inj S h3
-
-lemma red (K : Type) [Field K] (q : Instance ℕ) : HoldsInFiniteMonoids q ↔ TrueInFdModules K (horn (tr q)) := by
-  rw [true_iff]
-  exact ⟨fun hq V _ _ _ b => forward q hq V b, backward q⟩
-
-end OMA.P_mo_104151
-
-open OMA.S_mo_104151 OMA.P_mo_104151 in
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_104151.main := by
   intro K _
-  refine ⟨⟨tr, tr_primrec.to_comp, red K⟩, fun h h' => h ?_⟩
-  exact ComputablePred.computable_of_manyOneReducible ⟨tr, tr_primrec.to_comp, red K⟩ h'
+  refine ⟨⟨red, comp_red, red_iff K⟩, fun h h2 => h ?_⟩
+  exact ComputablePred.computable_of_manyOneReducible ⟨red, comp_red, red_iff K⟩ h2

@@ -1,124 +1,91 @@
 import OMAStatements.S_mo_313443
+import Mathlib
 
-open OMA.S_mo_313443
+namespace OMA_Helpers
+open OMA.S_mo_313443 Finset
 
-namespace O280RP2
+lemma dc {α β : Type} (A : Finset α) (B : Finset β) (r : α → β → Prop)
+    [∀ a b, Decidable (r a b)] :
+    ∑ a ∈ A, (B.filter fun b => r a b).card = ∑ b ∈ B, (A.filter fun a => r a b).card :=
+  Finset.sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow r
 
 variable {V : Type} [DecidableEq V]
 
-lemma face_sub (T : Finset (Finset V)) (k : ℕ) (s : Finset V)
-    (h : s ∈ T.biUnion fun t => t.powersetCard k) : s ⊆ verts T ∧ s.card = k := by
-  obtain ⟨t, ht, hs⟩ := Finset.mem_biUnion.mp h
-  rw [Finset.mem_powersetCard] at hs
-  exact ⟨hs.1.trans (Finset.subset_biUnion_of_mem id ht), hs.2⟩
+lemma vcount (A : Finset V) (S : Finset (Finset V)) (k : ℕ)
+    (h : ∀ s ∈ S, s ⊆ A ∧ s.card = k) :
+    ∑ v ∈ A, (S.filter fun s => v ∈ s).card = S.card * k := by
+  rw [dc A S (fun v s => v ∈ s), Finset.sum_const_nat]
+  intro s hs
+  rw [Finset.filter_mem_eq_inter, Finset.inter_eq_right.2 (h s hs).1, (h s hs).2]
 
-lemma tet_sub (T : Finset (Finset V)) (t : Finset V) (ht : t ∈ T) : t ⊆ verts T :=
-  Finset.subset_biUnion_of_mem id ht
+lemma fcount (A S : Finset (Finset V)) (j k : ℕ) (hA : ∀ a ∈ A, a.card = j)
+    (h : ∀ s ∈ S, s.card = k ∧ s.powersetCard j ⊆ A) :
+    ∑ a ∈ A, (S.filter fun s => a ⊆ s).card = S.card * k.choose j := by
+  rw [dc A S (fun a s => a ⊆ s), Finset.sum_const_nat]
+  intro s hs
+  have : (A.filter fun a => a ⊆ s) = s.powersetCard j := by
+    ext a
+    simp only [Finset.mem_filter, Finset.mem_powersetCard]
+    constructor
+    · rintro ⟨h1, h2⟩
+      exact ⟨h2, hA a h1⟩
+    · rintro ⟨h1, h2⟩
+      exact ⟨(h s hs).2 (Finset.mem_powersetCard.2 ⟨h1, h2⟩), h1⟩
+  rw [this, Finset.card_powersetCard, (h s hs).1]
 
-lemma dc (T S : Finset (Finset V)) (k : ℕ) (hS : ∀ s ∈ S, s ⊆ verts T ∧ s.card = k) :
-    ∑ v ∈ verts T, ((S.filter fun s => v ∈ s).card : ℤ) = k * S.card := by
-  have h := Finset.sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow (s := verts T) (t := S)
-    (r := fun v s => v ∈ s)
-  have h2 : ∑ s ∈ S, ((verts T).bipartiteBelow (fun v s => v ∈ s) s).card = ∑ s ∈ S, k := by
-    refine Finset.sum_congr rfl fun s hs => ?_
-    simp only [Finset.bipartiteBelow]
-    rw [Finset.filter_mem_eq_inter, Finset.inter_eq_right.mpr (hS s hs).1, (hS s hs).2]
-  simp only [Finset.bipartiteAbove] at h
-  rw [h2, Finset.sum_const, smul_eq_mul] at h
-  have h' : (∑ v ∈ verts T, (S.filter fun s => v ∈ s).card) = k * S.card := by
-    rw [h]; ring
-  exact_mod_cast h'
-
-lemma card_split {α : Type} (s : Finset α) (q : α → Prop) [DecidablePred q] :
-    (s.filter q).card + (s.filter fun x => ¬ q x).card = s.card := by
-  exact Finset.card_filter_add_card_filter_not q
-
-lemma bdTris_sub (T : Finset (Finset V)) : bdTris T ⊆ tris T := Finset.filter_subset _ _
-
-lemma bdVerts_sub (T : Finset (Finset V)) : bdVerts T ⊆ verts T := by
-  intro v hv
-  obtain ⟨f, hf, hvf⟩ := Finset.mem_biUnion.mp hv
-  exact (face_sub T 3 f (bdTris_sub T hf)).1 hvf
-
-theorem chi (T : Finset (Finset V)) (hT : IsCombMfd T) : bdEuler T = 2 * euler T := by
-  obtain ⟨h4, h12, hbe, hlink⟩ := hT
-  -- vertex links
-  have hA1 : ∑ v ∈ verts T, linkEuler T v =
-      2 * ((edges T).card : ℤ) - 3 * (tris T).card + 4 * T.card := by
-    simp only [linkEuler, Finset.sum_add_distrib, Finset.sum_sub_distrib]
-    rw [dc T (edges T) 2 (fun s hs => face_sub T 2 s hs),
-      dc T (tris T) 3 (fun s hs => face_sub T 3 s hs),
-      dc T T 4 (fun s hs => ⟨tet_sub T s hs, h4 s hs⟩)]
-    push_cast; ring
-  have hA2 : ∑ v ∈ verts T, linkEuler T v =
-      ∑ v ∈ verts T, (if v ∈ bdVerts T then (1 : ℤ) else 2) :=
-    Finset.sum_congr rfl hlink
-  rw [Finset.sum_ite, Finset.sum_const, Finset.sum_const, Finset.filter_mem_eq_inter,
-    Finset.inter_eq_right.mpr (bdVerts_sub T)] at hA2
-  have hV := card_split (verts T) (fun v => v ∈ bdVerts T)
-  rw [Finset.filter_mem_eq_inter, Finset.inter_eq_right.mpr (bdVerts_sub T)] at hV
-  simp only [nsmul_eq_mul, mul_one] at hA2
-  -- triangle / tetrahedron incidences
-  have hB1 := Finset.sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow (s := tris T) (t := T)
-    (r := fun f t => f ⊆ t)
-  have hB2 : ∑ t ∈ T, ((tris T).bipartiteBelow (fun f t => f ⊆ t) t).card = ∑ t ∈ T, 4 := by
-    refine Finset.sum_congr rfl fun t ht => ?_
-    simp only [Finset.bipartiteBelow]
-    have e : ((tris T).filter fun f => f ⊆ t) = t.powersetCard 3 := by
-      ext f
-      simp only [Finset.mem_filter, Finset.mem_powersetCard]
-      constructor
-      · rintro ⟨hf, hft⟩
-        exact ⟨hft, (face_sub T 3 f hf).2⟩
-      · rintro ⟨hft, hc⟩
-        exact ⟨Finset.mem_biUnion.mpr ⟨t, ht, Finset.mem_powersetCard.mpr ⟨hft, hc⟩⟩, hft⟩
-    rw [e, Finset.card_powersetCard, h4 t ht]
-    rfl
-  have hB3 : ∑ f ∈ tris T, ((T.bipartiteAbove (fun f t => f ⊆ t) f).card) =
-      ∑ f ∈ tris T, (if cofaces T f = 1 then 1 else 2) := by
-    refine Finset.sum_congr rfl fun f hf => ?_
-    simp only [Finset.bipartiteAbove]
-    rcases h12 f hf with h | h
-    · rw [if_pos h]; exact h
-    · rw [if_neg (by omega)]; exact h
-  rw [hB3, hB2, Finset.sum_ite, Finset.sum_const, Finset.sum_const, Finset.sum_const] at hB1
-  have hF := card_split (tris T) (fun f => cofaces T f = 1)
-  simp only [smul_eq_mul, mul_one] at hB1
-  have hbd : bdTris T = (tris T).filter fun f => cofaces T f = 1 := rfl
-  rw [← hbd] at hB1 hF
-  -- boundary edges and triangles
-  have hC1 := Finset.sum_card_bipartiteAbove_eq_sum_card_bipartiteBelow (s := bdEdges T)
-    (t := bdTris T) (r := fun e f => e ⊆ f)
-  have hC2 : ∑ f ∈ bdTris T, ((bdEdges T).bipartiteBelow (fun e f => e ⊆ f) f).card =
-      ∑ f ∈ bdTris T, 3 := by
-    refine Finset.sum_congr rfl fun f hf => ?_
-    simp only [Finset.bipartiteBelow]
-    have hf3 : f.card = 3 := (face_sub T 3 f (bdTris_sub T hf)).2
-    have e : ((bdEdges T).filter fun e => e ⊆ f) = f.powersetCard 2 := by
-      ext e
-      simp only [Finset.mem_filter, Finset.mem_powersetCard]
-      constructor
-      · rintro ⟨he, hef⟩
-        obtain ⟨g, -, hg⟩ := Finset.mem_biUnion.mp he
-        exact ⟨hef, (Finset.mem_powersetCard.mp hg).2⟩
-      · rintro ⟨hef, hc⟩
-        exact ⟨Finset.mem_biUnion.mpr ⟨f, hf, Finset.mem_powersetCard.mpr ⟨hef, hc⟩⟩, hef⟩
-    rw [e, Finset.card_powersetCard, hf3]
-    rfl
-  have hC3 : ∑ e ∈ bdEdges T, ((bdTris T).bipartiteAbove (fun e f => e ⊆ f) e).card =
-      ∑ e ∈ bdEdges T, 2 := by
-    refine Finset.sum_congr rfl fun e he => ?_
-    simp only [Finset.bipartiteAbove]
-    exact hbe e he
-  rw [hC2, hC3, Finset.sum_const, Finset.sum_const, smul_eq_mul, smul_eq_mul] at hC1
+lemma key (T : Finset (Finset V)) (hT : IsCombMfd T) : bdEuler T = 2 * euler T := by
+  obtain ⟨h4, hco, hbe, hl⟩ := hT
+  have sub : ∀ t ∈ T, t ⊆ verts T := fun t ht => Finset.subset_biUnion_of_mem id ht
+  have hE : ∀ e ∈ edges T, e ⊆ verts T ∧ e.card = 2 := by
+    intro e he
+    obtain ⟨t, ht, h⟩ := Finset.mem_biUnion.1 he
+    rw [Finset.mem_powersetCard] at h
+    exact ⟨h.1.trans (sub t ht), h.2⟩
+  have hF : ∀ e ∈ tris T, e ⊆ verts T ∧ e.card = 3 := by
+    intro e he
+    obtain ⟨t, ht, h⟩ := Finset.mem_biUnion.1 he
+    rw [Finset.mem_powersetCard] at h
+    exact ⟨h.1.trans (sub t ht), h.2⟩
+  have hbF : ∀ f ∈ bdTris T, f ∈ tris T := fun f hf => (Finset.mem_filter.1 hf).1
+  have hbV : bdVerts T ⊆ verts T :=
+    Finset.biUnion_subset.2 fun f hf => (hF f (hbF f hf)).1
+  have e1 := vcount (verts T) (edges T) 2 hE
+  have e2 := vcount (verts T) (tris T) 3 hF
+  have e3 := vcount (verts T) T 4 fun t ht => ⟨sub t ht, h4 t ht⟩
+  have e4 := fcount (tris T) T 3 4 (fun f hf => (hF f hf).2)
+    fun t ht => ⟨h4 t ht, Finset.subset_biUnion_of_mem (fun t => t.powersetCard 3) ht⟩
+  have e5 := fcount (bdEdges T) (bdTris T) 2 3
+    (fun e he => by
+      obtain ⟨t, ht, h⟩ := Finset.mem_biUnion.1 he
+      exact (Finset.mem_powersetCard.1 h).2)
+    fun f hf => ⟨(hF f (hbF f hf)).2,
+      Finset.subset_biUnion_of_mem (fun t => t.powersetCard 2) hf⟩
+  rw [Finset.sum_const_nat hbe] at e5
+  have e6 : ∑ f ∈ tris T, (T.filter fun t => f ⊆ t).card + (bdTris T).card
+      = (tris T).card * 2 := by
+    rw [bdTris, Finset.card_filter, ← Finset.sum_add_distrib, Finset.sum_const_nat]
+    intro f hf
+    have := hco f hf
+    unfold cofaces at *
+    split_ifs <;> omega
+  have e7 : ∑ v ∈ verts T, linkEuler T v = 2 * (verts T).card - (bdVerts T).card := by
+    have : ((bdVerts T).card : ℤ) = ∑ v ∈ verts T, if v ∈ bdVerts T then 1 else 0 := by
+      rw [← Finset.sum_filter, Finset.filter_mem_eq_inter, Finset.inter_eq_right.2 hbV]
+      simp
+    rw [Finset.sum_congr rfl hl, this, eq_sub_iff_add_eq, ← Finset.sum_add_distrib,
+      Finset.sum_congr rfl (g := fun _ => (2 : ℤ)) (by intro v _; split_ifs <;> norm_num)]
+    simp [mul_comm]
+  simp only [linkEuler, Finset.sum_add_distrib, Finset.sum_sub_distrib] at e7
+  rw [show Nat.choose 4 3 = 4 from rfl] at e4
+  rw [show Nat.choose 3 2 = 3 from rfl] at e5
+  zify at e1 e2 e3 e4 e5 e6
   unfold bdEuler euler
-  omega
+  linarith
 
-end O280RP2
+end OMA_Helpers
 
-open O280RP2 in
 theorem OMA.solution : type_of% @OMA.S_mo_313443.main := by
-  refine ⟨fun V _ T hT => chi T hT, fun V _ T hT => ?_, ?_⟩
-  · rw [chi T hT]; omega
-  · refine ⟨by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel,
-      by decide +kernel, by decide +kernel, by decide +kernel, by decide +kernel⟩
+  refine ⟨fun V _ T h => OMA_Helpers.key T h, fun V _ T h h1 => ?_, ?_⟩
+  · have := OMA_Helpers.key T h
+    omega
+  · decide +kernel

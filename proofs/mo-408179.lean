@@ -1,216 +1,207 @@
 import OMAStatements.S_mo_408179
+import Mathlib
 
-open OMA.S_mo_408179
-open Pointwise
+namespace OMA_Helpers
+open OMA.S_mo_408179 Pointwise
 
-namespace NOB
-
-theorem body_eq {n : ℕ} (a : Fin n → ℕ) :
+lemma body_eq {n : ℕ} (a : Fin n → ℕ) :
     okounkovBody a = Set.Icc 0 (fun i => (a i : ℝ)) := by
-  classical
   apply Set.Subset.antisymm
   · apply closedConvexHull_min _ (convex_Icc _ _) isClosed_Icc
-    rintro v ⟨m, hm, s, hs, α, ⟨hα, -⟩, hv⟩
-    have hm0 : (0 : ℝ) < (m : ℝ) := by exact_mod_cast hm
+    rintro v ⟨m, hm, s, hs, α, hα, hv⟩
+    have hm' : (0 : ℝ) < m := by exact_mod_cast hm
     refine ⟨fun i => ?_, fun i => ?_⟩
-    · rw [hv i]; simp only [Pi.zero_apply]; positivity
-    · rw [hv i, div_le_iff₀ hm0]
-      have h1 : α i ≤ m * a i := (MvPolynomial.monomial_le_degreeOf i hα).trans (hs i)
-      have h2 : (α i : ℝ) ≤ (m : ℝ) * (a i : ℝ) := by exact_mod_cast h1
+    · rw [hv i]
+      exact div_nonneg (Nat.cast_nonneg _) hm'.le
+    · rw [hv i]
+      have h1 : α i ≤ m * a i := le_trans (MvPolynomial.monomial_le_degreeOf i hα.1) (hs i)
+      have h2 : (α i : ℝ) ≤ m * a i := by exact_mod_cast h1
+      show (α i : ℝ) / m ≤ a i
+      rw [div_le_iff₀ hm']
       linarith
-  · have hbox : Set.Icc (0 : Fin n → ℝ) (fun i => (a i : ℝ)) =
+  · have h : Set.Icc (0 : Fin n → ℝ) (fun i => (a i : ℝ)) =
         convexHull ℝ (Set.univ.pi (fun i => ({0, (a i : ℝ)} : Set ℝ))) := by
       rw [convexHull_pi, ← Set.pi_univ_Icc]
       congr 1
       funext i
-      rw [convexHull_pair, segment_eq_Icc (by positivity)]
+      rw [convexHull_pair, segment_eq_Icc (Nat.cast_nonneg _)]
       rfl
-    rw [hbox]
-    refine subset_trans (convexHull_mono ?_) convexHull_subset_closedConvexHull
+    rw [h]
+    refine convexHull_min ?_ convex_closedConvexHull
     intro v hv
-    have hc : ∀ i, ∃ k : ℕ, k ≤ a i ∧ v i = (k : ℝ) := by
-      intro i
-      have h := hv i (Set.mem_univ i)
-      simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at h
-      rcases h with h | h
-      · exact ⟨0, Nat.zero_le _, by simpa using h⟩
-      · exact ⟨a i, le_rfl, h⟩
-    choose k hk hvk using hc
-    let α : Fin n →₀ ℕ := Finsupp.equivFunOnFinite.symm k
-    have hsupp : (MvPolynomial.monomial α (1 : ℂ)).support = {α} := by
-      rw [MvPolynomial.support_monomial, if_neg one_ne_zero]
-    refine ⟨1, le_rfl, MvPolynomial.monomial α 1, ?_, α, ⟨?_, ?_⟩, ?_⟩
+    apply subset_closedConvexHull
+    classical
+    have hv' : ∀ i, v i = 0 ∨ v i = a i := fun i => by simpa using hv i (Set.mem_univ i)
+    let α : Fin n →₀ ℕ := Finsupp.equivFunOnFinite.symm (fun i => if v i = 0 then 0 else a i)
+    have hα : ∀ i, α i = if v i = 0 then 0 else a i := fun i => rfl
+    refine ⟨1, le_rfl, MvPolynomial.monomial α 1, ?_, α, ?_, ?_⟩
     · intro i
-      rw [MvPolynomial.degreeOf_le_iff]
-      intro m hm
-      rw [hsupp, Finset.mem_singleton] at hm
-      subst hm
-      simpa [α] using hk i
-    · rw [hsupp]; exact Finset.mem_singleton_self _
-    · intro β hβ
-      rw [hsupp, Finset.mem_singleton] at hβ
+      rw [MvPolynomial.degreeOf_monomial_eq _ _ one_ne_zero, hα]
+      split_ifs <;> simp
+    · have hs : (MvPolynomial.monomial α (1 : ℂ)).support = {α} := by
+        rw [MvPolynomial.support_monomial, if_neg one_ne_zero]
+      refine ⟨by rw [hs]; simp, fun β hβ => ?_⟩
+      rw [hs, Finset.mem_singleton] at hβ
       rw [hβ]
     · intro i
-      rw [hvk i]; simp [α]
+      rw [hα]
+      rcases hv' i with h0 | h0
+      · simp [h0]
+      · split_ifs with h1
+        · simp [h1]
+        · simp [h0]
 
-theorem vol_box {n : ℕ} (x : Fin n → ℝ) (hx : 0 ≤ x) :
-    MeasureTheory.volume.real (Set.Icc 0 x) = ∏ i, x i := by
-  rw [MeasureTheory.measureReal_def, Real.volume_Icc_pi_toReal hx]
-  simp
+lemma icc_add {n : ℕ} (a b : Fin n → ℝ) (ha : 0 ≤ a) (hb : 0 ≤ b) :
+    Set.Icc 0 a + Set.Icc 0 b = Set.Icc 0 (a + b) := by
+  ext x
+  constructor
+  · rintro ⟨y, hy, z, hz, rfl⟩
+    exact ⟨add_nonneg hy.1 hz.1, add_le_add hy.2 hz.2⟩
+  · rintro ⟨h0, h1⟩
+    refine ⟨x ⊓ a, ⟨le_inf h0 ha, inf_le_right⟩, x - x ⊓ a, ⟨sub_nonneg.2 inf_le_left, ?_⟩, by simp⟩
+    intro i
+    have h2 := h1 i
+    have h3 := hb i
+    simp only [Pi.sub_apply, Pi.inf_apply, Pi.add_apply, Pi.zero_apply] at *
+    rcases le_total (x i) (a i) with h | h
+    · rw [inf_eq_left.2 h]; linarith
+    · rw [inf_eq_right.2 h]; linarith
 
-theorem box_add {n : ℕ} (x y : Fin n → ℝ) (hx : 0 ≤ x) (hy : 0 ≤ y) :
-    Set.Icc 0 x + Set.Icc 0 y = Set.Icc 0 (x + y) := by
-  apply Set.Subset.antisymm
-  · rintro _ ⟨u, hu, v, hv, rfl⟩
-    exact ⟨add_nonneg hu.1 hv.1, add_le_add hu.2 hv.2⟩
-  · intro z hz
-    refine ⟨fun i => min (z i) (x i), ⟨fun i => le_min (hz.1 i) (hx i), fun i => min_le_right _ _⟩,
-      fun i => z i - min (z i) (x i), ⟨fun i => ?_, fun i => ?_⟩, ?_⟩
-    · simp
-    · have h1 : z i ≤ x i + y i := hz.2 i
-      have h2 : 0 ≤ y i := hy i
-      change z i - min (z i) (x i) ≤ y i
-      rcases min_cases (z i) (x i) with h | h <;> linarith [h.1]
-    · funext i
-      simp
-
-theorem box_sum {n : ℕ} {ι : Type} (x : ι → Fin n → ℝ) (hx : ∀ i, 0 ≤ x i) (S : Finset ι) :
-    ∑ i ∈ S, Set.Icc 0 (x i) = Set.Icc 0 (∑ i ∈ S, x i) := by
+lemma sum_body {n : ℕ} (A : Fin n → Fin n → ℕ) (S : Finset (Fin n)) :
+    ∑ i ∈ S, okounkovBody (A i) = Set.Icc 0 (fun j => ∑ i ∈ S, (A i j : ℝ)) := by
   classical
   induction S using Finset.induction_on with
-  | empty => simp; rfl
+  | empty =>
+    simp only [Finset.sum_empty]
+    exact (Set.Icc_self (0 : Fin n → ℝ)).symm
   | insert i S hi ih =>
-    rw [Finset.sum_insert hi, Finset.sum_insert hi, ih,
-      box_add _ _ (hx i) (Finset.sum_nonneg fun j _ => hx j)]
+    rw [Finset.sum_insert hi, ih, body_eq, icc_add]
+    · congr 1
+      funext j
+      simp [Finset.sum_insert hi]
+    · intro j; exact Nat.cast_nonneg _
+    · intro j; exact Finset.sum_nonneg fun _ _ => Nat.cast_nonneg _
 
-theorem sum_bij_perm {n : ℕ} {R : Type} [CommRing R] (h : (Fin n → Fin n) → R)
-    [DecidablePred (fun f : Fin n → Fin n => Function.Bijective f)] :
-    ∑ f, (if Function.Bijective f then h f else 0) = ∑ σ : Equiv.Perm (Fin n), h σ := by
+lemma vol_icc {n : ℕ} (a : Fin n → ℝ) (ha : 0 ≤ a) :
+    MeasureTheory.volume.real (Set.Icc 0 a) = ∏ j, a j := by
+  rw [MeasureTheory.measureReal_def, Real.volume_Icc_pi_toReal ha]
+  simp
+
+lemma sum_bij_eq {n : ℕ} {R : Type*} [CommRing R] (g : (Fin n → Fin n) → R) :
+    ∑ f : Fin n → Fin n, (if Function.Bijective f then g f else 0)
+      = ∑ σ : Equiv.Perm (Fin n), g σ := by
   classical
   rw [← Finset.sum_filter]
   symm
-  refine Finset.sum_bij (fun σ _ => (σ : Fin n → Fin n)) ?_ ?_ ?_ ?_
-  · intro σ _; exact Finset.mem_filter.2 ⟨Finset.mem_univ _, σ.bijective⟩
-  · intro σ _ τ _ h; exact DFunLike.coe_injective h
+  refine Finset.sum_nbij (fun σ => (σ : Fin n → Fin n)) ?_ ?_ ?_ ?_
+  · intro σ _
+    exact Finset.mem_filter.2 ⟨Finset.mem_univ _, σ.bijective⟩
+  · intro σ _ τ _ h
+    exact DFunLike.coe_injective h
   · intro f hf
-    exact ⟨Equiv.ofBijective f (Finset.mem_filter.1 hf).2, Finset.mem_univ _, rfl⟩
-  · intros; rfl
+    have hf' : Function.Bijective f := (Finset.mem_filter.1 (Finset.mem_coe.1 hf)).2
+    exact ⟨Equiv.ofBijective f hf', by simp, rfl⟩
+  · intro σ _; rfl
 
-theorem inter_eq_perm {n : ℕ} (A : Fin n → Fin n → ℕ) :
+lemma inter_eq {n : ℕ} (A : Fin n → Fin n → ℕ) :
     intersectionNumber A = ∑ σ : Equiv.Perm (Fin n), ∏ i, (A i (σ i) : ℤ) := by
   classical
   unfold intersectionNumber
-  rw [Finset.prod_univ_sum, MvPolynomial.coeff_sum, ← sum_bij_perm (fun f => ∏ i, (A i (f i) : ℤ))]
-  rw [Fintype.piFinset_univ]
+  rw [Finset.prod_univ_sum, Fintype.piFinset_univ, MvPolynomial.coeff_sum,
+    ← sum_bij_eq (fun f => ∏ i, (A i (f i) : ℤ))]
   refine Finset.sum_congr rfl fun f _ => ?_
-  rw [Finset.prod_mul_distrib, ← map_prod, MvPolynomial.coeff_C_mul]
-  have hX : (∏ i, (MvPolynomial.X (f i) : MvPolynomial (Fin n) ℤ)) =
-      MvPolynomial.monomial (∑ i, Finsupp.single (f i) 1) 1 := by
-    rw [MvPolynomial.monomial_sum_one]
+  have h1 : ∏ i, (MvPolynomial.C (A i (f i) : ℤ) * MvPolynomial.X (f i) :
+      MvPolynomial (Fin n) ℤ) =
+      MvPolynomial.monomial (∑ i, Finsupp.single (f i) 1) (∏ i, (A i (f i) : ℤ)) := by
+    rw [MvPolynomial.monomial_sum_index, Finset.prod_mul_distrib, map_prod]
     rfl
-  rw [hX, MvPolynomial.coeff_monomial]
-  have hiff : (∑ i, Finsupp.single (f i) 1 = Finsupp.equivFunOnFinite.symm (fun _ : Fin n => 1)) ↔
-      Function.Bijective f := by
-    constructor
-    · intro h
-      apply Finite.surjective_iff_bijective.1
-      intro j
-      by_contra hj
-      push Not at hj
-      have := DFunLike.congr_fun h j
-      rw [Finsupp.finsetSum_apply] at this
-      simp [hj] at this
-    · intro h
-      ext j
-      rw [Finsupp.finsetSum_apply]
-      have := h.sum_comp (fun i => (Finsupp.single i 1 : Fin n →₀ ℕ) j)
-      rw [this]
-      simp [Finsupp.single_apply]
-  by_cases hf : Function.Bijective f
-  · rw [if_pos (hiff.2 hf), if_pos hf, mul_one]
-  · rw [if_neg (fun h => hf (hiff.1 h)), if_neg hf, mul_zero]
+  rw [h1, MvPolynomial.coeff_monomial]
+  congr 1
+  apply propext
+  constructor
+  · intro h
+    apply Finite.injective_iff_bijective.1 ∘ Finite.injective_iff_surjective.2
+    intro j
+    by_contra hj
+    push Not at hj
+    have := DFunLike.congr_fun h j
+    simp [Finsupp.finset_sum_apply, Finsupp.single_apply, hj] at this
+  · intro h
+    ext j
+    obtain ⟨k, hk⟩ := h.2 j
+    subst hk
+    simp [Finsupp.finset_sum_apply, Finsupp.single_apply, h.1.eq_iff]
 
-theorem sign_sum {n : ℕ} (T : Finset (Fin n)) :
-    ∑ S : Finset (Fin n), (-1 : ℝ) ^ (n - S.card) * (if T ⊆ S then 1 else 0) =
-      if T = Finset.univ then 1 else 0 := by
+lemma sign_sum {n : ℕ} (f : Fin n → Fin n) :
+    ∑ S : Finset (Fin n), (-1 : ℝ) ^ (n - S.card) * (if ∀ j, f j ∈ S then 1 else 0)
+      = if Function.Bijective f then 1 else 0 := by
   classical
-  have h := Finset.prod_add (fun _ : Fin n => (1 : ℝ)) (fun i => if i ∈ T then 0 else -1)
-    Finset.univ
+  have h := Finset.prod_add (fun _ : Fin n => (1 : ℝ))
+    (fun i => if ∃ j, f j = i then 0 else -1) Finset.univ
   rw [Finset.powerset_univ] at h
-  have hL : (∏ i : Fin n, ((1 : ℝ) + if i ∈ T then 0 else -1)) =
-      if T = Finset.univ then 1 else 0 := by
-    by_cases hT : T = Finset.univ
-    · subst hT; simp
-    · rw [if_neg hT]
-      obtain ⟨i, hi⟩ : ∃ i, i ∉ T := by
-        by_contra hc
-        push Not at hc
-        exact hT (Finset.eq_univ_iff_forall.2 hc)
-      exact Finset.prod_eq_zero (Finset.mem_univ i) (by simp [hi])
-  rw [← hL, h]
-  refine Finset.sum_congr rfl fun S _ => ?_
-  rw [Finset.prod_const_one, one_mul]
-  by_cases hTS : T ⊆ S
-  · rw [if_pos hTS, mul_one]
-    have h1 : ∏ i ∈ Finset.univ \ S, (if i ∈ T then (0 : ℝ) else -1) =
-        ∏ _i ∈ Finset.univ \ S, (-1 : ℝ) := by
-      refine Finset.prod_congr rfl fun i hi => ?_
-      rw [if_neg (fun hiT => (Finset.mem_sdiff.1 hi).2 (hTS hiT))]
-    rw [h1, Finset.prod_const, ← Finset.compl_eq_univ_sdiff, Finset.card_compl, Fintype.card_fin]
-  · rw [if_neg hTS, mul_zero]
-    obtain ⟨i, hiT, hiS⟩ := Finset.not_subset.1 hTS
-    exact (Finset.prod_eq_zero (i := i) (by simp [hiS]) (by simp [hiT])).symm
+  trans ∏ i : Fin n, ((1 : ℝ) + if ∃ j, f j = i then 0 else -1)
+  · rw [h]
+    refine Finset.sum_congr rfl fun S _ => ?_
+    rw [Finset.prod_const_one, one_mul]
+    split_ifs with hS
+    · rw [Finset.prod_congr rfl (g := fun _ => (-1 : ℝ)), Finset.prod_const,
+        Finset.card_sdiff_of_subset (Finset.subset_univ _)]
+      · simp
+      · intro i hi
+        rw [if_neg]
+        rintro ⟨j, rfl⟩
+        exact (Finset.mem_sdiff.1 hi).2 (hS j)
+    · push Not at hS
+      obtain ⟨j, hj⟩ := hS
+      rw [mul_zero]
+      symm
+      exact Finset.prod_eq_zero (i := f j) (by simp [hj]) (if_pos ⟨j, rfl⟩)
+  · split_ifs with hf
+    · refine Finset.prod_eq_one fun i _ => ?_
+      rw [if_pos (hf.2 i), add_zero]
+    · have : ¬ Function.Surjective f := fun hs =>
+        hf ⟨Finite.injective_iff_surjective.2 hs, hs⟩
+      unfold Function.Surjective at this
+      push Not at this
+      obtain ⟨i, hi⟩ := this
+      refine Finset.prod_eq_zero (Finset.mem_univ i) ?_
+      rw [if_neg (by push Not; exact hi)]
+      norm_num
 
-theorem ryser {n : ℕ} (a : Fin n → Fin n → ℝ) :
-    ∑ S : Finset (Fin n), (-1 : ℝ) ^ (n - S.card) * ∏ j, ∑ i ∈ S, a i j =
-      ∑ σ : Equiv.Perm (Fin n), ∏ j, a (σ j) j := by
+lemma ryser {n : ℕ} (A : Fin n → Fin n → ℝ) :
+    ∑ S : Finset (Fin n), (-1 : ℝ) ^ (n - S.card) * ∏ j, ∑ i ∈ S, A i j
+      = ∑ σ : Equiv.Perm (Fin n), ∏ i, A i (σ i) := by
   classical
-  have h1 : ∀ S : Finset (Fin n), ∏ j, ∑ i ∈ S, a i j =
-      ∑ f : Fin n → Fin n, (if Finset.univ.image f ⊆ S then 1 else 0) * ∏ j, a (f j) j := by
+  have h1 : ∀ S : Finset (Fin n), ∏ j, ∑ i ∈ S, A i j =
+      ∑ f : Fin n → Fin n, (if ∀ j, f j ∈ S then 1 else 0) * ∏ j, A (f j) j := by
     intro S
     rw [Finset.prod_univ_sum]
     simp only [ite_mul, one_mul, zero_mul]
     rw [← Finset.sum_filter]
     refine Finset.sum_congr ?_ fun _ _ => rfl
     ext f
-    simp [Fintype.mem_piFinset, Finset.image_subset_iff]
-  simp_rw [h1, Finset.mul_sum]
-  rw [Finset.sum_comm, ← sum_bij_perm (fun f => ∏ j, a (f j) j)]
-  refine Finset.sum_congr rfl fun f _ => ?_
-  simp_rw [← mul_assoc]
-  rw [← Finset.sum_mul, sign_sum]
-  have hiff : Finset.univ.image f = Finset.univ ↔ Function.Bijective f := by
-    rw [← Finite.surjective_iff_bijective, Finset.eq_univ_iff_forall]
-    simp [Function.Surjective]
-  by_cases hf : Function.Bijective f
-  · rw [if_pos (hiff.2 hf), if_pos hf, one_mul]
-  · rw [if_neg (fun h => hf (hiff.1 h)), if_neg hf, zero_mul]
-
-end NOB
-
-theorem OMA.solution : type_of% @OMA.S_mo_408179.main := by
-  classical
-  intro n
-  refine ⟨NOB.body_eq, ?_, ?_⟩
-  · intro a
-    rw [NOB.body_eq, NOB.vol_box _ (fun i => by positivity), NOB.inter_eq_perm]
-    push_cast
-    have : ∀ σ : Equiv.Perm (Fin n), ∏ i, (a (σ i) : ℝ) = ∏ i, (a i : ℝ) := fun σ =>
-      Equiv.prod_comp σ (fun i => (a i : ℝ))
-    rw [Finset.sum_congr rfl fun σ _ => this σ]
-    simp [Fintype.card_perm]
-  · intro A
-    have hv : ∀ S : Finset (Fin n), MeasureTheory.volume.real (∑ i ∈ S, okounkovBody (A i)) =
-        ∏ j, ∑ i ∈ S, (A i j : ℝ) := by
-      intro S
-      rw [Finset.sum_congr rfl fun i _ => NOB.body_eq (A i),
-        NOB.box_sum (fun i j => (A i j : ℝ)) (fun i j => by simp) S,
-        NOB.vol_box _ (Finset.sum_nonneg fun i _ j => by simp)]
-      simp
-    simp_rw [hv]
-    rw [NOB.ryser (fun i j => (A i j : ℝ)), NOB.inter_eq_perm]
-    push_cast
-    rw [← Equiv.sum_comp (Equiv.inv (Equiv.Perm (Fin n)))]
-    refine Finset.sum_congr rfl fun σ _ => ?_
-    rw [← Equiv.prod_comp σ]
     simp
+  simp_rw [h1, Finset.mul_sum, ← mul_assoc]
+  rw [Finset.sum_comm]
+  simp_rw [← Finset.sum_mul, sign_sum, ite_mul, one_mul, zero_mul]
+  rw [sum_bij_eq (fun f => ∏ j, A (f j) j), ← Equiv.sum_comp (Equiv.inv (Equiv.Perm (Fin n)))]
+  refine Finset.sum_congr rfl fun σ _ => ?_
+  rw [← Equiv.prod_comp σ]
+  simp
+
+end OMA_Helpers
+
+open OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_408179.main := by
+  intro n
+  refine ⟨body_eq, fun a => ?_, fun A => ?_⟩
+  · rw [body_eq, vol_icc _ (fun j => Nat.cast_nonneg _), inter_eq]
+    push_cast
+    have h : ∀ σ : Equiv.Perm (Fin n), ∏ i, (a (σ i) : ℝ) = ∏ i, (a i : ℝ) :=
+      fun σ => Equiv.prod_comp σ (fun i => (a i : ℝ))
+    simp [h, Fintype.card_perm]
+  · rw [inter_eq]
+    push_cast
+    rw [← ryser (fun i j => (A i j : ℝ))]
+    refine Finset.sum_congr rfl fun S _ => ?_
+    rw [sum_body, vol_icc _ (fun j => Finset.sum_nonneg fun _ _ => Nat.cast_nonneg _)]

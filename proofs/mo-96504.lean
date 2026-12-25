@@ -1,153 +1,128 @@
 import OMAStatements.S_mo_96504
+import Mathlib
 
-open OMA.S_mo_96504 PowerSeries
+namespace OMA_Helpers
+open PowerSeries OMA.S_mo_96504
 
-lemma o260_antideriv (s : PowerSeries ℚ) :
-    ∃ S : PowerSeries ℚ, constantCoeff S = 0 ∧ d⁄dX ℚ S = s := by
-  refine ⟨mk fun n => if n = 0 then 0 else coeff (n - 1) s / n, ?_, ?_⟩
-  · rw [← coeff_zero_eq_constantCoeff_apply, coeff_mk]
-    simp
-  · ext n
-    rw [coeff_derivative, coeff_mk]
-    simp only [Nat.succ_ne_zero, if_false, Nat.add_sub_cancel]
-    push_cast
-    field_simp
+noncomputable def a (S : PowerSeries ℚ) : ℕ → ℚ
+  | 0 => 1
+  | n + 1 => -(∑ i : Fin (n + 1), a S i.1 * coeff (n - i.1) S) / ((n : ℚ) + 1)
+decreasing_by exact i.2
 
-lemma o260_expsol (s : PowerSeries ℚ) :
-    ∃ e : (PowerSeries ℚ)ˣ, d⁄dX ℚ (e : PowerSeries ℚ) = s * e := by
-  obtain ⟨S, hS0, hS⟩ := o260_antideriv s
-  have hsub : HasSubst S := HasSubst.of_constantCoeff_zero' hS0
-  have hc : coeff 0 ((exp ℚ).subst S) = 1 := by
-    rw [coeff_subst' hsub, finsum_eq_single _ 0]
-    · simp
-    · intro d hd
-      rw [coeff_zero_eq_constantCoeff_apply, map_pow, hS0, zero_pow hd, smul_zero]
-  have hu : IsUnit ((exp ℚ).subst S) := by
-    rw [isUnit_iff_constantCoeff, ← coeff_zero_eq_constantCoeff_apply, hc]
+lemma exists_unit (S : PowerSeries ℚ) :
+    ∃ e : (PowerSeries ℚ)ˣ, d⁄dX ℚ (e : PowerSeries ℚ) = -(S * (e : PowerSeries ℚ)) := by
+  have hu : IsUnit (PowerSeries.mk (a S)) := by
+    rw [PowerSeries.isUnit_iff_constantCoeff, ← PowerSeries.coeff_zero_eq_constantCoeff_apply,
+      PowerSeries.coeff_mk, a]
     exact isUnit_one
-  refine ⟨hu.unit, ?_⟩
-  rw [IsUnit.unit_spec, derivative_subst hsub, derivative_exp, hS, mul_comm]
+  obtain ⟨e, he⟩ := hu
+  refine ⟨e, ?_⟩
+  rw [he]
+  ext n
+  have hn : (n : ℚ) + 1 ≠ 0 := by positivity
+  rw [PowerSeries.coeff_derivative, PowerSeries.coeff_mk, a, map_neg, mul_comm S,
+    PowerSeries.coeff_mul,
+    Finset.Nat.sum_antidiagonal_eq_sum_range_succ
+      (fun i j => coeff i (PowerSeries.mk (a S)) * coeff j S) n,
+    ← Fin.sum_univ_eq_sum_range (fun i => coeff i (PowerSeries.mk (a S)) * coeff (n - i) S)]
+  simp only [PowerSeries.coeff_mk]
+  field_simp
 
-lemma o260_red (R : PowerSeries ℚ) : ∃ e : (PowerSeries ℚ)ˣ, ∀ f : PowerSeries ℚ,
-    crit R ((e : PowerSeries ℚ) * f) = (e : PowerSeries ℚ) * crit (C (constantCoeff R)) f := by
-  have hdvd : (X : PowerSeries ℚ) ∣ R - C (constantCoeff R) := by
-    rw [X_dvd_iff]
-    simp
-  obtain ⟨s, hs⟩ := hdvd
-  obtain ⟨e, he⟩ := o260_expsol (-s)
+lemma leib (f g : PowerSeries ℚ) : d⁄dX ℚ (f * g) = f * d⁄dX ℚ g + g * d⁄dX ℚ f := by
+  rw [Derivation.leibniz]; rfl
+
+lemma conj (R R' : PowerSeries ℚ) (h : constantCoeff R = constantCoeff R') :
+    ∃ e : (PowerSeries ℚ)ˣ, ∀ f : PowerSeries ℚ,
+      crit R ((e : PowerSeries ℚ) * f) = (e : PowerSeries ℚ) * crit R' f := by
+  have hd : X ∣ R - R' := by
+    rw [PowerSeries.X_dvd_iff, map_sub, h, sub_self]
+  obtain ⟨S, hS⟩ := hd
+  obtain ⟨e, he⟩ := exists_unit S
   refine ⟨e, fun f => ?_⟩
-  unfold crit
-  rw [Derivation.leibniz, he, smul_eq_mul, smul_eq_mul]
-  linear_combination ((e : PowerSeries ℚ) * f) * hs
+  have hR : R = R' + X * S := by rw [← hS]; ring
+  rw [crit, crit, leib, he, hR]
+  ring
 
-lemma o260_coeff (h : PowerSeries ℚ) (n : ℕ) :
-    coeff n (X * d⁄dX ℚ h) = (n : ℚ) * coeff n h := by
-  cases n with
-  | zero => simp
-  | succ k =>
-    rw [coeff_succ_X_mul, coeff_derivative]
-    push_cast
-    ring
-
-lemma o260_eigen (a b : ℚ) (h : PowerSeries ℚ) (h0 : h ≠ 0)
-    (hh : crit (C a) h = C b * h) : ∃ n : ℕ, b = a + n := by
-  have : ∃ n, coeff n h ≠ 0 := by
-    by_contra hc
-    push Not at hc
-    exact h0 (by ext n; simpa using hc n)
-  obtain ⟨n, hn⟩ := this
+lemma eig (R f : PowerSeries ℚ) (c : ℚ) (hf : f ≠ 0) (h : crit R f = C c * f) :
+    ∃ n : ℕ, c = n + constantCoeff R := by
+  obtain ⟨n, g, hg, hfg⟩ : ∃ (n : ℕ) (g : PowerSeries ℚ), constantCoeff g ≠ 0 ∧ f = X ^ n * g := by
+    classical
+    have hex : ∃ n, coeff n f ≠ 0 := by
+      by_contra hc
+      push Not at hc
+      exact hf (PowerSeries.ext (by simpa using hc))
+    have hdiv : X ^ (Nat.find hex) ∣ f := by
+      rw [PowerSeries.X_pow_dvd_iff]
+      intro m hm
+      simpa using Nat.find_min hex hm
+    obtain ⟨g, hg⟩ := hdiv
+    refine ⟨Nat.find hex, g, ?_, hg⟩
+    have h1 := Nat.find_spec hex
+    intro h0
+    apply h1
+    generalize Nat.find hex = m at *
+    have := PowerSeries.coeff_X_pow_mul g m 0
+    rw [zero_add] at this
+    rw [hg, this, PowerSeries.coeff_zero_eq_constantCoeff_apply, h0]
   refine ⟨n, ?_⟩
-  have h2 := congrArg (coeff n) hh
-  unfold crit at h2
-  rw [map_add, o260_coeff, coeff_C_mul, coeff_C_mul] at h2
-  have h3 : (b - (a + n)) * coeff n h = 0 := by linear_combination -h2
-  rcases mul_eq_zero.mp h3 with h4 | h4
-  · linarith
-  · exact absurd h4 hn
+  have hX : (X : PowerSeries ℚ) * d⁄dX ℚ (X ^ n) = C (n : ℚ) * X ^ n := by
+    ext m
+    cases m with
+    | zero => cases n <;> simp
+    | succ m =>
+      rw [PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_derivative, PowerSeries.coeff_C_mul,
+        PowerSeries.coeff_X_pow]
+      split_ifs with hm
+      · subst hm; push_cast; ring
+      · simp
+  have key : X ^ n * (C (n : ℚ) * g + X * d⁄dX ℚ g + R * g) = X ^ n * (C c * g) := by
+    rw [crit, hfg, leib] at h
+    linear_combination h - g * hX
+  have k2 := mul_left_cancel₀ (pow_ne_zero n PowerSeries.X_ne_zero) key
+  have k3 := congrArg constantCoeff k2
+  simp only [map_add, map_mul, PowerSeries.constantCoeff_C, PowerSeries.constantCoeff_X,
+    zero_mul, add_zero] at k3
+  apply mul_right_cancel₀ hg
+  linarith
 
-lemma o260_half (R R' : PowerSeries ℚ) (E : PowerSeries ℚ ≃ₗ[ℚ] PowerSeries ℚ)
+lemma le (R R' : PowerSeries ℚ) (E : PowerSeries ℚ ≃ₗ[ℚ] PowerSeries ℚ)
     (hE : ∀ f, E (crit R f) = crit R' (E f)) :
-    ∃ n : ℕ, constantCoeff R = constantCoeff R' + n := by
-  obtain ⟨e, he⟩ := o260_red R
-  obtain ⟨e', he'⟩ := o260_red R'
-  set c := constantCoeff R
-  set c' := constantCoeff R'
-  have h1 : crit (C c) 1 = C c * 1 := by unfold crit; simp
-  let g := E (e : PowerSeries ℚ)
-  have hg0 : g ≠ 0 := by
-    intro hz
-    have : (e : PowerSeries ℚ) = 0 := E.injective (by rw [map_zero]; exact hz)
-    exact e.ne_zero this
-  have hg : crit R' g = C c * g := by
-    have := hE ((e : PowerSeries ℚ) * 1)
-    rw [he, h1] at this
-    simp only [mul_one] at this
-    rw [← this, mul_comm, ← smul_eq_C_mul, LinearEquiv.map_smul, smul_eq_C_mul]
-  let h := ((e'⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ) * g
-  have hge : g = (e' : PowerSeries ℚ) * h := by
-    simp only [h, ← mul_assoc, Units.mul_inv, one_mul]
-  have h0 : h ≠ 0 := by
-    intro hz
-    rw [hz, mul_zero] at hge
-    exact hg0 hge
-  have hh : crit (C c') h = C c * h := by
-    rw [hge, he'] at hg
-    calc crit (C c') h
-        = ((e'⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ) * ((e' : PowerSeries ℚ) * crit (C c') h) := by
-          rw [← mul_assoc, Units.inv_mul, one_mul]
-      _ = ((e'⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ) * (C c * ((e' : PowerSeries ℚ) * h)) := by
-          rw [hg]
-      _ = C c * h := by
-          rw [mul_left_comm, ← mul_assoc ((e'⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ),
-            Units.inv_mul, one_mul]
-  exact o260_eigen c' c h h0 hh
+    ∃ n : ℕ, constantCoeff R = n + constantCoeff R' := by
+  obtain ⟨e, he⟩ := conj R (C (constantCoeff R)) (by simp)
+  have h1 := he 1
+  have h2 : crit R (e : PowerSeries ℚ) = constantCoeff R • (e : PowerSeries ℚ) := by
+    rw [mul_one] at h1
+    rw [h1, crit, PowerSeries.smul_eq_C_mul]
+    simp [mul_comm]
+  refine eig R' (E e) _ ?_ ?_
+  · rw [Ne, LinearEquiv.map_eq_zero_iff]
+    exact e.ne_zero
+  · rw [← hE, h2, map_smul, PowerSeries.smul_eq_C_mul]
 
+end OMA_Helpers
+
+open PowerSeries OMA.S_mo_96504 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_96504.main := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro R
-    obtain ⟨e, he⟩ := o260_expsol (-R)
+  refine ⟨fun R => ?_, fun R hR => ?_, fun R R' => ⟨?_, fun h => ?_⟩⟩
+  · obtain ⟨e, he⟩ := exists_unit R
     refine ⟨e, fun f => ?_⟩
-    have key : d⁄dX ℚ ((e : PowerSeries ℚ) * f) + R * ((e : PowerSeries ℚ) * f) =
-        (e : PowerSeries ℚ) * d⁄dX ℚ f := by
-      rw [Derivation.leibniz, he, smul_eq_mul, smul_eq_mul]
-      ring
-    rw [key, ← mul_assoc, Units.inv_mul, one_mul]
-  · intro R hR
-    obtain ⟨e, he⟩ := o260_red R
+    rw [Units.inv_mul_eq_iff_eq_mul, leib, he]
+    ring
+  · obtain ⟨e, he⟩ := conj R 0 (by simpa using hR)
     refine ⟨e, fun f => ?_⟩
-    rw [he, hR, map_zero, ← mul_assoc, Units.inv_mul, one_mul]
-  · intro R R'
-    constructor
-    · rintro ⟨E, hE⟩
-      obtain ⟨n, hn⟩ := o260_half R R' E hE
-      obtain ⟨m, hm⟩ := o260_half R' R E.symm (fun f => by
-        apply E.injective
-        rw [LinearEquiv.apply_symm_apply, hE, LinearEquiv.apply_symm_apply])
-      have : ((n : ℚ) + m) = 0 := by linarith
-      have hn0 : (n : ℚ) = 0 := by
-        have h1 : (0 : ℚ) ≤ n := Nat.cast_nonneg n
-        have h2 : (0 : ℚ) ≤ m := Nat.cast_nonneg m
-        linarith
-      rw [hn, hn0, add_zero]
-    · intro hc
-      obtain ⟨e, he⟩ := o260_red R
-      obtain ⟨e', he'⟩ := o260_red R'
-      let u : (PowerSeries ℚ)ˣ := e' * e⁻¹
-      let E : PowerSeries ℚ ≃ₗ[ℚ] PowerSeries ℚ :=
-        { toFun := fun f => (u : PowerSeries ℚ) * f
-          invFun := fun f => ((u⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ) * f
-          map_add' := fun f g => mul_add _ f g
-          map_smul' := fun r f => by simp
-          left_inv := fun f => by simp only [← mul_assoc, Units.inv_mul, one_mul]
-          right_inv := fun f => by simp only [← mul_assoc, Units.mul_inv, one_mul] }
-      refine ⟨E, fun f => ?_⟩
-      have hf : f = (e : PowerSeries ℚ) * (((e⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ) * f) := by
-        rw [← mul_assoc, Units.mul_inv, one_mul]
-      show (u : PowerSeries ℚ) * crit R f = crit R' ((u : PowerSeries ℚ) * f)
-      have hu : (u : PowerSeries ℚ) * f =
-          (e' : PowerSeries ℚ) * (((e⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ) * f) := by
-        simp only [u, Units.val_mul, mul_assoc]
-      rw [hu, he', ← hc]
-      conv_lhs => rw [hf, he]
-      simp only [u, Units.val_mul, mul_assoc]
-      rw [← mul_assoc ((e⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ), Units.inv_mul, one_mul]
+    rw [Units.inv_mul_eq_iff_eq_mul, he]
+  · rintro ⟨E, hE⟩
+    obtain ⟨n, hn⟩ := le R R' E hE
+    obtain ⟨m, hm⟩ := le R' R E.symm (fun f => by
+      rw [LinearEquiv.symm_apply_eq, hE, LinearEquiv.apply_symm_apply])
+    have h1 : (0 : ℚ) ≤ n := n.cast_nonneg
+    have h2 : (0 : ℚ) ≤ m := m.cast_nonneg
+    linarith
+  · obtain ⟨e, he⟩ := conj R' R h.symm
+    refine ⟨LinearEquiv.ofBijective (LinearMap.mulLeft ℚ (e : PowerSeries ℚ)) ⟨?_, ?_⟩, ?_⟩
+    · intro x y hxy
+      exact e.isUnit.mul_left_cancel hxy
+    · intro y
+      exact ⟨((e⁻¹ : (PowerSeries ℚ)ˣ) : PowerSeries ℚ) * y, by simp⟩
+    · intro f
+      exact (he f).symm

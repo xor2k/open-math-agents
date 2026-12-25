@@ -122,7 +122,7 @@ class H(BaseHTTPRequestHandler):
             return self.send(200, {"reductionSkeleton": f"import X\nnamespace OMA.R_{n}\ndef H1 : Prop := sorry\nend OMA.R_{n}\n"})
         if u.path == "/api/submit" and self.command == "POST":
             # the site's intake: checks the signature with ssh-keygen (format and key, not GitHub), answers in the mode the
-            # test asked for (a file "submit_mode" next to the log: shadow, live or an HTTP status)
+            # test asked for (a file "submit_mode" next to the log: shadow, live, no-main or an HTTP status)
             ctl = os.path.join(os.path.dirname(LOG), "submit_mode")
             mode = open(ctl).read().strip() if os.path.exists(ctl) else "shadow"
             if mode.isdigit(): return self.send(int(mode), {"error": "mock says " + mode})
@@ -135,6 +135,8 @@ class H(BaseHTTPRequestHandler):
             if r.returncode != 0: return self.send(401, {"error": "bad_signature"})
             if "\nconsent I publish these files under the Apache License 2.0" not in m or any(("\nfile %s " % p) not in m for p in files):
                 return self.send(400, {"error": "bad_manifest"})
+            if mode == "no-main":   # the door fails closed: the site cannot check against main, nothing is received
+                return self.send(503, {"error": "main_index_unavailable", "hint": "send again in a minute (nothing was received)"})
             paths = sorted(files)
             if mode == "live-already":   # the first file: your own earlier receipt, still queued (taken: no pull request)
                 return self.send(200, {"ok": True, "mode": "live", "submission": "a" * 24,

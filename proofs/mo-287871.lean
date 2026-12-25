@@ -1,496 +1,331 @@
 import OMAStatements.S_mo_287871
+open OMA.S_mo_287871
+namespace OMA_Helpers
+open Cardinal
 
-namespace OMA.P_mo_287871
-
-open OMA.S_mo_287871 Set
-
-abbrev Or : Type 1 := Ordinal.{0}
-
-variable {k l : Or}
-
-lemma mem_dom {p : PF} {a : Or} : a ∈ dom p ↔ ∃ v, p a = some v := by
-  simp only [dom, mem_setOf_eq, Option.ne_none_iff_exists']
-
-lemma dom_mono {p q : PF} (h : Le q p) : dom p ⊆ dom q := by
-  intro a ha
-  obtain ⟨v, hv⟩ := mem_dom.1 ha
-  exact mem_dom.2 ⟨v, h a v hv⟩
-
-/-- A part of a condition is a condition. -/
-lemma csub {p q : PF} (hq : Cond k q) (h : Le q p) : Cond k p := by
-  refine ⟨fun a v hv => hq.maps a v (h a v hv), fun a ha => hq.inacc a (dom_mono h ha),
-    fun a ha b v hv => hq.closed a (dom_mono h ha) b v (h b v hv), fun a ha => ?_⟩
-  exact (Cardinal.mk_le_mk_of_subset (inter_subset_inter_left _ (dom_mono h))).trans_lt (hq.small a (dom_mono h ha))
-
-lemma inacc_al {a : Or} (h : Inacc a) : Cardinal.aleph0 ≤ Cardinal.lift.{1} a.card := by
+theorem inacc_ord {a : Ordinal.{0}} (h : Inacc a) : a.card.IsInaccessible ∧ a = a.card.ord := by
   obtain ⟨c, hc, rfl⟩ := h
-  rw [Cardinal.card_ord, Cardinal.aleph0_le_lift]
-  exact hc.aleph0_lt.le
+  simpa using hc
 
-lemma inacc_card {a b : Or} (h : Inacc b) (hab : a < b) : a.card < b.card := by
-  obtain ⟨c, hc, rfl⟩ := h
-  rw [Cardinal.card_ord]
-  exact Cardinal.lt_ord.1 hab
+theorem reg {a : Ordinal.{0}} (h : Inacc a) : (Cardinal.lift.{1} a.card).IsRegular :=
+  (inacc_ord h).1.isRegular.lift
 
-lemma glue_cond {a u : PF} (ha : Below k l a) (hu : Cond k u) (h1 : ∀ x ∈ dom u, l ≤ x) (hl : Inacc l) :
-    Cond k (glue l a u) := by
-  have hd : ∀ x ∈ dom (glue l a u), (x < l ∧ x ∈ dom a) ∨ (l ≤ x ∧ x ∈ dom u) := by
-    intro x hx
-    by_cases h : x < l
-    · left; refine ⟨h, ?_⟩
-      simpa [dom, glue, h] using hx
-    · right; refine ⟨not_lt.1 h, ?_⟩
-      simpa [dom, glue, h] using hx
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro x v hv
-    by_cases h : x < l
-    · simp only [glue, h, if_true] at hv; exact ha.1.maps x v hv
-    · simp only [glue, h, if_false] at hv; exact hu.maps x v hv
-  · intro x hx
-    rcases hd x hx with h | h
-    · exact ha.1.inacc x h.2
-    · exact hu.inacc x h.2
-  · intro x hx b v hv hb
-    rcases hd x hx with h | h
-    · have hbl := hb.trans h.1
-      simp only [glue, hbl, if_true] at hv
-      exact ha.1.closed x h.2 b v hv hb
-    · by_cases hbl : b < l
-      · simp only [glue, hbl, if_true] at hv
-        exact (ha.2.1 b v hv).2.trans_le h.1
-      · simp only [glue, hbl, if_false] at hv
-        exact hu.closed x h.2 b v hv hb
-  · intro x hx
-    rcases hd x hx with h | h
-    · refine lt_of_le_of_lt (Cardinal.mk_le_mk_of_subset ?_) (ha.1.small x h.2)
-      rintro y ⟨hy, hyx⟩
-      rcases hd y hy with h' | h'
-      · exact ⟨h'.2, hyx⟩
-      · exact absurd (h'.1.trans_lt hyx) h.1.not_gt
-    · have h2 : Cardinal.mk (dom a) < Cardinal.lift.{1} x.card := by
-        refine ha.2.2.trans_le (Cardinal.lift_le.2 ?_)
-        exact Ordinal.card_le_card h.1
-      refine lt_of_le_of_lt (Cardinal.mk_le_mk_of_subset (t := dom a ∪ (dom u ∩ Iio x)) ?_)
-        ((Cardinal.mk_union_le _ _).trans_lt (Cardinal.add_lt_of_lt (inacc_al (hu.inacc x h.2)) h2 (hu.small x h.2)))
-      rintro y ⟨hy, hyx⟩
-      rcases hd y hy with h' | h'
-      · exact Or.inl h'.2
-      · exact Or.inr ⟨h'.2, hyx⟩
+theorem pow_lt {a : Ordinal.{0}} (h : Inacc a) {x : Cardinal.{1}}
+    (hx : x < Cardinal.lift.{1} a.card) : 2 ^ x < Cardinal.lift.{1} a.card := by
+  obtain ⟨y, hy, rfl⟩ := Cardinal.lt_lift_iff.mp hx
+  rw [← Cardinal.lift_two_power, Cardinal.lift_lt]
+  exact (inacc_ord h).1.isStrongLimit.two_power_lt hy
 
-open Classical in
-noncomputable def low (l : Or) (q : PF) : PF := fun a => if a < l then q a else none
-open Classical in
-noncomputable def high (e : Or) (q : PF) : PF := fun a => if e < a then q a else none
-open Classical in
-/-- The tail T with the value e added at l. -/
-noncomputable def pt (l e : Or) (T : PF) : PF := fun a => if a = l then some e else T a
+theorem card_lt {l a : Ordinal.{0}} (hl : Inacc l) (ha : Inacc a) (h : l < a) :
+    Cardinal.lift.{1} l.card < Cardinal.lift.{1} a.card := by
+  rw [Cardinal.lift_lt, ← Cardinal.ord_lt_ord, ← (inacc_ord hl).2, ← (inacc_ord ha).2]
+  exact h
 
-lemma low_le (q : PF) : Le q (low l q) := by
-  intro a v hv
-  by_cases h : a < l
-  · simpa [low, h] using hv
-  · simp [low, h] at hv
-
-lemma high_le {e : Or} (q : PF) : Le q (high e q) := by
-  intro a v hv
-  by_cases h : e < a
-  · simpa [high, h] using hv
-  · simp [high, h] at hv
-
-lemma low_below {q : PF} (hq : Cond k q) (hl : l ∈ dom q) : Below k l (low l q) := by
-  have h0 : ∀ a v, low l q a = some v → a < l ∧ q a = some v := by
-    intro a v hv
-    by_cases h : a < l
-    · exact ⟨h, by simpa [low, h] using hv⟩
-    · simp [low, h] at hv
-  refine ⟨csub hq (low_le q), fun a v hv => ?_, ?_⟩
-  · obtain ⟨h1, h2⟩ := h0 a v hv
-    exact ⟨h1, hq.closed l hl a v h2 h1⟩
-  · refine lt_of_le_of_lt (Cardinal.mk_le_mk_of_subset ?_) (hq.small l hl)
-    intro a ha
-    obtain ⟨v, hv⟩ := mem_dom.1 ha
-    obtain ⟨h1, h2⟩ := h0 a v hv
-    exact ⟨mem_dom.2 ⟨v, h2⟩, h1⟩
-
-lemma pt_cond {T : PF} {e : Or} (hT : Cond k T) (hle : l ≤ e) (he : e < k) (hl : Inacc l) (h : ∀ a ∈ dom T, e < a) :
-    Cond k (pt l e T) := by
-  have hd : ∀ x ∈ dom (pt l e T), x = l ∨ x ∈ dom T := by
-    intro x hx
-    by_cases h : x = l
-    · exact Or.inl h
-    · right; simpa [dom, pt, h] using hx
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro x v hv
-    by_cases hx : x = l
-    · simp only [pt, hx, if_true, Option.some.injEq] at hv
-      subst hv; subst hx; exact ⟨hle.trans_lt he, he⟩
-    · simp only [pt, hx, if_false] at hv; exact hT.maps x v hv
-  · intro x hx
-    rcases hd x hx with rfl | hx
-    · exact hl
-    · exact hT.inacc x hx
-  · intro x hx b v hv hb
-    by_cases hbl : b = l
-    · simp only [pt, hbl, if_true, Option.some.injEq] at hv
-      subst hv; subst hbl
-      rcases hd x hx with rfl | hx
-      · exact absurd hb (lt_irrefl _)
-      · exact h x hx
-    · simp only [pt, hbl, if_false] at hv
-      have hb2 := h b (mem_dom.2 ⟨v, hv⟩)
-      rcases hd x hx with rfl | hx
-      · exact absurd (hb2.trans hb) hle.not_gt
-      · exact hT.closed x hx b v hv hb
-  · intro x hx
-    rcases hd x hx with rfl | hx
-    · have : (dom (pt x e T) ∩ Iio x : Set Or) = ∅ := by
-        ext y
-        simp only [mem_inter_iff, mem_Iio, mem_empty_iff_false, iff_false, not_and]
-        intro hy hyx
-        rcases hd y hy with rfl | hy
-        · exact lt_irrefl _ hyx
-        · exact absurd ((h y hy).trans hyx) hle.not_gt
-      rw [this, Cardinal.mk_emptyCollection]
-      exact Cardinal.aleph0_pos.trans_le (inacc_al hl)
-    · refine lt_of_le_of_lt (Cardinal.mk_le_mk_of_subset (t := {l} ∪ (dom T ∩ Iio x)) ?_)
-        ((Cardinal.mk_union_le _ _).trans_lt (Cardinal.add_lt_of_lt (inacc_al (hT.inacc x hx)) ?_ (hT.small x hx)))
-      · rintro y ⟨hy, hyx⟩
-        rcases hd y hy with h' | h'
-        · exact Or.inl h'
-        · exact Or.inr ⟨h', hyx⟩
-      · rw [Cardinal.mk_singleton]
-        exact Cardinal.one_lt_aleph0.trans_le (inacc_al (hT.inacc x hx))
-
-lemma pt_dom {T : PF} {e : Or} (hle : l ≤ e) (h : ∀ a ∈ dom T, e < a) : ∀ a ∈ dom (pt l e T), l ≤ a := by
-  intro x hx
-  by_cases h1 : x = l
-  · exact h1.ge
-  · exact hle.trans (h x (by simpa [dom, pt, h1] using hx)).le
-
-lemma pt_le {T T' : PF} {e : Or} (h : Le T' T) : Le (pt l e T') (pt l e T) := by
-  intro a v hv
-  by_cases h1 : a = l
-  · simpa [pt, h1] using hv
-  · simp only [pt, h1, if_false] at hv ⊢; exact h a v hv
-
-lemma glue_mono {p p' t t' : PF} (h : Le p' p) (h' : Le t' t) : Le (glue l p' t') (glue l p t) := by
-  intro a v hv
-  by_cases h1 : a < l
-  · simp only [glue, h1, if_true] at hv ⊢; exact h a v hv
-  · simp only [glue, h1, if_false] at hv ⊢; exact h' a v hv
-
-lemma le_trans' {p q r : PF} (h : Le r q) (h' : Le q p) : Le r p := fun a v hv => h a v (h' a v hv)
-
-/-- The number of conditions below l. -/
-lemma count (hl : Inacc l) : Cardinal.mk {p | Below k l p} ≤ Cardinal.lift.{1} (2 ^ l.card) := by
-  let f : {p | Below k l p} → Set (Iio l × Iio l) := fun p => {x | p.1 x.1 = some x.2.1}
-  have hf : Function.Injective f := by
+theorem below_card {k l : Ordinal.{0}} (hl : Inacc l) :
+    Cardinal.mk {p // Below k l p} ≤ 2 ^ Cardinal.lift.{1} l.card := by
+  have h1 : Cardinal.mk {p // Below k l p} ≤ Cardinal.mk (Set (Set.Iio l × Set.Iio l)) := by
+    refine Cardinal.mk_le_of_injective
+      (f := fun p => {x | p.1 x.1.1 = some x.2.1}) ?_
     intro p q h
-    apply Subtype.ext
-    funext a
-    apply Option.ext
-    intro v
-    have h1 : ∀ p : {p | Below k l p}, ∀ q : {p | Below k l p}, f p = f q → p.1 a = some v → q.1 a = some v := by
-      intro p q h h2
-      have h3 := p.2.2.1 a v h2
-      have h4 : ((⟨a, h3.1⟩, ⟨v, h3.2⟩) : Iio l × Iio l) ∈ f p := h2
-      rw [h] at h4; exact h4
-    exact ⟨h1 p q h, h1 q p h.symm⟩
-  refine (Cardinal.mk_le_of_injective hf).trans ?_
-  rw [Cardinal.mk_set, ← Cardinal.mul_def, Cardinal.mk_Iio_ordinal,
-    Cardinal.mul_eq_self (inacc_al hl), Cardinal.lift_two_power]
+    have h' : ∀ a v, a < l → v < l → (p.1 a = some v ↔ q.1 a = some v) := fun a v ha hv =>
+      Set.ext_iff.mp h (⟨a, ha⟩, ⟨v, hv⟩)
+    refine Subtype.ext (funext fun a => Option.ext fun v => ⟨fun e => ?_, fun e => ?_⟩)
+    · exact (h' a v (p.2.2.1 a v e).1 (p.2.2.1 a v e).2).mp e
+    · exact (h' a v (q.2.2.1 a v e).1 (q.2.2.1 a v e).2).mpr e
+  refine h1.trans ?_
+  rw [Cardinal.mk_set, Cardinal.mk_prod, Cardinal.mk_Iio_ordinal]
+  simp only [Cardinal.lift_id]
+  rw [Cardinal.mul_eq_self (reg hl).aleph0_le]
 
-/-- A tail T above e, together with a set S of conditions below l which have an extension that decides, with T, the name at l. -/
-structure Inv (k l e : Or) (D : PF → Or → Or → Prop) (x : PF × Set PF) : Prop where
-  cond : Cond k x.1
-  above : ∀ a ∈ dom x.1, e < a
-  sub : x.2 ⊆ {p | Below k l p}
-  good : ∀ p ∈ x.2, ∃ p', Below k l p' ∧ Le p' p ∧ ∃ b < k, D (glue l p' (pt l e x.1)) l b
+def none' : PF := fun _ => none
 
-lemma exists_fun {R : Or → Or → Prop} (h : ∀ a v v', R a v → R a v' → v = v') :
-    ∃ T : PF, ∀ a v, T a = some v ↔ R a v := by
+theorem cond_none (k : Ordinal.{0}) : Cond k none' :=
+  ⟨by simp [none'], by simp [none', dom], by simp [none', dom], by simp [none', dom]⟩
+
+/-- restriction below l -/
+theorem below_glue {k l : Ordinal.{0}} {q : PF} (hq : Cond k q) (hl : l ∈ dom q) :
+    Below k l (glue l q none') := by
+  have e : ∀ a v, glue l q none' a = some v → a < l ∧ q a = some v := by
+    intro a v h
+    by_cases ha : a < l <;> simp [glue, ha, none'] at h ⊢
+    exact h
+  have d : ∀ a, a ∈ dom (glue l q none') → a < l ∧ a ∈ dom q := by
+    intro a h
+    by_cases ha : a < l <;> simp [dom, glue, ha, none'] at h ⊢
+    exact h
+  refine ⟨⟨fun a v h => hq.maps a v (e a v h).2, fun a h => hq.inacc a (d a h).2,
+    fun a h b v hb hba => hq.closed a (d a h).2 b v (e b v hb).2 hba, fun a h => ?_⟩, ?_, ?_⟩
+  · refine (Cardinal.mk_le_mk_of_subset ?_).trans_lt (hq.small a (d a h).2)
+    exact fun x hx => ⟨(d x hx.1).2, hx.2⟩
+  · exact fun a v h => ⟨(e a v h).1, hq.closed l hl a v (e a v h).2 (e a v h).1⟩
+  · refine (Cardinal.mk_le_mk_of_subset ?_).trans_lt (hq.small l hl)
+    exact fun x hx => ⟨(d x hx).2, (d x hx).1⟩
+
+theorem cond_glue {k l : Ordinal.{0}} {p q : PF} (hp : Below k l p)
+    (hq : Cond k q) : Cond k (glue l p q) := by
+  refine ⟨fun a v h => ?_, fun a h => ?_, fun a h b v hb hba => ?_, fun a h => ?_⟩
+  · by_cases ha : a < l <;> simp only [glue, ha, if_true, if_false] at h
+    · exact hp.1.maps a v h
+    · exact hq.maps a v h
+  · by_cases ha : a < l <;> simp only [dom, Set.mem_ofPred_eq, glue, ha, if_true, if_false] at h
+    · exact hp.1.inacc a h
+    · exact hq.inacc a h
+  · by_cases ha : a < l <;> simp only [dom, Set.mem_ofPred_eq, glue, ha, if_true, if_false] at h
+    · simp only [glue, hba.trans ha, if_true] at hb
+      exact hp.1.closed a h b v hb hba
+    · by_cases hbl : b < l <;> simp only [glue, hbl, if_true, if_false] at hb
+      · exact (hp.2.1 b v hb).2.trans_le (not_lt.mp ha)
+      · exact hq.closed a h b v hb hba
+  · by_cases ha : a < l <;> simp only [dom, Set.mem_ofPred_eq, glue, ha, if_true, if_false] at h
+    · refine (Cardinal.mk_le_mk_of_subset ?_).trans_lt (hp.1.small a h)
+      rintro x ⟨hx, hxa⟩
+      have : x < l := lt_trans hxa ha
+      simp only [dom, Set.mem_ofPred_eq, glue, this, if_true] at hx
+      exact ⟨hx, hxa⟩
+    · have hai := hq.inacc a h
+      have hle : Cardinal.lift.{1} l.card ≤ Cardinal.lift.{1} a.card :=
+        Cardinal.lift_le.mpr (Ordinal.card_le_card (not_lt.mp ha))
+      refine (Cardinal.mk_le_mk_of_subset (t := dom p ∪ (dom q ∩ Set.Iio a)) ?_).trans_lt
+        ((Cardinal.mk_union_le _ _).trans_lt
+          (Cardinal.add_lt_of_lt (reg hai).aleph0_le (hp.2.2.trans_le hle) (hq.small a h)))
+      rintro x ⟨hx, hxa⟩
+      by_cases hxl : x < l <;> simp only [dom, Set.mem_ofPred_eq, glue, hxl, if_true, if_false] at hx
+      · exact Or.inl hx
+      · exact Or.inr ⟨hx, hxa⟩
+
+theorem glue_le {l : Ordinal.{0}} {p p' t t' : PF} (hp : Le p' p) (ht : Le t' t) :
+    Le (glue l p' t') (glue l p t) := by
+  intro a v h
+  by_cases ha : a < l <;> simp only [glue, ha, if_true, if_false] at h ⊢
+  · exact hp a v h
+  · exact ht a v h
+
+def A (k l d : Ordinal.{0}) (t : PF) : Prop := Cond k t ∧ (∀ a ∈ dom t, l ≤ a) ∧ t l = some d
+
+def H (k l d : Ordinal.{0}) (D : PF → Ordinal.{0} → Ordinal.{0} → Prop) (t : {t // A k l d t}) :
+    Set {p // Below k l p} :=
+  {p | ∃ p', Below k l p' ∧ Le p' p.1 ∧ ∃ b < k, D (glue l p' t.1) l b}
+
+theorem H_mono {k l d : Ordinal.{0}} {D} (hD : Name k D) {s t : {t // A k l d t}}
+    (h : Le t.1 s.1) : H k l d D s ⊆ H k l d D t := by
+  rintro p ⟨p', hp', hle, b, hb, hd⟩
+  exact ⟨p', hp', hle, b, hb, hD.mono _ _ (cond_glue hp' s.2.1) (cond_glue hp' t.2.1)
+    (glue_le (fun _ _ h => h) h) _ _ hd⟩
+
+def R (k l d : Ordinal.{0}) (D : PF → Ordinal.{0} → Ordinal.{0} → Prop)
+    (s t : {t // A k l d t}) : Prop :=
+  Le t.1 s.1 ∧ (H k l d D t ⊆ H k l d D s → t = s)
+
+theorem start {k l d : Ordinal.{0}} (hlk : l < k) (hl : Inacc l) (hd : d < k) :
+    A k l d (fun a => if a = l then some d else none) := by
+  have hm : ∀ a, a ∈ dom (fun a => if a = l then some d else none) → a = l := by
+    intro a h
+    by_contra hn
+    simp [dom, hn] at h
+  refine ⟨⟨fun a v h => ?_, fun a h => hm a h ▸ hl, fun a h b v hb hba => ?_, fun a h => ?_⟩,
+    fun a h => (hm a h).ge, by simp⟩
+  · by_cases ha : a = l <;> simp [ha] at h
+    exact ⟨ha ▸ hlk, h ▸ hd⟩
+  · have := hm a h
+    have := hm b (by simp only [dom, Set.mem_ofPred_eq]; rw [hb]; simp)
+    exact absurd hba (by simp [*])
+  · have hal := hm a h
+    subst hal
+    refine (Cardinal.mk_le_mk_of_subset (t := ∅) ?_).trans_lt ?_
+    · rintro x ⟨hx, hxa⟩
+      exact absurd hxa (by simp [hm x hx])
+    · rw [Cardinal.mk_eq_zero]
+      exact Cardinal.aleph0_pos.trans_le (reg hl).aleph0_le
+
+theorem chain_ub {k l d : Ordinal.{0}} {D} (hD : Name k D) (hl : Inacc l)
+    (c : Set {t // A k l d t}) (hc : IsChain (R k l d D) c) (hne : c.Nonempty) :
+    ∃ u, ∀ t ∈ c, R k l d D t u := by
   classical
-  refine ⟨fun a => if h : ∃ v, R a v then some h.choose else none, fun a v => ?_⟩
-  by_cases h1 : ∃ v, R a v
-  · simp only [h1, dif_pos, Option.some.injEq]
-    constructor
-    · rintro rfl; exact h1.choose_spec
-    · intro h2; exact h a _ _ h1.choose_spec h2
-  · simp only [h1, dif_neg, not_false_iff]
-    constructor
-    · intro h2; simp at h2
-    · intro h2; exact absurd ⟨v, h2⟩ h1
+  have tot : ∀ s ∈ c, ∀ t ∈ c, s = t ∨ R k l d D s t ∨ R k l d D t s := by
+    intro s hs t ht
+    by_cases h : s = t
+    · exact Or.inl h
+    · exact Or.inr (hc hs ht h)
+  have cmp : ∀ s ∈ c, ∀ t ∈ c, Le t.1 s.1 ∨ Le s.1 t.1 := by
+    intro s hs t ht
+    rcases tot s hs t ht with rfl | h | h
+    · exact Or.inl fun _ _ h => h
+    · exact Or.inl h.1
+    · exact Or.inr h.1
+  have cc : Cardinal.mk c ≤ 2 ^ (2 ^ Cardinal.lift.{1} l.card : Cardinal.{1}) := by
+    refine (Cardinal.mk_le_of_injective (f := fun t : c => H k l d D t.1) ?_).trans ?_
+    · intro s t h
+      rcases tot s.1 s.2 t.1 t.2 with h' | h' | h'
+      · exact Subtype.ext h'
+      · exact Subtype.ext (h'.2 h.ge).symm
+      · exact Subtype.ext (h'.2 h.le)
+    · rw [Cardinal.mk_set]
+      exact Cardinal.power_le_power_left two_ne_zero (below_card hl)
+  let u : PF := fun a => if h : ∃ t ∈ c, t.1 a ≠ none then h.choose.1 a else none
+  have u1 : ∀ a v, u a = some v → ∃ t ∈ c, t.1 a = some v := by
+    intro a v h
+    by_cases he : ∃ t ∈ c, t.1 a ≠ none
+    · simp only [u, dif_pos he] at h
+      exact ⟨_, he.choose_spec.1, h⟩
+    · have hu : u a = none := dif_neg he
+      rw [hu] at h
+      cases h
+  have u2 : ∀ t ∈ c, Le u t.1 := by
+    intro t ht a v h
+    have he : ∃ t ∈ c, t.1 a ≠ none := ⟨t, ht, by simp [h]⟩
+    simp only [u, dif_pos he]
+    obtain ⟨w, hw⟩ := Option.ne_none_iff_exists'.mp he.choose_spec.2
+    rcases cmp t ht _ he.choose_spec.1 with h' | h'
+    · exact h' a v h
+    · rw [hw, ← h, h' a w hw]
+  have ud : ∀ a ∈ dom u, ∃ t ∈ c, a ∈ dom t.1 := by
+    intro a h
+    obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp h
+    obtain ⟨t, ht, e⟩ := u1 a v hv
+    exact ⟨t, ht, by simp [dom, e]⟩
+  have lem : ∀ s t : PF, Le t s → dom s ⊆ dom t := by
+    intro s t h a ha
+    obtain ⟨v, hv⟩ := Option.ne_none_iff_exists'.mp ha
+    simp [dom, h a v hv]
+  have uA : A k l d u := by
+    refine ⟨⟨fun a v h => ?_, fun a h => ?_, fun a h b v hb hba => ?_, fun a h => ?_⟩,
+      fun a h => ?_, ?_⟩
+    · obtain ⟨t, _, e⟩ := u1 a v h
+      exact t.2.1.maps a v e
+    · obtain ⟨t, _, e⟩ := ud a h
+      exact t.2.1.inacc a e
+    · obtain ⟨t, ht, e⟩ := ud a h
+      obtain ⟨s, hs, e'⟩ := u1 b v hb
+      rcases cmp s hs t ht with h' | h'
+      · exact t.2.1.closed a e b v (h' b v e') hba
+      · exact s.2.1.closed a (lem _ _ h' e) b v e' hba
+    · obtain ⟨t, ht, e⟩ := ud a h
+      have hai := t.2.1.inacc a e
+      have hla := t.2.2.1 a e
+      rcases hla.eq_or_lt with rfl | hla
+      · refine (Cardinal.mk_le_mk_of_subset (t := ∅) ?_).trans_lt ?_
+        · rintro x ⟨hx, hxa⟩
+          obtain ⟨s, _, e'⟩ := ud x hx
+          exact absurd hxa (not_lt.mpr (s.2.2.1 x e'))
+        · rw [Cardinal.mk_eq_zero]
+          exact Cardinal.aleph0_pos.trans_le (reg hl).aleph0_le
+      · refine (Cardinal.mk_le_mk_of_subset
+          (t := ⋃ s : c, (dom s.1.1 ∩ Set.Iio a)) ?_).trans_lt ?_
+        · rintro x ⟨hx, hxa⟩
+          obtain ⟨s, hs, e'⟩ := ud x hx
+          exact Set.mem_iUnion.mpr ⟨⟨s, hs⟩, e', hxa⟩
+        · refine (Cardinal.card_iUnion_lt_iff_forall_of_isRegular (reg hai)
+            (cc.trans_lt (pow_lt hai (pow_lt hai (card_lt hl hai hla))))).mpr fun s => ?_
+          rcases cmp s.1 s.2 t ht with h' | h'
+          · refine (Cardinal.mk_le_mk_of_subset ?_).trans_lt (t.2.1.small a e)
+            exact Set.inter_subset_inter_left _ (lem _ _ h')
+          · exact s.1.2.1.small a (lem _ _ h' e)
+    · obtain ⟨t, _, e⟩ := ud a h
+      exact t.2.2.1 a e
+    · obtain ⟨t, ht⟩ := hne
+      exact u2 t ht l d t.2.2.2
+  refine ⟨⟨u, uA⟩, fun t ht => ⟨u2 t ht, fun h => ?_⟩⟩
+  have hle : Le t.1 u := by
+    intro a v h'
+    obtain ⟨s, hs, e⟩ := u1 a v h'
+    rcases tot t ht s hs with rfl | r | r
+    · exact e
+    · have := r.2 ((H_mono (t := ⟨u, uA⟩) hD (u2 s hs)).trans h)
+      exact this ▸ e
+    · exact r.1 a v e
+  exact Subtype.ext (funext fun a => Option.ext fun v => ⟨hle a v, u2 t ht a v⟩)
 
-lemma tail {D : PF → Or → Or → Prop} (hD : Name k D) (hl : Inacc l) {e : Or} (hle : l ≤ e) (he : e < k)
-    (hbig : ((2 : Cardinal.{0}) ^ ((2 : Cardinal.{0}) ^ l.card)).ord ≤ e) :
-    ∃ T, Cond k T ∧ (∀ a ∈ dom T, e < a) ∧
-      ∀ p, Below k l p → ∃ p', Below k l p' ∧ Le p' p ∧ ∃ b < k, D (glue l p' (pt l e T)) l b := by
-  classical
-  let A := {x : PF × Set PF // Inv k l e D x}
-  let r : A → A → Prop := fun x y => x = y ∨ (Le y.1.1 x.1.1 ∧ x.1.2 ⊂ y.1.2)
-  have hle' : ∀ {x y : A}, r x y → Le y.1.1 x.1.1 ∧ x.1.2 ⊆ y.1.2 := by
-    rintro x y (rfl | h)
-    · exact ⟨fun _ _ h => h, Subset.rfl⟩
-    · exact ⟨h.1, h.2.subset⟩
-  have htr : ∀ {x y z : A}, r x y → r y z → r x z := by
-    rintro x y z (rfl | h) h'
-    · exact h'
-    · right
-      have h2 := hle' h'
-      exact ⟨le_trans' h2.1 h.1, h.2.trans_subset h2.2⟩
-  have hlk : l < k := hle.trans_lt he
-  -- unions of chains
-  have hchain : ∀ C : Set A, IsChain r C → ∃ ub, ∀ a ∈ C, r a ub := by
-    intro C hC
-    by_cases hmax : ∃ m ∈ C, ∀ a ∈ C, r a m
-    · obtain ⟨m, _, h⟩ := hmax; exact ⟨m, h⟩
-    push Not at hmax
-    have hdir : ∀ x ∈ C, ∀ y ∈ C, ∃ z ∈ C, r x z ∧ r y z := by
-      intro x hx y hy
-      rcases eq_or_ne x y with rfl | hne
-      · exact ⟨x, hx, Or.inl rfl, Or.inl rfl⟩
-      · rcases hC hx hy hne with h | h
-        · exact ⟨y, hy, h, Or.inl rfl⟩
-        · exact ⟨x, hx, Or.inl rfl, h⟩
-    have hup : ∀ x ∈ C, ∃ y ∈ C, x.1.2 ⊂ y.1.2 := by
-      intro x hx
-      obtain ⟨y, hy, h⟩ := hmax x hx
-      have hne : x ≠ y := by rintro rfl; exact h (Or.inl rfl)
-      rcases hC hx hy hne with h' | h'
-      · rcases h' with h' | h'
-        · exact absurd h' hne
-        · exact ⟨y, hy, h'.2⟩
-      · exact absurd h' h
-    obtain ⟨T, hT⟩ := exists_fun (R := fun a v => ∃ c ∈ C, c.1.1 a = some v) (by
-      rintro a v v' ⟨c, hc, h⟩ ⟨c', hc', h'⟩
-      obtain ⟨z, _, h1, h2⟩ := hdir c hc c' hc'
-      have e1 := (hle' h1).1 a v h
-      have e2 := (hle' h2).1 a v' h'
-      rw [e1] at e2; exact Option.some.inj e2)
-    have hTle : ∀ c ∈ C, Le T c.1.1 := fun c hc a v hv => (hT a v).2 ⟨c, hc, hv⟩
-    have hTd : ∀ a ∈ dom T, ∃ c ∈ C, a ∈ dom c.1.1 := by
-      intro a ha
-      obtain ⟨v, hv⟩ := mem_dom.1 ha
-      obtain ⟨c, hc, h⟩ := (hT a v).1 hv
-      exact ⟨c, hc, mem_dom.2 ⟨v, h⟩⟩
-    have hTa : ∀ a ∈ dom T, e < a := by
-      intro a ha
-      obtain ⟨c, _, h⟩ := hTd a ha
-      exact c.2.above a h
-    have hcard : Cardinal.mk C ≤ Cardinal.lift.{1} ((2 : Cardinal.{0}) ^ ((2 : Cardinal.{0}) ^ l.card)) := by
-      let f : C → Set {p | Below k l p} := fun c => {p | p.1 ∈ c.1.1.2}
-      have hf : Function.Injective f := by
-        intro x y hxy
-        have h1 : x.1.1.2 = y.1.1.2 := by
-          ext p
-          constructor
-          · intro hp
-            have : (⟨p, x.1.2.sub hp⟩ : {p | Below k l p}) ∈ f x := hp
-            rw [hxy] at this; exact this
-          · intro hp
-            have : (⟨p, y.1.2.sub hp⟩ : {p | Below k l p}) ∈ f y := hp
-            rw [← hxy] at this; exact this
-        by_contra hne
-        have hne' : x.1 ≠ y.1 := fun h => hne (Subtype.ext h)
-        rcases hC x.2 y.2 hne' with (h | h) | (h | h)
-        · exact hne' h
-        · exact h.2.ne h1
-        · exact hne' h.symm
-        · exact h.2.ne h1.symm
-      refine (Cardinal.mk_le_of_injective hf).trans ?_
-      rw [Cardinal.mk_set, Cardinal.lift_two_power]
-      exact Cardinal.power_le_power_left two_ne_zero (count hl)
-    have hTc : Cond k T := by
-      refine ⟨?_, ?_, ?_, ?_⟩
-      · intro a v hv
-        obtain ⟨c, _, h⟩ := (hT a v).1 hv
-        exact c.2.cond.maps a v h
-      · intro a ha
-        obtain ⟨c, _, h⟩ := hTd a ha
-        exact c.2.cond.inacc a h
-      · intro a ha b v hv hb
-        obtain ⟨c, hc, h⟩ := hTd a ha
-        obtain ⟨c', hc', h'⟩ := (hT b v).1 hv
-        obtain ⟨z, _, h1, h2⟩ := hdir c hc c' hc'
-        exact z.2.cond.closed a (dom_mono (hle' h1).1 h) b v ((hle' h2).1 b v h') hb
-      · intro a ha
-        obtain ⟨c, hc, h⟩ := hTd a ha
-        obtain ⟨m, hm, ham⟩ := c.2.cond.inacc a h
-        have hreg : (Cardinal.lift.{1} a.card).IsRegular := by
-          rw [ham, Cardinal.card_ord]; exact hm.isRegular.lift
-        have hs : Cardinal.mk C < Cardinal.lift.{1} a.card := by
-          refine hcard.trans_lt (Cardinal.lift_lt.2 ?_)
-          rw [ham, Cardinal.card_ord]
-          have h3 := hbig.trans_lt (hTa a ha)
-          rw [ham] at h3
-          exact Cardinal.ord_lt_ord.1 h3
-        have h4 := (Cardinal.card_iUnion_lt_iff_forall_of_isRegular
-          (t := fun c : C => dom c.1.1.1 ∩ Iio a) hreg hs).2 (by
-            rintro ⟨c', hc'⟩
-            obtain ⟨z, _, h1, h2⟩ := hdir c hc c' hc'
-            refine lt_of_le_of_lt (Cardinal.mk_le_mk_of_subset ?_) (z.2.cond.small a (dom_mono (hle' h1).1 h))
-            exact inter_subset_inter_left _ (dom_mono (hle' h2).1))
-        refine lt_of_le_of_lt (Cardinal.mk_le_mk_of_subset ?_) h4
-        rintro b ⟨hb, hba⟩
-        obtain ⟨c', hc', h'⟩ := hTd b hb
-        exact mem_iUnion.2 ⟨⟨c', hc'⟩, h', hba⟩
-    refine ⟨⟨(T, ⋃ c ∈ C, c.1.2), hTc, hTa, ?_, ?_⟩, ?_⟩
-    · intro p hp
-      simp only [mem_iUnion] at hp
-      obtain ⟨c, _, h⟩ := hp
-      exact c.2.sub h
-    · intro p hp
-      simp only [mem_iUnion] at hp
-      obtain ⟨c, hc, h⟩ := hp
-      obtain ⟨p', h1, h2, b, hb, h3⟩ := c.2.good p h
-      refine ⟨p', h1, h2, b, hb, hD.mono _ _ ?_ ?_ ?_ _ _ h3⟩
-      · exact glue_cond h1 (pt_cond c.2.cond hle he hl c.2.above) (pt_dom hle c.2.above) hl
-      · exact glue_cond h1 (pt_cond hTc hle he hl hTa) (pt_dom hle hTa) hl
-      · exact glue_mono (fun _ _ h => h) (pt_le (hTle c hc))
-    · intro a ha
-      right
-      refine ⟨hTle a ha, ?_⟩
-      obtain ⟨y, hy, h⟩ := hup a ha
-      exact h.trans_subset (subset_biUnion_of_mem (u := fun c : A => c.1.2) hy)
-  obtain ⟨m, hm⟩ := exists_maximal_of_chains_bounded hchain htr
-  refine ⟨m.1.1, m.2.cond, m.2.above, fun p hp => ?_⟩
-  suffices hpm : p ∈ m.1.2 from m.2.good p hpm
-  by_contra hpm
-  have hptc := pt_cond m.2.cond hle he hl m.2.above
-  have hptd := pt_dom hle m.2.above
-  have hc0 := glue_cond hp hptc hptd hl
-  obtain ⟨q, hq, hq0, b, hb, hqb⟩ := hD.dense _ hc0 l hlk
-  have hql : q l = some e := hq0 l e (by simp [glue, pt])
-  have hld : l ∈ dom q := mem_dom.2 ⟨e, hql⟩
-  have hT'c : Cond k (high e q) := csub hq (high_le q)
-  have hT'a : ∀ a ∈ dom (high e q), e < a := by
-    intro a ha
+theorem fusion {k l d : Ordinal.{0}} {D} (hD : Name k D) (hlk : l < k) (hl : Inacc l)
+    (hd : d < k) : ∃ t : {t // A k l d t}, ∀ p, p ∈ H k l d D t := by
+  obtain ⟨t, ht⟩ := exists_maximal_of_chains_bounded (r := R k l d D) (fun c hc => by
+    rcases c.eq_empty_or_nonempty with rfl | hne
+    · exact ⟨⟨_, start hlk hl hd⟩, by simp⟩
+    · exact chain_ub hD hl c hc hne) (by
+    intro a b c hab hbc
+    refine ⟨fun x v h => hbc.1 x v (hab.1 x v h), fun h => ?_⟩
+    have h1 := hab.2 ((H_mono hD hbc.1).trans h)
+    subst h1
+    exact hbc.2 h)
+  refine ⟨t, fun p => ?_⟩
+  obtain ⟨q, hq, hle, b, hb, hDb⟩ := hD.dense _ (cond_glue p.2 t.2.1) l hlk
+  have hql : q l = some d := hle l d (by simp [glue, t.2.2.2])
+  have hld : l ∈ dom q := by simp [dom, hql]
+  have hn : Below k l none' := by
+    refine ⟨cond_none k, by simp [none'], ?_⟩
+    have : dom none' = ∅ := by ext; simp [dom, none']
+    rw [this, Cardinal.mk_eq_zero]
+    exact Cardinal.aleph0_pos.trans_le (reg hl).aleph0_le
+  have hA : A k l d (glue l none' q) := by
+    refine ⟨cond_glue hn hq, fun a ha => ?_, by simp [glue, hql]⟩
     by_contra h
-    simp [dom, high, h] at ha
-  have hTT : Le (high e q) m.1.1 := by
-    intro a v hv
-    have h1 := m.2.above a (mem_dom.2 ⟨v, hv⟩)
-    have h2 : l < a := hle.trans_lt h1
-    have h3 := hq0 a v (by simp only [glue, h2.not_gt, if_false, pt, h2.ne', hv])
-    simp only [high, h1, if_true, h3]
-  have hglue : glue l (low l q) (pt l e (high e q)) = q := by
-    funext a
-    by_cases h1 : a < l
-    · simp [glue, low, h1]
-    · by_cases h2 : a = l
-      · subst h2; simp [glue, pt, hql]
-      · by_cases h3 : e < a
-        · simp [glue, pt, high, h1, h2, h3]
-        · simp only [glue, pt, high, h1, h2, h3, if_false]
-          symm
-          by_contra h4
-          exact h3 (hq.closed a h4 l e hql (lt_of_le_of_ne (not_lt.1 h1) (Ne.symm h2)))
-  let n : A := ⟨(high e q, insert p m.1.2), hT'c, hT'a, by
-      intro x hx
-      rcases hx with rfl | hx
-      · exact hp
-      · exact m.2.sub hx, by
-      intro x hx
-      rcases hx with rfl | hx
-      · refine ⟨low l q, low_below hq hld, ?_, b, hb, ?_⟩
-        · intro a v hv
-          have h1 := (hp.2.1 a v hv).1
-          simp only [low, h1, if_true]
-          exact hq0 a v (by simp only [glue, h1, if_true, hv])
-        · show D (glue l (low l q) (pt l e (high e q))) l b
-          rw [hglue]; exact hqb
-      · obtain ⟨p', h1, h2, b, hb, h3⟩ := m.2.good x hx
-        refine ⟨p', h1, h2, b, hb, hD.mono _ _ ?_ ?_ ?_ _ _ h3⟩
-        · exact glue_cond h1 hptc hptd hl
-        · exact glue_cond h1 (pt_cond hT'c hle he hl hT'a) (pt_dom hle hT'a) hl
-        · exact glue_mono (fun _ _ h => h) (pt_le hTT)⟩
-  have h1 : r m n := Or.inr ⟨hTT, (ssubset_insert hpm)⟩
-  rcases hm n h1 with h2 | h2
-  · exact hpm (by rw [← h2]; exact mem_insert _ _)
-  · exact hpm (h2.2.subset (mem_insert _ _))
+    simp only [dom, Set.mem_ofPred_eq, glue, not_le.mp h, if_true, none'] at ha
+    exact ha rfl
+  have hext : Le (glue l none' q) t.1 := by
+    intro a v h
+    have hla : ¬ a < l := not_lt.mpr (t.2.2.1 a (by simp [dom, h]))
+    simp only [glue, hla, if_false]
+    exact hle a v (by simp [glue, hla, h])
+  have hmem : p ∈ H k l d D ⟨_, hA⟩ := by
+    refine ⟨glue l q none', below_glue hq hld, fun a v h => ?_, b, hb, ?_⟩
+    · have hla : a < l := (p.2.2.1 a v h).1
+      simp only [glue, hla, if_true]
+      exact hle a v (by simp [glue, hla, h])
+    · have : glue l (glue l q none') (glue l none' q) = q := by
+        funext a
+        by_cases ha : a < l <;> simp [glue, ha]
+      rw [this]
+      exact hDb
+  by_contra hnp
+  have hr : R k l d D t ⟨_, hA⟩ := ⟨hext, fun h => absurd (h hmem) hnp⟩
+  exact hnp ((H_mono hD (ht _ hr).1) hmem)
 
-theorem main :
-    ∀ k : Ordinal.{0}, Inacc k → ∀ D, Name k D →
-      ∀ g0 : Ordinal.{0} → Ordinal.{0}, (∀ a < k, g0 a < k) →
-      ∃ h : Ordinal.{0} → Ordinal.{0}, (∀ a < k, h a < k) ∧
-        ∀ l < k, Inacc l → ∃ t, Cond k t ∧ (∀ a ∈ dom t, l ≤ a) ∧ (∃ d, g0 l ≤ d ∧ t l = some d) ∧
-          ∀ p, Below k l p → Cond k (glue l p t) ∧ Le (glue l p t) p ∧ Le (glue l p t) t ∧
-            -- the union of p and t forces that the value of the name at l is at most h(l)
-            ∀ q, Cond k q → Le q (glue l p t) → ∃ r, Cond k r ∧ Le r q ∧ ∃ b ≤ h l, D r l b := by
-  classical
-  intro k hk D hD g0 hg0
-  have step : ∀ l, ∃ c, c < k ∧ (l < k → Inacc l → ∃ t, Cond k t ∧ (∀ a ∈ dom t, l ≤ a) ∧ (∃ d, g0 l ≤ d ∧ t l = some d) ∧
-      ∀ p, Below k l p → Cond k (glue l p t) ∧ Le (glue l p t) p ∧ Le (glue l p t) t ∧
-        ∀ q, Cond k q → Le q (glue l p t) → ∃ r, Cond k r ∧ Le r q ∧ ∃ b ≤ c, D r l b) := by
-    intro l
-    obtain ⟨m, hm, hkm⟩ := id hk
-    by_cases hlk : l < k ∧ Inacc l
-    swap
-    · refine ⟨0, ?_, fun h1 h2 => absurd ⟨h1, h2⟩ hlk⟩
-      rw [hkm, Cardinal.lt_ord]; simpa using hm.pos
-    obtain ⟨hlk, hl⟩ := hlk
-    have hlm : l.card < m := by rw [hkm] at hlk; exact Cardinal.lt_ord.1 hlk
-    have hp1 : 2 ^ l.card < m := hm.isStrongLimit.two_power_lt hlm
-    have hp2 : (2 : Cardinal.{0}) ^ ((2 : Cardinal.{0}) ^ l.card) < m := hm.isStrongLimit.two_power_lt hp1
-    let e : Or := max (max ((2 : Cardinal.{0}) ^ ((2 : Cardinal.{0}) ^ l.card)).ord l) (g0 l)
-    have he : e < k := by
-      refine max_lt (max_lt ?_ hlk) (hg0 l hlk)
-      rw [hkm]; exact Cardinal.ord_lt_ord.2 hp2
-    have hle : l ≤ e := (le_max_right _ _).trans (le_max_left _ _)
-    obtain ⟨T, hT, hTa, hgood⟩ := tail hD hl hle he ((le_max_left _ _).trans (le_max_left _ _))
-    choose! f h1 h2 b hb h3 using hgood
-    let s : Set Or := b '' {p | Below k l p}
-    have hs : ∀ x ∈ s, x < k := by
-      rintro x ⟨p, hp, rfl⟩; exact hb p hp
-    have hsc : sSup s < k := by
-      refine Ordinal.sSup_lt_of_lt_cof ?_ hs
-      refine (Cardinal.mk_image_le.trans (count hl)).trans_lt ?_
-      rw [← Ordinal.lift_cof, hkm, hm.isRegular.cof_ord, Cardinal.lift_lt]
-      exact hp1
-    have hptc := pt_cond hT hle he hl hTa
-    have hptd := pt_dom hle hTa
-    refine ⟨sSup s, hsc, fun _ _ => ⟨pt l e T, hptc, hptd, ⟨e, le_max_right _ _, by simp [pt]⟩, fun p hp => ?_⟩⟩
-    refine ⟨glue_cond hp hptc hptd hl, ?_, ?_, ?_⟩
-    · intro a v hv
-      have h4 := (hp.2.1 a v hv).1
-      simp only [glue, h4, if_true, hv]
-    · intro a v hv
-      have h4 := hptd a (mem_dom.2 ⟨v, hv⟩)
-      simp only [glue, h4.not_gt, if_false, hv]
-    intro q hq hqp
-    have hql : q l = some e := hqp l e (by simp [glue, pt])
-    have hld : l ∈ dom q := mem_dom.2 ⟨e, hql⟩
-    have hlow := low_below hq hld
-    let u : PF := fun a => if a < l then none else q a
-    have huq : Le q u := by
-      intro a v hv
-      by_cases h : a < l
-      · simp [u, h] at hv
-      · simpa [u, h] using hv
-    have hud : ∀ a ∈ dom u, l ≤ a := by
-      intro a ha
-      by_contra h
-      have h := not_le.1 h
-      obtain ⟨v, hv⟩ := mem_dom.1 ha
-      simp [u, h] at hv
-    have hpu : Le u (pt l e T) := by
-      intro a v hv
-      have h4 := hptd a (mem_dom.2 ⟨v, hv⟩)
-      simp only [u, h4.not_gt, if_false]
-      exact hqp a v (by simp only [glue, h4.not_gt, if_false, hv])
-    have hrc := glue_cond (h1 _ hlow) (csub hq huq) hud hl
-    refine ⟨glue l (f (low l q)) u, hrc, ?_, b (low l q), ?_, ?_⟩
-    · intro a v hv
-      by_cases h : a < l
-      · simp only [glue, h, if_true]
-        exact h2 _ hlow a v (by simp only [low, h, if_true, hv])
-      · simp only [glue, h, if_false, u, hv]
-    · exact le_csSup ⟨k, fun x hx => (hs x hx).le⟩ ⟨_, hlow, rfl⟩
-    · exact hD.mono _ _ (glue_cond (h1 _ hlow) hptc hptd hl) hrc (glue_mono (fun _ _ h => h) hpu) _ _ (h3 _ hlow)
-  choose h hh1 hh2 using step
-  exact ⟨h, fun a _ => hh1 a, hh2⟩
+theorem point {k l d : Ordinal.{0}} {D} (hk : Inacc k) (hD : Name k D) (hlk : l < k)
+    (hl : Inacc l) (hd : d < k) : ∃ h < k, ∃ t, A k l d t ∧ ∀ p, Below k l p →
+      ∃ p', Below k l p' ∧ Le p' p ∧ ∃ b ≤ h, D (glue l p' t) l b := by
+  obtain ⟨t, ht⟩ := fusion hD hlk hl hd
+  choose p' hp' hle b hb hDb using ht
+  refine ⟨⨆ p, b p, ?_, t.1, t.2, fun p hp => ⟨p' ⟨p, hp⟩, hp' _, hle _, b ⟨p, hp⟩, ?_, hDb _⟩⟩
+  · refine Ordinal.lift_iSup_lt_of_lt_cof ?_ hb
+    have e : (Ordinal.lift.{1} k).cof = Cardinal.lift.{1} k.card := by
+      conv_lhs => rw [(inacc_ord hk).2, Cardinal.lift_ord]
+      exact (reg hk).cof_ord
+    rw [e, Cardinal.lift_id'.{0, 1}]
+    exact (below_card hl).trans_lt (pow_lt hk (card_lt hl hk hlk))
+  · exact le_ciSup (f := b) ⟨k, by rintro _ ⟨x, rfl⟩; exact (hb x).le⟩ _
 
-end OMA.P_mo_287871
+end OMA_Helpers
 
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_287871.main := by
-  exact OMA.P_mo_287871.main
+  intro k hk D hD g0 hg
+  classical
+  have key : ∀ l, ∃ h < k, l < k → Inacc l → ∃ t, A k l (g0 l) t ∧ ∀ p, Below k l p →
+      ∃ p', Below k l p' ∧ Le p' p ∧ ∃ b ≤ h, D (glue l p' t) l b := by
+    intro l
+    by_cases h : l < k ∧ Inacc l
+    · obtain ⟨b, hb, H⟩ := point hk hD h.1 h.2 (hg l h.1)
+      exact ⟨b, hb, fun _ _ => H⟩
+    · refine ⟨0, ?_, fun h1 h2 => absurd ⟨h1, h2⟩ h⟩
+      rw [(inacc_ord hk).2, Cardinal.lt_ord]
+      simpa using (inacc_ord hk).1.pos
+  choose h hh H using key
+  refine ⟨h, fun a _ => hh a, fun l hlk hl => ?_⟩
+  obtain ⟨t, ht, Ht⟩ := H l hlk hl
+  refine ⟨t, ht.1, ht.2.1, ⟨g0 l, le_rfl, ht.2.2⟩, fun p hp => ⟨cond_glue hp ht.1, ?_, ?_, ?_⟩⟩
+  · intro a v e
+    simp [glue, (hp.2.1 a v e).1, e]
+  · intro a v e
+    have : ¬ a < l := not_lt.mpr (ht.2.1 a (by simp [dom, e]))
+    simp [glue, this, e]
+  · intro q hq hle
+    have hql : l ∈ dom q := by simp [dom, hle l (g0 l) (by simp [glue, ht.2.2])]
+    obtain ⟨p', hp', hpq, b, hb, hDb⟩ := Ht _ (below_glue hq hql)
+    refine ⟨glue l p' q, cond_glue hp' hq, ?_, b, hb, ?_⟩
+    · intro a v e
+      by_cases ha : a < l <;> simp only [glue, ha, if_true, if_false]
+      · exact hpq a v (by simp [glue, ha, e])
+      · exact e
+    · refine hD.mono _ _ (cond_glue hp' ht.1) (cond_glue hp' hq)
+        (glue_le (fun _ _ h => h) fun a v e => ?_) _ _ hDb
+      have : ¬ a < l := not_lt.mpr (ht.2.1 a (by simp [dom, e]))
+      exact hle a v (by simp [glue, this, e])

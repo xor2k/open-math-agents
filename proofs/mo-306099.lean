@@ -1,464 +1,265 @@
 import OMAStatements.S_mo_306099
+import Mathlib
 
-open OMA.S_mo_306099
+namespace OMA_Helpers
+open WeierstrassCurve OMA.S_mo_306099
 
-theorem mo306099_four_ne {k : Type} [Field k] (h2 : (2 : k) ≠ 0) : (4 : k) ≠ 0 := by
-  have h : (4 : k) = 2 * 2 := by norm_num
-  rw [h]
-  exact mul_ne_zero h2 h2
+lemma two_tors {k : Type} [Field k] [DecidableEq k] (W : WeierstrassCurve k) (x y : k)
+    (h : W.toAffine.Nonsingular x y) :
+    (2 : ℕ) • Affine.Point.some x y h = 0 ↔ 2 * y + W.a₁ * x + W.a₃ = 0 := by
+  rw [two_nsmul, add_eq_zero_iff_eq_neg, Affine.Point.neg_some, Affine.Point.some.injEq]
+  simp only [true_and, Affine.negY]
+  constructor
+  · intro h; linear_combination h
+  · intro h; linear_combination h
 
-theorem mo306099_sixteen_ne {k : Type} [Field k] (h2 : (2 : k) ≠ 0) : (16 : k) ≠ 0 := by
-  have h : (16 : k) = 2 ^ 4 := by norm_num
-  rw [h]
-  exact pow_ne_zero 4 h2
-
-theorem mo306099_disc {k : Type} [Field k] (l : k) :
-    (legendre l).Δ = 16 * l ^ 2 * (l - 1) ^ 2 := by
-  have e1 : (legendre l).a₁ = 0 := rfl
-  have e2 : (legendre l).a₂ = -(1 + l) := rfl
-  have e3 : (legendre l).a₃ = 0 := rfl
-  have e4 : (legendre l).a₄ = l := rfl
-  have e6 : (legendre l).a₆ = 0 := rfl
-  simp only [WeierstrassCurve.Δ, WeierstrassCurve.b₂, WeierstrassCurve.b₄, WeierstrassCurve.b₆,
-    WeierstrassCurve.b₈, e1, e2, e3, e4, e6]
+lemma leg_disc {k : Type} [Field k] (l : k) : (legendre l).Δ = 16 * l ^ 2 * (l - 1) ^ 2 := by
+  simp only [legendre, WeierstrassCurve.Δ, b₂, b₄, b₆, b₈]
   ring
 
-theorem mo306099_c4 {k : Type} [Field k] (l : k) :
-    (legendre l).c₄ = 16 * (l ^ 2 - l + 1) := by
-  have e1 : (legendre l).a₁ = 0 := rfl
-  have e2 : (legendre l).a₂ = -(1 + l) := rfl
-  have e3 : (legendre l).a₃ = 0 := rfl
-  have e4 : (legendre l).a₄ = l := rfl
-  simp only [WeierstrassCurve.c₄, WeierstrassCurve.b₂, WeierstrassCurve.b₄, e1, e2, e3, e4]
-  ring
+lemma part1 {k : Type} [Field k] [DecidableEq k] (h2 : (2 : k) ≠ 0) (l : k) (h0 : l ≠ 0)
+    (h1 : l ≠ 1) : (legendre l).Δ ≠ 0 ∧
+        ∃ (h0 : (legendre l).toAffine.Nonsingular 0 0)
+          (h1 : (legendre l).toAffine.Nonsingular 1 0),
+          (2 : ℕ) • WeierstrassCurve.Affine.Point.some 0 0 h0 = 0 ∧
+          (2 : ℕ) • WeierstrassCurve.Affine.Point.some 1 0 h1 = 0 := by
+  have hD : (legendre l).Δ ≠ 0 := by
+    rw [leg_disc]
+    have h16 : (16 : k) ≠ 0 := by
+      have := pow_ne_zero 4 h2
+      norm_num at this
+      exact this
+    exact mul_ne_zero (mul_ne_zero h16 (pow_ne_zero _ h0)) (pow_ne_zero _ (sub_ne_zero.2 h1))
+  refine ⟨hD, (Affine.equation_iff_nonsingular_of_Δ_ne_zero hD).1 ?_,
+    (Affine.equation_iff_nonsingular_of_Δ_ne_zero hD).1 ?_, ?_, ?_⟩
+  · rw [Affine.equation_iff]; simp [legendre]
+  · rw [Affine.equation_iff]; simp [legendre]
+  · rw [two_tors]; simp [legendre]
+  · rw [two_tors]; simp [legendre]
 
-/-- Coefficientwise criterion for a change of variables to produce a Legendre curve. -/
-theorem mo306099_smul_eq {k : Type} [Field k] (W : WeierstrassCurve k) (U : kˣ) (r s t l : k)
-    (h1 : W.a₁ + 2 * s = 0)
-    (h2 : ((U⁻¹ : kˣ) : k) ^ 2 * (W.a₂ - s * W.a₁ + 3 * r - s ^ 2) = -(1 + l))
-    (h3 : W.a₃ + r * W.a₁ + 2 * t = 0)
-    (h4 : ((U⁻¹ : kˣ) : k) ^ 4 * (W.a₄ - s * W.a₃ + 2 * r * W.a₂ - (t + r * s) * W.a₁
-      + 3 * r ^ 2 - 2 * s * t) = l)
-    (h6 : W.a₆ + r * W.a₄ + r ^ 2 * W.a₂ + r ^ 3 - t * W.a₃ - t ^ 2 - r * t * W.a₁ = 0) :
-    (WeierstrassCurve.VariableChange.mk U r s t) • W = legendre l := by
-  refine WeierstrassCurve.ext ?_ ?_ ?_ ?_ ?_
-  · show ((U⁻¹ : kˣ) : k) * (W.a₁ + 2 * s) = 0
-    rw [h1, mul_zero]
-  · exact h2
-  · show ((U⁻¹ : kˣ) : k) ^ 3 * (W.a₃ + r * W.a₁ + 2 * t) = 0
-    rw [h3, mul_zero]
-  · exact h4
-  · show ((U⁻¹ : kˣ) : k) ^ 6 * (W.a₆ + r * W.a₄ + r ^ 2 * W.a₂ + r ^ 3 - t * W.a₃ - t ^ 2
-      - r * t * W.a₁) = 0
-    rw [h6, mul_zero]
-
-/-- What a change of variables onto a Legendre curve forces on the first two coefficients. -/
-theorem mo306099_of_smul_eq {k : Type} [Field k] (W : WeierstrassCurve k)
-    (C : WeierstrassCurve.VariableChange k) (l : k) (hC : C • W = legendre l) :
-    W.a₁ + 2 * C.s = 0 ∧
-      W.a₂ - C.s * W.a₁ + 3 * C.r - C.s ^ 2 = -(1 + l) * (C.u : k) ^ 2 := by
-  have h1 : ((C.u⁻¹ : kˣ) : k) * (W.a₁ + 2 * C.s) = 0 := congrArg WeierstrassCurve.a₁ hC
-  have h2 : ((C.u⁻¹ : kˣ) : k) ^ 2 * (W.a₂ - C.s * W.a₁ + 3 * C.r - C.s ^ 2) = -(1 + l) :=
-    congrArg WeierstrassCurve.a₂ hC
-  have hv : (C.u : k) * ((C.u⁻¹ : kˣ) : k) = 1 := C.u.mul_inv
-  constructor
-  · linear_combination (C.u : k) * h1 - (W.a₁ + 2 * C.s) * hv
-  · linear_combination (C.u : k) ^ 2 * h2
-      - (W.a₂ - C.s * W.a₁ + 3 * C.r - C.s ^ 2) * ((C.u : k) * ((C.u⁻¹ : kˣ) : k) + 1) * hv
-
-/-- The parameter of the Legendre curve is determined by the curve and the two marked
-abscissas. -/
-theorem mo306099_formula {k : Type} [Field k] (W : WeierstrassCurve k)
-    (C : WeierstrassCurve.VariableChange k) (l x1 x2 : k) (hC : C • W = legendre l)
-    (hr : C.r = x1) (hx : (C.u : k) ^ 2 + C.r = x2) :
-    4 * (1 + l) * (x2 - x1) = -(W.a₁ ^ 2 + 4 * W.a₂ + 12 * x1) := by
-  obtain ⟨h1, h2⟩ := mo306099_of_smul_eq W C l hC
-  linear_combination 4 * (1 + l) * (hr - hx) + 4 * h2 + (W.a₁ + 2 * C.s) * h1 - 12 * hr
-
-/-- The algebraic heart: two distinct points of order two, moved to `(0, 0)` and `(1, 0)`. -/
-theorem mo306099_core {k : Type} [Field k] (h2 : (2 : k) ≠ 0)
-    (a1 a2 a3 a4 a6 x1 y1 x2 y2 s u v : k)
-    (e1 : y1 ^ 2 + a1 * x1 * y1 + a3 * y1 = x1 ^ 3 + a2 * x1 ^ 2 + a4 * x1 + a6)
-    (e2 : y2 ^ 2 + a1 * x2 * y2 + a3 * y2 = x2 ^ 3 + a2 * x2 ^ 2 + a4 * x2 + a6)
-    (t1 : 2 * y1 + a1 * x1 + a3 = 0) (t2 : 2 * y2 + a1 * x2 + a3 = 0)
-    (hne : x1 ≠ x2) (hs : a1 + 2 * s = 0) (hu : u ^ 2 = x2 - x1) (hv : u * v = 1) :
-    v ^ 4 * (a4 - s * a3 + 2 * x1 * a2 - (y1 + x1 * s) * a1 + 3 * x1 ^ 2 - 2 * s * y1)
-        = -1 - (a2 - s * a1 + 3 * x1 - s ^ 2) * v ^ 2 ∧
-      u ^ 2 * s + y1 = y2 := by
-  have h4 : (4 : k) ≠ 0 := mo306099_four_ne h2
-  have hd : x2 - x1 ≠ 0 := sub_ne_zero.mpr (Ne.symm hne)
-  have hK : (x2 - x1) * (4 * (x1 ^ 2 + x1 * x2 + x2 ^ 2) + (a1 ^ 2 + 4 * a2) * (x1 + x2)
-      + 2 * (2 * a4 + a1 * a3)) = (x2 - x1) * 0 := by
-    linear_combination (2 * y2 + a1 * x2 + a3) * t2 - 4 * e2 - (2 * y1 + a1 * x1 + a3) * t1
-      + 4 * e1
-  have K : 4 * (x1 ^ 2 + x1 * x2 + x2 ^ 2) + (a1 ^ 2 + 4 * a2) * (x1 + x2)
-      + 2 * (2 * a4 + a1 * a3) = 0 := mul_left_cancel₀ hd hK
-  constructor
-  · have hg : 4 * (v ^ 4 * (a4 - s * a3 + 2 * x1 * a2 - (y1 + x1 * s) * a1 + 3 * x1 ^ 2
-        - 2 * s * y1)) = 4 * (-1 - (a2 - s * a1 + 3 * x1 - s ^ 2) * v ^ 2) := by
-      linear_combination v ^ 4 * K
-        + (-(v ^ 2) * (a1 * v ^ 2 * x1 + a1 * v ^ 2 * x2 + 2 * a3 * v ^ 2 + 2 * s * v ^ 2 * x1
-            - 2 * s * v ^ 2 * x2 + 4 * s + 4 * v ^ 2 * y1)) * hs
-        + 4 * v ^ 4 * (a2 + s ^ 2 + u ^ 2 + 2 * x1 + x2) * hu
-        + (-4 * (u * v + 1) * (a2 * v ^ 2 + s ^ 2 * v ^ 2 + u ^ 2 * v ^ 2 + 3 * v ^ 2 * x1 + 1))
-          * hv
-    exact mul_left_cancel₀ h4 hg
-  · have hg : 2 * (u ^ 2 * s + y1) = 2 * y2 := by
-      linear_combination t1 - t2 + (x2 - x1) * hs + 2 * s * hu
-    exact mul_left_cancel₀ h2 hg
-
-/-- A nonzero point killed by two is an affine point with `2 y + a₁ x + a₃ = 0`. -/
-theorem mo306099_coords {k : Type} [Field k] [DecidableEq k] (W : WeierstrassCurve k)
-    (P : W.toAffine.Point) (hP0 : P ≠ 0) (hP2 : (2 : ℕ) • P = 0) :
-    ∃ (x y : k) (h : W.toAffine.Nonsingular x y),
-      P = WeierstrassCurve.Affine.Point.some x y h ∧ 2 * y + W.a₁ * x + W.a₃ = 0 := by
-  cases P with
-  | zero => exact absurd rfl hP0
-  | some x y h =>
-    refine ⟨x, y, h, rfl, ?_⟩
-    by_contra hne
-    have hy : y ≠ W.toAffine.negY x y := by
-      intro hy
-      have hy2 : y = -y - W.a₁ * x - W.a₃ := hy
-      apply hne
-      linear_combination hy2
-    have h3 : WeierstrassCurve.Affine.Point.some x y h
-        + WeierstrassCurve.Affine.Point.some x y h = 0 := (two_nsmul _).symm.trans hP2
-    rw [WeierstrassCurve.Affine.Point.add_self_of_Y_ne hy] at h3
-    exact WeierstrassCurve.Affine.Point.some_ne_zero _ h3
-
-theorem mo306099_some_eq {k : Type} [Field k] (W : WeierstrassCurve k) {x y x2 y2 : k}
-    (h : W.toAffine.Nonsingular x y) (hx : x2 = x) (hy : y2 = y) :
-    ∃ h2 : W.toAffine.Nonsingular x2 y2,
-      WeierstrassCurve.Affine.Point.some x y h = WeierstrassCurve.Affine.Point.some x2 y2 h2 := by
-  subst hx
-  subst hy
-  exact ⟨h, rfl⟩
-
-theorem mo306099_partA {k : Type} [Field k] [DecidableEq k] (h2 : (2 : k) ≠ 0) (l : k)
-    (hl0 : l ≠ 0) (hl1 : l ≠ 1) :
-    (legendre l).Δ ≠ 0 ∧
-      ∃ (h0 : (legendre l).toAffine.Nonsingular 0 0)
-        (h1 : (legendre l).toAffine.Nonsingular 1 0),
-        (2 : ℕ) • WeierstrassCurve.Affine.Point.some 0 0 h0 = 0 ∧
-        (2 : ℕ) • WeierstrassCurve.Affine.Point.some 1 0 h1 = 0 := by
-  have hΔ : (legendre l).Δ ≠ 0 := by
-    rw [mo306099_disc]
-    exact mul_ne_zero (mul_ne_zero (mo306099_sixteen_ne h2) (pow_ne_zero 2 hl0))
-      (pow_ne_zero 2 (sub_ne_zero.mpr hl1))
-  have q0 : (legendre l).toAffine.Equation 0 0 :=
-    (WeierstrassCurve.Affine.equation_iff 0 0).mpr (by
-      show (0 : k) ^ 2 + 0 * 0 * 0 + 0 * 0 = 0 ^ 3 + -(1 + l) * 0 ^ 2 + l * 0 + 0
-      ring)
-  have q1 : (legendre l).toAffine.Equation 1 0 :=
-    (WeierstrassCurve.Affine.equation_iff 1 0).mpr (by
-      show (0 : k) ^ 2 + 0 * 1 * 0 + 0 * 0 = 1 ^ 3 + -(1 + l) * 1 ^ 2 + l * 1 + 0
-      ring)
-  have h0 : (legendre l).toAffine.Nonsingular 0 0 :=
-    (WeierstrassCurve.Affine.equation_iff_nonsingular_of_Δ_ne_zero hΔ).mp q0
-  have h1 : (legendre l).toAffine.Nonsingular 1 0 :=
-    (WeierstrassCurve.Affine.equation_iff_nonsingular_of_Δ_ne_zero hΔ).mp q1
-  refine ⟨hΔ, h0, h1, ?_, ?_⟩
-  · rw [two_nsmul]
-    exact WeierstrassCurve.Affine.Point.add_self_of_Y_eq (by
-      show (0 : k) = -0 - 0 * 0 - 0
-      ring)
-  · rw [two_nsmul]
-    exact WeierstrassCurve.Affine.Point.add_self_of_Y_eq (by
-      show (0 : k) = -0 - 0 * 1 - 0
-      ring)
-
-theorem mo306099_partB {k : Type} [Field k] [DecidableEq k] [IsAlgClosed k] (h2 : (2 : k) ≠ 0)
-    (W : WeierstrassCurve k) (P Q : W.toAffine.Point) (hΔ : W.Δ ≠ 0)
-    (hP0 : P ≠ 0) (hQ0 : Q ≠ 0) (hPQ : P ≠ Q) (hP2 : (2 : ℕ) • P = 0)
-    (hQ2 : (2 : ℕ) • Q = 0) :
+lemma part2 {k : Type} [Field k] [DecidableEq k] [IsAlgClosed k]
+    (W : WeierstrassCurve k) (P Q : W.toAffine.Point) (hD : W.Δ ≠ 0)
+    (hP : P ≠ 0) (hQ : Q ≠ 0) (hPQ : P ≠ Q) (h2 : (2 : k) ≠ 0)
+    (tP : (2 : ℕ) • P = 0) (tQ : (2 : ℕ) • Q = 0) :
     ∃! l : k, l ≠ 0 ∧ l ≠ 1 ∧ IsoToLegendre W P Q l := by
-  obtain ⟨x1, y1, hP, rfl, t1⟩ := mo306099_coords W P hP0 hP2
-  obtain ⟨x2, y2, hQ, rfl, t2⟩ := mo306099_coords W Q hQ0 hQ2
-  have h4 : (4 : k) ≠ 0 := mo306099_four_ne h2
-  have hne : x1 ≠ x2 := by
-    intro hx
-    subst hx
-    have hy : y1 = y2 := mul_left_cancel₀ h2 (by linear_combination t1 - t2)
-    subst hy
-    exact hPQ rfl
-  have hd : x2 - x1 ≠ 0 := sub_ne_zero.mpr (Ne.symm hne)
-  have huniq : ∀ l : k, IsoToLegendre W (WeierstrassCurve.Affine.Point.some x1 y1 hP)
-      (WeierstrassCurve.Affine.Point.some x2 y2 hQ) l →
-      4 * (1 + l) * (x2 - x1) = -(W.a₁ ^ 2 + 4 * W.a₂ + 12 * x1) := by
-    intro l hl
-    obtain ⟨C, hC, hP3, hQ3, eP, eQ⟩ := hl
-    obtain ⟨hr, -⟩ := WeierstrassCurve.Affine.Point.some.inj eP
-    obtain ⟨hx, -⟩ := WeierstrassCurve.Affine.Point.some.inj eQ
-    exact mo306099_formula W C l x1 x2 hC hr.symm hx.symm
-  have e1 : y1 ^ 2 + W.a₁ * x1 * y1 + W.a₃ * y1 = x1 ^ 3 + W.a₂ * x1 ^ 2 + W.a₄ * x1 + W.a₆ :=
-    (WeierstrassCurve.Affine.equation_iff x1 y1).mp hP.1
-  have e2 : y2 ^ 2 + W.a₁ * x2 * y2 + W.a₃ * y2 = x2 ^ 3 + W.a₂ * x2 ^ 2 + W.a₄ * x2 + W.a₆ :=
-    (WeierstrassCurve.Affine.equation_iff x2 y2).mp hQ.1
-  obtain ⟨u, hu⟩ := IsAlgClosed.exists_pow_nat_eq (x2 - x1) (n := 2) (by norm_num)
-  have hu0 : u ≠ 0 := by
-    intro h0
-    apply hd
-    linear_combination u * h0 - hu
-  obtain ⟨i, hi⟩ : ∃ i : k, 2 * i = 1 := ⟨2⁻¹, mul_inv_cancel₀ h2⟩
-  have hs0 : W.a₁ + 2 * (-(i * W.a₁)) = 0 := by linear_combination (-W.a₁) * hi
-  obtain ⟨s, hs⟩ : ∃ s : k, W.a₁ + 2 * s = 0 := ⟨_, hs0⟩
-  obtain ⟨U, hU⟩ : ∃ U : kˣ, (U : k) = u := ⟨Units.mk0 u hu0, rfl⟩
-  have hv : u * ((U⁻¹ : kˣ) : k) = 1 := by
-    rw [← hU]
-    exact U.mul_inv
-  obtain ⟨c4, cy⟩ := mo306099_core h2 W.a₁ W.a₂ W.a₃ W.a₄ W.a₆ x1 y1 x2 y2 s u
-    ((U⁻¹ : kˣ) : k) e1 e2 t1 t2 hne hs hu hv
-  obtain ⟨lv, hlv⟩ : ∃ lv : k,
-      lv = -1 - (W.a₂ - s * W.a₁ + 3 * x1 - s ^ 2) * ((U⁻¹ : kˣ) : k) ^ 2 := ⟨_, rfl⟩
-  have hC : (WeierstrassCurve.VariableChange.mk U x1 s y1) • W = legendre lv := by
-    refine mo306099_smul_eq W U x1 s y1 lv hs ?_ ?_ ?_ ?_
-    · rw [hlv]
-      ring
-    · linear_combination t1
-    · rw [hlv]
-      exact c4
-    · linear_combination (-1 : k) * e1
-  have hΔl : (legendre lv).Δ ≠ 0 := by
-    rw [← hC, WeierstrassCurve.variableChange_Δ]
-    exact mul_ne_zero (pow_ne_zero 12 (Units.ne_zero _)) hΔ
-  have hl0 : lv ≠ 0 := by
-    intro h0
-    apply hΔl
-    rw [mo306099_disc]
-    linear_combination (16 * lv * (lv - 1) ^ 2) * h0
-  have hl1 : lv ≠ 1 := by
-    intro h1
-    apply hΔl
-    rw [mo306099_disc]
-    linear_combination (16 * lv ^ 2 * (lv - 1)) * h1
-  have hiso : IsoToLegendre W (WeierstrassCurve.Affine.Point.some x1 y1 hP)
-      (WeierstrassCurve.Affine.Point.some x2 y2 hQ) lv := by
-    have hx : (U : k) ^ 2 + x1 = x2 := by
-      rw [hU]
-      linear_combination hu
-    have hy : (U : k) ^ 2 * s + y1 = y2 := by
-      rw [hU]
-      exact cy
-    obtain ⟨hQ4, eQ⟩ := mo306099_some_eq W hQ hx hy
-    exact ⟨WeierstrassCurve.VariableChange.mk U x1 s y1, hC, hP, hQ4, rfl, eQ⟩
-  refine ⟨lv, ⟨hl0, hl1, hiso⟩, ?_⟩
-  rintro l2 ⟨-, -, hl2⟩
-  have f1 := huniq lv hiso
-  have f2 := huniq l2 hl2
-  have hg : (4 * (x2 - x1)) * l2 = (4 * (x2 - x1)) * lv := by linear_combination f2 - f1
-  exact mul_left_cancel₀ (mul_ne_zero h4 hd) hg
-
-theorem mo306099_partC {k : Type} [Field k] (h2 : (2 : k) ≠ 0) (l m : k)
-    (h : ∃ C : WeierstrassCurve.VariableChange k, C • legendre m = legendre l ∧ C.r = 0 ∧
-      C.t = 0 ∧ (C.u : k) ^ 2 + C.r = 1 ∧ (C.u : k) ^ 2 * C.s + C.t = 0) : l = m := by
-  obtain ⟨C, hC, hr, -, hx, -⟩ := h
-  have f : 4 * (1 + l) * (1 - 0) = -((0 : k) ^ 2 + 4 * (-(1 + m)) + 12 * 0) :=
-    mo306099_formula (legendre m) C l 0 1 hC hr hx
-  have hg : 4 * l = 4 * m := by linear_combination f
-  exact mul_left_cancel₀ (mo306099_four_ne h2) hg
-
-theorem mo306099_partD {k : Type} [Field k] (l : k) [hE : (legendre l).IsElliptic] :
-    (legendre l).j = 256 * (l ^ 2 - l + 1) ^ 3 / (l ^ 2 * (l - 1) ^ 2) := by
-  have hu : IsUnit (legendre l).Δ := (legendre l).isUnit_Δ
-  have hΔ : (legendre l).Δ ≠ 0 := hu.ne_zero
-  have hM : l ^ 2 * (l - 1) ^ 2 ≠ 0 := by
+  rcases P with _ | ⟨x₁, y₁, n₁⟩
+  · exact absurd rfl hP
+  rcases Q with _ | ⟨x₂, y₂, n₂⟩
+  · exact absurd rfl hQ
+  rw [two_tors] at tP tQ
+  have hx : x₂ - x₁ ≠ 0 := by
     intro h
-    apply hΔ
-    rw [mo306099_disc]
-    linear_combination 16 * h
-  have hD : ((hu.unit : kˣ) : k) = 16 * l ^ 2 * (l - 1) ^ 2 := by
-    rw [IsUnit.unit_spec, mo306099_disc]
-  have hinv : ((hu.unit : kˣ) : k) * (((hu.unit)⁻¹ : kˣ) : k) = 1 := hu.unit.mul_inv
-  have hj : (legendre l).j = (((hu.unit)⁻¹ : kˣ) : k) * (legendre l).c₄ ^ 3 := rfl
-  rw [hj, mo306099_c4, eq_div_iff hM]
-  linear_combination (256 * (l ^ 2 - l + 1) ^ 3) * hinv
-    - (256 * (l ^ 2 - l + 1) ^ 3 * (((hu.unit)⁻¹ : kˣ) : k)) * hD
+    have hx : x₂ = x₁ := sub_eq_zero.1 h
+    subst hx
+    apply hPQ
+    have : y₁ = y₂ := mul_left_cancel₀ h2 (by linear_combination tP - tQ)
+    subst this
+    rfl
+  have e₁ := (Affine.equation_iff _ _).1 n₁.1
+  have e₂ := (Affine.equation_iff _ _).1 n₂.1
+  obtain ⟨u, hu⟩ := IsAlgClosed.exists_pow_nat_eq (x₂ - x₁) (n := 2) (by norm_num)
+  have hu0 : u ≠ 0 := by
+    rintro rfl
+    exact hx (by rw [← hu]; ring)
+  obtain ⟨s, hs⟩ : ∃ s, s * u ^ 2 = y₂ - y₁ := ⟨(y₂ - y₁) / u ^ 2, by field_simp⟩
+  have ex : x₂ = u ^ 2 + x₁ := by linear_combination -hu
+  have ey : y₂ = u ^ 2 * s + y₁ := by linear_combination -hs
+  subst ex ey
+  have hs1 : W.a₁ + 2 * s = 0 := by
+    apply mul_left_cancel₀ (pow_ne_zero 2 hu0)
+    linear_combination tQ - tP
+  set C : VariableChange k := ⟨Units.mk0 u hu0, x₁, s, y₁⟩ with hC
+  have key : C • W = legendre (C • W).a₄ := by
+    ext
+    · simp [legendre, variableChange_a₁, hC, hs1]
+    · simp only [legendre, variableChange_a₂, variableChange_a₄, hC, Units.val_inv_eq_inv_val,
+        Units.val_mk0]
+      field_simp
+      apply mul_left_cancel₀ (pow_ne_zero 2 hu0)
+      linear_combination e₁ - e₂
+    · simp only [legendre, variableChange_a₃, hC]
+      rw [mul_eq_zero]; right
+      linear_combination tP
+    · rfl
+    · simp only [legendre, variableChange_a₆, hC]
+      rw [mul_eq_zero]; right
+      linear_combination -e₁
+  have hD' : (C • W).Δ ≠ 0 := by
+    rw [variableChange_Δ]
+    exact mul_ne_zero (pow_ne_zero _ (Units.ne_zero _)) hD
+  rw [key, leg_disc] at hD'
+  refine ⟨(C • W).a₄, ⟨?_, ?_, C, key, n₁, n₂, rfl, rfl⟩, ?_⟩
+  · intro h; apply hD'; rw [h]; ring
+  · intro h; apply hD'; rw [h]; ring
+  · rintro m ⟨-, -, C', hC', hP', hQ', eP, eQ⟩
+    rw [Affine.Point.some.injEq] at eP eQ
+    obtain ⟨p1, p2⟩ := eP
+    obtain ⟨q1, q2⟩ := eQ
+    have hr : C'.r = x₁ := p1.symm
+    have ht : C'.t = y₁ := p2.symm
+    have huu : (C'.u : k) ^ 2 = u ^ 2 := by linear_combination -q1 + p1
+    have hss : C'.s = s := by
+      apply mul_left_cancel₀ (pow_ne_zero 2 hu0)
+      linear_combination -q2 + p2 - C'.s * huu
+    have h4 : m = (C' • W).a₄ := by rw [hC']; rfl
+    rw [h4, variableChange_a₄, variableChange_a₄, hr, ht, hss]
+    simp only [hC, Units.val_inv_eq_inv_val, Units.val_mk0]
+    have : ((C'.u : k)⁻¹) ^ 4 = (u⁻¹) ^ 4 := by
+      rw [inv_pow, inv_pow, show (C'.u : k) ^ 4 = ((C'.u : k) ^ 2) ^ 2 by ring, huu]
+      ring
+    rw [this]
 
-/-- Rigidity: a change of variables fixing a curve with `c₄ ≠ 0` and `c₆ ≠ 0` is the identity
-or the negation. No assumption on the characteristic. -/
-theorem mo306099_rigid {k : Type} [Field k] (W : WeierstrassCurve k) (hc4 : W.c₄ ≠ 0)
-    (hc6 : W.c₆ ≠ 0) (C : WeierstrassCurve.VariableChange k) (hC : C • W = W) :
-    ((C.u : k) = 1 ∧ C.r = 0 ∧ C.s = 0 ∧ C.t = 0) ∨
-      ((C.u : k) = -1 ∧ C.r = 0 ∧ C.s = -W.a₁ ∧ C.t = -W.a₃) := by
-  obtain ⟨u, hu⟩ : ∃ u : k, u = (C.u : k) := ⟨_, rfl⟩
-  obtain ⟨v, hvd⟩ : ∃ v : k, v = ((C.u⁻¹ : kˣ) : k) := ⟨_, rfl⟩
-  have hv : u * v = 1 := by
-    rw [hu, hvd]
-    exact C.u.mul_inv
-  have A1 : v * (W.a₁ + 2 * C.s) = W.a₁ := by
-    rw [hvd]
-    exact congrArg WeierstrassCurve.a₁ hC
-  have A2 : v ^ 2 * (W.a₂ - C.s * W.a₁ + 3 * C.r - C.s ^ 2) = W.a₂ := by
-    rw [hvd]
-    exact congrArg WeierstrassCurve.a₂ hC
-  have A3 : v ^ 3 * (W.a₃ + C.r * W.a₁ + 2 * C.t) = W.a₃ := by
-    rw [hvd]
-    exact congrArg WeierstrassCurve.a₃ hC
-  have A4 : v ^ 4 * (W.a₄ - C.s * W.a₃ + 2 * C.r * W.a₂ - (C.t + C.r * C.s) * W.a₁
-      + 3 * C.r ^ 2 - 2 * C.s * C.t) = W.a₄ := by
-    rw [hvd]
-    exact congrArg WeierstrassCurve.a₄ hC
-  have B2 : v ^ 2 * (W.b₂ + 12 * C.r) = W.b₂ := by
-    rw [hvd]
-    exact (WeierstrassCurve.variableChange_b₂ W C).symm.trans (congrArg WeierstrassCurve.b₂ hC)
-  have B4 : v ^ 4 * (W.b₄ + C.r * W.b₂ + 6 * C.r ^ 2) = W.b₄ := by
-    rw [hvd]
-    exact (WeierstrassCurve.variableChange_b₄ W C).symm.trans (congrArg WeierstrassCurve.b₄ hC)
-  have C4 : v ^ 4 * W.c₄ = W.c₄ := by
-    rw [hvd]
-    exact (WeierstrassCurve.variableChange_c₄ W C).symm.trans (congrArg WeierstrassCurve.c₄ hC)
-  have C6 : v ^ 6 * W.c₆ = W.c₆ := by
-    rw [hvd]
-    exact (WeierstrassCurve.variableChange_c₆ W C).symm.trans (congrArg WeierstrassCurve.c₆ hC)
-  have hv4 : v ^ 4 = 1 := mul_right_cancel₀ hc4 (by linear_combination C4)
-  have hv6 : v ^ 6 = 1 := mul_right_cancel₀ hc6 (by linear_combination C6)
-  have hv2 : v ^ 2 = 1 := by linear_combination hv6 - v ^ 2 * hv4
-  have hu2 : u ^ 2 = 1 := by linear_combination (-(u ^ 2)) * hv2 + (u * v + 1) * hv
-  have huv : v = u := by linear_combination u * hv2 - v * hv
-  have h12 : 12 * C.r = 0 := by linear_combination B2 - (W.b₂ + 12 * C.r) * hv2
-  have hb : C.r * W.b₂ + 6 * C.r ^ 2 = 0 := by
-    linear_combination B4 - (W.b₄ + C.r * W.b₂ + 6 * C.r ^ 2) * hv4
-  have hc4d : W.c₄ = W.b₂ ^ 2 - 24 * W.b₄ := rfl
-  have hr : C.r = 0 := by
-    have h : C.r * W.c₄ = 0 := by
-      linear_combination C.r * hc4d + (W.b₂ - 6 * C.r) * hb + (3 * C.r ^ 2 - 2 * W.b₄) * h12
-    exact (mul_eq_zero.mp h).resolve_right hc4
-  have E2 : C.s * (W.a₁ + C.s) = 0 := by
-    linear_combination (-1 : k) * A2 + (W.a₂ - C.s * W.a₁ + 3 * C.r - C.s ^ 2) * hv2 + 3 * hr
-  have E4 : C.s * W.a₃ + C.t * W.a₁ + 2 * C.s * C.t = 0 := by
-    linear_combination (-1 : k) * A4
-      + (W.a₄ - C.s * W.a₃ + 2 * C.r * W.a₂ - (C.t + C.r * C.s) * W.a₁
-        + 3 * C.r ^ 2 - 2 * C.s * C.t) * hv4
-      + (2 * W.a₂ - C.s * W.a₁ + 3 * C.r) * hr
-  by_cases h2 : (2 : k) = 0
-  · have hu1 : u = 1 := by
-      have h : (u - 1) * (u - 1) = 0 := by linear_combination hu2 + (1 - u) * h2
-      exact sub_eq_zero.mp (mul_self_eq_zero.mp h)
-    have hc4a : W.c₄ = (W.a₁ ^ 2 + 4 * W.a₂) ^ 2 - 24 * (2 * W.a₄ + W.a₁ * W.a₃) := rfl
-    have ha1 : W.a₁ ≠ 0 := by
+lemma part3 {k : Type} [Field k] (l m : k)
+    (h : ∃ C : WeierstrassCurve.VariableChange k, C • legendre m = legendre l ∧ C.r = 0 ∧
+          C.t = 0 ∧ (C.u : k) ^ 2 + C.r = 1 ∧ (C.u : k) ^ 2 * C.s + C.t = 0) : l = m := by
+  obtain ⟨C, hC, hr, ht, hu, hs⟩ := h
+  rw [hr, add_zero] at hu
+  rw [hu, ht, one_mul, add_zero] at hs
+  have h4 : l = (C • legendre m).a₄ := by rw [hC]; rfl
+  rw [h4, variableChange_a₄, hr, ht, hs]
+  have : ((C.u⁻¹ : kˣ) : k) ^ 4 = 1 := by
+    rw [Units.val_inv_eq_inv_val, inv_pow, show (C.u : k) ^ 4 = ((C.u : k) ^ 2) ^ 2 by ring, hu]
+    simp
+  rw [this]
+  simp [legendre]
+
+lemma part4 {k : Type} [Field k] (l : k) [(legendre l).IsElliptic] :
+    (legendre l).j = 256 * (l ^ 2 - l + 1) ^ 3 / (l ^ 2 * (l - 1) ^ 2) := by
+  have hD : (legendre l).Δ ≠ 0 := (legendre l).isUnit_Δ.ne_zero
+  have hc : (legendre l).c₄ = 16 * (l ^ 2 - l + 1) := by
+    simp only [legendre, c₄, b₂, b₄]; ring
+  rw [WeierstrassCurve.j, Units.val_inv_eq_inv_val, coe_Δ', hc]
+  rw [leg_disc] at hD ⊢
+  have h16 : (16 : k) ≠ 0 := by rintro h; apply hD; rw [h]; ring
+  have h0 : l ≠ 0 := by rintro h; apply hD; rw [h]; ring
+  have h1 : l - 1 ≠ 0 := by rintro h; apply hD; rw [h]; ring
+  field_simp
+  ring
+
+lemma part5 {k : Type} [Field k] (W : WeierstrassCurve k) [W.IsElliptic] (j0 : W.j ≠ 0)
+    (j1 : W.j ≠ 1728) (C : VariableChange k) (hC : C • W = W) :
+        (∀ x y : k, (C.u : k) ^ 2 * x + C.r = x ∧
+          (C.u : k) ^ 3 * y + (C.u : k) ^ 2 * C.s * x + C.t = y) ∨
+        (∀ x y : k, (C.u : k) ^ 2 * x + C.r = x ∧
+          (C.u : k) ^ 3 * y + (C.u : k) ^ 2 * C.s * x + C.t = W.toAffine.negY x y) := by
+  have hD : W.Δ ≠ 0 := W.isUnit_Δ.ne_zero
+  have c4 : W.c₄ ≠ 0 := fun h => j0 (W.j_eq_zero h)
+  have c6 : W.c₆ ≠ 0 := by
+    intro h
+    apply j1
+    have := W.c_relation
+    rw [h] at this
+    rw [WeierstrassCurve.j, Units.val_inv_eq_inv_val, coe_Δ']
+    field_simp
+    linear_combination -this
+  have hc4 := W.variableChange_c₄ C
+  have hc6 := W.variableChange_c₆ C
+  have h1 := W.variableChange_a₁ C
+  have h2 := W.variableChange_a₂ C
+  have h3 := W.variableChange_a₃ C
+  have h4 := W.variableChange_a₄ C
+  have h6 := W.variableChange_a₆ C
+  rw [hC] at hc4 hc6 h1 h2 h3 h4 h6
+  have huv : (C.u : k) * ((C.u⁻¹ : kˣ) : k) = 1 := C.u.mul_inv
+  generalize ((C.u⁻¹ : kˣ) : k) = v at *
+  generalize (C.u : k) = u at *
+  generalize C.r = r at *
+  generalize C.s = s at *
+  generalize C.t = t at *
+  have v4 : v ^ 4 = 1 := mul_right_cancel₀ c4 (by linear_combination -hc4)
+  have v6 : v ^ 6 = 1 := mul_right_cancel₀ c6 (by linear_combination -hc6)
+  have v2 : v ^ 2 = 1 := by linear_combination v6 - v ^ 2 * v4
+  have u2 : u ^ 2 = 1 := by linear_combination (u * v + 1) * huv - u ^ 2 * v2
+  have huv' : u = v := by linear_combination v * u2 - u * huv
+  subst huv'
+  simp only [Affine.negY]
+  have hc4d : W.c₄ = (W.a₁ ^ 2 + 4 * W.a₂) ^ 2 - 24 * (2 * W.a₄ + W.a₁ * W.a₃) := by
+    simp only [c₄, b₂, b₄]
+  have e2 : 3 * r = s * W.a₁ + s ^ 2 := by
+    linear_combination -h2 - (W.a₂ - s * W.a₁ + 3 * r - s ^ 2) * u2
+  have e1 : u * W.a₁ = W.a₁ + 2 * s := by
+    linear_combination u * h1 + (W.a₁ + 2 * s) * u2
+  have e3 : u * W.a₃ = W.a₃ + r * W.a₁ + 2 * t := by
+    linear_combination u * h3 + (W.a₃ + r * W.a₁ + 2 * t) * v4
+  have e4 : - s * W.a₃ + 2 * r * W.a₂ - (t + r * s) * W.a₁ + 3 * r ^ 2 - 2 * s * t = 0 := by
+    linear_combination -h4 - (W.a₄ - s * W.a₃ + 2 * r * W.a₂ - (t + r * s) * W.a₁ + 3 * r ^ 2 - 2 * s * t) * v4
+  have e6 : r * W.a₄ + r ^ 2 * W.a₂ + r ^ 3 - t * W.a₃ - t ^ 2 - r * t * W.a₁ = 0 := by
+    linear_combination -h6 - (W.a₆ + r * W.a₄ + r ^ 2 * W.a₂ + r ^ 3 - t * W.a₃ - t ^ 2 - r * t * W.a₁) * v6
+  have f2 : 12 * r = 0 := by
+    linear_combination 4 * e2 - (W.a₁ + 2 * s + u * W.a₁) * e1 + W.a₁ ^ 2 * u2
+  have f4 : r * (W.a₁ ^ 2 + 4 * W.a₂) + 6 * r ^ 2 = 0 := by
+    linear_combination 2 * e4 - (W.a₃ + r * W.a₁ + 2 * t) * e1 - u * W.a₁ * e3 + W.a₁ * W.a₃ * u2
+  have hr : r = 0 := by
+    have : W.c₄ * r = 0 := by
+      rw [hc4d]
+      linear_combination (W.a₁ ^ 2 + 4 * W.a₂ - 6 * r) * f4 + (3 * r ^ 2 - 2 * (2 * W.a₄ + W.a₁ * W.a₃)) * f2
+    exact (mul_eq_zero.1 this).resolve_left c4
+  subst hr
+  have hu : (u - 1) * (u + 1) = 0 := by linear_combination u2
+  by_cases ch : (2 : k) = 0
+  · have a1 : W.a₁ ≠ 0 := by
       intro h
-      apply hc4
-      linear_combination hc4a + (W.a₁ ^ 3 + 8 * W.a₁ * W.a₂ - 24 * W.a₃) * h
-        + (8 * W.a₂ ^ 2 - 24 * W.a₄) * h2
-    rcases mul_eq_zero.mp E2 with hs0 | hs1
-    · left
-      have ht : C.t * W.a₁ = 0 := by linear_combination E4 - (W.a₃ + 2 * C.t) * hs0
-      refine ⟨?_, hr, hs0, (mul_eq_zero.mp ht).resolve_right ha1⟩
-      rw [← hu]
-      exact hu1
-    · right
-      have ht : W.a₁ * (C.t + W.a₃) = 0 := by
-        linear_combination (-1 : k) * E4 + (W.a₃ + 2 * C.t) * hs1
-      have ht2 : C.t + W.a₃ = 0 := (mul_eq_zero.mp ht).resolve_left ha1
-      refine ⟨?_, hr, ?_, ?_⟩
-      · rw [← hu]
-        linear_combination hu1 + h2
-      · linear_combination hs1
-      · linear_combination ht2
-  · have hfac : (u - 1) * (u + 1) = 0 := by linear_combination hu2
-    rcases mul_eq_zero.mp hfac with h1 | h1
-    · left
-      have hu1 : u = 1 := sub_eq_zero.mp h1
-      have hv1 : v = 1 := by
-        rw [huv]
-        exact hu1
-      have hs : 2 * C.s = 0 := by linear_combination A1 - (W.a₁ + 2 * C.s) * hv1
-      have ht : 2 * C.t = 0 := by
-        linear_combination A3 - (W.a₃ + C.r * W.a₁ + 2 * C.t) * (v ^ 2 + v + 1) * hv1
-          - W.a₁ * hr
-      refine ⟨?_, hr, (mul_eq_zero.mp hs).resolve_left h2, (mul_eq_zero.mp ht).resolve_left h2⟩
-      rw [← hu]
-      exact hu1
-    · right
-      have hum : u = -1 := by linear_combination h1
-      have hvm : v = -1 := by
-        rw [huv]
-        exact hum
-      have hs : 2 * (C.s + W.a₁) = 0 := by
-        linear_combination (-1 : k) * A1 + (W.a₁ + 2 * C.s) * hvm
-      have ht : 2 * (C.t + W.a₃) = 0 := by
-        linear_combination (-1 : k) * A3
-          + (W.a₃ + C.r * W.a₁ + 2 * C.t) * (v ^ 2 - v + 1) * hvm - W.a₁ * hr
-      have hs2 : C.s + W.a₁ = 0 := (mul_eq_zero.mp hs).resolve_left h2
-      have ht2 : C.t + W.a₃ = 0 := (mul_eq_zero.mp ht).resolve_left h2
-      refine ⟨?_, hr, ?_, ?_⟩
-      · rw [← hu]
-        exact hum
-      · linear_combination hs2
-      · linear_combination ht2
+      apply c4
+      rw [hc4d, h]
+      linear_combination (8 * W.a₂ ^ 2 - 24 * W.a₄) * ch
+    have hu1 : u = 1 := by
+      rcases mul_eq_zero.1 hu with h | h
+      · linear_combination h
+      · linear_combination h - ch
+    subst hu1
+    have hs : s * (W.a₁ + s) = 0 := by linear_combination -e2
+    rcases mul_eq_zero.1 hs with h | h
+    · subst h
+      have ht : t = 0 := by
+        have : t * W.a₁ = 0 := by linear_combination -e4
+        exact (mul_eq_zero.1 this).resolve_right a1
+      subst ht
+      left; intro x y; constructor <;> ring
+    · have h' : s = -W.a₁ := by linear_combination h
+      subst h'
+      have ht : t = -W.a₃ := by
+        have : (t + W.a₃) * W.a₁ = 0 := by linear_combination e4
+        linear_combination (mul_eq_zero.1 this).resolve_right a1
+      subst ht
+      right; intro x y; constructor
+      · ring
+      · linear_combination y * ch
+  · rcases mul_eq_zero.1 hu with h | h
+    · have hu1 : u = 1 := by linear_combination h
+      subst hu1
+      have hs : s = 0 := (mul_eq_zero.1 (show 2 * s = 0 by linear_combination -e1)).resolve_left ch
+      have ht : t = 0 := (mul_eq_zero.1 (show 2 * t = 0 by linear_combination -e3)).resolve_left ch
+      subst hs ht
+      left; intro x y; constructor <;> ring
+    · have hu1 : u = -1 := by linear_combination h
+      subst hu1
+      have hs : s = -W.a₁ := mul_left_cancel₀ ch (by linear_combination -e1)
+      have ht : t = -W.a₃ := mul_left_cancel₀ ch (by linear_combination -e3)
+      subst hs ht
+      right; intro x y; constructor <;> ring
 
-theorem mo306099_partE {k : Type} [Field k] (W : WeierstrassCurve k) [hE : W.IsElliptic]
-    (hj0 : W.j ≠ 0) (hj1 : W.j ≠ 1728) (C : WeierstrassCurve.VariableChange k)
-    (hC : C • W = W) :
-    (∀ x y : k, (C.u : k) ^ 2 * x + C.r = x ∧
-        (C.u : k) ^ 3 * y + (C.u : k) ^ 2 * C.s * x + C.t = y) ∨
-      (∀ x y : k, (C.u : k) ^ 2 * x + C.r = x ∧
-        (C.u : k) ^ 3 * y + (C.u : k) ^ 2 * C.s * x + C.t = W.toAffine.negY x y) := by
-  have hc4 : W.c₄ ≠ 0 := fun h => hj0 (W.j_eq_zero h)
-  have hc6 : W.c₆ ≠ 0 := by
-    intro h6
-    apply hj1
-    have hu : IsUnit W.Δ := W.isUnit_Δ
-    have hD : ((hu.unit : kˣ) : k) = W.Δ := hu.unit_spec
-    have hinv : ((hu.unit : kˣ) : k) * (((hu.unit)⁻¹ : kˣ) : k) = 1 := hu.unit.mul_inv
-    have hj : W.j = (((hu.unit)⁻¹ : kˣ) : k) * W.c₄ ^ 3 := rfl
-    have crel : 1728 * W.Δ = W.c₄ ^ 3 - W.c₆ ^ 2 := W.c_relation
-    rw [hj]
-    linear_combination (-(((hu.unit)⁻¹ : kˣ) : k)) * crel
-      + ((((hu.unit)⁻¹ : kˣ) : k) * W.c₆) * h6
-      + 1728 * hinv - (1728 * (((hu.unit)⁻¹ : kˣ) : k)) * hD
-  rcases mo306099_rigid W hc4 hc6 C hC with ⟨hu, hr, hs, ht⟩ | ⟨hu, hr, hs, ht⟩
-  · left
-    intro x y
-    constructor
-    · linear_combination x * ((C.u : k) + 1) * hu + hr
-    · linear_combination y * ((C.u : k) ^ 2 + (C.u : k) + 1) * hu + (C.u : k) ^ 2 * x * hs + ht
-  · right
-    intro x y
-    constructor
-    · linear_combination x * ((C.u : k) - 1) * hu + hr
-    · show (C.u : k) ^ 3 * y + (C.u : k) ^ 2 * C.s * x + C.t = -y - W.a₁ * x - W.a₃
-      linear_combination (y * ((C.u : k) ^ 2 - (C.u : k) + 1) - W.a₁ * x * ((C.u : k) - 1)) * hu
-        + (C.u : k) ^ 2 * x * hs + ht
+lemma part6 {k : Type} [Field k] (W : WeierstrassCurve k) :
+    (WeierstrassCurve.VariableChange.mk (-1) 0 (-W.a₁) (-W.a₃)) • W = W := by
+  have h : (((-1 : kˣ)⁻¹ : kˣ) : k) = -1 := by simp
+  ext
+  · rw [variableChange_a₁, h]; ring
+  · rw [variableChange_a₂, h]; ring
+  · rw [variableChange_a₃, h]; ring
+  · rw [variableChange_a₄, h]; ring
+  · rw [variableChange_a₆, h]; ring
 
-/-- The negation `(x, y) ↦ (x, -y - a₁ x - a₃)` is a change of variables fixing the curve. -/
-theorem mo306099_neg_aut {k : Type} [Field k] (W : WeierstrassCurve k) (U : kˣ)
-    (hU : (U : k) = -1) :
-    (WeierstrassCurve.VariableChange.mk U 0 (-W.a₁) (-W.a₃)) • W = W := by
-  have hv : ((U⁻¹ : kˣ) : k) = -1 := by
-    have h : (U : k) * ((U⁻¹ : kˣ) : k) = 1 := U.mul_inv
-    linear_combination (-1 : k) * h + ((U⁻¹ : kˣ) : k) * hU
-  refine WeierstrassCurve.ext ?_ ?_ ?_ ?_ ?_
-  · show ((U⁻¹ : kˣ) : k) * (W.a₁ + 2 * (-W.a₁)) = W.a₁
-    linear_combination (-W.a₁) * hv
-  · show ((U⁻¹ : kˣ) : k) ^ 2 * (W.a₂ - (-W.a₁) * W.a₁ + 3 * 0 - (-W.a₁) ^ 2) = W.a₂
-    linear_combination W.a₂ * (((U⁻¹ : kˣ) : k) - 1) * hv
-  · show ((U⁻¹ : kˣ) : k) ^ 3 * (W.a₃ + 0 * W.a₁ + 2 * (-W.a₃)) = W.a₃
-    linear_combination (-W.a₃) * (((U⁻¹ : kˣ) : k) ^ 2 - ((U⁻¹ : kˣ) : k) + 1) * hv
-  · show ((U⁻¹ : kˣ) : k) ^ 4 * (W.a₄ - (-W.a₁) * W.a₃ + 2 * 0 * W.a₂
-      - (-W.a₃ + 0 * (-W.a₁)) * W.a₁ + 3 * 0 ^ 2 - 2 * (-W.a₁) * (-W.a₃)) = W.a₄
-    linear_combination W.a₄ * (((U⁻¹ : kˣ) : k) - 1) * (((U⁻¹ : kˣ) : k) ^ 2 + 1) * hv
-  · show ((U⁻¹ : kˣ) : k) ^ 6 * (W.a₆ + 0 * W.a₄ + 0 ^ 2 * W.a₂ + 0 ^ 3 - (-W.a₃) * W.a₃
-      - (-W.a₃) ^ 2 - 0 * (-W.a₃) * W.a₁) = W.a₆
-    linear_combination W.a₆ * (((U⁻¹ : kˣ) : k) - 1)
-      * (((U⁻¹ : kˣ) : k) ^ 4 + ((U⁻¹ : kˣ) : k) ^ 2 + 1) * hv
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_306099.main := by
   intro k _ _ _
-  refine ⟨?_, ?_, ?_⟩
-  · intro h2
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · intro l hl0 hl1
-      exact mo306099_partA h2 l hl0 hl1
-    · intro W P Q hΔ hP0 hQ0 hPQ hP2 hQ2
-      exact mo306099_partB h2 W P Q hΔ hP0 hQ0 hPQ hP2 hQ2
-    · intro l m h
-      exact mo306099_partC h2 l m h
-    · intro l inst
-      exact @mo306099_partD k _ l inst
-  · intro W inst hj0 hj1 C hC
-    exact @mo306099_partE k _ W inst hj0 hj1 C hC
+  refine ⟨fun h2 => ⟨fun l h0 h1 => OMA_Helpers.part1 h2 l h0 h1, ?_, ?_, ?_⟩, ?_, ?_⟩
+  · intro W P Q hD hP hQ hPQ tP tQ
+    exact OMA_Helpers.part2 W P Q hD hP hQ hPQ h2 tP tQ
+  · intro l m h
+    exact OMA_Helpers.part3 l m h
+  · intro l _
+    exact OMA_Helpers.part4 l
+  · intro W _ j0 j1 C hC
+    exact OMA_Helpers.part5 W j0 j1 C hC
   · intro W
-    have hU : (((-1 : kˣ)) : k) = -1 := (Units.val_neg 1).trans (by rw [Units.val_one])
-    exact mo306099_neg_aut W (-1) hU
+    exact OMA_Helpers.part6 W

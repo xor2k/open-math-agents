@@ -1,428 +1,292 @@
 import OMAStatements.S_mo_218232
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_218232
-
-namespace Sol_mo_218232
 
 variable {m : ℕ} {K : Type} [Field K]
 
-theorem assoc (a b c : A m K) : mul (mul a b) c = mul a (mul b c) := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-theorem one_mul' (a : A m K) : mul one a = a := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-theorem mul_one' (a : A m K) : mul a one = a := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-theorem add_mul' (a b c : A m K) : mul (a + b) c = mul a c + mul b c := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-theorem mul_add' (a b c : A m K) : mul a (b + c) = mul a b + mul a c := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-theorem smul_mul' (t : K) (a b : A m K) : mul (t • a) b = t • mul a b := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-theorem mul_smul' (t : K) (a b : A m K) : mul a (t • b) = t • mul a b := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-theorem zero_mul' (a : A m K) : mul 0 a = 0 := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-theorem mul_zero' (a : A m K) : mul a 0 = 0 := by
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
+def mulL (m : ℕ) (K : Type) [Field K] : A m K →ₗ[K] A m K →ₗ[K] A m K :=
+  LinearMap.mk₂ K mul
+    (by intro a b c; refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul] <;> ring)
+    (by intro a b c; refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul] <;> ring)
+    (by intro a b c; refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul] <;> ring)
+    (by intro a b c; refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul] <;> ring)
 
-theorem center (hm : 0 < m) (z : A m K) :
-    (∀ a, mul z a = mul a z) ↔ ∃ t : K, z = t • one := by
-  constructor
-  · intro h
-    have h1 := congrArg Prod.snd (h ((1, 0), 0))
-    have hz : z.2 = 0 := by
-      funext i
-      have := congrFun h1 i
-      simp [mul] at this
-      simpa using this.symm
-    have h2 := congrFun (congrArg Prod.snd (h ((0, 0), Pi.single ⟨0, hm⟩ 1))) ⟨0, hm⟩
-    simp [mul] at h2
-    refine ⟨z.1.1, Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_)⟩
-    · simp [one]
-    · simp [one, h2]
-    · simp [one, hz]
-  · rintro ⟨t, rfl⟩ a
-    rw [smul_mul', mul_smul', one_mul', mul_one']
+lemma mulL_apply (a b : A m K) : mulL m K a b = mul a b := rfl
 
-/-- derivation attached to a matrix acting on the arrows -/
-def DM (M : Matrix (Fin m) (Fin m) K) : A m K →ₗ[K] A m K :=
-  LinearMap.prod 0 ((Matrix.mulVecLin M).comp (LinearMap.snd K (K × K) (Fin m → K)))
+lemma assoc (a b c : A m K) : mul (mul a b) c = mul a (mul b c) := by
+  refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul] <;> ring
 
-theorem DM_apply (M : Matrix (Fin m) (Fin m) K) (a : A m K) :
-    DM M a = ((0, 0), M.mulVec a.2) := rfl
+def Coc (c : A m K →ₗ[K] A m K →ₗ[K] A m K) : Prop :=
+  ∀ a b d, mul a (c b d) - c (mul a b) d + c a (mul b d) - mul (c a b) d = 0
 
-theorem DM_der (M : Matrix (Fin m) (Fin m) K) : DM M ∈ Der m K := by
-  intro a b
-  have h : (mul a b).2 = a.1.1 • b.2 + b.1.2 • a.2 := by
-    funext i; simp [mul]; ring
-  rw [DM_apply, DM_apply, DM_apply, h, Matrix.mulVec_add, Matrix.mulVec_smul,
-    Matrix.mulVec_smul]
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
+def dl (f : A m K →ₗ[K] A m K) : A m K →ₗ[K] A m K →ₗ[K] A m K :=
+  (mulL m K).compl₂ f - (mulL m K).compr₂ f + (mulL m K).comp f
 
-def psi : Matrix (Fin m) (Fin m) K →ₗ[K] (Der m K ⧸ Inner m K) :=
-  (Inner m K).mkQ.comp
-    ({
-      toFun := fun M => ⟨DM M, DM_der M⟩
-      map_add' := by
-        intro M N
-        refine Subtype.ext (LinearMap.ext fun a => ?_)
-        change DM (M + N) a = DM M a + DM N a
-        simp only [DM_apply, Matrix.add_mulVec]
-        (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-      map_smul' := by
-        intro t M
-        refine Subtype.ext (LinearMap.ext fun a => ?_)
-        change DM (t • M) a = t • DM M a
-        simp only [DM_apply, Matrix.smul_mulVec]
-        (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring) } : Matrix (Fin m) (Fin m) K →ₗ[K] Der m K)
+lemma dl_apply (f : A m K →ₗ[K] A m K) (a b : A m K) :
+    dl f a b = mul a (f b) - f (mul a b) + mul (f a) b := rfl
 
-def adz (z : A m K) : A m K →ₗ[K] A m K where
-  toFun a := mul z a - mul a z
-  map_add' a b := by rw [mul_add', add_mul']; abel
-  map_smul' t a := by rw [mul_smul', smul_mul', RingHom.id_apply, smul_sub]
-
-theorem adz_der (z : A m K) : adz z ∈ Der m K := by
-  intro a b
-  change mul z (mul a b) - mul (mul a b) z
-    = mul a (mul z b - mul b z) + mul (mul z a - mul a z) b
-  (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-
-theorem mem_inner (D : Der m K) :
-    D ∈ Inner m K ↔ ∃ z : A m K, ∀ a, D.1 a = mul z a - mul a z := by
-  constructor
-  · intro h
-    refine Submodule.span_induction (p := fun D _ => ∃ z : A m K, ∀ a, D.1 a = mul z a - mul a z)
-      (fun x hx => hx) ⟨0, fun a => ?_⟩ ?_ ?_ h
-    · rw [zero_mul', mul_zero', sub_zero]; rfl
-    · rintro x y _ _ ⟨z, hz⟩ ⟨w, hw⟩
-      refine ⟨z + w, fun a => ?_⟩
-      change x.1 a + y.1 a = _
-      rw [hz, hw, add_mul', mul_add']; abel
-    · rintro t x _ ⟨z, hz⟩
-      refine ⟨t • z, fun a => ?_⟩
-      change t • x.1 a = _
-      rw [hz, smul_mul', mul_smul', smul_sub]
-  · exact fun h => Submodule.subset_span h
-
-theorem psi_surj : Function.Surjective (psi (m := m) (K := K)) := by
-  intro q
-  induction q using Submodule.Quotient.induction_on with
-  | _ D =>
-    obtain ⟨D, hD⟩ := D
-    set e1 : A m K := ((1, 0), 0) with he1
-    set u := (D e1).2 with hu
-    let z : A m K := ((0, 0), u)
-    -- D e1 is an arrow
-    have De1 : D e1 = ((0, 0), u) := by
-      have h := hD e1 e1
-      have hee : mul e1 e1 = e1 := by
-        simp only [e1]
-        (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-      rw [hee] at h
-      have h11 := congrArg (fun x : A m K => x.1.1) h
-      have h12 := congrArg (fun x : A m K => x.1.2) h
-      simp [mul, e1] at h11 h12
-      exact Prod.ext (Prod.ext h11 h12) rfl
-    let E := D + adz z
-    have hE : E ∈ Der m K := Submodule.add_mem _ hD (adz_der z)
-    have Ee1 : E e1 = 0 := by
-      change D e1 + (mul z e1 - mul e1 z) = 0
-      rw [De1]
-      simp only [z, e1]
-      (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-    have E1 : E one = 0 := by
-      have h := hE one one
-      rw [one_mul', one_mul', mul_one'] at h
-      simpa using h
-    have Ee2 : E ((0, 1), 0) = 0 := by
-      have h : ((0, 1), 0) = (one : A m K) - e1 := by
-        simp only [e1]
-        (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-      rw [h, map_sub, E1, Ee1, sub_zero]
-    let ι : (Fin m → K) →ₗ[K] A m K := LinearMap.inr K (K × K) (Fin m → K)
-    have Earr : ∀ v, E (ι v) = ((0, 0), (E (ι v)).2) := by
-      intro v
-      have h1 : mul e1 (ι v) = ι v := by
-        simp only [e1, ι, LinearMap.inr_apply]
-        (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-      have h2 : mul (ι v) ((0, 1), 0) = ι v := by
-        simp only [ι, LinearMap.inr_apply]
-        (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-      have a1 := hE e1 (ι v)
-      have a2 := hE (ι v) ((0, 1), 0)
-      rw [h1, Ee1, zero_mul', add_zero] at a1
-      rw [h2, Ee2, mul_zero', zero_add] at a2
-      have b1 := congrArg (fun x : A m K => x.1.2) a1
-      have b2 := congrArg (fun x : A m K => x.1.1) a2
-      simp [mul, e1] at b1 b2
-      exact Prod.ext (Prod.ext b2 b1) rfl
-    let M : Matrix (Fin m) (Fin m) K :=
-      LinearMap.toMatrix' ((LinearMap.snd K (K × K) (Fin m → K)).comp (E.comp ι))
-    have EM : E = DM M := by
-      refine LinearMap.ext fun a => ?_
-      have ha : a = a.1.1 • e1 + a.1.2 • ((0, 1), 0) + ι a.2 := by
-        simp only [e1, ι, LinearMap.inr_apply]
-        (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-      have hMv : M.mulVec a.2 = (E (ι a.2)).2 := by
-        change (Matrix.toLin' M) a.2 = _
-        simp only [M, Matrix.toLin'_toMatrix']
-        rfl
-      conv_lhs => rw [ha]
-      rw [map_add, map_add, map_smul, map_smul, Ee1, Ee2, smul_zero, smul_zero, zero_add,
-        zero_add, DM_apply, hMv]
-      exact Earr a.2
-    refine ⟨M, ?_⟩
-    change (Inner m K).mkQ ⟨DM M, DM_der M⟩ = (Inner m K).mkQ ⟨D, hD⟩
-    rw [Submodule.mkQ_apply, Submodule.mkQ_apply, Submodule.Quotient.eq, mem_inner]
-    refine ⟨z, fun a => ?_⟩
-    change DM M a - D a = mul z a - mul a z
-    rw [← EM]
-    change D a + (mul z a - mul a z) - D a = _
-    abel
-
-theorem psi_ker (hm : 0 < m) :
-    LinearMap.ker (psi (m := m) (K := K)) = Submodule.span K {1} := by
-  ext M
-  rw [LinearMap.mem_ker, Submodule.mem_span_singleton]
-  change (Inner m K).mkQ ⟨DM M, DM_der M⟩ = 0 ↔ _
-  rw [Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero, mem_inner]
-  constructor
-  · rintro ⟨z, hz⟩
-    have hz2 : z.2 = 0 := by
-      funext i
-      have h := congrFun (congrArg Prod.snd (hz ((1, 0), 0))) i
-      change M.mulVec 0 i = (mul z ((1, 0), 0) - mul ((1, 0), 0) z).2 i at h
-      rw [Matrix.mulVec_zero] at h
-      simp [mul] at h
-      simpa using h
-    refine ⟨z.1.1 - z.1.2, ?_⟩
-    refine Matrix.toLin'.injective (LinearMap.ext fun v => funext fun i => ?_)
-    have h := congrFun (congrArg Prod.snd (hz ((0, 0), v))) i
-    change M.mulVec v i = (mul z ((0, 0), v) - mul ((0, 0), v) z).2 i at h
-    rw [Matrix.toLin'_apply, Matrix.toLin'_apply, h, Matrix.smul_mulVec, Matrix.one_mulVec]
-    simp [mul, hz2]
-    ring
-  · rintro ⟨t, rfl⟩
-    refine ⟨((t, 0), 0), fun a => ?_⟩
-    change ((0, 0), (t • (1 : Matrix (Fin m) (Fin m) K)).mulVec a.2) = _
-    rw [Matrix.smul_mulVec, Matrix.one_mulVec]
-    (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-
-theorem hh1 (hm : 0 < m) : Module.finrank K (Der m K ⧸ Inner m K) = m ^ 2 - 1 := by
-  have h := LinearMap.finrank_range_add_finrank_ker (psi (m := m) (K := K))
-  rw [LinearMap.range_eq_top.2 psi_surj, finrank_top, psi_ker hm,
-    Module.finrank_matrix, Module.finrank_self, Fintype.card_fin, mul_one] at h
-  have h1 : (1 : Matrix (Fin m) (Fin m) K) ≠ 0 := by
-    have : Nonempty (Fin m) := ⟨⟨0, hm⟩⟩
-    exact one_ne_zero
-  rw [finrank_span_singleton h1] at h
-  rw [pow_two]; omega
-
-def Sq (X : Type) : Type := X × X
-
-instance (X : Type) [AddCommGroup X] : AddCommGroup (Sq X) :=
-  inferInstanceAs (AddCommGroup (X × X))
-
-instance (X : Type) [AddCommGroup X] [Module K X] : Module K (Sq X) :=
-  inferInstanceAs (Module K (X × X))
-
-theorem hh2 (c : A m K →ₗ[K] A m K →ₗ[K] A m K)
-    (hc : ∀ a b d, mul a (c b d) - c (mul a b) d + c a (mul b d) - mul (c a b) d = 0) :
-    ∃ f : A m K →ₗ[K] A m K, ∀ a b, c a b = mul a (f b) - f (mul a b) + mul (f a) b := by
-  let P := Sq (A m K)
-  let M : P → P → P := fun x y => (mul x.1 y.1, mul x.1 y.2 + mul x.2 y.1 + c x.1 y.1)
-  have Massoc : ∀ x y z, M (M x y) z = M x (M y z) := by
-    intro x y z
-    refine Prod.ext (assoc _ _ _) ?_
-    have h := hc x.1 y.1 z.1
-    have h' : mul x.1 (c y.1 z.1) + c x.1 (mul y.1 z.1)
-        = c (mul x.1 y.1) z.1 + mul (c x.1 y.1) z.1 := by
-      rw [← sub_eq_zero]; rw [← h]; abel
-    simp only [M, add_mul', mul_add', assoc]
-    rw [eq_comm, ← sub_eq_zero, ← sub_eq_zero.2 h']
-    abel
-  have MaddL : ∀ x y z, M (x + y) z = M x z + M y z := by
-    intro x y z
-    refine Prod.ext (add_mul' _ _ _) ?_
-    change mul (x.1 + y.1) z.2 + mul (x.2 + y.2) z.1 + c (x.1 + y.1) z.1
-      = (mul x.1 z.2 + mul x.2 z.1 + c x.1 z.1) + (mul y.1 z.2 + mul y.2 z.1 + c y.1 z.1)
-    simp only [add_mul', map_add, LinearMap.add_apply]
-    abel
-  have MaddR : ∀ x y z, M x (y + z) = M x y + M x z := by
-    intro x y z
-    refine Prod.ext (mul_add' _ _ _) ?_
-    change mul x.1 (y.2 + z.2) + mul x.2 (y.1 + z.1) + c x.1 (y.1 + z.1)
-      = (mul x.1 y.2 + mul x.2 y.1 + c x.1 y.1) + (mul x.1 z.2 + mul x.2 z.1 + c x.1 z.1)
-    simp only [mul_add', map_add]
-    abel
-  have MsmulL : ∀ (t : K) x y, M (t • x) y = t • M x y := by
-    intro t x y
-    refine Prod.ext (smul_mul' _ _ _) ?_
-    change mul (t • x.1) y.2 + mul (t • x.2) y.1 + c (t • x.1) y.1
-      = t • (mul x.1 y.2 + mul x.2 y.1 + c x.1 y.1)
-    rw [smul_mul', smul_mul', map_smul, LinearMap.smul_apply, smul_add, smul_add]
-  have MsmulR : ∀ (t : K) x y, M x (t • y) = t • M x y := by
-    intro t x y
-    refine Prod.ext (mul_smul' _ _ _) ?_
-    change mul x.1 (t • y.2) + mul x.2 (t • y.1) + c x.1 (t • y.1)
-      = t • (mul x.1 y.2 + mul x.2 y.1 + c x.1 y.1)
-    rw [mul_smul', mul_smul', map_smul, smul_add, smul_add]
-  -- the unit of the extension
-  let u : P := (one, -c one one)
-  have cl : ∀ b, c one b = mul (c one one) b := by
-    intro b
-    have h := hc one one b
-    rw [one_mul', one_mul', one_mul', sub_self, zero_add, sub_eq_zero] at h
-    exact h
-  have cr : ∀ a, c a one = mul a (c one one) := by
-    intro a
-    have h := hc a one one
-    rw [mul_one', one_mul', mul_one', sub_add_cancel, sub_eq_zero] at h
-    exact h.symm
-  have mul_neg' : ∀ a b : A m K, mul a (-b) = -mul a b := by
-    intro a b; rw [← neg_one_smul K b, mul_smul', neg_one_smul]
-  have neg_mul' : ∀ a b : A m K, mul (-a) b = -mul a b := by
-    intro a b; rw [← neg_one_smul K a, smul_mul', neg_one_smul]
-  have ul : ∀ x, M u x = x := by
-    intro x
-    refine Prod.ext (one_mul' _) ?_
-    change mul one x.2 + mul (-c one one) x.1 + c one x.1 = x.2
-    rw [cl x.1, one_mul', neg_mul']
-    abel
-  have ur : ∀ x, M x u = x := by
-    intro x
-    refine Prod.ext (mul_one' _) ?_
-    change mul x.1 (-c one one) + mul x.2 one + c x.1 one = x.2
-    rw [cr x.1, mul_one', mul_neg']
-    abel
-  letI ringI : Ring P :=
-    { (inferInstance : AddCommGroup P) with
-      mul := M
-      one := u
-      mul_assoc := Massoc
-      one_mul := ul
-      mul_one := ur
-      left_distrib := MaddR
-      right_distrib := MaddL
-      zero_mul := fun x => by
-        have h := MaddL 0 0 x
-        rw [add_zero] at h
-        exact left_eq_add.1 h
-      mul_zero := fun x => by
-        have h := MaddR x 0 0
-        rw [add_zero] at h
-        exact left_eq_add.1 h
-      natCast := fun n => n • u
-      natCast_zero := zero_nsmul _
-      natCast_succ := fun n => succ_nsmul _ _
-      intCast := fun n => n • u
-      intCast_ofNat := fun n => natCast_zsmul _ _
-      intCast_negSucc := fun n => negSucc_zsmul _ _ }
-  letI algI : Algebra K P := Algebra.ofModule MsmulL MsmulR
-  have fstM : ∀ x y : P, (x * y).1 = mul x.1 y.1 := fun _ _ => rfl
-  -- lift the vertex idempotent
-  set e1 : A m K := ((1, 0), 0) with he1
-  set x : P := (e1, 0) with hx
-  set y : P := x * x - x with hy
-  have ee : mul e1 e1 = e1 := by
-        simp only [e1]
-        (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-  have y1 : y.1 = 0 := by
-    change mul e1 e1 - e1 = 0
-    rw [ee, sub_self]
-  have yy : y * y = 0 := by
-    refine Prod.ext ?_ ?_
-    · rw [fstM, y1, zero_mul']; rfl
-    · change mul y.1 y.2 + mul y.2 y.1 + c y.1 y.1 = 0
-      rw [y1, zero_mul', mul_zero', map_zero]
-      simp
-  set ε : P := 3 * x ^ 2 - 2 * x ^ 3 with hε
-  have idem : ε * ε = ε := by
-    have h : ε * ε - ε = (y * y) * (4 * x ^ 2 - 4 * x - 3) := by
-      simp only [hε, hy]; noncomm_ring
-    rw [yy, zero_mul, sub_eq_zero] at h
-    exact h
-  have ε1 : ε.1 = e1 := by
-    have h : ε = x + y - 2 * (x * y) := by
-      simp only [hε, hy]; noncomm_ring
-    have h2 : (2 : P) * (x * y) = x * y + x * y := two_mul _
-    rw [h, h2]
-    change e1 + y.1 - (mul e1 y.1 + mul e1 y.1) = e1
-    rw [y1, mul_zero', add_zero, add_zero, sub_zero]
-  set η : P := 1 - ε with hη
-  have εη : ε * η = 0 := by rw [hη, mul_sub, mul_one, idem, sub_self]
-  have ηε : η * ε = 0 := by rw [hη, sub_mul, one_mul, idem, sub_self]
-  have ηη : η * η = η := by
-    nth_rewrite 2 [hη]
-    rw [mul_sub, mul_one, ηε, sub_zero]
-  -- lift the arrows
-  let ι : (Fin m → K) →ₗ[K] A m K := LinearMap.inr K (K × K) (Fin m → K)
-  let J : (Fin m → K) →ₗ[K] P :=
-    (show A m K →ₗ[K] P from LinearMap.inl K (A m K) (A m K)).comp ι
-  let w : (Fin m → K) → P := fun v => ε * J v * η
-  have wadd : ∀ v v', w (v + v') = w v + w v' := by
-    intro v v'
-    simp only [w, map_add, mul_add, add_mul]
-  have wsmul : ∀ (t : K) v, w (t • v) = t • w v := by
-    intro t v
-    simp only [w, map_smul, mul_smul_comm, smul_mul_assoc]
-  have w1 : ∀ v, (w v).1 = ι v := by
-    intro v
-    change mul (mul ε.1 (ι v)) (1 - ε : P).1 = ι v
-    have h : (1 - ε : P).1 = one - e1 := by
-      change one - ε.1 = one - e1
-      rw [ε1]
-    rw [h, ε1]
-    simp only [e1, ι, LinearMap.inr_apply]
-    (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-  have εw : ∀ v, ε * w v = w v := fun v => by simp only [w, ← mul_assoc, idem]
-  have wη : ∀ v, w v * η = w v := fun v => by simp only [w, mul_assoc, ηη]
-  have wε : ∀ v, w v * ε = 0 := fun v => by simp only [w, mul_assoc, ηε, mul_zero]
-  have ηw : ∀ v, η * w v = 0 := fun v => by simp only [w, ← mul_assoc, ηε, zero_mul]
-  have ww : ∀ v v', w v * w v' = 0 := by
-    intro v v'
-    nth_rewrite 1 [← wη v]
-    rw [mul_assoc, ηw, mul_zero]
-  -- the multiplicative linear section
-  let s : A m K →ₗ[K] P :=
-    { toFun := fun a => a.1.1 • ε + a.1.2 • η + w a.2
-      map_add' := by
-        intro a b
-        simp only [Prod.fst_add, Prod.snd_add, add_smul, wadd]
-        abel
-      map_smul' := by
-        intro t a
-        simp only [Prod.smul_fst, Prod.smul_snd, smul_eq_mul, mul_smul, wsmul, smul_add,
-          RingHom.id_apply] }
-  have s1 : ∀ a, (s a).1 = a := by
-    intro a
-    change a.1.1 • ε.1 + a.1.2 • (one - ε.1) + (w a.2).1 = a
-    rw [ε1, w1]
-    simp only [e1, ι, LinearMap.inr_apply]
-    (refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring)
-  have smul_s : ∀ a b, s a * s b = s (mul a b) := by
-    intro a b
-    have h2 : (mul a b).2 = a.1.1 • b.2 + b.1.2 • a.2 := by
-      funext i; simp [mul]; ring
-    change (a.1.1 • ε + a.1.2 • η + w a.2) * (b.1.1 • ε + b.1.2 • η + w b.2)
-      = (a.1.1 * b.1.1) • ε + (a.1.2 * b.1.2) • η + w (mul a b).2
-    rw [h2, wadd, wsmul, wsmul]
-    simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, idem, εη, ηε, ηη, εw, ηw,
-      wε, wη, ww, smul_zero, add_zero, zero_add, smul_smul]
-    module
-  refine ⟨-((show P →ₗ[K] A m K from LinearMap.snd K (A m K) (A m K)).comp s), fun a b => ?_⟩
-  have h := congrArg Prod.snd (smul_s a b)
-  change mul (s a).1 (s b).2 + mul (s a).2 (s b).1 + c (s a).1 (s b).1 = (s (mul a b)).2 at h
-  rw [s1, s1] at h
-  change c a b = mul a (-(s b).2) - -(s (mul a b)).2 + mul (-(s a).2) b
-  rw [← h, mul_neg', neg_mul']
+lemma coc_sub {c : A m K →ₗ[K] A m K →ₗ[K] A m K} (h : Coc c) (f : A m K →ₗ[K] A m K) :
+    Coc (c - dl f) := by
+  intro a b d
+  have h1 := h a b d
+  simp only [LinearMap.sub_apply, dl_apply, ← mulL_apply, map_sub, map_add,
+    LinearMap.add_apply] at h1 ⊢
+  simp only [mulL_apply, assoc] at h1 ⊢
+  rw [← h1]
   abel
 
-theorem sol : type_of% @OMA.S_mo_218232.main := by
-  intro K _ m hm
-  exact ⟨assoc, fun a => ⟨one_mul' a, mul_one' a⟩, center hm, hh1 hm, hh2⟩
+def e1 : A m K := ((1, 0), 0)
+def e2 : A m K := ((0, 1), 0)
 
-end Sol_mo_218232
+lemma e1_mul (a : A m K) : mul e1 a = ((a.1.1, 0), a.2) := by
+  refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, e1]
+lemma e2_mul (a : A m K) : mul e2 a = ((0, a.1.2), 0) := by
+  refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, e2]
+lemma mul_e1 (a : A m K) : mul a e1 = ((a.1.1, 0), 0) := by
+  refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, e1]
+lemma mul_e2 (a : A m K) : mul a e2 = ((0, a.1.2), a.2) := by
+  refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, e2]
+
+lemma sum_mul (a : A m K) : mul e1 a + mul e2 a = a := by
+  rw [e1_mul, e2_mul]; refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp
+lemma mul_sum (a : A m K) : mul a e1 + mul a e2 = a := by
+  rw [mul_e1, mul_e2]; refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp
+
+lemma e11 : mul (e1 : A m K) e1 = e1 := by rw [e1_mul]; rfl
+lemma e22 : mul (e2 : A m K) e2 = e2 := by rw [e2_mul]; rfl
+lemma e12 : mul (e1 : A m K) e2 = 0 := by rw [e1_mul]; rfl
+lemma e21 : mul (e2 : A m K) e1 = 0 := by rw [e2_mul]; rfl
+
+lemma mul_zero' (a : A m K) : mul a 0 = 0 := (mulL m K a).map_zero
+lemma zero_mul' (a : A m K) : mul 0 a = 0 := by rw [← mulL_apply]; simp
+
+/-- left normalisation -/
+lemma step1 {c : A m K →ₗ[K] A m K →ₗ[K] A m K} (h : Coc c) :
+    ∃ f : A m K →ₗ[K] A m K, ∀ d, (c - dl f) e1 d = 0 ∧ (c - dl f) e2 d = 0 := by
+  refine ⟨(mulL m K e1).comp (c e1) + (mulL m K e2).comp (c e2), fun d => ?_⟩
+  have key : ∀ b, (c - dl ((mulL m K e1).comp (c e1) + (mulL m K e2).comp (c e2))) b d
+      = mul e1 (c (mul e1 b) d) + mul e2 (c (mul e2 b) d)
+        - mul b (mul e1 (c e1 d) + mul e2 (c e2 d)) := by
+    intro b
+    have h1 := congrArg (mulL m K e1) (h e1 b d)
+    have h2 := congrArg (mulL m K e2) (h e2 b d)
+    have h3 := sum_mul (c b d)
+    simp only [LinearMap.sub_apply, dl_apply, LinearMap.add_apply, LinearMap.comp_apply,
+      ← mulL_apply, map_sub, map_add, map_zero] at h1 h2 h3 ⊢
+    simp only [mulL_apply, ← assoc, e11, e22] at h1 h2 h3 ⊢
+    linear_combination h1 + h2 - h3
+  constructor
+  · rw [key, e11, e21]
+    simp only [← mulL_apply, map_add, map_zero, LinearMap.zero_apply]
+    simp only [mulL_apply, ← assoc, e11, e12, zero_mul']
+    abel
+  · rw [key, e22, e12]
+    simp only [← mulL_apply, map_add, map_zero, LinearMap.zero_apply]
+    simp only [mulL_apply, ← assoc, e22, e21, zero_mul']
+    abel
+
+lemma step2 {c : A m K →ₗ[K] A m K →ₗ[K] A m K} (h : Coc c)
+    (h1 : ∀ d, c e1 d = 0) (h2 : ∀ d, c e2 d = 0) :
+    ∃ f : A m K →ₗ[K] A m K, (∀ d, (c - dl f) e1 d = 0 ∧ (c - dl f) e2 d = 0) ∧
+      ∀ d, (c - dl f) d e1 = 0 ∧ (c - dl f) d e2 = 0 := by
+  let f : A m K →ₗ[K] A m K :=
+    ((mulL m K).flip e1).comp (c.flip e1) + ((mulL m K).flip e2).comp (c.flip e2)
+  have hf : ∀ a, f a = mul (c a e1) e1 + mul (c a e2) e2 := fun a => rfl
+  have key : ∀ a b, (c - dl f) a b
+      = mul (c a (mul b e1)) e1 + mul (c a (mul b e2)) e2 - mul (f a) b := by
+    intro a b
+    have h1 := congrArg ((mulL m K).flip e1) (h a b e1)
+    have h2 := congrArg ((mulL m K).flip e2) (h a b e2)
+    have h3 := mul_sum (c a b)
+    simp only [LinearMap.sub_apply, dl_apply, hf, LinearMap.add_apply, LinearMap.flip_apply,
+      ← mulL_apply, map_sub, map_add, map_zero] at h1 h2 h3 ⊢
+    simp only [mulL_apply, assoc, e11, e22] at h1 h2 h3 ⊢
+    linear_combination -h1 - h2 - h3
+  refine ⟨f, fun d => ⟨?_, ?_⟩, fun d => ⟨?_, ?_⟩⟩
+  · rw [key, hf]; simp [h1, zero_mul']
+  · rw [key, hf]; simp [h2, zero_mul']
+  · rw [key, hf, e11, e12]
+    simp only [← mulL_apply, map_add, map_zero, LinearMap.zero_apply, LinearMap.add_apply]
+    simp only [mulL_apply, assoc, e11, e21, mul_zero']
+    abel
+  · rw [key, hf, e22, e21]
+    simp only [← mulL_apply, map_add, map_zero, LinearMap.zero_apply, LinearMap.add_apply]
+    simp only [mulL_apply, assoc, e22, e12, mul_zero']
+    abel
+
+lemma decomp (a : A m K) : a = a.1.1 • e1 + a.1.2 • e2 + ((0, 0), a.2) := by
+  refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [e1, e2]
+
+lemma step3 {c : A m K →ₗ[K] A m K →ₗ[K] A m K} (h : Coc c)
+    (h1 : ∀ d, c e1 d = 0 ∧ c e2 d = 0) (h2 : ∀ d, c d e1 = 0 ∧ c d e2 = 0) (a b : A m K) :
+    c a b = 0 := by
+  have h3 := h ((0, 0), a.2) e2 ((0, 0), b.2)
+  rw [mul_e2, e2_mul, (h1 _).2, (h2 _).2, mul_zero', zero_mul'] at h3
+  have h4 : c ((0, 0), a.2) ((0, 0), b.2) = 0 := by
+    have h5 : (((0, 0), 0) : A m K) = 0 := rfl
+    simp only [h5, map_zero] at h3
+    simpa using h3
+  rw [decomp a, decomp b]
+  simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, (h1 _).1, (h1 _).2,
+    (h2 _).1, (h2 _).2, h4]
+  simp
+
+lemma hh2 (c : A m K →ₗ[K] A m K →ₗ[K] A m K) (h : Coc c) :
+    ∃ f : A m K →ₗ[K] A m K, ∀ a b, c a b = mul a (f b) - f (mul a b) + mul (f a) b := by
+  obtain ⟨f, hf⟩ := step1 h
+  have h' := coc_sub h f
+  obtain ⟨g, hg1, hg2⟩ := step2 h' (fun d => (hf d).1) (fun d => (hf d).2)
+  have h'' := step3 (coc_sub h' g) hg1 hg2
+  refine ⟨f + g, fun a b => ?_⟩
+  have h3 := h'' a b
+  simp only [LinearMap.sub_apply, dl_apply, LinearMap.add_apply, ← mulL_apply, map_add] at h3 ⊢
+  linear_combination h3
+
+def derL (p : (Fin m → K) × ((Fin m → K) →ₗ[K] (Fin m → K))) : A m K →ₗ[K] A m K where
+  toFun a := ((0, 0), fun i => p.1 i * (a.1.2 - a.1.1) + p.2 a.2 i)
+  map_add' a b := by
+    refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp <;> ring
+  map_smul' a b := by
+    refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp <;> ring
+
+def G (m : ℕ) (K : Type) [Field K] :
+    ((Fin m → K) × ((Fin m → K) →ₗ[K] (Fin m → K))) →ₗ[K] Der m K where
+  toFun p := ⟨derL p, by
+    intro a b
+    have : (mul a b).2 = a.1.1 • b.2 + b.1.2 • a.2 := by
+      funext i; simp [mul]; ring
+    refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_)
+    · simp [derL, mul]
+    · simp [derL, mul]
+    · simp only [derL, LinearMap.coe_mk, AddHom.coe_mk, this, map_add, map_smul]
+      simp [mul]; ring⟩
+  map_add' p q := by
+    refine Subtype.ext (LinearMap.ext fun a => ?_)
+    refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [derL] <;> ring
+  map_smul' p q := by
+    refine Subtype.ext (LinearMap.ext fun a => ?_)
+    refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [derL] <;> ring
+
+lemma G_apply (p : (Fin m → K) × ((Fin m → K) →ₗ[K] (Fin m → K))) (a : A m K) :
+    (G m K p).1 a = ((0, 0), fun i => p.1 i * (a.1.2 - a.1.1) + p.2 a.2 i) := rfl
+
+lemma G_inj : Function.Injective (G m K) := by
+  rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
+  intro p hp
+  have h : ∀ a, (G m K p).1 a = 0 := fun a => by rw [hp]; rfl
+  refine Prod.ext (funext fun i => ?_) (LinearMap.ext fun x => funext fun i => ?_)
+  · have := congrFun (congrArg Prod.snd (h e2)) i
+    simpa [G_apply, e2] using this
+  · have := congrFun (congrArg Prod.snd (h ((0, 0), x))) i
+    simpa [G_apply] using this
+
+lemma G_surj : Function.Surjective (G m K) := by
+  intro D
+  have hD : ∀ a b, D.1 (mul a b) = mul a (D.1 b) + mul (D.1 a) b := D.2
+  refine ⟨((D.1 e2).2, (LinearMap.snd K (K × K) (Fin m → K)).comp
+    (D.1.comp (LinearMap.inr K (K × K) (Fin m → K)))), ?_⟩
+  have h11 := hD e1 e1
+  have h22 := hD e2 e2
+  have h12 := hD e1 e2
+  rw [e11, e1_mul, mul_e1] at h11
+  rw [e22, e2_mul, mul_e2] at h22
+  rw [e12, e1_mul, mul_e2, map_zero] at h12
+  have hx : ∀ x : Fin m → K, (D.1 ((0, 0), x)).1 = 0 := by
+    intro x
+    have h1 := hD e1 ((0, 0), x)
+    have h2 := hD ((0, 0), x) e2
+    rw [e1_mul, e1_mul] at h1
+    rw [mul_e2, mul_e2] at h2
+    have h3 := congrArg (fun z => z.1.2) h1
+    have h4 := congrArg (fun z => z.1.1) h2
+    simp [mul] at h3 h4
+    refine Prod.ext ?_ ?_
+    · simpa using h4
+    · simpa using h3
+  refine Subtype.ext (LinearMap.ext fun a => ?_)
+  rw [G_apply]
+  conv_rhs => rw [decomp a]
+  rw [map_add, map_add, map_smul, map_smul]
+  have a1 := congrArg (fun z => z.1.1) h11
+  have a2 := congrArg (fun z => z.1.2) h11
+  have b1 := congrArg (fun z => z.1.1) h22
+  have b2 := congrArg (fun z => z.1.2) h22
+  simp at a1 a2 b1 b2
+  refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_)
+  · simp [hx, a1, b1]
+  · simp [hx, a2, b2]
+  · have c1 := congrFun (congrArg Prod.snd h12) i
+    simp at c1
+    simp
+    linear_combination a.1.1 * c1
+
+def I (m : ℕ) (K : Type) [Field K] :
+    (K × (Fin m → K)) →ₗ[K] ((Fin m → K) × ((Fin m → K) →ₗ[K] (Fin m → K))) where
+  toFun p := (p.2, p.1 • LinearMap.id)
+  map_add' p q := by simp [add_smul]
+  map_smul' p q := by simp [mul_smul]
+
+lemma I_inj (hm : 0 < m) : Function.Injective (I m K) := by
+  rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
+  intro p hp
+  have h1 := congrArg Prod.fst hp
+  have h2 := congrFun (LinearMap.congr_fun (congrArg Prod.snd hp) (fun _ => 1)) ⟨0, hm⟩
+  refine Prod.ext ?_ ?_
+  · simpa [I] using h2
+  · simpa [I] using h1
+
+lemma inner_eq : Inner m K = LinearMap.range ((G m K).comp (I m K)) := by
+  have hz : ∀ (z : A m K) a, ((G m K) (I m K (z.1.1 - z.1.2, z.2))).1 a = mul z a - mul a z := by
+    intro z a
+    rw [G_apply]
+    refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [I, mul] <;> ring
+  apply le_antisymm
+  · refine Submodule.span_le.2 ?_
+    rintro D ⟨z, h⟩
+    exact ⟨(z.1.1 - z.1.2, z.2), Subtype.ext (LinearMap.ext fun a => (hz z a).trans (h a).symm)⟩
+  · rintro _ ⟨p, rfl⟩
+    refine Submodule.subset_span ⟨((p.1, 0), p.2), fun a => ?_⟩
+    rw [← hz]
+    simp
+
+lemma hh1 (hm : 0 < m) : Module.finrank K (Der m K ⧸ Inner m K) = m ^ 2 - 1 := by
+  have e := LinearEquiv.ofBijective (G m K) ⟨G_inj, G_surj⟩
+  have h1 : Module.finrank K (Der m K) = m + m * m := by
+    rw [← e.finrank_eq]; simp [Module.finrank_linearMap]
+  have h2 : Module.finrank K (Inner m K) = 1 + m := by
+    rw [inner_eq, LinearMap.finrank_range_of_inj]
+    · simp
+    · exact G_inj.comp (I_inj hm)
+  haveI : Module.Finite K (Der m K) := Module.Finite.equiv e
+  have h3 := Submodule.finrank_quotient_add_finrank (Inner m K)
+  rw [h1, h2] at h3
+  rw [pow_two]
+  omega
+
+lemma hh0 (hm : 0 < m) (z : A m K) : (∀ a, mul z a = mul a z) ↔ ∃ t : K, z = t • one := by
+  constructor
+  · intro h
+    have h1 := h e1
+    have h2 := congrFun (congrArg Prod.snd (h ((0, 0), fun _ => 1))) ⟨0, hm⟩
+    rw [mul_e1, e1_mul] at h1
+    have h3 := congrArg Prod.snd h1
+    simp [mul] at h2 h3
+    refine ⟨z.1.1, Prod.ext (Prod.ext ?_ ?_) ?_⟩
+    · simp [one]
+    · simp [one, h2]
+    · simp [one, ← h3]
+  · rintro ⟨t, rfl⟩ a
+    refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;> simp [mul, one] <;> ring
+
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_218232.main := by
-  exact Sol_mo_218232.sol
+  intro K _ m hm
+  refine ⟨OMA_Helpers.assoc, fun a => ⟨?_, ?_⟩, OMA_Helpers.hh0 hm, OMA_Helpers.hh1 hm,
+    fun c h => OMA_Helpers.hh2 c h⟩
+  · refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;>
+      simp [OMA.S_mo_218232.mul, OMA.S_mo_218232.one]
+  · refine Prod.ext (Prod.ext ?_ ?_) (funext fun i => ?_) <;>
+      simp [OMA.S_mo_218232.mul, OMA.S_mo_218232.one]

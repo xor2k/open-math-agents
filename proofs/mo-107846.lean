@@ -1,374 +1,306 @@
 import OMAStatements.S_mo_107846
+import Mathlib
 
-open OMA.S_mo_107846 Matrix
+open Matrix OMA.S_mo_107846
 open scoped ComplexOrder
 
-namespace OMA.P107846
-
-variable {n m : ℕ} {ρ F : Matrix (Fin m) (Fin m) ℂ}
-
-/-! ### Class operators -/
+namespace OMA_Helpers
 
 theorem classOp_hist : ∀ (n m : ℕ) (P : Fin n → Matrix (Fin m) (Fin m) ℂ),
     classOp (hist P) = (List.ofFn P).reverse.prod := by
-  intro n
+  intro n m
   induction n with
   | zero =>
-    intro m P
+    intro P
     ext a b
-    simp only [classOp, hist, List.ofFn_zero, List.reverse_nil, List.prod_nil, Finset.univ_eq_empty, Finset.prod_empty]
-    rw [← (Equiv.funUnique (Fin 1) (Fin m)).symm.sum_comp]
-    simp only [Equiv.funUnique_symm_apply, uniqueElim_const, Matrix.one_apply, Fin.last_zero]
-    by_cases h : a = b
-    · subst h; simp
-    · rw [if_neg h]
-      apply Finset.sum_eq_zero
-      intro x _
-      rw [if_neg]
-      rintro ⟨h1, h2⟩
-      exact h (h2.symm.trans h1)
+    rw [classOp, ← (Equiv.funUnique (Fin 1) (Fin m)).symm.sum_comp]
+    simp [hist, Matrix.one_apply, ite_and, eq_comm]
   | succ n ih =>
-    intro m P
-    rw [List.ofFn_succ, List.reverse_cons, List.prod_append, List.prod_singleton, ← ih m]
+    intro P
+    rw [List.ofFn_succ, List.reverse_cons, List.prod_append, ← ih]
     ext a b
-    rw [Matrix.mul_apply]
+    rw [List.prod_singleton, Matrix.mul_apply]
     simp only [classOp, Finset.sum_mul]
-    rw [Finset.sum_comm, ← (Fin.consEquiv fun _ : Fin (n + 2) => Fin m).sum_comp, Fintype.sum_prod_type,
-      Finset.sum_eq_single b]
-    · apply Finset.sum_congr rfl
-      intro y _
-      rw [Finset.sum_eq_single (y 0)]
-      · simp only [Fin.consEquiv_apply, Fin.cons_zero, true_and, ← Fin.succ_last, Fin.cons_succ, hist,
-          Fin.prod_univ_succ, Fin.castSucc_zero, ← Fin.succ_castSucc]
-        by_cases h : y (Fin.last n) = a
-        · simp [h, mul_comm]
-        · simp [h]
-      · intro c _ hc
-        rw [if_neg (fun h => hc h.1.symm), zero_mul]
-      · intro h; exact absurd (Finset.mem_univ _) h
-    · intro c _ hc
-      apply Finset.sum_eq_zero
-      intro y _
-      rw [if_neg]
-      rintro ⟨h, -⟩
-      exact hc (by simpa using h)
-    · intro h; exact absurd (Finset.mem_univ _) h
+    rw [← (Fin.consEquiv (fun _ : Fin (n+2) => Fin m)).sum_comp, Fintype.sum_prod_type,
+      Finset.sum_comm, Finset.sum_comm (s := (Finset.univ : Finset (Fin m)))]
+    refine Finset.sum_congr rfl fun y _ => ?_
+    have h : ∀ x : Fin m, hist P (fun k => (Fin.cons x y : Fin (n+2) → Fin m) k.succ)
+        (fun k => (Fin.cons x y : Fin (n+2) → Fin m) k.castSucc) =
+        P 0 (y 0) x * hist (fun i => P i.succ) (fun k => y k.succ) (fun k => y k.castSucc) := by
+      intro x
+      simp only [hist, Fin.prod_univ_succ, Fin.cons_succ, Fin.castSucc_zero, Fin.cons_zero,
+        ← Fin.succ_castSucc]
+    have hl : ∀ x : Fin m, (Fin.cons x y : Fin (n+2) → Fin m) (Fin.last (n+1)) = y (Fin.last n) := by
+      intro x
+      rw [← Fin.succ_last, Fin.cons_succ]
+    simp only [Fin.consEquiv, Equiv.coe_fn_mk, h, hl, Fin.cons_zero]
+    by_cases ha : y (Fin.last n) = a <;> simp [ha, ite_and, mul_comm]
 
-theorem classOp_add (X Y : HistOp n m) : classOp (X + Y) = classOp X + classOp Y := by
+theorem one_eq_hist (n m : ℕ) : (1 : HistOp n m) = hist (fun _ => 1) := by
+  ext i j
+  simp [hist, Matrix.one_apply, Finset.prod_ite_zero, funext_iff]
+
+theorem classOp_one (n m : ℕ) : classOp (1 : HistOp n m) = 1 := by
+  rw [one_eq_hist, classOp_hist]
+  apply List.prod_eq_one
+  simp
+
+theorem classOp_add {n m : ℕ} (X Y : HistOp n m) : classOp (X + Y) = classOp X + classOp Y := by
   ext a b
   simp only [classOp, Matrix.add_apply, ← Finset.sum_add_distrib]
-  apply Finset.sum_congr rfl
-  intro x _
-  split_ifs <;> simp
+  exact Finset.sum_congr rfl fun x _ => by split_ifs <;> simp
 
-theorem classOp_zero : classOp (0 : HistOp n m) = 0 := by
+theorem classOp_zero {n m : ℕ} : classOp (0 : HistOp n m) = 0 := by
   ext a b
   simp [classOp]
 
-theorem hist_one : hist (fun _ => 1 : Fin n → Matrix (Fin m) (Fin m) ℂ) = 1 := by
-  ext i j
-  simp only [hist, Matrix.one_apply]
-  by_cases h : i = j
-  · subst h; simp
-  · rw [if_neg h]
-    obtain ⟨k, hk⟩ := Function.ne_iff.1 h
-    exact Finset.prod_eq_zero (Finset.mem_univ k) (if_neg hk)
+theorem classOp_compl {n m : ℕ} (X : HistOp n m) : classOp (1 - X) = 1 - classOp X := by
+  rw [eq_sub_iff_add_eq, ← classOp_add, sub_add_cancel, classOp_one]
 
-theorem classOp_one : classOp (1 : HistOp n m) = 1 := by
-  rw [← hist_one, classOp_hist]
-  apply List.prod_eq_one
-  intro x hx
-  simp only [List.mem_reverse, List.mem_ofFn] at hx
-  obtain ⟨_, h⟩ := hx
-  exact h.symm
+variable {n m : ℕ} {ρ F : Matrix (Fin m) (Fin m) ℂ}
 
-/-! ### Decoherence functional and probabilities -/
+theorem dec_zero_left (Y : HistOp n m) : dec ρ F 0 Y = 0 := by simp [dec, classOp_zero]
+theorem dec_zero_right (Y : HistOp n m) : dec ρ F Y 0 = 0 := by simp [dec, classOp_zero]
 
-theorem dec_add_left (X Y Z : HistOp n m) : dec ρ F (X + Y) Z = dec ρ F X Z + dec ρ F Y Z := by
-  simp only [dec, classOp_add, Matrix.mul_add, Matrix.add_mul, Matrix.trace_add]
-
-theorem dec_add_right (X Y Z : HistOp n m) : dec ρ F X (Y + Z) = dec ρ F X Y + dec ρ F X Z := by
-  simp only [dec, classOp_add, Matrix.conjTranspose_add, Matrix.mul_add, Matrix.trace_add]
-
-theorem dec_zero_left (Z : HistOp n m) : dec ρ F 0 Z = 0 := by
-  simp [dec, classOp_zero]
-
-theorem dec_zero_right (Z : HistOp n m) : dec ρ F Z 0 = 0 := by
-  simp [dec, classOp_zero]
+theorem dec_add (X Y : HistOp n m) : dec ρ F (X + Y) (X + Y) =
+    dec ρ F X X + dec ρ F X Y + dec ρ F Y X + dec ρ F Y Y := by
+  simp only [dec, classOp_add, Matrix.conjTranspose_add, Matrix.mul_add, Matrix.add_mul,
+    Matrix.trace_add]
+  ring
 
 theorem dec_one : dec ρ F (1 : HistOp n m) 1 = (F * ρ).trace := by
   simp [dec, classOp_one]
 
-theorem dec_nonneg (hρ : ρ.PosSemidef) (hF : F.PosSemidef) (X : HistOp n m) : 0 ≤ dec ρ F X X := by
-  obtain ⟨N, v, rfl⟩ := Matrix.posSemidef_iff_eq_sum_vecMulVec.1 hF
-  have h := hρ.mul_mul_conjTranspose_same (classOp X)
-  rw [dec]
-  simp only [Finset.sum_mul, Matrix.trace_sum]
-  apply Finset.sum_nonneg
-  intro i _
-  have e : (vecMulVec (v i) (star (v i)) * classOp X * ρ * (classOp X)ᴴ).trace =
-      star (v i) ⬝ᵥ ((classOp X * ρ * (classOp X)ᴴ) *ᵥ v i) := by
-    rw [Matrix.mul_assoc, Matrix.mul_assoc, Matrix.trace_mul_comm, Matrix.mul_vecMulVec, Matrix.trace_vecMulVec,
-      dotProduct_comm]
-    simp only [Matrix.mul_assoc]
-  rw [e]
-  exact h.dotProduct_mulVec_nonneg _
+open scoped MatrixOrder Matrix.Norms.L2Operator in
+theorem psd_factor (hF : F.PosSemidef) : ∃ B : Matrix (Fin m) (Fin m) ℂ, F = Bᴴ * B :=
+  CStarAlgebra.nonneg_iff_eq_star_mul_self.mp hF.nonneg
 
-theorem prob_one (h : (F * ρ).trace ≠ 0) : prob ρ F (1 : HistOp n m) = 1 := by
-  rw [prob, dec_one, div_self h, Complex.one_re]
+theorem dec_nonneg (hρ : ρ.PosSemidef) (hF : F.PosSemidef) (X : HistOp n m) :
+    0 ≤ dec ρ F X X := by
+  obtain ⟨B, rfl⟩ := psd_factor hF
+  have h := (hρ.mul_mul_conjTranspose_same (B * classOp X)).trace_nonneg
+  rw [Matrix.conjTranspose_mul, ← Matrix.mul_assoc, Matrix.trace_mul_comm] at h
+  simpa only [dec, Matrix.mul_assoc] using h
 
-theorem prob_nonneg (hρ : ρ.PosSemidef) (hF : F.PosSemidef) (X : HistOp n m) : 0 ≤ prob ρ F X := by
-  have h1 := Complex.nonneg_iff.1 (dec_nonneg hρ hF X)
-  have h2 := Complex.nonneg_iff.1 (dec_nonneg (n := n) hρ hF 1)
-  rw [prob, Complex.div_re, ← h1.2, zero_mul, zero_div, add_zero]
-  exact div_nonneg (mul_nonneg h1.1 h2.1) (Complex.normSq_nonneg _)
-
-theorem prob_add (W : World n m ρ F) {P Q : HistOp n m} (hP : P ∈ W.carrier) (hQ : Q ∈ W.carrier) (h : P * Q = 0) :
-    P + Q ∈ W.carrier ∧ prob ρ F (P + Q) = prob ρ F P + prob ρ F Q := by
-  have h' : Q * P = 0 := by rw [← W.comm P hP Q hQ, h]
-  constructor
-  · have := W.compl_mem _ (W.mul_mem _ (W.compl_mem P hP) _ (W.compl_mem Q hQ))
-    have e : 1 - (1 - P) * (1 - Q) = P + Q := by
-      rw [sub_mul, one_mul, mul_sub, mul_one, h]; abel
-    rwa [e] at this
-  · rw [prob, prob, prob, dec_add_left, dec_add_right, dec_add_right, W.consistent P hP Q hQ h,
-      W.consistent Q hQ P hP h', add_zero, zero_add, add_div, Complex.add_re]
-
-/-! ### Kripke semantics -/
-
-theorem persist (φ : Form (HistOp n m)) : ∀ (W W' : World n m ρ F), W ≤ W' → Forces W φ → Forces W' φ := by
+theorem mono (W W' : World n m ρ F) (φ : Form (HistOp n m)) (h : W ≤ W') :
+    Forces W φ → Forces W' φ := by
   induction φ with
-  | atom P => intro W W' h hf; exact ⟨h hf.1, hf.2⟩
-  | bot => intro W W' h hf; exact hf
-  | and φ ψ h1 h2 => intro W W' h hf; exact ⟨h1 W W' h hf.1, h2 W W' h hf.2⟩
-  | or φ ψ h1 h2 => intro W W' h hf; exact hf.imp (h1 W W' h) (h2 W W' h)
-  | imp φ ψ _ _ => intro W W' h hf W'' h' hφ; exact hf W'' (h.trans h') hφ
+  | atom P => exact fun hp => ⟨h hp.1, hp.2⟩
+  | bot => exact id
+  | and φ ψ h1 h2 => exact fun hp => ⟨h1 hp.1, h2 hp.2⟩
+  | or φ ψ h1 h2 => exact fun hp => hp.imp h1 h2
+  | imp φ ψ _ _ => exact fun hp V hV => hp V (le_trans h hV)
 
-theorem sound {Γ : List (Form (HistOp n m))} {φ : Form (HistOp n m)} (h : Nd Γ φ) :
+theorem sound (Γ : List (Form (HistOp n m))) (φ : Form (HistOp n m)) (h : Nd Γ φ) :
     ∀ W : World n m ρ F, (∀ ψ ∈ Γ, Forces W ψ) → Forces W φ := by
   induction h with
-  | ax h => intro W hW; exact hW _ h
-  | botE _ ih => intro W hW; exact (ih W hW).elim
-  | andI _ _ h1 h2 => intro W hW; exact ⟨h1 W hW, h2 W hW⟩
-  | andL _ h => intro W hW; exact (h W hW).1
-  | andR _ h => intro W hW; exact (h W hW).2
-  | orL _ h => intro W hW; exact Or.inl (h W hW)
-  | orR _ h => intro W hW; exact Or.inr (h W hW)
-  | orE _ _ _ h h1 h2 =>
-    intro W hW
-    rcases h W hW with h | h
-    · exact h1 W (List.forall_mem_cons.2 ⟨h, hW⟩)
-    · exact h2 W (List.forall_mem_cons.2 ⟨h, hW⟩)
-  | impI _ h =>
-    intro W hW W' hle hφ
-    exact h W' (List.forall_mem_cons.2 ⟨hφ, fun ψ hψ => persist ψ W W' hle (hW ψ hψ)⟩)
-  | impE _ _ h1 h2 => intro W hW; exact h1 W hW W le_rfl (h2 W hW)
+  | ax h => exact fun W hW => hW _ h
+  | botE _ ih => exact fun W hW => (ih W hW).elim
+  | andI _ _ h1 h2 => exact fun W hW => ⟨h1 W hW, h2 W hW⟩
+  | andL _ ih => exact fun W hW => (ih W hW).1
+  | andR _ ih => exact fun W hW => (ih W hW).2
+  | orL _ ih => exact fun W hW => Or.inl (ih W hW)
+  | orR _ ih => exact fun W hW => Or.inr (ih W hW)
+  | orE _ _ _ h1 h2 h3 =>
+    exact fun W hW => (h1 W hW).elim
+      (fun h => h2 W (List.forall_mem_cons.2 ⟨h, hW⟩)) (fun h => h3 W (List.forall_mem_cons.2 ⟨h, hW⟩))
+  | impI _ ih =>
+    exact fun W hW V hV h => ih V (List.forall_mem_cons.2 ⟨h, fun ψ hψ => mono W V ψ hV (hW ψ hψ)⟩)
+  | impE _ _ h1 h2 => exact fun W hW => h1 W hW W le_rfl (h2 W hW)
 
-theorem max_em (W : World n m ρ F) (hW : IsMax W) (φ : Form (HistOp n m)) : Forces W φ ∨ Forces W φ.neg := by
+theorem max_em (W : World n m ρ F) (hW : IsMax W) (φ : Form (HistOp n m)) :
+    Forces W (φ.or φ.neg) := by
   by_cases h : Forces W φ
   · exact Or.inl h
-  · exact Or.inr fun W' hle hφ => h (persist φ W' W (hW hle) hφ)
+  · exact Or.inr fun V hV hp => h (mono V W φ (hW hV) hp)
 
 theorem exists_max (W : World n m ρ F) : ∃ M, W ≤ M ∧ IsMax M := by
-  refine zorn_le_nonempty_Ici₀ W ?_ W le_rfl
-  intro c _ hc y hy
-  have key : ∀ P Q : HistOp n m, (∃ V ∈ c, P ∈ V.carrier) → (∃ V ∈ c, Q ∈ V.carrier) →
+  refine zorn_le_nonempty_Ici₀ W (fun c _ hc y hy => ?_) W le_rfl
+  have key : ∀ P ∈ ⋃ V ∈ c, V.carrier, ∀ Q ∈ ⋃ V ∈ c, V.carrier,
       ∃ V ∈ c, P ∈ V.carrier ∧ Q ∈ V.carrier := by
-    rintro P Q ⟨V, hV, hP⟩ ⟨V', hV', hQ⟩
+    intro P hP Q hQ
+    simp only [Set.mem_iUnion, exists_prop] at hP hQ
+    obtain ⟨V, hV, hP⟩ := hP
+    obtain ⟨V', hV', hQ⟩ := hQ
     rcases hc.total hV hV' with h | h
     · exact ⟨V', hV', h hP, hQ⟩
     · exact ⟨V, hV, hP, h hQ⟩
-  let U : World n m ρ F :=
-    { carrier := {P | ∃ V ∈ c, P ∈ V.carrier}
-      proj := by rintro P ⟨V, _, h⟩; exact V.proj P h
-      comm := by
-        intro P hP Q hQ
-        obtain ⟨V, _, h1, h2⟩ := key P Q hP hQ
-        exact V.comm P h1 Q h2
-      one_mem := ⟨y, hy, y.one_mem⟩
-      compl_mem := by rintro P ⟨V, hV, h⟩; exact ⟨V, hV, V.compl_mem P h⟩
-      mul_mem := by
-        intro P hP Q hQ
-        obtain ⟨V, hV, h1, h2⟩ := key P Q hP hQ
-        exact ⟨V, hV, V.mul_mem P h1 Q h2⟩
-      consistent := by
-        intro P hP Q hQ
-        obtain ⟨V, _, h1, h2⟩ := key P Q hP hQ
-        exact V.consistent P h1 Q h2 }
-  exact ⟨U, fun V hV P hP => ⟨V, hV, hP⟩⟩
+  have up : ∀ V ∈ c, ∀ P ∈ V.carrier, P ∈ ⋃ V ∈ c, V.carrier :=
+    fun V hV P hP => Set.mem_biUnion hV hP
+  refine ⟨⟨⋃ V ∈ c, V.carrier, ?_, ?_, up y hy _ y.one_mem, ?_, ?_, ?_⟩, fun V hV => up V hV⟩
+  · intro P hP
+    obtain ⟨V, _, h, _⟩ := key P hP P hP
+    exact V.proj P h
+  · intro P hP Q hQ
+    obtain ⟨V, _, h, h'⟩ := key P hP Q hQ
+    exact V.comm P h Q h'
+  · intro P hP
+    obtain ⟨V, hV, h, _⟩ := key P hP P hP
+    exact up V hV _ (V.compl_mem P h)
+  · intro P hP Q hQ
+    obtain ⟨V, hV, h, h'⟩ := key P hP Q hQ
+    exact up V hV _ (V.mul_mem P h Q h')
+  · intro P hP Q hQ
+    obtain ⟨V, _, h, h'⟩ := key P hP Q hQ
+    exact V.consistent P h Q h'
 
-theorem dneg (W : World n m ρ F) (φ : Form (HistOp n m)) :
-    Forces W φ.neg.neg ↔ ∀ M : World n m ρ F, W ≤ M → IsMax M → Forces M φ := by
-  constructor
-  · intro h M hM hmax
-    rcases max_em M hmax φ with h' | h'
-    · exact h'
-    · exact (h M hM h').elim
-  · intro h W' hW' hn
-    obtain ⟨M, hM, hmax⟩ := exists_max W'
-    exact hn M hM (h M (hW'.trans hM) hmax)
+theorem gen_cases {A : Type} [Ring A] (P X Y : A) (h2 : P * P = P)
+    (hX : X = 0 ∨ X = 1 ∨ X = P ∨ X = 1 - P) (hY : Y = 0 ∨ Y = 1 ∨ Y = P ∨ Y = 1 - P)
+    (h : X * Y = 0) : X = 0 ∨ Y = 0 ∨ (X = P ∧ Y = 1 - P) ∨ (X = 1 - P ∧ Y = P) := by
+  have h5 : (1 - P) * (1 - P) = 1 - P := by simp [mul_sub, sub_mul, h2]
+  rcases hX with a | a | a | a
+  · exact Or.inl a
+  · rw [a, one_mul] at h; exact Or.inr (Or.inl h)
+  · rcases hY with b | b | b | b
+    · exact Or.inr (Or.inl b)
+    · rw [b, mul_one] at h; exact Or.inl h
+    · rw [a, b, h2] at h; exact Or.inl (a.trans h)
+    · exact Or.inr (Or.inr (Or.inl ⟨a, b⟩))
+  · rcases hY with b | b | b | b
+    · exact Or.inr (Or.inl b)
+    · rw [b, mul_one] at h; exact Or.inl h
+    · exact Or.inr (Or.inr (Or.inr ⟨a, b⟩))
+    · rw [a, b, h5] at h; exact Or.inl (a.trans h)
 
-/-! ### Incompatible consistent sets -/
-
-/-- The consistent set generated by one projection. -/
-def gen (A : HistOp n m) (h1 : Aᴴ = A) (h2 : A * A = A) (h3 : dec ρ F A (1 - A) = 0) (h4 : dec ρ F (1 - A) A = 0) :
-    World n m ρ F where
-  carrier := {0, 1, A, 1 - A}
+/-- The world generated by one projection. -/
+def gen (P : HistOp n m) (h1 : Pᴴ = P) (h2 : P * P = P) (h3 : dec ρ F P (1 - P) = 0)
+    (h4 : dec ρ F (1 - P) P = 0) : World n m ρ F where
+  carrier := {X | X = 0 ∨ X = 1 ∨ X = P ∨ X = 1 - P}
   proj := by
-    rintro P (rfl | rfl | rfl | rfl)
-    · simp
-    · simp
-    · exact ⟨h1, h2⟩
-    · refine ⟨by rw [Matrix.conjTranspose_sub, Matrix.conjTranspose_one, h1], ?_⟩
-      rw [sub_mul, one_mul, mul_sub, mul_one, h2]; abel
+    rintro X (h | h | h | h) <;> rw [h] <;> simp [h1, h2, mul_sub, sub_mul]
   comm := by
-    rintro P (rfl | rfl | rfl | rfl) Q (rfl | rfl | rfl | rfl) <;> simp [mul_sub, sub_mul]
+    rintro X (h | h | h | h) Y (h' | h' | h' | h') <;> rw [h, h'] <;> simp [mul_sub, sub_mul]
   one_mem := by simp
   compl_mem := by
-    rintro P (rfl | rfl | rfl | rfl) <;> simp
+    rintro X (h | h | h | h) <;> rw [h] <;> simp
   mul_mem := by
-    rintro P (rfl | rfl | rfl | rfl) Q (rfl | rfl | rfl | rfl) <;> simp [mul_sub, sub_mul, h2]
+    rintro X (h | h | h | h) Y (h' | h' | h' | h') <;> rw [h, h'] <;>
+      simp [mul_sub, sub_mul, h2]
   consistent := by
-    rintro P (rfl | rfl | rfl | rfl) Q (rfl | rfl | rfl | rfl) h
-    · exact dec_zero_left _
-    · exact dec_zero_left _
-    · exact dec_zero_left _
-    · exact dec_zero_left _
-    · exact dec_zero_right _
-    · rw [mul_one] at h; rw [h]; exact dec_zero_left _
-    · rw [one_mul] at h; rw [h]; exact dec_zero_right _
-    · rw [one_mul] at h; rw [h]; exact dec_zero_right _
-    · exact dec_zero_right _
-    · rw [mul_one] at h; rw [h]; exact dec_zero_left _
-    · rw [h2] at h; rw [h]; exact dec_zero_left _
-    · exact h3
-    · exact dec_zero_right _
-    · rw [mul_one] at h; rw [h]; exact dec_zero_left _
-    · exact h4
-    · have e : (1 - A) * (1 - A) = 1 - A := by rw [sub_mul, one_mul, mul_sub, mul_one, h2]; abel
-      rw [e] at h; rw [h]; exact dec_zero_left _
+    intro X hX Y hY h
+    rcases gen_cases P X Y h2 hX hY h with h | h | ⟨h, h'⟩ | ⟨h, h'⟩
+    · rw [h, dec_zero_left]
+    · rw [h, dec_zero_right]
+    · rw [h, h', h3]
+    · rw [h, h', h4]
 
-/-- Initial state of the three-box example. -/
-def ψ : Fin 3 → ℂ := ![1, 1, 1]
-/-- Final state of the three-box example. -/
-def χ : Fin 3 → ℂ := ![1, 1, -1]
-/-- The projection on the `k`-th box. -/
-def box (k : Fin 3) : Matrix (Fin 3) (Fin 3) ℂ := Matrix.diagonal fun i => if i = k then 1 else 0
-/-- The corresponding history proposition. -/
-def bx (k : Fin 3) : HistOp 1 3 := hist fun _ => box k
+def psi : Fin 3 → ℂ := ![1, 1, 1]
+def phi : Fin 3 → ℂ := ![1, 1, -1]
+def R : Matrix (Fin 3) (Fin 3) ℂ := vecMulVec psi (star psi)
+def G : Matrix (Fin 3) (Fin 3) ℂ := vecMulVec phi (star phi)
+def D (i : Fin 3) : Matrix (Fin 3) (Fin 3) ℂ := Matrix.diagonal (Pi.single i 1)
+def H (i : Fin 3) : HistOp 1 3 := hist (fun _ => D i)
 
-theorem classOp_bx (k : Fin 3) : classOp (bx k) = box k := by
-  rw [bx, classOp_hist]; simp
+theorem cH (i : Fin 3) : classOp (H i) = D i := by
+  rw [H, classOp_hist]; simp
 
-theorem bx_star (k : Fin 3) : (bx k)ᴴ = bx k := by
-  ext i j
-  simp only [bx, hist, Matrix.conjTranspose_apply, Finset.univ_unique, Finset.prod_singleton, box,
-    Matrix.diagonal_apply]
-  by_cases h : i default = j default
-  · rw [if_pos h, if_pos h.symm, h]; split_ifs <;> simp
-  · rw [if_neg h, if_neg (Ne.symm h), star_zero]
-
-theorem bx_mul (k l : Fin 3) : bx k * bx l = if k = l then bx k else 0 := by
-  ext i j
+theorem H_mul (i j : Fin 3) : H i * H j = if i = j then H i else 0 := by
+  ext a b
   rw [Matrix.mul_apply, ← (Equiv.funUnique (Fin 1) (Fin 3)).symm.sum_comp]
-  have e : ∀ X Y : Matrix (Fin 3) (Fin 3) ℂ, X = Y → X (i 0) (j 0) = Y (i 0) (j 0) := fun X Y h => by rw [h]
-  have h0 : box k * box l = if k = l then box k else 0 := by
-    rw [box, box, Matrix.diagonal_mul_diagonal]
-    split_ifs with h
-    · subst h; congr 1; funext i; split_ifs <;> simp
-    · ext a b
-      rw [Matrix.diagonal_apply, Matrix.zero_apply]
-      split_ifs with h1 h2 h3 <;> simp_all
-  have h1 := e _ _ h0
-  rw [Matrix.mul_apply] at h1
-  have h2 : (if k = l then bx k else 0) i j = (if k = l then box k else 0) (i 0) (j 0) := by
-    split_ifs <;> simp [bx, hist]
-  rw [h2, ← h1]
-  apply Finset.sum_congr rfl
-  intro x _
-  simp [bx, hist]
+  fin_cases i <;> fin_cases j <;>
+    simp [H, hist, D, Matrix.diagonal_apply, Fin.sum_univ_three, Pi.single_apply] <;> grind
 
-theorem decE (X Y : HistOp 1 3) (x y : Matrix (Fin 3) (Fin 3) ℂ) (hX : classOp X = x) (hY : classOp Y = y) :
-    dec (vecMulVec ψ (star ψ)) (vecMulVec χ (star χ)) X Y = (vecMulVec χ (star χ) * x * vecMulVec ψ (star ψ) * yᴴ).trace := by
-  rw [dec, hX, hY]
+theorem H_star (i : Fin 3) : (H i)ᴴ = H i := by
+  ext a b
+  simp only [H, hist, D, Matrix.conjTranspose_apply, Matrix.diagonal_apply, Pi.single_apply,
+    Finset.univ_unique, Finset.prod_singleton]
+  split_ifs <;> simp_all
 
-theorem d11 : dec (vecMulVec ψ (star ψ)) (vecMulVec χ (star χ)) (1 : HistOp 1 3) 1 = 1 := by
-  rw [decE _ _ _ _ classOp_one classOp_one]
-  simp only [Matrix.trace, Matrix.diag, Matrix.mul_apply, Fin.sum_univ_three, vecMulVec_apply, Pi.star_apply, Matrix.conjTranspose_apply]
-  simp [ψ, χ, Matrix.one_apply]
+theorem dec_eq (X Y : HistOp 1 3) : dec R G X Y =
+    (star phi ⬝ᵥ (classOp X *ᵥ psi)) * star (star phi ⬝ᵥ (classOp Y *ᵥ psi)) := by
+  have p0 : psi 0 = 1 := rfl
+  have p1 : psi 1 = 1 := rfl
+  have p2 : psi 2 = 1 := rfl
+  have q0 : phi 0 = 1 := rfl
+  have q1 : phi 1 = 1 := rfl
+  have q2 : phi 2 = -1 := rfl
+  simp only [dec, R, G, Matrix.trace, Matrix.diag, Matrix.mul_apply, Fin.sum_univ_three,
+    vecMulVec_apply, dotProduct, Matrix.mulVec, Matrix.conjTranspose_apply, Pi.star_apply,
+    p0, p1, p2, q0, q1, q2, star_add, star_mul, star_one, star_neg, star_star]
+  ring
 
-theorem dkl (k l : Fin 3) (hk : k ≠ 2) (hl : l ≠ 2) :
-    dec (vecMulVec ψ (star ψ)) (vecMulVec χ (star χ)) (bx k) (bx l) = 1 := by
-  rw [decE _ _ _ _ (classOp_bx k) (classOp_bx l)]
-  simp only [Matrix.trace, Matrix.diag, Matrix.mul_apply, Fin.sum_univ_three, vecMulVec_apply, Pi.star_apply, Matrix.conjTranspose_apply]
-  fin_cases k <;> fin_cases l <;> simp_all [ψ, χ, box, Matrix.diagonal_apply, Matrix.one_apply]
+theorem amp (i : Fin 3) (hi : i ≠ 2) : star phi ⬝ᵥ (D i *ᵥ psi) = 1 := by
+  fin_cases i <;> simp_all [D, phi, psi, dotProduct, Fin.sum_univ_three, Matrix.mulVec_diagonal]
 
-theorem dk1 (k : Fin 3) (hk : k ≠ 2) :
-    dec (vecMulVec ψ (star ψ)) (vecMulVec χ (star χ)) (bx k) 1 = 1 := by
-  rw [decE _ _ _ _ (classOp_bx k) classOp_one]
-  simp only [Matrix.trace, Matrix.diag, Matrix.mul_apply, Fin.sum_univ_three, vecMulVec_apply, Pi.star_apply, Matrix.conjTranspose_apply]
-  fin_cases k <;> simp_all [ψ, χ, box, Matrix.diagonal_apply, Matrix.one_apply]
+theorem amp1 : star phi ⬝ᵥ ((1 : Matrix (Fin 3) (Fin 3) ℂ) *ᵥ psi) = 1 := by
+  simp [phi, psi, dotProduct, Fin.sum_univ_three]
 
-theorem d1k (k : Fin 3) (hk : k ≠ 2) :
-    dec (vecMulVec ψ (star ψ)) (vecMulVec χ (star χ)) 1 (bx k) = 1 := by
-  rw [decE _ _ _ _ classOp_one (classOp_bx k)]
-  simp only [Matrix.trace, Matrix.diag, Matrix.mul_apply, Fin.sum_univ_three, vecMulVec_apply, Pi.star_apply, Matrix.conjTranspose_apply]
-  fin_cases k <;> simp_all [ψ, χ, box, Matrix.diagonal_apply, Matrix.one_apply]
+theorem dHH (i j : Fin 3) (hi : i ≠ 2) (hj : j ≠ 2) : dec R G (H i) (H j) = 1 := by
+  rw [dec_eq, cH, cH, amp i hi, amp j hj]; simp
 
-/-- The consistent set in which the `k`-th box is opened. -/
-def Wk (k : Fin 3) (hk : k ≠ 2) : World 1 3 (vecMulVec ψ (star ψ)) (vecMulVec χ (star χ)) :=
-  gen (bx k) (bx_star k) (by rw [bx_mul, if_pos rfl])
-    (by
-      have h := dec_add_right (ρ := vecMulVec ψ (star ψ)) (F := vecMulVec χ (star χ)) (bx k) (1 - bx k) (bx k)
-      rw [sub_add_cancel, dkl k k hk hk, dk1 k hk] at h
-      exact right_eq_add.1 h)
-    (by
-      have h := dec_add_left (ρ := vecMulVec ψ (star ψ)) (F := vecMulVec χ (star χ)) (1 - bx k) (bx k) (bx k)
-      rw [sub_add_cancel, dkl k k hk hk, d1k k hk] at h
-      exact right_eq_add.1 h)
+theorem d1 (i : Fin 3) (hi : i ≠ 2) : dec R G (H i) (1 - H i) = 0 := by
+  rw [dec_eq, classOp_compl, cH, Matrix.sub_mulVec, dotProduct_sub, amp i hi, amp1]; simp
 
-/-- The trivial consistent set. -/
-def Wtriv : World 1 3 (vecMulVec ψ (star ψ)) (vecMulVec χ (star χ)) :=
+theorem d2 (i : Fin 3) (hi : i ≠ 2) : dec R G (1 - H i) (H i) = 0 := by
+  rw [dec_eq, classOp_compl, cH, Matrix.sub_mulVec, dotProduct_sub, amp i hi, amp1]; simp
+
+theorem d11 : dec R G (1 : HistOp 1 3) 1 = 1 := by
+  rw [dec_eq, classOp_one, amp1]; simp
+
+def WH (i : Fin 3) (hi : i ≠ 2) : World 1 3 R G :=
+  gen (H i) (H_star i) (by simp [H_mul]) (d1 i hi) (d2 i hi)
+
+theorem WH_forces (i : Fin 3) (hi : i ≠ 2) : Forces (WH i hi) (.atom (H i)) := by
+  refine ⟨Or.inr (Or.inr (Or.inl rfl)), ?_⟩
+  rw [prob, dHH i i hi hi, d11]; simp
+
+theorem incompat (W : World 1 3 R G) (h0 : H 0 ∈ W.carrier) (h1 : H 1 ∈ W.carrier) : False := by
+  have := W.consistent _ h0 _ h1 (by simp [H_mul])
+  rw [dHH 0 1 (by decide) (by decide)] at this
+  exact one_ne_zero this
+
+def Wz : World 1 3 R G :=
   gen 0 (by simp) (by simp) (dec_zero_left _) (dec_zero_right _)
 
-theorem forces_k (k : Fin 3) (hk : k ≠ 2) : Forces (Wk k hk) (.atom (bx k)) := by
-  refine ⟨Or.inr (Or.inr (Or.inl rfl)), ?_⟩
-  rw [prob, dkl k k hk hk, d11]; simp
+theorem Wz_le (i : Fin 3) (hi : i ≠ 2) : Wz ≤ WH i hi := by
+  rintro X (h | h | h | h)
+  · exact Or.inl h
+  · exact Or.inr (Or.inl h)
+  · exact Or.inl h
+  · exact Or.inr (Or.inl (h.trans (sub_zero _)))
 
-theorem triv_le (k : Fin 3) (hk : k ≠ 2) : Wtriv ≤ Wk k hk := by
-  rintro P (rfl | rfl | rfl | rfl)
-  · exact Or.inl rfl
-  · exact Or.inr (Or.inl rfl)
-  · exact Or.inl rfl
-  · rw [sub_zero]; exact Or.inr (Or.inl rfl)
+end OMA_Helpers
 
-theorem not_both (k l : Fin 3) (hk : k ≠ 2) (hl : l ≠ 2) (hkl : k ≠ l)
-    (W : World 1 3 (vecMulVec ψ (star ψ)) (vecMulVec χ (star χ))) (h1 : bx k ∈ W.carrier) (h2 : bx l ∈ W.carrier) :
-    False := by
-  have h := W.consistent _ h1 _ h2 (by rw [bx_mul, if_neg hkl])
-  rw [dkl k l hk hl] at h
-  exact one_ne_zero h
-
-end OMA.P107846
-
-open OMA.P107846
-
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_107846.main := by
   refine ⟨classOp_hist, ?_, ?_⟩
-  · intro n m ρ F hρ hF h
-    exact ⟨fun W => ⟨prob_one h, fun P _ => prob_nonneg hρ hF P, fun P hP Q hQ hPQ => prob_add W hP hQ hPQ⟩,
-      fun W W' φ => persist φ W W', fun Γ φ h => sound h, max_em, dneg⟩
-  · have h0 : (0 : Fin 3) ≠ 2 := by decide
-    have h1 : (1 : Fin 3) ≠ 2 := by decide
-    have h01 : (0 : Fin 3) ≠ 1 := by decide
-    have hB : Forces (Wk 1 h1) (Form.atom (bx 0)).neg := fun W hW hA =>
-      not_both 0 1 h0 h1 h01 W hA.1 (hW (forces_k 1 h1).1)
-    refine ⟨vecMulVec ψ (star ψ), vecMulVec χ (star χ), bx 0, bx 1, Wtriv, Wk 0 h0, Wk 1 h1,
-      posSemidef_vecMulVec_self_star _, posSemidef_vecMulVec_self_star _, ?_, triv_le 0 h0, triv_le 1 h1,
-      by rw [bx_mul, if_neg h01], forces_k 0 h0, forces_k 1 h1, ?_, hB, ?_⟩
+  · intro n m ρ F hρ hF h0
+    have hd : dec ρ F (1 : HistOp n m) 1 ≠ 0 := by rwa [dec_one]
+    refine ⟨fun W => ⟨?_, ?_, ?_⟩, mono, sound, max_em, ?_⟩
+    · rw [prob, div_self hd, Complex.one_re]
+    · intro P _
+      have := div_nonneg (dec_nonneg hρ hF P) (dec_nonneg hρ hF (1 : HistOp n m))
+      exact (Complex.le_def.1 this).1
+    · intro P hP Q hQ h
+      constructor
+      · have := W.compl_mem _ (W.mul_mem _ (W.compl_mem P hP) _ (W.compl_mem Q hQ))
+        have e : 1 - (1 - P) * (1 - Q) = P + Q := by
+          simp only [mul_sub, sub_mul, h, one_mul, mul_one]; abel
+        rwa [e] at this
+      · rw [prob, dec_add, W.consistent P hP Q hQ h,
+          W.consistent Q hQ P hP (by rw [W.comm Q hQ P hP, h]), add_zero, add_zero, add_div,
+          Complex.add_re, prob, prob]
+    · intro W φ
+      constructor
+      · intro h M hM hmax
+        rcases max_em M hmax φ with h' | h'
+        · exact h'
+        · exact (h M hM h').elim
+      · intro h V hV hn
+        obtain ⟨M, hM, hmax⟩ := exists_max V
+        exact hn M hM (h M (le_trans hV hM) hmax)
+  · have n0 : (0 : Fin 3) ≠ 2 := by decide
+    have n1 : (1 : Fin 3) ≠ 2 := by decide
+    have f0 := WH_forces 0 n0
+    have f1 := WH_forces 1 n1
+    have hn : Forces (WH 1 n1) (Form.atom (H 0)).neg :=
+      fun V hV h => incompat V h.1 (hV f1.1)
+    refine ⟨R, G, H 0, H 1, Wz, WH 0 n0, WH 1 n1, posSemidef_vecMulVec_self_star _,
+      posSemidef_vecMulVec_self_star _, ?_, Wz_le 0 n0, Wz_le 1 n1, by simp [H_mul], f0, f1, ?_,
+      hn, ?_⟩
     · rw [← dec_one (n := 1), d11]; exact one_ne_zero
-    · rintro ⟨W, hW1, hW2⟩
-      exact not_both 0 1 h0 h1 h01 W (hW1 (forces_k 0 h0).1) (hW2 (forces_k 1 h1).1)
+    · rintro ⟨W, h, h'⟩
+      exact incompat W (h f0.1) (h' f1.1)
     · rintro (h | h)
-      · exact h _ (triv_le 0 h0) (forces_k 0 h0)
-      · exact h _ (triv_le 1 h1) hB
+      · exact h _ (Wz_le 0 n0) f0
+      · exact h _ (Wz_le 1 n1) hn

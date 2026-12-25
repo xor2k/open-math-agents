@@ -1,267 +1,237 @@
 import OMAStatements.S_mo_146837
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_146837 Filter Topology MeasureTheory
 
-namespace OMA.P146837
+lemma ii {F : ℝ → ℝ} {k₀ : ℝ} (hF : Forcing F k₀) (a b : ℝ) : IntervalIntegrable F volume a b :=
+  (hF.2.2.1 a).symm.trans (hF.2.2.1 b)
 
-theorem group (h b c k : ℝ) (E : ℝ → ℝ) (hb : 0 < b) (hc : 0 < c) : rg h b (rg h c E) k = rg h (b * c) E k := by
-  simp only [rg]
-  rw [Real.mul_rpow hb.le hc.le, mul_assoc, ← mul_assoc c b k, mul_comm c b]
+lemma flux_split {F : ℝ → ℝ} {k₀ : ℝ} (hF : Forcing F k₀) (a b : ℝ) :
+    flux F b = flux F a + ∫ q in a..b, F q :=
+  (intervalIntegral.integral_add_adjacent_intervals (ii hF 0 a) (ii hF a b)).symm
 
-theorem fixed (h : ℝ) (E : ℝ → ℝ) :
-    (∀ b k, 0 < b → 0 < k → rg h b E k = E k) ↔ ∀ k, 0 < k → E k = E 1 * k ^ (-h) := by
-  constructor
-  · intro H k hk
-    have h1 := H k 1 hk one_pos
-    simp only [rg, mul_one] at h1
-    rw [← h1, mul_right_comm, ← Real.rpow_add hk, add_neg_cancel, Real.rpow_zero, one_mul]
-  · intro H b k hb hk
-    simp only [rg]
-    rw [H _ (mul_pos hb hk), H k hk, Real.mul_rpow hb.le hk.le]
-    have : b ^ h * b ^ (-h) = 1 := by rw [← Real.rpow_add hb, add_neg_cancel, Real.rpow_zero]
-    linear_combination (E 1 * k ^ (-h)) * this
-
-variable {C : ℝ} {F : ℝ → ℝ} {k₀ : ℝ}
-
-theorem ii (hF : Forcing F k₀) (x y : ℝ) : IntervalIntegrable F volume x y :=
-  (hF.2.2.1 x).symm.trans (hF.2.2.1 y)
-
-theorem flux_split (hF : Forcing F k₀) (x y : ℝ) : flux F y = flux F x + ∫ q in x..y, F q :=
-  (intervalIntegral.integral_add_adjacent_intervals (ii hF 0 x) (ii hF x y)).symm
-
-theorem flux_mono (hF : Forcing F k₀) : Monotone (flux F) := by
-  intro x y hxy
-  rw [flux_split hF x y]
-  have := intervalIntegral.integral_nonneg (μ := volume) hxy (fun q _ => hF.2.1 q)
+lemma flux_mono {F : ℝ → ℝ} {k₀ : ℝ} (hF : Forcing F k₀) : Monotone (flux F) := by
+  intro a b hab
+  rw [flux_split hF a b]
+  have := intervalIntegral.integral_nonneg (μ := volume) hab (fun u _ => hF.2.1 u)
   linarith
 
-theorem flux_pos (hF : Forcing F k₀) {x : ℝ} (hx : k₀ ≤ x) : 0 < flux F x :=
-  hF.2.2.2.trans_le (flux_mono hF hx)
+lemma flux_pos {F : ℝ → ℝ} {k₀ k : ℝ} (hF : Forcing F k₀) (h : k₀ ≤ k) : 0 < flux F k :=
+  hF.2.2.2.trans_le (flux_mono hF h)
 
-theorem flux_nonneg (hF : Forcing F k₀) {x : ℝ} (hx : 0 ≤ x) : 0 ≤ flux F x :=
-  intervalIntegral.integral_nonneg hx fun q _ => hF.2.1 q
-
-theorem rg_eq (h b k : ℝ) (hb : 0 < b) (hk : 0 < k) :
-    rg h b (enSpec C F) k = C * (b ^ (h - 5 / 3) * flux F (b * k) ^ (2 / 3 : ℝ)) * k ^ (-(5 / 3) : ℝ) := by
-  simp only [rg, enSpec]
+lemma rg_eq (C : ℝ) (F : ℝ → ℝ) (h b k : ℝ) (hb : 0 < b) (hk : 0 < k) :
+    rg h b (enSpec C F) k
+      = b ^ (h - 5 / 3) * (C * flux F (b * k) ^ (2 / 3 : ℝ) * k ^ (-(5 / 3) : ℝ)) := by
+  unfold rg enSpec
   rw [Real.mul_rpow hb.le hk.le, sub_eq_add_neg, Real.rpow_add hb]
   ring
 
-theorem scale_atTop {k : ℝ} (hk : 0 < k) : Tendsto (fun b : ℝ => b * k) atTop atTop :=
+lemma rg_eq' (C : ℝ) (F : ℝ → ℝ) (b k : ℝ) (hb : 0 < b) (hk : 0 < k) :
+    rg (5 / 3) b (enSpec C F) k = C * flux F (b * k) ^ (2 / 3 : ℝ) * k ^ (-(5 / 3) : ℝ) := by
+  rw [rg_eq C F _ b k hb hk]; simp
+
+lemma tmul {k : ℝ} (hk : 0 < k) : Tendsto (fun b : ℝ => b * k) atTop atTop :=
   tendsto_id.atTop_mul_const hk
 
-theorem running (hC : 0 < C) (hF : Forcing F k₀) (k : ℝ) (hk : k₀ ≤ k) (hc : ContinuousAt F k) :
-    HasDerivAt (fun s => Real.log (enSpec C F (Real.exp s)))
-      (-(5 / 3) + 2 / 3 * (k * F k / flux F k)) (Real.log k) := by
+lemma flux_top {F : ℝ → ℝ} {k₀ : ℝ} (hF : Forcing F k₀) (h : ¬ IntegrableOn F (Set.Ioi 0)) :
+    Tendsto (flux F) atTop atTop := by
+  rcases tendsto_atTop_of_monotone (flux_mono hF) with h1 | ⟨l, hl⟩
+  · exact h1
+  · exfalso
+    apply h
+    refine integrableOn_Ioi_of_intervalIntegral_norm_tendsto (b := fun x : ℝ => x) l 0
+      (fun i => (hF.2.2.1 i).1) tendsto_id ?_
+    refine hl.congr fun x => ?_
+    unfold flux
+    simp only [Real.norm_eq_abs, abs_of_nonneg (hF.2.1 _)]
+
+lemma rg_top {C : ℝ} {F : ℝ → ℝ} {k : ℝ} (hC : 0 < C) (hk : 0 < k)
+    (h : Tendsto (flux F) atTop atTop) :
+    Tendsto (fun b => C * flux F (b * k) ^ (2 / 3 : ℝ) * k ^ (-(5 / 3) : ℝ)) atTop atTop := by
+  have h1 := (tendsto_rpow_atTop (show (0:ℝ) < 2 / 3 by norm_num)).comp (h.comp (tmul hk))
+  exact (h1.const_mul_atTop hC).atTop_mul_const (Real.rpow_pos_of_pos hk _)
+
+lemma run {C : ℝ} {F : ℝ → ℝ} {k₀ k : ℝ} (hC : 0 < C) (hF : Forcing F k₀) (hk : k₀ ≤ k)
+    (hc : ContinuousAt F k) : HasDerivAt (fun s => Real.log (enSpec C F (Real.exp s)))
+        (-(5 / 3) + 2 / 3 * (k * F k / flux F k)) (Real.log k) := by
   have hk0 : 0 < k := hF.1.trans_le hk
-  have hP := flux_pos hF hk
-  have hm : StronglyMeasurableAtFilter F (𝓝 k) volume := by
-    refine ⟨Set.Ioc 0 (k + 1), Ioc_mem_nhds hk0 (by linarith), ?_⟩
-    exact (hF.2.2.1 (k + 1)).1.aestronglyMeasurable
+  have hp := flux_pos hF hk
+  have hm : StronglyMeasurableAtFilter F (𝓝 k) volume :=
+    ⟨Set.Ioc (k - 1) (k + 1), Ioc_mem_nhds (by linarith) (by linarith),
+      (ii hF (k - 1) (k + 1)).1.aestronglyMeasurable⟩
   have h1 : HasDerivAt (flux F) (F k) k :=
     intervalIntegral.integral_hasDerivAt_right (hF.2.2.1 k) hm hc
   have h2 : HasDerivAt (fun s => flux F (Real.exp s)) (F k * k) (Real.log k) := by
     have h3 := Real.hasDerivAt_exp (Real.log k)
     rw [Real.exp_log hk0] at h3
-    have h1' : HasDerivAt (flux F) (F k) (Real.exp (Real.log k)) := by rwa [Real.exp_log hk0]
-    exact h1'.comp (Real.log k) h3
-  have h4 := h2.log (by rw [Real.exp_log hk0]; exact hP.ne')
-  have h5 := ((h4.const_mul (2 / 3 : ℝ)).add ((hasDerivAt_id (Real.log k)).const_mul (-(5 / 3) : ℝ))).const_add
-    (Real.log C)
-  have h6 : ∀ᶠ s in 𝓝 (Real.log k), 0 < flux F (Real.exp s) := by
-    apply h2.continuousAt.eventually_const_lt
-    simp only [Real.exp_log hk0]; exact hP
-  have h7 := h5.congr_of_eventuallyEq (f₁ := fun s => Real.log (enSpec C F (Real.exp s))) (by
-    filter_upwards [h6] with s hs
-    simp only [enSpec, Pi.add_apply, id]
-    rw [Real.log_mul (mul_pos hC (Real.rpow_pos_of_pos hs _)).ne' (Real.rpow_pos_of_pos (Real.exp_pos s) _).ne',
-      Real.log_mul hC.ne' (Real.rpow_pos_of_pos hs _).ne', Real.log_rpow hs, Real.log_rpow (Real.exp_pos s),
-      Real.log_exp]
-    ring)
-  refine h7.congr_deriv ?_
-  rw [Real.exp_log hk0]
-  ring
+    refine HasDerivAt.comp (Real.log k) (h₂ := flux F) ?_ h3
+    rw [Real.exp_log hk0]; exact h1
+  have h4 := h2.log (by rw [Real.exp_log hk0]; exact hp.ne')
+  rw [Real.exp_log hk0] at h4
+  have h5 := ((h4.const_mul (2 / 3)).const_add (Real.log C)).add
+    ((hasDerivAt_id (Real.log k)).const_mul (-(5 / 3)))
+  have h6 : ∀ᶠ s in 𝓝 (Real.log k), 0 < flux F (Real.exp s) :=
+    h2.continuousAt.eventually_const_lt (by simpa [Real.exp_log hk0] using hp)
+  refine (h5.congr_of_eventuallyEq ?_).congr_deriv ?_
+  · filter_upwards [h6] with s hs
+    have e := Real.exp_pos s
+    unfold enSpec
+    rw [Real.log_mul (by positivity) (by positivity), Real.log_mul hC.ne' (by positivity),
+      Real.log_rpow hs, Real.log_rpow e, Real.log_exp]
+    simp
+  · ring
 
-theorem band (hF : Forcing F k₀) (k₁ : ℝ) (h : ∀ q, k₁ ≤ q → F q = 0) (b k : ℝ) (hb : 0 < b) (hk : 0 < k)
-    (hbk : k₁ ≤ b * k) :
-    rg (5 / 3) b (enSpec C F) k = C * flux F k₁ ^ (2 / 3 : ℝ) * k ^ (-(5 / 3) : ℝ) := by
-  rw [rg_eq _ _ _ hb hk, sub_self, Real.rpow_zero, one_mul, flux_split hF k₁ (b * k)]
-  have : ∫ q in k₁..b * k, F q = 0 := by
-    rw [intervalIntegral.integral_congr (g := fun _ => (0 : ℝ))]
-    · simp
-    · intro q hq
-      rw [Set.uIcc_of_le hbk] at hq
-      exact h q hq.1
-  rw [this, add_zero]
-
-theorem flux_lim (hi : IntegrableOn F (Set.Ioi 0)) : Tendsto (flux F) atTop (𝓝 (∫ q in Set.Ioi 0, F q)) :=
-  intervalIntegral_tendsto_integral_Ioi 0 hi tendsto_id
-
-theorem total_pos (hF : Forcing F k₀) (hi : IntegrableOn F (Set.Ioi 0)) : 0 < ∫ q in Set.Ioi 0, F q := by
-  refine hF.2.2.2.trans_le (ge_of_tendsto (flux_lim hi) ?_)
-  filter_upwards [eventually_ge_atTop k₀] with x hx
-  exact flux_mono hF hx
-
-theorem finite_lim (hi : IntegrableOn F (Set.Ioi 0)) (k : ℝ) (hk : 0 < k) :
-    Tendsto (fun b => rg (5 / 3) b (enSpec C F) k) atTop
-        (𝓝 (C * (∫ q in Set.Ioi 0, F q) ^ (2 / 3 : ℝ) * k ^ (-(5 / 3) : ℝ))) := by
-  have h1 := (((flux_lim hi).comp (scale_atTop hk)).rpow_const (p := (2 / 3 : ℝ)) (Or.inr (by norm_num))).const_mul C
-  refine (h1.mul_const (k ^ (-(5 / 3) : ℝ))).congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with b hb
-  rw [rg_eq _ _ _ hb hk, sub_self, Real.rpow_zero, one_mul]
-  rfl
-
-theorem flux_top (hF : Forcing F k₀) (hi : ¬ IntegrableOn F (Set.Ioi 0)) : Tendsto (flux F) atTop atTop := by
-  rcases tendsto_atTop_of_monotone (flux_mono hF) with h | ⟨l, hl⟩
-  · exact h
-  · exfalso
-    apply hi
-    refine integrableOn_Ioi_of_intervalIntegral_norm_tendsto l 0 (b := id) (l := atTop) (fun x => ?_) tendsto_id ?_
-    · exact (hF.2.2.1 x).1
-    · simp only [Real.norm_of_nonneg (hF.2.1 _)]
-      exact hl
-
-theorem infinite_lim' (hC : 0 < C) (hf : Tendsto (flux F) atTop atTop) (k : ℝ) (hk : 0 < k) :
-    Tendsto (fun b => rg (5 / 3) b (enSpec C F) k) atTop atTop := by
-  have h1 := (((tendsto_rpow_atTop (y := (2 / 3 : ℝ)) (by norm_num)).comp (hf.comp (scale_atTop hk))).const_mul_atTop
-    hC).atTop_mul_const (Real.rpow_pos_of_pos hk (-(5 / 3) : ℝ))
-  refine h1.congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with b hb
-  rw [rg_eq _ _ _ hb hk, sub_self, Real.rpow_zero, one_mul]
-  rfl
-
-section tail
-variable {a y : ℝ}
-
-theorem tail_int (hF : Forcing F k₀) (h : ∀ q, k₀ ≤ q → F q = a * q ^ (-y)) (hy : 1 < y) :
-    IntegrableOn F (Set.Ioi 0) := by
-  rw [← Set.Ioc_union_Ioi_eq_Ioi hF.1.le]
-  refine (hF.2.2.1 k₀).1.union ?_
-  have h1 : IntegrableOn (fun q => a * q ^ (-y)) (Set.Ioi k₀) volume :=
-    (integrableOn_Ioi_rpow_of_lt (a := -y) (by linarith) hF.1).const_mul a
-  exact h1.congr_fun (fun q hq => (h q (le_of_lt hq)).symm) measurableSet_Ioi
-
-theorem tail_flux (hF : Forcing F k₀) (h : ∀ q, k₀ ≤ q → F q = a * q ^ (-y)) {x : ℝ} (hx : k₀ ≤ x) :
-    flux F x = flux F k₀ + a * ∫ q in k₀..x, q ^ (-y) := by
-  rw [flux_split hF k₀ x, ← intervalIntegral.integral_const_mul]
+lemma flux_tail {F : ℝ → ℝ} {k₀ a y q : ℝ} (hF : Forcing F k₀)
+    (ht : ∀ q, k₀ ≤ q → F q = a * q ^ (-y)) (hq : k₀ ≤ q) :
+    flux F q = flux F k₀ + a * ∫ x in k₀..q, x ^ (-y) := by
+  rw [flux_split hF k₀ q, ← intervalIntegral.integral_const_mul]
   congr 1
   apply intervalIntegral.integral_congr
-  intro q hq
-  rw [Set.uIcc_of_le hx] at hq
-  exact h q hq.1
+  intro x hx
+  rw [Set.uIcc_of_le hq] at hx
+  exact ht x hx.1
 
-theorem tail_low (hF : Forcing F k₀) (h : ∀ q, k₀ ≤ q → F q = a * q ^ (-y)) (hy : y < 1) (k : ℝ) (hk : 0 < k) :
-    Tendsto (fun b => rg (5 / 3 - 2 / 3 * (1 - y)) b (enSpec C F) k) atTop
-      (𝓝 (C * (a / (1 - y)) ^ (2 / 3 : ℝ) * k ^ (-(5 / 3 - 2 / 3 * (1 - y))))) := by
-  have hy' : 0 < 1 - y := by linarith
-  have h1 : Tendsto (fun x => flux F x * x ^ (-(1 - y))) atTop (𝓝 (a / (1 - y))) := by
-    have h2 := ((tendsto_rpow_neg_atTop hy').const_mul (flux F k₀ - a / (1 - y) * k₀ ^ (1 - y))).add_const (a / (1 - y))
-    rw [mul_zero, zero_add] at h2
-    refine h2.congr' ?_
-    filter_upwards [eventually_ge_atTop k₀] with x hx
-    have hx0 : 0 < x := hF.1.trans_le hx
-    rw [tail_flux hF h hx, integral_rpow (Or.inl (by linarith)), show -y + 1 = 1 - y by ring]
-    have : x ^ (1 - y) * x ^ (-(1 - y)) = 1 := by rw [← Real.rpow_add hx0, add_neg_cancel, Real.rpow_zero]
-    linear_combination (-(a / (1 - y))) * this
-  have h2 := (((h1.comp (scale_atTop hk)).rpow_const (p := (2 / 3 : ℝ)) (Or.inr (by norm_num))).const_mul C).mul_const
-    (k ^ (-(5 / 3 - 2 / 3 * (1 - y))))
-  refine h2.congr' ?_
-  filter_upwards [eventually_gt_atTop 0] with b hb
-  have hbk := mul_pos hb hk
-  rw [rg_eq _ _ _ hb hk]
-  simp only [Function.comp]
-  rw [Real.mul_rpow (flux_nonneg hF hbk.le) (Real.rpow_nonneg hbk.le _), ← Real.rpow_mul hbk.le,
-    Real.mul_rpow hb.le hk.le]
-  have e1 : k ^ (-(1 - y) * (2 / 3)) * k ^ (-(5 / 3 - 2 / 3 * (1 - y))) = k ^ (-(5 / 3) : ℝ) := by
-    rw [← Real.rpow_add hk]; congr 1; ring
-  have e2 : b ^ (-(1 - y) * (2 / 3)) = b ^ (5 / 3 - 2 / 3 * (1 - y) - 5 / 3) := by congr 1; ring
-  rw [e2]
-  linear_combination (C * flux F (b * k) ^ (2 / 3 : ℝ) * b ^ (5 / 3 - 2 / 3 * (1 - y) - 5 / 3)) * e1
+lemma flux_lt {F : ℝ → ℝ} {k₀ a y : ℝ} (hF : Forcing F k₀) (hy : y < 1)
+    (ht : ∀ q, k₀ ≤ q → F q = a * q ^ (-y)) :
+    Tendsto (fun q => flux F q / q ^ (1 - y)) atTop (𝓝 (a / (1 - y))) := by
+  have h1 : Tendsto (fun q : ℝ => (flux F k₀ - a * k₀ ^ (1 - y) / (1 - y)) / q ^ (1 - y)
+      + a / (1 - y)) atTop (𝓝 (0 + a / (1 - y))) :=
+    ((tendsto_rpow_atTop (by linarith)).const_div_atTop _).add_const _
+  rw [zero_add] at h1
+  refine h1.congr' ?_
+  filter_upwards [eventually_ge_atTop k₀] with q hq
+  have hq0 : 0 < q := hF.1.trans_le hq
+  have := Real.rpow_pos_of_pos hq0 (1 - y)
+  have hy' : 1 - y ≠ 0 := by linarith
+  rw [flux_tail hF ht hq, integral_rpow (Or.inl (by linarith)), show -y + 1 = 1 - y by ring]
+  field_simp
+  ring
 
-theorem log_flux (hF : Forcing F k₀) (h : ∀ q, k₀ ≤ q → F q = a * q ^ (-(1 : ℝ))) {x : ℝ} (hx : k₀ ≤ x) :
-    flux F x = flux F k₀ - a * Real.log k₀ + a * Real.log x := by
-  have hx0 : 0 < x := hF.1.trans_le hx
-  rw [tail_flux hF h hx]
+lemma flux_log {F : ℝ → ℝ} {k₀ a k : ℝ} (hF : Forcing F k₀) (hk : 0 < k)
+    (ht : ∀ q, k₀ ≤ q → F q = a * q ^ (-(1:ℝ))) :
+    Tendsto (fun b => flux F (b * k) / Real.log b) atTop (𝓝 a) := by
+  have h1 : Tendsto (fun b : ℝ => (flux F k₀ + a * (Real.log k - Real.log k₀)) / Real.log b
+      + a) atTop (𝓝 (0 + a)) :=
+    (Real.tendsto_log_atTop.const_div_atTop _).add_const _
+  rw [zero_add] at h1
+  refine h1.congr' ?_
+  filter_upwards [(tmul hk).eventually_ge_atTop k₀, eventually_gt_atTop 1] with b hq hb
+  have hb0 : 0 < b := by linarith
+  have hl := Real.log_pos hb
+  have hk0 := hF.1
+  rw [flux_tail hF ht hq]
   simp only [Real.rpow_neg_one]
-  rw [integral_inv_of_pos hF.1 hx0, Real.log_div hx0.ne' hF.1.ne']
+  rw [integral_inv_of_pos hk0 (by positivity), Real.log_div (by positivity) hk0.ne',
+    Real.log_mul hb0.ne' hk.ne']
+  field_simp
   ring
 
-theorem ev (hF : Forcing F k₀) (h : ∀ q, k₀ ≤ q → F q = a * q ^ (-(1 : ℝ))) {k : ℝ} (hk : 0 < k) :
-    ∀ᶠ b in atTop, 1 < b ∧ k₀ ≤ b * k ∧
-      flux F (b * k) = flux F k₀ - a * Real.log k₀ + a * Real.log k + a * Real.log b := by
-  filter_upwards [eventually_gt_atTop 1, (scale_atTop hk).eventually_ge_atTop k₀] with b hb hbk
-  refine ⟨hb, hbk, ?_⟩
-  rw [log_flux hF h hbk, Real.log_mul (by linarith) hk.ne']
-  ring
-
-theorem tail_log (hF : Forcing F k₀) (h : ∀ q, k₀ ≤ q → F q = a * q ^ (-(1 : ℝ))) (k : ℝ) (hk : 0 < k) :
+lemma rg_log {C : ℝ} {F : ℝ → ℝ} {k₀ a k : ℝ} (hF : Forcing F k₀) (hk : 0 < k)
+    (ht : ∀ q, k₀ ≤ q → F q = a * q ^ (-(1:ℝ))) :
     Tendsto (fun b => rg (5 / 3) b (enSpec C F) k / Real.log b ^ (2 / 3 : ℝ)) atTop
       (𝓝 (C * a ^ (2 / 3 : ℝ) * k ^ (-(5 / 3) : ℝ))) := by
-  have h1 : Tendsto (fun b => flux F (b * k) / Real.log b) atTop (𝓝 a) := by
-    have h2 := (Real.tendsto_log_atTop.const_div_atTop (flux F k₀ - a * Real.log k₀ + a * Real.log k)).add_const a
-    rw [zero_add] at h2
-    refine h2.congr' ?_
-    filter_upwards [ev hF h hk] with b hb
-    have := Real.log_pos hb.1
-    rw [hb.2.2]
-    field_simp
-  have h2 := ((h1.rpow_const (p := (2 / 3 : ℝ)) (Or.inr (by norm_num))).const_mul C).mul_const (k ^ (-(5 / 3) : ℝ))
-  refine h2.congr' ?_
-  filter_upwards [ev hF h hk] with b hb
-  have hb0 : 0 < b := by linarith [hb.1]
-  rw [rg_eq _ _ _ hb0 hk, sub_self, Real.rpow_zero, one_mul,
-    Real.div_rpow (flux_pos hF hb.2.1).le (Real.log_pos hb.1).le]
+  have h1 := (((flux_log hF hk ht).rpow_const (p := 2 / 3)
+    (Or.inr (by norm_num))).const_mul C).mul_const (k ^ (-(5 / 3) : ℝ))
+  refine h1.congr' ?_
+  filter_upwards [(tmul hk).eventually_ge_atTop k₀, eventually_gt_atTop 1] with b hq hb
+  rw [rg_eq' C F b k (by linarith) hk, Real.div_rpow (flux_pos hF hq).le (Real.log_pos hb).le]
   ring
 
-theorem no_fixed (hC : 0 < C) (ha : 0 < a) (hF : Forcing F k₀) (h : ∀ q, k₀ ≤ q → F q = a * q ^ (-(1 : ℝ)))
-    (s k L : ℝ) (hk : 0 < k) (hL : L ≠ 0) : ¬ Tendsto (fun b => rg s b (enSpec C F) k) atTop (𝓝 L) := by
-  intro hT
-  rcases le_or_gt (5 / 3) s with hs | hs
-  · have hf : Tendsto (flux F) atTop atTop := by
-      refine (tendsto_atTop_add_const_left atTop (flux F k₀ - a * Real.log k₀)
-        (Real.tendsto_log_atTop.const_mul_atTop ha)).congr' ?_
-      filter_upwards [eventually_ge_atTop k₀] with x hx
-      rw [log_flux hF h hx]
-    refine not_tendsto_nhds_of_tendsto_atTop (tendsto_atTop_mono' _ ?_ (infinite_lim' hC hf k hk)) L hT
-    filter_upwards [ev hF h hk] with b hb
-    have hb0 : 0 < b := by linarith [hb.1]
-    rw [rg_eq _ _ _ hb0 hk, rg_eq _ _ _ hb0 hk, sub_self, Real.rpow_zero]
-    have h1 : 1 ≤ b ^ (s - 5 / 3) := Real.one_le_rpow hb.1.le (by linarith)
-    have h2 := Real.rpow_nonneg (flux_pos hF hb.2.1).le (2 / 3 : ℝ)
-    have h3 := Real.rpow_nonneg hk.le (-(5 / 3) : ℝ)
-    gcongr
-  · set ε : ℝ := 3 / 2 * (5 / 3 - s) with hε
-    have hε0 : 0 < ε := by rw [hε]; linarith
-    have h1 : Tendsto (fun b => b ^ (-ε) * flux F (b * k)) atTop (𝓝 0) := by
-      have h2 := ((tendsto_rpow_neg_atTop hε0).const_mul (flux F k₀ - a * Real.log k₀ + a * Real.log k)).add
-        ((isLittleO_log_rpow_atTop hε0).tendsto_div_nhds_zero.const_mul a)
-      rw [mul_zero, mul_zero, add_zero] at h2
-      refine h2.congr' ?_
-      filter_upwards [ev hF h hk] with b hb
-      have hb0 : 0 < b := by linarith [hb.1]
-      rw [hb.2.2, div_eq_mul_inv, ← Real.rpow_neg hb0.le]
-      ring
-    have h2 := ((h1.rpow_const (p := (2 / 3 : ℝ)) (Or.inr (by norm_num))).const_mul C).mul_const (k ^ (-(5 / 3) : ℝ))
-    rw [Real.zero_rpow (by norm_num), mul_zero, zero_mul] at h2
-    refine hL (tendsto_nhds_unique hT (h2.congr' ?_))
-    filter_upwards [ev hF h hk] with b hb
-    have hb0 : 0 < b := by linarith [hb.1]
-    rw [rg_eq _ _ _ hb0 hk, Real.mul_rpow (Real.rpow_nonneg hb0.le _) (flux_pos hF hb.2.1).le, ← Real.rpow_mul hb0.le]
-    congr 4
-    rw [hε]; ring
+end OMA_Helpers
 
-end tail
-
-end OMA.P146837
-
-open OMA.P146837
-
+open OMA.S_mo_146837 OMA_Helpers Filter Topology MeasureTheory in
 theorem OMA.solution : type_of% @OMA.S_mo_146837.main := by
-  refine ⟨group, fixed, ?_⟩
+  refine ⟨?_, ?_, ?_⟩
+  · intro h b c k E hb hc
+    unfold rg
+    rw [Real.mul_rpow hb.le hc.le, show c * (b * k) = b * c * k by ring]
+    ring
+  · intro h E
+    constructor
+    · intro H k hk
+      have h1 := H k 1 hk one_pos
+      unfold rg at h1
+      have := Real.rpow_pos_of_pos hk h
+      rw [← h1, Real.rpow_neg hk.le, mul_one]
+      field_simp
+    · intro H b k hb hk
+      unfold rg
+      have := Real.rpow_pos_of_pos hb h
+      rw [H _ (mul_pos hb hk), H k hk, Real.mul_rpow hb.le hk.le, Real.rpow_neg hb.le]
+      field_simp
   intro C F k₀ hC hF
-  refine ⟨running hC hF, fun k₁ h b k hb hk _ hbk => band hF k₁ h b k hb hk hbk, total_pos hF,
-    fun hi k hk => finite_lim hi k hk, fun hi k hk => infinite_lim' hC (flux_top hF hi) k hk, ?_⟩
-  intro a y ha h
-  refine ⟨tail_int hF h, tail_low hF h, ?_⟩
-  rintro rfl
-  exact ⟨tail_log hF h, no_fixed hC ha hF h⟩
+  refine ⟨fun k hk hc => run hC hF hk hc, ?_, ?_, ?_, ?_, ?_⟩
+  · intro k₁ hz b k hb hk h0 h1
+    rw [rg_eq' C F b k hb hk, flux_split hF k₁ (b * k)]
+    have : ∫ q in k₁..(b * k), F q = 0 := by
+      apply intervalIntegral.integral_zero_ae
+      refine Eventually.of_forall fun x hx => ?_
+      rw [Set.uIoc_of_le h1] at hx
+      exact hz x hx.1.le
+    rw [this, add_zero]
+  · intro hi
+    exact hF.2.2.2.trans_le ((flux_mono hF).ge_of_tendsto
+      (intervalIntegral_tendsto_integral_Ioi 0 hi tendsto_id) k₀)
+  · intro hi k hk
+    have h1 := (((intervalIntegral_tendsto_integral_Ioi 0 hi (tmul hk)).rpow_const (p := 2 / 3)
+      (Or.inr (by norm_num))).const_mul C).mul_const (k ^ (-(5 / 3) : ℝ))
+    refine h1.congr' ?_
+    filter_upwards [eventually_gt_atTop 0] with b hb
+    rw [rg_eq' C F b k hb hk, flux]
+  · intro hi k hk
+    refine (rg_top hC hk (flux_top hF hi)).congr' ?_
+    filter_upwards [eventually_gt_atTop 0] with b hb
+    rw [rg_eq' C F b k hb hk]
+  intro a y ha ht
+  refine ⟨?_, ?_, ?_⟩
+  · intro hy
+    rw [← Set.Ioc_union_Ioi_eq_Ioi hF.1.le]
+    refine (hF.2.2.1 k₀).1.union ?_
+    refine IntegrableOn.congr_fun (((integrableOn_Ioi_rpow_of_lt (by linarith : -y < -1)
+      hF.1)).const_mul a) (fun x hx => (ht x (le_of_lt hx)).symm) measurableSet_Ioi
+  · intro hy k hk
+    have h1 := ((((flux_lt hF hy ht).comp (tmul hk)).rpow_const (p := 2 / 3)
+      (Or.inr (by norm_num))).const_mul C).mul_const (k ^ (-(5 / 3 - 2 / 3 * (1 - y))))
+    refine h1.congr' ?_
+    filter_upwards [(tmul hk).eventually_ge_atTop k₀, eventually_gt_atTop 0] with b hq hb
+    have hbk := mul_pos hb hk
+    simp only [Function.comp]
+    rw [rg_eq C F _ b k hb hk, Real.div_rpow (flux_pos hF hq).le (by positivity),
+      ← Real.rpow_mul hbk.le, Real.mul_rpow hb.le hk.le,
+      show 5 / 3 - 2 / 3 * (1 - y) - 5 / 3 = -((1 - y) * (2 / 3)) by ring,
+      show -(5 / 3 - 2 / 3 * (1 - y)) = -(5 / 3) + (1 - y) * (2 / 3) by ring,
+      Real.rpow_add hk, Real.rpow_neg hb.le]
+    have := Real.rpow_pos_of_pos hb ((1 - y) * (2 / 3))
+    have := Real.rpow_pos_of_pos hk ((1 - y) * (2 / 3))
+    field_simp
+  · rintro rfl
+    refine ⟨fun k hk => rg_log hF hk ht, ?_⟩
+    intro h k L hk hL hT
+    rcases le_or_gt (5 / 3) h with hh | hh
+    · have hft : Tendsto (flux F) atTop atTop := by
+        have h2 := (flux_log hF one_pos ht).pos_mul_atTop ha Real.tendsto_log_atTop
+        refine h2.congr' ?_
+        filter_upwards [eventually_gt_atTop 1] with b hb
+        have := Real.log_pos hb
+        rw [mul_one]
+        field_simp
+      refine not_tendsto_nhds_of_tendsto_atTop (tendsto_atTop_mono' _ ?_ (rg_top hC hk hft)) L hT
+      filter_upwards [(tmul hk).eventually_ge_atTop k₀, eventually_ge_atTop 1] with b hq hb
+      rw [rg_eq C F _ b k (by linarith) hk]
+      have := flux_pos hF hq
+      exact le_mul_of_one_le_left (by positivity) (Real.one_le_rpow hb (by linarith))
+    · apply hL
+      refine tendsto_nhds_unique hT ?_
+      have h1 := (isLittleO_log_rpow_rpow_atTop (2 / 3)
+        (show 0 < 5 / 3 - h by linarith)).tendsto_div_nhds_zero
+      have h2 := h1.mul (rg_log (C := C) hF hk ht)
+      rw [zero_mul] at h2
+      refine h2.congr' ?_
+      filter_upwards [eventually_gt_atTop 1] with b hb
+      have hb0 : 0 < b := by linarith
+      have := Real.rpow_pos_of_pos (Real.log_pos hb) (2 / 3)
+      have := Real.rpow_pos_of_pos hb0 (5 / 3 - h)
+      rw [rg_eq C F h b k hb0 hk, rg_eq' C F b k hb0 hk,
+        show h - 5 / 3 = -(5 / 3 - h) by ring, Real.rpow_neg hb0.le]
+      field_simp

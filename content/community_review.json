@@ -47956,6 +47956,266 @@
     "mradon1337"
    ],
    "issue": 197656
+  },
+  "mo-96858": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/96858,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197687"
+   ],
+   "reason": "Community review (issue 197687): **Lean (`main`):** `∃! σ : Setoid V, Equitable G σ ∧ σ ≤ π ∧ ∀ τ, Equitable G τ → τ ≤ π → τ ≤ σ` **Source:** \"Given any partition $\\pi$, there is a unique coarsest equitable partition $\\bar\\pi$ finer than $\\pi$. ... This is a very old result\" (https://mathoverflow.net/questions/96858, asked 2012-05-13; PR 179251 is 2026). **Why:** the formal claim is exactly the classical fact the question quotes as background, not the complexity question asked. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197687
+  },
+  "mo-361515": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/361515,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197688"
+   ],
+   "reason": "Community review (issue 197688): **Lean (`main`):** `(∀ i, ∃ f, ⨆ j, ENNReal.ofReal ‖φ i j f‖ = ⊤) ↔ (∃ f, ∀ i, ⨆ j, ENNReal.ofReal ‖φ i j f‖ = ⊤)` **Source:** \"the principle of condensation of singularities; if V is a Banach space ... (∀i)(∃f_i)(sup_j|φ_ij(f_i)|=∞) ⟺ (∃f)(∀i)(sup_j|φ_ij(f)|=∞)\" with \"one of the standard proofs use Baire category\" (https://mathoverflow.net/questions/361515, 2020-05-27) **Why:** the question itself quotes this theorem and its Baire proof as standard; the formal claim is exactly that. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197688
+  },
+  "mo-484068": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/484068",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197689"
+   ],
+   "reason": "Community review (issue 197689): **Lean (`main`):** `∃ j : Nucleus L, (∀ p, j p = sInf {q | f q ≤ q ∧ p ≤ q}) ∧ IsLeast {i : Nucleus L | ∀ p, f p ≤ i p} j` under `f (p ⊓ q) ⊓ q = f p ⊓ q` **Source:** the question itself states the \"Main proposition\" and the \"Corollary (external reformulation)\" for frames with (★) f(p∧q)∧q = f(p)∧q, with proofs; answer 490517 (2025-04-04): \"the exact statement is found in: Sori Lee & Jaap van Oosten, Basic subtoposes of the effective topos, APAL 164 (2013), proposition 1.2\" (https://mathoverflow.net/questions/484068). PR #174212 created 2026-12-01. **Why:** Both formal conjuncts are exactly the question's proposition and corollary, proved in the question and in the literature before the PR. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197689
+  },
+  "mo-343671": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/343671",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197690"
+   ],
+   "reason": "Community review (issue 197690): **Lean (`main`):** `theorem main : ∀ x : ℝ, A (4 * x) = -S (4 * x) + 6 * S (2 * x) - 4 * S x` **Source:** https://mathoverflow.net/questions/343671 (2019-10-12) \"Using sigma(2n)=sigma(2)sigma(n)-sigma(n/2) (n even) and sigma(2n)=sigma(2)sigma(n) (n odd) we get sum_{n=4x}(-1)^n sigma(n) = -sum_{n=4x}sigma(n)+6sum_{n=2x}sigma(n)-4sum_{n=x}sigma(n).\" **Why:** The formal claim is the question's own preliminary derivation, not the actual question (error term / Omega-results). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197690
+  },
+  "oeis-a081278": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://oeis.org/A081278",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197691"
+   ],
+   "reason": "Community review (issue 197691): **Lean (`main`):** `theorem main : ∀ n : ℕ, 9 * a n = (n ^ 2 + 8 * n + 9) * 3 ^ n` **Source:** https://oeis.org/A081278 \"%F a(n) = (n^2+8*n+9)*3^(n-2).\" and \"From Enrique Navarrete, Nov 29 2025: ... E.g.f.: (x^2 + 3*x + 1)*exp(3*x).\" (before the Feb 2026 poset conjecture) **Why:** The formalized claim is the entry's own closed form (the e.g.f. gives it directly), not the poset conjecture. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197691
+  },
+  "mo-253989": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/253989:",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197716"
+   ],
+   "reason": "Community review (issue 197716): **Lean (`main`):** `A.IsClosed → IsOpen U → AnalyticOnNhd 𝕜 b U → ... → ∃ V Ψ, ... A ⟨Ψ z, h⟩ + b (Ψ z) = z` **Source:** Michael Renardy comment (2016-11-05), https://mathoverflow.net/questions/253989: \"The usual way of handling this is to make D a Banach space (with the graph norm of A) and then apply the usual inverse function theorem to the mapping from D to X.\" Asker: \"the question is basically answered by Michael Renardy comment.\" **Why:** the formal claim is the question (with closedness added, as the asker agreed) and the comment gives the proof. PR #177345. Checked via the Stack Exchange API: Michael Renardy, 2016-11-05: \"The usual way of handling this is to make D a Banach space (with the graph norm of A) and then apply the usual inverse function theorem to the mapping from D to X. Is there any reason why your example does not fit this?\"; the asker replied on 2016-11-06 that the question was easily dealt with for someone in the field, and added closedness of A on 2016-11-08. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197716
+  },
+  "mo-245134": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/245134",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197718"
+   ],
+   "reason": "Community review (issue 197718): **Lean (`main`):** `(∃ C, 0 C ∧ ∀ a, ENNReal.ofReal (C * ‖a‖) ≤ spectralRadius ℂ a) ↔ ∀ x y, x * y = y * x` **Source:** comment under https://mathoverflow.net/questions/245134 (2016-07-26): \"The answer (which is A must be commutative) is basically contained in this question mathoverflow.net/questions/125945/ : If A is non-commutative it has a non-zero nilpotent element which has spectral radius 0\"; asker: \"Delightful!\" **Why:** the exact iff is given in the comments (plus Le Page's theorem); the converse direction is the only content. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197718
+  },
+  "mo-354277": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/354277:",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197719"
+   ],
+   "reason": "Community review (issue 197719): **Lean (`main`):** `IsPoissonIdeal br (Ideal.span (Set.range f)) ∧ (∃ Z, IsStructureFamily br f Z) ∧ ∀ Z, ... → ∃ i j k, Z i j k ≠ 0` (proof: `{x,y}=y`, `I=(y)` over Q[x,y]) **Source:** answer 359744 (2020-05-08), https://mathoverflow.net/questions/354277: Lie-Poisson bracket on S(L) for a non-abelian Lie algebra L and a Lie ideal I gives a Poisson ideal; answer 359718 (same date): \"Lie ideals in Lie algebras also define Poisson ideals of the associated Lie-Poisson structure.\" (upper triangular 3x3 example) **Why:** the question only asks for any example with nonzero Z; the 2-dimensional non-abelian Lie algebra with ideal (y) is the special case of these answers. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197719
+  },
+  "mo-227180": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/227180:",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197721"
+   ],
+   "reason": "Community review (issue 197721): **Lean (`main`):** `Set.InjOn (code t) (Set.Ioo 0 1)` **Source:** answer 227226 (2015-12-29), https://mathoverflow.net/questions/227180: \"Continuing so on, one gets intervals I_n(x) ∋ x whose lengths go to 0, and I_n(x) is given by P_1(x_1), …, P_n(x_n). Finally one knows x if one knows all the P_n(x_n).\" Answer 232276: \"Yes, this is how we got it\". **Why:** the question \"do we know (almost) every x from the labels?\" is answered yes with the nested-interval argument; Lean restates it with an oriented coordinate (disclosed) and proves injectivity on all of (0,1). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197721
+  },
+  "mo-239125": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/239125",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197722"
+   ],
+   "reason": "Community review (issue 197722): **Lean (`main`):** `jointCount ... n (fun _ = 0) / n = singleCount (arrival/L) (service/L) n 0 / n` (single-queue birth-death reduction) **Source:** ANSWER 239270 (2016-05-19, https://mathoverflow.net/questions/239125): \"Consider a fixed queue (one of those $L$), then it is a (discrete-time) birth and death process with birth probability $p_L$ and death probability $q_L$. You only have to analyse the expected number of wasted times for one queue (for all of them it's just $L\\times$ that).\" **Why:** The formal claim is exactly this reduction to one birth-death queue, already given by the answer (informally, no proof). PR date not checked. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197722
+  },
+  "mo-330862": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/330862",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197746"
+   ],
+   "reason": "Community review (issue 197746): **Lean (`main`):** `... (X ^ (p - 1) - C n * X ^ (p - 3) + R).Splits → p ≤ 4 * R.natDegree + 10` **Source:** https://mathoverflow.net/questions/330862 (2019-05-06), in the question body: \"we conclude that either p-1 = deg Q = 3(deg D+1) + deg R = 4d+9, or (x^3R(x))'''=0. ... in the latter case R=0 and Q = x^{p-1}-nx^{p-3}, contrary to the choice of n\". **Why:** The question itself contains a complete proof of exactly this claim (d = (p-10)/4); the Lean statement only restates it. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197746
+  },
+  "mo-185240": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/185240",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197749"
+   ],
+   "reason": "Community review (issue 197749): **Lean (`main`):** `∑ i, (1 : ℚ) / (((R i).card + (S i).card).choose (S i).card : ℚ) ≤ 1` **Source:** \"Theorem ... Then sum 1/C(r_i+s_i,s_i) = 1 ... Proof 2: Randomly order the elements of [n] ... P(OR_i (R_iS_i)) = 1\" https://mathoverflow.net/questions/185240 (asked 2014-10-23). **Why:** This is Bollobas' 1965 theorem; the question states it and gives two complete proofs; it asks only for a visualisation. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197749
+  },
+  "mo-62581": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/62581",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197750"
+   ],
+   "reason": "Community review (issue 197750): **Lean (`main`):** `∃ (A : Type) (_ : CommRing A) (J : Ideal A) (n : ℕ), J ≠ ⊥ ∧ J ≠ ⊤ ∧ ¬ Function.Surjective (Matrix.SpecialLinearGroup.map (n := Fin n) (Ideal.Quotient.mk J))` **Source:** \"In general $\\varphi$ is not surjective (for an example you can look here, comment 7 octobre 2010).\" https://mathoverflow.net/questions/62581 (asked 2011-04-21) **Why:** The question itself asserts the formal claim as known and cites an example; it only asks for an elementary one, which the Lean statement does not encode (pure existence). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197750
+  },
+  "mo-424136": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/424136",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197751"
+   ],
+   "reason": "Community review (issue 197751): **Lean (`main`):** `(Finset.univ.filter (fun p : n.Partition = Multiset.card p.parts ≤ 2)).card = (Finset.univ.filter (fun p : n.Partition = ∀ i ∈ p.parts, i ≤ 2)).card` **Source:** \"The fact that these two numbers are always equal has a nice picture proof (rotate the Young diagrams).\" https://mathoverflow.net/questions/424136 (2022-06-07) **Why:** The formal claim is the classical conjugate-partition fact the question takes as given; the actual question (definable/model-theoretic implementation, optimality) is not formalized. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197751
+  },
+  "mo-504268": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/504268",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197752"
+   ],
+   "reason": "Community review (issue 197752): **Lean (`main`):** `theorem main : ∀ n ∈ Finset.Icc 1 12, ...` **Source:** https://mathoverflow.net/questions/504268 (2025-11-25): \"it is known that the following three identities hold (for n in N) ... A uniform but indirect proof exists for all three.\" The open ask is a direct proof (Q1). **Why:** The identity is already known for all n; the Lean statement only checks the finite cases n = 12, which is neither the known general claim nor a direct proof. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197752
+  },
+  "mo-477217": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/477217,",
+    "https://mathoverflow.net/questions/477217/#comment1241245_477217",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197770"
+   ],
+   "reason": "Community review (issue 197770): The general claim formalized in `main` was already refuted in a comment on the question, and the asker accepted the counterexample. The asker's broader ask is not formalized. The question (https://mathoverflow.net/questions/477217, lefttosolve.com/p/mo-477217): In general, I think this may be not correct. Maybe there exists some counterexamples. I wonder what kinds of general conditions we can put for $A$ and $i$ such that $i$ will be an equivalence. Comment by R. van Dobben de Bruyn (https://mathoverflow.net/questions/477217/#comment1241245_477217): An easy counterexample (for the general question) is if $\\mathscr A$ is the category of finite-dimensional $\\mathbf Z$-graded vector spaces This is fully faithful if and only if $\\phi$ is injective, and essentially surjective if and only if $\\phi$ is surjective. The asker's reply: Thanks! This is a great counterexample. `statements/mo-477217.lean`, docstring: Known result: R. van Dobben de Bruyn gave a counterexample in a comment, This file states the general claim; it is not presented as new. `main` says every full and faithful endofunctor of an abelian category is an equivalence. What is wrong: - The accepted disproof (PR #177670) re…",
+   "reporter": "LordMike",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197770
+  },
+  "mo-112058": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/112058",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197779"
+   ],
+   "reason": "Community review (issue 197779): **Lean (`main`):** `d' = (B.ncard : ℤ) - (A.ncard : ℤ) + 2 * d` **Source:** \"From Tutte-Berge Formula, and THEOREM 1.3.1 in the book ... I derive that $def'(G) = |B| - |A| + 2 def(G).$\" https://mathoverflow.net/questions/112058 (2012-11-11) **Why:** The asker already derives exactly this relation from Tutte-Berge plus Konig/Thm 1.3.1 (Lovasz-Plummer); only a \"more direct\" proof was requested. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197779
+  },
+  "mo-326165": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/326165",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197781"
+   ],
+   "reason": "Community review (issue 197781): **Lean (`main`):** `Tendsto (deriv y) atBot (𝓝 0) ↔ a₁ * Gamma (-ell) + a₂ * Gamma (-ell / 2) = 0` **Source:** https://mathoverflow.net/questions/326165 answer 326172 (2019-03-23): \"So this vanishes if a_2 Γ(-λ/2) Γ(λ+1) sin πλ = π a_1.\" **Why:** By the reflection formula Γ(λ+1) sin(πλ) = -π/Γ(-λ), the answer's condition is exactly a₁Γ(-λ)+a₂Γ(-λ/2)=0 (the Lean basis M and H matches the question's). The answer has the criterion (via asymptotics); the PR adds rigor plus ODE/differentiability facts. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197781
   }
  },
  "checked": {

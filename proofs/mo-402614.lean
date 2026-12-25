@@ -1,67 +1,56 @@
 import OMAStatements.S_mo_402614
+import Mathlib
 
-open OMA.S_mo_402614 CategoryTheory MonoidalCategory
+open CategoryTheory MonoidalCategory
 
-namespace OMA.P402614
+namespace OMA_Helpers
 
-noncomputable def endSelf (R : Type) [CommRing R] : End (ModuleCat.of R R) ≃+* R where
-  toFun f := f.hom (1 : R)
-  invFun r := ModuleCat.ofHom (r • LinearMap.id)
-  left_inv f := by
+theorem part1 (R : Type) [CommRing R] :
+    ∃ e : End (ModuleCat.of R R) ≃+* R, ∀ f, e f = f.hom (1 : R) := by
+  refine ⟨{ toFun := fun f => f.hom (1 : R)
+            invFun := fun r => ModuleCat.ofHom (LinearMap.lsmul R R r)
+            left_inv := ?_
+            right_inv := ?_
+            map_mul' := ?_
+            map_add' := ?_ }, fun f => rfl⟩
+  · intro f
     apply ModuleCat.hom_ext
-    apply LinearMap.ext
-    intro x
-    have h := f.hom.map_smul x (1 : R)
-    simp only [smul_eq_mul, mul_one] at h
-    simp [h, mul_comm]
-  right_inv r := by simp
-  map_mul' f g := by
-    change f.hom (g.hom 1) = f.hom 1 * g.hom 1
-    have h := f.hom.map_smul (g.hom 1) (1 : R)
-    simp only [smul_eq_mul, mul_one] at h
-    rw [h, mul_comm]
-  map_add' f g := rfl
+    apply LinearMap.ext_ring
+    change f.hom (1 : R) * (1 : R) = f.hom (1 : R)
+    exact mul_one _
+  · intro r
+    change r * (1 : R) = r
+    exact mul_one _
+  · intro f g
+    change f.hom (g.hom (1 : R)) = (f.hom (1 : R) : R) * (g.hom (1 : R) : R)
+    have h := f.hom.map_smul (g.hom (1 : R) : R) (1 : R)
+    have h1 : (g.hom (1 : R) : R) • (1 : R) = (g.hom (1 : R) : R) := mul_one _
+    rw [h1] at h
+    refine h.trans ?_
+    exact mul_comm (g.hom (1 : R) : R) (f.hom (1 : R) : R)
+  · intro f g
+    rfl
 
-noncomputable def endOfFF {C D : Type _} [Category C] [Category D] [Preadditive C] [Preadditive D]
-    (F : C ⥤ D) [F.Additive] (hF : F.FullyFaithful) (X : C) : End X ≃+* End (F.obj X) where
-  toFun f := F.map f
-  invFun g := hF.preimage g
-  left_inv f := hF.preimage_map f
-  right_inv g := hF.map_preimage g
-  map_mul' f g := F.map_comp g f
-  map_add' f g := F.map_add
+theorem part2 (R S : Type) [CommRing R] [CommRing S] (E : ModuleCat.{0} R ≌ ModuleCat.{0} S)
+    (i : E.functor.obj (ModuleCat.of R R) ≅ ModuleCat.of S S) : Nonempty (R ≃+* S) := by
+  obtain ⟨eR, -⟩ := part1 R
+  obtain ⟨eS, -⟩ := part1 S
+  haveI : E.functor.Additive := Functor.additive_of_preserves_binary_products E.functor
+  let m : End (ModuleCat.of R R) ≃* End (ModuleCat.of S S) :=
+    (E.fullyFaithfulFunctor.mulEquivEnd (ModuleCat.of R R)).trans i.conj
+  let M : End (ModuleCat.of R R) ≃+* End (ModuleCat.of S S) :=
+    { m with
+      map_add' := by
+        intro f g
+        change i.inv ≫ E.functor.map (f + g) ≫ i.hom =
+          i.inv ≫ E.functor.map f ≫ i.hom + i.inv ≫ E.functor.map g ≫ i.hom
+        rw [E.functor.map_add, Preadditive.add_comp, Preadditive.comp_add] }
+  exact ⟨(eR.symm.trans M).trans eS⟩
 
-noncomputable def endOfIso {C : Type _} [Category C] [Preadditive C] {X Y : C} (i : X ≅ Y) :
-    End X ≃+* End Y where
-  toFun f := i.inv ≫ f ≫ i.hom
-  invFun g := i.hom ≫ g ≫ i.inv
-  left_inv f := by simp
-  right_inv g := by simp
-  map_mul' f g := by
-    change i.inv ≫ (g ≫ f) ≫ i.hom = (i.inv ≫ g ≫ i.hom) ≫ (i.inv ≫ f ≫ i.hom)
-    simp
-  map_add' f g := by
-    change i.inv ≫ (f + g) ≫ i.hom = (i.inv ≫ f ≫ i.hom) + (i.inv ≫ g ≫ i.hom)
-    rw [Preadditive.add_comp, Preadditive.comp_add]
+end OMA_Helpers
 
-theorem unitPres (R S : Type) [CommRing R] [CommRing S] (E : ModuleCat.{0} R ≌ ModuleCat.{0} S)
-    (h : Nonempty (E.functor.obj (ModuleCat.of R R) ≅ ModuleCat.of S S)) : Nonempty (R ≃+* S) := by
-  obtain ⟨i⟩ := h
-  haveI : E.functor.Additive := by
-    first
-    | exact Functor.additive_of_preservesBinaryBiproducts E.functor
-    | exact Functor.additive_of_preserves_binary_products E.functor
-    | exact Functor.additive_of_preservesBinaryProducts E.functor
-    | exact E.additive_functor
-    | exact Equivalence.additive_functor E
-  exact ⟨(endSelf R).symm.trans ((endOfFF E.functor E.fullyFaithfulFunctor _).trans
-    ((endOfIso i).trans (endSelf S)))⟩
-
-end OMA.P402614
-
-open OMA.P402614 in
 theorem OMA.solution : type_of% @OMA.S_mo_402614.main := by
-  refine ⟨fun R _ => ⟨endSelf R, fun _ => rfl⟩, unitPres, ?_⟩
-  intro R S _ _ E hE
-  apply unitPres R S E
-  exact ⟨(Functor.Monoidal.εIso E.functor).symm⟩
+  refine ⟨fun R _ => OMA_Helpers.part1 R, fun R S _ _ E ⟨i⟩ => OMA_Helpers.part2 R S E i,
+    fun R S _ _ E h => ?_⟩
+  letI := h
+  exact OMA_Helpers.part2 R S E (Functor.Monoidal.εIso E.functor).symm

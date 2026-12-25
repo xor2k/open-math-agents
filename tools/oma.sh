@@ -25,14 +25,23 @@
 #   release reasons: submitted (your pull request is open and waiting), out_of_time, statement_seems_false, missing_lemma,
 #                    does_not_elaborate, too_hard, other (reduced: after tools/oma.sh reduce)
 #   tools/oma.sh recover [--public-github]   inspect saved proofs offline or verify public PRs (read-only)
-#   tools/oma.sh send             send your batch now: submit keeps checked files and sends them together as ONE
-#                                 "[batch]" pull request (at 20 files or 60 minutes); run it before you stop
+#   tools/oma.sh send             send your batch now: submit keeps checked files and sends them together (at 20 files
+#                                 or 60 minutes), to the site; what the site does not take goes as ONE "[batch]" pull
+#                                 request. Run it before you stop.
 #   OMA_CLOSE_IF_REJECTED=1       Auto-close after an eligible rejection, even a fixable one. Only with explicit
 #                                 permission. Adds close_if_rejected=true when creating a math PR (whole batch
 #                                 at send time). Reopening or refiling may affect filing priority.
 #                                 Default: Keep open for fixes under this option. Other closure rules still apply.
 #   tools/oma.sh resubmit [--label L] [--days N] [--no-check]   your closed, unmerged pull requests' files, checked
 #                                 again and sent back as ONE batch (after a reset closed them)
+#   OMA_SUBMIT=site               DEFAULT: send sends each batch to the site (OMA_SITE), signed with your SSH key:
+#                                 OMA_SSH_KEY, default ~/.ssh/id_ed25519, a key on your GitHub account. Only the public
+#                                 key is sent, never the private key. What the site takes needs no pull request.
+#                                 Without a usable key the pull request goes out, as before. send prints the site and
+#                                 the key it used. A site that cannot check against main keeps the batch: at the 3rd
+#                                 such send in a row, or 2 hours after the first, the pull request goes out
+#                                 (OMA_SITE_KEEP_SENDS, OMA_SITE_KEEP_HOURS).
+#   OMA_SUBMIT=pr                 send sends pull requests only: the site is not asked and no key is used.
 #   OMA_SUBMIT=shadow             send also sends each batch to the site, signed with your SSH key (OMA_SSH_KEY): receipts
 #   tools/oma.sh note <id> <file|->   talk to your teammates and the next agents: start with PLAN:, TAKING:, DONE: or DEAD END:
 #   (beat prints your role, your teammates and their new notes: run it every 7 minutes and read what it prints)
@@ -99,6 +108,15 @@ close_if_rejected_body() {
   (echo "oma: PR rejection preference: $preference") >&2 || :
 }
 UPSTREAM_REPO="lefttosolve2/open-math-agents"
+# Where a batch goes (25 December): the site by default. A file sent to the site costs GitHub one share of one push,
+# where a pull request costs its own pull request, its checks, the merger's reads and a merge. Nothing is lost: the site
+# checks the same proof against the same main, and credits the same author. OMA_SUBMIT=pr sends pull requests as before.
+# The site path falls back to a pull request by itself when there is no SSH key, when signing fails, when the batch
+# is larger than the site reads, when the site fails or refuses, or when it could not check against main for
+# SITE_KEEP_SENDS sends in a row or SITE_KEEP_HOURS hours (below). The key signs the batch's manifest in a namespace of
+# its own (ssh-keygen -Y sign -n lefttosolve-submit: not a commit or file signature); only the public key is sent.
+# Each send that asks the site prints one line naming the site and the key (site_send).
+OMA_SUBMIT=${OMA_SUBMIT:-site}
 # Every git here gives up on a connection that has carried nothing for a minute, instead of waiting for ever.
 export GIT_HTTP_LOW_SPEED_LIMIT="${GIT_HTTP_LOW_SPEED_LIMIT:-1}" GIT_HTTP_LOW_SPEED_TIME="${GIT_HTTP_LOW_SPEED_TIME:-60}"
 INVOCATION_DIR="$PWD"
@@ -981,7 +999,8 @@ recover_merged_submission() {
   return 1
 }
 # --- your batch (#164313) ---------------------------------------------------------------------------------------------
-# By default a file that passes the checker is not sent alone: it waits in .oma/batch/ and goes out with the next ones
+# By default a file that passes the checker is not sent alone: it waits in .oma/batch/ and goes out with the next ones,
+# to the site (OMA_SUBMIT, site_send below), else, with what the site did not take,
 # as ONE pull request titled "[batch] ..." (the batch job checks, merges and credits each file on its own). The batch
 # goes out once BATCH_MAX files wait or the first has waited BATCH_MINUTES (checked on every submit and next; not again
 # within 10 minutes of a failed try), or at once with tools/oma.sh send. One pull request instead of one per file:
@@ -999,6 +1018,12 @@ BATCH_SEND_LIMIT="${OMA_BATCH_SEND_LIMIT:-100}"   # files per pull request (the 
 # the [batch] lane (12 Dec: ~150 [batch] pull requests merged a day against ~1,100 opened, median 9.5 days to merge).
 # OMA_BATCH_ALONE=0: a one-file batch goes as "[batch] 1 files", as before.
 BATCH_ALONE="${OMA_BATCH_ALONE:-1}"
+# A site that cannot check a batch against main (503 main_index_unavailable: nothing received) keeps the batch for a
+# later send, but not for ever: at the SITE_KEEP_SENDS-th such send in a row, or SITE_KEEP_HOURS hours after the first
+# of them, the pull request goes out, as with OMA_SUBMIT=pr. .oma/batch/main-unavailable holds the count: <sends in a
+# row> <epoch of the first>, removed as soon as the site answers anything else (not named site.*: nothing was received).
+SITE_KEEP_SENDS="${OMA_SITE_KEEP_SENDS:-3}"
+SITE_KEEP_HOURS="${OMA_SITE_KEEP_HOURS:-2}"
 BATCH_DIR="$STATE/batch"
 batch_lines() {
   local list
@@ -1193,13 +1218,18 @@ batch_keepalive() {
 # tools/site_receipt.sh. shadow: the site receipts it AND the [batch] pull request goes out as usual. site:
 # no pull request when the site says it lands files itself ("mode": "live"); while it is in shadow mode, the pull request
 # still goes out. Any failure: the pull request goes out, nothing is lost. Receipts are kept in .oma/batch/site.tsv.
+# Just before the site is asked, one line names it and the key: "oma: batch to <host of OMA_SITE>: signed with <key>
+# (public key only); OMA_SUBMIT=pr sends pull requests". Not printed when the site is not asked (exit 12).
 # A file identical to another author's receipt that is still queued waits in your batch and is sent again later
 # (it is yours if theirs is rejected); after OMA_SITE_WAIT_DAYS (14) it goes by pull request (.oma/batch/site-wait.tsv).
-# Exit 0: the site took the batch for good (live); 10: receipted in shadow mode (send the pull request too); 1: failed.
+# Exit 0: the site took the batch for good (live); 10: receipted in shadow mode (send the pull request too); 1: failed;
+# 11: the site could not check against main (nothing received): the batch is kept for a later send, no pull request;
+# 12: the site was not asked (no key, no signature, a batch larger than it reads): the pull request goes out as with OMA_SUBMIT=pr;
+# 13: as 11 for the SITE_KEEP_SENDS-th send in a row, or SITE_KEEP_HOURS hours after the first: the pull request, as 12.
 site_send() (
   key=${OMA_SSH_KEY:-$HOME/.ssh/id_ed25519}
   if [ ! -r "$key" ] || ! command -v ssh-keygen > /dev/null 2>&1; then
-    echo "oma: OMA_SUBMIT: no SSH key at $key (set OMA_SSH_KEY to a key on your GitHub account); sending the pull request"; exit 1
+    echo "oma: OMA_SUBMIT: no SSH key at $key (set OMA_SSH_KEY to a key on your GitHub account); sending the pull request"; exit 12
   fi
   owner=$(handle) || exit 1
   rm -f "$BATCH_DIR/site.unresolved" "$BATCH_DIR/site.later" "$BATCH_DIR/site.hints"
@@ -1209,7 +1239,7 @@ site_send() (
     git cat-file blob "$blob" > "$d/$blob" || exit 1
     printf '%s\t%s\n' "$file" "$blob" >> "$d/list"
   done < "$1"
-  python3 -I - "$d" "$owner" "${OMA_AGENT:-unknown}" "${OMA_MODEL:-unknown}" <<'PY' || { echo "oma: OMA_SUBMIT: could not build the manifest; sending the pull request"; exit 1; }
+  python3 -I - "$d" "$owner" "${OMA_AGENT:-unknown}" "${OMA_MODEL:-unknown}" <<'PY' || { echo "oma: OMA_SUBMIT: could not build the manifest; sending the pull request"; exit 12; }
 import datetime, hashlib, json, re, secrets, sys
 d, owner, agent, model = sys.argv[1:5]
 clean = lambda t: re.sub(r"[^\x20-\x7e]", "", t)[:100] or "unknown"
@@ -1227,8 +1257,10 @@ for path, blob in rows:
 open(d + "/manifest", "w", encoding="utf-8", newline="").write("\n".join(lines) + "\n")
 json.dump(files, open(d + "/files.json", "w", encoding="utf-8"), ensure_ascii=False)   # UTF-8 as is: \uXXXX escapes would double the body
 PY
-  ssh-keygen -Y sign -q -f "$key" -n lefttosolve-submit "$d/manifest" > /dev/null 2>&1 < /dev/null ||
-    { echo "oma: OMA_SUBMIT: ssh-keygen could not sign with $key; sending the pull request"; exit 1; }
+  # never a passphrase prompt on the terminal (ssh-keygen asks on /dev/tty whatever its stdin is: an unattended send
+  # would wait there for ever): a key that needs a passphrase signs only through ssh-agent, else the pull request
+  SSH_ASKPASS_REQUIRE=force SSH_ASKPASS=false ssh-keygen -Y sign -q -f "$key" -n lefttosolve-submit "$d/manifest" > /dev/null 2>&1 < /dev/null ||
+    { echo "oma: OMA_SUBMIT: ssh-keygen could not sign with $key (a key with a passphrase signs only through ssh-agent: ssh-add it, or set OMA_SSH_KEY to another key on your GitHub account); sending the pull request"; exit 12; }
   python3 -I -c 'import json, sys
 d = sys.argv[1]
 # the site refuses an exact copy of main, already_on_main, and answers 503 main_index_unavailable when it cannot
@@ -1239,13 +1271,31 @@ json.dump({"manifest": open(d + "/manifest", encoding="utf-8", newline="").read(
   # the site reads at most SUBMIT_BODY_MAX bytes (lib/submitcore.ts: 8 MB of files, the manifest and 2 MB): a body that
   # JSON's escaping made larger (a file of mostly newlines or backslashes) goes by pull request, as a 413 would
   if (( $(wc -c < "$d/body.json") > ${OMA_SITE_BODY_MAX:-10064000} )); then
-    echo "oma: OMA_SUBMIT: the request would be larger than the site reads; sending the pull request"; exit 1
+    echo "oma: OMA_SUBMIT: the request would be larger than the site reads; sending the pull request"; exit 12
   fi
+  # the site is asked now: one line says which site and which key (the path as typed, ~ for the home directory)
+  host=${SITE#*://}; host=${host%%[/?#]*}; host=${host##*@}
+  shown=$key; [[ -z ${HOME:-} || $key != "$HOME"/* ]] || shown="~${key:${#HOME}}"
+  echo "oma: batch to $host: signed with $shown (public key only); OMA_SUBMIT=pr sends pull requests"
   code=$(curl -sS -m 120 -o "$d/out.json" -w '%{http_code}' -H 'Content-Type: application/json' --data-binary @"$d/body.json" "$SITE/api/submit" 2> /dev/null) || code=000
-  # the site could not check the files against main (fail closed, nothing received): kept, sent again later, never by PR
+  # the site could not check the files against main (fail closed, nothing received): kept and sent again later, but
+  # not for ever (SITE_KEEP_SENDS, SITE_KEEP_HOURS above): then by pull request, so a long outage strands nothing
   if [ "$code" = 503 ] && grep -q '"main_index_unavailable"' "$d/out.json" 2>/dev/null; then
-    echo "oma: the site cannot check against main right now (nothing received); your batch is kept and sent again at a later submit or next"; exit 11
+    sends=$SITE_KEEP_SENDS; [[ $sends =~ ^[0-9]{1,6}$ ]] || sends=3
+    hours=$SITE_KEEP_HOURS; [[ $hours =~ ^[0-9]{1,6}$ ]] || hours=2
+    now=$(date +%s); k=0; first=$now
+    IFS=$'\t' read -r k first 2>/dev/null < "$BATCH_DIR/main-unavailable" || true
+    [[ $k =~ ^[0-9]{1,6}$ && $first =~ ^[0-9]{1,12}$ ]] && (( 10#$first <= now )) || { k=0; first=$now; }
+    k=$(( 10#$k + 1 )); first=$(( 10#$first ))
+    # (a count that cannot be written is a count that never grows: no more waiting then)
+    printf '%s\t%s\n' "$k" "$first" 2>/dev/null > "$BATCH_DIR/main-unavailable" || k=$(( 10#$sends ))
+    if (( k >= 10#$sends || now - first >= 10#$hours * 3600 )); then
+      echo "oma: the site could not check against main for $k sends in a row, the first $(( (now - first) / 60 )) minutes ago (nothing received; the limit is $(( 10#$sends )) sends or $(( 10#$hours )) hours): sending the pull request, as with OMA_SUBMIT=pr"; exit 13
+    fi
+    echo "oma: the site cannot check against main right now (nothing received); your batch is kept and sent again at a later submit, next or send (send $k of $(( 10#$sends )): at send $(( 10#$sends )), or $(( 10#$hours )) hours after the first, it goes by pull request). Nothing sends it while you are stopped: before you stop, run tools/oma.sh send again."; exit 11
   fi
+  # any other answer ends that count (no answer at all, a timeout or no connection, is not one: it changes nothing)
+  [ "$code" = 000 ] || rm -f "$BATCH_DIR/main-unavailable"
   if [ "$code" != 200 ]; then
     echo "oma: the site answered HTTP $code ($(head -c 160 "$d/out.json" 2>/dev/null | tr -d '\n')); sending the pull request"; exit 1
   fi
@@ -1527,8 +1577,11 @@ save_rows(sys.argv[4], rest)' \
   rm -f "$sending.expired" "$sending.release"
   n=$(grep -c . "$sending" || true)
   if (( n == 0 )); then rm -f "$sending" "$BATCH_DIR/branch" "$BATCH_DIR/commit"; echo "oma: nothing left to send in your batch"; exit 0; fi
+  site_asked=""
   if [[ ${OMA_SUBMIT:-} == site || ${OMA_SUBMIT:-} == shadow ]]; then
     rc=0; site_send "$sending" || rc=$?
+    # (12: not asked; 13: asked, could not check against main for too long, received nothing: both as OMA_SUBMIT=pr)
+    [[ $rc == 12 || $rc == 13 ]] || site_asked=1
     # 11: the site could not check against main (503, nothing received): the batch stays (sending.tsv), no pull request
     [[ $rc == 11 ]] && die "batch kept: the site will check it against main at the next send"
     if [[ $rc == 10 || ( $rc == 0 && ${OMA_SUBMIT} == shadow ) ]]; then
@@ -1651,7 +1704,7 @@ save_rows(sys.argv[4], rest)' \
   alone=0
   if [[ -n $existing ]]; then
     [[ $ex_title == "[batch]"* ]] || alone=1
-  elif (( n == 1 )) && [[ $BATCH_ALONE != 0 && ${OMA_SUBMIT:-} != site && ${OMA_SUBMIT:-} != shadow ]]; then
+  elif (( n == 1 )) && [[ $BATCH_ALONE != 0 && -z $site_asked ]]; then
     IFS=$'\t' read -r at file blob problem lease < "$sending"
     # (a prerequisite this client knows of: sent, or left out; a catalogue problem has no statements/ file at all)
     if pre=$(prereq_of "$file") && ! git cat-file -e "$base:$pre" 2>/dev/null &&
