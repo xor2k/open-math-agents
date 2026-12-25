@@ -7,20 +7,19 @@ Credit: @Kay0k1
 Exact criterion for vanishing of boundary H¹ from the four adjacent maps in the stated long exact sequence. No geometric computation of the maps.
 -/
 
-open OMA.S_mo_277713
-
+-- Shorter proof by KoaOkano.
 theorem OMA.solution : type_of% @OMA.S_mo_277713.main := by
-  intro A B C D E _ _ _ _ _ f g h k exB exC exD
+  intro A B C D E _ _ _ _ _ f g h k hf hg hh
   constructor
   · intro hc
-    refine ⟨fun b => (exB b).mp (hc.elim _ _), ?_⟩
+    refine ⟨fun b => (hf b).mp (hc.elim _ _), ?_⟩
     intro x y he
-    obtain ⟨c, eq⟩ := (exD (x-y)).mp (by rw [map_sub, he, sub_self])
-    rw [hc.elim c 0, map_zero] at eq
-    exact sub_eq_zero.mp eq.symm
-  · rintro ⟨sur, inj⟩
+    obtain ⟨c,hc'⟩ := (hh (x-y)).mp (by rw [map_sub, he, sub_self])
+    rw [hc.elim c 0,map_zero] at hc'
+    exact sub_eq_zero.mp hc'.symm
+  · rintro ⟨hs,hi⟩
     have hz (c : C) : c = 0 := by
-      have hh : h c = 0 := inj (by rw [map_zero]; exact (exD _).mpr ⟨c, rfl⟩)
-      obtain ⟨b, rfl⟩ := (exC c).mp hh
-      exact (exB b).mpr (sur b)
-    exact ⟨fun x y => (hz x).trans (hz y).symm⟩
+      have hk := (hh (h c)).mpr ⟨c,rfl⟩
+      obtain ⟨b,rfl⟩ := (hg c).mp (hi (hk.trans (map_zero k).symm))
+      exact (hf b).mpr (hs b)
+    exact ⟨fun c d => (hz c).trans (hz d).symm⟩

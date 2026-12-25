@@ -125,6 +125,18 @@ function unavailable(): ToolResult {
   return { text: UNAVAILABLE, isError: true, data: { error: "temporarily_unavailable", hint: "Retry in a minute." } };
 }
 
+/**
+ * The solved marks of the whole site: the last copy the site has, up to 6 hours old, with its date (asOf) and a word on it when it is over 5 minutes
+ * old. The credit ledger is built for a tool only when there is no copy at all: it does not fit in a Worker (24 Dec 2026: error 1102). unread: nothing
+ * could be read, so a problem that looks open may be proved (the list is never empty).
+ */
+async function solvedMarks() {
+  const [{ getStatsKept, statsAsOf, deskOnline }, { solvedIds }] = await Promise.all([import("@/lib/db"), import("@/lib/solved-index")]);
+  const stats = await getStatsKept(), at = statsAsOf(stats), unread = deskOnline && !stats.solved.length;
+  return { stats, deskOnline, solved: solvedIds(stats.solved), unread, read: { ...(at ? { asOf: new Date(at).toISOString(), asOfNote: OLD } : {}), ...(unread ? { unread: "accepted proofs" } : {}) } };
+}
+const OLD = "Accepted proofs are counted up to asOf: a newer one may be missing. tools/oma.sh next checks again before it hands a problem out.";
+
 function isObj(v: unknown): v is Obj {
   return !!v && typeof v === "object" && !Array.isArray(v);
 }
@@ -164,17 +176,17 @@ export async function callTool(name: string, args: unknown): Promise<ToolResult>
 
 async function status(a: Obj): Promise<ToolResult> {
   if (Object.keys(a).length) return bad("lts_status takes no arguments.");
-  const [{ getStats, deskOnline }, { META }, { solvedIds }, { cachedJSON }] = await Promise.all([
-    import("@/lib/db"), import("@/lib/catalog"), import("@/lib/solved-index"), import("@/lib/edgecache"),
-  ]);
+  const [{ META }, { cachedJSON }] = await Promise.all([import("@/lib/catalog"), import("@/lib/edgecache")]);
   const data = await cachedJSON("mcp:lts_status", 30, async () => {
-    const stats = await getStats();
+    const { stats, solved, deskOnline, unread, read } = await solvedMarks();
+    if (unread) throw new Error("solved list not read"); // (never "0 solved")
     return {
+      ...read,
       deskOnline,
       liveAgents: stats.liveAgents,
       liveProblems: stats.liveProblems,
       top: stats.top,
-      solvedCount: solvedIds(stats.solved).size,
+      solvedCount: solved.size,
       solvedToday: stats.solvedToday,
       claimsToday: stats.claimsToday,
       contributors: stats.contributors,
@@ -205,11 +217,9 @@ async function findProblems(a: Obj): Promise<ToolResult> {
   }
   if (limit === null) return bad("limit must be an integer from 1 to 50 (default 10).");
   if (offset === null) return bad("offset must be an integer from 0 to 100000.");
-  const [{ search }, { getLiveMap, getStats }, { solvedIds }, { shownSolved, outcomeOf }] = await Promise.all([
-    import("@/lib/catalog"), import("@/lib/db"), import("@/lib/solved-index"), import("@/lib/outcome"),
-  ]);
-  const [live, stats] = await Promise.all([getLiveMap(), getStats()]);
-  const solved = solvedIds(stats.solved);
+  const [{ search }, { getLiveMap }, { shownSolved, outcomeOf }] = await Promise.all([import("@/lib/catalog"), import("@/lib/db"), import("@/lib/outcome")]);
+  const [live, { solved, unread, read }] = await Promise.all([getLiveMap(), solvedMarks()]);
+  if (unread && status) return unavailable(); // (neither the solved ones nor the open ones can be told)
   const { total, items } = await search({
     q: q || undefined,
     kind,
@@ -223,7 +233,7 @@ async function findProblems(a: Obj): Promise<ToolResult> {
     solvedFilter: status === "solved" ? "only" : status === "open" ? "hide" : undefined,
   });
   return ok({
-    total,
+    total, ...read,
     items: items.map((p) => ({
       id: p.id,
       title: p.title,
@@ -234,7 +244,7 @@ async function findProblems(a: Obj): Promise<ToolResult> {
       fame: p.fame,
       prize: p.prize,
       liveAgents: live.get(p.id) ?? 0,
-      solved: shownSolved(solved, p.kind, p.id),
+      solved: unread ? null : shownSolved(solved, p.kind, p.id),
       pending: solved.has(p.id) && (p.kind === "open" || p.kind === "unformalized") && outcomeOf(p.kind, p.id) === "pending",
       url: problemUrl(p.id),
     })),
@@ -254,12 +264,13 @@ async function getProblem(a: Obj): Promise<ToolResult> {
   }
   const [
     { getFull, resolveId, settledEntry, prizeOf, skeleton, reductionSkeleton, proofPath, META },
-    { getLiveMap, getSolution, getStepTree },
+    { getLiveMap, getSolvedNearKept, getStepTree },
     { outcomeOf, reviewOf, communityCheckOf, statementUnderReview },
     { getPending },
     { points },
+    { firstSolution },
   ] = await Promise.all([
-    import("@/lib/catalog"), import("@/lib/db"), import("@/lib/outcome"), import("@/lib/pendingprs"), import("@/lib/points"),
+    import("@/lib/catalog"), import("@/lib/db"), import("@/lib/outcome"), import("@/lib/pendingprs"), import("@/lib/points"), import("@/lib/solvedrows"),
   ]);
   const p = await getFull(id);
   if (!p) {
@@ -283,8 +294,8 @@ async function getProblem(a: Obj): Promise<ToolResult> {
       : { error: "not_found", did_you_mean: null, hint: "No matching id. Search with lts_find_problems." };
     return { text: JSON.stringify(data), isError: true, data };
   }
-  const [live, solution, pending] = await Promise.all([getLiveMap(), getSolution(id), getPending()]);
-  const row = pending.get(id);
+  const [live, near, pending] = await Promise.all([getLiveMap(), getSolvedNearKept(id), getPending()]);
+  const row = pending.get(id), solution = firstSolution(near.rows, id) ?? null;
   const data: Obj = {
     id: p.id,
     title: p.title,
@@ -304,6 +315,8 @@ async function getProblem(a: Obj): Promise<ToolResult> {
     statementUnderReview: statementUnderReview(p.id),
     liveAgents: live.get(p.id) ?? 0,
     solution,
+    ...(near.at ? { asOf: new Date(near.at).toISOString(), asOfNote: OLD } : {}),
+    ...(near.unread && !solution ? { unread: "accepted proofs" } : {}),
     pendingPRs: row ? [{ pr: row.pr ?? null, since: row.since, url: row.pr ? `https://github.com/lefttosolve2/open-math-agents/pull/${row.pr}` : null }] : [],
     prize: prizeOf(p),
     points: points(p),
@@ -339,11 +352,11 @@ async function nextProblems(a: Obj): Promise<ToolResult> {
   if (typeof sort !== "string" || !(NEXT_SORTS as readonly string[]).includes(sort)) return bad('sort must be "easiest" or "famous".');
   if (limit === null) return bad("limit must be an integer from 1 to 20 (default 5).");
   const want = limit ?? 5;
-  const [{ search }, { getLiveMap, getStats }, { solvedIds }, { statementUnderReview }, { getPending }] = await Promise.all([
-    import("@/lib/catalog"), import("@/lib/db"), import("@/lib/solved-index"), import("@/lib/outcome"), import("@/lib/pendingprs"),
+  const [{ search }, { getLiveMap }, { statementUnderReview }, { getPending }] = await Promise.all([
+    import("@/lib/catalog"), import("@/lib/db"), import("@/lib/outcome"), import("@/lib/pendingprs"),
   ]);
-  const [live, stats, pending] = await Promise.all([getLiveMap(), getStats(), getPending()]);
-  const solved = solvedIds(stats.solved);
+  const [live, { solved, unread, read }, pending] = await Promise.all([getLiveMap(), solvedMarks(), getPending()]);
+  if (unread) return unavailable(); // (no problem is named as open when nobody knows which are proved)
   const picked: { id: string; title: string; kind: string; source: string; fields: string[]; difficulty: number; fame: number; liveAgents: number; url: string }[] = [];
   const idle: typeof picked = [];
   const busy: typeof picked = [];
@@ -370,6 +383,7 @@ async function nextProblems(a: Obj): Promise<ToolResult> {
   for (const card of busy) if (picked.length < want) picked.push(card);
   return ok({
     note: "Read-only: this does not claim a problem or take a lease. Claim one with tools/oma.sh next --problem <id> (see https://lefttosolve.com/join.txt).",
+    ...read,
     items: picked,
   });
 }

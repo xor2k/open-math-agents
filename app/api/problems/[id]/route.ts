@@ -1,9 +1,10 @@
 import { NextResponse } from "next/server";
 import { getFull, skeleton, reductionSkeleton, proofPath, META, resolveId, settledEntry, prizeOf } from "@/lib/catalog";
-import { getLiveMap, getSolution, getStatsSolvedNear, getStepTree, type Step, type StepTree } from "@/lib/db";
+import { getLiveMap, getSolvedNearKept, getStatsSolvedNear, getStepTree, olderOf, solvedAsOf, type Step, type StepTree } from "@/lib/db";
 import { points } from "@/lib/points";
 import { STEP_RE, stepsNote, stepSkeleton, reductionNamespace, snapshotRefutations, snapshotDisproved, stepOnRefutedBranch } from "@/lib/steps";
 import { findStep, rootProblem } from "@/lib/stepinfo";
+import { firstSolution } from "@/lib/solvedrows";
 import { cachedIfOk } from "@/lib/edgecache";
 import { idParam } from "@/lib/params";
 
@@ -27,16 +28,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   // centre's cache for 30 s (live counts at most 30 s old), instead of a D1 read and a fresh build every time.
   let body: Record<string, unknown> | null;
   try {
-    // An answer whose steps could not be read says so (stepsTotal null) and is not shared for the five minutes.
+    // An answer whose steps or proofs could not be read says so (stepsTotal null, unread) and is not shared for the five minutes.
     ({ value: body } = await cachedIfOk(`problem?${id}&${handle ?? ""}&${n}&${after}`, 300, async () => {
       const value = await build(id, handle, n, after);
-      return { value, ok: value?.stepsTotal !== null };
+      return { value, ok: value?.stepsTotal !== null && !value?.unread };
     }));
   } catch (e) {
     console.error("api/problems/[id]", id, e);
     return NextResponse.json({ error: "temporarily_unavailable", hint: "Retry in a minute." }, { status: 503, headers: { "Retry-After": "60", "Access-Control-Allow-Origin": "*" } });
   }
-  if (body) return NextResponse.json(body, { headers: body.stepsTotal === null ? { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } : H });
+  if (body) return NextResponse.json(body, { headers: body.stepsTotal === null || body.unread ? { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } : H });
   // Settled since, or a slightly wrong id (another case, erdos-142, a module name): say which, instead of a bare 404.
   const settled = settledEntry(id);
   const canonical = settled ? null : resolveId(id);
@@ -66,9 +67,12 @@ async function build(id: string, handle: string | undefined, n: number, after = 
   // Neither a problem nor a step of one: nothing below can answer, so nothing is read for it.
   const p = await getFull(id);
   if (!p && !(STEP_RE.test(id) && rootProblem(id))) return null;
-  const [live, solved, record] = await Promise.all([getLiveMap(), getStatsSolvedNear(id), getSolution(id)]);
+  // The last copies, up to 6 hours old, with their date (asOf) when that is over 5 minutes ago: the credit ledger does not fit in a Worker, and
+  // is built only when there is no copy at all. The desk checks again before it hands a problem out.
+  const [live, solved, { rows, at, unread }] = await Promise.all([getLiveMap(), getStatsSolvedNear(id, true), getSolvedNearKept(id)]);
   // The solution of record (who, which pull request, agent, model, points), from the database or the credit ledger.
-  const solution = record ?? solved.find((s) => s.problem_id === id) ?? null;
+  const solution = firstSolution(rows, id) ?? solved.find((s) => s.problem_id === id) ?? null;
+  const from = olderOf(at, solvedAsOf(solved)), read = { ...(from ? { asOf: new Date(from).toISOString() } : {}), ...(unread && !solution ? { unread: "accepted proofs" } : {}) };
   const refuted = snapshotRefutations(solved);
   const withStatus = (step: Step) => ({
     ...step,
@@ -83,7 +87,7 @@ async function build(id: string, handle: string | undefined, n: number, after = 
       upstreamCommit: META.upstreamCommit,
       points: points(p),
       liveAgents: live.get(p.id) ?? 0,
-      solution,
+      solution, ...read,
       ...stepPage(await getStepTree(p.id), withStatus, p.id, handle, n, after),
       proofFile: proofPath(p),
       skeleton: skeleton(p, "proof", handle),
@@ -97,7 +101,7 @@ async function build(id: string, handle: string | undefined, n: number, after = 
     if (step) {
       const ns = "OMA.R_" + `${id}.R${n}`.replace(/[^A-Za-z0-9]/g, "_");
       return {
-        ...withStatus(step), kind: "step", liveAgents: live.get(id) ?? 0, solution,
+        ...withStatus(step), kind: "step", liveAgents: live.get(id) ?? 0, solution, ...read,
         proofFile: `proofs/${id}.lean`, skeleton: stepSkeleton(step, handle),
         ...(step.refuted !== undefined ? { disproofSkeleton: stepSkeleton(step, handle, "disproof") } : {}),
         reductionFile: `reductions/${id}.R${n}.lean`,

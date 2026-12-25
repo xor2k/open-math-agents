@@ -99,7 +99,7 @@ const LATE = '<p data-unread="proofs">could not be read</p>', RSC = { rsc: "1", 
 test("while the proofs cannot be read, a page is made at most once in 30 seconds, then asked again", async () => {
   for (const [path, headers, body, sent] of [
     ["/cs", {}, LATE], ["/chemistry/p/x", {}, LATE, { "x-vinext-cache": "MISS" }], ["/physics", {}, LATE], ["/physics/p/x", { "User-Agent": "Googlebot/2.1" }, LATE, { "x-vinext-cache": "MISS" }],
-    ["/cs/p/x/agent.txt", {}, `BRIEF${PROOFS_UNREAD}`, { "Content-Type": "text/plain" }], ["/physics/p/x?_rsc=1", RSC, '1:["$","p",null,{"data-unread":"proofs"}]', { "Content-Type": "text/x-component" }],
+    ["/cs/p/x/agent.txt", {}, `BRIEF${PROOFS_UNREAD}`, { "Content-Type": "text/plain" }], ["/p/x/agent.txt", {}, `BRIEF${PROOFS_UNREAD}`, { "Content-Type": "text/plain" }], ["/physics/p/x?_rsc=1", RSC, '1:["$","p",null,{"data-unread":"proofs"}]', { "Content-Type": "text/x-component" }],
   ]) {
     const w = worker(() => ({ body, headers: sent }));
     for (let i = 0; i < 5; i++) assert.equal((await w.get(path, headers)).text, body, path);

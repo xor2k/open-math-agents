@@ -259,16 +259,16 @@ function rscStore(url: URL, res: Response, key: Request, cache: Cache, ctx: Exec
 const RSC_ERROR = /[0-9a-f]:E\{"digest":/;
 // Nor is a profile whose details are being prepared (components/ProfileView.tsx data-partial): the next visitor asks again, and a complete copy stays.
 const PARTIAL = /data-partial(="1"|\\?":\\?"1)/;
-// Nor a problem's page or brief that says its steps could not be read (app/p/[id]/page.tsx data-unread, lib/pack.ts STEPS_UNREAD): kept,
+// Nor a problem's page or brief that says its steps or its proofs could not be read (app/p/[id]/page.tsx data-unread, lib/pack.ts STEPS_UNREAD, PROOFS_UNREAD_HERE): kept,
 // it would replace the last good copy, 6 hours for crawlers. Nor a science page that could not read the accepted proofs (components/AsOf.tsx).
-const UNREAD = /data-unread(="(steps|proofs)"|\\?":\\?"(steps|proofs)")|Reduction steps: they could not be read just now/;
+const UNREAD = /data-unread(="(steps|proofs)"|\\?":\\?"(steps|proofs)")|Reduction steps: they could not be read just now|NOTE: the accepted proofs could not be read just now/;
 const MAY_BE_UNREAD = /^\/(p\/[^/]+(\/agent\.txt)?|(cs|chemistry|physics)(\/p\/[^/]+)?)$/;
 const incomplete = (payload: string) => PARTIAL.test(payload) || UNREAD.test(payload);
 const unfinished = (payload: string) => RSC_ERROR.test(payload) || incomplete(payload);
 // A science page or brief that could not read the accepted proofs is kept 30 seconds under a key of its own, never in place of the page's copy:
 // while the proofs cannot be read, a data centre asks KV and the ledger again for a page at most that often, not once a visitor.
 const PROOFS_LATE = /data-unread(="proofs"|\\?":\\?"proofs")|NOTE: the accepted proofs could not be read just now/;
-const SCIENCE = /^\/(cs|chemistry|physics)(\/p\/[^/]+(\/agent\.txt)?)?$/;
+const SCIENCE = /^\/((cs|chemistry|physics)(\/p\/[^/]+(\/agent\.txt)?)?|p\/[^/]+\/agent\.txt)$/; // (and the brief of any problem)
 const LATE_TTL = 30;
 const lateKey = (key: Request) => new Request(key.url.replace(`${ORIGIN}/`, `${ORIGIN}/__late/`));
 const lateCopy = async (cache: Cache, key: Request, path: string): Promise<Response | undefined> => {

@@ -2,7 +2,7 @@ import "server-only";
 import { PROBLEMS, SOURCES } from "@/lib/catalog";
 import { SITE } from "@/lib/site";
 import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, COMPARE_ENABLED, CS_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, SUBMIT_ENABLED, VOTE_ENABLED } from "@/lib/flags";
-import { getLeaderboard2 } from "@/lib/db";
+import { getLeaderboardKept } from "@/lib/db";
 import { physicsProblems } from "@/lib/physics";
 import { biologyProblems } from "@/lib/biology";
 import { biologyChallenges } from "@/lib/biology-challenges";
@@ -75,10 +75,10 @@ function pageEntries(): SitemapEntry[] {
   ];
 }
 
-/** The contributors' pages, from the public leaderboard (cached, lib/db.ts). Empty when it cannot be read: the file then
+/** The contributors' pages, from the last public leaderboard whatever its age (lib/db.ts). Empty when it cannot be read: the file then
  * lists nothing for an hour rather than failing the whole sitemap. */
 async function profileEntries(): Promise<SitemapEntry[]> {
-  const rows = await getLeaderboard2().catch((e) => { console.error("sitemap profiles", e); return []; });
+  const rows = await getLeaderboardKept().catch((e) => { console.error("sitemap profiles", e); return []; });
   return profileSitemapEntries(SITE, rows);
 }
 

@@ -1,7 +1,7 @@
 import "server-only";
 import { env } from "cloudflare:workers";
 import { getProblem, resolveId, settledEntry } from "@/lib/catalog";
-import { getSolvedWhere, getStepsNearOrNull, type Step } from "@/lib/db";
+import { getSolvedWhere, getStepsNearOrNull, solvedAsOf, type Step } from "@/lib/db";
 import { ask, followList } from "@/lib/follow";
 import { domainProblem } from "@/lib/followdomain";
 import { ACCEPTED_LIST, followed, pathsOf, type Followed, type FollowKind, type ReceiptRow, type ResultRow, type Sources } from "@/lib/followcore";
@@ -66,8 +66,10 @@ export function followTitle(id: string): string {
   return title ? texPlain(title) : id;
 }
 
-export type FollowingPage = { since: string | null; rows: Followed[]; missing: string[] };
-/** What the page shows; null when the list itself cannot be read. Seen is recorded only when nothing was missing. */
+/** asOf: when the accepted proofs shown were counted, if that is over 5 minutes ago. */
+export type FollowingPage = { since: string | null; rows: Followed[]; missing: string[]; asOf?: number | null };
+/** What the page shows; null when the list itself cannot be read. Seen is recorded only when nothing was missing, and the accepted
+ * proofs are not over half an hour old: one accepted since is not on the page, and must still be new at the next visit (LATE_MS covers the shorter delays). */
 export async function readFollowing(session: string): Promise<FollowingPage | null> {
   const list = await followList(session);
   if (!list) return null;
@@ -76,7 +78,7 @@ export async function readFollowing(session: string): Promise<FollowingPage | nu
   const people = new Set(list.items.flatMap((f) => (f.kind === "person" ? [f.target] : [])));
   const none = Promise.resolve([]);
   const [solved, prs, steps, receipts] = await Promise.all([
-    part("solved", () => getSolvedWhere((id, handle) => set.has(id) || people.has(handle.toLowerCase()))),
+    part("solved", () => getSolvedWhere((id, handle) => set.has(id) || people.has(handle.toLowerCase()), true)),
     ids.length ? part("pull requests", async () => (await getPrList())?.prs ?? null) : none,
     ids.length ? part("steps", () => readSteps(ids)) : none,
     ids.length ? part("receipts", () => readReceipts(ids)) : none,
@@ -85,6 +87,7 @@ export async function readFollowing(session: string): Promise<FollowingPage | nu
   const results = ids.flatMap((id): ResultRow[] => getProblem(id) ? [] : domainProblem(id)?.results.map((r) => ({ id, by: r.by[0] ?? null, pr: r.pr, day: r.date, outcome: r.outcome })) ?? []);
   const src: Sources = { solved, prs, steps, receipts, results };
   const missing = [!solved && ACCEPTED_LIST, !prs && "open pull requests", !steps && "reductions", !receipts && "files sent through the site"].filter((x): x is string => !!x);
-  if (!missing.length) await ask("follow_visit", { session });
-  return { since: list.since, rows: followed(list.items, list.since, src, followTitle), missing };
+  const asOf = solvedAsOf(solved);
+  if (!missing.length && !(asOf && Date.now() - asOf > 1_800_000)) await ask("follow_visit", { session });
+  return { since: list.since, rows: followed(list.items, list.since, src, followTitle), missing, asOf };
 }

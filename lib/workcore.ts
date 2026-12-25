@@ -464,9 +464,14 @@ export function placeOf(handle: string, board: { handle: string }[] | null, rank
 }
 
 // --- the export --------------------------------------------------------------------------------------------------------
+/** When the points and proofs of the page were counted, if that is over 5 minutes ago (the older of the board and the profile's part of the ledger). */
+export function countedAt(w: Pick<Work, "board" | "profile">): number | null {
+  const at = [w.board.ok ? w.board.value.at : null, w.profile.ok && w.profile.value.value?.asOf ? Date.parse(w.profile.value.value.asOf) : null].filter((x): x is number => !!x);
+  return at.length ? Math.min(...at) : null;
+}
 /** Everything the page shows, as one object. A source that could not be read is null here and named in `missing`. */
 export function exportOf(w: Work, flagged?: (id: string) => boolean) {
-  const list = w.list.ok ? w.list.value : null;
+  const list = w.list.ok ? w.list.value : null, old = countedAt(w);
   const ctx = waitCtx(w, flagged);
   const p = w.profile.ok ? w.profile.value.value : null, known = w.profile.ok && w.profile.value.complete;
   const ranks = w.ranks.ok ? w.ranks.value : null, mineRank = ranks?.ranks[w.handle.toLowerCase()];
@@ -475,6 +480,7 @@ export function exportOf(w: Work, flagged?: (id: string) => boolean) {
   return {
     handle: w.handle,
     generated: new Date(w.at).toISOString(),
+    ...(old ? { asOf: new Date(old).toISOString() } : {}), // (the credited proofs and their points)
     missing,
     queue: list ? { listed: list.at, inLine: list.prs.filter((x) => x.st === "verdict").length, verdictsLastHour: list.queue.perHour ?? null } : null,
     openPullRequestsNote: UNLISTED,

@@ -2,7 +2,7 @@ import "server-only";
 import { env } from "cloudflare:workers";
 import { sha256Hex, type AuthConfig, type StoredIdentity } from "@/lib/authcore";
 import { cachedJSON, edgeCache, inBackground, joinFlight, jsonCacheRequest, type Flight } from "@/lib/edgecache";
-import { deskAside, getLeaderboardRead, getProfileRead, getSolvedWhole, type Leader2, type Profile } from "@/lib/db";
+import { deskAside, getLeaderboardKeptRead, getProfileRead, getSolvedWholeKept, solvedAsOf, type Leader2, type Profile } from "@/lib/db";
 import { pwTake } from "@/lib/passwordauth";
 import { githubNameLimits } from "@/lib/passwordcore";
 import { getPrList, submissionsOf, type PrList, type Submission } from "@/lib/submissions";
@@ -325,11 +325,12 @@ async function readFacts(handle: string, account: string): Promise<Facts> {
 }
 
 // The shared list behind every profile page; its ranks per day are computed once for everyone. Never from a list read in part: kept 6 hours,
-// it would show people below their place. The copy of before is shown instead (staleFor). v2: with everyone's points (a copy kept as v1 has none, and would leave them unknown for up to 6 hours).
+// it would show people below their place. The copy of before is shown instead (staleFor). From the last list, whole and at most 6 hours old, up to its own
+// day: the credit ledger, which does not fit in a Worker, is built for it only when there is no list at all. v2: with everyone's points (a copy kept as v1 has none, and would leave them unknown for up to 6 hours).
 const readRanks = () => cachedJSON<RankHistory>("work-ranks:v2", 6 * 3600, async () => {
-  const all = await getSolvedWhole();
+  const all = await getSolvedWholeKept();
   if (!all) throw new Error("solved list read in part");
-  return rankHistory(all, Date.now());
+  return rankHistory(all, solvedAsOf(all) ?? Date.now());
 }, { staleFor: 24 * 3600, global: true });
 
 export type TokenRow = { problem: string; model: string; input: number; output: number; at: number };
@@ -366,7 +367,8 @@ export type Work = {
   handle: string;
   at: number;
   profile: Part<{ value: Profile | null; complete: boolean }>;
-  board: Part<{ rows: Leader2[]; complete: boolean }>;
+  /** at: when it was counted, if that is over 5 minutes ago. */
+  board: Part<{ rows: Leader2[]; complete: boolean; at?: number | null }>;
   subs: Part<{ items: Submission[]; ledger: boolean }>;
   list: Part<PrList>;
   mine: Part<SiteMine>;
@@ -387,7 +389,7 @@ export type Work = {
  * while the session is still being checked: they do not depend on who is there, and readWork finds them there or under way.
  */
 export function warmWork(): void {
-  for (const read of [getPrList, () => getLeaderboardRead(), readRanks, readLine, readHours, readRecheck]) inBackground(read().catch(() => undefined), "work warm");
+  for (const read of [getPrList, () => getLeaderboardKeptRead(), readRanks, readLine, readHours, readRecheck]) inBackground(read().catch(() => undefined), "work warm");
 }
 
 /** What the page is for: nobody is shown a page without these, or without their having failed. */
@@ -426,7 +428,7 @@ export async function readWork(handle: string, account: string, read = part, wai
   const part = read;
   // GitHub gives the name as its owner spells it; the desk keeps it as it was typed there. The credits are read under the
   // board's spelling with the most points; not on the board, under the one they were given to, else GitHub's, then in lower case.
-  const boardP = part("board", async () => { const r = await getLeaderboardRead(); return { rows: r.value, complete: r.ok }; });
+  const boardP = part("board", async () => { const r = await getLeaderboardKeptRead(); return { rows: r.value, complete: r.ok, at: solvedAsOf(r.value) }; });
   const ranksP = part("ranks", readRanks);
   const low = handle.toLowerCase();
   // (the board stops at 500 people: the spellings of the others come from the credited proofs)

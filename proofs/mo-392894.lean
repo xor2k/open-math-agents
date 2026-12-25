@@ -10,26 +10,19 @@ d2(i, j) = |i^2 - j^2|. Proves the right shift operator has finite propagation
 for d1 but not for d2, separating the two metrics coarsely.
 -/
 
+-- Shorter proof by KoaOkano.
 open OMA.S_mo_392894
 
 theorem OMA.solution : type_of% @OMA.S_mo_392894.main := by
   constructor
   · refine ⟨1, ?_⟩
-    intro i j hij
-    unfold shiftOp
-    split_ifs with h
-    · exfalso
-      subst h
-      unfold d1 at hij
-      omega
-    · rfl
-  · rintro ⟨R, hR⟩
-    have hzero := hR R (R + 1) (by
+    intro i j h
+    unfold d1 at h
+    exact if_neg (by omega)
+  · rintro ⟨R,h⟩
+    have hR := h R (R+1) (by
       unfold d2
-      have hsq : ((R : ℤ) ^ 2 - ((R + 1 : ℕ) : ℤ) ^ 2) = -(2 * (R : ℤ) + 1) := by
-        push_cast
-        ring
-      rw [hsq]
+      push_cast
+      rw [show (R:ℤ)^2 - (R+1:ℤ)^2 = -(2*R+1) by ring]
       omega)
-    unfold shiftOp at hzero
-    simp at hzero
+    simp [shiftOp] at hR

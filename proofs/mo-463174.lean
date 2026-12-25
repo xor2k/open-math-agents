@@ -12,32 +12,28 @@ action on a second coordinate is allowed via arbitrary function coefficients.
 No identification of Morava coefficients or spectral sequence convergence.
 -/
 
-open OMA.S_mo_463174
-
+-- Shorter proof by KoaOkano.
 theorem OMA.solution : type_of% @OMA.S_mo_463174.main := by
   intro G _ _ A _
   constructor
   · intro f
-    constructor
-    · intro h
-      exact ⟨f 1, fun x => by simpa using h x 1⟩
-    · rintro ⟨a,ha⟩ g x
-      rw [ha,ha]
+    exact ⟨fun h => ⟨f 1,fun x => by simpa using h x 1⟩, by
+      rintro ⟨a,h⟩ g x
+      rw [h,h]⟩
   · intro c
     constructor
-    · intro hc
-      have h (g x : G) : c (x*g) 1 = c x 1 + c g x := by simpa using hc x g 1
+    · intro h
       refine ⟨fun x => c x 1, ?_, ?_, ?_⟩
-      · have he := h 1 1
-        rw [one_mul] at he
-        exact add_left_cancel (show c 1 1 + c 1 1 = c 1 1 + 0 by rw [add_zero]; exact he.symm)
+      · have e := h 1 1 1
+        simpa using e.symm
       · intro g x
         dsimp only
-        rw [h]
+        rw [h, one_mul]
         abel
       · intro d hd x
         dsimp only
-        rw [hd,one_mul,sub_add_cancel]
+        rw [hd,one_mul]
+        abel
     · rintro ⟨b,_,hb,_⟩ g k x
       rw [hb,hb,hb,mul_assoc]
       abel

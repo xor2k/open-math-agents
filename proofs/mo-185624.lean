@@ -1,180 +1,118 @@
 import OMAStatements.S_mo_185624
-import Mathlib
 
 open OMA.S_mo_185624
 
 theorem OMA.solution : type_of% @OMA.S_mo_185624.main := by
   refine ⟨?_, ?_, ?_⟩
-  · intro k _ V _ _ _ w F hanti h0 hlast
-    have hstep : ∀ p : Fin (w + 1),
-        Module.finrank k (F p.castSucc) =
-        Module.finrank k (F p.succ) +
-        Module.finrank k (F p.castSucc ⧸ (F p.succ).comap (F p.castSucc).subtype) := by
-      intro p
-      have hle : F p.succ ≤ F p.castSucc := hanti (Fin.castSucc_le_succ p)
-      let S : Submodule k (F p.castSucc) := (F p.succ).comap (F p.castSucc).subtype
-      have hadd := Submodule.finrank_quotient_add_finrank S
-      have heqS : Module.finrank k S = Module.finrank k (F p.succ) := by
-        let e : S ≃ₗ[k] F p.succ :=
-          { toFun := fun x => ⟨x.1.1, x.2⟩
-            invFun := fun y => ⟨⟨y.1, hle y.2⟩, y.2⟩
-            map_add' := fun _ _ => rfl
-            map_smul' := fun _ _ => rfl
-            left_inv := fun _ => rfl
-            right_inv := fun _ => rfl }
-        exact e.finrank_eq
-      rw [heqS] at hadd
-      dsimp only [S] at hadd
+  · intro k _ V _ _ _ w F hF htop hbot
+    let d (p : Fin (w + 1)) :=
+      Module.finrank k (F p.castSucc ⧸ (F p.succ).comap (F p.castSucc).subtype)
+    let r (p : Fin (w + 2)) := Module.finrank k (F p)
+    have step (p : Fin (w + 1)) : d p + r p.succ = r p.castSucc := by
+      have hp : F p.succ ≤ F p.castSucc := hF (by exact Nat.le_succ _)
+      let e : (F p.succ).comap (F p.castSucc).subtype ≃ₗ[k] F p.succ :=
+        { toFun := fun x => ⟨x.val.val, x.property⟩
+          invFun := fun x => ⟨⟨x.val, hp x.property⟩, x.property⟩
+          left_inv := fun _ => rfl
+          right_inv := fun _ => rfl
+          map_add' := fun _ _ => rfl
+          map_smul' := fun _ _ => rfl }
+      have he := e.finrank_eq
+      have hr := Submodule.finrank_quotient_add_finrank
+        ((F p.succ).comap (F p.castSucc).subtype)
+      dsimp [d, r]
       omega
-    have htel : ∀ m (hm : m ≤ w + 1),
-        Module.finrank k (F 0) =
-        Module.finrank k (F ⟨m, by omega⟩) +
-        ∑ p ∈ Finset.univ.filter (fun p : Fin (w + 1) => p.1 < m),
-          Module.finrank k (F p.castSucc ⧸ (F p.succ).comap (F p.castSucc).subtype) := by
-      intro m hm
-      induction m with
-      | zero => simp; rfl
-      | succ m ih =>
-        let idx : Fin (w + 1) := ⟨m, by omega⟩
-        have hfilt : Finset.univ.filter (fun p : Fin (w + 1) => p.1 < m + 1) =
-            insert idx (Finset.univ.filter (fun p : Fin (w + 1) => p.1 < m)) := by
-          ext p
-          simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_insert,
-            Fin.ext_iff, idx]
-          omega
-        have hnot : idx ∉ Finset.univ.filter (fun p : Fin (w + 1) => p.1 < m) := by
-          simp [idx]
-        rw [hfilt, Finset.sum_insert hnot]
-        have hs := hstep idx
-        have hih := ih (by omega)
-        change Module.finrank k (F idx.castSucc) =
-          Module.finrank k (F idx.succ) +
-          Module.finrank k (F idx.castSucc ⧸ (F idx.succ).comap (F idx.castSucc).subtype) at hs
-        change Module.finrank k (F 0) =
-          Module.finrank k (F idx.castSucc) +
-          ∑ p ∈ Finset.univ.filter (fun p : Fin (w + 1) => p.1 < m), _ at hih
-        change Module.finrank k (F 0) =
-          Module.finrank k (F idx.succ) + _
-        omega
-    have h := htel (w + 1) le_rfl
-    have hfull : Finset.univ.filter (fun p : Fin (w + 1) => p.1 < w + 1) = Finset.univ := by
-      ext p; simp; exact Nat.lt_succ_iff.mp p.2
-    rw [hfull, h0, finrank_top] at h
-    have hb : F ⟨w + 1, by omega⟩ = ⊥ := hlast
-    rw [hb, finrank_bot, zero_add] at h
-    exact h
-  · intro w h hsym
-    have hpair : ∀ (s : Finset (Fin (w + 1))),
-        (∀ p ∈ s, p.1 < w - p.1) →
-        (∑ p ∈ s, h p) + (∑ p ∈ s, h (Fin.rev p)) = ∑ p ∈ s ∪ s.image Fin.rev, h p := by
-      intro s hs
-      have hdisj : Disjoint s (s.image Fin.rev) := by
-        rw [Finset.disjoint_left]
-        intro p hp hpr
-        obtain ⟨q, hq, hqp⟩ := Finset.mem_image.mp hpr
-        have h1 := hs p hp
-        have h2 := hs q hq
-        have hval : p.1 = w - q.1 := by
-          rw [← hqp, Fin.val_rev]; omega
-        omega
-      rw [Finset.sum_union hdisj, Finset.sum_image (fun a _ b _ hab => Fin.rev_injective hab)]
+    have hs := Finset.sum_congr (s₁ := Finset.univ) rfl (fun p _ => step p)
+    rw [Finset.sum_add_distrib] at hs
+    have ha := Fin.sum_univ_succ r
+    have hb := Fin.sum_univ_castSucc r
+    have h0 : r 0 = Module.finrank k V := by
+      change Module.finrank k (F 0) = Module.finrank k V
+      rw [htop, finrank_top]
+    have hl : r (Fin.last (w + 1)) = 0 := by simp [r, hbot]
+    change Module.finrank k V = ∑ p : Fin (w + 1), d p
+    omega
+  · intro w h hh
+    classical
+    let lo (p : Fin (w + 1)) := if p.val < (Fin.rev p).val then h p else 0
+    let hi (p : Fin (w + 1)) := if (Fin.rev p).val < p.val then h p else 0
+    let mid (p : Fin (w + 1)) := if p = Fin.rev p then h p else 0
+    have swap (p : Fin (w + 1)) : hi (Fin.rev p) = lo p := by
+      simp only [hi, lo, Fin.rev_rev, ← hh p]
+    have hs : ∑ p, hi p = ∑ p, lo p := by
+      calc
+        _ = ∑ p, hi (Fin.rev p) := (Equiv.sum_comp Fin.revPerm hi).symm
+        _ = _ := Finset.sum_congr rfl (fun p _ => swap p)
+    have split (p : Fin (w + 1)) : h p = (lo p + hi p) + mid p := by
+      rcases lt_trichotomy p.val (Fin.rev p).val with hp | hp | hp
+      · have hn : p ≠ Fin.rev p := fun he => (ne_of_lt hp) (congrArg Fin.val he)
+        simp only [lo, hi, mid, if_pos hp, if_neg (not_lt_of_gt hp), if_neg hn, add_zero]
+      · have he : p = Fin.rev p := Fin.ext hp
+        have hn₁ : ¬ p.val < (Fin.rev p).val := by omega
+        have hn₂ : ¬ (Fin.rev p).val < p.val := by omega
+        simp only [lo, hi, mid, if_neg hn₁, if_neg hn₂, if_pos he, zero_add]
+      · have hn : p ≠ Fin.rev p := fun he => (ne_of_gt hp) (congrArg Fin.val he)
+        simp only [lo, hi, mid, if_neg (not_lt_of_gt hp), if_pos hp, if_neg hn, zero_add, add_zero]
+    have total := Finset.sum_congr (s₁ := Finset.univ) rfl (fun p _ => split p)
+    rw [Finset.sum_add_distrib, Finset.sum_add_distrib, hs] at total
+    have fixed (p : Fin (w + 1)) : p = Fin.rev p ↔ 2 * p.val = w := by
+      rw [Fin.ext_iff, Fin.val_rev]
+      have := p.isLt
+      omega
     constructor
-    · rintro ⟨m, rfl⟩
-      let s : Finset (Fin (2 * m + 1 + 1)) := Finset.univ.filter fun p => p.1 ≤ m
-      have hlt : ∀ p ∈ s, p.1 < (2 * m + 1) - p.1 := by
-        intro p hp
-        have : p.1 ≤ m := (Finset.mem_filter.mp hp).2
+    · rintro ⟨m, hm⟩
+      have hz (p : Fin (w + 1)) : mid p = 0 := by
+        apply if_neg
+        intro hp
+        have := (fixed p).mp hp
         omega
-      have hunion : s ∪ s.image Fin.rev = Finset.univ := by
-        ext p
-        simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_univ, true_and,
-          Finset.mem_image, iff_true, s]
-        by_cases hp : p.1 ≤ m
-        · exact Or.inl hp
-        · right
-          refine ⟨Fin.rev p, ?_, Fin.rev_rev p⟩
-          rw [Fin.val_rev]; omega
-      have hsum := hpair s hlt
-      rw [hunion] at hsum
-      have heq : ∑ p ∈ s, h (Fin.rev p) = ∑ p ∈ s, h p :=
-        Finset.sum_congr rfl fun p _ => (hsym p).symm
-      rw [heq] at hsum
-      exact ⟨∑ p ∈ s, h p, hsum.symm⟩
+      simp only [hz, Finset.sum_const_zero, add_zero] at total
+      exact ⟨∑ p, lo p, total⟩
     · intro m hw
-      subst hw
-      let mid : Fin (2 * m + 1) := ⟨m, by omega⟩
-      let s : Finset (Fin (2 * m + 1)) := Finset.univ.filter fun p => p.1 < m
-      have hlt : ∀ p ∈ s, p.1 < 2 * m - p.1 := by
-        intro p hp
-        have : p.1 < m := (Finset.mem_filter.mp hp).2
+      let c : Fin (w + 1) := ⟨m, by omega⟩
+      have hc (p : Fin (w + 1)) : p = Fin.rev p ↔ p = c := by
+        rw [fixed, Fin.ext_iff]
+        change 2 * p.val = w ↔ p.val = m
         omega
-      have hunion : insert mid (s ∪ s.image Fin.rev) = Finset.univ := by
-        ext p
-        simp only [Finset.mem_insert, Finset.mem_union, Finset.mem_filter, Finset.mem_univ,
-          true_and, Finset.mem_image, iff_true, s, mid, Fin.ext_iff]
-        by_cases h1 : p.1 = m
-        · exact Or.inl h1
-        · right
-          by_cases h2 : p.1 < m
-          · exact Or.inl h2
-          · right
-            refine ⟨Fin.rev p, ?_, congrArg Fin.val (Fin.rev_rev p)⟩
-            rw [Fin.val_rev]; omega
-      have hnot : mid ∉ s ∪ s.image Fin.rev := by
-        simp only [Finset.mem_union, Finset.mem_filter, Finset.mem_univ, true_and,
-          Finset.mem_image, s, mid]
-        rintro (h1 | ⟨q, hq, hqm⟩)
-        · omega
-        · have : q.1 < m := hq
-          have hval : 2 * m + 1 - (q.1 + 1) = m := by
-            have := congrArg Fin.val hqm
-            rwa [Fin.val_rev] at this
-          omega
-      have hsum := hpair s hlt
-      have htot : ∑ p : Fin (2 * m + 1), h p = h mid + (∑ p ∈ s, h p + ∑ p ∈ s, h p) := by
-        rw [← hunion, Finset.sum_insert hnot, ← hsum]
-        have heq : ∑ p ∈ s, h (Fin.rev p) = ∑ p ∈ s, h p :=
-          Finset.sum_congr rfl fun p _ => (hsym p).symm
-        rw [heq]
-      rw [htot]
-      change (h mid + (∑ p ∈ s, h p + ∑ p ∈ s, h p)) % 2 = h mid % 2
+      have hm : ∑ p, mid p = h c := by
+        simp [mid, hc]
+      have ht : (∑ p, h p) = ((∑ p, lo p) + (∑ p, lo p)) + h c :=
+        total.trans (congrArg (fun n => ((∑ p, lo p) + (∑ p, lo p)) + n) hm)
+      change (∑ p, h p) % 2 = h c % 2
+      rw [ht]
       omega
   · intro q hq w1 w2 lam1 lam2
-    have hqpos : 0 < q := by linarith
-    have hs_pos : 0 < Real.sqrt q := Real.sqrt_pos.mpr hqpos
-    have hs_gt1 : 1 < Real.sqrt q := by
-      rw [← Real.sqrt_one]
-      exact Real.sqrt_lt_sqrt (by norm_num) hq
+    have hq0 : 0 < q := by linarith
+    have hs0 : 0 < Real.sqrt q := Real.sqrt_pos.2 hq0
+    have hs1 : 1 < Real.sqrt q := by
+      nlinarith [Real.sq_sqrt hq0.le]
+    have hc : (q : ℂ) = (Real.sqrt q : ℂ) ^ (2 : ℤ) := by
+      rw [zpow_ofNat]
+      exact_mod_cast (Real.sq_sqrt hq0.le).symm
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
     · intro h1 h2
-      unfold IsPure at h1 h2 ⊢
-      rw [norm_mul, h1, h2, zpow_add₀ hs_pos.ne']
+      unfold IsPure at *
+      rw [norm_mul, h1, h2, zpow_add₀ hs0.ne']
     · intro h1
-      unfold IsPure at h1 ⊢
+      unfold IsPure at *
       rw [norm_inv, h1, zpow_neg]
     · intro h1
-      unfold IsPure at h1 ⊢
-      rw [norm_mul, norm_inv, Complex.norm_real, Real.norm_of_nonneg hqpos.le, h1]
-      have hqinv : q⁻¹ = Real.sqrt q ^ (-2 : ℤ) := by
-        rw [zpow_neg, zpow_two, Real.mul_self_sqrt hqpos.le]
-      rw [hqinv, ← zpow_add₀ hs_pos.ne', show -2 + w1 = w1 - 2 by omega]
+      unfold IsPure at *
+      rw [norm_mul, norm_inv, Complex.norm_real, Real.norm_of_nonneg hq0.le, h1,
+        zpow_sub₀ hs0.ne', zpow_ofNat, Real.sq_sqrt hq0.le, div_eq_mul_inv, mul_comm]
     · intro h1 h2
-      unfold IsPure at h1 h2
-      have heq : Real.sqrt q ^ w1 = Real.sqrt q ^ w2 := h1.symm.trans h2
-      exact zpow_right_injective₀ hs_pos hs_gt1.ne' heq
+      exact (zpow_right_strictMono₀ hs1).injective (h1.symm.trans h2)
     · intro h1
+      have hn : lam1 ≠ 0 := by
+        intro hz
+        have hp := zpow_pos hs0 w1
+        simp [IsPure, hz] at h1
+        exact hp.ne' h1.symm
+      apply (div_eq_iff hn).2
+      rw [mul_comm]
+      change (q : ℂ) ^ w1 = lam1 * (starRingEnd ℂ) lam1
+      rw [Complex.mul_conj]
       unfold IsPure at h1
-      have hnorm_sq : (lam1 * star lam1 : ℂ) = (q : ℂ) ^ w1 := by
-        have hmul : lam1 * star lam1 = ((‖lam1‖ : ℝ) : ℂ) ^ 2 := by
-          rw [mul_comm, Complex.star_def, ← Complex.normSq_eq_conj_mul_self, Complex.normSq_eq_norm_sq]
-          push_cast; rfl
-        rw [hmul, h1]
-        have hr : (Real.sqrt q ^ w1) ^ (2 : ℕ) = q ^ w1 := by
-          rw [← zpow_natCast, ← zpow_mul, mul_comm, zpow_mul, zpow_natCast, Real.sq_sqrt hqpos.le]
-        exact_mod_cast hr
-      have hne : lam1 ≠ 0 := by
-        intro h0
-        rw [h0, norm_zero] at h1
-        exact (zpow_pos hs_pos w1).ne' h1.symm
-      rw [div_eq_iff hne, mul_comm]
-      exact hnorm_sq.symm
+      rw [Complex.normSq_eq_norm_sq, h1, hc, ← zpow_mul, mul_comm (2 : ℤ), zpow_mul]
+      push_cast
+      simp

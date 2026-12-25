@@ -21,6 +21,7 @@ const STUBS = {
     export const deskCall = async (fn, a) => T.answer(fn, a);
     export const deskAside = async (fn, a) => { T.calls.push([fn, a]); const r = T.answer(fn, a); if (r instanceof Error) throw r; return r; };
     export const getSolvedWhere = async (keep) => T.solved && T.solved.filter((s) => keep(s.problem_id, s.handle));
+    export const solvedAsOf = () => T.proofsAt ?? null;
     export const getStepsNearOrNull = async () => T.steps;`,
   // hooks without a page: one component, drawn again by hand (the test of the button)
   "follow:hooks": `const T = globalThis.__follow;
@@ -28,6 +29,7 @@ const STUBS = {
     export const useRef = (v) => useState({ current: v })[0];
     export const useEffect = (f, on) => { const [o, set] = useState({ on: null }); if (JSON.stringify(o.on) !== JSON.stringify(on)) { o.end?.(); o.on = on; o.end = f(); } };`,
   "@/components/Link": "export default (p) => p.children;",
+  "@/components/AsOf": "export default (p) => p.at ? `counted at ${p.at}` : null;",
   "@/lib/catalog": "const P = { 'mo-1': { title: 'A $x^2$ problem' }, X: { title: 'X' } }; export const getProblem = (id) => P[id]; export const settledEntry = () => null; export const resolveId = (id) => (id === 'old-1' ? 'mo-1' : null);",
   "@/lib/followdomain": "const P = { 'bb84-x': { title: 'A physics problem', results: [{ by: ['Ann'], pr: 5, date: '2026-12-21', outcome: 'certified' }] } }; export const domainProblem = (id) => P[id] ?? null;",
   "@/lib/submissions": "export const getPrList = async () => globalThis.__follow.prs && { prs: globalThis.__follow.prs };",
@@ -171,6 +173,13 @@ test("the page: a visit is recorded only when everything was read", async () => 
   T.calls.length = 0;
   let p = await lib.readFollowing("s");
   assert.deepEqual([p.missing, p.rows.map((r) => r.freshTotal), T.calls.map((c) => c[0])], [[], [1, 1], ["follow_list", "follow_visit"]]);
+  // From an old copy of the accepted proofs: dated; over half an hour old, the visit is not recorded, so that a proof accepted since is still new next time.
+  for (const [min, seen] of [[10, true], [31, false], [300, false]]) {
+    T.calls.length = 0; T.proofsAt = Date.now() - min * 60_000;
+    const late = await lib.readFollowing("s");
+    assert.deepEqual([late.asOf, late.missing, T.calls.some((c) => c[0] === "follow_visit")], [T.proofsAt, [], seen], `${min} minutes`);
+  }
+  T.proofsAt = null; T.calls.length = 0;
   assert.equal(p.rows[1].news[0].text, `Proof accepted: ${lib.followTitle("mo-1")}`);
   T.prs = null; T.calls.length = 0;
   p = await lib.readFollowing("s");

@@ -14,7 +14,7 @@ const STUBS = {
   "@/lib/d1": "export const upstreamFileFromDb = async () => null;",
   "@/lib/stepinfo": "export const findStep = async () => null;",
   "@/lib/team": "export const deadEnds = async () => [], getBoard = async () => null;",
-  "@/lib/db": "export const getEvents = async () => [], getLiveMap = async () => new Map(), getSolvedNear = async () => globalThis.__brief.solved, getStepTree = async () => ({ steps: [] }), isActive = async () => true;",
+  "@/lib/db": "export const getEvents = async () => [], getLiveMap = async () => new Map(), getSolvedNearKept = async () => ({ rows: globalThis.__brief.solved, at: globalThis.__brief.at, unread: globalThis.__brief.unread }), getStepTree = async () => ({ steps: [] }), isActive = async () => true;",
   "@/lib/outcome": "export const outcomeOf = () => globalThis.__brief.outcome;",
   "@/lib/reported": "export const reportedIds = () => globalThis.__brief.reported();",
   "@/lib/handoutstop": "export const handoutStop = () => globalThis.__brief.stop;",
@@ -28,9 +28,9 @@ registerHooks({
   },
   load: (url, ctx, next) => (url.startsWith("stub:") ? { source: STUBS[url.slice(5)], shortCircuit: true, format: "module" } : next(url, ctx)),
 });
-const { buildBrief } = await import("../lib/pack.ts");
+const { buildBrief, PROOFS_UNREAD_HERE } = await import("../lib/pack.ts");
 const ROW = { problem_id: "Demo.one", handle: "someone", polarity: "proof", pr_url: "https://example.invalid/pull/1#closed", points: 10, created_at: "2026-12-01T00:00:00Z" };
-beforeEach(() => Object.assign(S, { solved: [], outcome: "open", stop: null, reported: async () => [] }));
+beforeEach(() => Object.assign(S, { solved: [], at: null, unread: false, outcome: "open", stop: null, reported: async () => [] }));
 
 test("reported solved elsewhere: said before the work begins, as not confirmed, and never as solved", async () => {
   S.reported = async () => ["Demo.one"];
@@ -66,4 +66,17 @@ test("a proof accepted whose statement nobody has confirmed: named, credited, no
 test("a confirmed one is still already solved", async () => {
   Object.assign(S, { solved: [ROW], outcome: "solved" });
   assert.match(await buildBrief("Demo.one"), /== STATUS: ALREADY SOLVED =[\s\S]*Solved by @someone/);
+});
+test("an old copy of the accepted proofs is dated, one that could not be read is said: before anything else, and never when there is nothing to say", async () => {
+  const now = /Accepted proofs as of|accepted proofs could not be read/;
+  assert.doesNotMatch(await buildBrief("Demo.one"), now);
+  S.at = Date.parse("2026-12-24T18:05:30Z");
+  assert.match(await buildBrief("Demo.one"), /^LEFT TO SOLVE.*\n.*\nAccepted proofs as of 2026-12-24 18:05 UTC: a newer one may be missing here\. tools\/oma\.sh next checks again/);
+  Object.assign(S, { at: null, unread: true });
+  const t = await buildBrief("Demo.one");
+  assert.ok(t.split("\n")[2].startsWith(PROOFS_UNREAD_HERE)); assert.match(t, /This problem may already have one: ask again in a minute\./);
+  // a proof that was found is shown, whatever else could not be read
+  Object.assign(S, { solved: [ROW], outcome: "solved" });
+  const solved = await buildBrief("Demo.one");
+  assert.match(solved, /ALREADY SOLVED/); assert.doesNotMatch(solved, now);
 });

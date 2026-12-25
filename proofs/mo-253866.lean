@@ -12,32 +12,23 @@ This is the algebraic degree-zero model only, without higher operations,
 derived fixed points or a topological rotation group.
 -/
 
-open OMA.S_mo_253866
-
+-- Shorter proof by KoaOkano.
 theorem OMA.solution : type_of% @OMA.S_mo_253866.main := by
   intro R G _ _ ρ End Z
-  have act (f : End) (x : R) : f.val x = x * f.val 1 := by
-    simpa using f.property.2.1 x 1 1
-  let ev : End → Z := fun f => ⟨f.val 1, by
-    constructor
-    · intro x
-      rw [← act]
-      simpa using f.property.2.1 1 1 x
-    · intro g
-      simpa using (f.property.2.2 g 1).symm⟩
-  let back : Z → End := fun z => ⟨fun x => x*z.val, by
-    refine ⟨fun x y => add_mul x y _, ?_, ?_⟩
-    · intro a x b
-      simp only [mul_assoc]
-      rw [z.property.1 b]
-    · intro g x
-      rw [map_mul,z.property.2]⟩
-  let e : End ≃ Z := ⟨ev,back,by
-    intro f
-    exact Subtype.ext (funext fun x => (act f x).symm),by
-    intro z
-    exact Subtype.ext (one_mul z.val)⟩
-  refine ⟨e,fun _ => rfl,fun _ _ => rfl,?_⟩
-  intro f k x
-  change f.val (k.val x) = x * (k.val 1 * f.val 1)
-  rw [act f,act k,mul_assoc]
+  have h (f : End) (x : R) : f.1 x = x * f.1 1 := by
+    simpa using f.2.2.1 x 1 1
+  let e : End ≃ Z := {
+    toFun := fun f => ⟨f.1 1, fun x => by
+      rw [← h]
+      simpa using f.2.2.1 1 1 x, fun g => by
+        simpa using (f.2.2.2 g 1).symm⟩
+    invFun := fun z => ⟨fun x => x*z.1, fun x y => add_mul x y _, fun a x b => by
+      dsimp
+      rw [mul_assoc (a*x), z.2.1 b, ← mul_assoc, mul_assoc a x], fun g x => by
+        rw [map_mul,z.2.2]⟩
+    left_inv := fun f => Subtype.ext (funext fun x => (h f x).symm)
+    right_inv := fun z => Subtype.ext (one_mul z.1)
+  }
+  exact ⟨e, fun _ => rfl, fun _ _ => rfl, fun f k x => by
+    change f.1 (k.1 x) = x * (k.1 1 * f.1 1)
+    rw [h f, h k x, mul_assoc]⟩

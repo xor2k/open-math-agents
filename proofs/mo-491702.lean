@@ -1,51 +1,34 @@
 import OMAStatements.S_mo_491702
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_491702.main := by
-  have hsq24 : ∀ p : ℕ, Nat.Prime p → 5 ≤ p → p ^ 2 % 24 = 1 := by
-    intro p hp hp5
-    have h2 : ¬ 2 ∣ p := fun hd ↦ by
-      have := (Nat.prime_dvd_prime_iff_eq (by decide) hp).mp hd; omega
-    have h3 : ¬ 3 ∣ p := fun hd ↦ by
-      have := (Nat.prime_dvd_prime_iff_eq (by decide) hp).mp hd; omega
-    have hm2 : p % 2 = 1 := by omega
-    have hm3 : p % 3 = 1 ∨ p % 3 = 2 := by omega
-    have hmod8 : p ^ 2 % 8 = 1 := by
-      have hr : p % 8 = 1 ∨ p % 8 = 3 ∨ p % 8 = 5 ∨ p % 8 = 7 := by omega
-      rw [Nat.pow_mod]
-      rcases hr with h | h | h | h <;> rw [h]
-    have hmod3 : p ^ 2 % 3 = 1 := by
-      rw [Nat.pow_mod]
-      rcases hm3 with h | h <;> rw [h]
-    omega
-  refine ⟨hsq24, ?_, ?_, ?_⟩
-  · intro s p hp
-    have hsum : (∑ i : Fin s, p i ^ 2) ≡ (∑ _i : Fin s, 1) [MOD 24] :=
-      Nat.ModEq.sum fun i _ ↦ by
-        change p i ^ 2 % 24 = 1 % 24
-        rw [hsq24 (p i) (hp i).1 (hp i).2]
-    simpa [Nat.ModEq] using hsum
-  · intro s k p hp
-    have hsum : (∑ i : Fin s, p i ^ k) ≡ (∑ _i : Fin s, 1) [MOD 2] :=
-      Nat.ModEq.sum fun i _ ↦ by
-        have h2 : ¬ 2 ∣ p i := fun hd ↦ by
-          have := (Nat.prime_dvd_prime_iff_eq (by decide) (hp i).1).mp hd
-          have := (hp i).2; omega
-        have hm : p i ≡ 1 [MOD 2] := by change p i % 2 = 1 % 2; omega
-        simpa using hm.pow k
-    simpa [Nat.ModEq] using hsum
-  · intro s k hk p hp
-    obtain ⟨m, rfl⟩ := hk
-    have hsum : (∑ i : Fin s, p i ^ (2 * m)) ≡ (∑ _i : Fin s, 1) [MOD 3] :=
-      Nat.ModEq.sum fun i _ ↦ by
-        have h3 : ¬ 3 ∣ p i := fun hd ↦ by
-          have := (Nat.prime_dvd_prime_iff_eq (by decide) (hp i).1).mp hd
-          have := (hp i).2; omega
-        have hsq3 : p i ^ 2 ≡ 1 [MOD 3] := by
-          change p i ^ 2 % 3 = 1 % 3
-          rw [Nat.pow_mod]
-          have : p i % 3 = 1 ∨ p i % 3 = 2 := by omega
-          rcases this with h | h <;> rw [h]
-        rw [pow_mul]
-        simpa using hsq3.pow m
-    simpa [Nat.ModEq] using hsum
+  have sq (p : ℕ) (hp : p.Prime) (h : 5 ≤ p) : p ^ 2 % 24 = 1 := by
+    have h2 : ¬ 2 ∣ p := fun hc => absurd ((Nat.dvd_prime hp).mp hc) (by omega)
+    have h3 : ¬ 3 ∣ p := fun hc => absurd ((Nat.dvd_prime hp).mp hc) (by omega)
+    have table : ∀ r : Fin 24, ¬ 2 ∣ r.val → ¬ 3 ∣ r.val → r.val^2 % 24 = 1 := by decide
+    rw [Nat.pow_mod]
+    exact table ⟨p%24,by omega⟩ (by dsimp; omega) (by dsimp; omega)
+  have sums {s d : ℕ} (f : Fin s → ℕ) (h : ∀ i, f i ≡ 1 [MOD d]) :
+      (∑ i, f i) % d = s % d := by
+    suffices q : ∀ t : Finset (Fin s), ∑ i ∈ t, f i ≡ t.card [MOD d] by
+      simpa [Nat.ModEq] using q Finset.univ
+    intro t
+    induction t using Finset.induction_on with
+    | empty => simp [Nat.ModEq]
+    | @insert i t hi ih =>
+      rw [Finset.sum_insert hi, Finset.card_insert_of_notMem hi, Nat.add_comm t.card]
+      exact (h i).add ih
+  refine ⟨sq, ?_, ?_, ?_⟩
+  · intro s p h
+    exact sums (fun i => p i ^ 2) (fun i => sq _ (h i).1 (h i).2)
+  · intro s k p h
+    apply sums
+    intro i
+    have a : p i ≡ 1 [MOD 2] := (h i).1.eq_two_or_odd.resolve_left (by have := (h i).2; omega)
+    simpa using a.pow k
+  · rintro s _ ⟨k,rfl⟩ p h
+    apply sums
+    intro i
+    rw [pow_mul]
+    have q := sq _ (h i).1 (h i).2
+    have a : p i ^ 2 ≡ 1 [MOD 3] := by unfold Nat.ModEq; omega
+    simpa using a.pow k

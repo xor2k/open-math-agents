@@ -1,40 +1,21 @@
 import OMAStatements.S_mo_98154
-import Mathlib
 
 open OMA.S_mo_98154
 
 theorem OMA.solution : type_of% @OMA.S_mo_98154.main := by
-  have hneg : ∀ g m : ℕ, 2 ≤ g → 2 ≤ m → omegaDeg g (1 - (m : ℤ)) < 0 := by
-    intro g m hg hm
-    unfold omegaDeg
-    nlinarith
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
+  have neg (g m : ℕ) (hg : 2 ≤ g) (hm : 2 ≤ m) : omegaDeg g (1 - m) < 0 :=
+    mul_neg_of_neg_of_pos (by omega) (by omega)
+  refine ⟨?_, ?_, ?_, by decide, ?_⟩
   · intro g m hg hm
-    refine ⟨hneg g m hg hm, ?_, ?_⟩
-    · cases m with
-      | zero => omega
-      | succ m =>
-        cases m with
-        | zero => omega
-        | succ m => rfl
-    · cases m with
-      | zero => omega
-      | succ m =>
-        cases m with
-        | zero => omega
-        | succ m => rfl
+    refine ⟨neg g m hg hm, ?_⟩
+    obtain ⟨a,rfl⟩ := Nat.exists_eq_add_of_le hm
+    rw [Nat.add_comm]
+    exact ⟨rfl,rfl⟩
   · intro g m _
-    unfold h0Omega h1Omega omegaDeg
-    cases m with
-    | zero => simp
-    | succ m =>
-      cases m with
-      | zero => simp; ring
-      | succ m => push_cast; ring
+    match m with
+    | 0 | 1 | _+2 => simp [h0Omega,h1Omega,omegaDeg] <;> ring
   · intro g hg
     unfold omegaDeg
     omega
-  · unfold omegaDeg
-    norm_num
-  · intro g h1 hg hvan m hm
-    exact hvan (m : ℤ) (hneg g m hg hm)
+  · intro g h hg hv m hm
+    exact hv _ (neg g m hg hm)
