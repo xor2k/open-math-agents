@@ -1,12 +1,13 @@
 import OMAStatements.S_mo_288943
 import Mathlib
 
-open AlgebraicGeometry TensorProduct OMA.S_mo_288943
+open AlgebraicGeometry TensorProduct
 
-namespace Aux288943
+namespace OMA_Helpers
+open OMA.S_mo_288943
 
-lemma no_pairing {A B : Type} [AddCommGroup A] [AddCommGroup B] (a : A) (ha : a ≠ 0) (n : ℕ)
-    (hn : n ≠ 0) (h : n • a = 0) (p : A →ₗ[ℤ] B →ₗ[ℤ] ℤ) :
+theorem no_pair {A B : Type} [AddCommGroup A] [AddCommGroup B] (a : A) (ha : a ≠ 0)
+    (n : ℕ) (hn : n ≠ 0) (h : n • a = 0) (p : A →ₗ[ℤ] B →ₗ[ℤ] ℤ) :
     ¬ Function.Injective p ∧ ¬ p.IsPerfPair := by
   have key : ¬ Function.Injective p := by
     intro hp
@@ -14,99 +15,84 @@ lemma no_pairing {A B : Type} [AddCommGroup A] [AddCommGroup B] (a : A) (ha : a 
     apply hp
     rw [map_zero]
     ext b
-    have h1 : n • p a b = 0 := by
-      rw [← LinearMap.smul_apply, ← map_nsmul, h, map_zero, LinearMap.zero_apply]
-    rcases smul_eq_zero.1 h1 with h2 | h2
-    · exact absurd h2 hn
-    · simpa using h2
-  exact ⟨key, fun hp => key hp.bijective_left.1⟩
+    have h1 : n • (p a b) = 0 := by
+      rw [← LinearMap.smul_apply, ← map_nsmul, h]
+      simp
+    simpa [hn] using h1
+  exact ⟨key, fun hp => key hp.bijective_left.injective⟩
 
-lemma not_inj {k : Type} [Field k] (a b : kˣ) (hab : (a : k) + b = 1) {A : Type} [AddCommGroup A]
-    (β : UnitsSquare k →+ A) (h : β (Additive.ofMul a ⊗ₜ[ℤ] Additive.ofMul b) ≠ 0) :
+theorem not_inj {k : Type} [Field k] {M : Type} [AddCommGroup M] (a b : kˣ)
+    (hab : (a : k) + b = 1) (f : UnitsSquare k →+ M)
+    (hf : f (Additive.ofMul a ⊗ₜ[ℤ] Additive.ofMul b) ≠ 0) :
     ¬ Function.Injective (QuotientAddGroup.mk : UnitsSquare k → MilnorK2 k) := by
-  intro hi
-  apply h
-  have h0 : (Additive.ofMul a ⊗ₜ[ℤ] Additive.ofMul b : UnitsSquare k) = 0 := by
-    apply hi
-    rw [QuotientAddGroup.mk_zero, QuotientAddGroup.eq_zero_iff]
-    exact AddSubgroup.subset_closure ⟨a, b, hab, rfl⟩
-  rw [h0, map_zero]
+  intro h
+  apply hf
+  have : Additive.ofMul a ⊗ₜ[ℤ] Additive.ofMul b = (0 : UnitsSquare k) := by
+    apply h
+    exact (QuotientAddGroup.eq_zero_iff _).2 (AddSubgroup.subset_closure ⟨a, b, hab, rfl⟩)
+  rw [this, map_zero]
 
-/-- The p-adic valuation on the units of the rational numbers. -/
-noncomputable def val (p : ℕ) [Fact p.Prime] : Additive ℚˣ →+ ℤ where
-  toFun u := padicValRat p (u.toMul : ℚ)
+/-- 2-adic valuation on units. -/
+noncomputable def val2 : Additive ℚˣ →+ ℤ where
+  toFun a := padicValRat 2 (a.toMul : ℚ)
   map_zero' := by simp
-  map_add' u v := by
-    simp [padicValRat.mul (Units.ne_zero _) (Units.ne_zero _)]
+  map_add' a b := by
+    haveI : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+    simp [padicValRat.mul]
 
-/-- The bilinear map (x, y) to f x * g y on the tensor square. -/
-noncomputable def bil {k : Type} [Field k] {A : Type} [CommRing A] (f g : Additive kˣ →+ A) :
-    UnitsSquare k →+ A :=
-  (TensorProduct.lift ((LinearMap.mul ℤ A).compl₁₂ f.toIntLinearMap g.toIntLinearMap)).toAddMonoidHom
+end OMA_Helpers
 
-lemma bil_tmul {k : Type} [Field k] {A : Type} [CommRing A] (f g : Additive kˣ →+ A) (x y : Additive kˣ) :
-    bil f g (x ⊗ₜ[ℤ] y) = f x * g y := by
-  simp [bil]
-
-end Aux288943
-
-open Aux288943 in
+open OMA.S_mo_288943 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_288943.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro X x hx B _ p
-    refine no_pairing (Additive.ofMul (-1 : Γ(X, ⊤)ˣ)) ?_ 2 two_ne_zero ?_ p
+    refine no_pair (Additive.ofMul (-1 : Γ(X, ⊤)ˣ)) ?_ 2 two_ne_zero ?_ p
     · intro h
-      have h1 : (-1 : Γ(X, ⊤)ˣ) = 1 := Additive.ofMul.injective h
-      have h2 : (-1 : Γ(X, ⊤)) = 1 := by
-        have := congrArg Units.val h1
-        simpa using this
-      apply hx
+      have h1 : (-1 : Γ(X, ⊤)ˣ) = 1 := h
+      have h2 : (-1 : Γ(X, ⊤)) = 1 := by simpa using congrArg Units.val h1
       have h3 := congrArg (X.Γevaluation x).hom h2
       rw [map_neg, map_one] at h3
-      calc (2 : X.residueField x) = 1 + 1 := by norm_num
-        _ = 0 := by nth_rewrite 1 [← h3]; exact neg_add_cancel _
+      apply hx
+      rw [← one_add_one_eq_two]
+      nth_rewrite 1 [← h3]
+      exact neg_add_cancel _
     · rw [← ofMul_pow]; simp
-  · intro R _ _ c hc hf B _ p
-    refine no_pairing (Additive.ofMul c) (fun h => hc (Additive.ofMul.injective h)) (orderOf c)
-      hf.orderOf_pos.ne' ?_ p
+  · intro R _ _ c hc hfin B _ p
+    refine no_pair (Additive.ofMul c) hc (orderOf c) hfin.orderOf_pos.ne' ?_ p
     rw [← ofMul_pow, pow_orderOf_eq_one]; rfl
-  · haveI : Fact (Nat.Prime 3) := ⟨Nat.prime_three⟩
-    haveI : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
-    refine not_inj (Units.mk0 (3 : ℚ) (by norm_num)) (Units.mk0 (-2 : ℚ) (by norm_num)) (by
-      simp only [Units.val_mk0]; norm_num) (bil (val 3) (val 2)) ?_
-    rw [bil_tmul]
-    have h3 : padicValRat 3 (3 : ℚ) = 1 := by
-      exact_mod_cast padicValRat.self (p := 3) (by norm_num)
-    have h2 : padicValRat 2 (-2 : ℚ) = 1 := by
-      rw [padicValRat.neg]
-      exact_mod_cast padicValRat.self (p := 2) (by norm_num)
-    simp [val, h3, h2]
+  · refine not_inj (M := Additive ℚˣ) (Units.mk0 2 two_ne_zero) (-1) (by norm_num)
+      (TensorProduct.lift ((LinearMap.lsmul ℤ (Additive ℚˣ)).comp
+        val2.toIntLinearMap)).toAddMonoidHom ?_
+    have h2 : val2 (Additive.ofMul (Units.mk0 2 two_ne_zero)) = 1 := by
+      have := padicValRat.self (p := 2) (by norm_num)
+      simpa [val2] using this
+    change val2 (Additive.ofMul (Units.mk0 2 two_ne_zero)) • Additive.ofMul (-1 : ℚˣ) ≠ 0
+    rw [h2, one_smul]
+    intro h
+    have h1 : (-1 : ℚˣ) = 1 := h
+    have := congrArg Units.val h1
+    norm_num at this
   · intro k _ _ hk
-    classical
-    let e := zmodAddCyclicAddEquiv (G := Additive kˣ) inferInstance
-    have hc : 1 < Nat.card (Additive kˣ) := by
-      have h1 : Nat.card (Additive kˣ) = Nat.card kˣ := rfl
-      have : Fintype k := Fintype.ofFinite k
-      rw [h1, Nat.card_units]
+    have hn : 1 < Nat.card (Additive kˣ) := by
+      have := Nat.card_units k
+      change 1 < Nat.card kˣ
       omega
-    haveI : Fact (1 < Nat.card (Additive kˣ)) := ⟨hc⟩
-    set u : kˣ := (e 1).toMul with hu
-    have hu1 : (u : k) ≠ 1 := by
+    haveI : Fact (1 < Nat.card (Additive kˣ)) := ⟨hn⟩
+    let φ : Additive kˣ ≃+ ZMod (Nat.card (Additive kˣ)) :=
+      (zmodAddCyclicAddEquiv (G := Additive kˣ) inferInstance).symm
+    obtain ⟨g, hg⟩ := φ.surjective 1
+    have hg1 : ((g.toMul : kˣ) : k) ≠ 1 := by
       intro h
-      have h2 : u = 1 := Units.ext h
-      have h3 : e 1 = 0 := by
-        rw [← ofMul_toMul (e 1), ← hu, h2]; rfl
-      exact one_ne_zero (e.map_eq_zero_iff.1 h3)
-    have hv : (1 - u : k) ≠ 0 := sub_ne_zero.2 (Ne.symm hu1)
-    refine not_inj u (Units.mk0 (1 - u : k) hv) (by simp) (bil e.symm.toAddMonoidHom
-      e.symm.toAddMonoidHom) ?_
-    rw [bil_tmul]
-    have h4 : e.symm (Additive.ofMul u) = 1 := by
-      rw [hu, ofMul_toMul]; exact e.symm_apply_apply 1
-    change e.symm (Additive.ofMul u) * e.symm _ ≠ 0
-    rw [h4, one_mul]
-    intro h5
-    have h6 := e.symm.map_eq_zero_iff.1 h5
-    have h7 : Units.mk0 (1 - u : k) hv = 1 := Additive.ofMul.injective h6
-    have h8 : (1 - u : k) = 1 := congrArg Units.val h7
-    exact u.ne_zero (by linear_combination -h8)
+      have h0 : g = 0 := Units.ext h
+      rw [h0, map_zero] at hg
+      exact zero_ne_one hg
+    refine not_inj g.toMul (Units.mk0 (1 - (g.toMul : k)) (sub_ne_zero.2 hg1.symm)) (by simp)
+      (TensorProduct.lift ((LinearMap.mul ℤ (ZMod (Nat.card (Additive kˣ)))).compl₁₂
+        φ.toAddMonoidHom.toIntLinearMap φ.toAddMonoidHom.toIntLinearMap)).toAddMonoidHom ?_
+    change φ g * φ (Additive.ofMul (Units.mk0 (1 - (g.toMul : k)) (sub_ne_zero.2 hg1.symm))) ≠ 0
+    rw [hg, one_mul]
+    intro h
+    have h1 := (map_eq_zero_iff φ φ.injective).1 h
+    have h2 := congrArg Units.val
+      (show Units.mk0 (1 - (g.toMul : k)) (sub_ne_zero.2 hg1.symm) = 1 from h1)
+    simp at h2

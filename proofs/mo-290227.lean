@@ -1,592 +1,576 @@
 import OMAStatements.S_mo_290227
 import Mathlib
 
-open Polynomial OMA.S_mo_290227
-open scoped Pointwise
+open IsLocalRing Polynomial
 
-namespace Aux290227
+namespace OMA_Helpers
+open OMA.S_mo_290227
 
-universe u' v'
+section one
+variable {A : Type*} [CommRing A] [IsDomain A] [IsNoetherianRing A] [Ring.KrullDimLE 1 A]
+  {K : Type*} [Field K] [Algebra A K] [IsFractionRing A K]
 
-section general
+variable (A) in
+noncomputable def L (x : K) : ℤ := WithZero.log (Ring.ordFrac A x)
 
-variable {A : Type u'} [CommRing A] [IsDomain A] [IsNoetherianRing A] [Ring.KrullDimLE 1 A]
-  {K : Type v'} [Field K] [Algebra A K] [IsFractionRing A K]
+lemma ne0 {x : K} (hx : x ≠ 0) : Ring.ordFrac A x ≠ 0 := by simpa using hx
 
-theorem ordFrac_of_ord {a : A} (ha : a ≠ 0) {n : ℕ} (hn : Ring.ord A a = n) :
-    Ring.ordFrac A (algebraMap A K a) = WithZero.exp (n : ℤ) := by
-  rw [Ring.ordFrac_eq_ord A ha, Ring.ordMonoidWithZeroHom_eq_coe A (mem_nonZeroDivisors_iff_ne_zero.2 ha) hn]
-  rfl
+lemma L_mul {x y : K} (hx : x ≠ 0) (hy : y ≠ 0) : L A (x * y) = L A x + L A y := by
+  rw [L, map_mul, WithZero.log_mul (ne0 hx) (ne0 hy)]; rfl
 
-theorem ord_nat {a : A} (ha : a ≠ 0) : ∃ n : ℕ, Ring.ord A a = n := by
-  obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.1 (Ring.ord_ne_top (mem_nonZeroDivisors_iff_ne_zero.2 ha))
-  exact ⟨n, hn.symm⟩
+lemma L_pow (x : K) (n : ℕ) : L A (x ^ n) = n * L A x := by
+  rw [L, map_pow, WithZero.log_pow]; simp [L]
 
-theorem ord_smul {a : A} (ha : a ≠ 0) (I : Ideal A) :
-    Module.length A (A ⧸ (a • I)) = Module.length A (A ⧸ I) + Ring.ord A a :=
-  Module.length_eq_add_of_exact (Ideal.mulQuot a I) (Ideal.quotOfMul a I)
-    (Ideal.mulQuot_injective I (mem_nonZeroDivisors_iff_ne_zero.2 ha)) (Ideal.quotOfMul_surjective I)
-    (Ideal.exact_mulQuot_quotOfMul I)
-
-theorem length_quot {I : Ideal A} (hI : I ≠ ⊥) : Module.length A (A ⧸ I) ≠ ⊤ := by
-  obtain ⟨d, hd, hd0⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hI
-  have h1 : Ideal.span {d} ≤ I := (Ideal.span_singleton_le_iff_mem I).2 hd
-  have h2 : Module.length A (A ⧸ I) ≤ Ring.ord A d :=
-    Module.length_le_of_surjective (Submodule.factor h1) (Submodule.factor_surjective h1)
-  exact ne_top_of_le_ne_top (Ring.ord_ne_top (mem_nonZeroDivisors_iff_ne_zero.2 hd0)) h2
-
-/-- an element of K which preserves a nonzero ideal of A has order zero -/
-theorem ord_unit {I : Ideal A} (hI : I ≠ ⊥) {z : K} (hz : z ≠ 0) (h1 : ∀ x ∈ I, ∃ y ∈ I, algebraMap A K y = z * algebraMap A K x)
-    (h2 : ∀ x ∈ I, ∃ y ∈ I, algebraMap A K x = z * algebraMap A K y) : Ring.ordFrac A z = WithZero.exp (0 : ℤ) := by
-  obtain ⟨a, b, hb, rfl⟩ := IsFractionRing.div_surjective (A := A) z
-  have hb0 : b ≠ 0 := nonZeroDivisors.ne_zero hb
-  have hinj := IsFractionRing.injective A K
-  have hbK : algebraMap A K b ≠ 0 := fun h => hb0 (hinj (h.trans (map_zero _).symm))
-  have ha0 : a ≠ 0 := by
-    rintro rfl
-    simp at hz
-  have hI' : a • I = b • I := by
-    apply le_antisymm
-    · intro w hw
-      obtain ⟨x, hx, rfl⟩ := Submodule.mem_smul_pointwise_iff_exists _ _ _ |>.1 hw
-      obtain ⟨y, hy, hxy⟩ := h1 x hx
-      refine Submodule.mem_smul_pointwise_iff_exists _ _ _ |>.2 ⟨y, hy, hinj ?_⟩
-      rw [smul_eq_mul, smul_eq_mul, map_mul, map_mul, hxy]
-      field_simp
-    · intro w hw
-      obtain ⟨x, hx, rfl⟩ := Submodule.mem_smul_pointwise_iff_exists _ _ _ |>.1 hw
-      obtain ⟨y, hy, hxy⟩ := h2 x hx
-      refine Submodule.mem_smul_pointwise_iff_exists _ _ _ |>.2 ⟨y, hy, hinj ?_⟩
-      rw [smul_eq_mul, smul_eq_mul, map_mul, map_mul, hxy]
-      field_simp
-  have h3 := ord_smul ha0 I
-  rw [hI', ord_smul hb0 I] at h3
-  obtain ⟨n, hn⟩ := ord_nat ha0
-  obtain ⟨m, hm⟩ := ord_nat hb0
-  obtain ⟨l, hl⟩ := ENat.ne_top_iff_exists.1 (length_quot hI)
-  have h4 : Ring.ord A b = Ring.ord A a := by
-    rw [← hl, hn, hm] at h3
-    have h5 : l + m = l + n := by exact_mod_cast h3
-    rw [hn, hm, Nat.add_left_cancel h5]
-  rw [map_div₀, ordFrac_of_ord ha0 hn, ordFrac_of_ord hb0 (h4.trans hn), div_self WithZero.exp_ne_zero]
-  rfl
-
-theorem unit_of_ord {a : A} (ha : a ≠ 0) (h : Ring.ordFrac A (algebraMap A K a) = WithZero.exp (0 : ℤ)) : IsUnit a := by
-  obtain ⟨n, hn⟩ := ord_nat ha
-  rw [ordFrac_of_ord ha hn] at h
-  have h1 : (n : ℤ) = 0 := WithZero.exp_injective h
-  have h2 : n = 0 := by exact_mod_cast h1
-  subst h2
-  rw [Ring.ord, Nat.cast_zero, Module.length_eq_zero_iff, Submodule.Quotient.subsingleton_iff] at hn
-  exact Ideal.span_singleton_eq_top.1 hn
-
-theorem dvr_exact [IsDiscreteValuationRing A] : ExactAtFunctionField A K := by
-  intro x hx h
-  rcases ValuationRing.isInteger_or_isInteger A x with ⟨a, ha⟩ | ⟨a, ha⟩
-  · have ha0 : a ≠ 0 := by
-      rintro rfl
-      exact hx (by rw [← ha, map_zero])
-    exact ⟨(unit_of_ord (K := K) ha0 (by rw [ha, h])).unit, ha⟩
-  · have ha0 : a ≠ 0 := by
-      rintro rfl
-      exact inv_ne_zero hx (by rw [← ha, map_zero])
-    have hu := unit_of_ord (K := K) ha0 (by rw [ha, map_inv₀, h]; exact inv_one)
-    refine ⟨hu.unit⁻¹, ?_⟩
-    have h1 : algebraMap A K ↑hu.unit⁻¹ * algebraMap A K a = 1 := by
-      rw [← map_mul, hu.val_inv_mul, map_one]
-    rw [ha] at h1
-    exact (eq_of_mul_inv_eq_one h1)
-
-theorem exp_zpow (a n : ℤ) : (WithZero.exp a) ^ n = WithZero.exp (n * a) := by
-  rw [← smul_eq_mul, WithZero.exp_zsmul]
-
-theorem dvr_surj [IsDiscreteValuationRing A] (n : ℤ) : InImage A K n := by
-  obtain ⟨π, hπ⟩ := IsDiscreteValuationRing.exists_irreducible A
-  have h1 : Ring.ord A π = (1 : ℕ) := by
-    rw [Ring.ord, ← hπ.maximalIdeal_eq, Nat.cast_one, Module.length_eq_one_iff]
-    exact isSimpleModule_iff_isCoatom.2 (IsLocalRing.maximalIdeal.isMaximal A).out
-  have h0 : algebraMap A K π ≠ 0 := fun h => hπ.ne_zero (IsFractionRing.injective A K (h.trans (map_zero _).symm))
-  refine ⟨algebraMap A K π ^ n, zpow_ne_zero _ h0, ?_⟩
-  rw [map_zpow₀, ordFrac_of_ord hπ.ne_zero h1, exp_zpow, Nat.cast_one, mul_one]
-
-/-- the conductor of A[x] -/
-def cond (A : Type u') [CommRing A] {K : Type v'} [Field K] [Algebra A K] (S : Subalgebra A K) : Ideal A where
-  carrier := {d | ∀ z ∈ S, ∃ w : A, algebraMap A K w = algebraMap A K d * z}
-  add_mem' := by
-    intro a b ha hb z hz
-    obtain ⟨w, hw⟩ := ha z hz
-    obtain ⟨w', hw'⟩ := hb z hz
-    exact ⟨w + w', by rw [map_add, map_add, hw, hw', add_mul]⟩
-  zero_mem' := fun z _ => ⟨0, by simp⟩
-  smul_mem' := by
-    intro c a ha z hz
-    obtain ⟨w, hw⟩ := ha z hz
-    exact ⟨c * w, by rw [smul_eq_mul, map_mul, map_mul, hw, mul_assoc]⟩
-
-theorem cond_mul {S : Subalgebra A K} {z : K} (hz : z ∈ S) {x : A} (hx : x ∈ cond A S) :
-    ∃ y ∈ cond A S, algebraMap A K y = z * algebraMap A K x := by
-  obtain ⟨w, hw⟩ := hx z hz
-  refine ⟨w, fun t ht => ?_, by rw [hw, mul_comm]⟩
-  obtain ⟨w', hw'⟩ := hx (z * t) (S.mul_mem hz ht)
-  exact ⟨w', by rw [hw', hw, mul_assoc]⟩
-
-theorem dvr_of_exact [IsLocalRing A] (hA : ¬ IsField A) [Infinite (IsLocalRing.ResidueField A)] (H : ExactAtFunctionField A K) :
-    IsDiscreteValuationRing A := by
-  have hic : IsIntegrallyClosed A := by
-    rw [isIntegrallyClosed_iff K]
-    rintro x ⟨P, hP, hPx⟩
-    have hPx' : aeval x P = 0 := hPx
-    -- a translate x - c with P(c) a unit
-    obtain ⟨c, hc⟩ : ∃ c : A, IsUnit (P.eval c) := by
-      by_contra hcon
-      push Not at hcon
-      have h1 : P.map (IsLocalRing.residue A) = 0 := by
-        apply Polynomial.funext
-        intro r
-        obtain ⟨c, rfl⟩ := IsLocalRing.residue_surjective r
-        rw [eval_map, eval₂_at_apply, eval_zero, IsLocalRing.residue_eq_zero_iff]
-        exact hcon c
-      exact (hP.map (IsLocalRing.residue A)).ne_zero h1
-    obtain ⟨Q, hQ⟩ := X_sub_C_dvd_sub_C_eval (p := P) (a := c)
-    have h1 := congrArg (aeval x) hQ
-    rw [map_sub, hPx', aeval_C, map_mul, map_sub, aeval_X, aeval_C, zero_sub] at h1
-    obtain ⟨e, he⟩ := hc
-    have hinj := IsFractionRing.injective A K
-    have he0 : algebraMap A K (P.eval c) ≠ 0 := by
-      rw [← he]
-      exact fun h => e.ne_zero (hinj (h.trans (map_zero _).symm))
-    have hz0 : x - algebraMap A K c ≠ 0 := by
-      intro h
-      rw [h, zero_mul, neg_eq_zero] at h1
-      exact he0 h1
-    let S := Algebra.adjoin A {x}
-    have hxS : x ∈ S := Algebra.subset_adjoin rfl
-    have hzS : x - algebraMap A K c ∈ S := S.sub_mem hxS (S.algebraMap_mem c)
-    have hzS' : (x - algebraMap A K c)⁻¹ ∈ S := by
-      have h2 : (x - algebraMap A K c)⁻¹ = algebraMap A K (-(↑e⁻¹ : A)) * aeval x Q := by
-        have h3 : algebraMap A K (↑e⁻¹ : A) * algebraMap A K (P.eval c) = 1 := by
-          rw [← he, ← map_mul, e.inv_mul, map_one]
-        apply inv_eq_of_mul_eq_one_right
-        rw [map_neg]
-        linear_combination h3 + algebraMap A K (↑e⁻¹ : A) * h1
-      rw [h2]
-      exact S.mul_mem (S.algebraMap_mem _) (aeval_mem_adjoin_singleton A x)
-    have hI : cond A S ≠ ⊥ := by
-      have hfg : (Subalgebra.toSubmodule S).FG := IsIntegral.fg_adjoin_singleton ⟨P, hP, hPx⟩
-      obtain ⟨d, hd, hd'⟩ := FractionalIdeal.isFractional_of_fg (S := nonZeroDivisors A) hfg
-      intro hbot
-      have : d ∈ cond A S := by
-        intro z hz
-        obtain ⟨w, hw⟩ := hd' z hz
-        exact ⟨w, by rw [hw, Algebra.smul_def]⟩
-      rw [hbot] at this
-      exact nonZeroDivisors.ne_zero hd this
-    obtain ⟨w, hw⟩ := H _ hz0 (ord_unit hI hz0 (fun y hy => cond_mul hzS hy) (fun y hy => by
-      obtain ⟨t, ht, ht'⟩ := cond_mul hzS' hy
-      exact ⟨t, ht, by rw [ht', mul_inv_cancel_left₀ hz0]⟩))
-    exact ⟨w + c, by rw [map_add, hw, sub_add_cancel]⟩
-  have hpr : ∀ P : Ideal A, P ≠ ⊥ → P.IsPrime → P = IsLocalRing.maximalIdeal A := fun P h0 hP =>
-    IsLocalRing.eq_maximalIdeal (Ring.krullDimLE_one_iff_of_noZeroDivisors.1 inferInstance P h0 hP)
-  have htf := (tfae_of_isNoetherianRing_of_isLocalRing_of_isDomain A).out 3 0 rfl rfl
-  have hpir : IsPrincipalIdealRing A := htf.1 ⟨hic, hpr⟩
-  exact { not_a_field' := fun h => hA (IsLocalRing.isField_iff_maximalIdeal_eq.2 h) }
-
-end general
-
-/-! The local ring of the real curve u^2 + v^2 = 0 at the origin: fractions p/q of complex polynomials with q(0) = 1 and
-p(0) real. -/
-
-noncomputable abbrev io : ℂ[X] →+* RatFunc ℂ := algebraMap ℂ[X] (RatFunc ℂ)
-
-theorem io_inj : Function.Injective io := IsFractionRing.injective _ _
-
-theorem io_ne {p : ℂ[X]} (h : p ≠ 0) : io p ≠ 0 := fun h1 => h (io_inj (h1.trans (map_zero _).symm))
-
-theorem ne_of_eval {p : ℂ[X]} (h : p.eval 0 ≠ 0) : p ≠ 0 := by
-  rintro rfl
-  simp at h
-
-noncomputable def RA : Subalgebra ℝ (RatFunc ℂ) where
-  carrier := {h | ∃ p q : ℂ[X], q.eval 0 = 1 ∧ (p.eval 0).im = 0 ∧ h * io q = io p}
-  mul_mem' := by
-    rintro x y ⟨p, q, hq, hp, h⟩ ⟨p', q', hq', hp', h'⟩
-    refine ⟨p * p', q * q', by rw [eval_mul, hq, hq', one_mul], by rw [eval_mul, Complex.mul_im, hp, hp']; ring, ?_⟩
-    rw [map_mul, map_mul, ← h, ← h']
-    ring
-  add_mem' := by
-    rintro x y ⟨p, q, hq, hp, h⟩ ⟨p', q', hq', hp', h'⟩
-    refine ⟨p * q' + p' * q, q * q', by rw [eval_mul, hq, hq', one_mul], by
-      rw [eval_add, eval_mul, eval_mul, hq, hq', mul_one, mul_one, Complex.add_im, hp, hp', add_zero], ?_⟩
-    rw [map_mul, map_add, map_mul, map_mul, ← h, ← h']
-    ring
-  algebraMap_mem' r := by
-    refine ⟨C (r : ℂ), 1, by simp, by simp, ?_⟩
-    rw [map_one, mul_one, IsScalarTower.algebraMap_apply ℝ ℂ[X] (RatFunc ℂ)]
-    rfl
-
-noncomputable instance : Field (RatFunc ℂ) := inferInstance
-
-noncomputable def mk (p q : ℂ[X]) (hq : q.eval 0 = 1) (hp : (p.eval 0).im = 0) : RA :=
-  ⟨io p / io q, p, q, hq, hp, div_mul_cancel₀ _ (io_ne (ne_of_eval (by rw [hq]; exact one_ne_zero)))⟩
-
-theorem mk_mul (p q : ℂ[X]) (hq : q.eval 0 = 1) (hp : (p.eval 0).im = 0) : (mk p q hq hp : RatFunc ℂ) * io q = io p :=
-  div_mul_cancel₀ _ (io_ne (ne_of_eval (by rw [hq]; exact one_ne_zero)))
-
-theorem RA_unit (a : RA) (p q : ℂ[X]) (hq : q.eval 0 = 1) (hp : (p.eval 0).im = 0) (hp0 : p.eval 0 ≠ 0)
-    (h : (a : RatFunc ℂ) * io q = io p) : IsUnit a := by
-  have hr : p.eval 0 = ((p.eval 0).re : ℂ) := Complex.ext (by simp) (by simp [hp])
-  let c : ℂ := (p.eval 0)⁻¹
-  have hc : c.im = 0 := by
-    change ((p.eval 0)⁻¹).im = 0
-    rw [hr, ← Complex.ofReal_inv, Complex.ofReal_im]
-  let b : RA := mk (C c * q) (C c * p) (by rw [eval_mul, eval_C]; exact inv_mul_cancel₀ hp0)
-    (by rw [eval_mul, eval_C, hq, mul_one]; exact hc)
-  refine IsUnit.of_mul_eq_one b (Subtype.ext ?_)
-  have h1 : (b : RatFunc ℂ) * io (C c * p) = io (C c * q) := mk_mul _ _ _ _
-  have hC : io (C c) ≠ 0 := io_ne (C_ne_zero.2 (inv_ne_zero hp0))
-  have hpn := io_ne (ne_of_eval hp0)
-  rw [map_mul, map_mul] at h1
-  apply mul_right_cancel₀ (mul_ne_zero hC hpn)
-  change (a : RatFunc ℂ) * b * _ = 1 * _
-  rw [mul_assoc, h1, one_mul, mul_left_comm, h]
-
-noncomputable instance RA_local : IsLocalRing RA := by
-  apply IsLocalRing.of_isUnit_or_isUnit_one_sub_self
-  rintro ⟨a, p, q, hq, hp, h⟩
-  by_cases hp0 : p.eval 0 = 0
-  · right
-    refine RA_unit _ (q - p) q hq (by rw [eval_sub, hq, hp0]; simp) (by rw [eval_sub, hq, hp0]; simp) ?_
-    change (1 - a) * io q = _
-    rw [map_sub, ← h]
-    ring
-  · left
-    exact RA_unit _ p q hq hp hp0 h
-
-theorem mem_max (a : RA) (p q : ℂ[X]) (hq : q.eval 0 = 1) (h : (a : RatFunc ℂ) * io q = io p) :
-    a ∈ IsLocalRing.maximalIdeal RA ↔ p.eval 0 = 0 := by
-  rw [IsLocalRing.mem_maximalIdeal, mem_nonunits_iff]
+lemma L_iff {x : K} (hx : x ≠ 0) (n : ℤ) : Ring.ordFrac A x = WithZero.exp n ↔ L A x = n := by
   constructor
-  · intro hu
-    by_contra hp0
-    apply hu
-    obtain ⟨p', q', hq', hp', h'⟩ := a.2
-    have h2 : p * q' = p' * q := by
-      apply io_inj
-      rw [map_mul, map_mul, ← h, ← h']
-      ring
-    have h3 := congrArg (eval 0) h2
-    rw [eval_mul, eval_mul, hq, hq', mul_one, mul_one] at h3
-    exact RA_unit a p q hq (h3 ▸ hp') hp0 h
-  · intro hp0 hu
-    obtain ⟨b, hb⟩ := hu.exists_right_inv
-    obtain ⟨p', q', hq', hp', h'⟩ := b.2
-    have hb' : (a : RatFunc ℂ) * b = 1 := congrArg Subtype.val hb
-    have h2 : q * q' = p * p' := by
-      apply io_inj
-      rw [map_mul, map_mul, ← h, ← h']
-      linear_combination -(io q * io q') * hb'
-    have h3 := congrArg (eval 0) h2
-    rw [eval_mul, eval_mul, hq, hq', hp0, zero_mul, mul_one] at h3
-    exact one_ne_zero h3
+  · intro h; rw [L, h, WithZero.log_exp]
+  · intro h; rw [← h, L, WithZero.exp_log (ne0 hx)]
 
-/-- the coordinate x of the normalization -/
-noncomputable def xA : RA := mk X 1 (by simp) (by simp)
+lemma L_unit {a : A} (ha : IsUnit a) : L A (algebraMap A K a) = 0 := by
+  rw [L, Ring.ordFrac_of_isUnit ha]; simp
 
-noncomputable def yA : RA := mk (C Complex.I * X) 1 (by simp) (by simp)
+lemma L_nonneg {a : A} (ha : a ≠ 0) : 0 ≤ L A (algebraMap A K a) := by
+  have h := Ring.ordFrac_ge_one_of_ne_zero (K := K) ha
+  have h2 : algebraMap A K a ≠ 0 := by simpa using ha
+  rw [(L_iff h2 _).2 rfl] at h
+  rw [← WithZero.exp_zero, WithZero.exp_le_exp] at h
+  exact h
 
-theorem xA_val : (xA : RatFunc ℂ) = io X := by
-  change io X / io 1 = _
-  rw [map_one, div_one]
+lemma L_ord {a : A} (ha : a ≠ 0) {n : ℕ} (h : Ring.ord A a = n) : L A (algebraMap A K a) = n := by
+  rw [L, Ring.ordFrac_eq_ord A ha, Ring.ordMonoidWithZeroHom_eq_coe A (by simpa using ha) h]
+  rfl
 
-theorem yA_val : (yA : RatFunc ℂ) = io (C Complex.I) * io X := by
-  change io (C Complex.I * X) / io 1 = _
-  rw [map_one, div_one, map_mul]
+lemma ex_unit (h : ExactAtFunctionField A K) {x y : K} (hx : x ≠ 0) (hy : y ≠ 0)
+    (e : L A x = L A y) : ∃ w : Aˣ, x = algebraMap A K w * y := by
+  obtain ⟨w, hw⟩ := h (x / y) (div_ne_zero hx hy) (by
+    rw [L_iff (div_ne_zero hx hy)]
+    have := L_mul (A := A) (div_ne_zero hx hy) hy
+    rw [div_mul_cancel₀ _ hy] at this
+    omega)
+  exact ⟨w, by rw [hw, div_mul_cancel₀ _ hy]⟩
 
-theorem xA_ne : xA ≠ 0 := by
+lemma dvr_exact [IsLocalRing A] [IsDiscreteValuationRing A] : ExactAtFunctionField A K := by
+  intro x hx h
+  have key : ∀ (a : A), Ring.ordFrac A (algebraMap A K a) = WithZero.exp (0:ℤ) → IsUnit a := by
+    intro a ha
+    have ha0 : a ≠ 0 := by
+      rintro rfl
+      simp at ha
+    have hK : algebraMap A K a ≠ 0 := by simpa using ha0
+    obtain ⟨n, hn⟩ := ENat.ne_top_iff_exists.mp (Ring.ord_ne_top (a := a) (by simpa))
+    have := L_ord (K := K) ha0 hn.symm
+    rw [(L_iff hK _).1 ha] at this
+    have h0 : n = 0 := by omega
+    subst h0
+    have h1 : Ring.ord A a = Ring.ord A 1 := by rw [← hn]; simp
+    rw [Ring.ord_eq_iff_associated] at h1
+    exact h1.symm.isUnit isUnit_one
+  rcases ValuationRing.isInteger_or_isInteger A x with ⟨a, ha⟩ | ⟨a, ha⟩
+  · rw [← ha] at h
+    exact ⟨(key a h).unit, ha⟩
+  · have : IsUnit a := key a (by rw [ha, map_inv₀, h]; simp)
+    refine ⟨this.unit⁻¹, ?_⟩
+    rw [← inv_inj, ← ha, ← map_units_inv]
+    simp
+
+lemma dvr_image [IsLocalRing A] [IsDiscreteValuationRing A] (n : ℤ) : InImage A K n := by
+  obtain ⟨p, hp⟩ := IsDiscreteValuationRing.exists_irreducible A
+  have h0 : algebraMap A K p ≠ 0 := by simpa using hp.ne_zero
+  refine ⟨algebraMap A K p ^ n, zpow_ne_zero _ h0, ?_⟩
+  rw [map_zpow₀, Ring.ordFrac_irreducible hp, ← WithZero.exp_zsmul]
+  simp
+
+lemma pow_clear [IsLocalRing A] {c : A} (hc : c ∈ maximalIdeal A) (y : K) :
+    ∃ k : ℕ, ∃ a : A, algebraMap A K a = algebraMap A K c ^ k * y := by
+  obtain ⟨a, b, hb, rfl⟩ := IsFractionRing.div_surjective (A := A) y
+  have hb0 : b ≠ 0 := nonZeroDivisors.ne_zero hb
+  have : c ∈ (Ideal.span {b}).radical := by
+    rw [Ideal.radical_eq_sInf, Ideal.mem_sInf]
+    rintro J ⟨hJ, hJ'⟩
+    have hJ0 : J ≠ ⊥ := by
+      rintro rfl
+      exact hb0 (by simpa using hJ)
+    have := hJ'.isMaximal_of_ne_bot hJ0
+    rw [IsLocalRing.eq_maximalIdeal this]; exact hc
+  obtain ⟨k, hk⟩ := this
+  obtain ⟨d, hd⟩ := Ideal.mem_span_singleton'.1 hk
+  have hbK : algebraMap A K b ≠ 0 := by simpa using hb0
+  refine ⟨k, d * a, ?_⟩
+  rw [← map_pow, ← hd]
+  simp only [map_mul]
+  field_simp
+
+lemma val [IsLocalRing A] (hA : ¬ IsField A) (hinf : Infinite (ResidueField A))
+    (h : ExactAtFunctionField A K) (x : K) (hx : ∀ a, algebraMap A K a ≠ x)
+    (hx' : ∀ a, algebraMap A K a ≠ x⁻¹) : False := by
+  have hinj := FaithfulSMul.algebraMap_injective A K
+  have hx0 : x ≠ 0 := by rintro rfl; exact hx 0 (by simp)
+  obtain ⟨c, hc, hc0⟩ : ∃ c ∈ maximalIdeal A, c ≠ 0 := by
+    have : maximalIdeal A ≠ ⊥ := isField_iff_maximalIdeal_eq.not.mp hA
+    exact (Submodule.ne_bot_iff _).1 this
+  have hcK : algebraMap A K c ≠ 0 := by simpa using hc0
+  have he : 0 < L A (algebraMap A K c) := by
+    rcases (L_nonneg (K := K) hc0).lt_or_eq with h1 | h1
+    · exact h1
+    obtain ⟨w, hw⟩ := h _ hcK ((L_iff hcK _).2 h1.symm)
+    exact absurd (hinj hw ▸ w.isUnit) ((mem_maximalIdeal _).1 hc)
+  set e := L A (algebraMap A K c) with hedef
+  choose s hs using residue_surjective (R := A)
+  let y : ResidueField A → K := fun t => 1 + algebraMap A K (s t) * x
+  have hy : ∀ t, y t ≠ 0 := by
+    intro t ht
+    apply hx' (-(s t))
+    rw [map_neg, ← mul_eq_one_iff_eq_inv₀ hx0]
+    linear_combination -ht
+  let n : ResidueField A → ℤ := fun t => L A (y t)
+  have hn : Function.Injective n := by
+    intro t t' htt
+    obtain ⟨w, hw⟩ := ex_unit h (hy t) (hy t') htt
+    have e1 : algebraMap A K (s t - w * s t') * x = algebraMap A K (w - 1) := by
+      simp only [map_sub, map_mul, map_one]
+      linear_combination hw
+    by_cases h1 : IsUnit (s t - w * s t')
+    · obtain ⟨v, hv⟩ := h1
+      exfalso
+      apply hx (↑v⁻¹ * (w - 1))
+      rw [map_mul, ← e1, ← hv, ← mul_assoc, ← map_mul]; simp
+    by_cases h2 : IsUnit ((w : A) - 1)
+    · obtain ⟨v, hv⟩ := h2
+      exfalso
+      apply hx' (↑v⁻¹ * (s t - w * s t'))
+      rw [← mul_eq_one_iff_eq_inv₀ hx0, map_mul, mul_assoc, e1, ← hv, ← map_mul]; simp
+    have r1 : residue A (s t - w * s t') = 0 := (residue_eq_zero_iff _).2 h1
+    have r2 : residue A ((w : A) - 1) = 0 := (residue_eq_zero_iff _).2 h2
+    simp only [map_sub, map_mul, hs, map_one] at r1 r2
+    linear_combination r1 + t' * r2
+  obtain ⟨k0, a0, ha0⟩ := pow_clear hc x
+  have hlow : ∀ t, -(k0 * e) ≤ n t := by
+    intro t
+    have e1 : algebraMap A K (c ^ k0 + s t * a0) = algebraMap A K c ^ k0 * y t := by
+      simp only [map_add, map_pow, map_mul, ha0, y]; ring
+    have hne : algebraMap A K c ^ k0 * y t ≠ 0 := mul_ne_zero (pow_ne_zero _ hcK) (hy t)
+    have h3 := L_nonneg (K := K) (a := c ^ k0 + s t * a0) (by
+      intro h0; rw [h0, map_zero] at e1; exact hne e1.symm)
+    rw [e1, L_mul (pow_ne_zero _ hcK) (hy t), L_pow] at h3
+    change 0 ≤ _ + n t at h3
+    linarith
+  let f : ResidueField A → Set.Ico (0:ℤ) e :=
+    fun t => ⟨n t % e, Int.emod_nonneg _ he.ne', Int.emod_lt_of_pos _ he⟩
+  obtain ⟨r, hr⟩ := Finite.exists_infinite_fiber f
+  rw [Set.infinite_coe_iff] at hr
+  obtain ⟨t0, ht0⟩ := hr.nonempty
+  obtain ⟨K1, a1, ha1⟩ := pow_clear hc (y t0)
+  have hfin : (n ⁻¹' (Set.Ico (-(k0 * e)) (n t0 + K1 * e)) ∪ {0}).Finite :=
+    ((Set.finite_Ico _ _).preimage hn.injOn).union (Set.finite_singleton _)
+  obtain ⟨t, ht, ht'⟩ := (hr.diff hfin).nonempty
+  simp only [Set.mem_union, Set.mem_preimage, Set.mem_Ico, Set.mem_singleton_iff, not_or,
+    not_and, not_lt] at ht'
+  have hge := ht'.1 (hlow t)
+  have hmod : n t0 % e = n t % e := by
+    have := ht0.trans ht.symm
+    exact congrArg Subtype.val this
+  obtain ⟨q, hq⟩ := Int.ModEq.dvd hmod
+  have hqK : (K1 : ℤ) ≤ q := by
+    by_contra hlt
+    push Not at hlt
+    nlinarith
+  obtain ⟨m, hm⟩ := Int.eq_ofNat_of_zero_le (sub_nonneg.2 hqK)
+  obtain ⟨w, hw⟩ := ex_unit h (hy t)
+    (mul_ne_zero (pow_ne_zero (m + K1) hcK) (hy t0)) (by
+      rw [L_mul (pow_ne_zero _ hcK) (hy t0), L_pow]
+      change n t = _ * e + n t0
+      push_cast
+      have : q = m + K1 := by omega
+      rw [this] at hq
+      linarith)
+  have hu : IsUnit (s t) := by
+    by_contra hnu
+    exact ht'.2 (by rw [← hs t]; exact (residue_eq_zero_iff _).2 hnu)
+  obtain ⟨v, hv⟩ := hu
+  apply hx (↑v⁻¹ * (w * c ^ m * a1 - 1))
+  have e2 : algebraMap A K (w * c ^ m * a1 - 1) = algebraMap A K v * x := by
+    simp only [map_sub, map_mul, map_pow, ha1, map_one, hv]
+    simp only [y] at hw ⊢
+    linear_combination -hw
+  rw [map_mul, e2, ← mul_assoc, ← map_mul]; simp
+
+lemma ord_two [IsLocalRing A] {x y : A} (hx : x ∈ maximalIdeal A)
+    (h1 : ∀ a ∈ maximalIdeal A, ∃ u v, a = u * x + v * y)
+    (h2 : y ∉ Ideal.span {x}) (h3 : y * y ∈ Ideal.span {x}) : Ring.ord A x = 2 := by
+  have hle : maximalIdeal A ≤ LinearMap.ker
+      (LinearMap.toSpanSingleton A (A ⧸ Ideal.span {x}) (Ideal.Quotient.mk _ y)) := by
+    intro a ha
+    obtain ⟨u, v, rfl⟩ := h1 a ha
+    rw [LinearMap.mem_ker, LinearMap.toSpanSingleton_apply]
+    change Ideal.Quotient.mk (Ideal.span {x}) ((u * x + v * y) * y) = 0
+    rw [Ideal.Quotient.eq_zero_iff_mem]
+    have : (u * x + v * y) * y = (u * y) * x + v * (y * y) := by ring
+    rw [this]
+    exact Ideal.add_mem _ (Ideal.mul_mem_left _ _ (Ideal.mem_span_singleton_self x))
+      (Ideal.mul_mem_left _ _ h3)
+  let f := Submodule.liftQ (maximalIdeal A) _ hle
+  have hxm : Ideal.span {x} ≤ maximalIdeal A := by
+    rwa [Ideal.span_le, Set.singleton_subset_iff]
+  let g : (A ⧸ Ideal.span {x}) →ₗ[A] (A ⧸ maximalIdeal A) := Submodule.factor hxm
+  have hsimp : IsSimpleModule A (A ⧸ maximalIdeal A) :=
+    isSimpleModule_iff_isCoatom.2 (Ideal.isMaximal_def.1 inferInstance)
+  have hf1 : f (Submodule.Quotient.mk 1) = Ideal.Quotient.mk _ y := by
+    change (LinearMap.toSpanSingleton A (A ⧸ Ideal.span {x}) (Ideal.Quotient.mk _ y)) 1 = _
+    simp
+  have hf : Function.Injective f := by
+    rcases LinearMap.injective_or_eq_zero f with h | h
+    · exact h
+    · rw [h] at hf1
+      exact absurd (Ideal.Quotient.eq_zero_iff_mem.1 hf1.symm) h2
+  have hex : Function.Exact f g := by
+    intro z
+    obtain ⟨z, rfl⟩ := Ideal.Quotient.mk_surjective z
+    constructor
+    · intro hz
+      have hz' : z ∈ maximalIdeal A := (Submodule.Quotient.mk_eq_zero _).1 hz
+      obtain ⟨u, v, rfl⟩ := h1 z hz'
+      refine ⟨Submodule.Quotient.mk v, ?_⟩
+      change Ideal.Quotient.mk (Ideal.span {x}) (v * y) = _
+      rw [Ideal.Quotient.eq, ← Ideal.neg_mem_iff]
+      exact Ideal.mem_span_singleton'.2 ⟨u, by ring⟩
+    · rintro ⟨w, hw⟩
+      obtain ⟨w, rfl⟩ := Submodule.Quotient.mk_surjective _ w
+      rw [← hw]
+      change (Submodule.Quotient.mk (w * y) : A ⧸ maximalIdeal A) = 0
+      rw [Submodule.Quotient.mk_eq_zero]
+      refine Ideal.mul_mem_left _ _ ?_
+      by_contra hy
+      exact absurd h3 (fun h => by
+        have := (mem_maximalIdeal _).not.1 hy
+        have hu : IsUnit y := by simpa using this
+        exact (mem_maximalIdeal _).1 (hxm h) (hu.mul hu))
+  have := Module.length_eq_add_of_exact f g hf (Submodule.factor_surjective hxm) hex
+  rw [Ring.ord, this, Module.length_eq_one A (A ⧸ maximalIdeal A)]
+  norm_num
+end one
+
+noncomputable def S : Subalgebra ℝ ℂ[X] where
+  carrier := {p | (p.coeff 0).im = 0}
+  mul_mem' := by
+    intro a b ha hb
+    simp only [Set.mem_setOf_eq] at *
+    simp [mul_coeff_zero, Complex.mul_im, ha, hb]
+  add_mem' := by
+    intro a b ha hb
+    simp only [Set.mem_setOf_eq] at *
+    simp [ha, hb]
+  algebraMap_mem' := by
+    intro r
+    simp [Polynomial.algebraMap_apply]
+
+lemma mem_S {p : ℂ[X]} : p ∈ S ↔ (p.coeff 0).im = 0 := Iff.rfl
+
+lemma X_mul_mem (q : ℂ[X]) : X * q ∈ S := by rw [mem_S]; simp
+
+lemma S_eq : S = Algebra.adjoin ℝ {X, C Complex.I * X} := by
+  apply le_antisymm
+  · have hX : (X : ℂ[X]) ∈ Algebra.adjoin ℝ {X, C Complex.I * X} :=
+      Algebra.subset_adjoin (by simp)
+    have hY : (C Complex.I * X : ℂ[X]) ∈ Algebra.adjoin ℝ {X, C Complex.I * X} :=
+      Algebra.subset_adjoin (by simp)
+    have key : ∀ q : ℂ[X], X * q ∈ Algebra.adjoin ℝ {X, C Complex.I * X} := by
+      intro q
+      induction q using Polynomial.induction_on' with
+      | add p q hp hq => rw [mul_add]; exact add_mem hp hq
+      | monomial n z =>
+        have : X * monomial n z = algebraMap ℝ ℂ[X] z.re * X ^ (n+1) +
+            algebraMap ℝ ℂ[X] z.im * ((C Complex.I * X) * X ^ n) := by
+          rw [← C_mul_X_pow_eq_monomial]
+          conv_lhs => rw [← Complex.re_add_im z]
+          simp only [Polynomial.algebraMap_apply, Complex.coe_algebraMap, map_add, map_mul]
+          ring
+        rw [this]
+        exact add_mem (mul_mem (Subalgebra.algebraMap_mem _ _) (pow_mem hX _))
+          (mul_mem (Subalgebra.algebraMap_mem _ _) (mul_mem hY (pow_mem hX _)))
+    intro p hp
+    rw [mem_S] at hp
+    have : p = X * divX p + algebraMap ℝ ℂ[X] (p.coeff 0).re := by
+      conv_lhs => rw [← X_mul_divX_add p]
+      congr 1
+      rw [Polynomial.algebraMap_apply]
+      congr 1
+      apply Complex.ext <;> simp [hp]
+    rw [this]
+    exact add_mem (key _) (Subalgebra.algebraMap_mem _ _)
+  · rw [Algebra.adjoin_le_iff]
+    rintro p (rfl | rfl)
+    · exact (by simpa using X_mul_mem 1)
+    · rw [mul_comm]; exact X_mul_mem _
+
+instance : Algebra.FiniteType ℝ S := by
+  rw [← Subalgebra.fg_iff_finiteType, S_eq]
+  exact ⟨{X, C Complex.I * X}, by simp⟩
+
+noncomputable def φ : S →+* ℂ := (constantCoeff (R := ℂ)).comp S.val.toRingHom
+
+lemma φ_apply (s : S) : φ s = (s : ℂ[X]).coeff 0 := by
+  simp [φ, constantCoeff_apply]
+
+noncomputable abbrev P : Ideal S := RingHom.ker φ
+
+instance : P.IsPrime := RingHom.ker_isPrime φ
+
+lemma mem_P {s : S} : s ∈ P ↔ (s : ℂ[X]).coeff 0 = 0 := by
+  rw [RingHom.mem_ker, φ_apply]
+
+abbrev B := Localization.AtPrime P
+
+noncomputable def mX (q : ℂ[X]) : S := ⟨X * q, X_mul_mem q⟩
+
+lemma mX_mem (q : ℂ[X]) : mX q ∈ P := by rw [mem_P]; simp [mX]
+
+lemma of_P {s : S} (hs : s ∈ P) : ∃ q, s = mX q := by
+  rw [mem_P, ← X_dvd_iff] at hs
+  obtain ⟨q, hq⟩ := hs
+  exact ⟨q, Subtype.ext hq⟩
+
+/-- factorisation of nonzero elements -/
+lemma fac (s : S) (hs : s ≠ 0) : ∃ (n : ℕ) (z : ℂ) (t : S), z ≠ 0 ∧ t ∉ P ∧
+    (s : ℂ[X]) = C z * X ^ n * (t : ℂ[X]) := by
+  have hs' : (s : ℂ[X]) ≠ 0 := by simpa using hs
+  obtain ⟨q, hq, hq'⟩ := Polynomial.exists_eq_pow_rootMultiplicity_mul_and_not_dvd _ hs' 0
+  rw [C_0, sub_zero] at hq hq'
+  rw [X_dvd_iff] at hq'
+  have hm : C (q.coeff 0)⁻¹ * q ∈ S := by rw [mem_S]; simp [hq']
+  refine ⟨rootMultiplicity 0 (s : ℂ[X]), q.coeff 0, ⟨C (q.coeff 0)⁻¹ * q, hm⟩, hq', ?_, ?_⟩
+  · rw [mem_P]; simp [hq']
+  · have : C (q.coeff 0) * C (q.coeff 0)⁻¹ = (1 : ℂ[X]) := by
+      rw [← C_mul, mul_inv_cancel₀ hq', C_1]
+    dsimp only
+    linear_combination hq - (X ^ rootMultiplicity 0 (s : ℂ[X]) * q) * this
+
+instance : IsDomain B := IsLocalization.isDomain_localization P.primeCompl_le_nonZeroDivisors
+
+instance : Algebra.EssFiniteType ℝ B :=
+  have : Algebra.EssFiniteType S B := Algebra.EssFiniteType.of_isLocalization B P.primeCompl
+  Algebra.EssFiniteType.comp ℝ S B
+
+instance : IsNoetherianRing B := Algebra.EssFiniteType.isNoetherianRing ℝ B
+
+lemma unit_iff (s : S) : IsUnit (algebraMap S B s) ↔ s ∉ P :=
+  IsLocalization.AtPrime.isUnit_to_map_iff B P s
+
+lemma mem_max (s : S) : algebraMap S B s ∈ maximalIdeal B ↔ s ∈ P :=
+  IsLocalization.AtPrime.to_map_mem_maximal_iff B P s
+
+lemma inj : Function.Injective (algebraMap S B) :=
+  IsLocalization.injective B P.primeCompl_le_nonZeroDivisors
+
+instance : Ring.KrullDimLE 1 B := by
+  apply Ring.KrullDimLE.mk₁'
+  intro Q hQ0 hQ
+  suffices h : maximalIdeal B ≤ Q by
+    rw [← (IsLocalRing.maximalIdeal.isMaximal B).eq_of_le hQ.ne_top h]; infer_instance
+  obtain ⟨a, haQ, ha0⟩ := (Submodule.ne_bot_iff _).1 hQ0
+  obtain ⟨s, d, hs⟩ := IsLocalization.exists_mk'_eq P.primeCompl a
+  have hsa : algebraMap S B s = a * algebraMap S B d := by
+    rw [← hs, IsLocalization.mk'_spec]
+  have hsQ : algebraMap S B s ∈ Q := by rw [hsa]; exact Q.mul_mem_right _ haQ
+  have hs0 : s ≠ 0 := by
+    rintro rfl
+    rw [map_zero] at hsa
+    rcases mul_eq_zero.1 hsa.symm with h | h
+    · exact ha0 h
+    · have := (unit_iff d).2 d.2
+      exact this.ne_zero h
+  obtain ⟨n, z, t, hz, ht, hst⟩ := fac s hs0
+  intro b hb
+  obtain ⟨p, d, rfl⟩ := IsLocalization.exists_mk'_eq P.primeCompl b
+  have hp : p ∈ P := (IsLocalization.AtPrime.mk'_mem_maximal_iff B P p d).1 hb
+  obtain ⟨r, rfl⟩ := of_P hp
+  have e : t * mX r ^ (n+1) = s * mX (C z⁻¹ * r ^ (n+1)) := by
+    apply Subtype.ext
+    simp only [Subalgebra.coe_mul, Subalgebra.coe_pow, mX, hst]
+    have : C z * C z⁻¹ = (1 : ℂ[X]) := by rw [← C_mul, mul_inv_cancel₀ hz, C_1]
+    linear_combination (-(X ^ (n+1) * r^(n+1) * (t : ℂ[X]))) * this
+  have h1 : algebraMap S B t * algebraMap S B (mX r) ^ (n+1) ∈ Q := by
+    rw [← map_pow, ← map_mul, e, map_mul]; exact Q.mul_mem_right _ hsQ
+  have h2 : algebraMap S B (mX r) ∈ Q := by
+    rcases hQ.mem_or_mem h1 with h | h
+    · exact absurd (Q.eq_top_of_isUnit_mem h ((unit_iff t).2 ht)) hQ.ne_top
+    · exact hQ.mem_of_pow_mem _ h
+  rw [IsLocalization.mk'_eq_mul_mk'_one]
+  exact Q.mul_mem_right _ h2
+
+lemma notField : ¬ IsField B := by
+  rw [isField_iff_maximalIdeal_eq]
+  intro h
+  have := (mem_max _).2 (mX_mem 1)
+  rw [h, Ideal.mem_bot, map_eq_zero_iff _ inj] at this
+  have := congrArg Subtype.val this
+  simp [mX] at this
+
+lemma gen (a : B) (ha : a ∈ maximalIdeal B) : ∃ u v, a = u * algebraMap S B (mX 1) +
+    v * algebraMap S B (mX (C Complex.I)) := by
+  obtain ⟨p, d, rfl⟩ := IsLocalization.exists_mk'_eq P.primeCompl a
+  have hp : p ∈ P := (IsLocalization.AtPrime.mk'_mem_maximal_iff B P p d).1 ha
+  obtain ⟨r, rfl⟩ := of_P hp
+  have e : mX r = (algebraMap ℝ S (r.coeff 0).re + mX (divX r)) * mX 1 +
+      algebraMap ℝ S (r.coeff 0).im * mX (C Complex.I) := by
+    apply Subtype.ext
+    simp only [Subalgebra.coe_mul, Subalgebra.coe_add, mX, Subalgebra.coe_algebraMap,
+      Polynomial.algebraMap_apply, Complex.coe_algebraMap]
+    conv_lhs => rw [← X_mul_divX_add r, ← Complex.re_add_im (r.coeff 0)]
+    simp only [map_add, map_mul]
+    ring
+  rw [IsLocalization.mk'_eq_mul_mk'_one, e, map_add, map_mul, map_mul]
+  exact ⟨algebraMap S B (algebraMap ℝ S (r.coeff 0).re + mX (divX r)) * IsLocalization.mk' B 1 d,
+    algebraMap S B (algebraMap ℝ S (r.coeff 0).im) * IsLocalization.mk' B 1 d, by ring⟩
+
+lemma notdvd : algebraMap S B (mX (C Complex.I)) ∉ Ideal.span {algebraMap S B (mX 1)} := by
+  intro h
+  obtain ⟨a, ha⟩ := Ideal.mem_span_singleton'.1 h
+  obtain ⟨p, d, rfl⟩ := IsLocalization.exists_mk'_eq P.primeCompl a
+  have h1 : algebraMap S B (p * mX 1) = algebraMap S B (d * mX (C Complex.I)) := by
+    rw [map_mul, map_mul, ← ha, ← IsLocalization.mk'_spec B p d]; ring
+  have h2 := congrArg Subtype.val (inj h1)
+  simp only [Subalgebra.coe_mul, mX] at h2
+  have h3 : (p : ℂ[X]) = ((d : S) : ℂ[X]) * C Complex.I := by
+    apply mul_left_cancel₀ (X_ne_zero (R := ℂ))
+    linear_combination h2
+  have h4 := congrArg (fun q => (Polynomial.coeff q 0)) h3
+  simp only [mul_coeff_zero, coeff_C_zero] at h4
+  have h5 := mem_S.1 p.2
+  have h6 := mem_S.1 (d : S).2
+  have h7 : (d : S) ∉ P := d.2
+  rw [mem_P] at h7
+  apply h7
+  rw [h4] at h5
+  apply Complex.ext
+  · simpa using h5
+  · simpa using h6
+
+lemma sq_mem : algebraMap S B (mX (C Complex.I)) * algebraMap S B (mX (C Complex.I)) ∈
+    Ideal.span {algebraMap S B (mX 1)} := by
+  refine Ideal.mem_span_singleton'.2 ⟨-algebraMap S B (mX 1), ?_⟩
+  rw [← map_mul, ← map_neg, ← map_mul]
+  congr 1
+  apply Subtype.ext
+  simp only [Subalgebra.coe_mul, Subalgebra.coe_neg, mX]
+  have : C Complex.I * C Complex.I = (-1 : ℂ[X]) := by
+    rw [← C_mul, Complex.I_mul_I]; simp
+  linear_combination -(X ^ 2) * this
+
+lemma exF (R : Type) [CommRing R] [IsDomain R] :
+    ∃ (K : Type) (_ : Field K) (_ : Algebra R K), IsFractionRing R K :=
+  ⟨FractionRing R, inferInstance, inferInstance, inferInstance⟩
+
+section two
+variable {F : Type} [Field F] [Algebra B F] [IsFractionRing B F]
+
+variable (F) in
+noncomputable def j (s : S) : F := algebraMap B F (algebraMap S B s)
+
+lemma j_ne {s : S} (hs : s ≠ 0) : j F s ≠ 0 := by
+  have h : algebraMap S B s ≠ 0 := by rwa [Ne, map_eq_zero_iff _ inj]
+  exact (map_ne_zero_iff _ (IsFractionRing.injective B F)).2 h
+
+omit [IsFractionRing B F] in
+lemma j_mul (s t : S) : j F (s * t) = j F s * j F t := by
+  rw [j, map_mul, map_mul]; rfl
+omit [IsFractionRing B F] in
+lemma j_pow (s : S) (n : ℕ) : j F (s ^ n) = j F s ^ n := by
+  rw [j, map_pow, map_pow]; rfl
+
+lemma mX_ne {q : ℂ[X]} (hq : q ≠ 0) : mX q ≠ 0 := by
   intro h
   have := congrArg Subtype.val h
-  rw [xA_val] at this
-  exact io_ne X_ne_zero this
+  simp [mX, hq] at this
 
-theorem factor {p : ℂ[X]} (hp : p ≠ 0) : ∃ (n : ℕ) (p' : ℂ[X]), p = X ^ n * p' ∧ p'.eval 0 ≠ 0 := by
-  obtain ⟨q, hq, hd⟩ := exists_eq_pow_rootMultiplicity_mul_and_not_dvd p hp 0
-  refine ⟨_, q, by simpa using hq, fun h => hd (dvd_iff_isRoot.2 h)⟩
+lemma L_x : L B (j F (mX 1)) = 2 := by
+  have h : algebraMap S B (mX 1) ≠ 0 := by
+    rw [Ne, map_eq_zero_iff _ inj]; exact mX_ne one_ne_zero
+  exact L_ord (n := 2) h (ord_two ((mem_max _).2 (mX_mem 1)) gen notdvd sq_mem)
 
-theorem adjoin_pol (s : ℂ[X]) : ∀ h : ((X * s).eval 0).im = 0,
-    mk (X * s) 1 (by simp) h ∈ Algebra.adjoin ℝ ({xA, yA} : Set RA) := by
-  induction s using Polynomial.induction_on' with
-  | add p q hp hq =>
-    intro h
-    have h1 := hp (by simp)
-    have h2 := hq (by simp)
-    have : mk (X * (p + q)) 1 (by simp) h = mk (X * p) 1 (by simp) (by simp) + mk (X * q) 1 (by simp) (by simp) := by
-      apply Subtype.ext
-      change io _ / io 1 = io _ / io 1 + io _ / io 1
-      rw [mul_add, map_add, add_div]
-    rw [this]
-    exact Subalgebra.add_mem _ h1 h2
-  | monomial n c =>
-    intro h
-    have : mk (X * monomial n c) 1 (by simp) h = xA ^ n * (algebraMap ℝ RA c.re * xA + algebraMap ℝ RA c.im * yA) := by
-      apply Subtype.ext
-      have hr : ∀ r : ℝ, ((algebraMap ℝ RA r : RA) : RatFunc ℂ) = io (C (r : ℂ)) := by
-        intro r
-        change algebraMap ℝ (RatFunc ℂ) r = _
-        rw [IsScalarTower.algebraMap_apply ℝ ℂ[X] (RatFunc ℂ)]
-        rfl
-      change io (X * monomial n c) / io 1 = (xA : RatFunc ℂ) ^ n * (((algebraMap ℝ RA c.re : RA) : RatFunc ℂ) * xA +
-        ((algebraMap ℝ RA c.im : RA) : RatFunc ℂ) * yA)
-      rw [hr, hr, xA_val, yA_val, map_one, div_one, ← map_pow, ← map_mul, ← map_mul, ← map_mul, ← map_add, ← map_mul]
-      congr 1
-      rw [← C_mul_X_pow_eq_monomial]
-      have hc : C c = C (c.re : ℂ) + C (c.im : ℂ) * C Complex.I := by
-        rw [← C_mul, ← C_add, Complex.re_add_im]
-      rw [hc]
-      ring
-    rw [this]
-    have hx : xA ∈ Algebra.adjoin ℝ ({xA, yA} : Set RA) := Algebra.subset_adjoin (by simp)
-    have hy : yA ∈ Algebra.adjoin ℝ ({xA, yA} : Set RA) := Algebra.subset_adjoin (by simp)
-    exact Subalgebra.mul_mem _ (Subalgebra.pow_mem _ hx _) (Subalgebra.add_mem _
-      (Subalgebra.mul_mem _ (Subalgebra.algebraMap_mem _ _) hx) (Subalgebra.mul_mem _ (Subalgebra.algebraMap_mem _ _) hy))
-
-theorem adjoin_all (p : ℂ[X]) (h : (p.eval 0).im = 0) : mk p 1 (by simp) h ∈ Algebra.adjoin ℝ ({xA, yA} : Set RA) := by
-  have h1 : mk p 1 (by simp) h = mk (X * p.divX) 1 (by simp) (by simp) + algebraMap ℝ RA (p.eval 0).re := by
+lemma L_z {z : ℂ} (hz : z ≠ 0) : Even (L B (j F (mX (C z)))) := by
+  obtain ⟨w, hw⟩ := IsAlgClosed.exists_pow_nat_eq z (n := 2) (by norm_num)
+  have e : mX (C w) ^ 2 = mX (C z) * mX 1 := by
     apply Subtype.ext
-    change io p / io 1 = io (X * p.divX) / io 1 + algebraMap ℝ (RatFunc ℂ) _
-    rw [IsScalarTower.algebraMap_apply ℝ ℂ[X] (RatFunc ℂ), map_one, div_one, div_one]
-    change io p = io (X * p.divX) + io (C ((p.eval 0).re : ℂ))
-    rw [← map_add]
-    congr 1
-    conv_lhs => rw [← X_mul_divX_add p]
-    congr 2
-    rw [coeff_zero_eq_eval_zero]
-    exact Complex.ext (by simp) (by simp [h])
-  rw [h1]
-  exact Subalgebra.add_mem _ (adjoin_pol _ _) (Subalgebra.algebraMap_mem _ _)
+    simp only [Subalgebra.coe_mul, Subalgebra.coe_pow, mX, ← hw, C_pow]
+    ring
+  have h := congrArg (fun s => L B (j F s)) e
+  simp only [j_mul, j_pow] at h
+  rw [L_pow, L_mul (j_ne (mX_ne (by simpa using hz))) (j_ne (mX_ne one_ne_zero)), L_x] at h
+  push_cast at h
+  exact ⟨L B (j F (mX (C w))) - 1, by omega⟩
 
-instance RA_ess : Algebra.EssFiniteType ℝ RA := by
-  classical
-  rw [Algebra.essFiniteType_iff]
-  refine ⟨{xA, yA}, ?_⟩
-  rintro ⟨a, p, q, hq, hp, h⟩
-  have hq1 : (q.eval 0).im = 0 := by rw [hq]; simp
-  have hv : ∀ (s : ℂ[X]) (hs : (s.eval 0).im = 0), (mk s 1 (by simp) hs : RatFunc ℂ) = io s := by
-    intro s hs
-    change io s / io 1 = _
-    rw [map_one, div_one]
-  rw [Finset.coe_insert, Finset.coe_singleton]
-  refine ⟨mk q 1 (by simp) hq1, adjoin_all q hq1, RA_unit _ q 1 (by simp) hq1 (by rw [hq]; exact one_ne_zero)
-    (mk_mul _ _ _ _), ?_⟩
-  have : (⟨a, p, q, hq, hp, h⟩ : RA) * mk q 1 (by simp) hq1 = mk p 1 (by simp) hp := by
+lemma L_S {s : S} (hs : s ≠ 0) : Even (L B (j F s)) := by
+  obtain ⟨n, z, t, hz, ht, hst⟩ := fac s hs
+  have ht0 : t ≠ 0 := by rintro rfl; exact ht P.zero_mem
+  have e : s * mX 1 = mX (C z) * mX 1 ^ n * t := by
     apply Subtype.ext
-    change a * (mk q 1 (by simp) hq1 : RatFunc ℂ) = _
-    rw [hv, hv, h]
-  rw [this]
-  exact adjoin_all p hp
+    simp only [Subalgebra.coe_mul, Subalgebra.coe_pow, mX, hst]
+    ring
+  have h1 := j_ne (F := F) (mX_ne (one_ne_zero (α := ℂ[X])))
+  have h2 := j_ne (F := F) (mX_ne (q := C z) (by simpa using hz))
+  have h := congrArg (fun s => L B (j F s)) e
+  simp only [j_mul, j_pow] at h
+  have hu : L B (j F t) = 0 := L_unit ((unit_iff t).2 ht)
+  rw [L_mul (j_ne hs) h1, L_mul (mul_ne_zero h2 (pow_ne_zero _ h1)) (j_ne ht0),
+    L_mul h2 (pow_ne_zero _ h1), L_pow, L_x, hu] at h
+  obtain ⟨k, hk⟩ := L_z (F := F) hz
+  exact ⟨k + n - 1, by omega⟩
 
-instance RA_noeth : IsNoetherianRing RA := Algebra.EssFiniteType.isNoetherianRing ℝ RA
+lemma L_B {b : B} (hb : b ≠ 0) : Even (L B (algebraMap B F b)) := by
+  have hi := IsFractionRing.injective B F
+  obtain ⟨s, d, hs⟩ := IsLocalization.exists_mk'_eq P.primeCompl b
+  have hsa : algebraMap S B s = b * algebraMap S B d := by
+    rw [← hs, IsLocalization.mk'_spec]
+  have hd := (unit_iff d).2 d.2
+  have hs0 : s ≠ 0 := by
+    rintro rfl
+    rw [map_zero] at hsa
+    exact mul_ne_zero hb hd.ne_zero hsa.symm
+  have h := L_S (F := F) hs0
+  have hu : L B (algebraMap B F (algebraMap S B d)) = 0 := L_unit hd
+  have hm : L B (algebraMap B F b * algebraMap B F (algebraMap S B d)) =
+      L B (algebraMap B F b) + L B (algebraMap B F (algebraMap S B d)) :=
+    L_mul ((map_ne_zero_iff _ hi).2 hb) ((map_ne_zero_iff _ hi).2 hd.ne_zero)
+  rw [j, hsa, map_mul, hm, hu, add_zero] at h
+  exact h
 
-instance RA_dim : Ring.KrullDimLE 1 RA := by
-  rw [Ring.krullDimLE_one_iff_of_noZeroDivisors]
-  intro P hP0 hP
-  have hmax : IsLocalRing.maximalIdeal RA ≤ P := by
-    obtain ⟨⟨h0, p0, q0, hq0, hp0, he0⟩, hmem, hne⟩ := Submodule.exists_mem_ne_zero_of_ne_bot hP0
-    have hp0n : p0 ≠ 0 := by
-      rintro rfl
-      apply hne
-      apply Subtype.ext
-      rw [map_zero] at he0
-      exact (mul_eq_zero.1 he0).resolve_right (io_ne (ne_of_eval (by rw [hq0]; exact one_ne_zero)))
-    obtain ⟨n, p', hp', hp'0⟩ := factor hp0n
-    let c := (p'.eval 0)⁻¹
-    let w : RA := mk (C c * X * q0) (C c * p') (by rw [eval_mul, eval_C]; exact inv_mul_cancel₀ hp'0) (by simp)
-    have hx : xA ^ (n + 1) ∈ P := by
-      have h1 : xA ^ (n + 1) = w * ⟨h0, p0, q0, hq0, hp0, he0⟩ := by
-        apply Subtype.ext
-        change (xA : RatFunc ℂ) ^ (n + 1) = (w : RatFunc ℂ) * h0
-        have h2 : (w : RatFunc ℂ) * io (C c * p') = io (C c * X * q0) := mk_mul _ _ _ _
-        have hC : io (C c) ≠ 0 := io_ne (C_ne_zero.2 (inv_ne_zero hp'0))
-        have hpn := io_ne (ne_of_eval hp'0)
-        have hqn : io q0 ≠ 0 := io_ne (ne_of_eval (by rw [hq0]; exact one_ne_zero))
-        rw [hp', map_mul, map_pow] at he0
-        rw [map_mul, map_mul, map_mul] at h2
-        rw [xA_val]
-        apply mul_right_cancel₀ (mul_ne_zero (mul_ne_zero hC hpn) hqn)
-        linear_combination (-(h0 * io q0)) * h2 - (io (C c) * io X * io q0) * he0
-      rw [h1]
-      exact P.mul_mem_left _ hmem
-    have hxP : xA ∈ P := hP.mem_of_pow_mem _ hx
-    intro a ha
-    obtain ⟨p, q, hq, hp, h⟩ := a.2
-    have hpz := (mem_max a p q hq h).1 ha
-    obtain ⟨s, rfl⟩ := (X_dvd_iff.2 ((coeff_zero_eq_eval_zero p).trans hpz) : X ∣ p)
-    apply hP.mem_of_pow_mem 2
-    have h1 : a ^ 2 = mk (X * s ^ 2) (q ^ 2) (by simp [hq]) (by simp) * xA := by
-      apply Subtype.ext
-      change (a : RatFunc ℂ) ^ 2 = (mk (X * s ^ 2) (q ^ 2) (by simp [hq]) (by simp) : RatFunc ℂ) * xA
-      have h2 := mk_mul (X * s ^ 2) (q ^ 2) (by simp [hq]) (by simp)
-      have hqn : io q ≠ 0 := io_ne (ne_of_eval (by rw [hq]; exact one_ne_zero))
-      rw [xA_val]
-      apply mul_right_cancel₀ (pow_ne_zero 2 hqn)
-      rw [map_mul, map_pow, map_pow] at h2
-      rw [map_mul] at h
-      linear_combination ((a : RatFunc ℂ) * io q + io X * io s) * h - io X * h2
-    rw [h1]
-    exact P.mul_mem_left _ hxP
-  rw [← IsLocalRing.eq_maximalIdeal (I := IsLocalRing.maximalIdeal RA) (IsLocalRing.maximalIdeal.isMaximal RA)] at hmax
-  have h2 : P = IsLocalRing.maximalIdeal RA := le_antisymm (IsLocalRing.le_maximalIdeal hP.ne_top) hmax
-  rw [h2]
-  exact IsLocalRing.maximalIdeal.isMaximal RA
-
-instance RA_frac : IsFractionRing RA (RatFunc ℂ) := by
-  haveI : FaithfulSMul RA (RatFunc ℂ) := (faithfulSMul_iff_algebraMap_injective _ _).2 Subtype.val_injective
-  apply IsFractionRing.of_field
-  intro z
-  refine ⟨mk (X * z.num) 1 (by simp) (by simp), mk (X * z.denom) 1 (by simp) (by simp), ?_⟩
-  change z = (io _ / io 1) / (io _ / io 1)
-  rw [map_one, div_one, div_one, map_mul, map_mul, mul_div_mul_left _ _ (io_ne X_ne_zero)]
-  exact z.num_div_denom.symm
-
-theorem max_ne : IsLocalRing.maximalIdeal RA ≠ ⊥ := by
-  intro h
-  have h1 : xA ∈ IsLocalRing.maximalIdeal RA := (mem_max xA X 1 (by simp) (mk_mul _ _ _ _)).2 (by simp)
-  rw [h] at h1
-  exact xA_ne h1
-
-/-- multiplication by a fraction with nonzero values at 0 preserves the maximal ideal -/
-theorem pres (p q : ℂ[X]) (hp : p.eval 0 ≠ 0) (hq : q.eval 0 ≠ 0) (x : RA) (hx : x ∈ IsLocalRing.maximalIdeal RA) :
-    ∃ y ∈ IsLocalRing.maximalIdeal RA, algebraMap RA (RatFunc ℂ) y = io p / io q * algebraMap RA (RatFunc ℂ) x := by
-  obtain ⟨p', q', hq', hp', h⟩ := x.2
-  have hpz := (mem_max x p' q' hq' h).1 hx
-  let c := (q.eval 0)⁻¹
-  have h1 : (C c * q * q').eval 0 = 1 := by
-    rw [eval_mul, eval_mul, eval_C, hq', mul_one]
-    exact inv_mul_cancel₀ hq
-  have h2 : (C c * p * p').eval 0 = 0 := by rw [eval_mul, hpz, mul_zero]
-  refine ⟨mk (C c * p * p') (C c * q * q') h1 (by rw [h2]; simp), (mem_max _ _ _ h1 (mk_mul _ _ _ _)).2 h2, ?_⟩
-  change io _ / io _ = _ * (x : RatFunc ℂ)
-  have hC : io (C c) ≠ 0 := io_ne (C_ne_zero.2 (inv_ne_zero hq))
-  have hqn := io_ne (ne_of_eval hq)
-  have hqn' : io q' ≠ 0 := io_ne (ne_of_eval (by rw [hq']; exact one_ne_zero))
-  rw [map_mul, map_mul, map_mul, map_mul, ← h]
-  field_simp
-
-theorem ord_u (p q : ℂ[X]) (hp : p.eval 0 ≠ 0) (hq : q.eval 0 ≠ 0) :
-    Ring.ordFrac RA (io p / io q) = WithZero.exp (0 : ℤ) := by
-  have hpn := io_ne (ne_of_eval hp)
-  have hqn := io_ne (ne_of_eval hq)
-  refine ord_unit max_ne (div_ne_zero hpn hqn) (pres p q hp hq) (fun x hx => ?_)
-  obtain ⟨y, hy, h⟩ := pres q p hq hp x hx
-  refine ⟨y, hy, ?_⟩
-  rw [h]
-  field_simp
-
-theorem ord_x : Ring.ord RA xA = (2 : ℕ) := by
-  let M := IsLocalRing.maximalIdeal RA
-  have hM : Module.length RA (RA ⧸ M) = 1 :=
-    Module.length_eq_one_iff.2 (isSimpleModule_iff_isCoatom.2 (IsLocalRing.maximalIdeal.isMaximal RA).out)
-  have hxM : xA ∈ M := (mem_max xA X 1 (by simp) (mk_mul _ _ _ _)).2 (by simp)
-  have hle : Ideal.span {xA} ≤ M := (Ideal.span_singleton_le_iff_mem M).2 hxM
-  have hdec : ∀ a ∈ M, ∃ (p q : ℂ[X]) (hq : q.eval 0 = 1), (a : RatFunc ℂ) * io q = io (X * p) := by
-    intro a ha
-    obtain ⟨p, q, hq, hp, h⟩ := a.2
-    have hpz := (mem_max a p q hq h).1 ha
-    obtain ⟨s, rfl⟩ := (X_dvd_iff.2 ((coeff_zero_eq_eval_zero p).trans hpz) : X ∣ p)
-    exact ⟨s, q, hq, h⟩
-  have hf : M ≤ Submodule.comap (LinearMap.mul RA RA yA) (Ideal.span {xA}) := by
-    intro a ha
-    obtain ⟨p, q, hq, h⟩ := hdec a ha
-    rw [Submodule.mem_comap]
-    refine Ideal.mem_span_singleton.2 ⟨mk (C Complex.I * (X * p)) q hq (by simp), Subtype.ext ?_⟩
-    change (yA : RatFunc ℂ) * a = xA * (mk (C Complex.I * (X * p)) q hq (by simp) : RatFunc ℂ)
-    have h2 := mk_mul (C Complex.I * (X * p)) q hq (by simp)
-    apply mul_right_cancel₀ (io_ne (ne_of_eval (by rw [hq]; exact one_ne_zero)) : io q ≠ 0)
-    rw [map_mul] at h2
-    rw [xA_val, yA_val]
-    linear_combination (io (C Complex.I) * io X) * h - io X * h2
-  have hlen := Module.length_eq_add_of_exact (Submodule.mapQ M (Ideal.span {xA}) (LinearMap.mul RA RA yA) hf)
-    (Submodule.factor hle) ?_ (Submodule.factor_surjective hle) ?_
-  · rw [Ring.ord, hlen, hM]
-    rfl
-  · rw [← LinearMap.ker_eq_bot, LinearMap.ker_eq_bot']
-    intro m hm
-    obtain ⟨a, rfl⟩ := Submodule.mkQ_surjective _ m
-    rw [Submodule.mkQ_apply, Submodule.mapQ_apply, Submodule.Quotient.mk_eq_zero] at hm
-    obtain ⟨b, hb⟩ := Ideal.mem_span_singleton.1 hm
-    rw [Submodule.mkQ_apply, Submodule.Quotient.mk_eq_zero]
-    have hb' : (yA : RatFunc ℂ) * a = xA * b := congrArg Subtype.val hb
-    rw [xA_val, yA_val] at hb'
-    have hb2 : io (C Complex.I) * (a : RatFunc ℂ) = b :=
-      mul_left_cancel₀ (io_ne X_ne_zero) (by linear_combination hb')
-    obtain ⟨p, q, hq, hp, h⟩ := a.2
-    obtain ⟨p', q', hq', hp', h'⟩ := b.2
-    have h2 : C Complex.I * p * q' = p' * q := by
-      apply io_inj
-      rw [map_mul, map_mul, map_mul, ← h, ← h', ← hb2]
-      ring
-    have h3 := congrArg (eval 0) h2
-    rw [eval_mul, eval_mul, eval_mul, eval_C, hq, hq', mul_one, mul_one] at h3
-    refine (mem_max a p q hq h).2 (Complex.ext ?_ hp)
-    have h4 := congrArg Complex.im h3
-    rw [hp'] at h4
-    simpa using h4
-  · intro m
-    obtain ⟨a, rfl⟩ := Submodule.mkQ_surjective _ m
-    constructor
-    · intro hm
-      have ha : a ∈ M := (Submodule.Quotient.mk_eq_zero M).1 hm
-      obtain ⟨p, q, hq, h⟩ := hdec a ha
-      let β : ℝ := (p.eval 0).im
-      let b : RA := mk (p - C (β : ℂ) * C Complex.I * q) q hq (by simp [hq, β])
-      refine ⟨Submodule.Quotient.mk (algebraMap ℝ RA β), ?_⟩
-      rw [Submodule.mapQ_apply, Submodule.mkQ_apply, Submodule.Quotient.eq]
-      refine Ideal.mem_span_singleton.2 ⟨-b, Subtype.ext ?_⟩
-      have hr : ((algebraMap ℝ RA β : RA) : RatFunc ℂ) = io (C (β : ℂ)) := by
-        change algebraMap ℝ (RatFunc ℂ) β = _
-        rw [IsScalarTower.algebraMap_apply ℝ ℂ[X] (RatFunc ℂ)]
-        rfl
-      change (yA : RatFunc ℂ) * ((algebraMap ℝ RA β : RA) : RatFunc ℂ) - a = xA * (-(b : RatFunc ℂ))
-      have h2 : (b : RatFunc ℂ) * io q = _ := mk_mul _ _ _ _
-      rw [xA_val, yA_val, hr]
-      apply mul_right_cancel₀ (io_ne (ne_of_eval (by rw [hq]; exact one_ne_zero)) : io q ≠ 0)
-      rw [map_sub, map_mul, map_mul] at h2
-      rw [map_mul] at h
-      linear_combination -h + io X * h2
-    · rintro ⟨m, hm⟩
-      obtain ⟨c, rfl⟩ := Submodule.mkQ_surjective _ m
-      rw [← hm, Submodule.mkQ_apply, Submodule.mapQ_apply]
-      refine (Submodule.Quotient.mk_eq_zero M).2 ?_
-      have hyM : yA ∈ M := (mem_max yA _ 1 (by simp) (mk_mul _ _ _ _)).2 (by simp)
-      exact M.mul_mem_right c hyM
-
-theorem RA_image (n : ℤ) : InImage RA (RatFunc ℂ) n ↔ Even n := by
-  have hx : Ring.ordFrac RA (io X) = WithZero.exp (2 : ℤ) := by
-    have := ordFrac_of_ord (K := RatFunc ℂ) xA_ne ord_x
-    rw [← xA_val]
-    exact this
+lemma image_iff (n : ℤ) : InImage B F n ↔ Even n := by
   constructor
-  · rintro ⟨x, hx0, h⟩
-    have hn : x.num ≠ 0 := by simpa using hx0
-    obtain ⟨k, p', hp, hp0⟩ := factor hn
-    obtain ⟨l, q', hq, hq0⟩ := factor x.denom_ne_zero
-    have hxe : x = io X ^ k / io X ^ l * (io p' / io q') := by
-      conv_lhs => rw [← x.num_div_denom, hp, hq]
-      rw [map_mul, map_mul, map_pow, map_pow, mul_div_mul_comm]
-    rw [hxe, map_mul, ord_u p' q' hp0 hq0, map_div₀, map_pow, map_pow, hx, WithZero.exp_zero, mul_one, ← zpow_natCast,
-      ← zpow_natCast, exp_zpow, exp_zpow, ← WithZero.exp_sub] at h
-    have h1 := WithZero.exp_injective h
+  · rintro ⟨x, hx, h⟩
+    rw [L_iff hx] at h
+    obtain ⟨a, b, hb, rfl⟩ := IsFractionRing.div_surjective (A := B) x
+    have hb0 : b ≠ 0 := nonZeroDivisors.ne_zero hb
+    have hbF : algebraMap B F b ≠ 0 :=
+      (map_ne_zero_iff _ (IsFractionRing.injective B F)).2 hb0
+    have ha0 : a ≠ 0 := by
+      rintro rfl
+      exact hx (by rw [map_zero, zero_div])
+    have h1 := L_mul (A := B) hx hbF
+    rw [div_mul_cancel₀ _ hbF, h] at h1
+    obtain ⟨k, hk⟩ := L_B (F := F) ha0
+    obtain ⟨l, hl⟩ := L_B (F := F) hb0
     exact ⟨k - l, by omega⟩
   · rintro ⟨k, rfl⟩
-    refine ⟨io X ^ k, zpow_ne_zero _ (io_ne X_ne_zero), ?_⟩
-    rw [map_zpow₀, hx, exp_zpow, mul_two]
+    have h1 := j_ne (F := F) (mX_ne (one_ne_zero (α := ℂ[X])))
+    refine ⟨j F (mX 1) ^ k, zpow_ne_zero _ h1, ?_⟩
+    rw [map_zpow₀, (L_iff h1 2).2 L_x, ← WithZero.exp_zsmul]
+    congr 1
+    rw [smul_eq_mul]; ring
+end two
 
-end Aux290227
+end OMA_Helpers
 
-open Aux290227 in
 theorem OMA.solution : type_of% @OMA.S_mo_290227.main := by
   refine ⟨?_, ?_⟩
   · intro A _ _ _ _ _ K _ _ _ hA
-    exact ⟨fun _ => ⟨dvr_exact, dvr_surj⟩, fun _ H => dvr_of_exact hA H⟩
-  · refine ⟨RA, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance, RatFunc ℂ,
-      inferInstance, inferInstance, inferInstance, ?_, inferInstance, RA_image⟩
-    exact fun h => max_ne (IsLocalRing.isField_iff_maximalIdeal_eq.1 h)
+    refine ⟨fun h => ⟨OMA_Helpers.dvr_exact, OMA_Helpers.dvr_image⟩, fun hinf h => ?_⟩
+    have hv : ValuationRing A := by
+      rw [ValuationRing.iff_isInteger_or_isInteger A K]
+      intro x
+      by_contra hcon
+      rw [not_or] at hcon
+      exact OMA_Helpers.val hA hinf h x (fun a ha => hcon.1 ⟨a, ha⟩) (fun a ha => hcon.2 ⟨a, ha⟩)
+    exact ((IsDiscreteValuationRing.TFAE A hA).out 0 1).2 hv
+  · obtain ⟨F, i1, i2, i3⟩ := OMA_Helpers.exF OMA_Helpers.B
+    exact ⟨OMA_Helpers.B, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance,
+      inferInstance, F, i1, i2, i3, OMA_Helpers.notField, inferInstance, OMA_Helpers.image_iff⟩

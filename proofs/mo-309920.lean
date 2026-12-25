@@ -1,458 +1,327 @@
 import OMAStatements.S_mo_309920
+import Mathlib
 
-open OMA.S_mo_309920
+namespace OMA_Helpers
 
-theorem contraction (f g : ℝ → ℝ → ℝ) (k : ℝ) (hk0 : 0 ≤ k) (hk : k < 1)
-    (h : ∀ m c m' c', |f m c - f m' c'| + |g m c - g m' c'| ≤ k * (|m - m'| + |c - c'|)) :
-    ∃! p : ℝ × ℝ, f p.1 p.2 = p.1 ∧ g p.1 p.2 = p.2 := by
-  let e := WithLp.homeomorphProd 1 ℝ ℝ
-  let Φ : WithLp 1 (ℝ × ℝ) → WithLp 1 (ℝ × ℝ) := fun p =>
-    WithLp.toLp 1 (f p.fst p.snd, g p.fst p.snd)
-  have hΦ : ContractingWith ⟨k, hk0⟩ Φ := by
-    refine ⟨by exact_mod_cast hk, LipschitzWith.of_dist_le_mul fun p q => ?_⟩
-    rw [WithLp.prod_dist_eq_of_L1, WithLp.prod_dist_eq_of_L1]
-    simp only [Φ, WithLp.toLp_fst, WithLp.toLp_snd, Real.dist_eq]
-    exact h _ _ _ _
-  refine ⟨((ContractingWith.fixedPoint Φ hΦ).fst, (ContractingWith.fixedPoint Φ hΦ).snd), ?_, ?_⟩
-  · have := hΦ.fixedPoint_isFixedPt
-    exact ⟨congrArg WithLp.fst this, congrArg WithLp.snd this⟩
-  · rintro ⟨m, c⟩ ⟨a, b⟩
-    have : Function.IsFixedPt Φ (WithLp.toLp 1 (m, c)) := by
-      change WithLp.toLp 1 (f m c, g m c) = WithLp.toLp 1 (m, c)
+lemma banach {X : Type*} [MetricSpace X] [CompleteSpace X] [Nonempty X] (f : X → X)
+    (h : ∀ p q, dist (f p) (f q) ≤ (1/2) * dist p q) : ∃! p, f p = p := by
+  have hc : ContractingWith (1/2 : NNReal) f := by
+    refine ⟨?_, LipschitzWith.of_dist_le_mul fun p q => ?_⟩
+    · rw [← NNReal.coe_lt_coe]; norm_num
+    · simpa using h p q
+  exact ⟨hc.fixedPoint f, hc.fixedPoint_isFixedPt, fun y hy => hc.fixedPoint_unique hy⟩
+
+lemma mixed {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E] (g : E → ℝ)
+    (hg : ContDiff ℝ 2 g) (hs : HasCompactSupport g) :
+    ∃ M : ℝ, 0 ≤ M ∧ ∀ z w a : E, |(g (z + a) - g z) - (g (w + a) - g w)| ≤ M * ‖a‖ * ‖z - w‖ := by
+  have h1 : ContDiff ℝ 1 (fderiv ℝ g) := hg.fderiv_right (by norm_num)
+  obtain ⟨C, hC⟩ := ContDiff.lipschitzWith_of_hasCompactSupport (hs.fderiv (𝕜 := ℝ)) h1 (by norm_num)
+  have hd : Differentiable ℝ g := hg.differentiable (by norm_num)
+  refine ⟨C, C.2, fun z w a => ?_⟩
+  have key := Convex.norm_image_sub_le_of_norm_hasFDerivWithin_le (𝕜 := ℝ) (s := Set.univ)
+    (f := fun z => g (z + a) - g z) (f' := fun z => fderiv ℝ g (z + a) - fderiv ℝ g z)
+    (C := C * ‖a‖) (x := w) (y := z) ?_ ?_ convex_univ trivial trivial
+  · simpa using key
+  · intro x _
+    have := (hd (x + a)).hasFDerivAt.comp x ((hasFDerivAt_id x).add_const a)
+    exact (this.sub (hd x).hasFDerivAt).hasFDerivWithinAt
+  · intro x _
+    have := hC.dist_le_mul (x + a) x
+    simpa [dist_eq_norm] using this
+
+section core
+variable (G : ℝ → ℝ → ℝ → ℝ)
+  (hM : ∀ x x' m c m' c', |(G x m c - G x m' c') - (G x' m c - G x' m' c')|
+    ≤ (1/12) * max |m - m'| |c - c'| * |x - x'|)
+  (h0 : ∀ x m c, 2 ≤ |x| → G x m c = 0)
+include hM h0
+
+lemma lipA (x m c m' c' : ℝ) : |G x m c - G x m' c'| ≤ (1/3) * max |m - m'| |c - c'| := by
+  have hn : 0 ≤ max |m - m'| |c - c'| := le_max_of_le_left (abs_nonneg _)
+  by_cases h : 2 ≤ |x|
+  · rw [h0 _ _ _ h, h0 _ _ _ h]; simpa using hn
+  · have h2 := hM x 2 m c m' c'
+    rw [h0 2 m c (by norm_num), h0 2 m' c' (by norm_num)] at h2
+    simp only [sub_zero] at h2
+    have h3 : |x - 2| ≤ 4 := by
+      have := abs_lt.1 (not_le.1 h)
+      rw [abs_le]; constructor <;> linarith
+    nlinarith
+
+lemma exA (x s y : ℝ) : ∃! c, y = s * x + c + G x s c := by
+  obtain ⟨c, hc, hu⟩ := banach (fun c => y - s * x - G x s c) (by
+    intro p q
+    have := lipA G hM h0 x s q s p
+    simp only [sub_self, abs_zero, abs_nonneg, sup_of_le_right] at this
+    rw [Real.dist_eq, Real.dist_eq, abs_sub_comm p q]
+    have e : y - s * x - G x s p - (y - s * x - G x s q) = G x s q - G x s p := by ring
+    rw [e]
+    nlinarith [abs_nonneg (q - p)])
+  have hc' : y - s * x - G x s c = c := hc
+  refine ⟨c, by linarith, fun d hd => hu d ?_⟩
+  have hd' : y = s * x + d + G x s d := hd
+  show y - s * x - G x s d = d
+  linarith
+
+lemma exB' (x₁ x₂ y₁ y₂ : ℝ) (hx : x₁ ≠ x₂) (h1 : |x₁| ≤ 2) :
+    ∃! p : ℝ × ℝ, y₁ = p.1 * x₁ + p.2 + G x₁ p.1 p.2 ∧ y₂ = p.1 * x₂ + p.2 + G x₂ p.1 p.2 := by
+  have hd : x₁ - x₂ ≠ 0 := sub_ne_zero.2 hx
+  let S : ℝ × ℝ → ℝ := fun p => ((y₁ - y₂) - (G x₁ p.1 p.2 - G x₂ p.1 p.2)) / (x₁ - x₂)
+  have hS : ∀ p q, |S p - S q| ≤ (1/12) * dist p q := by
+    intro p q
+    have := hM x₁ x₂ q.1 q.2 p.1 p.2
+    have e : S p - S q = ((G x₁ q.1 q.2 - G x₁ p.1 p.2) - (G x₂ q.1 q.2 - G x₂ p.1 p.2)) / (x₁ - x₂) := by
+      simp only [S]; field_simp; ring
+    rw [e, abs_div, div_le_iff₀ (abs_pos.2 hd), dist_comm, Prod.dist_eq, Real.dist_eq, Real.dist_eq]
+    exact this
+  have hiff : ∀ p : ℝ × ℝ, (S p, y₁ - x₁ * S p - G x₁ p.1 p.2) = p ↔
+      (y₁ = p.1 * x₁ + p.2 + G x₁ p.1 p.2 ∧ y₂ = p.1 * x₂ + p.2 + G x₂ p.1 p.2) := by
+    rintro ⟨m, c⟩
+    have hs : S (m, c) = m ↔ (y₁ - y₂) - (G x₁ m c - G x₂ m c) = m * (x₁ - x₂) := by
+      simp only [S]; rw [div_eq_iff hd]
+    rw [Prod.mk.injEq, hs]
+    constructor
+    · rintro ⟨a, b⟩
+      rw [hs.2 a] at b
+      simp only at b ⊢
+      constructor <;> linarith
+    · rintro ⟨a, b⟩
       simp only at a b
-      rw [a, b]
-    have := hΦ.fixedPoint_unique this
-    rw [← this]
-    rfl
+      have a' : (y₁ - y₂) - (G x₁ m c - G x₂ m c) = m * (x₁ - x₂) := by linarith
+      refine ⟨a', ?_⟩
+      rw [hs.2 a']; simp only; linarith
+  have := banach (fun p : ℝ × ℝ => (S p, y₁ - x₁ * S p - G x₁ p.1 p.2)) (by
+    intro p q
+    have a := hS p q
+    have b := lipA G hM h0 x₁ p.1 p.2 q.1 q.2
+    rw [← Real.dist_eq p.1, ← Real.dist_eq p.2, ← Prod.dist_eq] at b
+    have hn : 0 ≤ dist p q := dist_nonneg
+    have c : |x₁ * (S p - S q)| ≤ 2 * ((1/12) * dist p q) := by
+      rw [abs_mul]; exact mul_le_mul h1 a (abs_nonneg _) (by norm_num)
+    rw [Prod.dist_eq (x := (S p, _)), Real.dist_eq, Real.dist_eq]
+    refine max_le (by simp only; linarith) ?_
+    simp only
+    rw [abs_le] at b c ⊢
+    constructor <;> linarith [b.1, b.2, c.1, c.2])
+  simpa only [hiff] using this
 
-section
-variable (G : ℝ → ℝ → ℝ → ℝ) (hc : Continuous fun z : ℝ × ℝ × ℝ => G z.1 z.2.1 z.2.2)
-  (hs : ∀ x m c, 2 < |x| → G x m c = 0)
-  (h1 : ∀ x m c m' c', |G x m c - G x m' c'| ≤ 1/10 * (|m - m'| + |c - c'|))
-  (h2 : ∀ x y m c m' c', |(G y m c - G y m' c') - (G x m c - G x m' c')|
-      ≤ 1/10 * (|m - m'| + |c - c'|) * |y - x|)
-
-include h1 in
-theorem through (x y m : ℝ) : ∃! c, y = m * x + c + G x m c := by
-  have key := contraction (fun _ _ => 0) (fun _ c => y - m * x - G x m c) (1/10) (by norm_num)
-    (by norm_num) (fun a c a' c' => by
-      have := h1 x m c m c'
-      rw [sub_self m, abs_zero, zero_add] at this
-      rw [sub_self, abs_zero, zero_add]
-      rw [show y - m * x - G x m c - (y - m * x - G x m c') = -(G x m c - G x m c') by ring, abs_neg]
-      nlinarith [abs_nonneg (a - a')])
-  obtain ⟨p, ⟨a, b⟩, u⟩ := key
-  refine ⟨p.2, ?_, fun c hcc => ?_⟩
-  · have e : p.1 = 0 := a.symm
-    change y - m * x - G x m p.2 = p.2 at b
-    change y = m * x + p.2 + G x m p.2
-    linarith
-  · have := u (0, c) ⟨rfl, by simp only; linarith⟩
-    exact congrArg Prod.snd this
-
-include hs h1 h2 in
-theorem two_points (x₁ y₁ x₂ y₂ : ℝ) (hx : x₁ ≠ x₂) :
-    ∃! l : ℝ × ℝ, y₁ = l.1 * x₁ + l.2 + G x₁ l.1 l.2 ∧ y₂ = l.1 * x₂ + l.2 + G x₂ l.1 l.2 := by
-  have main : ∀ x₁ y₁ x₂ y₂ : ℝ, x₁ ≠ x₂ → |x₁| ≤ 2 →
-      ∃! l : ℝ × ℝ, y₁ = l.1 * x₁ + l.2 + G x₁ l.1 l.2 ∧ y₂ = l.1 * x₂ + l.2 + G x₂ l.1 l.2 := by
-    intro x₁ y₁ x₂ y₂ hx hb
-    have hd : x₂ - x₁ ≠ 0 := sub_ne_zero.2 (Ne.symm hx)
-    let f : ℝ → ℝ → ℝ := fun m c => (y₂ - y₁ - (G x₂ m c - G x₁ m c)) / (x₂ - x₁)
-    let g : ℝ → ℝ → ℝ := fun m c => y₁ - f m c * x₁ - G x₁ m c
-    have hf : ∀ m c m' c', |f m c - f m' c'| ≤ 1/10 * (|m - m'| + |c - c'|) := by
-      intro m c m' c'
-      have e : f m c - f m' c'
-          = -((G x₂ m c - G x₂ m' c') - (G x₁ m c - G x₁ m' c')) / (x₂ - x₁) := by
-        simp only [f]; ring
-      rw [e, abs_div, abs_neg, div_le_iff₀ (abs_pos.2 hd)]
-      exact h2 x₁ x₂ m c m' c'
-    have key := contraction f g (4/10) (by norm_num) (by norm_num) (fun m c m' c' => by
-      have a := hf m c m' c'
-      have b : |g m c - g m' c'| ≤ |f m c - f m' c'| * 2 + 1/10 * (|m - m'| + |c - c'|) := by
-        have e : g m c - g m' c'
-            = -((f m c - f m' c') * x₁) + -(G x₁ m c - G x₁ m' c') := by
-          simp only [g]; ring
-        rw [e]
-        refine (abs_add_le _ _).trans ?_
-        rw [abs_neg, abs_neg, abs_mul]
-        exact add_le_add (mul_le_mul_of_nonneg_left hb (abs_nonneg _)) (h1 _ _ _ _ _)
-      nlinarith [abs_nonneg (m - m'), abs_nonneg (c - c')])
-    have iff : ∀ p : ℝ × ℝ, (y₁ = p.1 * x₁ + p.2 + G x₁ p.1 p.2 ∧ y₂ = p.1 * x₂ + p.2 + G x₂ p.1 p.2)
-        ↔ (f p.1 p.2 = p.1 ∧ g p.1 p.2 = p.2) := by
-      intro p
-      have F : f p.1 p.2 = p.1 ↔ y₂ - y₁ - (G x₂ p.1 p.2 - G x₁ p.1 p.2) = p.1 * (x₂ - x₁) := by
-        simp only [f, div_eq_iff hd]
-      constructor
-      · rintro ⟨a, b⟩
-        have fm : f p.1 p.2 = p.1 := F.2 (by linear_combination b - a)
-        refine ⟨fm, ?_⟩
-        simp only [g, fm]; linarith
-      · rintro ⟨a, b⟩
-        have b' : y₁ - p.1 * x₁ - G x₁ p.1 p.2 = p.2 := by
-          simp only [g, a] at b; exact b
-        have a' := F.1 a
-        exact ⟨by linarith, by linear_combination a' + b'⟩
-    obtain ⟨p, a, u⟩ := key
-    exact ⟨p, (iff p).2 a, fun q hq => u q ((iff q).1 hq)⟩
-  by_cases a : |x₁| ≤ 2
-  · exact main x₁ y₁ x₂ y₂ hx a
-  by_cases b : |x₂| ≤ 2
-  · have := main x₂ y₂ x₁ y₁ hx.symm b
+lemma exB (x₁ x₂ y₁ y₂ : ℝ) (hx : x₁ ≠ x₂) :
+    ∃! p : ℝ × ℝ, y₁ = p.1 * x₁ + p.2 + G x₁ p.1 p.2 ∧ y₂ = p.1 * x₂ + p.2 + G x₂ p.1 p.2 := by
+  by_cases h1 : |x₁| ≤ 2
+  · exact exB' G hM h0 x₁ x₂ y₁ y₂ hx h1
+  by_cases h2 : |x₂| ≤ 2
+  · have := exB' G hM h0 x₂ x₁ y₂ y₁ hx.symm h2
     simpa only [and_comm] using this
-  have z1 : ∀ m c, G x₁ m c = 0 := fun m c => hs _ _ _ (not_le.1 a)
-  have z2 : ∀ m c, G x₂ m c = 0 := fun m c => hs _ _ _ (not_le.1 b)
-  have hd : x₂ - x₁ ≠ 0 := sub_ne_zero.2 (Ne.symm hx)
-  simp only [z1, z2, add_zero]
-  refine ⟨((y₂ - y₁) / (x₂ - x₁), y₁ - (y₂ - y₁) / (x₂ - x₁) * x₁), ⟨by simp, ?_⟩, ?_⟩
+  have hd : x₁ - x₂ ≠ 0 := sub_ne_zero.2 hx
+  have e1 := fun m c => h0 x₁ m c (not_le.1 h1).le
+  have e2 := fun m c => h0 x₂ m c (not_le.1 h2).le
+  simp only [e1, e2, add_zero]
+  refine ⟨((y₁ - y₂) / (x₁ - x₂), y₁ - (y₁ - y₂) / (x₁ - x₂) * x₁), ⟨by simp, ?_⟩, ?_⟩
   · simp only; field_simp; ring
-  · rintro ⟨m, c⟩ ⟨p, q⟩
-    simp only at p q
-    have e : m = (y₂ - y₁) / (x₂ - x₁) := by
-      rw [eq_div_iff hd]; linear_combination p - q
-    refine Prod.ext e ?_
-    simp only [← e]; linarith
+  · rintro ⟨m, c⟩ ⟨a, b⟩
+    simp only at a b
+    have : m = (y₁ - y₂) / (x₁ - x₂) := by rw [eq_div_iff hd]; linarith
+    rw [← this]
+    ext <;> simp only
+    linarith
 
-include hc hs h1 h2 in
-theorem two_curves (m c m' c' : ℝ) (hm : m ≠ m') :
-    ∃! x, m * x + c + G x m c = m' * x + c' + G x m' c' := by
-  set a := m - m' with ha
-  set b := c - c' with hb
-  have a0 : a ≠ 0 := sub_ne_zero.2 hm
-  have apos : 0 < |a| := abs_pos.2 a0
-  let H : ℝ → ℝ := fun x => a * x + b + (G x m c - G x m' c')
-  have iff : ∀ x, m * x + c + G x m c = m' * x + c' + G x m' c' ↔ H x = 0 := by
-    intro x
-    have : H x = (m * x + c + G x m c) - (m' * x + c' + G x m' c') := by
-      simp only [H, ha, hb]; ring
-    rw [this, sub_eq_zero]
-  simp only [iff]
-  have far : ∀ x, 2 < |x| → H x = a * x + b := by
-    intro x hx
-    simp only [H, hs _ _ _ hx, sub_self, add_zero]
-  by_cases big : 6 * |a| < |b|
-  · have nz : ∀ x, |x| ≤ 2 → H x ≠ 0 := by
-      intro x hx h0
-      have g := h1 x m c m' c'
-      rw [← ha, ← hb] at g
-      have e : b = -(a * x) + -(G x m c - G x m' c') := by
-        simp only [H] at h0; linarith
-      have : |b| ≤ |a| * 2 + 1/10 * (|a| + |b|) := by
-        conv_lhs => rw [e]
-        refine (abs_add_le _ _).trans ?_
-        rw [abs_neg, abs_neg, abs_mul]
-        exact add_le_add (mul_le_mul_of_nonneg_left hx (abs_nonneg _)) g
-      linarith
-    have r : 2 < |-b / a| := by
-      rw [abs_div, abs_neg, lt_div_iff₀ apos]; linarith
-    refine ⟨-b / a, ?_, fun x hx => ?_⟩
-    · change H (-b / a) = 0
-      rw [far _ r]; field_simp; ring
-    · change H x = 0 at hx
-      rcases le_or_gt |x| 2 with h | h
-      · exact absurd hx (nz x h)
-      · rw [far x h] at hx
-        rw [eq_div_iff a0]; linarith
-  · have small : |b| ≤ 6 * |a| := not_lt.1 big
-    have inc : ∀ x y, x < y → 0 < (H y - H x) / a := by
-      intro x y hxy
-      have g := h2 x y m c m' c'
-      rw [← ha, ← hb, abs_of_pos (sub_pos.2 hxy)] at g
-      set D := (G y m c - G y m' c') - (G x m c - G x m' c') with hD
-      have e : H y - H x = a * (y - x) + D := by simp only [H, hD]; ring
-      have : |D / a| < y - x := by
-        rw [abs_div, div_lt_iff₀ apos]
-        refine lt_of_le_of_lt g ?_
-        have : 1/10 * (|a| + |b|) < |a| := by linarith
-        nlinarith [sub_pos.2 hxy]
-      rw [e, add_div, mul_div_cancel_left₀ _ a0]
-      have := (abs_lt.1 this).1
-      linarith
-    have cont : Continuous fun x => H x / a := by
-      have k : ∀ m c : ℝ, Continuous fun x => G x m c := fun m c =>
-        hc.comp (by fun_prop : Continuous fun x : ℝ => (x, m, c))
-      exact (((continuous_const.mul continuous_id).add continuous_const).add
-        ((k m c).sub (k m' c'))).div_const _
-    have mono : StrictMono fun x => H x / a := by
-      intro x y hxy
-      have := inc x y hxy
-      rw [sub_div] at this
-      linarith
-    set R : ℝ := 2 + |b / a| + 1 with hR
-    have R2 : 2 < R := by have := abs_nonneg (b / a); linarith
-    have val : ∀ x, 2 < |x| → H x / a = x + b / a := by
-      intro x hx
-      rw [far x hx, add_div, mul_div_cancel_left₀ _ a0]
-    have hi : 0 ≤ H R / a := by
-      rw [val R (by rwa [abs_of_pos (by linarith)])]
-      have := neg_abs_le (b / a)
-      linarith
-    have lo : H (-R) / a ≤ 0 := by
-      rw [val (-R) (by rw [abs_neg, abs_of_pos (by linarith)]; exact R2)]
-      have := le_abs_self (b / a)
-      linarith
-    obtain ⟨x, -, hx⟩ := intermediate_value_Icc (by linarith : -R ≤ R) cont.continuousOn ⟨lo, hi⟩
-    simp only at hx
-    refine ⟨x, ?_, fun y hy => ?_⟩
-    · exact (div_eq_zero_iff.1 hx).resolve_right a0
-    · apply mono.injective
-      simp only [hx]
-      change H y = 0 at hy
-      rw [hy, zero_div]
+lemma exC (hc : ∀ m c, Continuous fun x => G x m c) (m c m' c' : ℝ) (hm : m ≠ m') :
+    ∃ x, m * x + c + G x m c = m' * x + c' + G x m' c' := by
+  have hd : m - m' ≠ 0 := sub_ne_zero.2 hm
+  set t := (c' - c) / (m - m') with ht
+  have hN : 0 ≤ |t| := abs_nonneg t
+  have a1 : (2:ℝ) ≤ |(|t| + 2)| := by rw [abs_of_nonneg (by linarith)]; linarith
+  have a2 : (2:ℝ) ≤ |-(|t| + 2)| := by rwa [abs_neg]
+  have hcont : Continuous fun x => x - t + (G x m c - G x m' c') / (m - m') :=
+    (continuous_id.sub continuous_const).add (((hc m c).sub (hc m' c')).div_const _)
+  obtain ⟨x, hx⟩ := mem_range_of_exists_le_of_exists_ge (c := (0:ℝ)) hcont
+    ⟨-(|t| + 2), by simp only [h0 _ _ _ a2]; simp only [sub_self, zero_div]; linarith [neg_abs_le t]⟩
+    ⟨|t| + 2, by simp only [h0 _ _ _ a1]; simp only [sub_self, zero_div]; linarith [le_abs_self t]⟩
+  refine ⟨x, ?_⟩
+  simp only [ht] at hx
+  field_simp at hx
+  linarith
 
-include hc hs h1 h2 in
-theorem plane : IsPlane (fun x m c => m * x + c + G x m c) := by
-  have PP : ∀ P Q : (ℝ × ℝ) ⊕ Option ℝ, P ≠ Q → ∃! l, Inc (fun x m c => m * x + c + G x m c) P l
-      ∧ Inc (fun x m c => m * x + c + G x m c) Q l := by
-    have aff : ∀ (p : ℝ × ℝ) (s : Option ℝ), ∃! l, Inc (fun x m c => m * x + c + G x m c) (.inl p) l
-        ∧ Inc (fun x m c => m * x + c + G x m c) (.inr s) l := by
-      intro p s
-      cases s with
-      | none =>
-        refine ⟨.inr (some p.1), by simp [Inc], ?_⟩
-        rintro (l | (_ | a)) ⟨u, v⟩
-        · simp [Inc] at v
-        · simp [Inc] at u
-        · simp [Inc] at u; rw [u]
-      | some s =>
-        obtain ⟨c, hc1, hu⟩ := through G h1 p.1 p.2 s
-        refine ⟨.inl (s, c), ⟨hc1, rfl⟩, ?_⟩
-        rintro (l | (_ | a)) ⟨u, v⟩
-        · obtain ⟨m, d⟩ := l
-          simp only [Inc] at u v
-          subst v
-          rw [hu d u]
-        · simp [Inc] at u
-        · simp [Inc] at v
-    rintro (p | s) (q | t) ne
-    · by_cases hx : p.1 = q.1
-      · have hy : p.2 ≠ q.2 := fun h => ne (by rw [Prod.ext hx h])
-        refine ⟨.inr (some p.1), ⟨rfl, hx.symm⟩, ?_⟩
-        rintro (l | (_ | a)) ⟨u, v⟩
-        · simp only [Inc] at u v
-          rw [← hx] at v
-          exact absurd (u.trans v.symm) hy
-        · simp [Inc] at u
-        · simp [Inc] at u; rw [u]
-      · obtain ⟨l, hl, hu⟩ := two_points G hs h1 h2 p.1 p.2 q.1 q.2 hx
-        refine ⟨.inl l, hl, ?_⟩
-        rintro (l' | (_ | a)) ⟨u, v⟩
-        · rw [hu l' ⟨u, v⟩]
-        · simp [Inc] at u
-        · simp only [Inc] at u v
-          exact absurd (u.trans v.symm) hx
-    · exact aff p t
-    · have := aff q s
-      simpa only [and_comm] using this
-    · refine ⟨.inr none, ?_, ?_⟩
-      · cases s <;> cases t <;> simp [Inc]
-      rintro (l | (_ | a)) ⟨u, v⟩
-      · cases s <;> cases t <;> simp [Inc] at u v
-        exact absurd (by rw [u, v]) ne
+open OMA.S_mo_309920 in
+lemma plane (hc : ∀ m c, Continuous fun x => G x m c) :
+    IsPlane (fun x m c => m * x + c + G x m c) := by
+  constructor
+  · rintro (⟨x, y⟩ | _ | s) (⟨x', y'⟩ | _ | s') hPQ
+    · by_cases hx : x = x'
+      · subst hx
+        refine ⟨.inr (some x), ⟨rfl, rfl⟩, ?_⟩
+        rintro (⟨m, c⟩ | _ | a) ⟨h, h'⟩
+        · simp only [Inc] at h h'
+          exact absurd (by rw [h, h']) hPQ
+        · exact h.elim
+        · simp only [Inc] at h; rw [h]
+      · obtain ⟨p, hp, hu⟩ := exB G hM h0 x x' y y' hx
+        refine ⟨.inl p, hp, ?_⟩
+        rintro (q | _ | a) ⟨h, h'⟩
+        · rw [hu q ⟨h, h'⟩]
+        · exact h.elim
+        · simp only [Inc] at h h'; exact absurd (h.trans h'.symm) hx
+    · refine ⟨.inr (some x), ⟨rfl, trivial⟩, ?_⟩
+      rintro (q | _ | a) ⟨h, h'⟩
+      · exact h'.elim
+      · exact h.elim
+      · simp only [Inc] at h; rw [h]
+    · obtain ⟨c, hp, hu⟩ := exA G hM h0 x s' y
+      refine ⟨.inl (s', c), ⟨hp, rfl⟩, ?_⟩
+      rintro (⟨m, d⟩ | _ | a) ⟨h, h'⟩
+      · simp only [Inc] at h h'; subst h'; rw [hu d h]
+      · exact h.elim
+      · exact h'.elim
+    · refine ⟨.inr (some x'), ⟨trivial, rfl⟩, ?_⟩
+      rintro (q | _ | a) ⟨h, h'⟩
+      · exact h.elim
+      · exact h'.elim
+      · simp only [Inc] at h'; rw [h']
+    · exact absurd rfl hPQ
+    · refine ⟨.inr none, ⟨trivial, trivial⟩, ?_⟩
+      rintro (q | _ | a) ⟨h, h'⟩
+      · exact h.elim
       · rfl
-      · cases s <;> cases t <;> simp [Inc] at u v ne
-  refine ⟨PP, ?_⟩
-  have vert : ∀ (l : ℝ × ℝ) (s : Option ℝ), ∃! P, Inc (fun x m c => m * x + c + G x m c) P (.inl l)
-      ∧ Inc (fun x m c => m * x + c + G x m c) P (.inr s) := by
-    intro l s
-    cases s with
-    | none =>
-      refine ⟨.inr (some l.1), by simp [Inc], ?_⟩
-      rintro (p | (_ | t)) ⟨u, v⟩
-      · simp [Inc] at v
-      · simp [Inc] at u
-      · simp [Inc] at u; rw [u]
-    | some a =>
-      refine ⟨.inl (a, l.1 * a + l.2 + G a l.1 l.2), by simp [Inc], ?_⟩
-      rintro (p | (_ | t)) ⟨u, v⟩
-      · simp only [Inc] at u v
-        rw [show p = (a, l.1 * a + l.2 + G a l.1 l.2) from Prod.ext v (u.trans (by rw [v]))]
-      · simp [Inc] at u
-      · simp [Inc] at v
-  rintro (⟨m, c⟩ | s) (⟨m', c'⟩ | t) ne
-  · by_cases hm : m = m'
-    · subst hm
-      have hcc : c ≠ c' := fun h => ne (by rw [h])
-      refine ⟨.inr (some m), by simp [Inc], ?_⟩
-      rintro (p | (_ | t)) ⟨u, v⟩
-      · simp only [Inc] at u v
-        obtain ⟨d, -, hu⟩ := through G h1 p.1 p.2 m
-        exact absurd ((hu c u).trans (hu c' v).symm) hcc
-      · simp [Inc] at u
-      · simp [Inc] at u; rw [u]
-    · obtain ⟨x, hx, hu⟩ := two_curves G hc hs h1 h2 m c m' c' hm
-      refine ⟨.inl (x, m * x + c + G x m c), ⟨rfl, hx⟩, ?_⟩
-      rintro (p | (_ | t)) ⟨u, v⟩
-      · simp only [Inc] at u v
-        have e := hu p.1 (u.symm.trans v)
-        rw [← e, ← u]
-      · simp [Inc] at u
-      · simp only [Inc] at u v
-        exact absurd (u.symm.trans v) hm
-  · exact vert (m, c) t
-  · have := vert (m', c') s
-    simpa only [and_comm] using this
-  · cases s with
-    | none =>
-      cases t with
-      | none => exact absurd rfl ne
-      | some a =>
-        refine ⟨.inr none, by simp [Inc], ?_⟩
-        rintro (p | (_ | t)) ⟨u, v⟩
-        · simp [Inc] at u
-        · rfl
-        · simp [Inc] at v
-    | some a =>
-      cases t with
-      | none =>
-        refine ⟨.inr none, by simp [Inc], ?_⟩
-        rintro (p | (_ | t)) ⟨u, v⟩
-        · simp [Inc] at v
-        · rfl
-        · simp [Inc] at u
-      | some b =>
-        have hab : a ≠ b := fun h => ne (by rw [h])
-        refine ⟨.inr none, by simp [Inc], ?_⟩
-        rintro (p | (_ | t)) ⟨u, v⟩
-        · simp only [Inc] at u v
-          exact absurd (u.symm.trans v) hab
-        · rfl
-        · simp [Inc] at u
-end
+      · exact h'.elim
+    · obtain ⟨c, hp, hu⟩ := exA G hM h0 x' s y'
+      refine ⟨.inl (s, c), ⟨rfl, hp⟩, ?_⟩
+      rintro (⟨m, d⟩ | _ | a) ⟨h, h'⟩
+      · simp only [Inc] at h h'; subst h; rw [hu d h']
+      · exact h'.elim
+      · exact h.elim
+    · refine ⟨.inr none, ⟨trivial, trivial⟩, ?_⟩
+      rintro (q | _ | a) ⟨h, h'⟩
+      · exact h'.elim
+      · rfl
+      · exact h.elim
+    · refine ⟨.inr none, ⟨trivial, trivial⟩, ?_⟩
+      rintro (q | _ | a) ⟨h, h'⟩
+      · simp only [Inc] at h h'; exact absurd (by rw [h, h']) hPQ
+      · rfl
+      · exact h.elim
+  · rintro (⟨m, c⟩ | _ | a) (⟨m', c'⟩ | _ | a') hlk
+    · by_cases hm : m = m'
+      · subst hm
+        refine ⟨.inr (some m), ⟨rfl, rfl⟩, ?_⟩
+        rintro (⟨x, y⟩ | _ | s) ⟨h, h'⟩
+        · have e : c = c' := (exA G hM h0 x m y).unique h h'
+          exact absurd (by rw [e]) hlk
+        · exact h.elim
+        · simp only [Inc] at h; rw [h]
+      · obtain ⟨x, hx⟩ := exC G hM h0 hc m c m' c' hm
+        refine ⟨.inl (x, m * x + c + G x m c), ⟨rfl, hx⟩, ?_⟩
+        rintro (⟨z, y⟩ | _ | s) ⟨h, h'⟩
+        · simp only [Inc] at h h'
+          by_cases hz : z = x
+          · subst hz; rw [h]
+          · have := (exB G hM h0 z x y (m * x + c + G x m c) hz).unique
+              (y₁ := (m, c)) (y₂ := (m', c')) ⟨h, rfl⟩ ⟨h', hx⟩
+            exact absurd (by rw [this]) hlk
+        · exact h.elim
+        · simp only [Inc] at h h'; exact absurd (h.symm.trans h') hm
+    · refine ⟨.inr (some m), ⟨rfl, trivial⟩, ?_⟩
+      rintro (⟨x, y⟩ | _ | s) ⟨h, h'⟩
+      · exact h'.elim
+      · exact h.elim
+      · simp only [Inc] at h; rw [h]
+    · refine ⟨.inl (a', m * a' + c + G a' m c), ⟨rfl, rfl⟩, ?_⟩
+      rintro (⟨x, y⟩ | _ | s) ⟨h, h'⟩
+      · simp only [Inc] at h h'; subst h'; rw [h]
+      · exact h.elim
+      · exact h'.elim
+    · refine ⟨.inr (some m'), ⟨trivial, rfl⟩, ?_⟩
+      rintro (⟨x, y⟩ | _ | s) ⟨h, h'⟩
+      · exact h.elim
+      · exact h'.elim
+      · simp only [Inc] at h'; rw [h']
+    · exact absurd rfl hlk
+    · refine ⟨.inr none, ⟨trivial, trivial⟩, ?_⟩
+      rintro (⟨x, y⟩ | _ | s) ⟨h, h'⟩
+      · exact h.elim
+      · rfl
+      · exact h'.elim
+    · refine ⟨.inl (a, m' * a + c' + G a m' c'), ⟨rfl, rfl⟩, ?_⟩
+      rintro (⟨x, y⟩ | _ | s) ⟨h, h'⟩
+      · simp only [Inc] at h h'; subst h; rw [h']
+      · exact h'.elim
+      · exact h.elim
+    · refine ⟨.inr none, ⟨trivial, trivial⟩, ?_⟩
+      rintro (⟨x, y⟩ | _ | s) ⟨h, h'⟩
+      · exact h'.elim
+      · rfl
+      · exact h.elim
+    · refine ⟨.inr none, ⟨trivial, trivial⟩, ?_⟩
+      rintro (⟨x, y⟩ | _ | s) ⟨h, h'⟩
+      · simp only [Inc] at h h'; exact absurd (by rw [← h, ← h']) hlk
+      · rfl
+      · exact h.elim
+end core
 
-theorem bounds (H : ℝ × ℝ × ℝ × ℝ → ℝ) (Hs : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) H)
-    (Hc : HasCompactSupport H) : ∃ ε : ℝ, 0 < ε ∧ ε ≤ 1 ∧
-      (∀ x m c m' c', |ε * H (ε, x, m, c) - ε * H (ε, x, m', c')| ≤ 1/10 * (|m - m'| + |c - c'|)) ∧
-      (∀ x y m c m' c', |(ε * H (ε, y, m, c) - ε * H (ε, y, m', c'))
-        - (ε * H (ε, x, m, c) - ε * H (ε, x, m', c'))| ≤ 1/10 * (|m - m'| + |c - c'|) * |y - x|) := by
-  have Hs1 : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) (fderiv ℝ H) := Hs.fderiv_right (by simp)
-  have d1 : Differentiable ℝ H := Hs.differentiable (by simp)
-  have d2 : Differentiable ℝ (fderiv ℝ H) := Hs1.differentiable (by simp)
-  obtain ⟨C1, hC1⟩ := Hs.lipschitzWith_of_hasCompactSupport Hc (by simp)
-  obtain ⟨C2, hC2⟩ := Hs1.lipschitzWith_of_hasCompactSupport (Hc.fderiv ℝ) (by simp)
-  set B1 : ℝ := (C1 : ℝ)
-  set B2 : ℝ := (C2 : ℝ)
-  have B10 : 0 ≤ B1 := C1.2
-  have B20 : 0 ≤ B2 := C2.2
-  set ε : ℝ := 1 / (10 * (B1 + B2 + 1)) with hε
-  have ε0 : 0 < ε := by positivity
-  have ε1 : ε ≤ 1 := by
-    rw [hε, div_le_one (by positivity)]; linarith
-  have εB : ε * B1 ≤ 1/10 ∧ ε * B2 ≤ 1/10 := by
-    have : ε * (B1 + B2 + 1) = 1/10 := by rw [hε]; field_simp
-    constructor <;> nlinarith
-  have nrm : ∀ x m c m' c' : ℝ, ‖((ε, x, m, c) : ℝ × ℝ × ℝ × ℝ) - (ε, x, m', c')‖
-      ≤ |m - m'| + |c - c'| := by
-    intro x m c m' c'
-    simp only [Prod.mk_sub_mk, sub_self, Prod.norm_mk, norm_zero, Real.norm_eq_abs]
-    have a := abs_nonneg (m - m')
-    have b := abs_nonneg (c - c')
-    refine max_le (by linarith) (max_le (by linarith) (max_le (by linarith) (by linarith)))
-  have lip1 : ∀ p q, ‖H p - H q‖ ≤ B1 * ‖p - q‖ := fun p q => hC1.norm_sub_le p q
-  have lip2 : ∀ p q, ‖fderiv ℝ H p - fderiv ℝ H q‖ ≤ B2 * ‖p - q‖ := fun p q => hC2.norm_sub_le p q
-  have h1 : ∀ x m c m' c', |ε * H (ε, x, m, c) - ε * H (ε, x, m', c')| ≤ 1/10 * (|m - m'| + |c - c'|) := by
-    intro x m c m' c'
-    have a := (lip1 (ε, x, m, c) (ε, x, m', c')).trans
-      (mul_le_mul_of_nonneg_left (nrm x m c m' c') B10)
-    rw [Real.norm_eq_abs] at a
-    simp only [← mul_sub, abs_mul, abs_of_pos ε0]
-    refine (mul_le_mul_of_nonneg_left a ε0.le).trans ?_
-    rw [← mul_assoc]
-    exact mul_le_mul_of_nonneg_right εB.1 (by positivity)
-  have path : ∀ x m c : ℝ, HasDerivAt (fun t : ℝ => H (ε, t, m, c))
-      (fderiv ℝ H (ε, x, m, c) (0, 1, 0, 0)) x := by
-    intro x m c
-    have : HasDerivAt (fun t : ℝ => ((ε, t, m, c) : ℝ × ℝ × ℝ × ℝ)) (0, 1, 0, 0) x :=
-      (hasDerivAt_const x ε).prodMk ((hasDerivAt_id x).prodMk
-        ((hasDerivAt_const x m).prodMk (hasDerivAt_const x c)))
-    exact (d1 (ε, x, m, c)).hasFDerivAt.comp_hasDerivAt x this
-  have h2 : ∀ x y m c m' c', |(ε * H (ε, y, m, c) - ε * H (ε, y, m', c')) - (ε * H (ε, x, m, c) - ε * H (ε, x, m', c'))|
-      ≤ 1/10 * (|m - m'| + |c - c'|) * |y - x| := by
-    intro x y m c m' c'
-    have der : ∀ t : ℝ, HasDerivAt (fun t => ε * H (ε, t, m, c) - ε * H (ε, t, m', c'))
-        (ε * fderiv ℝ H (ε, t, m, c) (0, 1, 0, 0) - ε * fderiv ℝ H (ε, t, m', c') (0, 1, 0, 0)) t :=
-      fun t => ((path t m c).const_mul ε).sub ((path t m' c').const_mul ε)
-    have bnd : ∀ t : ℝ, ‖ε * fderiv ℝ H (ε, t, m, c) (0, 1, 0, 0)
-        - ε * fderiv ℝ H (ε, t, m', c') (0, 1, 0, 0)‖ ≤ 1/10 * (|m - m'| + |c - c'|) := by
-      intro t
-      rw [← mul_sub, norm_mul, Real.norm_of_nonneg ε0.le]
-      have a : ‖fderiv ℝ H (ε, t, m, c) (0, 1, 0, 0) - fderiv ℝ H (ε, t, m', c') (0, 1, 0, 0)‖
-          ≤ B2 * (|m - m'| + |c - c'|) := by
-        have e : ‖((0, 1, 0, 0) : ℝ × ℝ × ℝ × ℝ)‖ = 1 := by
-          simp [Prod.norm_mk]
-        have := (fderiv ℝ H (ε, t, m, c) - fderiv ℝ H (ε, t, m', c')).le_opNorm (0, 1, 0, 0)
-        rw [e, mul_one, ContinuousLinearMap.sub_apply] at this
-        exact this.trans ((lip2 _ _).trans (mul_le_mul_of_nonneg_left (nrm t m c m' c') B20))
-      refine (mul_le_mul_of_nonneg_left a ε0.le).trans ?_
-      rw [← mul_assoc]
-      exact mul_le_mul_of_nonneg_right εB.2 (by positivity)
-    have := convex_univ.norm_image_sub_le_of_norm_hasDerivWithin_le
-      (fun t _ => (der t).hasDerivWithinAt) (fun t _ => bnd t) (Set.mem_univ x) (Set.mem_univ y)
-    rwa [Real.norm_eq_abs, Real.norm_eq_abs] at this
-  exact ⟨ε, ε0, ε1, h1, h2⟩
+end OMA_Helpers
 
-set_option maxHeartbeats 1600000 in
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_309920.main := by
   intro ψ hψ
-  let χ : ContDiffBump (0:ℝ) := ⟨1, 2, by norm_num, by norm_num⟩
-  let H : ℝ × ℝ × ℝ × ℝ → ℝ := fun q =>
-    χ q.1 * χ q.2.1 * χ q.2.2.1 * χ q.2.2.2 *
-      (q.2.1 ^ 2 * ψ (q.1 * q.2.1) q.2.2.1 (q.1 * q.2.2.2))
-  have χs : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) (χ : ℝ → ℝ) := χ.contDiff
-  have Hs : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) H := by
-    have p1 : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) fun q : ℝ × ℝ × ℝ × ℝ => q.1 := contDiff_fst
-    have p2 : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) fun q : ℝ × ℝ × ℝ × ℝ => q.2.1 :=
-      contDiff_fst.comp contDiff_snd
-    have p3 : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) fun q : ℝ × ℝ × ℝ × ℝ => q.2.2.1 :=
-      contDiff_fst.comp (contDiff_snd.comp contDiff_snd)
-    have p4 : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) fun q : ℝ × ℝ × ℝ × ℝ => q.2.2.2 :=
-      contDiff_snd.comp (contDiff_snd.comp contDiff_snd)
-    have inner := hψ.comp ((p1.mul p2).prodMk (p3.prodMk (p1.mul p4)))
-    exact ((((χs.comp p1).mul (χs.comp p2)).mul (χs.comp p3)).mul (χs.comp p4)).mul
-      ((p2.pow 2).mul inner)
-  have out : ∀ t : ℝ, 2 ≤ |t| → χ t = 0 := fun t ht =>
-    χ.zero_of_le_dist (by rwa [Real.dist_eq, sub_zero])
-  have inn : ∀ t : ℝ, |t| ≤ 1 → χ t = 1 := fun t ht =>
-    χ.one_of_mem_closedBall (by rwa [Metric.mem_closedBall, Real.dist_eq, sub_zero])
-  have supp : ∀ t : ℝ, χ t ≠ 0 → t ∈ Set.Icc (-2:ℝ) 2 := by
-    intro t ht
-    have : |t| < 2 := not_le.1 fun h => ht (out t h)
-    exact ⟨(abs_lt.1 this).1.le, (abs_lt.1 this).2.le⟩
-  have Hc : HasCompactSupport H := by
-    refine HasCompactSupport.intro (isCompact_Icc.prod (isCompact_Icc.prod
-      (isCompact_Icc.prod isCompact_Icc)) : IsCompact (Set.Icc (-2:ℝ) 2 ×ˢ
-      (Set.Icc (-2:ℝ) 2 ×ˢ (Set.Icc (-2:ℝ) 2 ×ˢ Set.Icc (-2:ℝ) 2)))) ?_
-    intro q hq
-    by_contra h
-    apply hq
-    simp only [H, mul_ne_zero_iff] at h
-    obtain ⟨⟨⟨⟨a, b⟩, c⟩, d⟩, -⟩ := h
-    exact ⟨supp _ a, supp _ b, supp _ c, supp _ d⟩
-  obtain ⟨ε, ε0, ε1, h1, h2⟩ := bounds H Hs Hc
-  obtain ⟨G, hG⟩ : ∃ G : ℝ → ℝ → ℝ → ℝ, G = fun x m c => ε * H (ε, x, m, c) := ⟨_, rfl⟩
-  replace h1 : ∀ x m c m' c', |G x m c - G x m' c'| ≤ 1/10 * (|m - m'| + |c - c'|) := by
-    subst hG; exact h1
-  replace h2 : ∀ x y m c m' c', |(G y m c - G y m' c') - (G x m c - G x m' c')|
-      ≤ 1/10 * (|m - m'| + |c - c'|) * |y - x| := by
-    subst hG; exact h2
-  have hs : ∀ x m c : ℝ, 2 < |x| → G x m c = 0 := by
-    intro x m c hx
-    simp only [hG, H, out x hx.le, mul_zero, zero_mul]
-  have Gs : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) (fun z : ℝ × ℝ × ℝ => G z.1 z.2.1 z.2.2) := by
-    subst hG
-    exact contDiff_const.mul (Hs.comp (contDiff_const.prodMk contDiff_id))
-  refine ⟨ε, ε0, G, Gs, ?_, plane G Gs.continuous hs h1 h2, ?_⟩
-  · refine HasCompactSupport.intro (isCompact_Icc.prod (isCompact_Icc.prod isCompact_Icc) :
-      IsCompact (Set.Icc (-2:ℝ) 2 ×ˢ (Set.Icc (-2:ℝ) 2 ×ˢ Set.Icc (-2:ℝ) 2))) ?_
-    intro z hz
-    by_contra h
-    apply hz
-    simp only [hG, H, mul_ne_zero_iff] at h
-    obtain ⟨-, ⟨⟨⟨-, b⟩, c⟩, d⟩, -⟩ := h
-    exact ⟨supp _ b, supp _ c, supp _ d⟩
-  · intro x m c hx hm hcb
-    have a : |x / ε| ≤ 1 := by rwa [abs_div, abs_of_pos ε0, div_le_one ε0]
-    have b : |c / ε| ≤ 1 := by rwa [abs_div, abs_of_pos ε0, div_le_one ε0]
-    have e0 : χ ε = 1 := inn ε (by rwa [abs_of_pos ε0])
-    simp only [hG, H, e0, inn _ a, inn _ hm, inn _ b, mul_div_cancel₀ _ ε0.ne', one_mul]
+  let χ : ContDiffBump (0 : ℝ × ℝ × ℝ × ℝ) := ⟨1, 2, by norm_num, by norm_num⟩
+  let g : ℝ × ℝ × ℝ × ℝ → ℝ := fun z =>
+    χ z * (z.2.1 ^ 2 * ψ (z.1 * z.2.1) z.2.2.1 (z.1 * z.2.2.2))
+  have hg : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) g := by
+    have h1 : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞)
+        (fun z : ℝ × ℝ × ℝ × ℝ => (z.1 * z.2.1, z.2.2.1, z.1 * z.2.2.2)) := by fun_prop
+    have h2 : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞) (fun z : ℝ × ℝ × ℝ × ℝ => z.2.1 ^ 2) := by
+      fun_prop
+    exact χ.contDiff.mul (h2.mul (hψ.comp h1))
+  have hs : HasCompactSupport g := χ.hasCompactSupport.mul_right
+  have hz : ∀ z, 2 ≤ ‖z‖ → g z = 0 := by
+    intro z h
+    have : χ z = 0 := χ.zero_of_le_dist (by simpa using h)
+    simp only [g, this, zero_mul]
+  obtain ⟨M, hM0, hM⟩ := mixed g (by exact_mod_cast contDiff_infty.1 hg 2) hs
+  have hpos : 0 < 12 * (M + 1) := by linarith
+  set ε : ℝ := 1 / (12 * (M + 1)) with hε
+  have hε0 : 0 < ε := by positivity
+  have hεM : ε * M ≤ 1 / 12 := by
+    rw [hε, div_mul_eq_mul_div, div_le_div_iff₀ hpos (by norm_num)]; linarith
+  have hε1 : ε ≤ 1 := by
+    rw [hε, div_le_one hpos]; linarith
+  have hG : ContDiff ℝ ((⊤ : ℕ∞) : WithTop ℕ∞)
+      (fun z : ℝ × ℝ × ℝ => ε * g (ε, z.1, z.2.1, z.2.2)) :=
+    contDiff_const.mul (hg.comp (by fun_prop))
+  refine ⟨ε, hε0, fun x m c => ε * g (ε, x, m, c), hG, ?_, ?_, ?_⟩
+  · refine HasCompactSupport.intro (isCompact_closedBall (0 : ℝ × ℝ × ℝ) 2) fun z h => ?_
+    have h' : 2 < ‖z‖ := by simpa using h
+    have : 2 ≤ ‖((ε, z.1, z.2.1, z.2.2) : ℝ × ℝ × ℝ × ℝ)‖ := h'.le.trans (norm_snd_le (ε, z))
+    simp only [hz _ this, mul_zero]
+  · refine plane _ ?_ ?_ ?_
+    · intro x x' m c m' c'
+      have h := hM (ε, x, m', c') (ε, x', m', c') (0, 0, m - m', c - c')
+      simp only [Prod.mk_add_mk, Prod.mk_sub_mk, add_zero, add_sub_cancel, sub_self] at h
+      have n1 : ‖((0, 0, m - m', c - c') : ℝ × ℝ × ℝ × ℝ)‖ = max |m - m'| |c - c'| := by
+        simp [Prod.norm_def]
+      have n2 : ‖((0, x - x', 0) : ℝ × ℝ × ℝ × ℝ)‖ = |x - x'| := by
+        simp [Prod.norm_def]
+      rw [n1, n2] at h
+      rw [← mul_sub, ← mul_sub, ← mul_sub, abs_mul, abs_of_pos hε0]
+      have hn : 0 ≤ max |m - m'| |c - c'| * |x - x'| :=
+        mul_nonneg (le_max_of_le_left (abs_nonneg _)) (abs_nonneg _)
+      calc _ ≤ ε * (M * max |m - m'| |c - c'| * |x - x'|) := mul_le_mul_of_nonneg_left h hε0.le
+        _ = (ε * M) * (max |m - m'| |c - c'| * |x - x'|) := by ring
+        _ ≤ (1/12) * (max |m - m'| |c - c'| * |x - x'|) := mul_le_mul_of_nonneg_right hεM hn
+        _ = _ := by ring
+    · intro x m c h
+      have : 2 ≤ ‖((ε, x, m, c) : ℝ × ℝ × ℝ × ℝ)‖ :=
+        h.trans ((norm_fst_le (x, m, c)).trans (norm_snd_le (ε, x, m, c)))
+      simp only [hz _ this, mul_zero]
+    · intro m c
+      exact hG.continuous.comp (by fun_prop : Continuous fun x : ℝ => (x, m, c))
+  · intro x m c hx hm hc
+    have h1 : χ (ε, x / ε, m, c / ε) = 1 := by
+      apply χ.one_of_mem_closedBall
+      have a1 : |x / ε| ≤ 1 := by rw [abs_div, abs_of_pos hε0, div_le_one hε0]; exact hx
+      have a2 : |c / ε| ≤ 1 := by rw [abs_div, abs_of_pos hε0, div_le_one hε0]; exact hc
+      have a3 : |ε| ≤ 1 := by rwa [abs_of_pos hε0]
+      rw [mem_closedBall_zero_iff]
+      simp only [Prod.norm_def, Real.norm_eq_abs]
+      exact max_le a3 (max_le a1 (max_le hm a2))
+    simp only [g, h1, mul_div_cancel₀ _ hε0.ne']
     field_simp
-    try ring

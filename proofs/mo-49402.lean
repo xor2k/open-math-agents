@@ -1,56 +1,56 @@
 import OMAStatements.S_mo_49402
 import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_49402
 
-private lemma mat_mul_mem {n : ℕ} {S : Type*} [CommRing S] {I J : Ideal S}
-    {A B : MatN n S} (hA : hasEntriesIn I A) (hB : hasEntriesIn J B) :
-    hasEntriesIn (I * J) (A * B) := by
+theorem mul_mem {n : ℕ} {S : Type} [CommRing S] (I J : Ideal S) (A B : MatN n S)
+    (hA : hasEntriesIn I A) (hB : hasEntriesIn J B) : hasEntriesIn (I * J) (A * B) := by
   intro i j
   rw [Matrix.mul_apply]
-  exact Submodule.sum_mem _ fun k _ => Ideal.mul_mem_mul (hA i k) (hB k j)
+  exact Ideal.sum_mem _ fun k _ => Ideal.mul_mem_mul (hA i k) (hB k j)
 
+theorem mul_zero' {n : ℕ} {S : Type} [CommRing S] (I : Ideal S) (h : I * I = ⊥) (A B : MatN n S)
+    (hA : hasEntriesIn I A) (hB : hasEntriesIn I B) : A * B = 0 := by
+  ext i j
+  have := mul_mem I I A B hA hB i j
+  rw [h] at this
+  simpa using this
+
+end OMA_Helpers
+
+open OMA.S_mo_49402 in
 theorem OMA.solution : type_of% @OMA.S_mo_49402.main := by
   intro n S _ I J
-  refine ⟨?_, ?_, ?_⟩
+  have key : ∀ A B : MatN n S, (1 + A) * (1 + B) - (1 + B) * (1 + A) = A * B - B * A := by
+    intro A B
+    noncomm_ring
+  refine ⟨OMA_Helpers.mul_mem I J, ?_, ?_⟩
   · intro A B hA hB
-    exact mat_mul_mem hA hB
-  · intro A B hA hB
-    have hcomm : (1 + A) * (1 + B) - (1 + B) * (1 + A) = A * B - B * A := by
-      simp only [mul_add, add_mul, mul_one, one_mul]
-      abel
-    refine ⟨hcomm, ?_⟩
-    rw [hcomm]
+    refine ⟨key A B, ?_⟩
+    rw [key A B]
     intro i j
-    have h1 : (A * B) i j ∈ I * J := mat_mul_mem hA hB i j
-    have h2 : (B * A) i j ∈ I * J := by
-      rw [mul_comm I J]
-      exact mat_mul_mem hB hA i j
-    exact Submodule.sub_mem _ h1 h2
-  · intro hI
-    have hzero : ∀ A B : MatN n S, hasEntriesIn I A → hasEntriesIn I B → A * B = 0 := by
+    rw [Matrix.sub_apply]
+    refine Ideal.sub_mem _ (OMA_Helpers.mul_mem I J A B hA hB i j) ?_
+    rw [mul_comm I J]
+    exact OMA_Helpers.mul_mem J I B A hB hA i j
+  · intro h
+    have e : ∀ A B : MatN n S, hasEntriesIn I A → hasEntriesIn I B →
+        (1 + A) * (1 + B) = 1 + (A + B) := by
       intro A B hA hB
-      ext i j
-      have hm : (A * B) i j ∈ I * I := mat_mul_mem hA hB i j
-      rw [hI, Submodule.mem_bot] at hm
-      exact hm
+      have h0 := OMA_Helpers.mul_zero' I h A B hA hB
+      rw [add_mul, mul_add, mul_add, h0]
+      simp only [one_mul, mul_one, add_zero]
+      abel
     refine ⟨?_, ?_, ?_⟩
     · intro A B hA hB
-      have hAB := hzero A B hA hB
-      have hBA := hzero B A hB hA
-      have h1 : (1 + A) * (1 + B) = 1 + (A + B) := by
-        simp only [mul_add, add_mul, mul_one, one_mul, hAB, add_zero]
-        abel
-      have h2 : (1 + B) * (1 + A) = 1 + (A + B) := by
-        simp only [mul_add, add_mul, mul_one, one_mul, hBA, add_zero]
-        abel
-      exact ⟨h1, h1.trans h2.symm⟩
+      exact ⟨e A B hA hB, by rw [e A B hA hB, e B A hB hA, add_comm A B]⟩
     · intro A hA
-      have hAA := hzero A A hA hA
+      have h0 := OMA_Helpers.mul_zero' I h A A hA hA
       constructor
-      · simp only [mul_sub, add_mul, mul_one, one_mul, hAA, sub_zero]
-        abel
-      · simp only [sub_mul, mul_add, mul_one, one_mul, hAA, sub_zero]
-        abel
+      · rw [add_mul, mul_sub, mul_sub, h0]
+        simp
+      · rw [sub_mul, mul_add, mul_add, h0]
+        simp
     · intro g A
-      simp only [mul_add, add_mul, mul_one, one_mul, Units.mul_inv]
+      rw [mul_add, add_mul, mul_one, Units.mul_inv]

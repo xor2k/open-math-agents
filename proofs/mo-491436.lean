@@ -1,31 +1,32 @@
 import OMAStatements.S_mo_491436
-
-open CategoryTheory OMA.S_mo_491436
+import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_491436.main := by
   intro A _ d hd
   refine ⟨?_, ?_, ?_⟩
   · intro x
     funext n
-    cases n with
-    | zero => rfl
-    | succ m => cases m <;> simp [delta, hd]
+    rcases n with _ | _ | n
+    · rfl
+    · exact map_zero d
+    · exact hd (x n)
   · intro x
     constructor
-    · exact fun h n => congrFun h (n+1)
+    · intro h n
+      exact congrFun h (n + 1)
     · intro h
       funext n
-      cases n with
-      | zero => rfl
-      | succ m => exact h m
+      rcases n with _ | n
+      · rfl
+      · exact h n
   · intro x y
     constructor
     · rintro ⟨z, hz⟩
-      exact ⟨sub_eq_zero.mp (congrFun hz 0), fun n => ⟨z n, congrFun hz (n+1)⟩⟩
-    · rintro ⟨h, hs⟩
-      choose z hz using hs
+      refine ⟨sub_eq_zero.mp (congrFun hz 0), fun n => ⟨z n, congrFun hz (n + 1)⟩⟩
+    · rintro ⟨h0, h⟩
+      choose z hz using h
       refine ⟨z, ?_⟩
       funext n
-      cases n with
-      | zero => exact sub_eq_zero.mpr h
-      | succ m => exact hz m
+      rcases n with _ | n
+      · exact sub_eq_zero.mpr h0
+      · exact hz n

@@ -1,327 +1,280 @@
 import OMAStatements.S_mo_432276
 import Mathlib
 
-namespace Aux432276
-
-open OMA.S_mo_432276
+noncomputable section
+namespace OMA_H_S
 open CategoryTheory MonoidalCategory
+open scoped CategoryTheory.Obj
 
-/-! ### The obstruction -/
-
-lemma braid_id {k D S : Type} [CommRing k] [Category.{0} D] [Preadditive D] [Linear k D]
-    (A : StrictCommAlgebra k D) [Category.{0} S] [MonoidalCategory S] [SymmetricCategory S]
-    (E : SymmetricEmbedding A S) (X : S) : (β_ X X).hom = 𝟙 (X ⊗ X) := by
-  haveI := E.faithful
-  apply E.functor.map_injective
-  have h := E.symm X X
-  rw [eqToHom_refl, Category.id_comp] at h
-  rw [← cancel_epi (E.μ X X).hom, h, E.functor.map_id, Category.comp_id]
-
-/-! ### Graded lines -/
-
-section lines
+def Ob (k : Type) [CommRing k] : Type := ZMod 2
 
 variable (k : Type) [CommRing k]
 
-/-- The graded lines `k` and `k[1]`. -/
-def Line (_ : Type) : Type := ZMod 2
-
-/-- The parity. -/
-def Line.p {k : Type} (a : Line k) : ZMod 2 := a
-
-/-- The morphisms of degree zero between two graded lines. -/
-def LHom (a b : ZMod 2) : Submodule k k where
-  carrier := {c | a ≠ b → c = 0}
-  add_mem' := fun ha hb h => by rw [ha h, hb h, add_zero]
-  zero_mem' := fun _ => rfl
-  smul_mem' := fun r c hc h => by rw [hc h, smul_zero]
+def H (X Y : Ob k) : Submodule k k := by
+  classical
+  exact if X = Y then ⊤ else ⊥
 
 variable {k}
 
-/-- Composition and tensor product of morphisms. -/
-def LHom.mul {a b c d e f : ZMod 2} (x : LHom k a b) (y : LHom k c d)
-    (h : e ≠ f → a ≠ b ∨ c ≠ d) : LHom k e f :=
-  ⟨x.1 * y.1, fun hef => by
-    rcases h hef with h' | h'
-    · rw [x.2 h', zero_mul]
-    · rw [y.2 h', mul_zero]⟩
+lemma mem_H {X Y : Ob k} {a : k} : a ∈ H k X Y ↔ (X ≠ Y → a = 0) := by
+  classical
+  unfold H
+  split_ifs with h <;> simp [h]
 
-/-- Morphisms given by a scalar between equal objects. -/
-def LHom.sc {a b : ZMod 2} (h : a = b) (c : k) : LHom k a b := ⟨c, fun h' => absurd h h'⟩
-
-instance : Category.{0} (Line k) where
-  Hom a b := LHom k a.p b.p
-  id a := LHom.sc rfl 1
-  comp f g := LHom.mul f g fun h => by
-    by_contra h'
-    push Not at h'
-    exact h (h'.1.trans h'.2)
+instance : Category.{0} (Ob k) where
+  Hom X Y := H k X Y
+  id X := ⟨1, mem_H.2 fun h => absurd rfl h⟩
+  comp {X Y Z} f g := ⟨f.1 * g.1, mem_H.2 fun h => by
+    by_cases hXY : X = Y
+    · subst hXY
+      rw [mem_H.1 g.2 h, mul_zero]
+    · rw [mem_H.1 f.2 hXY, zero_mul]⟩
   id_comp f := Subtype.ext (one_mul _)
   comp_id f := Subtype.ext (mul_one _)
   assoc f g h := Subtype.ext (mul_assoc _ _ _)
 
-/-- The scalar of a morphism. -/
-def val {a b : Line k} (f : a ⟶ b) : k := Subtype.val (p := fun c => c ∈ LHom k a.p b.p) f
+instance : Preadditive (Ob k) where
+  homGroup X Y := inferInstanceAs (AddCommGroup (H k X Y))
+  add_comp _ _ _ f f' g := Subtype.ext (add_mul f.1 f'.1 g.1)
+  comp_add _ _ _ f g g' := Subtype.ext (mul_add f.1 g.1 g'.1)
 
-lemma hext {a b : Line k} {f g : a ⟶ b} (h : val f = val g) : f = g := Subtype.ext h
+instance : Linear k (Ob k) where
+  homModule X Y := inferInstanceAs (Module k (H k X Y))
+  smul_comp _ _ _ r f g := Subtype.ext (mul_assoc r f.1 g.1)
+  comp_smul _ _ _ f r g := Subtype.ext (mul_left_comm f.1 r g.1)
 
-/-- The isomorphism given by a sign. -/
-def scIso {a b : Line k} (h : a.p = b.p) (c : k) (hc : c * c = 1) : a ≅ b where
-  hom := LHom.sc h c
-  inv := LHom.sc h.symm c
-  hom_inv_id := Subtype.ext hc
-  inv_hom_id := Subtype.ext hc
+def tn (X Y : Ob k) : Ob k := (show ZMod 2 from X) + (show ZMod 2 from Y)
 
-instance : Preadditive (Line k) where
-  homGroup a b := inferInstanceAs (AddCommGroup (LHom k a.p b.p))
-  add_comp _ _ _ f f' g := Subtype.ext (add_mul _ _ _)
-  comp_add _ _ _ f g g' := Subtype.ext (mul_add _ _ _)
+def mk1 {X Y : Ob k} (h : X = Y) (a : k) : X ⟶ Y := ⟨a, mem_H.2 fun n => absurd h n⟩
 
-instance : Linear k (Line k) where
-  homModule a b := inferInstanceAs (Module k (LHom k a.p b.p))
-  smul_comp _ _ _ r f g := Subtype.ext (smul_mul_assoc _ _ _)
-  comp_smul _ _ _ f r g := Subtype.ext (mul_smul_comm _ _ _)
+def th {X X' Y Y' : Ob k} (f : X ⟶ X') (g : Y ⟶ Y') : tn X Y ⟶ tn X' Y' :=
+  ⟨f.1 * g.1, mem_H.2 fun h => by
+    by_cases h1 : X = X'
+    · by_cases h2 : Y = Y'
+      · subst h1 h2; exact absurd rfl h
+      · rw [mem_H.1 g.2 h2, mul_zero]
+    · rw [mem_H.1 f.2 h1, zero_mul]⟩
 
-/-- The tensor product of graded lines. -/
-def tob (a b : Line k) : Line k := (a.p + b.p : ZMod 2)
+def iso1 {X Y : Ob k} (h : X = Y) : X ≅ Y where
+  hom := mk1 h 1
+  inv := mk1 h.symm 1
+  hom_inv_id := Subtype.ext (one_mul 1)
+  inv_hom_id := Subtype.ext (one_mul 1)
 
-/-- The tensor product of morphisms. -/
-def tho {a b c d : Line k} (f : a ⟶ b) (g : c ⟶ d) : tob a c ⟶ tob b d :=
-  LHom.mul (e := a.p + c.p) (f := b.p + d.p) f g fun h => by
-    by_contra h'
-    push Not at h'
-    exact h (by rw [h'.1, h'.2])
+instance : MonoidalCategoryStruct (Ob k) where
+  tensorObj := tn
+  tensorHom f g := th f g
+  whiskerLeft X _ _ g := th (𝟙 X) g
+  whiskerRight f Y := th f (𝟙 Y)
+  tensorUnit := (0 : ZMod 2)
+  associator X Y Z := iso1 (add_assoc (G := ZMod 2) X Y Z)
+  leftUnitor X := iso1 (zero_add (M := ZMod 2) X)
+  rightUnitor X := iso1 (add_zero (M := ZMod 2) X)
 
-/-- The tensor unit. -/
-def tun : Line k := (0 : ZMod 2)
+@[simp] lemma v_comp {X Y Z : Ob k} (f : X ⟶ Y) (g : Y ⟶ Z) : (f ≫ g).1 = f.1 * g.1 := rfl
+@[simp] lemma v_id (X : Ob k) : (𝟙 X : X ⟶ X).1 = 1 := rfl
+@[simp] lemma v_th {X X' Y Y' : Ob k} (f : X ⟶ X') (g : Y ⟶ Y') :
+    (MonoidalCategoryStruct.tensorHom f g).1 = f.1 * g.1 := rfl
+@[simp] lemma v_wl (X : Ob k) {Y Y' : Ob k} (g : Y ⟶ Y') : (X ◁ g).1 = g.1 := one_mul _
+@[simp] lemma v_wr {X X' : Ob k} (f : X ⟶ X') (Y : Ob k) : (f ▷ Y).1 = f.1 := mul_one _
+@[simp] lemma v_a (X Y Z : Ob k) : (α_ X Y Z).hom.1 = 1 := rfl
+@[simp] lemma v_ai (X Y Z : Ob k) : (α_ X Y Z).inv.1 = 1 := rfl
+@[simp] lemma v_l (X : Ob k) : (λ_ X).hom.1 = 1 := rfl
+@[simp] lemma v_r (X : Ob k) : (ρ_ X).hom.1 = 1 := rfl
 
-@[simp] lemma val_id (a : Line k) : val (𝟙 a) = 1 := rfl
-@[simp] lemma val_comp {a b c : Line k} (f : a ⟶ b) (g : b ⟶ c) : val (f ≫ g) = val f * val g := rfl
-@[simp] lemma val_tho {a b c d : Line k} (f : a ⟶ b) (g : c ⟶ d) : val (tho f g) = val f * val g :=
-  rfl
-@[simp] lemma val_add {a b : Line k} (f g : a ⟶ b) : val (f + g) = val f + val g := rfl
-@[simp] lemma val_smul {a b : Line k} (r : k) (f : a ⟶ b) : val (r • f) = r * val f := rfl
-@[simp] lemma val_zero {a b : Line k} : val (0 : a ⟶ b) = 0 := rfl
-@[simp] lemma val_scIso_hom {a b : Line k} (h : a.p = b.p) (c : k) (hc : c * c = 1) :
-    val (scIso h c hc).hom = c := rfl
-@[simp] lemma val_scIso_inv {a b : Line k} (h : a.p = b.p) (c : k) (hc : c * c = 1) :
-    val (scIso h c hc).inv = c := rfl
+lemma hext {X Y : Ob k} {f g : X ⟶ Y} (h : f.1 = g.1) : f = g := Subtype.ext h
 
-instance : MonoidalCategory (Line k) where
-  tensorObj a b := tob a b
-  whiskerLeft a _ _ f := tho (𝟙 a) f
-  whiskerRight f a := tho f (𝟙 a)
-  tensorHom f g := tho f g
-  tensorUnit := tun
-  associator a b c := scIso (add_assoc a.p b.p c.p) 1 (one_mul 1)
-  leftUnitor a := scIso (zero_add a.p) 1 (one_mul 1)
-  rightUnitor a := scIso (add_zero a.p) 1 (one_mul 1)
-  tensorHom_def f g := hext (by simp)
-  id_tensorHom_id a b := hext (by simp)
-  tensorHom_comp_tensorHom f g f' g' := hext (by simp; ring)
-  whiskerLeft_id a b := hext (by simp)
-  id_whiskerRight a b := hext (by simp)
-  associator_naturality f g h := hext (by
-    change val f * val g * val h * 1 = 1 * (val f * (val g * val h)); ring)
-  leftUnitor_naturality f := hext (by change 1 * val f * 1 = 1 * val f; ring)
-  rightUnitor_naturality f := hext (by change val f * 1 * 1 = 1 * val f; ring)
-  pentagon a b c d := hext (by change ((1 : k) * 1) * (1 * (1 * 1)) = 1 * 1; ring)
-  triangle a b := hext (by change (1 : k) * (1 * 1) = 1 * 1; ring)
+instance : MonoidalCategory (Ob k) :=
+  MonoidalCategory.ofTensorHom
+    (id_tensorHom_id := fun _ _ => hext (by simp))
+    (id_tensorHom := fun _ _ _ _ => rfl)
+    (tensorHom_id := fun _ _ => rfl)
+    (tensorHom_comp_tensorHom := fun _ _ _ _ => hext (by simp; ring))
+    (associator_naturality := fun _ _ _ => hext (by simp; ring))
+    (leftUnitor_naturality := fun _ => hext (by simp))
+    (rightUnitor_naturality := fun _ => hext (by simp))
+    (pentagon := fun _ _ _ _ => hext (by simp))
+    (triangle := fun _ _ => hext (by simp))
 
-@[simp] lemma val_wl (a : Line k) {b c : Line k} (f : b ⟶ c) : val (a ◁ f) = val f := by
-  change val (tho (𝟙 a) f) = _
-  simp
-@[simp] lemma val_wr {b c : Line k} (f : b ⟶ c) (a : Line k) : val (f ▷ a) = val f := by
-  change val (tho f (𝟙 a)) = _
-  simp
-@[simp] lemma val_assoc_hom (a b c : Line k) : val (α_ a b c).hom = 1 := rfl
-@[simp] lemma val_assoc_inv (a b c : Line k) : val (α_ a b c).inv = 1 := rfl
+instance : MonoidalPreadditive (Ob k) where
+  whiskerLeft_zero := hext ((v_wl _ _).trans rfl)
+  zero_whiskerRight := hext ((v_wr _ _).trans rfl)
+  whiskerLeft_add f g := hext (by
+    change _ = (_ ◁ f).1 + (_ ◁ g).1
+    rw [v_wl, v_wl, v_wl]; rfl)
+  add_whiskerRight f g := hext (by
+    change _ = (f ▷ _).1 + (g ▷ _).1
+    rw [v_wr, v_wr, v_wr]; rfl)
 
-instance : MonoidalPreadditive (Line k) where
-  whiskerLeft_zero := hext (by simp)
-  zero_whiskerRight := hext (by simp)
-  whiskerLeft_add f g := hext (by simp)
-  add_whiskerRight f g := hext (by simp)
+instance : MonoidalLinear k (Ob k) where
+  whiskerLeft_smul X _ _ r f := hext (by
+    change _ = r * (X ◁ f).1
+    rw [v_wl, v_wl]; rfl)
+  smul_whiskerRight r _ _ f X := hext (by
+    change _ = r * (f ▷ X).1
+    rw [v_wr, v_wr]; rfl)
 
-instance : MonoidalLinear k (Line k) where
-  whiskerLeft_smul a _ _ r f := hext (by simp)
-  smul_whiskerRight r _ _ f a := hext (by simp)
+def sg (X Y : ZMod 2) : k := if X = 1 ∧ Y = 1 then -1 else 1
 
-/-- The Koszul sign. -/
-def sgn (k : Type) [CommRing k] (a b : ZMod 2) : k := if a = 1 ∧ b = 1 then -1 else 1
+lemma z2 (a : ZMod 2) : a = 0 ∨ a = 1 := by revert a; decide
 
-lemma sgn_sq (a b : ZMod 2) : sgn k a b * sgn k a b = 1 := by
-  unfold sgn; split_ifs <;> ring
+lemma sg_add (X Y Z : ZMod 2) : (sg X (Y + Z) : k) = sg X Y * sg X Z := by
+  have h2 : (1 : ZMod 2) + 1 = 0 := by decide
+  rcases z2 X with rfl | rfl <;> rcases z2 Y with rfl | rfl <;> rcases z2 Z with rfl | rfl <;>
+    simp [sg, h2]
 
-lemma sgn_comm (a b : ZMod 2) : sgn k a b = sgn k b a := by
-  unfold sgn
-  by_cases h1 : a = 1 <;> by_cases h2 : b = 1 <;> simp [h1, h2]
+lemma sg_comm (X Y : ZMod 2) : (sg X Y : k) = sg Y X := by
+  unfold sg; simp only [and_comm]
 
-lemma sgn_add (a b c : ZMod 2) : sgn k a (b + c) = sgn k a b * sgn k a c := by
-  have h : ∀ a b c : ZMod 2, (a = 1 ∧ b = 1 ∧ c = 1) ∨ (a = 1 ∧ b = 1 ∧ c = 0) ∨
-      (a = 1 ∧ b = 0 ∧ c = 1) ∨ (a = 1 ∧ b = 0 ∧ c = 0) ∨ a = 0 := by decide
-  have h01 : (0 : ZMod 2) ≠ 1 := by decide
-  have h11 : (1 : ZMod 2) + 1 = 0 := by decide
-  rcases h a b c with ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | ⟨rfl, rfl, rfl⟩ | rfl <;>
-    simp [sgn, h01, h11]
+lemma sg_sq (X Y : ZMod 2) : (sg X Y : k) * sg Y X = 1 := by
+  rw [sg_comm Y X]; unfold sg; split_ifs <;> ring
 
-/-- The braiding with the Koszul sign. -/
-def br (a b : Line k) : a ⊗ b ≅ b ⊗ a := scIso (add_comm a.p b.p) (sgn k a.p b.p) (sgn_sq _ _)
+lemma sg_add' (X Y Z : ZMod 2) : (sg (X + Y) Z : k) = sg X Z * sg Y Z := by
+  rw [sg_comm, sg_add, sg_comm Z, sg_comm Z]
 
-@[simp] lemma val_br_hom (a b : Line k) : val (br a b).hom = sgn k a.p b.p := rfl
-@[simp] lemma val_br_inv (a b : Line k) : val (br a b).inv = sgn k a.p b.p := rfl
+def br (X Y : Ob k) : X ⊗ Y ≅ Y ⊗ X where
+  hom := mk1 (add_comm (G := ZMod 2) X Y) (sg X Y)
+  inv := mk1 (add_comm (G := ZMod 2) Y X) (sg Y X)
+  hom_inv_id := hext (sg_sq X Y)
+  inv_hom_id := hext (sg_sq Y X)
 
-lemma sgn_hom {a b : Line k} (f : a ⟶ b) (c : Line k) :
-    val f * sgn k b.p c.p = sgn k a.p c.p * val f := by
-  by_cases h : a.p = b.p
-  · rw [h, mul_comm]
-  · have : val f = 0 := Subtype.property (p := fun c => c ∈ LHom k a.p b.p) f h
-    rw [this, zero_mul, mul_zero]
+@[simp] lemma v_br (X Y : Ob k) : (br X Y).hom.1 = sg X Y := rfl
 
-instance : BraidedCategory (Line k) where
+lemma nat_br {X X' Y Y' : Ob k} (f : X ⟶ X') (g : Y ⟶ Y') :
+    f.1 * g.1 * sg X' Y' = sg X Y * (g.1 * f.1) := by
+  by_cases h1 : X = X'
+  · by_cases h2 : Y = Y'
+    · subst h1 h2; ring
+    · rw [mem_H.1 g.2 h2]; ring
+  · rw [mem_H.1 f.2 h1]; ring
+
+instance : SymmetricCategory (Ob k) where
   braiding := br
-  braiding_naturality_right a _ _ f := hext (by
-    simp only [val_comp, val_wl, val_wr, val_br_hom]
-    rw [sgn_comm a.p, sgn_comm a.p, sgn_hom])
-  braiding_naturality_left f c := hext (by
-    simp only [val_comp, val_wl, val_wr, val_br_hom]
-    rw [sgn_hom])
-  hexagon_forward a b c := hext (by
-    simp only [val_comp, val_wl, val_wr, val_br_hom, val_assoc_hom, one_mul, mul_one]
-    exact sgn_add _ _ _)
-  hexagon_reverse a b c := hext (by
-    simp only [val_comp, val_wl, val_wr, val_br_hom, val_assoc_inv, one_mul, mul_one]
-    rw [sgn_comm a.p c.p, sgn_comm b.p c.p, sgn_comm, mul_comm]
-    exact sgn_add _ _ _)
+  braiding_naturality_right X _ _ f := hext (by
+    simpa using nat_br (𝟙 X) f)
+  braiding_naturality_left f Z := hext (by
+    simpa using nat_br f (𝟙 Z))
+  hexagon_forward X Y Z := hext (by
+    simp only [v_comp, v_a, v_br, v_wl, v_wr, one_mul, mul_one]
+    exact sg_add X Y Z)
+  hexagon_reverse X Y Z := hext (by
+    simp only [v_comp, v_ai, v_br, v_wl, v_wr, one_mul, mul_one]
+    exact (sg_add' (k := k) X Y Z).trans (mul_comm _ _))
+  symmetry X Y := hext (sg_sq X Y)
 
-instance : SymmetricCategory (Line k) where
-  symmetry a b := hext (by
-    change sgn k a.p b.p * sgn k b.p a.p = 1
-    rw [sgn_comm b.p, sgn_sq])
+lemma obstruct (k D S : Type) [CommRing k] [Category.{0} D] [Preadditive D] [Linear k D]
+    (A : OMA.S_mo_432276.StrictCommAlgebra k D) [Category.{0} S] [MonoidalCategory S]
+    [SymmetricCategory S] (E : OMA.S_mo_432276.SymmetricEmbedding A S) (X : S) :
+    (β_ X X).hom = 𝟙 (X ⊗ X) := by
+  apply E.faithful.map_injective
+  rw [← cancel_epi (E.μ X X).hom, E.symm X X]
+  simp
 
-lemma line_empty (h2 : (2 : k) ≠ 0) (D : Type) [Category.{0} D] [Preadditive D] [Linear k D]
-    (A : StrictCommAlgebra k D) : IsEmpty (SymmetricEmbedding A (Line k)) := by
-  refine ⟨fun E => ?_⟩
-  have h := congrArg val (braid_id A E ((1 : ZMod 2) : Line k))
-  have h1 : sgn k 1 1 = 1 := h
-  rw [sgn, if_pos ⟨rfl, rfl⟩] at h1
-  apply h2
-  linear_combination -h1
-
-end lines
-
-/-! ### Flat objects -/
-
-section flat
-
-lemma loc_of_counits {C₁ C₂ : Type 1} [Category.{0} C₁] [Category.{0} C₂]
-    {W₁ : MorphismProperty C₁} {W₂ : MorphismProperty C₂}
-    (Φ : LocalizerMorphism W₁ W₂) (Ψ : LocalizerMorphism W₂ W₁)
-    (ε₁ : Φ.functor ⋙ Ψ.functor ⟶ 𝟭 C₁) (ε₂ : Ψ.functor ⋙ Φ.functor ⟶ 𝟭 C₂)
-    (hε₁ : ∀ X₁, W₁ (ε₁.app X₁)) (hε₂ : ∀ X₂, W₂ (ε₂.app X₂)) :
-    Φ.IsLocalizedEquivalence where
-  isEquivalence := by
-    have h1 : IsIso (Functor.whiskerRight ε₁ W₁.Q) := by
-      rw [NatTrans.isIso_iff_isIso_app]
-      exact fun _ => Localization.inverts W₁.Q W₁ _ (hε₁ _)
-    have h2 : IsIso (Functor.whiskerRight ε₂ W₂.Q) := by
-      rw [NatTrans.isIso_iff_isIso_app]
-      exact fun _ => Localization.inverts W₂.Q W₂ _ (hε₂ _)
-    refine (Localization.equivalence W₁.Q W₁ W₂.Q W₂ (Φ.functor ⋙ W₂.Q)
-      (Φ.localizedFunctor W₁.Q W₂.Q)
-      (Ψ.functor ⋙ W₁.Q) (Ψ.localizedFunctor W₂.Q W₁.Q) ?_ ?_).isEquivalence_functor
-    · exact Functor.associator _ _ _ ≪≫
-        Functor.isoWhiskerLeft _ (CatCommSq.iso Ψ.functor W₂.Q W₁.Q _).symm ≪≫
-        (Functor.associator _ _ _).symm ≪≫
-        (asIso (Functor.whiskerRight ε₁ W₁.Q)) ≪≫ Functor.leftUnitor _
-    · exact Functor.associator _ _ _ ≪≫
-        Functor.isoWhiskerLeft _ (CatCommSq.iso Φ.functor W₁.Q W₂.Q _).symm ≪≫
-        (Functor.associator _ _ _).symm ≪≫
-        (asIso (Functor.whiskerRight ε₂ W₂.Q)) ≪≫ Functor.leftUnitor _
-
-lemma sym_loc {C₁ D : Type 1} [Category.{0} C₁] [Category.{1} D] [MonoidalCategory C₁]
-    [SymmetricCategory C₁] (L : C₁ ⥤ D) (W₁ : MorphismProperty C₁) [W₁.IsMonoidal]
-    [L.IsLocalization W₁] :
-    ∃ (_ : MonoidalCategory D) (_ : SymmetricCategory D), Nonempty L.Braided :=
-  ⟨(inferInstance : MonoidalCategory (LocalizedMonoidal L W₁ (Iso.refl (L.obj (𝟙_ C₁))))),
-    (inferInstance : SymmetricCategory (LocalizedMonoidal L W₁ (Iso.refl (L.obj (𝟙_ C₁))))),
-    ⟨(inferInstance : (Localization.Monoidal.toMonoidalCategory L W₁
-      (Iso.refl (L.obj (𝟙_ C₁)))).Braided)⟩⟩
-
-variable {C : Type 1} [Category.{0} C] [MonoidalCategory C] [SymmetricCategory C]
-  (W : MorphismProperty C) [W.IsMultiplicative] [W.HasTwoOutOfThreeProperty] [W.RespectsIso]
-  (P : ObjectProperty C) [P.IsMonoidal]
-
-/-- The weak equivalences between flat objects. -/
-abbrev WP : MorphismProperty P.FullSubcategory := W.inverseImage P.ι
-
-lemma wp_monoidal (hf : ∀ X Y Z : C, P X → P Y → P Z → ∀ f : Y ⟶ Z, W f → W (X ◁ f)) :
-    (WP W P).IsMonoidal where
-  whiskerLeft X Y Z g hg := hf X.1 Y.1 Z.1 X.2 Y.2 Z.2 g.hom hg
-  whiskerRight {Y Z} g hg X := by
-    change W (g.hom ▷ X.1)
-    have h := hf X.1 Y.1 Z.1 X.2 Y.2 Z.2 g.hom hg
-    have e : g.hom ▷ X.1 = (β_ Y.1 X.1).hom ≫ X.1 ◁ g.hom ≫ (β_ Z.1 X.1).inv := by
-      rw [← BraidedCategory.braiding_naturality_left_assoc, Iso.hom_inv_id, Category.comp_id]
-    rw [e]
-    exact MorphismProperty.RespectsIso.precomp _ _ _ (MorphismProperty.RespectsIso.postcomp _ _ _ h)
-
-variable {W P}
-
-lemma loc {R : C ⥤ C} (ρ : R ⟶ 𝟭 C) (hP : ∀ X, P (R.obj X)) (hW : ∀ X, W (ρ.app X)) :
-    (P.ι ⋙ W.Q).IsLocalization (WP W P) := by
-  have hR : ∀ {X Y : C} (f : X ⟶ Y), W f → W (R.map f) := by
-    intro X Y f hf
-    refine W.of_postcomp (R.map f) (ρ.app Y) (hW Y) ?_
-    rw [ρ.naturality f]
-    exact W.comp_mem _ _ (hW X) hf
-  let Φ : LocalizerMorphism (WP W P) W := ⟨P.ι, fun _ _ _ h => h⟩
-  let Ψ : LocalizerMorphism W (WP W P) := ⟨P.lift R hP, fun _ _ f h => hR f h⟩
-  let ε₁ : Φ.functor ⋙ Ψ.functor ⟶ 𝟭 P.FullSubcategory :=
-    { app := fun X => ObjectProperty.homMk (ρ.app X.1)
-      naturality := fun X Y f => ObjectProperty.hom_ext _ (ρ.naturality f.hom) }
-  let ε₂ : Ψ.functor ⋙ Φ.functor ⟶ 𝟭 C :=
-    { app := fun X => ρ.app X
-      naturality := fun X Y f => ρ.naturality f }
-  haveI := loc_of_counits Φ Ψ ε₁ ε₂ (fun X => hW X.1) hW
-  exact LocalizerMorphism.IsLocalizedEquivalence.isLocalization Φ W.Q
-
-lemma flat (hf : ∀ X Y Z : C, P X → P Y → P Z → ∀ f : Y ⟶ Z, W f → W (X ◁ f))
-    {R : C ⥤ C} (ρ : R ⟶ 𝟭 C) (hP : ∀ X, P (R.obj X)) (hW : ∀ X, W (ρ.app X)) :
+lemma flat (C : Type 1) [Category.{0} C] [MonoidalCategory C] [SymmetricCategory C]
+    (W : MorphismProperty C) [W.IsMultiplicative] [W.HasTwoOutOfThreeProperty] [W.RespectsIso]
+    (P : ObjectProperty C) [P.IsMonoidal]
+    (hW : ∀ X Y Z : C, P X → P Y → P Z → ∀ f : Y ⟶ Z, W f → W (X ◁ f))
+    (R : C ⥤ C) (ρ : R ⟶ 𝟭 C) (hP : ∀ X, P (R.obj X)) (hρ : ∀ X, W (ρ.app X)) :
     ∃ (_ : MonoidalCategory W.Localization) (_ : SymmetricCategory W.Localization)
         (_ : (P.ι ⋙ W.Q).Braided),
         (∀ X Y : C, Nonempty (W.Q.obj X ⊗ W.Q.obj Y ≅ W.Q.obj (R.obj X ⊗ R.obj Y))) ∧
         ∀ A : C, P A → ∀ [MonObj A] [IsCommMonObj A], ∃ _ : MonObj (W.Q.obj A),
           IsCommMonObj (W.Q.obj A) := by
-  haveI := wp_monoidal W P hf
-  haveI := loc ρ hP hW
-  obtain ⟨m, s, ⟨b⟩⟩ := sym_loc (P.ι ⋙ W.Q) (WP W P)
-  refine ⟨m, s, b, fun X Y => ?_, fun A hA _ _ => ?_⟩
-  · haveI := Localization.inverts W.Q W _ (hW X)
-    haveI := Localization.inverts W.Q W _ (hW Y)
-    let X' : P.FullSubcategory := ⟨R.obj X, hP X⟩
-    let Y' : P.FullSubcategory := ⟨R.obj Y, hP Y⟩
-    exact ⟨((asIso (W.Q.map (ρ.app X))).symm ⊗ᵢ (asIso (W.Q.map (ρ.app Y))).symm) ≪≫
-      Functor.Monoidal.μIso (P.ι ⋙ W.Q) X' Y'⟩
+  let W' : MorphismProperty P.FullSubcategory := W.inverseImage P.ι
+  have : W'.IsMultiplicative := inferInstanceAs (W.inverseImage P.ι).IsMultiplicative
+  have : W'.RespectsIso := inferInstanceAs (W.inverseImage P.ι).RespectsIso
+  have hl : ∀ (X : P.FullSubcategory) {Y Z : P.FullSubcategory} (f : Y ⟶ Z), W' f → W' (X ◁ f) :=
+    fun X Y Z f hf => hW X.obj Y.obj Z.obj X.property Y.property Z.property f.hom hf
+  have : W'.IsMonoidal :=
+    { whiskerLeft := fun X _ _ g hg => hl X g hg
+      whiskerRight := fun {X₁ X₂} f hf Y => by
+        have h := hl Y f hf
+        exact (W'.arrow_mk_iso_iff (Arrow.isoMk (β_ Y X₁) (β_ Y X₂)
+          (BraidedCategory.braiding_naturality_right Y f).symm)).1 h }
+  have hR : ∀ {X Y : C} (f : X ⟶ Y), W f → W (R.map f) := by
+    intro X Y f hf
+    have h : W (R.map f ≫ ρ.app Y) := by
+      rw [ρ.naturality]
+      exact W.comp_mem _ _ (hρ X) hf
+    exact W.of_postcomp _ _ (hρ Y) h
+  let R' : C ⥤ P.FullSubcategory := P.lift R hP
+  have h1 : W.IsInvertedBy (R' ⋙ W'.Q) := fun X Y f hf =>
+    Localization.inverts W'.Q W' (R'.map f) (hR f hf)
+  have h2 : W'.IsInvertedBy (P.ι ⋙ W.Q) := fun X Y f hf =>
+    Localization.inverts W.Q W f.hom hf
+  let F : W'.Localization ⥤ W.Localization := Localization.lift (P.ι ⋙ W.Q) h2 W'.Q
+  let G : W.Localization ⥤ W'.Localization := Localization.lift (R' ⋙ W'.Q) h1 W.Q
+  let eF : W'.Q ⋙ F ≅ P.ι ⋙ W.Q := Localization.fac _ h2 _
+  let eG : W.Q ⋙ G ≅ R' ⋙ W'.Q := Localization.fac _ h1 _
+  have : ∀ X : C, IsIso (W.Q.map (ρ.app X)) := fun X => Localization.inverts W.Q W _ (hρ X)
+  let a : R ⋙ W.Q ≅ W.Q :=
+    NatIso.ofComponents (fun X => asIso (W.Q.map (ρ.app X))) (fun {X Y} f => by
+      dsimp
+      rw [← W.Q.map_comp, ← W.Q.map_comp, ρ.naturality]
+      rfl)
+  let ρ' : P.ι ⋙ R' ⟶ 𝟭 P.FullSubcategory :=
+    { app := fun X => ObjectProperty.homMk (ρ.app X.obj)
+      naturality := fun X Y f => by
+        ext
+        exact ρ.naturality f.hom }
+  have : ∀ X : P.FullSubcategory, IsIso (W'.Q.map (ρ'.app X)) := fun X =>
+    Localization.inverts W'.Q W' _ (hρ X.obj)
+  let b : (P.ι ⋙ R') ⋙ W'.Q ≅ W'.Q :=
+    NatIso.ofComponents (fun X => asIso (W'.Q.map (ρ'.app X))) (fun {X Y} f => by
+      dsimp only [Functor.comp_map, asIso_hom]
+      rw [← W'.Q.map_comp, ← W'.Q.map_comp]
+      exact congrArg _ (ρ'.naturality f))
+  let c : W'.Q ⋙ (F ⋙ G) ≅ W'.Q ⋙ 𝟭 _ :=
+    (Functor.associator _ _ _).symm ≪≫ Functor.isoWhiskerRight eF G ≪≫
+      Functor.associator _ _ _ ≪≫ Functor.isoWhiskerLeft P.ι eG ≪≫
+      (Functor.associator _ _ _).symm ≪≫ b ≪≫ W'.Q.rightUnitor.symm
+  let d : W.Q ⋙ (G ⋙ F) ≅ W.Q ⋙ 𝟭 _ :=
+    (Functor.associator _ _ _).symm ≪≫ Functor.isoWhiskerRight eG F ≪≫
+      Functor.associator _ _ _ ≪≫ Functor.isoWhiskerLeft R' eF ≪≫
+      (Functor.associator _ _ _).symm ≪≫ a ≪≫ W.Q.rightUnitor.symm
+  let E : W'.Localization ≌ W.Localization :=
+    CategoryTheory.Equivalence.mk F G
+      (Localization.liftNatIso W'.Q W' (W'.Q ⋙ 𝟭 _) (W'.Q ⋙ (F ⋙ G)) _ _ c.symm)
+      (Localization.liftNatIso W.Q W (W.Q ⋙ (G ⋙ F)) (W.Q ⋙ 𝟭 _) _ _ d)
+  have : (P.ι ⋙ W.Q).IsLocalization W' :=
+    Functor.IsLocalization.of_equivalence_target W'.Q W' (P.ι ⋙ W.Q) E eF
+  let L := P.ι ⋙ W.Q
+  let ε : L.obj (𝟙_ _) ≅ L.obj (𝟙_ _) := Iso.refl _
+  let M : MonoidalCategory W.Localization :=
+    (inferInstance : MonoidalCategory (LocalizedMonoidal L W' ε))
+  let S : SymmetricCategory W.Localization :=
+    (inferInstance : SymmetricCategory (LocalizedMonoidal L W' ε))
+  let B : (P.ι ⋙ W.Q).Braided :=
+    (inferInstance : (Localization.Monoidal.toMonoidalCategory L W' ε).Braided)
+  refine ⟨M, S, B, fun X Y => ?_, fun A hA _ _ => ?_⟩
+  · exact ⟨MonoidalCategory.tensorIso (a.app X).symm (a.app Y).symm ≪≫
+      Functor.Monoidal.μIso (P.ι ⋙ W.Q) (R'.obj X) (R'.obj Y)⟩
   · let A' : P.FullSubcategory := ⟨A, hA⟩
-    let i1 : MonObj A' :=
-      { one := ObjectProperty.homMk (MonObj.one : 𝟙_ C ⟶ A)
-        mul := ObjectProperty.homMk (MonObj.mul : A ⊗ A ⟶ A)
-        one_mul := ObjectProperty.hom_ext _ (MonObj.one_mul A)
-        mul_one := ObjectProperty.hom_ext _ (MonObj.mul_one A)
-        mul_assoc := ObjectProperty.hom_ext _ (MonObj.mul_assoc A) }
-    let i2 : IsCommMonObj A' := ⟨ObjectProperty.hom_ext _ (IsCommMonObj.mul_comm A)⟩
-    let M : CommMon W.Localization := (P.ι ⋙ W.Q).mapCommMon.obj ⟨A'⟩
-    exact ⟨M.mon, M.comm⟩
+    let _ : MonObj A' :=
+      { one := ObjectProperty.homMk (MonObj.one (X := A))
+        mul := ObjectProperty.homMk (MonObj.mul (X := A))
+        one_mul := by ext; exact MonObj.one_mul A
+        mul_one := by ext; exact MonObj.mul_one A
+        mul_assoc := by ext; exact MonObj.mul_assoc A }
+    have : IsCommMonObj A' := ⟨by ext; exact IsCommMonObj.mul_comm A⟩
+    let _ := B
+    let m : MonObj ((P.ι ⋙ W.Q).obj A') := inferInstance
+    refine ⟨m, ?_⟩
+    change IsCommMonObj ((P.ι ⋙ W.Q).obj A')
+    infer_instance
 
-end flat
+end OMA_H_S
+end
 
-end Aux432276
-
-open OMA.S_mo_432276 Aux432276 CategoryTheory MonoidalCategory in
+open CategoryTheory MonoidalCategory in
 theorem OMA.solution : type_of% @OMA.S_mo_432276.main := by
-  refine ⟨fun k D S _ _ _ _ A _ _ _ E X => braid_id A E X, fun k _ h2 => ?_, ?_⟩
-  · exact ⟨Line k, inferInstance, inferInstance, inferInstance, inferInstance, inferInstance,
-      inferInstance, inferInstance, fun D _ _ _ A => line_empty h2 D A⟩
-  · intro C _ _ _ W _ _ _ P _ hf R ρ hP hW
-    exact flat hf ρ hP hW
+  refine ⟨fun k D S _ _ _ _ A _ _ _ E X => OMA_H_S.obstruct k D S A E X, ?_, ?_⟩
+  · intro k _ h2
+    refine ⟨OMA_H_S.Ob k, inferInstance, inferInstance, inferInstance, inferInstance,
+      inferInstance, inferInstance, inferInstance, fun D _ _ _ A => ⟨fun E => ?_⟩⟩
+    have h := OMA_H_S.obstruct k D (OMA_H_S.Ob k) A E (show ZMod 2 from 1)
+    have h' : (OMA_H_S.sg (1 : ZMod 2) 1 : k) = 1 := congrArg Subtype.val h
+    simp [OMA_H_S.sg] at h'
+    exact h2 (by linear_combination -h')
+  · intro C _ _ _ W _ _ _ P _ hW R ρ hP hρ
+    exact OMA_H_S.flat C W P hW R ρ hP hρ

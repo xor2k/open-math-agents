@@ -1,323 +1,227 @@
 import OMAStatements.S_mo_61289
+import Mathlib
 
 open TensorProduct IsLocalRing
 
 universe u
 
-lemma eq_of_idem_nil {S : Type*} [CommRing S] (a b : S) (ha : IsIdempotentElem a)
-    (hb : IsIdempotentElem b) (h : IsNilpotent (a - b)) : a = b := by
-  have h3 : (a - b) ^ 3 = a - b := by
-    have ha' : a * a = a := ha
-    have hb' : b * b = b := hb
-    linear_combination (a - 3 * b + 1) * ha' + (3 * a - b - 1) * hb'
-  have hp : ∀ k : ℕ, (a - b) ^ (3 ^ k) = a - b := by
-    intro k
-    induction k with
-    | zero => simp
-    | succ k ih => rw [pow_succ, pow_mul, ih, h3]
-  obtain ⟨n, hn⟩ := h
-  have : (a - b) ^ (3 ^ n) = 0 :=
-    pow_eq_zero_of_le (Nat.lt_pow_self (by norm_num)).le hn
-  rw [hp] at this
-  exact sub_eq_zero.mp this
+namespace OMA_Helpers
 
-section
-variable (A : Type u) [CommRing A] [IsLocalRing A]
-variable (R : Type u) [CommRing R] [Algebra A R]
+variable {A : Type u} [CommRing A]
 
-lemma ker_incl_nil (hm : IsNilpotent (maximalIdeal A)) (x : R)
-    (hx : (1 : ResidueField A) ⊗ₜ[A] x = 0) : IsNilpotent x := by
-  have hmem : x ∈ (maximalIdeal A).map (algebraMap A R) := by
-    have h3 : x ⊗ₜ[A] (1 : ResidueField A) = 0 := by
-      have := congrArg (TensorProduct.comm A (ResidueField A) R) hx
-      simpa using this
-    have h4 : (Algebra.TensorProduct.quotIdealMapEquivTensorQuot R (maximalIdeal A))
-        (Ideal.Quotient.mk _ x) = x ⊗ₜ[A] (1 : ResidueField A) := rfl
-    rw [← Ideal.Quotient.eq_zero_iff_mem]
-    apply (Algebra.TensorProduct.quotIdealMapEquivTensorQuot R (maximalIdeal A)).injective
-    rw [map_zero]
-    exact h4.trans h3
-  obtain ⟨n, hn⟩ := hm
-  refine ⟨n, ?_⟩
-  have : x ^ n ∈ ((maximalIdeal A).map (algebraMap A R)) ^ n := Ideal.pow_mem_pow hmem n
-  rw [← Ideal.map_pow, hn] at this
-  simpa using this
-end
+lemma flat_ker {M N P : Type u} [AddCommGroup M] [AddCommGroup N] [AddCommGroup P]
+    [Module A M] [Module A N] [Module A P] [Module.Flat A N] [Module.Flat A P]
+    (f : N →ₗ[A] P) (hf : Function.Surjective f) (g : M →ₗ[A] N) (hg : Function.Injective g)
+    (H : Function.Exact g f) : Module.Flat A M := by
+  rw [Module.Flat.iff_rTensor_injective']
+  intro I
+  have h1 := LinearMap.lTensor_injective_of_exact_of_flat f hf g hg H I
+  have h2 := Module.Flat.rTensor_preserves_injective_linearMap (M := N) I.subtype
+    I.subtype_injective
+  have h3 : (g.lTensor A) ∘ₗ (I.subtype.rTensor M) = (I.subtype.rTensor N) ∘ₗ (g.lTensor I) := by
+    ext; simp
+  apply Function.Injective.of_comp (f := g.lTensor A)
+  rw [← LinearMap.coe_comp, h3, LinearMap.coe_comp]
+  exact h2.comp h1
 
-lemma inj_of_presentation (A R S H : Type u) [CommRing A] [CommRing R] [CommRing S]
-    [Algebra A R] [Algebra A S] [Module.Flat A R] [Module.Flat A S] [AddCommGroup H] [Module A H]
-    (d : R →ₗ[A] S) (ι : H →ₗ[A] R) (hι : Function.Injective ι) (hdι : ∀ h, d (ι h) = 0)
-    (Z F M : Type u) [AddCommGroup Z] [Module A Z] [AddCommGroup F] [Module A F] [Module.Flat A F]
-    [AddCommGroup M] [Module A M] (i : Z →ₗ[A] F) (p : F →ₗ[A] M) (hi : Function.Injective i)
-    (hp : Function.Surjective p) (hex : Function.Exact i p)
-    (hP : ∀ x : Z ⊗[A] R, LinearMap.lTensor Z d x = 0 →
-      ∃ z : Z ⊗[A] H, LinearMap.lTensor Z ι z = x) :
-    Function.Injective (LinearMap.lTensor M ι) := by
-  have hnat : ∀ {M M' Q Q' : Type u} [AddCommGroup M] [Module A M] [AddCommGroup M'] [Module A M']
-      [AddCommGroup Q] [Module A Q] [AddCommGroup Q'] [Module A Q']
-      (g : M →ₗ[A] M') (h : Q →ₗ[A] Q') (w : M ⊗[A] Q),
-      LinearMap.rTensor Q' g (LinearMap.lTensor M h w) =
-        LinearMap.lTensor M' h (LinearMap.rTensor Q g w) := by
-    intro M M' Q Q' _ _ _ _ _ _ _ _ g h w
-    rw [← LinearMap.comp_apply, ← LinearMap.comp_apply, LinearMap.rTensor_comp_lTensor,
-      LinearMap.lTensor_comp_rTensor]
-  have hexd : ∀ (M : Type u) [AddCommGroup M] [Module A M] (z : M ⊗[A] H),
-      LinearMap.lTensor M d (LinearMap.lTensor M ι z) = 0 := by
-    intro M _ _ z
-    have : d ∘ₗ ι = 0 := by
-      ext h
-      exact hdι h
-    rw [← LinearMap.comp_apply, ← LinearMap.lTensor_comp, this, LinearMap.lTensor_zero]
-    rfl
+variable {R S : Type u} [AddCommGroup R] [AddCommGroup S] [Module A R] [Module A S]
+
+lemma coker_flat [Module.Flat A R] [Module.Flat A S] (d : R →ₗ[A] S)
+    (h : ∀ (M : Type u) [AddCommGroup M] [Module A M],
+      LinearMap.ker (d.lTensor M) ≤ LinearMap.range ((LinearMap.ker d).subtype.lTensor M)) :
+    Module.Flat A (S ⧸ LinearMap.range d) := by
+  rw [Module.Flat.iff_rTensor_injective']
+  intro I
   rw [injective_iff_map_eq_zero]
+  intro z hz
+  have hq := Submodule.mkQ_surjective (LinearMap.range d)
+  have hE : Function.Exact d (LinearMap.range d).mkQ := by
+    rw [LinearMap.exact_iff, Submodule.ker_mkQ]
+  obtain ⟨s, rfl⟩ := LinearMap.lTensor_surjective I hq z
+  have h1 : (LinearMap.range d).mkQ.lTensor A (I.subtype.rTensor S s) = 0 := by
+    rw [← hz, ← LinearMap.comp_apply, ← LinearMap.comp_apply, LinearMap.lTensor_comp_rTensor,
+      LinearMap.rTensor_comp_lTensor]
+  obtain ⟨ρ, hρ⟩ := (lTensor_exact A hE hq _).mp h1
+  have h2 : d.lTensor (A ⧸ I) (I.mkQ.rTensor R ρ) = 0 := by
+    have : d.lTensor (A ⧸ I) (I.mkQ.rTensor R ρ) = I.mkQ.rTensor S (d.lTensor A ρ) := by
+      rw [← LinearMap.comp_apply, ← LinearMap.comp_apply, LinearMap.lTensor_comp_rTensor,
+        LinearMap.rTensor_comp_lTensor]
+    rw [this, hρ, ← LinearMap.comp_apply, ← LinearMap.rTensor_comp]
+    have h0 : I.mkQ ∘ₗ I.subtype = 0 := by
+      ext x
+      exact Ideal.Quotient.eq_zero_iff_mem.mpr x.2
+    rw [h0]; simp
+  obtain ⟨η, hη⟩ := h _ h2
+  obtain ⟨θ, rfl⟩ := LinearMap.rTensor_surjective _ I.mkQ_surjective η
+  have hsub : I.mkQ.rTensor R (ρ - (LinearMap.ker d).subtype.lTensor A θ) = 0 := by
+    rw [map_sub, ← hη, sub_eq_zero, ← LinearMap.comp_apply, ← LinearMap.comp_apply,
+      LinearMap.lTensor_comp_rTensor, LinearMap.rTensor_comp_lTensor]
+  obtain ⟨ρ', hρ'⟩ := (rTensor_exact R (LinearMap.exact_subtype_mkQ I) I.mkQ_surjective _).mp hsub
+  have h3 : I.subtype.rTensor S (d.lTensor I ρ') = I.subtype.rTensor S s := by
+    have : I.subtype.rTensor S (d.lTensor I ρ') = d.lTensor A (I.subtype.rTensor R ρ') := by
+      rw [← LinearMap.comp_apply, ← LinearMap.comp_apply, LinearMap.lTensor_comp_rTensor,
+        LinearMap.rTensor_comp_lTensor]
+    rw [this, hρ', map_sub, hρ, ← LinearMap.comp_apply (d.lTensor A), ← LinearMap.lTensor_comp]
+    have h0 : d ∘ₗ (LinearMap.ker d).subtype = 0 := by ext x; simp
+    rw [h0]; simp
+  have h4 := Module.Flat.rTensor_preserves_injective_linearMap (M := S) I.subtype
+    I.subtype_injective h3
+  rw [← h4]
+  exact (lTensor_exact I hE hq _).mpr ⟨_, rfl⟩
+
+lemma field_step (K : Type u) [Field K] [Algebra A K] (d : R →ₗ[A] S)
+    (hK : LinearMap.ker (d.lTensor K) ≤ LinearMap.range ((LinearMap.ker d).subtype.lTensor K))
+    (V : Type u) [AddCommGroup V] [Module A V] [Module K V] [IsScalarTower A K V] :
+    LinearMap.ker (d.lTensor V) ≤ LinearMap.range ((LinearMap.ker d).subtype.lTensor V) := by
+  have e : Function.Exact (AlgebraTensorModule.lTensor K K (LinearMap.ker d).subtype)
+      (AlgebraTensorModule.lTensor K K d) := by
+    intro x
+    constructor
+    · intro hx
+      exact hK hx
+    · rintro ⟨y, rfl⟩
+      change d.lTensor K ((LinearMap.ker d).subtype.lTensor K y) = 0
+      rw [← LinearMap.comp_apply, ← LinearMap.lTensor_comp]
+      have h0 : d ∘ₗ (LinearMap.ker d).subtype = 0 := by ext x; simp
+      rw [h0]; simp
+  have E := Module.Flat.lTensor_exact V e
   intro x hx
-  obtain ⟨y, hy⟩ := LinearMap.rTensor_surjective H hp x
-  have h0 : LinearMap.rTensor R p (LinearMap.lTensor F ι y) = 0 := by
-    rw [hnat, hy, hx]
-  obtain ⟨t, ht⟩ := (rTensor_exact R hex hp _).mp h0
-  have ht0 : LinearMap.lTensor Z d t = 0 := by
-    apply Module.Flat.rTensor_preserves_injective_linearMap (M := S) i hi
-    rw [hnat, ht, hexd, map_zero]
-  obtain ⟨z, hz⟩ := hP t ht0
-  have hyz : y = LinearMap.rTensor H i z := by
-    apply Module.Flat.lTensor_preserves_injective_linearMap (M := F) ι hι
-    rw [← hnat, hz, ht]
-  rw [← hy, hyz, ← LinearMap.comp_apply, ← LinearMap.rTensor_comp]
-  have : p ∘ₗ i = 0 := by
-    ext w
-    exact hex.apply_apply_eq_zero w
-  rw [this, LinearMap.rTensor_zero]
-  rfl
+  obtain ⟨y, rfl⟩ := (AlgebraTensorModule.cancelBaseChange A K K V R).surjective x
+  have h1 : (AlgebraTensorModule.lTensor K K d).lTensor V y = 0 := by
+    apply (AlgebraTensorModule.cancelBaseChange A K K V S).injective
+    rw [map_zero]
+    exact (LinearMap.congr_fun
+      (AlgebraTensorModule.lTensor_comp_cancelBaseChange A K K (M := V) d) y).symm.trans hx
+  obtain ⟨z, rfl⟩ := (E y).mp h1
+  exact ⟨AlgebraTensorModule.cancelBaseChange A K K V _ z, LinearMap.congr_fun
+      (AlgebraTensorModule.lTensor_comp_cancelBaseChange A K K (M := V)
+        (LinearMap.ker d).subtype) z⟩
 
-noncomputable instance instModQ (A : Type u) [CommRing A] [IsLocalRing A] (M : Type u)
-    [AddCommGroup M] [Module A M] :
-    Module (ResidueField A) (M ⧸ maximalIdeal A • (⊤ : Submodule A M)) :=
-  inferInstanceAs (Module (A ⧸ maximalIdeal A) (M ⧸ maximalIdeal A • (⊤ : Submodule A M)))
+lemma quot_step [IsLocalRing A] (d : R →ₗ[A] S)
+    (hK : LinearMap.ker (d.lTensor (ResidueField A)) ≤
+      LinearMap.range ((LinearMap.ker d).subtype.lTensor (ResidueField A)))
+    (M : Type u) [AddCommGroup M] [Module A M] :
+    LinearMap.ker (d.lTensor (M ⧸ maximalIdeal A • (⊤ : Submodule A M))) ≤
+      LinearMap.range ((LinearMap.ker d).subtype.lTensor
+        (M ⧸ maximalIdeal A • (⊤ : Submodule A M))) :=
+  @field_step A _ R S _ _ _ _ (ResidueField A) _ _ d hK
+    (M ⧸ maximalIdeal A • (⊤ : Submodule A M)) _ _
+    (inferInstance : Module (A ⧸ maximalIdeal A) (M ⧸ maximalIdeal A • (⊤ : Submodule A M)))
+    (inferInstance : IsScalarTower A (A ⧸ maximalIdeal A)
+      (M ⧸ maximalIdeal A • (⊤ : Submodule A M)))
 
-instance instTowerQ (A : Type u) [CommRing A] [IsLocalRing A] (M : Type u)
-    [AddCommGroup M] [Module A M] :
-    IsScalarTower A (ResidueField A) (M ⧸ maximalIdeal A • (⊤ : Submodule A M)) :=
-  IsScalarTower.of_algebraMap_smul fun a x => by
-    obtain ⟨y, rfl⟩ := Submodule.Quotient.mk_surjective _ x
-    rfl
-
-set_option maxHeartbeats 1000000 in
-lemma core.{v} : type_of% @OMA.S_mo_61289.main.{v} := by
-  intro A _ _ hm R S _ _ _ _ _ _ r s hred
-  set d : R →ₗ[A] S := r.toLinearMap - s.toLinearMap with hd
-  set rK := Algebra.TensorProduct.map (AlgHom.id A (ResidueField A)) r with hrK
-  set sK := Algebra.TensorProduct.map (AlgHom.id A (ResidueField A)) s with hsK
-  -- idempotents lift to global functions
-  have hlift : ∀ e : (ResidueField A) ⊗[A] R, IsIdempotentElem e → rK e = sK e →
-      ∃ h : LinearMap.ker d, (1 : (ResidueField A)) ⊗ₜ[A] (h : R) = e := by
-    intro e he hrs
-    let f : R →+* (ResidueField A) ⊗[A] R := (Algebra.TensorProduct.includeRight : R →ₐ[A] (ResidueField A) ⊗[A] R).toRingHom
-    have hf : ∀ x, f x = 1 ⊗ₜ x := fun x => rfl
-    have hsurj : Function.Surjective f := by
-      intro z
-      induction z using TensorProduct.induction_on with
-      | zero => exact ⟨0, map_zero f⟩
-      | tmul k x =>
-        obtain ⟨a, rfl⟩ := Ideal.Quotient.mk_surjective k
-        refine ⟨a • x, ?_⟩
-        rw [hf, ← TensorProduct.smul_tmul]
-        congr 1
-        rw [Algebra.smul_def, mul_one]
-        rfl
-      | add x y hx hy =>
-        obtain ⟨a, rfl⟩ := hx
-        obtain ⟨b, rfl⟩ := hy
-        exact ⟨a + b, map_add f a b⟩
-    obtain ⟨e', he', hfe⟩ := exists_isIdempotentElem_eq_of_ker_isNilpotent f
-      (fun x hx => ker_incl_nil A R hm x hx) e (hsurj e) he
-    have h1 : (1 : (ResidueField A)) ⊗ₜ[A] (r e' - s e') = 0 := by
-      have h2 : rK (1 ⊗ₜ e') = sK (1 ⊗ₜ e') := by rw [← hf, hfe]; exact hrs
-      simp only [hrK, hsK, Algebra.TensorProduct.map_tmul, map_one] at h2
-      rw [tmul_sub, h2, sub_self]
-    have hrs' : r e' = s e' :=
-      eq_of_idem_nil _ _ (he'.map r) (he'.map s) (ker_incl_nil A S hm _ h1)
-    exact ⟨⟨e', by simp [hd, hrs']⟩, by rw [← hf]; exact hfe⟩
-  have hspan : ∀ x : (ResidueField A) ⊗[A] R, rK x = sK x →
-      ∃ z : (ResidueField A) ⊗[A] LinearMap.ker d, LinearMap.lTensor (ResidueField A) (LinearMap.ker d).subtype z = x := by
-    intro x hx
-    have := hred x hx
-    refine Submodule.span_induction
-      (p := fun x _ => ∃ z : (ResidueField A) ⊗[A] LinearMap.ker d, LinearMap.lTensor (ResidueField A) (LinearMap.ker d).subtype z = x)
-      ?_ ?_ ?_ ?_ this
-    · rintro e ⟨he, hrs⟩
-      obtain ⟨h, rfl⟩ := hlift e he hrs
-      exact ⟨1 ⊗ₜ h, rfl⟩
-    · exact ⟨0, map_zero _⟩
-    · rintro _ _ _ _ ⟨a, rfl⟩ ⟨b, rfl⟩
-      exact ⟨a + b, map_add _ _ _⟩
-    · rintro k _ _ ⟨a, rfl⟩
-      obtain ⟨c, rfl⟩ := Ideal.Quotient.mk_surjective k
-      refine ⟨c • a, ?_⟩
-      rw [map_smul]
-      exact (IsScalarTower.algebraMap_smul (ResidueField A) c _).symm
-  let P : ∀ (M : Type v) [AddCommGroup M] [Module A M], Prop := fun M _ _ =>
-    ∀ x : M ⊗[A] R, LinearMap.lTensor M d x = 0 →
-      ∃ z : M ⊗[A] LinearMap.ker d, LinearMap.lTensor M (LinearMap.ker d).subtype z = x
-  -- the case of vector spaces over the residue field
-  have hfield : ∀ (N : Type v) [AddCommGroup N] [Module A N] [Module (ResidueField A) N] [IsScalarTower A (ResidueField A) N],
-      P N := by
-    intro N _ _ _ _ x hx
-    let eR := AlgebraTensorModule.cancelBaseChange A (ResidueField A) (ResidueField A) N R
-    let eS := AlgebraTensorModule.cancelBaseChange A (ResidueField A) (ResidueField A) N S
-    let dK : (ResidueField A) ⊗[A] R →ₗ[(ResidueField A)] (ResidueField A) ⊗[A] S := d.baseChange (ResidueField A)
-    have hcomm : ∀ w : N ⊗[(ResidueField A)] ((ResidueField A) ⊗[A] R),
-        eS (LinearMap.lTensor N dK w) = LinearMap.lTensor N d (eR w) := by
-      intro w
-      induction w using TensorProduct.induction_on with
-      | zero => simp
-      | add a b ha hb => simp only [map_add, ha, hb]
-      | tmul n t =>
-        induction t using TensorProduct.induction_on with
-        | zero => simp
-        | add a b ha hb => simp only [tmul_add, map_add, ha, hb]
-        | tmul k y =>
-          simp [eR, eS, dK, AlgebraTensorModule.cancelBaseChange_tmul]
-    have hw : eR.symm x ∈ LinearMap.ker (LinearMap.lTensor N dK) := by
-      rw [LinearMap.mem_ker]
-      apply eS.injective
-      rw [hcomm, LinearEquiv.apply_symm_apply, hx, map_zero]
-    replace hw : eR.symm x ∈ LinearMap.range (LinearMap.lTensor N (LinearMap.ker dK).subtype) :=
-      (Module.Flat.lTensor_exact N (LinearMap.exact_subtype_ker_map dK) _).mp hw
-    obtain ⟨v, hv⟩ := hw
-    have key : ∀ v : N ⊗[(ResidueField A)] LinearMap.ker dK,
-        ∃ z : N ⊗[A] LinearMap.ker d, LinearMap.lTensor N (LinearMap.ker d).subtype z =
-          eR (LinearMap.lTensor N (LinearMap.ker dK).subtype v) := by
-      intro v
-      induction v using TensorProduct.induction_on with
-      | zero => exact ⟨0, by simp⟩
-      | add a b ha hb =>
-        obtain ⟨za, hza⟩ := ha
-        obtain ⟨zb, hzb⟩ := hb
-        exact ⟨za + zb, by simp only [map_add, hza, hzb]⟩
-      | tmul n t =>
-        obtain ⟨t, ht⟩ := t
-        have ht' : rK t = sK t := by
-          have h0 : dK t = 0 := ht
-          have h1 : ∀ t, dK t = rK t - sK t := by
-            intro t
-            induction t using TensorProduct.induction_on with
-            | zero => simp
-            | add a b ha hb => simp only [map_add, ha, hb]; abel
-            | tmul k y => simp [dK, hd, hrK, hsK, tmul_sub]
-          rw [h1, sub_eq_zero] at h0
-          exact h0
-        obtain ⟨z, hz⟩ := hspan t ht'
-        have key2 : ∀ (n : N) (z : (ResidueField A) ⊗[A] LinearMap.ker d),
-            ∃ w : N ⊗[A] LinearMap.ker d, LinearMap.lTensor N (LinearMap.ker d).subtype w =
-              eR (n ⊗ₜ[(ResidueField A)] LinearMap.lTensor (ResidueField A) (LinearMap.ker d).subtype z) := by
-          intro n z
-          induction z using TensorProduct.induction_on with
-          | zero => exact ⟨0, by simp⟩
-          | add a b ha hb =>
-            obtain ⟨za, hza⟩ := ha
-            obtain ⟨zb, hzb⟩ := hb
-            exact ⟨za + zb, by simp only [map_add, tmul_add, hza, hzb]⟩
-          | tmul k h =>
-            refine ⟨(k • n) ⊗ₜ h, ?_⟩
-            simp [eR, AlgebraTensorModule.cancelBaseChange_tmul]
-        obtain ⟨w, hw⟩ := key2 n z
-        refine ⟨w, ?_⟩
-        rw [hw, hz]
-        rfl
-    obtain ⟨z, hz⟩ := key v
-    refine ⟨z, ?_⟩
-    rw [hz, hv, LinearEquiv.apply_symm_apply]
-  have hexd : ∀ (M : Type v) [AddCommGroup M] [Module A M]
-      (z : M ⊗[A] LinearMap.ker d),
-      LinearMap.lTensor M d (LinearMap.lTensor M (LinearMap.ker d).subtype z) = 0 := by
-    intro M _ _ z
-    have : d ∘ₗ (LinearMap.ker d).subtype = 0 := by
-      ext h
-      exact h.2
-    rw [← LinearMap.comp_apply, ← LinearMap.lTensor_comp, this, LinearMap.lTensor_zero]
-    rfl
-  have hnat : ∀ {M M' Q Q' : Type v} [AddCommGroup M] [Module A M] [AddCommGroup M'] [Module A M']
-      [AddCommGroup Q] [Module A Q] [AddCommGroup Q'] [Module A Q']
-      (g : M →ₗ[A] M') (h : Q →ₗ[A] Q') (w : M ⊗[A] Q),
-      LinearMap.rTensor Q' g (LinearMap.lTensor M h w) =
-        LinearMap.lTensor M' h (LinearMap.rTensor Q g w) := by
-    intro M M' Q Q' _ _ _ _ _ _ _ _ g h w
-    rw [← LinearMap.comp_apply, ← LinearMap.comp_apply, LinearMap.rTensor_comp_lTensor,
-      LinearMap.lTensor_comp_rTensor]
-  -- extensions
-  have hext : ∀ (M' M M'' : Type v) [AddCommGroup M'] [Module A M'] [AddCommGroup M] [Module A M]
-      [AddCommGroup M''] [Module A M''] (i : M' →ₗ[A] M) (p : M →ₗ[A] M''),
-      Function.Injective i → Function.Surjective p → Function.Exact i p → P M' → P M'' → P M := by
-    intro M' M M'' _ _ _ _ _ _ i p hi hp hex h' h'' x hx
-    obtain ⟨y'', hy''⟩ := h'' (LinearMap.rTensor R p x) (by rw [← hnat, hx, map_zero])
-    obtain ⟨y, hy⟩ := LinearMap.rTensor_surjective (LinearMap.ker d) hp y''
-    have h0 : LinearMap.rTensor R p (x - LinearMap.lTensor M (LinearMap.ker d).subtype y) = 0 := by
-      rw [map_sub, hnat, hy, hy'', sub_self]
-    obtain ⟨z, hz⟩ := (rTensor_exact R hex hp _).mp h0
-    have hz0 : LinearMap.lTensor M' d z = 0 := by
-      apply Module.Flat.rTensor_preserves_injective_linearMap (M := S) i hi
-      rw [hnat, hz, map_sub, hx, hexd, sub_zero, map_zero]
-    obtain ⟨w, hw⟩ := h' z hz0
-    refine ⟨y + LinearMap.rTensor _ i w, ?_⟩
-    rw [map_add, ← hnat, hw, hz]
-    abel
-  have hind : ∀ (k : ℕ) (M : Type v) [AddCommGroup M] [Module A M],
-      (maximalIdeal A) ^ k • (⊤ : Submodule A M) = ⊥ → P M := by
-    intro k
-    induction k with
+lemma surj_all [IsLocalRing A] (hm : IsNilpotent (maximalIdeal A)) [Module.Flat A S]
+    (d : R →ₗ[A] S)
+    (hK : LinearMap.ker (d.lTensor (ResidueField A)) ≤
+      LinearMap.range ((LinearMap.ker d).subtype.lTensor (ResidueField A)))
+    (M : Type u) [AddCommGroup M] [Module A M] :
+    LinearMap.ker (d.lTensor M) ≤ LinearMap.range ((LinearMap.ker d).subtype.lTensor M) := by
+  obtain ⟨n, hn⟩ := hm
+  have key : ∀ (n : ℕ) (M : Type u) [AddCommGroup M] [Module A M],
+      (maximalIdeal A ^ n • (⊤ : Submodule A M) = ⊥) →
+      LinearMap.ker (d.lTensor M) ≤ LinearMap.range ((LinearMap.ker d).subtype.lTensor M) := by
+    intro n
+    induction n with
     | zero =>
       intro M _ _ h x _
-      rw [pow_zero, Ideal.one_eq_top, Submodule.top_smul] at h
-      have : Subsingleton M := (Submodule.subsingleton_iff A).mp
-        (subsingleton_of_bot_eq_top h.symm)
+      have : Subsingleton M := by
+        rw [← Submodule.subsingleton_iff A, ← subsingleton_iff_bot_eq_top]
+        simpa using h.symm
       exact ⟨0, Subsingleton.elim _ _⟩
-    | succ k ih =>
-      intro M _ _ h
-      set N : Submodule A M := maximalIdeal A • ⊤ with hN
-      refine hext N M (M ⧸ N) N.subtype N.mkQ N.injective_subtype N.mkQ_surjective
-        (LinearMap.exact_subtype_mkQ N) (ih N ?_) ?_
-      · apply Submodule.map_injective_of_injective N.injective_subtype
+    | succ n ih =>
+      intro M _ _ h x hx
+      have hq := quot_step d hK M
+      obtain ⟨N, hNdef⟩ : ∃ N : Submodule A M, N = maximalIdeal A • ⊤ := ⟨_, rfl⟩
+      rw [← hNdef] at hq
+      have hN : maximalIdeal A ^ n • (⊤ : Submodule A N) = ⊥ := by
+        apply Submodule.map_injective_of_injective N.subtype_injective
         rw [Submodule.map_smul'', Submodule.map_top, Submodule.range_subtype, Submodule.map_bot,
-          hN, ← Submodule.mul_smul, ← pow_succ]
-        exact h
-      · exact hfield (M ⧸ maximalIdeal A • (⊤ : Submodule A M))
-  have hP : ∀ (M : Type v) [AddCommGroup M] [Module A M], P M := by
-    intro M _ _
-    obtain ⟨n, hn⟩ := hm
-    refine hind n M ?_
-    rw [hn, Submodule.zero_eq_bot, Submodule.bot_smul]
-  have hrex : ∀ (M' M M'' : Type v) [AddCommGroup M'] [Module A M'] [AddCommGroup M] [Module A M]
-      [AddCommGroup M''] [Module A M''] (i : M' →ₗ[A] M) (p : M →ₗ[A] M''),
-      Function.Surjective p → Function.Exact i p → ∀ x : M ⊗[A] R,
-        LinearMap.rTensor R p x = 0 → ∃ t, LinearMap.rTensor R i t = x := by
-    intro M' M M'' _ _ _ _ _ _ i p hp hex x hx
-    exact (rTensor_exact R hex hp x).mp hx
-  have hdz : ∀ (M' M : Type v) [AddCommGroup M'] [Module A M'] [AddCommGroup M] [Module A M]
-      (i : M' →ₗ[A] M), Function.Injective i → ∀ (t : M' ⊗[A] R) (x : M ⊗[A] R),
-        LinearMap.rTensor R i t = x → LinearMap.lTensor M d x = 0 → LinearMap.lTensor M' d t = 0 := by
-    intro M' M _ _ _ _ i hi t x ht hx
-    apply Module.Flat.rTensor_preserves_injective_linearMap (M := S) i hi
-    rw [hnat, ht, hx, map_zero]
-  -- injectivity of the comparison map
-  have hinj : ∀ (M : Type v) [AddCommGroup M] [Module A M],
-      Function.Injective (LinearMap.lTensor M (LinearMap.ker d).subtype) := by
-    intro M _ _
-    let p : (M →₀ A) →ₗ[A] M := Finsupp.linearCombination A id
-    have hp : Function.Surjective p := Finsupp.linearCombination_id_surjective A M
-    exact inj_of_presentation A R S _ d (LinearMap.ker d).subtype
-      (LinearMap.ker d).injective_subtype (fun h => h.2) (LinearMap.ker p) (M →₀ A) M
-      (LinearMap.ker p).subtype p (LinearMap.ker p).injective_subtype hp
-      (LinearMap.exact_subtype_ker_map p) (hP (LinearMap.ker p))
-  refine ⟨?_, fun M _ _ => ⟨hinj M, ?_⟩⟩
-  · rw [Module.Flat.iff_rTensor_preserves_injective_linearMap]
-    intro N N' _ _ _ _ f hf a b hab
-    apply hinj N
-    apply Module.Flat.rTensor_preserves_injective_linearMap (M := R) f hf
-    rw [hnat, hnat, hab]
-  · apply le_antisymm
-    · rintro _ ⟨z, rfl⟩
-      exact hexd M z
-    · intro x hx
-      exact hP M x hx
+          ← h, pow_succ, Submodule.mul_smul, hNdef]
+      have h1 : d.lTensor (M ⧸ N) (N.mkQ.rTensor R x) = 0 := by
+        have : d.lTensor (M ⧸ N) (N.mkQ.rTensor R x) = N.mkQ.rTensor S (d.lTensor M x) := by
+          rw [← LinearMap.comp_apply, ← LinearMap.comp_apply, LinearMap.lTensor_comp_rTensor,
+            LinearMap.rTensor_comp_lTensor]
+        rw [this, show d.lTensor M x = 0 from hx, map_zero]
+      obtain ⟨η, hη⟩ := hq h1
+      obtain ⟨θ, rfl⟩ := LinearMap.rTensor_surjective _ N.mkQ_surjective η
+      have h0 : d ∘ₗ (LinearMap.ker d).subtype = 0 := by ext x; simp
+      have hsub : N.mkQ.rTensor R (x - (LinearMap.ker d).subtype.lTensor M θ) = 0 := by
+        rw [map_sub, ← hη, sub_eq_zero, ← LinearMap.comp_apply, ← LinearMap.comp_apply,
+          LinearMap.lTensor_comp_rTensor, LinearMap.rTensor_comp_lTensor]
+      obtain ⟨y, hy⟩ :=
+        (rTensor_exact R (LinearMap.exact_subtype_mkQ N) N.mkQ_surjective _).mp hsub
+      have h3 : d.lTensor N y = 0 := by
+        apply Module.Flat.rTensor_preserves_injective_linearMap (M := S) N.subtype
+          N.subtype_injective
+        have : N.subtype.rTensor S (d.lTensor N y) = d.lTensor M (N.subtype.rTensor R y) := by
+          rw [← LinearMap.comp_apply, ← LinearMap.comp_apply, LinearMap.lTensor_comp_rTensor,
+            LinearMap.rTensor_comp_lTensor]
+        rw [this, hy, map_sub, show d.lTensor M x = 0 from hx,
+          ← LinearMap.comp_apply (d.lTensor M), ← LinearMap.lTensor_comp, h0]
+        simp
+      obtain ⟨w, rfl⟩ := ih N hN h3
+      refine ⟨N.subtype.rTensor _ w + θ, ?_⟩
+      rw [map_add, ← eq_sub_iff_add_eq, ← hy, ← LinearMap.comp_apply, ← LinearMap.comp_apply,
+        LinearMap.lTensor_comp_rTensor, LinearMap.rTensor_comp_lTensor]
+  exact key n M (by rw [hn]; simp)
 
-theorem OMA.solution : type_of% @OMA.S_mo_61289.main := core
+lemma ker_nil [IsLocalRing A] (hm : IsNilpotent (maximalIdeal A)) (B : Type u) [CommRing B]
+    [Algebra A B] (x : B) (hx : (1 : ResidueField A) ⊗ₜ[A] x = 0) : IsNilpotent x := by
+  have h : x ∈ (maximalIdeal A) • (⊤ : Submodule A B) := by
+    rw [← Submodule.Quotient.mk_eq_zero]
+    exact (TensorProduct.quotTensorEquivQuotSMul_mk_one_tmul (maximalIdeal A) x).symm.trans
+      ((congrArg (TensorProduct.quotTensorEquivQuotSMul B (maximalIdeal A)) hx).trans
+        (LinearEquiv.map_zero (TensorProduct.quotTensorEquivQuotSMul B (maximalIdeal A))))
+  rw [Ideal.smul_top_eq_map] at h
+  obtain ⟨n, hn⟩ := hm
+  refine ⟨n, ?_⟩
+  have h2 := Ideal.pow_mem_pow (show x ∈ (maximalIdeal A).map (algebraMap A B) from h) n
+  rw [← Ideal.map_pow, hn] at h2
+  simpa using h2
+
+end OMA_Helpers
+
+open OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_61289.main := by
+  intro A _ _ hm R S _ _ _ _ _ _ r s hsp
+  let d : R →ₗ[A] S := r.toLinearMap - s.toLinearMap
+  have hd (x : ResidueField A ⊗[A] R) : d.lTensor (ResidueField A) x =
+      Algebra.TensorProduct.map (AlgHom.id A (ResidueField A)) r x -
+        Algebra.TensorProduct.map (AlgHom.id A (ResidueField A)) s x := by
+    rw [LinearMap.lTensor_sub]; rfl
+  have hK : LinearMap.ker (d.lTensor (ResidueField A)) ≤
+      LinearMap.range ((LinearMap.ker d).subtype.lTensor (ResidueField A)) := by
+    intro x hx
+    have hx' := hsp x (sub_eq_zero.mp ((hd x).symm.trans hx))
+    change x ∈ LinearMap.range
+      (AlgebraTensorModule.lTensor (ResidueField A) (ResidueField A) (LinearMap.ker d).subtype)
+    refine (Submodule.span_le.mpr ?_) hx'
+    rintro e ⟨he, hrs⟩
+    let f : R →+* ResidueField A ⊗[A] R :=
+      (Algebra.TensorProduct.includeRight : R →ₐ[A] ResidueField A ⊗[A] R).toRingHom
+    have hsurj : Function.Surjective f :=
+      TensorProduct.mk_surjective A R (ResidueField A) Ideal.Quotient.mk_surjective
+    obtain ⟨e', he', rfl⟩ := exists_isIdempotentElem_eq_of_ker_isNilpotent f
+      (fun x hx => ker_nil hm R x hx) e (hsurj e) he
+    have h1 : r e' = s e' := by
+      refine eq_of_isNilpotent_sub_of_isIdempotentElem_of_commute (he'.map r) (he'.map s)
+        (ker_nil hm S _ ?_) (Commute.all _ _)
+      rw [TensorProduct.tmul_sub, sub_eq_zero]
+      simpa [f] using hrs
+    exact ⟨1 ⊗ₜ ⟨e', by simp [d, h1]⟩, rfl⟩
+  have hs := surj_all hm d hK
+  have hC := coker_flat d (fun M _ _ => hs M)
+  have hI : Module.Flat A (LinearMap.range d) := flat_ker (LinearMap.range d).mkQ
+    (Submodule.mkQ_surjective _) (LinearMap.range d).subtype (Submodule.subtype_injective _)
+    (LinearMap.exact_subtype_mkQ _)
+  have hE : Function.Exact (LinearMap.ker d).subtype d.rangeRestrict := by
+    rw [LinearMap.exact_iff, LinearMap.ker_rangeRestrict, Submodule.range_subtype]
+  refine ⟨flat_ker d.rangeRestrict d.surjective_rangeRestrict (LinearMap.ker d).subtype
+    (Submodule.subtype_injective _) hE, fun M _ _ => ⟨?_, le_antisymm ?_ (hs M)⟩⟩
+  · exact LinearMap.lTensor_injective_of_exact_of_flat d.rangeRestrict
+      d.surjective_rangeRestrict _ (Submodule.subtype_injective _) hE M
+  · rintro _ ⟨y, rfl⟩
+    change d.lTensor M ((LinearMap.ker d).subtype.lTensor M y) = 0
+    rw [← LinearMap.comp_apply, ← LinearMap.lTensor_comp]
+    have h0 : d ∘ₗ (LinearMap.ker d).subtype = 0 := by ext x; simp
+    rw [h0]; simp

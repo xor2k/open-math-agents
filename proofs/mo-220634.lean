@@ -1,111 +1,101 @@
 import OMAStatements.S_mo_220634
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_220634
 
-lemma dd220 {ι M : Type} [AddCommGroup M] {n : ℕ} (c : (Fin (n + 1) → ι) → M) : d (d c) = fun _ => 0 := by
-  funext σ
-  unfold d
-  simp only [Finset.smul_sum, smul_smul, ← pow_add]
-  rw [← Fintype.sum_prod_type']
-  refine Finset.sum_involution (fun p _ => (p.1.succAbove p.2, p.2.predAbove p.1)) ?_ ?_
-    (fun _ _ => Finset.mem_univ _) ?_
-  · rintro ⟨k, l⟩ _
-    have e : (σ ∘ (k.succAbove l).succAbove) ∘ (l.predAbove k).succAbove = (σ ∘ k.succAbove) ∘ l.succAbove := by
-      funext x
-      simp only [Function.comp]
-      rw [Fin.succAbove_succAbove_succAbove_predAbove]
-    have s : (-1 : ℤ) ^ ((k.succAbove l : ℕ) + (l.predAbove k : ℕ)) = -(-1) ^ ((k : ℕ) + (l : ℕ)) := by
-      rw [Fin.neg_one_pow_succAbove_add_predAbove]
-    simp only [e, s, neg_smul, add_neg_cancel]
-  · rintro ⟨k, l⟩ _ _ h
-    exact Fin.succAbove_ne k l (congrArg Prod.fst h)
-  · rintro ⟨k, l⟩ _
-    simp only [Prod.mk.injEq]
-    exact ⟨Fin.succAbove_succAbove_predAbove k l, Fin.predAbove_predAbove_succAbove k l⟩
+variable {K : Type} [Field K] [Algebra ℂ K]
 
+def dl (f : Kˣ) : Derivation ℂ K K →+ K where
+  toFun v := dlog f v
+  map_zero' := by simp [dlog]
+  map_add' v w := by simp [dlog, add_div]
+
+theorem c1_eq {ι : Type} (h : ι → Kˣ) (i j : ι) (v : Derivation ℂ K K) :
+    c1 h i j v = dl (h j) v - dl (h i) v := by
+  have h1 := (h i).ne_zero
+  have h2 := (h j).ne_zero
+  change v ((h j / h i : Kˣ) : K) / ((h j / h i : Kˣ) : K) = v (h j) / h j - v (h i) / h i
+  rw [Units.val_div_eq_div_val, Derivation.leibniz_div]
+  simp only [smul_eq_mul]
+  field_simp
+
+theorem split_eq {ι : Type} (h : ι → Kˣ) (i : ι) (v : Derivation ℂ K K) :
+    split h i v = (dl (h i) v, v) := rfl
+
+theorem d_dl {ι : Type} (f : Kˣ) {n : ℕ} (θ : (Fin (n + 1) → ι) → Derivation ℂ K K)
+    (hθ : d θ = 0) (σ : Fin (n + 2) → ι) :
+    ∑ k : Fin (n + 2), (-1 : ℤ) ^ (k : ℕ) • dl f (θ (σ ∘ k.succAbove)) = 0 := by
+  have := congrArg (dl f) (congrFun hθ σ)
+  simpa only [d, map_sum, map_zsmul, Pi.zero_apply, map_zero] using this
+
+theorem d_split_fst {ι : Type} (h : ι → Kˣ) {n : ℕ}
+    (θ : (Fin (n + 1) → ι) → Derivation ℂ K K) (hθ : d θ = 0) (σ : Fin (n + 2) → ι) :
+    d (fun σ => dl (h (σ 0)) (θ σ)) σ = cup h θ σ := by
+  have h0 := d_dl (h (σ 0)) θ hθ σ
+  rw [Fin.sum_univ_succ] at h0
+  simp only [d, cup, c1_eq]
+  rw [Fin.sum_univ_succ]
+  simp only [Function.comp_apply, Fin.succ_succAbove_zero, Fin.succAbove_zero,
+    Fin.val_zero, pow_zero, one_smul, Fin.succ_zero_eq_one] at h0 ⊢
+  linear_combination h0
+
+theorem d_cup {ι : Type} (h : ι → Kˣ) {n : ℕ}
+    (θ : (Fin (n + 1) → ι) → Derivation ℂ K K) (hθ : d θ = 0) (σ : Fin (n + 3) → ι) :
+    d (cup h θ) σ = 0 := by
+  have h0 := d_dl (h (σ 0)) θ hθ (σ ∘ Fin.succ)
+  have h1 := d_dl (h (σ 1)) θ hθ (σ ∘ Fin.succ)
+  have e : ∀ k : Fin (n + 1), (σ ∘ k.succ.succ.succAbove) ∘ Fin.succ
+      = (σ ∘ Fin.succ) ∘ k.succ.succAbove := by
+    intro k; funext x; simp [Function.comp]
+  have e1 : (σ ∘ (1 : Fin (n+3)).succAbove) ∘ Fin.succ
+      = (σ ∘ Fin.succ) ∘ Fin.succ := by
+    funext x
+    change σ ((Fin.succ (0 : Fin (n+2))).succAbove x.succ) = _
+    rw [Fin.succ_succAbove_succ, Fin.succAbove_zero]; rfl
+  have e2 : ∀ k : Fin (n + 1), k.succ.succ.succAbove 1 = 1 := by
+    intro k
+    change k.succ.succ.succAbove (Fin.succ (0 : Fin (n+1))) = Fin.succ (0 : Fin (n+2))
+    rw [Fin.succ_succAbove_succ, Fin.succ_succAbove_zero]
+  have e3 : (1 : Fin (n+3)).succAbove 1 = Fin.succ 1 := by
+    change (Fin.succ (0 : Fin (n+2))).succAbove (Fin.succ (0 : Fin (n+1))) = _
+    rw [Fin.succ_succAbove_succ, Fin.succAbove_zero]; rfl
+  have e4 : (1 : Fin (n+3)).succAbove 0 = 0 := Fin.succ_succAbove_zero (0 : Fin (n+2))
+  have e5 : ((1 : Fin (n+3)) : ℕ) = 1 := rfl
+  rw [Fin.sum_univ_succ] at h0 h1
+  simp only [d, cup, c1_eq]
+  rw [Fin.sum_univ_succ, Fin.sum_univ_succ]
+  simp only [e, e1, Fin.succ_zero_eq_one]
+  simp only [Function.comp_apply, Fin.succ_succAbove_zero, Fin.succAbove_zero, e2, e3, e4, e5,
+    Fin.val_zero, pow_zero, one_smul, Fin.succ_zero_eq_one, Fin.val_succ, smul_sub,
+    Finset.sum_sub_distrib, pow_succ, mul_neg, mul_one, neg_neg, neg_smul, zero_add,
+    Finset.sum_neg_distrib] at h0 h1 ⊢
+  linear_combination h0 - h1
+
+theorem d_pair {ι : Type} {n : ℕ} (a : (Fin (n + 1) → ι) → K)
+    (θ : (Fin (n + 1) → ι) → Derivation ℂ K K) (σ : Fin (n + 2) → ι) :
+    d (fun σ => (a σ, θ σ)) σ = (d a σ, d θ σ) := by
+  ext1 <;> simp [d, Prod.fst_sum, Prod.snd_sum]
+
+end OMA_Helpers
+
+open OMA.S_mo_220634 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_220634.main := by
   intro K _ _ ι h
-  have hdl : ∀ (a b : Kˣ) (v : Derivation ℂ K K), dlog (a / b) v = dlog a v - dlog b v := by
-    intro a b v
-    have key : ∀ x y : Kˣ, dlog (x * y) v = dlog x v + dlog y v := by
-      intro x y
-      have hx : (x : K) ≠ 0 := x.ne_zero
-      have hy : (y : K) ≠ 0 := y.ne_zero
-      unfold dlog
-      rw [Units.val_mul, v.leibniz]
-      simp only [smul_eq_mul]
-      field_simp
-      ring
-    have := key (a / b) b
-    rw [div_mul_cancel] at this
-    rw [this]; ring
-  have hc1 : ∀ i j v, c1 h i j v = dlog (h j) v - dlog (h i) v := fun i j v => hdl _ _ v
-  have htr : ∀ i j (v : Derivation ℂ K K), split h j v - split h i v = (c1 h i j v, 0) := by
-    intro i j v
-    rw [hc1]
-    exact Prod.ext rfl (sub_self v)
-  refine ⟨htr, ?_, ?_⟩
-  · intro i j k v
-    rw [hc1, hc1, hc1]; ring
-  · intro n θ hθ
-    have main' : ∀ L : (Fin (n + 1) → ι) → K × Derivation ℂ K K, (∀ σ, (L σ).2 = θ σ) →
-        d L = fun σ => (cup h θ σ + d (fun τ => (L τ).1 - dlog (h (τ 0)) (θ τ)) σ, (0 : Derivation ℂ K K)) := by
-      intro L hL
-      let a : (Fin (n + 1) → ι) → K := fun σ => (L σ).1 - dlog (h (σ 0)) (θ σ)
-      change d L = fun σ => (cup h θ σ + d a σ, (0 : Derivation ℂ K K))
-      funext σ
-      have h2 : (d L σ).2 = 0 := by
-        have := congrFun hθ σ
-        unfold d at this ⊢
-        rw [Prod.snd_sum]
-        simpa only [Prod.smul_snd, hL, Pi.zero_apply] using this
-      have h1 : (d L σ).1 = cup h θ σ + d a σ := by
-        have expand : d a σ = (d L σ).1 -
-            ∑ k : Fin (n + 2), (-1 : ℤ) ^ (k : ℕ) • dlog (h (σ (k.succAbove 0))) (θ (σ ∘ k.succAbove)) := by
-          unfold d
-          rw [Prod.fst_sum, ← Finset.sum_sub_distrib]
-          refine Finset.sum_congr rfl fun k _ => ?_
-          rw [Prod.smul_fst, ← smul_sub]
-          rfl
-        have zero : ∑ k : Fin (n + 2), (-1 : ℤ) ^ (k : ℕ) • dlog (h (σ 0)) (θ (σ ∘ k.succAbove)) = 0 := by
-          have := congrArg (fun w : Derivation ℂ K K => dlog (h (σ 0)) w) (congrFun hθ σ)
-          let ev : Derivation ℂ K K →+ K :=
-            { toFun := fun w => dlog (h (σ 0)) w
-              map_zero' := by simp [dlog]
-              map_add' := fun x y => by simp [dlog, add_div] }
-          have e2 := congrArg ev (congrFun hθ σ)
-          unfold d at e2
-          rw [map_sum] at e2
-          simp only [map_zsmul] at e2
-          refine e2.trans ?_
-          exact map_zero ev
-        have diff : ∑ k : Fin (n + 2), (-1 : ℤ) ^ (k : ℕ) • dlog (h (σ (k.succAbove 0))) (θ (σ ∘ k.succAbove))
-            = cup h θ σ := by
-          rw [← sub_zero (∑ k : Fin (n + 2), (-1 : ℤ) ^ (k : ℕ) • dlog (h (σ (k.succAbove 0))) (θ (σ ∘ k.succAbove))),
-            ← zero, ← Finset.sum_sub_distrib, Fin.sum_univ_succ, Finset.sum_eq_zero, add_zero]
-          · have e : (0 : Fin (n + 2)).succAbove = Fin.succ := by
-              funext x; exact Fin.zero_succAbove x
-            simp only [Fin.val_zero, pow_zero, one_smul, e, cup, hc1]
-            rfl
-          · intro k _
-            rw [Fin.succ_succAbove_zero, sub_self]
-        rw [expand, diff]; ring
-      exact Prod.ext h1 h2
-    have hlift : d (fun σ => split h (σ 0) (θ σ)) = (fun σ => (cup h θ σ, (0 : Derivation ℂ K K))) := by
-      rw [main' (fun σ => split h (σ 0) (θ σ)) (fun _ => rfl)]
-      funext σ
-      refine Prod.ext ?_ rfl
-      have a0 : (fun τ : Fin (n + 1) → ι => (split h (τ 0) (θ τ)).1 - dlog (h (τ 0)) (θ τ)) = fun _ => 0 := by
-        funext τ; exact sub_self _
-      change cup h θ σ + d (fun τ : Fin (n + 1) → ι => (split h (τ 0) (θ τ)).1 - dlog (h (τ 0)) (θ τ)) σ = cup h θ σ
-      rw [a0]
-      unfold d
-      simp
-    refine ⟨hlift, ?_, fun L hL => ⟨_, main' L hL⟩⟩
+  refine ⟨fun i j v => ?_, fun i j k v => ?_, fun n θ hθ => ⟨?_, ?_, fun L hL => ?_⟩⟩
+  · rw [c1_eq, split_eq, split_eq, Prod.mk_sub_mk, sub_self]
+  · simp only [c1_eq]; ring
+  · funext σ
+    simp only [split_eq]
+    rw [d_pair, d_split_fst h θ hθ, hθ]; rfl
+  · funext σ; exact d_cup h θ hθ σ
+  · refine ⟨fun σ => (L σ).1 - dl (h (σ 0)) (θ σ), ?_⟩
     funext σ
-    have := congrFun (dd220 (fun σ => split h (σ 0) (θ σ))) σ
-    rw [hlift] at this
-    have h1 := congrArg Prod.fst this
-    unfold d at h1 ⊢
-    rw [Prod.fst_sum] at h1
-    simpa only [Prod.smul_fst, Prod.fst_zero, Pi.zero_apply] using h1
+    have hL' : L = fun σ => ((L σ).1, θ σ) := by
+      funext τ; rw [← hL τ]
+    rw [← d_split_fst h θ hθ]
+    conv_lhs => rw [hL']
+    rw [d_pair, hθ]
+    ext1
+    · simp only [d, smul_sub, Finset.sum_sub_distrib]; ring
+    · rfl
