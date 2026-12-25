@@ -1,334 +1,284 @@
 import OMAStatements.S_mo_433064
+import Mathlib
 
-open OMA.S_mo_433064 Matrix
+namespace OMA_Helpers
+open Matrix Module OMA.S_mo_433064
 
-/-! ### Reduction to a commutative ring and invariance of the signed number of cells -/
+section lin
+variable {K : Type} [Field K]
 
-section parity
-variable {B : Type} [CommRing B]
+lemma sub_le {E E' : Type} [AddCommGroup E] [Module K E] [FiniteDimensional K E]
+    [AddCommGroup E'] [Module K E'] [FiniteDimensional K E']
+    (Z B : Submodule K E) (Z' B' : Submodule K E') (hB : B ≤ Z) (hB' : B' ≤ Z')
+    (f : E →ₗ[K] E') (h1 : ∀ z ∈ Z, f z ∈ Z') (h2 : ∀ z ∈ B, f z ∈ B')
+    (h3 : ∀ z ∈ Z, f z ∈ B' → z ∈ B) :
+    finrank K Z + finrank K B' ≤ finrank K Z' + finrank K B := by
+  have e1 := Submodule.finrank_quotient_add_finrank (B.submoduleOf Z)
+  have e2 := Submodule.finrank_quotient_add_finrank (B'.submoduleOf Z')
+  rw [(Submodule.submoduleOfEquivOfLe hB).finrank_eq] at e1
+  rw [(Submodule.submoduleOfEquivOfLe hB').finrank_eq] at e2
+  have hm : B.submoduleOf Z ≤ (B'.submoduleOf Z').comap (f.restrict h1) := by
+    intro z hz
+    exact h2 _ hz
+  have := LinearMap.finrank_le_finrank_of_injective
+    (f := Submodule.mapQ (B.submoduleOf Z) (B'.submoduleOf Z') (f.restrict h1) hm) (by
+      rw [injective_iff_map_eq_zero]
+      intro q
+      induction q using Submodule.Quotient.induction_on with
+      | H z =>
+        intro hz
+        rw [Submodule.mapQ_apply, Submodule.Quotient.mk_eq_zero] at hz
+        rw [Submodule.Quotient.mk_eq_zero]
+        exact h3 z z.2 hz)
+  omega
 
-/-- `X` is homogeneous of parity `s` for the parities `p`, `q` of rows and columns. -/
-def Par {I J : Type} (p : I → ZMod 2) (q : J → ZMod 2) (s : ZMod 2) (X : Matrix I J B) : Prop :=
-  ∀ i j, X i j ≠ 0 → p i + q j = s
+def V (K : Type) [Field K] {ι : Type} (c : ι → ZMod 2) (s : ZMod 2) : Submodule K (ι → K) where
+  carrier := {v | ∀ i, c i ≠ s → v i = 0}
+  add_mem' := by
+    intro a b ha hb i hi
+    simp [ha i hi, hb i hi]
+  zero_mem' := by intro i _; rfl
+  smul_mem' := by
+    intro r a ha i hi
+    simp [ha i hi]
 
-lemma Par.mul {I J L : Type} [Fintype J] {p : I → ZMod 2} {q : J → ZMod 2} {r : L → ZMod 2}
-    {s t : ZMod 2} {X : Matrix I J B} {Y : Matrix J L B} (hX : Par p q s X) (hY : Par q r t Y) :
-    Par p r (s + t) (X * Y) := by
-  intro i l h
-  rw [Matrix.mul_apply] at h
-  obtain ⟨j, -, hj⟩ := Finset.exists_ne_zero_of_sum_ne_zero h
-  rw [← hX i j (left_ne_zero_of_mul hj), ← hY j l (right_ne_zero_of_mul hj)]
-  have : q j + q j = 0 := CharTwo.add_self_eq_zero _
-  linear_combination -this
+lemma finrank_V {ι : Type} [Fintype ι] (c : ι → ZMod 2) (s : ZMod 2) :
+    finrank K (V K c s) = Fintype.card {i // c i = s} := by
+  classical
+  have e : V K c s ≃ₗ[K] ({i // c i = s} → K) :=
+    { toFun := fun v i => v.1 i
+      map_add' := fun _ _ => rfl
+      map_smul' := fun _ _ => rfl
+      invFun := fun w => ⟨fun i => if h : c i = s then w ⟨i, h⟩ else 0, by
+        intro i hi; simp [hi]⟩
+      left_inv := by
+        intro v
+        ext i
+        by_cases h : c i = s
+        · simp [h]
+        · simp [h, v.2 i h]
+      right_inv := by
+        intro w
+        ext i
+        simp [i.2] }
+  rw [e.finrank_eq, finrank_fintype_fun_eq_card]
 
-lemma Par.add {I J : Type} {p : I → ZMod 2} {q : J → ZMod 2} {s : ZMod 2} {X Y : Matrix I J B}
-    (hX : Par p q s X) (hY : Par p q s Y) : Par p q s (X + Y) := by
-  intro i j h
-  by_cases h1 : X i j = 0
-  · exact hY i j (by intro h2; exact h (by simp [h1, h2]))
-  · exact hX i j h1
+lemma rank_V {ι : Type} [Fintype ι] (c : ι → ZMod 2) (D : (ι → K) →ₗ[K] (ι → K)) (s : ZMod 2) :
+    finrank K ((V K c s).map D) + finrank K (V K c s ⊓ LinearMap.ker D : Submodule K (ι → K))
+      = Fintype.card {i // c i = s} := by
+  rw [← finrank_V (K := K), ← LinearMap.finrank_range_add_finrank_ker (D.domRestrict (V K c s)),
+    LinearMap.range_domRestrict, LinearMap.ker_domRestrict, ← Submodule.map_comap_subtype,
+    Submodule.finrank_map_subtype_eq]
 
-lemma Par.neg {I J : Type} {p : I → ZMod 2} {q : J → ZMod 2} {s : ZMod 2} {X : Matrix I J B}
-    (hX : Par p q s X) : Par p q s (-X) := by
-  intro i j h
-  exact hX i j (by intro h2; exact h (by simp [h2]))
+lemma half {ι ι' : Type} [Fintype ι] [Fintype ι'] (c : ι → ZMod 2) (c' : ι' → ZMod 2)
+    (D : (ι → K) →ₗ[K] (ι → K)) (D' : (ι' → K) →ₗ[K] (ι' → K))
+    (F : (ι → K) →ₗ[K] (ι' → K)) (G : (ι' → K) →ₗ[K] (ι → K)) (H : (ι → K) →ₗ[K] (ι → K))
+    (hD : ∀ s, ∀ v ∈ V K c s, D v ∈ V K c (s + 1))
+    (hD' : ∀ s, ∀ v ∈ V K c' s, D' v ∈ V K c' (s + 1))
+    (hF : ∀ s, ∀ v ∈ V K c s, F v ∈ V K c' s) (hG : ∀ s, ∀ v ∈ V K c' s, G v ∈ V K c s)
+    (hH : ∀ s, ∀ v ∈ V K c s, H v ∈ V K c (s + 1))
+    (DD : ∀ v, D (D v) = 0) (DD' : ∀ v, D' (D' v) = 0)
+    (FD : ∀ v, F (D v) = D' (F v)) (GD : ∀ v, G (D' v) = D (G v))
+    (GF : ∀ v, G (F v) - v = D (H v) + H (D v)) (s : ZMod 2) :
+    finrank K (V K c s ⊓ LinearMap.ker D : Submodule K (ι → K)) +
+      finrank K ((V K c' (s + 1)).map D') ≤
+    finrank K (V K c' s ⊓ LinearMap.ker D' : Submodule K (ι' → K)) +
+      finrank K ((V K c (s + 1)).map D) := by
+  have ss : s + 1 + 1 = s := by revert s; decide
+  apply sub_le _ _ _ _ _ _ F
+  · rintro z ⟨h1, h2⟩
+    refine ⟨hF _ _ h1, ?_⟩
+    rw [SetLike.mem_coe, LinearMap.mem_ker] at h2 ⊢
+    rw [← FD, h2, map_zero]
+  · rintro _ ⟨v, hv, rfl⟩
+    exact ⟨F v, hF _ _ hv, (FD v).symm⟩
+  · rintro z ⟨h1, h2⟩ ⟨w, hw, hw2⟩
+    rw [SetLike.mem_coe, LinearMap.mem_ker] at h2
+    have := GF z
+    rw [← hw2, GD, h2, map_zero, add_zero] at this
+    refine ⟨G w - H z, Submodule.sub_mem _ (hG _ _ hw) (hH _ _ h1), ?_⟩
+    rw [map_sub, ← this]; abel
+  · rintro _ ⟨v, hv, rfl⟩
+    exact ⟨by have := hD _ _ hv; rwa [ss] at this, DD v⟩
+  · rintro _ ⟨v, hv, rfl⟩
+    exact ⟨by have := hD' _ _ hv; rwa [ss] at this, DD' v⟩
 
-lemma par_one {I : Type} [DecidableEq I] (p : I → ZMod 2) : Par p p 0 (1 : Matrix I I B) := by
-  intro i j h
-  have : i = j := by
-    by_contra h1
-    exact h (Matrix.one_apply_ne h1)
-  rw [this]
-  exact CharTwo.add_self_eq_zero _
+lemma mul_V {ι ι' : Type} [Fintype ι] (c : ι → ZMod 2) (c' : ι' → ZMod 2)
+    (X : Matrix ι' ι K) (t : ZMod 2) (hX : ∀ i j, X i j ≠ 0 → c' i = c j + t) (s : ZMod 2) :
+    ∀ v ∈ V K c s, X.mulVecLin v ∈ V K c' (s + t) := by
+  intro v hv i hi
+  rw [Matrix.mulVecLin_apply]
+  refine Finset.sum_eq_zero fun j _ => ?_
+  by_cases h : X i j = 0
+  · simp [h]
+  · have := hX i j h
+    rw [hv j (by rintro rfl; exact hi this), mul_zero]
 
-/-- An odd involution forces as many even as odd basis elements. -/
-lemma card_even_odd [Nontrivial B] {I : Type} [Fintype I] [DecidableEq I] (p : I → ZMod 2)
-    (X : Matrix I I B) (hX : Par p p 1 X) (h1 : X * X = 1) :
-    Fintype.card {i // p i = 0} = Fintype.card {i // ¬ p i = 0} := by
-  have hz : ∀ i j, (p i = 0 ↔ p j = 0) → X i j = 0 := by
-    intro i j h
-    by_contra h2
-    have h3 := hX i j h2
-    have e : ∀ a b : ZMod 2, (a = 0 ↔ b = 0) → a + b ≠ 1 := by decide
-    exact e _ _ h h3
-  let P : Matrix {i // p i = 0} {i // ¬ p i = 0} B := fun i j => X i j
-  let Q : Matrix {i // ¬ p i = 0} {i // p i = 0} B := fun i j => X i j
-  have hPQ : P * Q = 1 := by
-    ext i j
-    have h2 := congrFun (congrFun h1 i) j
-    rw [Matrix.mul_apply, ← Fintype.sum_subtype_add_sum_subtype (fun k => p k = 0)] at h2
-    rw [Finset.sum_eq_zero (s := (Finset.univ : Finset {k // p k = 0}))
-      (fun k _ => by rw [hz i k (by simp [i.2, k.2]), zero_mul]), zero_add] at h2
-    rw [Matrix.mul_apply]
-    refine h2.trans ?_
-    simp [Matrix.one_apply, Subtype.ext_iff]
-  have hQP : Q * P = 1 := by
-    ext i j
-    have h2 := congrFun (congrFun h1 i) j
-    rw [Matrix.mul_apply, ← Fintype.sum_subtype_add_sum_subtype (fun k => p k = 0)] at h2
-    rw [Finset.sum_eq_zero (s := (Finset.univ : Finset {k // ¬ p k = 0}))
-      (fun k _ => by rw [hz i k (by simp [i.2, k.2]), zero_mul]), add_zero] at h2
-    rw [Matrix.mul_apply]
-    refine h2.trans ?_
-    simp [Matrix.one_apply, Subtype.ext_iff]
-  exact Matrix.square_of_invertible P Q hPQ hQP
+lemma euler {ι ι' : Type} [Fintype ι] [Fintype ι'] [DecidableEq ι] [DecidableEq ι']
+    (c : ι → ZMod 2) (c' : ι' → ZMod 2)
+    (D : Matrix ι ι K) (D' : Matrix ι' ι' K) (F : Matrix ι' ι K) (G : Matrix ι ι' K)
+    (H : Matrix ι ι K) (H' : Matrix ι' ι' K)
+    (hD : ∀ i j, D i j ≠ 0 → c i = c j + 1) (hD' : ∀ i j, D' i j ≠ 0 → c' i = c' j + 1)
+    (hF : ∀ i j, F i j ≠ 0 → c' i = c j + 0) (hG : ∀ i j, G i j ≠ 0 → c i = c' j + 0)
+    (hH : ∀ i j, H i j ≠ 0 → c i = c j + 1) (hH' : ∀ i j, H' i j ≠ 0 → c' i = c' j + 1)
+    (DD : D * D = 0) (DD' : D' * D' = 0) (FD : F * D = D' * F) (GD : G * D' = D * G)
+    (GF : G * F - 1 = D * H + H * D) (FG : F * G - 1 = D' * H' + H' * D') :
+    (Fintype.card {i // c i = 0} : ℤ) - Fintype.card {i // c i = 1} =
+      Fintype.card {i // c' i = 0} - Fintype.card {i // c' i = 1} := by
+  have A1 := half c c' D.mulVecLin D'.mulVecLin F.mulVecLin G.mulVecLin H.mulVecLin
+    (mul_V _ _ _ _ hD) (mul_V _ _ _ _ hD')
+    (by simpa using mul_V _ _ _ _ hF) (by simpa using mul_V _ _ _ _ hG) (mul_V _ _ _ _ hH)
+    (by simp [DD]) (by simp [DD']) (by simp [FD]) (by simp [GD])
+    (by intro v; have := congrArg (fun X => X *ᵥ v) GF
+        simpa [Matrix.sub_mulVec, Matrix.add_mulVec] using this)
+  have A2 := half c' c D'.mulVecLin D.mulVecLin G.mulVecLin F.mulVecLin H'.mulVecLin
+    (mul_V _ _ _ _ hD') (mul_V _ _ _ _ hD)
+    (by simpa using mul_V _ _ _ _ hG) (by simpa using mul_V _ _ _ _ hF) (mul_V _ _ _ _ hH')
+    (by simp [DD']) (by simp [DD]) (by simp [GD]) (by simp [FD])
+    (by intro v; have := congrArg (fun X => X *ᵥ v) FG
+        simpa [Matrix.sub_mulVec, Matrix.add_mulVec] using this)
+  have a0 := A1 0
+  have a1 := A1 1
+  have b0 := A2 0
+  have b1 := A2 1
+  rw [show (0 : ZMod 2) + 1 = 1 by decide] at a0 b0
+  rw [show (1 : ZMod 2) + 1 = 0 by decide] at a1 b1
+  have r0 := rank_V c D.mulVecLin 0
+  have r1 := rank_V c D.mulVecLin 1
+  have r0' := rank_V c' D'.mulVecLin 0
+  have r1' := rank_V c' D'.mulVecLin 1
+  omega
 
-/-- An odd contraction can be corrected to an odd involution. -/
-lemma involution {S : Type} [Ring S] (D H : S) (hD : D * D = 0) (hH : D * H + H * D = 1) :
-    (D + H * D * H) * (D + H * D * H) = 1 := by
-  have e1 : D * H * D = D := by
-    have := congrArg (· * D) hH
-    simp only [add_mul, one_mul, mul_assoc, hD, mul_zero, add_zero] at this
-    rw [mul_assoc]; exact this
-  have e2 : D * H = 1 - H * D := eq_sub_of_add_eq hH
-  have e3 : D * (H * D * H) = D * H := by rw [← mul_assoc, ← mul_assoc, e1]
-  have e4 : H * D * H * D = H * D := by rw [mul_assoc, mul_assoc, ← mul_assoc D, e1]
-  have e5 : (H * D * H) * (H * D * H) = 0 := by
-    have : D * H * (H * D) = 0 := by
-      rw [e2, sub_mul, one_mul]
-      have : H * D * (H * D) = H * D := by rw [← mul_assoc, e4]
-      rw [this, sub_self]
-    calc (H * D * H) * (H * D * H) = H * (D * H * (H * D)) * H := by noncomm_ring
-      _ = 0 := by rw [this]; simp
-  rw [add_mul, mul_add, mul_add, hD, e3, e4, e5, zero_add, add_zero, hH]
+end lin
 
-lemma cone_card [Nontrivial B] {I J : Type} [Fintype I] [DecidableEq I] [Fintype J] [DecidableEq J]
-    (p : I → ZMod 2) (q : J → ZMod 2) (D : Matrix I I B) (D' : Matrix J J B)
-    (f : Matrix J I B) (g : Matrix I J B) (h : Matrix I I B) (k : Matrix J J B)
-    (pD : Par p p 1 D) (pD' : Par q q 1 D') (pf : Par q p 0 f) (pg : Par p q 0 g)
-    (ph : Par p p 1 h) (pk : Par q q 1 k)
-    (hD : D * D = 0) (hD' : D' * D' = 0) (hf : f * D = D' * f) (hg : g * D' = D * g)
-    (hh : g * f - 1 = D * h + h * D) (hk : f * g - 1 = D' * k + k * D') :
-    ∃ (X : Matrix (J ⊕ I) (J ⊕ I) B),
-      Par (Sum.elim q fun i => p i + 1) (Sum.elim q fun i => p i + 1) 1 X ∧ X * X = 1 := by
-  let r : J ⊕ I → ZMod 2 := Sum.elim q fun i => p i + 1
-  have blk : ∀ (a : Matrix J J B) (b : Matrix J I B) (c : Matrix I J B) (e : Matrix I I B)
-      (s : ZMod 2), Par q q s a → Par q p (s + 1) b → Par p q (s + 1) c → Par p p s e →
-      Par r r s (fromBlocks a b c e) := by
-    intro a b c e s ha hb hc he i j hij
-    have two : ∀ a b s : ZMod 2, a + b = s + 1 → a + (b + 1) = s := by decide
-    have two' : ∀ a b s : ZMod 2, a + b = s + 1 → a + 1 + b = s := by decide
-    have two'' : ∀ a b s : ZMod 2, a + b = s → a + 1 + (b + 1) = s := by decide
-    rcases i with i | i <;> rcases j with j | j
-    · exact ha i j hij
-    · exact two _ _ _ (hb i j hij)
-    · exact two' _ _ _ (hc i j hij)
-    · exact two'' _ _ _ (he i j hij)
-  have z1 : ∀ {I J : Type} (p : I → ZMod 2) (q : J → ZMod 2) (s), Par p q s (0 : Matrix I J B) :=
-    fun p q s i j h => absurd rfl h
-  let 𝔻 : Matrix (J ⊕ I) (J ⊕ I) B := fromBlocks D' f 0 (-D)
-  let ℌ : Matrix (J ⊕ I) (J ⊕ I) B := fromBlocks (-k) 0 g h
-  let n : Matrix (J ⊕ I) (J ⊕ I) B := fromBlocks 0 (f * h - k * f) 0 0
-  have p𝔻 : Par r r 1 𝔻 := blk _ _ _ _ 1 pD' (by simpa using! pf) (z1 _ _ _) pD.neg
-  have pℌ : Par r r 1 ℌ := blk _ _ _ _ 1 pk.neg (z1 _ _ _) (by simpa using! pg) ph
-  have pn : Par r r 0 n := blk _ _ _ _ 0 (z1 _ _ _)
-    (by
-      rw [sub_eq_add_neg]
-      have a1 := pf.mul ph
-      have a2 := (pk.mul pf).neg
-      rw [zero_add] at a1 ⊢
-      rw [add_zero] at a2
-      exact a1.add a2) (z1 _ _ _) (z1 _ _ _)
-  have h𝔻 : 𝔻 * 𝔻 = 0 := by
-    simp only [𝔻, fromBlocks_multiply, hD', hf, Matrix.neg_mul, Matrix.mul_neg, neg_neg, hD,
-      Matrix.mul_zero, Matrix.zero_mul, add_zero, zero_add, add_neg_cancel, neg_zero, fromBlocks_zero]
-  have hsum : 𝔻 * ℌ + ℌ * 𝔻 = 1 + n := by
-    have e1 : D' * (-k) + f * g + (-k) * D' = 1 := by
-      have : f * g = 1 + (D' * k + k * D') := by rw [← hk]; abel
-      rw [this, Matrix.mul_neg, Matrix.neg_mul]; abel
-    have e2 : f * h + (-k) * f = f * h - k * f := by rw [Matrix.neg_mul, sub_eq_add_neg]
-    have e3 : -D * g + g * D' = 0 := by rw [hg, Matrix.neg_mul]; abel
-    have e4 : -D * h + (g * f + h * -D) = 1 := by
-      have : g * f = 1 + (D * h + h * D) := by rw [← hh]; abel
-      rw [this, Matrix.mul_neg, Matrix.neg_mul]; abel
-    simp only [𝔻, ℌ, n, fromBlocks_multiply, fromBlocks_add, ← fromBlocks_one, Matrix.mul_zero,
-      Matrix.zero_mul, add_zero, zero_add]
-    rw [e1, e2, e3, e4]
-  have hnn : n * n = 0 := by
-    simp only [n, fromBlocks_multiply, Matrix.mul_zero, Matrix.zero_mul, add_zero, fromBlocks_zero]
-  have hcomm : 𝔻 * n = n * 𝔻 := by
-    have h1 : 𝔻 * (𝔻 * ℌ + ℌ * 𝔻) = (𝔻 * ℌ + ℌ * 𝔻) * 𝔻 := by
-      rw [mul_add, add_mul, ← mul_assoc, h𝔻, mul_assoc ℌ, h𝔻, zero_mul, mul_zero, zero_add,
-        add_zero, mul_assoc]
-    rw [hsum, mul_add, add_mul, mul_one, one_mul] at h1
-    exact add_left_cancel h1
-  let ℌ1 := ℌ * (1 - n)
-  have hc1 : 𝔻 * ℌ1 + ℌ1 * 𝔻 = 1 := by
-    have : 𝔻 * ℌ1 + ℌ1 * 𝔻 = (𝔻 * ℌ + ℌ * 𝔻) * (1 - n) := by
-      simp only [ℌ1, mul_sub, sub_mul, add_mul, mul_one]
-      rw [mul_assoc ℌ n 𝔻, ← hcomm]
-      simp only [mul_assoc]
-      abel
-    rw [this, hsum, add_mul, one_mul, mul_sub, mul_one, hnn]
-    abel
-  have pℌ1 : Par r r 1 ℌ1 := by
-    have h2 : Par r r 0 (1 - n) := by
-      rw [sub_eq_add_neg]
-      exact (par_one r).add pn.neg
-    simpa using pℌ.mul h2
-  refine ⟨𝔻 + ℌ1 * 𝔻 * ℌ1, p𝔻.add ?_, involution 𝔻 ℌ1 h𝔻 hc1⟩
-  have := (pℌ1.mul p𝔻).mul pℌ1
-  have e : (1 : ZMod 2) + 1 + 1 = 1 := by decide
-  rwa [e] at this
+section dg
+variable {A : Type} [Ring A]
 
-lemma sign_eq (n : ℤ) : ((n.negOnePow : ℤˣ) : ℤ) = if ((n : ZMod 2) = 0) then 1 else -1 := by
-  have h : ((n : ZMod 2) = 0) ↔ Even n := by
-    rw [ZMod.intCast_zmod_eq_zero_iff_dvd, even_iff_two_dvd]; rfl
-  by_cases hn : Even n
-  · rw [if_pos (h.2 hn), Int.negOnePow_even n hn]; rfl
-  · rw [if_neg (fun h1 => hn (h.1 h1)), Int.negOnePow_odd n (Int.not_even_iff_odd.1 hn)]; rfl
-
-lemma sum_sign {I : Type} [Fintype I] (p : I → ZMod 2)
-    (h : Fintype.card {i // p i = 0} = Fintype.card {i // ¬ p i = 0}) :
-    ∑ i, (if p i = 0 then (1 : ℤ) else -1) = 0 := by
-  rw [← Fintype.sum_subtype_add_sum_subtype (fun i => p i = 0)]
-  rw [Finset.sum_congr rfl (fun (i : {i // p i = 0}) _ => if_pos i.2),
-    Finset.sum_congr rfl (fun (i : {i // ¬ p i = 0}) _ => if_neg i.2)]
-  simp only [Finset.sum_const, Finset.card_univ, h]
-  simp
-end parity
-
-section invariance
-variable {A : Type} [Ring A] (𝒜 : DGA A)
-
-lemma exists_red [Nontrivial A] (hcom : ∀ a ∈ 𝒜.gr 0, ∀ b ∈ 𝒜.gr 0, a * b = b * a) :
-    ∃ (B : Type) (_ : CommRing B) (_ : Nontrivial B) (q : A →+* B),
-      ∀ n, n ≠ 0 → ∀ a ∈ 𝒜.gr n, q a = 0 := by
-  let _ := 𝒜.graded
-  let π : A →+* A := GradedRing.projZeroRingHom 𝒜.gr
-  have hπ : ∀ a, π a ∈ 𝒜.gr 0 := fun a => SetLike.coe_mem (DirectSum.decompose 𝒜.gr a 0)
-  let i : CommRing π.range :=
-    { (inferInstance : Ring π.range) with
-      mul_comm := by
-        rintro ⟨_, a, rfl⟩ ⟨_, b, rfl⟩
-        exact Subtype.ext (hcom _ (hπ a) _ (hπ b)) }
-  refine ⟨π.range, i, ⟨⟨0, 1, fun h => zero_ne_one (congrArg Subtype.val h)⟩⟩,
-    π.rangeRestrict, ?_⟩
+lemma exists_field [Nontrivial A] (𝒜 : DGA A)
+    (hc : ∀ a ∈ 𝒜.gr 0, ∀ b ∈ 𝒜.gr 0, a * b = b * a) :
+    ∃ (K : Type) (_ : Field K) (π : A →+* K), ∀ n, n ≠ 0 → ∀ a ∈ 𝒜.gr n, π a = 0 := by
+  letI := 𝒜.graded
+  letI : CommRing (𝒜.gr 0) :=
+    { (inferInstance : Ring (𝒜.gr 0)) with
+      mul_comm := fun a b => Subtype.ext (hc a a.2 b b.2) }
+  haveI : Nontrivial (𝒜.gr 0) :=
+    ⟨0, 1, fun h => zero_ne_one (α := A) (congrArg Subtype.val h)⟩
+  obtain ⟨m, hm⟩ := Ideal.exists_maximal (𝒜.gr 0)
+  refine ⟨𝒜.gr 0 ⧸ m, Ideal.Quotient.field m,
+    (Ideal.Quotient.mk m).comp (GradedRing.projZeroRingHom' 𝒜.gr), ?_⟩
   intro n hn a ha
-  exact Subtype.ext (DirectSum.decompose_of_mem_ne 𝒜.gr ha hn)
+  have : GradedRing.projZeroRingHom' 𝒜.gr a = 0 := by
+    apply Subtype.ext
+    exact DirectSum.decompose_of_mem_ne 𝒜.gr ha hn
+  rw [RingHom.comp_apply, this, map_zero]
 
-variable {𝒜} {B : Type} [CommRing B] (q : A →+* B) (hq : ∀ n, n ≠ 0 → ∀ a ∈ 𝒜.gr n, q a = 0)
-
-include hq in
-lemma q_piece {n : ℤ} {a : A} (ha : a ∈ 𝒜.piece n) (h : q a ≠ 0) : n = 0 := by
+lemma piece_zero {𝒜 : DGA A} {K : Type} [Field K] {π : A →+* K}
+    (hπ : ∀ n, n ≠ 0 → ∀ a ∈ 𝒜.gr n, π a = 0) {n : ℤ} {a : A} (ha : a ∈ 𝒜.piece n)
+    (h : π a ≠ 0) : n = 0 := by
   unfold DGA.piece at ha
   split_ifs at ha with h0
-  · by_contra h1
-    exact h (hq n.toNat (by omega) a ha)
+  · by_contra hn
+    exact h (hπ _ (by omega) a ha)
   · rw [AddSubgroup.mem_bot] at ha
-    rw [ha, map_zero] at h
-    exact absurd rfl h
+    simp [ha] at h
 
-include hq in
-lemma q_d {n : ℤ} {a : A} (ha : a ∈ 𝒜.piece n) : q (𝒜.d a) = 0 := by
-  unfold DGA.piece at ha
-  split_ifs at ha with h0
-  · exact hq _ (Nat.succ_ne_zero _) _ (𝒜.d_mem _ a ha)
-  · rw [AddSubgroup.mem_bot] at ha
-    rw [ha, map_zero, map_zero]
-
-include hq in
-lemma q_dm {I J : Type} (deg : I → ℤ) (X : Matrix I J A) (n : I → J → ℤ)
-    (hX : ∀ i j, X i j ∈ 𝒜.piece (n i j)) : (𝒜.dm deg X).map q = 0 := by
+lemma dm_zero {𝒜 : DGA A} {K : Type} [Field K] {π : A →+* K}
+    (hπ : ∀ n, n ≠ 0 → ∀ a ∈ 𝒜.gr n, π a = 0) {I J : Type} (deg : I → ℤ) (X : Matrix I J A)
+    (p : I → J → ℤ) (hX : ∀ i j, X i j ∈ 𝒜.piece (p i j)) : (𝒜.dm deg X).map π = 0 := by
   ext i j
-  simp only [DGA.dm, Matrix.map_apply, Matrix.of_apply, map_zsmul, q_d q hq (hX i j), smul_zero,
-    Matrix.zero_apply]
+  have : π (𝒜.d (X i j)) = 0 := by
+    have h := hX i j
+    unfold DGA.piece at h
+    split_ifs at h with h0
+    · exact hπ _ (Nat.succ_ne_zero _) _ (𝒜.d_mem _ _ h)
+    · rw [AddSubgroup.mem_bot] at h
+      simp [h]
+  simp [DGA.dm, this]
 
-/-- The signed number of cells. -/
-def chi (M : SemiFree 𝒜) : ℤ := ∑ i, ((M.deg i).negOnePow : ℤ)
+def chi {𝒜 : DGA A} (M : SemiFree 𝒜) : ℤ := ∑ i, ((M.deg i).negOnePow : ℤ)
 
-include hq in
-lemma chi_eq [Nontrivial B] (M N : SemiFree 𝒜) (h : HomotopyEquivalent M N) : chi M = chi N := by
-  obtain ⟨f, g, h, k, ⟨hf1, hf2⟩, ⟨hg1, hg2⟩, ⟨hh1, hh2⟩, ⟨hk1, hk2⟩⟩ := h
-  have par : ∀ {I J : Type} (a : I → ℤ) (b : J → ℤ) (s : ℤ) (X : Matrix I J A),
-      (∀ i j, X i j ∈ 𝒜.piece (b j + s - a i)) →
-      Par (fun i => (a i : ZMod 2)) (fun j => (b j : ZMod 2)) (s : ZMod 2) (X.map q) := by
-    intro I J a b s X hX i j hij
-    have h1 := q_piece q hq (hX i j) hij
-    have h2 : a i = b j + s := by omega
-    have h3 : (b j : ZMod 2) + (b j : ZMod 2) = 0 := CharTwo.add_self_eq_zero _
-    simp only [h2]
-    push_cast
-    linear_combination h3
-  have mc : ∀ L : SemiFree 𝒜, L.δ.map q * L.δ.map q = 0 := by
-    intro L
-    have h1 := congrArg (fun X => X.map q) L.mc
-    rw [Matrix.map_add q (map_add q), Matrix.map_mul, q_dm q hq _ _ _ L.δ_mem, add_zero,
-      Matrix.map_zero q (map_zero q)] at h1
-    exact h1
-  have red : ∀ (L : SemiFree 𝒜) (u h : Matrix L.ι L.ι A), IsHomotopyToOne L u h →
-      u.map q - 1 = L.δ.map q * h.map q + h.map q * L.δ.map q := by
-    intro L u h hu
-    have h1 := congrArg (fun X => X.map q) hu.2
-    rw [Matrix.map_sub q (map_sub q), Matrix.map_add q (map_add q), Matrix.map_add q (map_add q),
-      Matrix.map_mul, Matrix.map_mul, q_dm q hq _ _ _ hu.1, add_zero,
-      Matrix.map_one q (map_zero q) (map_one q)] at h1
-    exact h1
-  have cl : ∀ (L L' : SemiFree 𝒜) (f : Matrix L'.ι L.ι A), IsMap L L' f →
-      f.map q * L.δ.map q = L'.δ.map q * f.map q := by
-    intro L L' f hf
-    have h1 := congrArg (fun X => X.map q) hf.2
-    rw [Matrix.map_add q (map_add q), Matrix.map_mul, Matrix.map_mul, q_dm q hq _ _ _ hf.1,
-      add_zero] at h1
-    exact h1
-  have r1 := red M _ _ ⟨hh1, hh2⟩
-  have r2 := red N _ _ ⟨hk1, hk2⟩
-  rw [Matrix.map_mul] at r1 r2
-  have m1 : ((-1 : ℤ) : ZMod 2) = 1 := by decide
-  obtain ⟨X, hX1, hX2⟩ := cone_card (fun i => (M.deg i : ZMod 2)) (fun i => (N.deg i : ZMod 2))
-    (M.δ.map q) (N.δ.map q) (f.map q) (g.map q) (h.map q) (k.map q)
-    (by simpa using! par M.deg M.deg 1 M.δ M.δ_mem) (by simpa using! par N.deg N.deg 1 N.δ N.δ_mem)
-    (by simpa using! par N.deg M.deg 0 f (fun i j => by simpa using hf1 i j))
-    (by simpa using! par M.deg N.deg 0 g (fun i j => by simpa using hg1 i j))
-    (by rw [← m1]; exact par M.deg M.deg (-1) h (fun i j => by simpa [sub_eq_add_neg] using hh1 i j))
-    (by rw [← m1]; exact par N.deg N.deg (-1) k (fun i j => by simpa [sub_eq_add_neg] using hk1 i j))
-    (mc M) (mc N) (cl M N f ⟨hf1, hf2⟩) (cl N M g ⟨hg1, hg2⟩) r1 r2
-  have hs := sum_sign _ (card_even_odd _ X hX1 hX2)
-  rw [Fintype.sum_sum_type] at hs
-  replace hs : ∑ j, (if (N.deg j : ZMod 2) = 0 then (1 : ℤ) else -1)
-      + ∑ i, (if (M.deg i : ZMod 2) + 1 = 0 then (1 : ℤ) else -1) = 0 := hs
-  have e : ∀ a : ZMod 2, (if a + 1 = 0 then (1 : ℤ) else -1) = -(if a = 0 then (1 : ℤ) else -1) := by
-    decide
-  simp only [e, Finset.sum_neg_distrib] at hs
+lemma chi_eq {𝒜 : DGA A} (M : SemiFree 𝒜) :
+    chi M = (Fintype.card {i // (M.deg i : ZMod 2) = 0} : ℤ)
+      - Fintype.card {i // (M.deg i : ZMod 2) = 1} := by
+  rw [Fintype.card_subtype, Fintype.card_subtype, Finset.card_filter, Finset.card_filter]
+  push_cast
+  rw [← Finset.sum_sub_distrib]
+  refine Finset.sum_congr rfl fun i _ => ?_
+  rcases Int.even_or_odd (M.deg i) with h | h
+  · rw [Int.negOnePow_even _ h, (ZMod.intCast_eq_zero_iff_even).2 h]; simp
+  · rw [Int.negOnePow_odd _ h, (ZMod.intCast_eq_one_iff_odd).2 h]; simp
+
+lemma chi_he [Nontrivial A] {𝒜 : DGA A}
+    (hc : ∀ a ∈ 𝒜.gr 0, ∀ b ∈ 𝒜.gr 0, a * b = b * a) {M N : SemiFree 𝒜}
+    (h : HomotopyEquivalent M N) : chi M = chi N := by
+  obtain ⟨K, _, π, hπ⟩ := exists_field 𝒜 hc
+  obtain ⟨f, g, h, k, ⟨f1, f2⟩, ⟨g1, g2⟩, ⟨h1, h2⟩, ⟨k1, k2⟩⟩ := h
+  have two : (-1 : ZMod 2) = 1 := by decide
+  have key : ∀ {n a b t : ℤ} {x : A}, x ∈ 𝒜.piece n → n = b + t - a → π x ≠ 0 →
+      (a : ZMod 2) = b + (t : ZMod 2) := by
+    intro n a b t x hx hn h0
+    have := piece_zero hπ hx h0
+    rw [← Int.cast_add]; congr 1; omega
+  rw [chi_eq, chi_eq]
+  refine euler (K := K) _ _ (M.δ.map π) (N.δ.map π) (f.map π) (g.map π) (h.map π) (k.map π)
+    ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_ ?_
+  · intro i j h0
+    simpa using key (t := 1) (M.δ_mem i j) (by ring) h0
+  · intro i j h0
+    simpa using key (t := 1) (N.δ_mem i j) (by ring) h0
+  · intro i j h0
+    simpa using key (t := 0) (f1 i j) (by ring) h0
+  · intro i j h0
+    simpa using key (t := 0) (g1 i j) (by ring) h0
+  · intro i j h0
+    simpa [two] using key (t := -1) (h1 i j) (by ring) h0
+  · intro i j h0
+    simpa [two] using key (t := -1) (k1 i j) (by ring) h0
+  · have := congrArg (fun X => X.map π) M.mc
+    simpa [Matrix.map_add, Matrix.map_mul, dm_zero hπ _ _ _ M.δ_mem] using this
+  · have := congrArg (fun X => X.map π) N.mc
+    simpa [Matrix.map_add, Matrix.map_mul, dm_zero hπ _ _ _ N.δ_mem] using this
+  · have := congrArg (fun X => X.map π) f2
+    simpa [Matrix.map_add, Matrix.map_mul, dm_zero hπ _ _ _ f1] using this
+  · have := congrArg (fun X => X.map π) g2
+    simpa [Matrix.map_add, Matrix.map_mul, dm_zero hπ _ _ _ g1] using this
+  · have := congrArg (fun X => X.map π) h2
+    simpa [Matrix.map_add, Matrix.map_sub, Matrix.map_mul, dm_zero hπ _ _ _ h1] using this
+  · have := congrArg (fun X => X.map π) k2
+    simpa [Matrix.map_add, Matrix.map_sub, Matrix.map_mul, dm_zero hπ _ _ _ k1] using this
+
+lemma chi_ext {𝒜 : DGA A} {N M C : SemiFree 𝒜} (h : IsExtension N M C) :
+    chi C = chi N + chi M := by
+  obtain ⟨e, h1, h2, -⟩ := h
   unfold chi
-  simp only [sign_eq]
-  linarith
-end invariance
+  rw [← e.sum_comp, Fintype.sum_sum_type]
+  simp [h1, h2]
 
-/-! ### Generation by the class of the algebra -/
+lemma cls_he {𝒜 : DGA A} {M N : SemiFree 𝒜} (h : HomotopyEquivalent M N) : cls M = cls N := by
+  unfold cls
+  rw [← sub_eq_zero, ← QuotientAddGroup.mk_sub, QuotientAddGroup.eq_zero_iff]
+  exact AddSubgroup.subset_closure (Or.inl ⟨M, N, h, rfl⟩)
 
-section generation
-variable {A : Type} [Ring A] {𝒜 : DGA A}
+lemma cls_ext {𝒜 : DGA A} {N M C : SemiFree 𝒜} (h : IsExtension N M C) :
+    cls C = cls N + cls M := by
+  unfold cls
+  rw [← sub_eq_zero, ← QuotientAddGroup.mk_add, ← QuotientAddGroup.mk_sub,
+    QuotientAddGroup.eq_zero_iff]
+  exact AddSubgroup.subset_closure (Or.inr ⟨N, M, C, h, rfl⟩)
 
-lemma cls_heq {M N : SemiFree 𝒜} (h : HomotopyEquivalent M N) : cls M = cls N := by
-  apply QuotientAddGroup.eq.2
-  have h1 : FreeAbelianGroup.of M - FreeAbelianGroup.of N ∈ AddSubgroup.closure (relations 𝒜) :=
-    AddSubgroup.subset_closure (Or.inl ⟨M, N, h, rfl⟩)
-  have h2 := AddSubgroup.neg_mem _ h1
-  rwa [neg_sub, sub_eq_neg_add] at h2
+lemma cls_empty {𝒜 : DGA A} (M : SemiFree 𝒜) [IsEmpty M.ι] : cls M = 0 := by
+  have : IsExtension M M M := ⟨Equiv.equivOfIsEmpty _ _, fun i => isEmptyElim i,
+    fun i => isEmptyElim i, fun i => isEmptyElim i, fun i => isEmptyElim i,
+    fun i => isEmptyElim i⟩
+  simpa using cls_ext this
 
-lemma cls_ext {N M C : SemiFree 𝒜} (h : IsExtension N M C) : cls C = cls N + cls M := by
-  apply QuotientAddGroup.eq.2
-  have h1 : FreeAbelianGroup.of C - (FreeAbelianGroup.of N + FreeAbelianGroup.of M)
-      ∈ AddSubgroup.closure (relations 𝒜) :=
-    AddSubgroup.subset_closure (Or.inr ⟨N, M, C, h, rfl⟩)
-  have h2 := AddSubgroup.neg_mem _ h1
-  rwa [neg_sub, sub_eq_neg_add] at h2
-
-lemma one_piece : (1 : A) ∈ 𝒜.piece 0 := by
-  have := 𝒜.graded
-  show (1 : A) ∈ 𝒜.gr 0
+lemma one_mem (𝒜 : DGA A) : (1 : A) ∈ 𝒜.gr 0 := by
+  letI := 𝒜.graded
   exact SetLike.GradedOne.one_mem
 
-lemma d_one : 𝒜.d 1 = 0 := by
-  have h := 𝒜.leibniz 0 1 one_piece 1
-  simp only [mul_one, one_mul, pow_zero] at h
-  exact left_eq_add.1 h
+lemma d_one (𝒜 : DGA A) : 𝒜.d 1 = 0 := by
+  simpa using 𝒜.leibniz 0 1 (one_mem 𝒜) 1
 
-lemma dm_zero {I J : Type} (deg : I → ℤ) : 𝒜.dm deg (0 : Matrix I J A) = 0 := by
-  ext i j; simp [DGA.dm]
-
-/-- A cell of degree `n`. -/
 def cell (𝒜 : DGA A) (n : ℤ) : SemiFree 𝒜 where
   ι := Unit
   fin := inferInstance
@@ -337,342 +287,299 @@ def cell (𝒜 : DGA A) (n : ℤ) : SemiFree 𝒜 where
   δ := 0
   δ_mem _ _ := AddSubgroup.zero_mem _
   tri := ⟨fun _ => 0, fun _ _ h => absurd rfl h⟩
-  mc := by rw [dm_zero]; simp
+  mc := by ext i j; simp [DGA.dm]
 
-/-- The contractible module with cells in degrees `n` and `n - 1`. -/
-def disc (𝒜 : DGA A) (n : ℤ) : SemiFree 𝒜 where
+def cone (𝒜 : DGA A) (n : ℤ) : SemiFree 𝒜 where
   ι := Unit ⊕ Unit
   fin := inferInstance
   dec := inferInstance
-  deg := Sum.elim (fun _ => n) (fun _ => n - 1)
-  δ := fromBlocks 0 1 0 0
+  deg := Sum.elim (fun _ => n + 1) (fun _ => n)
+  δ := Matrix.fromBlocks 0 1 0 0
   δ_mem := by
     rintro (i | i) (j | j)
     · exact AddSubgroup.zero_mem _
-    · simpa using! one_piece (𝒜 := 𝒜)
+    · simpa [DGA.piece] using one_mem 𝒜
     · exact AddSubgroup.zero_mem _
     · exact AddSubgroup.zero_mem _
-  tri := ⟨Sum.elim (fun _ => 0) (fun _ => 1), by
-    rintro (i | i) (j | j) h
-    · exact absurd rfl h
-    · simp
-    · exact absurd rfl h
-    · exact absurd rfl h⟩
+  tri := ⟨Sum.elim (fun _ => 0) (fun _ => 1), by rintro (i | i) (j | j) h <;> simp_all⟩
   mc := by
-    have : 𝒜.dm (Sum.elim (fun _ => n) (fun _ => n - 1))
-        (fromBlocks 0 1 0 0 : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A) = 0 := by
-      ext i j
-      rcases i with i | i <;> rcases j with j | j <;> simp [DGA.dm, d_one]
-    rw [this, fromBlocks_multiply]
-    simp
+    rw [Matrix.fromBlocks_multiply]
+    ext (i | i) (j | j) <;> simp [DGA.dm, d_one]
 
-/-- The zero module. -/
-def nil (𝒜 : DGA A) : SemiFree 𝒜 where
+def emp (𝒜 : DGA A) : SemiFree 𝒜 where
   ι := Empty
+  fin := inferInstance
+  dec := inferInstance
+  deg := Empty.elim
+  δ := 0
+  δ_mem _ _ := AddSubgroup.zero_mem _
+  tri := ⟨fun _ => 0, fun _ _ h => absurd rfl h⟩
+  mc := by ext i; exact i.elim
+
+lemma cone_he (𝒜 : DGA A) (n : ℤ) : HomotopyEquivalent (cone 𝒜 n) (emp 𝒜) := by
+  have E : (0 : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A) - 1 =
+      Matrix.fromBlocks 0 1 0 0 * Matrix.fromBlocks 0 0 (-1) 0 +
+        Matrix.fromBlocks 0 0 (-1) 0 * Matrix.fromBlocks 0 1 0 0 +
+        𝒜.dm (Sum.elim (fun _ => n + 1) (fun _ => n)) (Matrix.fromBlocks 0 0 (-1) 0) := by
+    rw [Matrix.fromBlocks_multiply, Matrix.fromBlocks_multiply]
+    ext (i | i) (j | j) <;> simp [DGA.dm, d_one, Matrix.one_apply]
+  have P : ∀ (g : Matrix (Unit ⊕ Unit) Empty A) (f : Matrix Empty (Unit ⊕ Unit) A),
+      g * f = 0 := by
+    intro g f
+    ext i j
+    simp [Matrix.mul_apply]
+  refine ⟨fun i _ => i.elim, fun _ i => i.elim, Matrix.fromBlocks 0 0 (-1) 0, 0,
+    ⟨fun i => i.elim, by ext i; exact i.elim⟩, ⟨fun _ i => i.elim, by ext _ i; exact i.elim⟩,
+    ⟨?_, ?_⟩, ⟨fun i => i.elim, by ext i; exact i.elim⟩⟩
+  · rintro (i | i) (j | j)
+    · exact AddSubgroup.zero_mem _
+    · exact AddSubgroup.zero_mem _
+    · simpa [DGA.piece, cone] using one_mem 𝒜
+    · exact AddSubgroup.zero_mem _
+  · exact (congrArg (fun X : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A => X - 1) (P _ _)).trans E
+
+lemma cls_cone (𝒜 : DGA A) (n : ℤ) : cls (cone 𝒜 n) = 0 := by
+  rw [cls_he (cone_he 𝒜 n)]
+  haveI : IsEmpty (emp 𝒜).ι := inferInstanceAs (IsEmpty Empty)
+  exact cls_empty _
+
+lemma cls_cell_succ (𝒜 : DGA A) (n : ℤ) : cls (cell 𝒜 (n + 1)) = - cls (cell 𝒜 n) := by
+  have : IsExtension (cell 𝒜 (n + 1)) (cell 𝒜 n) (cone 𝒜 n) :=
+    ⟨Equiv.refl _, fun _ => rfl, fun _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+  have h := cls_ext this
+  rw [cls_cone] at h
+  exact eq_neg_of_add_eq_zero_left h.symm
+
+lemma cls_cell (𝒜 : DGA A) (n : ℤ) :
+    cls (cell 𝒜 n) = (n.negOnePow : ℤ) • cls (unitModule 𝒜) := by
+  induction n using Int.induction_on with
+  | zero => simp; rfl
+  | succ i ih => rw [cls_cell_succ, ih, Int.negOnePow_succ]; simp
+  | pred i ih =>
+    have h := cls_cell_succ 𝒜 (-(i : ℤ) - 1)
+    have h' := Int.negOnePow_succ (-(i : ℤ) - 1)
+    rw [sub_add_cancel] at h h'
+    rw [ih, h'] at h
+    simpa using h.symm
+
+def rest {𝒜 : DGA A} (C : SemiFree 𝒜) (p : C.ι) (hp : ∀ j, C.δ p j = 0) : SemiFree 𝒜 where
+  ι := {i // i ≠ p}
+  fin := inferInstance
+  dec := inferInstance
+  deg i := C.deg i
+  δ i j := C.δ i j
+  δ_mem i j := C.δ_mem i j
+  tri := by
+    obtain ⟨h, hh⟩ := C.tri
+    exact ⟨fun i => h i, fun i j => hh i j⟩
+  mc := by
+    ext i j
+    have := congrFun (congrFun C.mc i) j
+    rw [Matrix.add_apply, Matrix.mul_apply, Fintype.sum_eq_add_sum_subtype_ne _ p, hp, mul_zero,
+      zero_add] at this
+    exact this
+
+lemma cls_eq {𝒜 : DGA A} (n : ℕ) : ∀ (C : SemiFree 𝒜), Fintype.card C.ι = n →
+    ∃ m : ℤ, cls C = m • cls (unitModule 𝒜) := by
+  induction n with
+  | zero =>
+    intro C hC
+    haveI := Fintype.card_eq_zero_iff.1 hC
+    exact ⟨0, by rw [cls_empty, zero_smul]⟩
+  | succ n ih =>
+    intro C hC
+    haveI : Nonempty C.ι := Fintype.card_pos_iff.1 (by omega)
+    obtain ⟨h, hh⟩ := C.tri
+    obtain ⟨p, hp⟩ := Finite.exists_max h
+    have hp0 : ∀ j, C.δ p j = 0 := by
+      intro j
+      by_contra h0
+      exact absurd (hh _ _ h0) (not_lt.2 (hp j))
+    obtain ⟨m, hm⟩ := ih (rest C p hp0) (by
+      have : Fintype.card {i // i ≠ p} = n := by
+        rw [Fintype.card_subtype_compl, Fintype.card_subtype_eq]; omega
+      exact this)
+    have hb : Function.Bijective
+        (Sum.elim (fun i : {i // i ≠ p} => (i : C.ι)) (fun _ : Unit => p)) := by
+      constructor
+      · rintro (⟨i, hi⟩ | i) (⟨j, hj⟩ | j) hij
+        · simpa using hij
+        · exact absurd hij hi
+        · exact absurd hij.symm hj
+        · rfl
+      · intro i
+        by_cases hi : i = p
+        · exact ⟨.inr (), hi.symm⟩
+        · exact ⟨.inl ⟨i, hi⟩, rfl⟩
+    have : IsExtension (rest C p hp0) (cell 𝒜 (C.deg p)) C :=
+      ⟨Equiv.ofBijective _ hb, fun _ => rfl, fun _ => rfl, fun _ _ => rfl,
+        fun _ _ => hp0 p, fun _ j => hp0 _⟩
+    exact ⟨m + ((C.deg p).negOnePow : ℤ), by rw [cls_ext this, hm, cls_cell, add_smul]⟩
+
+lemma gen {𝒜 : DGA A} (x : K0 𝒜) : ∃ m : ℤ, x = m • cls (unitModule 𝒜) := by
+  induction x using QuotientAddGroup.induction_on with
+  | H y =>
+    induction y using FreeAbelianGroup.induction_on with
+    | zero => exact ⟨0, by rw [zero_smul]; rfl⟩
+    | of M => exact cls_eq _ M rfl
+    | neg M h =>
+      obtain ⟨m, hm⟩ := h
+      exact ⟨-m, by rw [neg_smul, ← hm]; rfl⟩
+    | add a b ha hb =>
+      obtain ⟨m, hm⟩ := ha
+      obtain ⟨n, hn⟩ := hb
+      exact ⟨m + n, by rw [add_smul, ← hm, ← hn]; rfl⟩
+
+lemma part1 [Nontrivial A] (𝒜 : DGA A)
+    (hc : ∀ a ∈ 𝒜.gr 0, ∀ b ∈ 𝒜.gr 0, a * b = b * a) :
+    ∃ φ : K0 𝒜 ≃+ ℤ, φ (cls (unitModule 𝒜)) = 1 := by
+  have hle : AddSubgroup.closure (relations 𝒜) ≤ (FreeAbelianGroup.lift (chi (𝒜 := 𝒜))).ker := by
+    rw [AddSubgroup.closure_le]
+    rintro x (⟨M, N, h, rfl⟩ | ⟨N, M, C, h, rfl⟩)
+    · simp [AddMonoidHom.mem_ker, chi_he hc h]
+    · simp [AddMonoidHom.mem_ker, chi_ext h]
+  let φ : K0 𝒜 →+ ℤ := QuotientAddGroup.lift _ _ hle
+  have h1 : φ (cls (unitModule 𝒜)) = 1 := by
+    change FreeAbelianGroup.lift (chi (𝒜 := 𝒜)) (FreeAbelianGroup.of _) = 1
+    rw [FreeAbelianGroup.lift_apply_of]
+    change ∑ i : Unit, _ = _
+    simp [unitModule]
+  refine ⟨AddEquiv.ofBijective φ ⟨?_, ?_⟩, h1⟩
+  · rw [injective_iff_map_eq_zero]
+    intro x hx
+    obtain ⟨m, rfl⟩ := gen x
+    rw [map_zsmul, h1] at hx
+    simp at hx
+    rw [hx, zero_smul]
+  · intro m
+    exact ⟨m • cls (unitModule 𝒜), by rw [map_zsmul, h1]; simp⟩
+
+/-- the grading concentrated in degree zero -/
+def tgr (A : Type) [Ring A] (n : ℕ) : AddSubgroup A := if n = 0 then ⊤ else ⊥
+
+lemma tgr_ne {n : ℕ} (hn : n ≠ 0) {a : A} (ha : a ∈ tgr A n) : a = 0 := by
+  simpa [tgr, hn] using ha
+
+lemma tgr_zero (a : A) : a ∈ tgr A 0 := by simp [tgr]
+
+def tdec (A : Type) [Ring A] : A →+ DirectSum ℕ fun i => tgr A i :=
+  (DirectSum.of (fun i => tgr A i) 0).comp
+    { toFun := fun a => ⟨a, tgr_zero a⟩, map_zero' := rfl, map_add' := fun _ _ => rfl }
+
+def tgraded (A : Type) [Ring A] : GradedRing (tgr A) where
+  one_mem := tgr_zero 1
+  mul_mem := by
+    intro i j a b ha hb
+    by_cases hi : i = 0
+    · by_cases hj : j = 0
+      · subst hi hj; exact tgr_zero _
+      · rw [tgr_ne hj hb, mul_zero]; exact AddSubgroup.zero_mem _
+    · rw [tgr_ne hi ha, zero_mul]; exact AddSubgroup.zero_mem _
+  decompose' := tdec A
+  left_inv a := by simp [tdec]
+  right_inv x := by
+    induction x using DirectSum.induction_on with
+    | zero => rw [map_zero, map_zero]
+    | of i y =>
+      rw [DirectSum.coeAddMonoidHom_of]
+      by_cases hi : i = 0
+      · subst hi; rfl
+      · obtain rfl : y = 0 := Subtype.ext (tgr_ne hi y.2)
+        rw [map_zero, ZeroMemClass.coe_zero, map_zero]
+    | add x y hx hy => rw [map_add, map_add, hx, hy]
+
+def tdga (A : Type) [Ring A] : DGA A where
+  gr := tgr A
+  graded := tgraded A
+  d := 0
+  d_mem _ _ _ := AddSubgroup.zero_mem _
+  d_d _ := rfl
+  leibniz := by simp
+
+def dbl (A : Type) [Ring A] : SemiFree (tdga A) where
+  ι := Unit ⊕ Unit
   fin := inferInstance
   dec := inferInstance
   deg _ := 0
   δ := 0
   δ_mem _ _ := AddSubgroup.zero_mem _
   tri := ⟨fun _ => 0, fun _ _ h => absurd rfl h⟩
-  mc := by ext i; exact i.elim
+  mc := by ext i j; simp [DGA.dm]
 
-lemma empty_zero (M : SemiFree 𝒜) (h : IsEmpty M.ι) : cls M = 0 := by
-  have h1 : IsExtension M M M :=
-    ⟨Equiv.equivOfIsEmpty _ _, fun i => h.elim i, fun i => h.elim i, fun i => h.elim i,
-      fun i => h.elim i, fun i => h.elim i⟩
-  exact left_eq_add.1 (cls_ext h1)
+lemma dbl_he (x y z w : A) (h1 : x * y + z * w = 1) (h2 : y * x = 1) (h3 : w * z = 1)
+    (h4 : y * z = 0) (h5 : w * x = 0) :
+    HomotopyEquivalent (unitModule (tdga A)) (dbl A) := by
+  have hm : ∀ a : A, a ∈ (tdga A).piece (0 - 0) := fun a => tgr_zero a
+  have hd : ∀ {I J : Type} (deg : I → ℤ) (X : Matrix I J A), (tdga A).dm deg X = 0 := by
+    intro I J deg X
+    ext i j
+    simp [DGA.dm, tdga]
+  let f : Matrix (Unit ⊕ Unit) Unit A := fun i _ => Sum.elim (fun _ => y) (fun _ => w) i
+  let g : Matrix Unit (Unit ⊕ Unit) A := fun _ i => Sum.elim (fun _ => x) (fun _ => z) i
+  have gf : g * f = 1 := by
+    ext i j
+    rw [Matrix.mul_apply]
+    simp [f, g, h1]
+  have fg : f * g = 1 := by
+    ext (i | i) (j | j) <;> rw [Matrix.mul_apply] <;>
+      simp [f, g, h2, h3, h4, h5, Matrix.one_apply]
+  have z1 : ∀ {I J : Type} [Fintype I] [Fintype J] (deg : I → ℤ) (X : Matrix I J A),
+      X * (0 : Matrix J J A) = (0 : Matrix I I A) * X + (tdga A).dm deg X := by
+    intro I J _ _ deg X
+    rw [hd, Matrix.mul_zero, Matrix.zero_mul, add_zero]
+  have z2 : ∀ {I : Type} [Fintype I] [DecidableEq I] (deg : I → ℤ) (X : Matrix I I A), X = 1 →
+      X - 1 = (0 : Matrix I I A) * 0 + 0 * 0 + (tdga A).dm deg 0 := by
+    intro I _ _ deg X hX
+    rw [hd, hX]; simp
+  exact ⟨f, g, 0, 0, ⟨fun _ _ => hm _, z1 (I := Unit ⊕ Unit) (J := Unit) _ f⟩,
+    ⟨fun _ _ => hm _, z1 (I := Unit) (J := Unit ⊕ Unit) _ g⟩,
+    ⟨fun _ _ => AddSubgroup.zero_mem _, z2 (I := Unit) _ _ gf⟩,
+    ⟨fun _ _ => AddSubgroup.zero_mem _, z2 (I := Unit ⊕ Unit) _ _ fg⟩⟩
 
-lemma disc_zero (n : ℤ) : cls (disc 𝒜 n) = 0 := by
-  rw [← empty_zero (nil 𝒜) (inferInstanceAs (IsEmpty Empty))]
-  apply cls_heq
-  refine ⟨0, 0, fromBlocks 0 0 (-1) 0, 0,
-    ⟨fun i => i.elim, ?_⟩, ⟨fun _ j => j.elim, ?_⟩, ⟨?_, ?_⟩, ⟨fun i => i.elim, ?_⟩⟩
-  · ext i; exact i.elim
-  · ext i j; exact j.elim
-  · rintro (i | i) (j | j)
-    · exact AddSubgroup.zero_mem _
-    · exact AddSubgroup.zero_mem _
-    · have h1 : (-1 : A) ∈ 𝒜.piece 0 := AddSubgroup.neg_mem _ one_piece
-      simpa [disc, Subsingleton.elim i j] using! h1
-    · exact AddSubgroup.zero_mem _
-  · have h1 : ∀ deg : Unit ⊕ Unit → ℤ, 𝒜.dm deg
-        (fromBlocks 0 0 (-1) 0 : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A) = 0 := by
-      intro deg
-      ext i j
-      rcases i with i | i <;> rcases j with j | j <;> simp [DGA.dm, d_one]
-    have h2 : (0 : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A) - 1
-        = fromBlocks 0 1 0 0 * fromBlocks 0 0 (-1) 0 + fromBlocks 0 0 (-1) 0 * fromBlocks 0 1 0 0
-          + 𝒜.dm (Sum.elim (fun _ => n) (fun _ => n - 1)) (fromBlocks 0 0 (-1) 0) := by
-      rw [h1, fromBlocks_multiply, fromBlocks_multiply, fromBlocks_add, ← fromBlocks_one]
-      ext i j
-      rcases i with i | i <;> rcases j with j | j <;> simp
-    rw [Matrix.mul_zero]
-    exact h2
-  · ext i; exact i.elim
+lemma part2 (x y z w : A) (h1 : x * y + z * w = 1) (h2 : y * x = 1) (h3 : w * z = 1)
+    (h4 : y * z = 0) (h5 : w * x = 0) : Subsingleton (K0 (tdga A)) := by
+  have e2 : IsExtension (unitModule (tdga A)) (unitModule (tdga A)) (dbl A) :=
+    ⟨Equiv.refl _, fun _ => rfl, fun _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+  have h0 : cls (unitModule (tdga A)) = 0 := by
+    have := (cls_he (dbl_he x y z w h1 h2 h3 h4 h5)).trans (cls_ext e2)
+    simpa using this
+  refine subsingleton_of_forall_eq 0 fun x => ?_
+  obtain ⟨m, rfl⟩ := gen x
+  rw [h0, smul_zero]
 
-lemma cell_shift (n : ℤ) : cls (cell 𝒜 n) + cls (cell 𝒜 (n - 1)) = 0 := by
-  rw [← disc_zero (𝒜 := 𝒜) n]
-  symm
-  apply cls_ext
-  exact ⟨Equiv.refl _, fun _ => rfl, fun _ => rfl, fun _ _ => rfl, fun _ _ => rfl, fun _ _ => rfl⟩
+lemma part2' : ∃ (A : Type) (_ : Ring A) (𝒜 : DGA A), Nontrivial A ∧ Subsingleton (K0 𝒜) := by
+  let y : Module.End ℤ (ℕ → ℤ) := LinearMap.funLeft ℤ ℤ (fun n => 2 * n)
+  let w : Module.End ℤ (ℕ → ℤ) := LinearMap.funLeft ℤ ℤ (fun n => 2 * n + 1)
+  let x : Module.End ℤ (ℕ → ℤ) :=
+    { toFun := fun v n => if n % 2 = 0 then v (n / 2) else 0
+      map_add' := by intro a b; ext n; by_cases h : n % 2 = 0 <;> simp [h]
+      map_smul' := by intro a b; ext n; by_cases h : n % 2 = 0 <;> simp [h] }
+  let z : Module.End ℤ (ℕ → ℤ) :=
+    { toFun := fun v n => if n % 2 = 0 then 0 else v (n / 2)
+      map_add' := by intro a b; ext n; by_cases h : n % 2 = 0 <;> simp [h]
+      map_smul' := by intro a b; ext n; by_cases h : n % 2 = 0 <;> simp [h] }
+  refine ⟨Module.End ℤ (ℕ → ℤ), inferInstance, tdga _, inferInstance, part2 x y z w ?_ ?_ ?_ ?_ ?_⟩
+  · refine LinearMap.ext fun v => funext fun n => ?_
+    change (if n % 2 = 0 then v (2 * (n / 2)) else 0) +
+      (if n % 2 = 0 then 0 else v (2 * (n / 2) + 1)) = v n
+    by_cases h : n % 2 = 0
+    · rw [if_pos h, if_pos h, add_zero]; congr 1; omega
+    · rw [if_neg h, if_neg h, zero_add]; congr 1; omega
+  · refine LinearMap.ext fun v => funext fun n => ?_
+    change (if (2 * n) % 2 = 0 then v (2 * n / 2) else 0) = v n
+    rw [if_pos (by omega)]; congr 1; omega
+  · refine LinearMap.ext fun v => funext fun n => ?_
+    change (if (2 * n + 1) % 2 = 0 then 0 else v ((2 * n + 1) / 2)) = v n
+    rw [if_neg (by omega)]; congr 1; omega
+  · refine LinearMap.ext fun v => funext fun n => ?_
+    change (if (2 * n) % 2 = 0 then 0 else v (2 * n / 2)) = 0
+    rw [if_pos (by omega)]
+  · refine LinearMap.ext fun v => funext fun n => ?_
+    change (if (2 * n + 1) % 2 = 0 then v ((2 * n + 1) / 2) else 0) = 0
+    rw [if_neg (by omega)]
 
-lemma cell_mem (n : ℤ) : cls (cell 𝒜 n) ∈ AddSubgroup.zmultiples (cls (unitModule 𝒜)) := by
-  induction n using Int.induction_on with
-  | zero => exact AddSubgroup.mem_zmultiples _
-  | succ n ih =>
-    have h := cell_shift (𝒜 := 𝒜) ((n : ℤ) + 1)
-    rw [add_sub_cancel_right] at h
-    rw [eq_neg_of_add_eq_zero_left h]
-    exact AddSubgroup.neg_mem _ ih
-  | pred n ih =>
-    have h := cell_shift (𝒜 := 𝒜) (-(n : ℤ))
-    rw [eq_neg_of_add_eq_zero_right h]
-    exact AddSubgroup.neg_mem _ ih
-
-/-- Removing a top cell. -/
-def remove (M : SemiFree 𝒜) (j : M.ι) (hj : ∀ l, M.δ j l = 0) : SemiFree 𝒜 where
-  ι := {i // i ≠ j}
-  fin := inferInstance
-  dec := inferInstance
-  deg i := M.deg i
-  δ := M.δ.submatrix Subtype.val Subtype.val
-  δ_mem i k := M.δ_mem i k
-  tri := by
-    obtain ⟨h, hh⟩ := M.tri
-    exact ⟨fun i => h i, fun i k => hh i k⟩
-  mc := by
-    ext i l
-    have h := congrFun (congrFun M.mc i) l
-    rw [Matrix.add_apply, Matrix.mul_apply, Fintype.sum_eq_add_sum_subtype_ne _ j, hj, mul_zero,
-      zero_add] at h
-    rw [Matrix.add_apply, Matrix.mul_apply]
-    exact h
-
-lemma remove_ext (M : SemiFree 𝒜) (j : M.ι) (hj : ∀ l, M.δ j l = 0) :
-    IsExtension (remove M j hj) (cell 𝒜 (M.deg j)) M := by
-  let e : (remove M j hj).ι ⊕ (cell 𝒜 (M.deg j)).ι → M.ι := Sum.elim (fun i => i.1) fun _ => j
-  have he : Function.Bijective e := by
-    constructor
-    · rintro (a | a) (b | b) h
-      · exact congrArg _ (Subtype.ext h)
-      · exact absurd h a.2
-      · exact absurd h.symm b.2
-      · rfl
-    · intro i
-      by_cases h : i = j
-      · exact ⟨.inr (), h.symm⟩
-      · exact ⟨.inl ⟨i, h⟩, rfl⟩
-  exact ⟨Equiv.ofBijective e he, fun _ => rfl, fun _ => rfl, fun _ _ => rfl, fun _ _ => hj j,
-    fun _ l => hj (Subtype.val (p := fun i => i ≠ j) l)⟩
-
-lemma cls_mem : ∀ (n : ℕ) (M : SemiFree 𝒜), Fintype.card M.ι = n →
-    cls M ∈ AddSubgroup.zmultiples (cls (unitModule 𝒜)) := by
-  intro n
-  induction n with
-  | zero =>
-    intro M h
-    rw [empty_zero M (Fintype.card_eq_zero_iff.1 h)]
-    exact AddSubgroup.zero_mem _
-  | succ n ih =>
-    intro M h
-    have hne : Nonempty M.ι := Fintype.card_pos_iff.1 (by omega)
-    obtain ⟨t, ht⟩ := M.tri
-    obtain ⟨j, hj⟩ := Finite.exists_max t
-    have hz : ∀ l, M.δ j l = 0 := by
-      intro l
-      by_contra h1
-      exact absurd (ht j l h1) (not_lt.2 (hj l))
-    rw [cls_ext (remove_ext M j hz)]
-    refine AddSubgroup.add_mem _ (ih _ ?_) (cell_mem _)
-    have : Fintype.card {i // i ≠ j} = Fintype.card M.ι - 1 := by
-      rw [Fintype.card_subtype_compl, Fintype.card_subtype_eq]
-    show Fintype.card {i // i ≠ j} = n
-    omega
-
-lemma all_mem (x : K0 𝒜) : x ∈ AddSubgroup.zmultiples (cls (unitModule 𝒜)) := by
-  obtain ⟨y, rfl⟩ := QuotientAddGroup.mk_surjective x
-  induction y using FreeAbelianGroup.induction_on with
-  | zero => exact AddSubgroup.zero_mem _
-  | of M => exact cls_mem _ M rfl
-  | neg M h => exact AddSubgroup.neg_mem _ h
-  | add a b ha hb => exact AddSubgroup.add_mem _ ha hb
-
-lemma chi_ext {N M C : SemiFree 𝒜} (h : IsExtension N M C) : chi C = chi N + chi M := by
-  obtain ⟨e, h1, h2, -⟩ := h
-  unfold chi
-  rw [← e.sum_comp, Fintype.sum_sum_type]
-  simp only [h1, h2]
-end generation
-
-lemma part_one (A : Type) [Ring A] [Nontrivial A] (𝒜 : DGA A)
-    (hcom : ∀ a ∈ 𝒜.gr 0, ∀ b ∈ 𝒜.gr 0, a * b = b * a) :
-    ∃ φ : K0 𝒜 ≃+ ℤ, φ (cls (unitModule 𝒜)) = 1 := by
-  obtain ⟨B, _, _, q, hq⟩ := exists_red 𝒜 hcom
-  let χ0 : FreeAbelianGroup (SemiFree 𝒜) →+ ℤ := FreeAbelianGroup.lift chi
-  have hle : AddSubgroup.closure (relations 𝒜) ≤ χ0.ker := by
-    rw [AddSubgroup.closure_le]
-    rintro x (⟨M, N, h, rfl⟩ | ⟨N, M, C, h, rfl⟩)
-    · show χ0 _ = 0
-      simp only [χ0, map_sub, FreeAbelianGroup.lift_apply_of]
-      rw [chi_eq q hq M N h, sub_self]
-    · show χ0 _ = 0
-      simp only [χ0, map_sub, map_add, FreeAbelianGroup.lift_apply_of]
-      rw [chi_ext h, sub_self]
-  let χ : K0 𝒜 →+ ℤ := QuotientAddGroup.lift _ χ0 hle
-  have h1 : χ (cls (unitModule 𝒜)) = 1 := by
-    show χ0 (FreeAbelianGroup.of _) = 1
-    simp only [χ0, FreeAbelianGroup.lift_apply_of, chi]
-    show ∑ _i : Unit, (((0 : ℤ).negOnePow : ℤˣ) : ℤ) = 1
-    simp
-  have hb : Function.Bijective χ := by
-    constructor
-    · rw [injective_iff_map_eq_zero]
-      intro x hx
-      obtain ⟨n, rfl⟩ := AddSubgroup.mem_zmultiples_iff.1 (all_mem x)
-      rw [map_zsmul, h1, smul_eq_mul, mul_one] at hx
-      rw [hx, zero_smul]
-    · intro n
-      exact ⟨n • cls (unitModule 𝒜), by rw [map_zsmul, h1, smul_eq_mul, mul_one]⟩
-  exact ⟨AddEquiv.ofBijective χ hb, h1⟩
-
-/-! ### An associative example with vanishing group -/
-
-section example_
-variable (A : Type) [Ring A]
-
-/-- Everything in degree zero. -/
-def triv : ℕ → AddSubgroup A := fun n => if n = 0 then ⊤ else ⊥
-
-lemma triv_zero (a : A) : a ∈ triv A 0 := by simp [triv]
-
-lemma triv_pos {n : ℕ} (h : n ≠ 0) {a : A} (ha : a ∈ triv A n) : a = 0 := by
-  simpa [triv, h] using ha
-
-noncomputable def trivGraded : GradedRing (triv A) where
-  one_mem := triv_zero A 1
-  mul_mem := by
-    intro i j a b ha hb
-    by_cases hi : i = 0
-    · by_cases hj : j = 0
-      · subst hi; subst hj; exact triv_zero A _
-      · rw [triv_pos A hj hb, mul_zero]; exact AddSubgroup.zero_mem _
-    · rw [triv_pos A hi ha, zero_mul]; exact AddSubgroup.zero_mem _
-  decompose' a := DirectSum.of (fun i => triv A i) 0 ⟨a, triv_zero A a⟩
-  left_inv a := by simp
-  right_inv x := by
-    induction x using DirectSum.induction_on with
-    | zero =>
-      rw [map_zero]
-      exact map_zero (DirectSum.of (fun i => triv A i) 0)
-    | of i x =>
-      rw [DirectSum.coeAddMonoidHom_of]
-      by_cases hi : i = 0
-      · subst hi; rfl
-      · have hx : x = 0 := Subtype.ext (triv_pos A hi x.2)
-        rw [hx, map_zero]
-        exact map_zero (DirectSum.of (fun i => triv A i) 0)
-    | add x y hx hy =>
-      rw [map_add]
-      conv_rhs => rw [← hx, ← hy]
-      exact map_add (DirectSum.of (fun i => triv A i) 0) ⟨_, triv_zero A _⟩ ⟨_, triv_zero A _⟩
-
-/-- A ring as a dg-algebra in degree zero. -/
-noncomputable def trivDGA : DGA A where
-  gr := triv A
-  graded := trivGraded A
-  d := 0
-  d_mem _ _ _ := AddSubgroup.zero_mem _
-  d_d _ := rfl
-  leibniz _ _ _ _ := by simp
-
-variable {A}
-
-lemma vanish (a b : Fin 2 → A) (hba : ∀ i j, b i * a j = if i = j then 1 else 0)
-    (hab : a 0 * b 0 + a 1 * b 1 = 1) : Subsingleton (K0 (trivDGA A)) := by
-  let two : SemiFree (trivDGA A) :=
-    { ι := Unit ⊕ Unit
-      fin := inferInstance
-      dec := inferInstance
-      deg := fun _ => 0
-      δ := 0
-      δ_mem := fun _ _ => AddSubgroup.zero_mem _
-      tri := ⟨fun _ => 0, fun _ _ h => absurd rfl h⟩
-      mc := by rw [dm_zero]; simp }
-  have h1 : cls two = cls (unitModule (trivDGA A)) + cls (unitModule (trivDGA A)) :=
-    cls_ext ⟨Equiv.refl _, fun _ => rfl, fun _ => rfl, fun _ _ => rfl, fun _ _ => rfl,
-      fun _ _ => rfl⟩
-  have hd : ∀ {I J : Type} (deg : I → ℤ) (X : Matrix I J A), (trivDGA A).dm deg X = 0 := by
-    intro I J deg X; ext i j; simp [DGA.dm, trivDGA]
-  have hp : ∀ x : A, x ∈ (trivDGA A).piece (0 - 0) := fun x => triv_zero A x
-  have h2 : cls (unitModule (trivDGA A)) = cls two := by
-    apply cls_heq
-    refine ⟨Matrix.of fun i _ => Sum.elim (fun _ => b 0) (fun _ => b 1) i,
-      Matrix.of fun _ j => Sum.elim (fun _ => a 0) (fun _ => a 1) j, 0, 0,
-      ⟨fun _ _ => hp _, ?_⟩, ⟨fun _ _ => hp _, ?_⟩, ⟨fun _ _ => AddSubgroup.zero_mem _, ?_⟩,
-      ⟨fun _ _ => AddSubgroup.zero_mem _, ?_⟩⟩
-    · have k : ∀ F : Matrix (Unit ⊕ Unit) Unit A, F * (0 : Matrix Unit Unit A)
-          = (0 : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A) * F + (trivDGA A).dm (fun _ => 0) F := by
-        intro F; rw [hd]; simp
-      exact k _
-    · have k : ∀ F : Matrix Unit (Unit ⊕ Unit) A, F * (0 : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A)
-          = (0 : Matrix Unit Unit A) * F + (trivDGA A).dm (fun _ => 0) F := by
-        intro F; rw [hd]; simp
-      exact k _
-    · have k : (Matrix.of fun _ j => Sum.elim (fun _ => a 0) (fun _ => a 1) j :
-            Matrix Unit (Unit ⊕ Unit) A) *
-          (Matrix.of fun i _ => Sum.elim (fun _ => b 0) (fun _ => b 1) i :
-            Matrix (Unit ⊕ Unit) Unit A) - 1
-          = (0 : Matrix Unit Unit A) * 0 + 0 * (0 : Matrix Unit Unit A)
-            + (trivDGA A).dm (fun _ => 0) 0 := by
-        rw [hd, Matrix.mul_zero, add_zero, add_zero, sub_eq_zero]
-        ext i j
-        rw [Matrix.mul_apply, Fintype.sum_sum_type]
-        simpa [Subsingleton.elim i j] using hab
-      exact k
-    · have k : (Matrix.of fun i _ => Sum.elim (fun _ => b 0) (fun _ => b 1) i :
-            Matrix (Unit ⊕ Unit) Unit A) *
-          (Matrix.of fun _ j => Sum.elim (fun _ => a 0) (fun _ => a 1) j :
-            Matrix Unit (Unit ⊕ Unit) A) - 1
-          = (0 : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A) * 0
-            + 0 * (0 : Matrix (Unit ⊕ Unit) (Unit ⊕ Unit) A) + (trivDGA A).dm (fun _ => 0) 0 := by
-        rw [hd, Matrix.mul_zero, add_zero, add_zero, sub_eq_zero]
-        ext i j
-        rw [Matrix.mul_apply, Fintype.sum_unique]
-        rcases i with i | i <;> rcases j with j | j
-        · exact (hba 0 0).trans (by simp [Matrix.one_apply])
-        · exact (hba 0 1).trans (by simp [Matrix.one_apply])
-        · exact (hba 1 0).trans (by simp [Matrix.one_apply])
-        · exact (hba 1 1).trans (by simp [Matrix.one_apply])
-      exact k
-  have h3 : cls (unitModule (trivDGA A)) = 0 := left_eq_add.1 (h2.trans h1)
-  refine ⟨fun x y => ?_⟩
-  have hx := all_mem x
-  have hy := all_mem y
-  rw [h3, AddSubgroup.zmultiples_zero_eq_bot, AddSubgroup.mem_bot] at hx hy
-  rw [hx, hy]
-end example_
+end dg
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_433064.main := by
-  refine ⟨fun A _ _ 𝒜 h => part_one A 𝒜 h, ?_⟩
-  let V := ℕ → ℚ
-  let u : (Fin 2 → V) ≃ₗ[ℚ] V := (LinearEquiv.curry ℚ ℚ (Fin 2) ℕ).symm.trans
-    (LinearEquiv.funCongrLeft ℚ ℚ (Classical.choice (inferInstance : Nonempty (ℕ ≃ Fin 2 × ℕ))))
-  let a : Fin 2 → Module.End ℚ V := fun i => u.toLinearMap ∘ₗ LinearMap.single ℚ (fun _ => V) i
-  let b : Fin 2 → Module.End ℚ V := fun i => LinearMap.proj i ∘ₗ u.symm.toLinearMap
-  refine ⟨Module.End ℚ V, inferInstance, trivDGA _, inferInstance, vanish a b ?_ ?_⟩
-  · intro i j
-    apply LinearMap.ext
-    intro v
-    show u.symm (u (Pi.single j v)) i = _
-    rw [LinearEquiv.symm_apply_apply]
-    by_cases h : i = j
-    · subst h; simp
-    · simp [h]
-  · apply LinearMap.ext
-    intro v
-    show u (Pi.single 0 (u.symm v 0)) + u (Pi.single 1 (u.symm v 1)) = v
-    rw [← map_add]
-    have : (Pi.single 0 (u.symm v 0) + Pi.single 1 (u.symm v 1) : Fin 2 → V) = u.symm v := by
-      funext i; fin_cases i <;> simp
-    rw [this, LinearEquiv.apply_symm_apply]
+  exact ⟨fun A _ _ 𝒜 hc => OMA_Helpers.part1 𝒜 hc, OMA_Helpers.part2'⟩

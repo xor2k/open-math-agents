@@ -1,81 +1,86 @@
 import OMAStatements.S_mo_380789
+import Mathlib
 
-open OMA.S_mo_380789 FirstOrder
-
-universe u
-
-theorem silver (L : FirstOrder.Language.{0, 0}) (P Q N N' M M' : Type u) [L.Structure M] [L.Structure M']
-    (F : P → ∀ n : ℕ, L.Formula (Fin n) → (Fin n → N) → Prop)
-    (F' : Q → ∀ n : ℕ, L.Formula (Fin n) → (Fin n → N') → Prop)
-    (G : Set P) (H : Set Q) (val : N → M) (val' : N' → M') (j : P → Q) (jN : N → N')
-    (h1 : IsExt L F G val) (h2 : IsExt L F' H val') (h3 : ∀ p n f t, F p n f t → F' (j p) n f (jN ∘ t))
-    (h4 : ∀ p ∈ G, j p ∈ H) : ∃! e : M ↪ₑ[L] M', ∀ t, e (val t) = val' (jN t) := by
-  have key : ∀ (n : ℕ) (f : L.Formula (Fin n)) (t : Fin n → N),
-      f.Realize (val ∘ t) → f.Realize (val' ∘ (jN ∘ t)) := by
-    intro n f t hf
-    obtain ⟨p, hp, hF⟩ := (h1.2 n f t).1 hf
-    exact (h2.2 n f _).2 ⟨j p, h4 p hp, h3 p n f t hF⟩
-  have key' : ∀ (n : ℕ) (f : L.Formula (Fin n)) (t : Fin n → N),
-      f.Realize (val' ∘ (jN ∘ t)) ↔ f.Realize (val ∘ t) := by
-    intro n f t
-    refine ⟨fun h => ?_, key n f t⟩
-    by_contra hcon
-    have h5 := key n f.not t (Language.Formula.realize_not.2 hcon)
-    exact Language.Formula.realize_not.1 h5 h
-  choose s hs using h1.1
-  have hwd : ∀ t, val' (jN (s (val t))) = val' (jN t) := by
-    intro t
-    let f : L.Formula (Fin 2) := (Language.Term.var 0).equal (Language.Term.var 1)
-    have h5 := key 2 f ![s (val t), t] (by
-      rw [Language.Formula.realize_equal]
-      exact hs (val t))
-    rw [Language.Formula.realize_equal] at h5
-    exact h5
-  have hfun : ∀ {n : ℕ} (x : Fin n → M), val ∘ (s ∘ x) = x := fun x => funext fun i => hs (x i)
-  refine ⟨⟨fun a => val' (jN (s a)), fun n f x => ?_⟩, hwd, fun e he => ?_⟩
-  · have h5 := key' n f (s ∘ x)
-    rw [hfun] at h5
-    exact h5
-  · apply Language.ElementaryEmbedding.ext
-    intro a
-    obtain ⟨t, rfl⟩ := h1.1 a
-    rw [he t]
-    exact (hwd t).symm
-
+open FirstOrder OMA.S_mo_380789 in
 theorem OMA.solution : type_of% @OMA.S_mo_380789.main := by
-  refine ⟨fun L P Q N N' M M' _ _ F F' G H val val' j jN h1 h2 h3 =>
-    ⟨silver L P Q N N' M M' F F' G H val val' j jN h1 h2 h3, fun g c c' hc hg hg' => ⟨fun h =>
-      (silver L P Q N N' M M' F F' G H val val' j jN h1 h2 h3 h).exists, ?_⟩⟩, ?_, ?_⟩
-  · rintro ⟨e, he⟩ p hp
-    rw [← hg', ← hc, ← he]
-    exact (e.map_formula g fun _ => val (c p)).2 ((hg p).2 hp)
-  · intro P Q _ _ j h1 h2 h3
+  refine ⟨?_, ?_, ?_⟩
+  · intro L P Q N N' M M' _ _ F F' G H val val' j jN hG hH hF
+    have key : (∀ p ∈ G, j p ∈ H) → ∃! e : M ↪ₑ[L] M', ∀ t, e (val t) = val' (jN t) := by
+      intro h
+      have up : ∀ (n : ℕ) (f : L.Formula (Fin n)) (t : Fin n → N),
+          f.Realize (val ∘ t) → f.Realize (val' ∘ (jN ∘ t)) := by
+        intro n f t hf
+        obtain ⟨p, hp, hpf⟩ := (hG.2 n f t).1 hf
+        exact (hH.2 n f _).2 ⟨j p, h p hp, hF _ _ _ _ hpf⟩
+      have iff : ∀ (n : ℕ) (f : L.Formula (Fin n)) (t : Fin n → N),
+          f.Realize (val' ∘ (jN ∘ t)) ↔ f.Realize (val ∘ t) := by
+        intro n f t
+        refine ⟨fun hf => ?_, up n f t⟩
+        by_contra hc
+        have := up n f.not t (Language.Formula.realize_not.2 hc)
+        exact Language.Formula.realize_not.1 this hf
+      have wd : ∀ s t, val s = val t → val' (jN s) = val' (jN t) := by
+        intro s t hst
+        have := up 2 (Language.Term.equal (Language.Term.var 0) (Language.Term.var 1)) ![s, t]
+          (by simpa [Language.Formula.realize_equal] using hst)
+        simpa [Language.Formula.realize_equal] using this
+      choose nm hnm using hG.1
+      have he : ∀ t, val' (jN (nm (val t))) = val' (jN t) := fun t => wd _ _ (hnm _)
+      refine ⟨⟨fun x => val' (jN (nm x)), ?_⟩, he, ?_⟩
+      · intro n f x
+        have := iff n f (nm ∘ x)
+        have hx : val ∘ (nm ∘ x) = x := by
+          funext i
+          exact hnm _
+        rw [hx] at this
+        exact this
+      · intro e' h'
+        ext x
+        have := h' (nm x)
+        rw [hnm] at this
+        exact this
+    refine ⟨key, ?_⟩
+    intro g c c' hc hg hg'
+    refine ⟨fun h => (key h).exists, ?_⟩
+    rintro ⟨e, he⟩ p hp
+    have h1 := (e.map_formula g (fun _ => val (c p))).2 ((hg p).2 hp)
+    have h2 : (e ∘ fun _ : Fin 1 => val (c p)) = fun _ => val' (c' (j p)) := by
+      funext i
+      simp [he, hc]
+    rw [h2] at h1
+    exact (hg' _).1 h1
+  · intro P Q _ _ j hP hQ hj
     refine ⟨?_, ?_⟩
     · rintro ⟨p, q⟩
-      obtain ⟨a, b, ha, hb, hab⟩ := h1 p
-      by_cases hq : q ≤ j a
-      · have hq' : ¬ q ≤ j b := fun h => h3 a b hab ⟨q, hq, h⟩
-        obtain ⟨c, hc, hcb⟩ := h2 q (j b) hq'
-        exact ⟨(b, c), ⟨hb, hc⟩, hcb⟩
-      · obtain ⟨c, hc, hca⟩ := h2 q (j a) hq
-        exact ⟨(a, c), ⟨ha, hc⟩, hca⟩
-    · rintro K hK ⟨⟨p, q⟩, hd, hpq⟩
-      refine ⟨p, ⟨q, hd⟩, ?_⟩
+      obtain ⟨a, b, ha, hb, hab⟩ := hP p
+      by_cases h : q ≤ j a
+      · refine ⟨(b, q), ⟨hb, le_rfl⟩, ?_⟩
+        rintro ⟨c, hc1, hc2⟩
+        exact hj a b hab ⟨c, le_trans hc1 h, hc2⟩
+      · obtain ⟨c, hc, hi⟩ := hQ _ _ h
+        exact ⟨(a, c), ⟨ha, hc⟩, hi⟩
+    · rintro K hK ⟨d, hd, hi⟩
+      refine ⟨d.1, ⟨d.2, hd⟩, ?_⟩
       rintro ⟨r, hr⟩
-      obtain ⟨c, -, hc1, hc2⟩ := hK.2 _ hd _ hr
-      exact hpq ⟨c.2, hc1.2, hc2.2⟩
+      obtain ⟨c, _, h1, h2⟩ := hK.2 _ hd _ hr
+      exact hi ⟨c.2, h1.2, h2.2⟩
   · intro P I X _ Small j hj hS hU
-    refine ⟨fun p => ⟨⟨{a | j p a.2.1 = some a.2.2}, fun _ _ _ _ h _ => h, ?_, ?_⟩, fun _ _ _ => Iff.rfl⟩, ?_⟩
-    · intro _ i x y (hx : j p i = some x) (hy : j p i = some y)
-      exact Option.some_injective _ (hx.symm.trans hy)
+    refine ⟨fun p => ⟨⟨{t | j p t.2.1 = some t.2.2}, ?_, ?_, ?_⟩, ?_⟩,
+      ⟨{t | j t.1 t.2.1 = some t.2.2}, ?_, ?_, ?_⟩, ?_⟩
+    · intro _ _ _ _ h _
+      exact h
+    · intro _ i x y h1 h2
+      exact Option.some.inj (h1.symm.trans h2)
     · exact ⟨_, hU, fun _ i x h => ⟨p, x, h⟩⟩
-    · refine ⟨⟨{a | j a.1 a.2.1 = some a.2.2}, ?_, ?_, ?_⟩, ?_⟩
-      · exact fun p q i x h hq => hj q p hq i x h
-      · intro p i x y (hx : j p i = some x) (hy : j p i = some y)
-        exact Option.some_injective _ (hx.symm.trans hy)
-      · exact ⟨_, hU, fun p i x h => ⟨p, x, h⟩⟩
-      · rintro K hK ⟨p0, h0⟩ p ⟨q0, hq0⟩ q hq
-        obtain ⟨c, hc, hc1, hc2⟩ := hK.2 _ hq0 _ h0
-        refine hK.1 c hc _ ⟨hc1.1, fun r hr i x hx => ?_⟩
-        refine hc2.2 r hr i x ?_
-        exact hj r p (hr.trans hc1.1) i x ((hq r i x).1 hx)
+    · intro _ _ _
+      exact Iff.rfl
+    · intro p q i x h hq
+      exact hj q p hq i x h
+    · intro _ i x y h1 h2
+      exact Option.some.inj (h1.symm.trans h2)
+    · exact ⟨_, hU, fun p i x h => ⟨p, x, h⟩⟩
+    · rintro K hK ⟨p0, h0⟩ p ⟨q, hq⟩ q' hq'
+      obtain ⟨c, hc, h1, h2⟩ := hK.2 _ h0 _ hq
+      refine hK.1 c hc _ ⟨h2.1, ?_⟩
+      intro r hr i x hx
+      exact h1.2 r hr i x (hj r p (le_trans hr h2.1) i x ((hq' r i x).1 hx))
