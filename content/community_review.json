@@ -25716,6 +25716,208 @@
     "mradon1337"
    ],
    "issue": 198398
+  },
+  "mo-312770": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/312770;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198399"
+   ],
+   "reason": "Community review (issue 198399): **Source** (https://mathoverflow.net/questions/312770; 0 answers per the Stack Exchange API). \"Remainder term in an integral linked to the Riemann zeta function\": \"it is trivial to show that for k ≥ 2 integral we have ζ(k) = (1/(k−1)!) ∫₀^∞ t^{k−1}/(e^t−1) dt (valid in fact also for complex k with Re(k) 1).\" The question is the asymptotic of a remainder expression as N → ∞: \"It is experimentally of the form c(m)^{−N} … but what is the constant c(m)?\" **Lean** (`statements/mo-312770.lean`): [code] The docstring: \"This states the complex form of that identity\". That is the classical Bose–Einstein integral for ζ, which the question calls trivial; c(m) is not stated. So the accepted proof (#178773) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198399
+  },
+  "mo-52355": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/52355;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198400"
+   ],
+   "reason": "Community review (issue 198400): **Source** (https://mathoverflow.net/questions/52355; 0 answers per the Stack Exchange API). \"Notion of positivity in ℚ(q)\": \"What is the correct definition of non-negativity in this ring?\" The body rejects a first candidate with an example: \"[2], [3], and 1/[6] are all non-negative by this definition, but [2][3]/[6] = q²/(1−q²+q⁴) is not\". **Lean** (`statements/mo-52355.lean`): [code] The docstring: \"This states only the identity [2][3]/[6] = q^2/(1 - q^2 + q^4) asserted there … the non-negativity assertions are not stated.\" A rational-function identity from the example; the question (the right notion of positivity) is not stated. So the accepted proof (#176138) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198400
+  },
+  "mo-206427": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/206427;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198403"
+   ],
+   "reason": "Community review (issue 198403): **Source** (https://mathoverflow.net/questions/206427; 0 answers per the Stack Exchange API). The body recalls the Lonely Runner Conjecture and known WLOG assumptions, then says \"it is trivially verifiable that one can also assume the following WLOG: ∀ r with 2 ≤ r ≤ k+1, ∃ v_i ∈ V s.t. r | v_i\" (and a second condition), and asks: \"What can I further assume about V?\" **Lean** (`statements/mo-206427.lean`): [code] The docstring: \"This states that assumption is without loss of generality\". That is the first of the asker's own \"trivially verifiable\" reductions; the question (further WLOG assumptions) is not stated. So the accepted proof (#175987) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198403
+  },
+  "mo-416255": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/416255;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198405"
+   ],
+   "reason": "Community review (issue 198405): **Source** (https://mathoverflow.net/questions/416255; 0 answers per the Stack Exchange API). \"Interpretation of superfactorial in terms of plane partitions\": after MacMahon's box formula the body says \"it is quite easy to see that\" the q-multinomial equals φ_q(r+s+t)φ_q(r)φ_q(s)φ_q(t)/(φ_q(r+s)φ_q(r+t)φ_q(s+t)), and then asks for a combinatorial interpretation of the q-superfactorial φ_q in terms of plane partitions. **Lean** (`statements/mo-416255.lean`): [code] The docstring: \"This states that identity\". It is a rewriting of MacMahon's product formula that the question calls easy; the interpretation it asks for is not stated. So the accepted proof (#173494) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198405
+  },
+  "mo-40994": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/40994;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198406"
+   ],
+   "reason": "Community review (issue 198406): **Source** (https://mathoverflow.net/questions/40994; 0 answers per the Stack Exchange API). \"Have you seen this sort of an anti-involution on a lattice?\": the body defines, for a finite poset P with an order-reversing bijection a, the order-reversing bijection I ↦ P − I^a on the lattice of order ideals, and asks whether this object \"comes up often in combinatorics or some other area of mathematics\". **Lean** (`statements/mo-40994.lean`): [code] The docstring: \"This states that claim\". It is the routine check that the asker's construction is well defined; the question is a soft request for where such structures appear. So the accepted proof (#176130) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198406
+  },
+  "mo-371744": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/371744;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198407"
+   ],
+   "reason": "Community review (issue 198407): **Source** (https://mathoverflow.net/questions/371744; 0 answers per the Stack Exchange API). \"Poset of antichains of given cardinality\": the body says \"It's easy to see that A(P) is isomorphic to the distributive lattice of order ideals of P via the map that associates an antichain to the order ideal it generates\", then defines A_k(P), the antichains of size k, and asks which posets arise as A_k(P). **Lean** (`statements/mo-371744.lean`): [code] The docstring: \"This states that claim\". It is the standard fact the question recalls as easy (Birkhoff's setting); the question about A_k(P) is not stated. So the accepted proof (#176093) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198407
+  },
+  "mo-436138": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/436138;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198410"
+   ],
+   "reason": "Community review (issue 198410): **Source** (https://mathoverflow.net/questions/436138; 0 answers per the Stack Exchange API). \"Detecting symmetries in polynomials that lead to nice geometric properties\": the body gives p(x,y) = (x²−1)² + 4x²y² + y⁴ as an example that \"is again easy to see from the graph\" has all local minima global, and asks how to detect or prove this property for multivariable polynomials in general (via symmetries). **Lean** (`statements/mo-436138.lean`): [code] The docstring: \"This states that assertion: every local minimum point of p on R^2 is a global minimum point.\" That is the illustrative example; the general question is not stated. So the accepted proof (#176519) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198410
+  },
+  "mo-273830": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/273830;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198413"
+   ],
+   "reason": "Community review (issue 198413): **Source** (https://mathoverflow.net/questions/273830; 0 answers per the Stack Exchange API). The question asks for suggestions and references on Gaussian integrals ∫ e^{−|x−c|²} f(x) dx for \"nice\" non-polynomial f, quoting Wikipedia's formula ∫ f(x) e^{−½ xᵀAx} dⁿx = √((2π)ⁿ/det A) e^{½ ∑(A⁻¹)_{ij}∂_i∂_j} f |_{x=0} with the remark \"(It works for some functions and fails for others. Polynomials are fine.)\" **Lean** (`statements/mo-273830.lean`): [code] The docstring: \"This states the one-dimensional case n = 1 … for every real polynomial f\". That is the classical moment formula for the Gaussian, the case the question says is fine; the question (non-polynomial f, conditions, references) is not stated. So the accepted proof (#193289) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198413
+  },
+  "mo-444294": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/444294;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198414"
+   ],
+   "reason": "Community review (issue 198414): **Source** (https://mathoverflow.net/questions/444294; 0 answers per the Stack Exchange API). \"Poset defined on pairs of subgroups\": the body defines ≤_G on pairs (H, N) with N ⊴ H and says \"It is immediate to check that ≤_G is a partial order on P(G).\" Question: \"Does this poset have a name? Does it have been studied before?\" **Lean** (`statements/mo-444294.lean`): [code] The docstring: \"This states that claim, for every group G.\" The premise the asker calls immediate; the question is a reference request. So the accepted proof (#176073) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198414
+  },
+  "mo-414413": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/414413;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198415"
+   ],
+   "reason": "Community review (issue 198415): **Source** (https://mathoverflow.net/questions/414413; 0 answers per the Stack Exchange API). \"Subgroup complemented by a double coset of a non-maximal subgroup\": \"the action of G on G/H is 2-transitive if and only if H only has two double cosets in G\" (recalled as known), then: \"I am interested in a variation of this\", the condition (*) ∀ g ∈ G∖H: G = KgK ∪ H for G H K, and asks whether (*) has been studied and has a name. **Lean** (`statements/mo-414413.lean`): [code] The docstring: \"This states that equivalence for every group G and subgroup H.\" That is the textbook criterion the question starts from; the variant (*) is not stated. So the accepted proof (#176207) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "mradon1337"
+   ],
+   "issue": 198415
+  },
+  "mo-379558": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/379558;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198416"
+   ],
+   "reason": "Community review (issue 198416): **Source** (https://mathoverflow.net/questions/379558; 0 answers per the Stack Exchange API). \"Asymptotic growth of the collection of Miller-Rabin pseudo-primes witnessed by a set\": after defining P(S), \"If P is the set of primes, then clearly P ⊂ P(S). What can be said about the asymptotic growth of the complement P(S)∖P for a fixed (but large) S?\" **Lean** (`statements/mo-379558.lean`): [code] The docstring: \"This states that assertion\". That primes pass the Miller–Rabin test is the standard correctness of the test, which the question says is clear; the growth of the pseudoprime set is not stated. So the accepted proof (#161915) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "mradon1337"
+   ],
+   "issue": 198416
+  },
+  "mo-408148": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/408148;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198417"
+   ],
+   "reason": "Community review (issue 198417): **Source** (https://mathoverflow.net/questions/408148; 0 answers per the Stack Exchange API). \"The 'matrix direct sum' monoid modulo unitary equivalence\": the question is \"Has the monoid M(R,*)/∼ ever been studied in the literature?\" Note 1 remarks that M(R,*)/∼ is commutative, \"while M(R,*) is not commutative unless R = 0 (the zero ring).\" **Lean** (`statements/mo-408148.lean`): [code] The docstring: the source \"states in its Note 1 that M(R,*) is not commutative unless R = 0 … This states that assertion\". A side remark; the question is a reference request about the quotient monoid. So the accepted proof (#161719) does not settle the MO question and should not count as it solved. The same \"The source states … This states that …\" pattern is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "mradon1337"
+   ],
+   "issue": 198417
+  },
+  "mo-444674": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/444674;",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198422"
+   ],
+   "reason": "Community review (issue 198422): **Source** (https://mathoverflow.net/questions/444674; 0 answers per the Stack Exchange API). \"When is the solution to a linear system of ODEs an algebraic variety?\" Opening line: \"Question: Are the following observations well known, and in what general context?\" The body derives in general that integer relations ∑ aᵢλᵢ = 0 among eigenvalues make the complex orbit {e^{At}x(0)} lie in an algebraic variety, then works the example x′ = y, y′ = 2x + y. **Lean** (`statements/mo-444674.lean`): [code] The docstring: \"The worked example in the question considers x′ = y and y′ = 2x + y\", and `main` states that orbit equals the affine cubic. That is the illustration; the question is a reference/context request. So the accepted proof (#166065) does not settle the MO question and should not count as it solved. A related pattern (statements of a question's premise or worked example) is discussed in #198380.",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "mradon1337"
+   ],
+   "issue": 198422
+  },
+  "mse-447334": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://math.stackexchange.com/questions/447334",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198454"
+   ],
+   "reason": "Community review (issue 198454): **Source.** https://math.stackexchange.com/questions/447334 (unanswered). It defines d(n) as the minimal d such that every n' ≥ n admits coprime p, p' with n−d ≤ p ≤ n and n'−d ≤ p' ≤ n'. The question asked: \"As usually, we are interested mainly in asymptotics of the function d(n).\" The asker already has d(n) = o(n) from Baker–Harman–Pintz, and adds as background: \"I expect that d(n) is asymptotically very small (but not an independent on m constant).\" **Statement** (`statements/mse-447334.lean`): `theorem main : ∀ C N : ℕ, ∃ n ≥ N, C d n`, i.e. d(n) is not O(1). The docstring calls this a partial answer. **Why this is not the question.** Unboundedness is the part the asker takes for granted. The question is the growth rate between that and the known o(n), and `main` says nothing about it. Unboundedness is also a one-step Chinese-remainder argument. The merged proof (`proofs/mse-447334.lean`, 91 lines) does exactly this: - it gives each pair (i, j) ∈ [0, C]² a distinct prime q_{ij} (`q c := Nat.nth Nat.Prime …`); - it uses `Nat.chineseRemainderOfFinset` (L20–21, L37–38) to choose n ≡ i (mod q_{ij}) and n' ≡ j (mod q_{ij}) for all i, j; - so q_{ij} divides both n − i and n' − j, and…",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198454
   }
  },
  "known": {
@@ -49399,6 +49601,50 @@
     "mradon1337"
    ],
    "issue": 198294
+  },
+  "mo-85150": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198477"
+   ],
+   "reason": "Community review (issue 198477): The question asks whether $$\\lim_{|z|\\to\\infty} e^{-|z|^2}\\sum_{k\\ge0}\\frac{|z|^{2^{k+1}}}{(2^k)!}=0,$$ the limit attached to the lacunary projection on the Bargmann–Fock space. `statements/mo-85150.lean` asserts exactly that limit: [code] The page already settles it (fedja): \"The limit is zero because the Taylor series of $e^{R^2}$ is smeared uniformly over about $R$ terms around the maximal one and your lacunary series picks up just one of those. Just note that the maximal term corresponds to the index $n=R^2$ (give or take one to get an integer) and that $R$ adjacent terms on both sides have comparable sizes after which you have Gaussian decay like $e^{-(m-n)^2/R}$.\" followed by the correction \"Sorry, it should be $e^{-c(m-n)^2/R^2}$.\" That is the complete maximal-term/Gaussian-decay argument for the limit being zero, given on the question page.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman"
+   ],
+   "issue": 198477
+  },
+  "mo-330234": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/330234,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198501"
+   ],
+   "reason": "Community review (issue 198501): **Statement fidelity: faithful.** The MathOverflow question (https://mathoverflow.net/questions/330234, asked 2019-04-28, no answers or comments) asks: Is it the case that, given a number of marginal constraints, if there exists a distribution which satisfies these constraints then there exists one which has support on the intersection of all the extended supports of the marginals? The Lean statement gives the negative answer on three bits: [code] Because `m 0`, every extended support is the whole cube. `hasMarginals` fixes all three 2-bit marginals ({1,2}, {1,3}, {2,3}). A distribution with support containing the intersection must be zero nowhere, but the theorem says no such distribution exists. The asker notes that containment in the intersection is automatic, and the title asks for the \"largest support\", so \"support equal to the intersection\" is the intended reading. Setting all three marginals to the same `m` picks one concrete counterexample, which is fine for an existence claim. I see no issue with the statement or the proof. **Already known.** S. E. Fienberg and A. Rinaldo, *Maximum likelihood estimation in log-linear models*, Ann. Statist. 40(2) (2012), doi:10.1214/12-AOS9…",
+   "reporter": "jwiedeman",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198501
+  },
+  "mo-371920": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/371920",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-371920.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-371920.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198521"
+   ],
+   "reason": "Community review (issue 198521): Live comments on https://mathoverflow.net/questions/371920 verify verbatim that `fedja` (Fedor Nazarov) refuted the question: \"take any \\psi with integral 1 supported on (-1,1) with integral 1 and put f_n(x,y) = n\\psi(nx - ny + 2), say\" followed by \"Just make \\psi a positive constant on (1,3) then and descend a bit later staying positive, if you wish.\" Thus `OMA.S_mo_371920.main` formalizes an already-disproved MO question, even though `proofs/mo-371920.lean` instantiates `ff` with `exp(-t^4)`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-371920.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-371920.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198521
   }
  },
  "checked": {
@@ -52450,6 +52696,47 @@
     "mradon1337"
    ],
    "issue": 198372
+  },
+  "mse-2285471": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://math.stackexchange.com/questions/2285471",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198453"
+   ],
+   "reason": "Community review (issue 198453): **Source.** https://math.stackexchange.com/questions/2285471 (\"Does Chaitin's constant have infinitely many prime prefixes?\", asked 2017, 0 answers according to the Stack Exchange API today). The question defines f(n) = ⌊2ⁿ·Ω⌋ and asks \"if f(n) can have infinitely many prime values\". The asker expected the answer no, tried to prove it by compression, and showed that sets sparser than the primes, with density O((log n)^{-1-ε}), meet the prefixes of Ω only finitely often. **Statement** (`statements/mse-2285471.lean`): [code] - `IsPrefixFreeMachine`: partial recursive, and no halting program is a proper prefix of another halting program. This is the standard self-delimiting machine. - `IsOptimalMachine`: prefix-free, and it simulates every prefix-free machine with an additive overhead on program length. This is the usual optimality (universality up to a constant) that defines Chaitin's Ω_U. - `haltingProbability`: Σ over halting programs of 2^{-|p|}. This is Ω_U. - `⌊2ⁿ·Ω⌋₊` is the asker's f(n). **Match.** The asker asks whether f(n) *can* have infinitely many prime values, and `main` says yes for some optimal machine. That is a faithful affirmative answer to the question as posed, an…",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198453
+  },
+  "oeis-a393615": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198506"
+   ],
+   "reason": "Community review (issue 198506): **Finding, in detail.** The statement faithfully formalises the asymptotic claim n^3 - a(n) ~ C n^(3/2) for some constant C 0, and the proof establishes it with C = 4 exactly. Note for readers of the entry: the conjectured value \"C approximately 5.3\" is a finite-range estimate, not the limit. My own computations give (n^3 - a(n))/n^(3/2) = 5.21 at n = 43, 5.20 at n = 100, 4.87 at n = 1000 and 4.50 at n = 10000, falling slowly towards 4. The statement deliberately leaves the numerical value out, and I consider that the right reading. I am fairly confident in this confirmation. **Pull request.** #102279 (simondev-yt-bot, merged 2026-12-01 17:02 UTC). The statement was added by Sudharsan Rajendiran in commit fcbd99c (2026-11-29). **Source.** OEIS A393615 (Dimas Saputra, Mar 29 2026; entry unchanged since 2026-04-09), \"a(n) is the largest integer m such that every integer from 1 to m can be represented as a sum of at most n squares from the set {1^2, 2^2, 3^2, ..., n^2}.\", offset 1. Formula line (unsigned, part of the submission): n^3 - a(n) ~ C*n^(3/2) with C approximately 5.3 (conjectured, based on empirical data up to n = 100). **Statement.** [code] - `Rep` gives multiplicities c i…",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 198506
+  },
+  "oeis-a400582": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198513"
+   ],
+   "reason": "Community review (issue 198513): **Finding, in detail.** The statement formalises Eric S. Egge's conjecture: A400582(n) counts the permutations of length 2n that are invariant under reverse-complement, rc-simple, and avoid 2413. I brute-forced the Lean definitions for n = 0..6. They give exactly the listed terms, and for n = 3 they give the eight permutations of the entry's example. The proof is a long generating-function argument, which the kernel checks. I found no earlier proof. I am fairly confident in this confirmation. **Pull request.** #104492 (rodolfoquint, merged 2026-12-01 17:20 UTC). The statement was added by Sudharsan Rajendiran in commit 12090a1 (2026-11-29). **Source.** OEIS A400582 (Eric S. Egge, Sep 30 2026; entry created 2026-10-14), \"Convolution of the number of dissections of a convex (n+2)-gon into triangles and quadrilaterals by nonintersecting diagonals (A001002).\", offset 0. The comment (unsigned, part of Egge's submission): Conjecturally, a(n) is the number of rc-simple permutations of length 2n which are invariant under the reverse-complement map and which avoid 2413 (or equivalently, 3142). Here we say a permutation of length 2n which is invariant under the reverse-complement map is rc-s…",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198513
   }
  }
 }
