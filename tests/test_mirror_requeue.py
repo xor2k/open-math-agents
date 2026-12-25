@@ -64,6 +64,14 @@ class MirrorRequeueMock(unittest.TestCase):
         (self.site / "mirror_requeue_fail").unlink()
         self.assertEqual(self.report(), [200, dict(ok=True, updated=1)])
 
+    def test_reason_length_limit(self):
+        for reason in ("", " ", "x" * 241):
+            self.assertEqual(self.post(dict(action="mirror_requeue", seqs=[1], acceptances=[self.identity],
+                                            reason=reason)), [400, dict(error="bad_request")])
+        self.assertEqual(len(self.post(dict(action="mirror_pending", limit=10))[1]["files"]), 1)
+        self.assertEqual(self.post(dict(action="mirror_requeue", seqs=[1], acceptances=[self.identity],
+                                       reason="x" * 240)), [200, dict(ok=True, updated=1)])
+
     def test_switches_invalid_identity_and_completed_mirror(self):
         self.assertEqual(self.post(dict(action="mirror_requeue", seqs=[1], reason="test"))[0], 400)
         for marker, code in (("mirror_off", 404), ("mirror_kill", 409)):
@@ -72,6 +80,30 @@ class MirrorRequeueMock(unittest.TestCase):
             (self.site / marker).unlink()
         self.assertEqual(self.post(dict(action="mirrored", seqs=[1], mirror_sha="a" * 40))[0], 200)
         self.assertEqual(self.report(), [200, dict(ok=True, updated=0)])
+
+    def test_body_unreadable_blocked_and_parking(self):
+        id2 = {**self.identity, "seq": 2, "hzSeq": 48}
+        (self.site / "mirror_pending.json").write_text(json.dumps([
+            dict(seq=1, acceptance=self.identity),
+            dict(seq=2, acceptance=id2),
+        ]))
+        (self.site / "mirror_unreadable").write_text("1\n")
+        st, p = self.post(dict(action="mirror_pending", limit=10))
+        self.assertEqual((st, p["files"], p.get("more"), p.get("parked"), p.get("blocked")),
+                         (200, [], True, 0, dict(seq=1, acceptance=self.identity, reason="missing")))   # (the site names the miss)
+        self.assertEqual(self.post(dict(action="mirror_body_unreadable", seqs=[1], acceptances=[{**self.identity, "claim": "other"}])),
+                         [200, dict(ok=True, tries=0, parked=False)])
+        for n in (1, 2):
+            self.assertEqual(self.post(dict(action="mirror_body_unreadable", seqs=[1], acceptances=[self.identity], park_after=3)),
+                             [200, dict(ok=True, tries=n, parked=False)])
+        self.assertEqual(self.post(dict(action="mirror_body_unreadable", seqs=[1], acceptances=[self.identity], park_after=3)),
+                         [200, dict(ok=True, tries=3, parked=True)])
+        # Idempotent once parked; mirror_pending now skips seq 1 and returns seq 2 with parked=1.
+        self.assertEqual(self.post(dict(action="mirror_body_unreadable", seqs=[1], acceptances=[self.identity], park_after=3)),
+                         [200, dict(ok=True, tries=3, parked=True)])
+        st, p = self.post(dict(action="mirror_pending", limit=10))
+        self.assertEqual((st, [r["seq"] for r in p["files"]], p.get("more"), p.get("parked"), p.get("blocked")),
+                         (200, [2], None, 1, None))
 
 
 if __name__ == "__main__":

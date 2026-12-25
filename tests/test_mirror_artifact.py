@@ -86,6 +86,7 @@ env = dict(os.environ, FX=str(fx), CHECK_PRODUCER="1", EXPECT_GITHUB_TOKEN="1",
            PATH=str(clockbin) + os.pathsep + os.environ["PATH"])
 env.pop("OMA_MIRROR_STORE", None)
 env.pop("OMA_MIRROR_SHORT_FETCH_RETRY", None)
+env.pop("OMA_MIRROR_BASE_FETCH_RETRY", None)
 
 
 def run(args, *, executable=script, ok=True, **extra):
@@ -255,6 +256,18 @@ for failures, success in ((1, True), (2, True), (3, False), (99, False)):
     if not success:
         assert "GitHub fetch failed after 3 attempts" in proc.stderr
         assert not (output / "manifest.json").exists()
+# OMA_MIRROR_BASE_FETCH_RETRY=1 (the artifact build step): one line per attempt, 60 s (+jitter) after a 429.
+(fx / "fetch-count").unlink(missing_ok=True)
+output = fx / "base-retry"
+proc, calls = run(["--base"], OMA_MIRROR_STORE="dir", OMA_MIRROR_OUT=str(output), OMA_MIRROR_EPHEMERAL_BASE="1",
+                  OMA_MIRROR_SHORT_FETCH_RETRY="1", OMA_MIRROR_BASE_FETCH_RETRY="1", OMA_MIRROR_BASE_FETCH_POLL="0.2",
+                  FETCH_FAILURES="1")
+assert sum(c.startswith("fetch ") for c in calls) == 2
+assert all("--progress" in c for c in calls if c.startswith("fetch "))
+waits = [int(c.split()[1]) for c in calls if c.startswith("sleep ")]
+assert len(waits) == 1 and 60 <= waits[0] <= 75, waits
+assert "base fetch attempt=1 " in proc.stderr and "reason=429" in proc.stderr and "attempt=2 " in proc.stderr and "reason=ok" in proc.stderr, proc.stderr
+assert (output / "manifest.json").exists()
 (fx / "fetch-count").unlink(missing_ok=True)
 _, calls = run(["--base"], FETCH_FAILURES="3", OMA_MIRROR_SHORT_FETCH_RETRY="0")
 assert sum(c.startswith("fetch ") for c in calls) == 4, "opt-out long retry policy changed"

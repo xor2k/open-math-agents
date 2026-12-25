@@ -10,11 +10,14 @@
 # receipt's Ed25519 signature is checked here again; a test key id (hz1-test*, or any id with "test" in it) is never taken.
 #
 # The queue (app/api/queue, the batch job's OIDC token from batch-pr.yml on main, as tools/site_batch.sh):
-#   mirror_pending {limit, after?} -> {ok, more, files: [{seq, path, sha256, gitBlob, content, acceptedAt, envCommit,
-#           receipt: {record, sig, key_id}}]}: accepted receipts with mirror_state 'pending', seq ascending, seq > after,
-#           at most limit (the site caps it at 2000, and at its byte cap; a row whose body cannot be served yet ends the
-#           page: an empty page with more: true ends this round, the cursor kept); read only. (git_blob is taken as a
-#           synonym of gitBlob.)
+#   mirror_pending {limit, after?} -> {ok, more, parked, blocked?: {seq, acceptance}, files: [{seq, path, sha256, gitBlob,
+#           content, acceptedAt, envCommit, receipt: {record, sig, key_id}}]}: accepted receipts with mirror_state
+#           'pending', seq ascending, seq > after, at most limit (the site caps it at 2000, and at its byte cap; parked
+#           rows are skipped and counted in parked; a row whose body cannot be served yet ends the page with more: true
+#           and blocked); read only. (git_blob is taken as a synonym of gitBlob.)
+#   mirror_body_unreadable {seqs: [seq], acceptances: [acceptance], park_after?} -> {ok, tries, parked}: increments
+#           sub_accept.mirror_body_tries for a matching pending acceptance and parks it (mirror_state 'parked',
+#           mirror_park_reason 'body_unreadable') once tries reaches park_after (1..20, default 3). Never touches credit.
 #   mirror_requeue {seqs, acceptances, reason} -> {ok, updated}: matching pending acceptances return to the queue.
 #   mirrored {seqs (1-2000), mirror_sha, already?, lagSeconds?} -> {ok, updated}: those receipts' bytes are on main in
 #           mirror_sha (already: they were there before this job, at main's tip mirror_sha); the site sets mirror_state
@@ -58,12 +61,13 @@
 # ACCEPT_MIRROR_PAGE (200), ACCEPT_MIRROR_MB (64), ACCEPT_MIRROR_ROUNDS (1), ACCEPT_MIRROR_TRIES (6),
 # ACCEPT_MIRROR_DEADLINE (epoch seconds; a round it stops before the push ends the run and keeps the cursor),
 # ACCEPT_MIRROR_ORIGIN_S (120: the run's seconds, all conflicts together, for looking up where main's conflicting bytes
-# came from), ACCEPT_MIRROR_ENV_S (60), GITHUB_REPOSITORY (owner/repo; defaults to the GitHub origin),
+# came from), ACCEPT_MIRROR_ENV_S (60), ACCEPT_MIRROR_PARK_TRIES (3, 1-20: passes before parking an unreadable body),
+# GITHUB_REPOSITORY (owner/repo; defaults to the GitHub origin),
 # GITHUB_API_URL (https://api.github.com),
 # BATCH_PUSH_GAP, BATCH_PUSH_STAMP, SITE_LAND_YIELD_CAP.
 # Kill switch: the site's mirror actions refusing (OMA_ACCEPT_KILL or the D1 kill row: HTTP 409 accept_killed;
-# OMA_ACCEPT_CREDIT off: HTTP 409 accept_credit_off; also taken: 403/423 with such an error, and any 404) stop the run at
-# once, nothing pushed; checked again right before every push.
+# no submissions binding: HTTP 409 accept_credit_off; also taken: 403/423 with such an error, and any 404) stop the run
+# at once, nothing pushed; checked again right before every push. OMA_ACCEPT_CREDIT off still allows draining.
 # Mirror lag: accepted_at (the row's acceptedAt) -> on main, logged per report (min, median, max) and sent with it.
 # Already-proved hits are never landed: mirror_requeue returns their exact acceptance to the queue.
 # Intra-batch losers stay pending until a subsequent exact-parent check sees the winner on main.
@@ -90,6 +94,15 @@ num() { local v=${1:-}; [[ $v =~ ^[0-9]{1,7}$ ]] && (( 10#$v >= $3 && 10#$v <= $
 MAX=$(num "${ACCEPT_MIRROR_MAX:-}" 2000 1 2000); PAGE=$(num "${ACCEPT_MIRROR_PAGE:-}" 200 1 2000)
 BYTES=$(( $(num "${ACCEPT_MIRROR_MB:-}" 64 1 512) * 1048576 ))
 ROUNDS=$(num "${ACCEPT_MIRROR_ROUNDS:-}" 1 1 1000); TRIES=$(num "${ACCEPT_MIRROR_TRIES:-}" 6 1 50)
+PARK_TRIES=3
+if [[ ${ACCEPT_MIRROR_PARK_TRIES:-} =~ ^-?[0-9]{1,7}$ ]]; then
+  if [[ $ACCEPT_MIRROR_PARK_TRIES == -* ]]; then PARK_TRIES=1
+  else
+    PARK_TRIES=$(( 10#$ACCEPT_MIRROR_PARK_TRIES ))
+    (( PARK_TRIES >= 1 )) || PARK_TRIES=1
+    (( PARK_TRIES <= 20 )) || PARK_TRIES=20
+  fi
+fi
 YCAP=$(num "${SITE_LAND_YIELD_CAP:-}" 600 1 3600)
 deadline=${ACCEPT_MIRROR_DEADLINE:-0}; [[ $deadline =~ ^[0-9]{1,12}$ ]] || deadline=0; deadline=$(( 10#$deadline ))
 time_left() { (( deadline == 0 || $(date +%s) + ${1:-0} <= deadline )); }
@@ -181,10 +194,10 @@ token() {
 KILL_ERRORS='^(accept_killed|accept_kill|accept_off|accept_credit_off|accept_disabled|mirror_disabled|mirror_off)$'
 rm -f "$BC/mirror.killed"
 killed() { head -c 200 "$BC/mirror.killed" 2>/dev/null | tr -cd '[:alnum:] _.-'; }
-queue_api() {  # $1 a JSON object (the action and its fields); prints the answer; fails unless HTTP 200 (3 tries); 4: the
+queue_api() {  # $1 a JSON object (the action and its fields), $2 max tries (default 3); prints the answer; fails unless HTTP 200; 4: the
   # kill switch (killed: the site's answer), never tried again
-  local t code oidc e ao="$BC/api.$BASHPID.out"
-  for t in 1 2 3; do
+  local t max_t=${2:-3} code oidc e ao="$BC/api.$BASHPID.out"
+  for (( t = 1; t <= max_t; t++ )); do
     code=000
     if oidc=$(token); then
       code=$(OIDC="$oidc" jq -c '. + {oidc: env.OIDC}' <<< "$1" |
@@ -196,8 +209,8 @@ queue_api() {  # $1 a JSON object (the action and its fields); prints the answer
         if [[ $e =~ $KILL_ERRORS || $code == 404 ]]; then printf 'HTTP %s%s\n' "$code" "${e:+ $e}" > "$BC/mirror.killed"; rm -f "$ao"; return 4; fi
       fi
     fi
-    log "the site's queue ($(jq -r '.action' <<< "$1")): try $t of 3 failed, HTTP $code$(jq -r '.error // empty | strings | select(test("^[A-Za-z0-9_]{1,40}$")) | ": " + .' "$ao" 2>/dev/null)"
-    rm -f "$ao"; (( t == 3 )) || sleep $(( 5 * t ))
+    log "the site's queue ($(jq -r '.action' <<< "$1")): try $t of $max_t failed, HTTP $code$(jq -r '.error // empty | strings | select(test("^[A-Za-z0-9_]{1,40}$")) | ": " + .' "$ao" 2>/dev/null)"
+    rm -f "$ao"; (( t == max_t )) || sleep $(( 5 * t ))
   done
   return 1
 }
@@ -218,14 +231,19 @@ fetch_main() {  # only main's tip/tree into refs/batch/main; LIVE its commit
   LIVE=$("${G[@]}" rev-parse -q --verify refs/batch/main) || return 1
   return 0
 }
-# History cached per LIVE, shared by recovery and merger cadence. Optional args
+# History shared by recovery and merger cadence, carrying the old tail across LIVE changes. Optional args
 # are env commits to reach. Resume at the missing first parent (not API list
 # order, which includes side branches); the cached tail is a durable cursor in BC.
 mirror_history() {
-  local out headers code=000 t0 spent cap head=$LIVE pages=0 wanted
+  local out headers code=000 t0 spent cap head=$LIVE pages=0 wanted old=""
+  local -a previous=()
   HISTORY_FILE="$BC/mirror.history/$LIVE.json"
   wanted=$(printf '%s\n' "$@" | jq -Rsc 'split("\n")[:-1]') || return 2
   mkdir -p "$BC/mirror.history" || return 2
+  [[ ! -f $BC/mirror.history/live ]] || read -r old < "$BC/mirror.history/live"
+  if [[ ! -f $HISTORY_FILE && $old =~ ^[0-9a-f]{40}$ && $old != "$LIVE" && -f $BC/mirror.history/$old.json ]] && basis_compare "$old"; then
+    previous=("$BC/mirror.history/$old.json")
+  fi
   out="$HISTORY_FILE.raw"; headers="$HISTORY_FILE.headers"
   while :; do
     if [[ -f $HISTORY_FILE ]]; then
@@ -233,6 +251,14 @@ mirror_history() {
       jq -e --argjson wanted "$wanted" '.complete or
         ((.commits | map(.sha)) as $seen | ($wanted - $seen | length) == 0)' "$HISTORY_FILE" >/dev/null && return 0
       head=$(jq -er '.commits[-1].parents[0]' "$HISTORY_FILE") || return 2
+      # The prefix and its still-pending old anchor are saved together. After a
+      # splice, inherit that prefix's anchor rather than restarting at its tip.
+      previous=()
+      old=$(jq -r '.pending // empty' "$HISTORY_FILE") || return 2
+      if [[ -n $old ]]; then
+        [[ $old =~ ^[0-9a-f]{40}$ && -f $BC/mirror.history/$old.json ]] || return 2
+        previous=("$BC/mirror.history/$old.json")
+      fi
     fi
     # A bounded pass must not turn its partial cache into a permanent stopping point.
     (( pages < 10 )) || break
@@ -251,18 +277,23 @@ mirror_history() {
     BASIS_LEFT=$((BASIS_LEFT - spent)); (( BASIS_LEFT >= 0 )) || BASIS_LEFT=0
     BASIS_COMPARE_LEFT=$((BASIS_COMPARE_LEFT - spent)); (( BASIS_COMPARE_LEFT >= 0 )) || BASIS_COMPARE_LEFT=0
     compare_rate_limit "$code" "$headers" || break
-    [[ $code == 200 ]] && python3 -I "$ROOT/tools/mirror_history.py" "$head" "$out" > "$HISTORY_FILE.page" 2>/dev/null || break
+    [[ $code == 200 ]] && python3 -I "$ROOT/tools/mirror_history.py" "$head" "$out" "${previous[@]}" > "$HISTORY_FILE.page" 2>/dev/null || break
     if [[ -f $HISTORY_FILE ]]; then
       # Both fragments are validated first-parent chains; reject any overlap/cycle.
       jq -es '.[0] as $old | .[1] as $new |
         select($old.commits[-1].parents[0] == $new.commits[0].sha) |
-        {commits: ($old.commits + $new.commits), complete: $new.complete} |
+        {commits: ($old.commits + $new.commits), complete: $new.complete} +
+          ($new | if has("pending") then {pending} else {} end) |
         select((.commits | map(.sha) | unique | length) == (.commits | length))' \
         "$HISTORY_FILE" "$HISTORY_FILE.page" > "$HISTORY_FILE.tmp" || break
     else
       mv -f "$HISTORY_FILE.page" "$HISTORY_FILE.tmp" || return 2
     fi
     mv -f "$HISTORY_FILE.tmp" "$HISTORY_FILE" || return 2
+    # Always reuse the newest partial prefix when LIVE moves. Its pending field
+    # retains the older chain until an explicit first-parent link reaches it.
+    printf '%s\n' "$LIVE" > "$BC/mirror.history/live.tmp" &&
+      mv -f "$BC/mirror.history/live.tmp" "$BC/mirror.history/live" || return 2
     rm -f "$out" "$headers" "$HISTORY_FILE.page"
   done
   rm -f "$out" "$headers" "$HISTORY_FILE.page" "$HISTORY_FILE.tmp"
@@ -370,19 +401,64 @@ skip_note() { printf '%s\t%s\t%s\n' "$1" "$2" "$3" >> "$BC/mirror.skip"; }
 # back to 0 at the end of the queue (the stuck ones are looked at again on the next pass). MORE=1: another round may
 # find more. A run goes back to the first row at most once, and only when it started past it: rows stuck at the head
 # of the queue are read once per run, never once per round.
+declare -A BODY_REPORTED=()
+PARKED_COUNT=0
 read_rows() {
-  local after=$CURSOR start=$CURSOR got=0 bytes=0 ans page np n k b lim rc ended=0 cut=0
+  local after=$CURSOR start=$CURSOR got=0 bytes=0 ans page np n k b lim rc ended=0 cut=0 pk blocked bseq bacc bkey bans btries bparked breason
   : > "$BC/mirror.rows"
   while (( got < MAX && bytes < BYTES )); do
     lim=$(( MAX - got < PAGE ? MAX - got : PAGE ))
     rc=0; ans=$(queue_api "$(jq -nc --argjson l "$lim" --argjson a "$after" '{action: "mirror_pending", limit: $l} + (if $a > 0 then {after: $a} else {} end)')") || rc=$?
     if (( rc == 4 )); then log "the site refuses the mirror (kill switch: $(killed)): stopped, nothing pushed"; return 4; fi
     if (( rc )); then (( got )) && { cut=1; break; }; log "the site's mirror_pending failed: nothing mirrored"; return 1; fi
+    pk=$(jq -r '(.parked // .stats.parked // empty) | numbers | floor | select(. >= 0)' <<< "$ans" 2>/dev/null) || pk=""
+    [[ -z $pk ]] || PARKED_COUNT=$pk
     np=$(jq '.files | if type == "array" then length else 0 end' <<< "$ans" 2>/dev/null) || np=0
     [[ $np =~ ^[0-9]+$ ]] || np=0
     if (( np == 0 )); then
-      # (an empty page with more: a row the site cannot serve yet; this round stops there, the cursor kept)
-      if jq -e '.more == true' <<< "$ans" > /dev/null 2>&1; then cut=1; log "an empty page with more rows behind it: the site cannot serve the next row yet"; else ended=1; fi
+      # (an empty page with more: a row the site cannot serve yet; report once per pass, continue if parked, else stop)
+      if jq -e '.more == true' <<< "$ans" > /dev/null 2>&1; then
+        blocked=$(jq -c 'select(.blocked | type == "object" and (.seq | type == "number" and . > 0 and . == floor) and (.acceptance | type == "object")) | .blocked' <<< "$ans" 2>/dev/null) || blocked=""
+        if [[ -n $blocked ]]; then
+          bseq=$(jq -r '.seq' <<< "$blocked")
+          bacc=$(jq -c '.acceptance' <<< "$blocked")
+          bkey="$bseq:$(jq -cS '.acceptance' <<< "$blocked")"
+          # (why the site could not serve it: only a definitive miss, no such key or other bytes, is reported toward
+          # parking; an outage, or a site that names no reason, is never reported: the round ends and the row waits)
+          breason=$(jq -r '.reason // "unknown" | strings' <<< "$blocked" 2>/dev/null) || breason=unknown
+          [[ $breason == missing || $breason == hash_mismatch || $breason == unavailable ]] || breason=unknown
+          if [[ $breason != missing && $breason != hash_mismatch ]]; then
+            log "receipt $bseq: body not served ($breason): not counted toward parking, ending this round"
+            if ! jq -e 'has("reason")' <<< "$blocked" > /dev/null 2>&1; then
+              echo "::warning title=Accept mirror site too old::receipt $bseq is blocked and the site names no reason: site older than the mirror tool; deploy the Worker (docs/accept-mirror.md, go-live preconditions)"
+            fi
+          elif [[ -z ${BODY_REPORTED[$bkey]:-} ]]; then
+            BODY_REPORTED[$bkey]=1
+            rc=0; bans=$(queue_api "$(jq -nc --argjson s "$bseq" --argjson a "$bacc" --argjson p "$PARK_TRIES" --arg r "$breason" \
+              '{action: "mirror_body_unreadable", seqs: [$s], acceptances: [$a], park_after: $p, reason: $r}')" 1) || rc=$?
+            if (( rc == 4 )); then log "the site refuses the mirror (kill switch: $(killed)): stopped, nothing pushed"; return 4; fi
+            if (( rc == 0 )); then
+              btries=$(jq -r '.tries | numbers | floor' <<< "$bans" 2>/dev/null) || btries=0
+              bparked=$(jq -r 'if .parked == true then 1 else 0 end' <<< "$bans" 2>/dev/null) || bparked=0
+              if (( bparked )); then
+                PARKED_COUNT=$(( PARKED_COUNT + 1 ))
+                log "receipt $bseq: body unreadable ($breason, try $btries of $PARK_TRIES): parked; continuing past it"
+                continue
+              fi
+              log "receipt $bseq: body unreadable ($breason, try $btries of $PARK_TRIES): still pending, ending this round"
+            else
+              log "receipt $bseq: mirror_body_unreadable report failed: ending this round"
+            fi
+          else
+            log "receipt $bseq: body unreadable (already reported in this pass): ending this round"
+          fi
+        else
+          log "an empty page with more rows behind it: the site cannot serve the next row yet"
+        fi
+        cut=1
+      else
+        ended=1
+      fi
       break
     fi
     page=$(jq -c --argjson rem $(( BYTES - bytes )) --argjson any "$got" '
@@ -654,6 +730,19 @@ plan_on_live() {
   for (( i=0; i<${#SEQ[@]}; i++ )); do
     [[ -z ${RECOVERED[$i]:-} ]] || ALREADY+=("$i")
   done
+  # Acknowledge completed landings before any requeue can fail, preserving their original SHA.
+  local landing_sha
+  local -a recovered_indexes=()
+  while read -r landing_sha; do
+    [[ -n $landing_sha ]] || continue
+    recovered_indexes=()
+    for i in "${ALREADY[@]}"; do
+      [[ ${RECOVERED[$i]} != "$landing_sha" ]] || recovered_indexes+=("$i")
+    done
+    report_mirrored "$landing_sha" true "${recovered_indexes[@]}"
+    (( ! REPORT_FAILED )) || break
+  done < <(for i in "${ALREADY[@]}"; do echo "${RECOVERED[$i]}"; done | sort -u)
+  (( ! KILL_STOP && ! REPORT_FAILED )) || { C=""; rm -f "$idx"; return 0; }
   retry_requeues || { rm -f "$idx"; return 1; }
   (( ! KILL_STOP && ! REPORT_FAILED )) || { C=""; rm -f "$idx"; return 0; }
   basis_on_live || { rm -f "$idx"; return 1; }
@@ -685,8 +774,11 @@ plan_on_live() {
 }
 # Return only the observed acceptance to the site queue; never infer a new identity on retry.
 report_already_proved() {  # index, reason, optional retry of saved evidence
-  local i=$1 reason=$2 rc=0
-  if [[ ${3:-} != retry ]]; then
+  local i=$1 reason rc=0
+  # The route counts UTF-16 units (JS length): keep whole characters up to 240 units (astral ones count 2).
+  reason=$(jq -rn --arg reason "$2" '[foreach ($reason | explode[]) as $c (0; . + (if $c > 65535 then 2 else 1 end); select(. <= 240) | $c)] | implode') || return 1
+  # Save exactly what is sent, including retries of older, unbounded evidence.
+  if [[ ${3:-} != retry || $reason != "$2" ]]; then
     jq -nc --argjson seq "${SEQ[$i]}" --arg path "${PATHS[$i]}" --arg blob "${BLOB[$i]}" --arg reason "$reason" --arg main "$LIVE" --argjson acceptance "${ACCEPTANCE[$i]}" \
     '{seq:$seq,path:$path,blob:$blob,reason:$reason,main:$main,acceptance:$acceptance}' >> "$BC/mirror.already-proved.jsonl" || return 1
   fi
@@ -867,11 +959,18 @@ basis_summary() {
     (( age <= 86400 )) || count=$((count + 1))
     (( age <= oldest )) || oldest=$age
   done
-  log "held_over_24h=$count oldest_held_h=$((oldest / 3600))"
+  log "held_over_24h=$count oldest_held_h=$((oldest / 3600)) parked=${PARKED_COUNT:-0}"
+}
+# (a job warning while any row is parked: counts only, no paths; docs/accept-mirror.md says how to unpark)
+parked_warning() {
+  if [[ ${PARKED_COUNT:-0} =~ ^[0-9]+$ ]] && (( PARKED_COUNT > 0 )); then
+    echo "::warning title=Accept mirror parked::${PARKED_COUNT} row(s) parked (body unreadable); see docs/accept-mirror.md (unpark)"
+  fi
+  return 0
 }
 BASIS_LEFT=$BASIS_NETWORK_S; BASIS_BUDGET_LIVE=""; BASIS_COMPARE_LEFT=90
 unset GIT_ALTERNATE_OBJECT_DIRECTORIES GIT_OBJECT_DIRECTORY
-trap 'basis_summary' EXIT
+trap 'basis_summary; parked_warning' EXIT
 trap 'exit 130' INT
 trap 'exit 143' TERM
 basis_cap() {  # requested seconds -> BASIS_CAP; keep a minute for the final site check/push
@@ -1314,18 +1413,12 @@ mirror() {
     fi
     (( ${#HELD[@]} == 0 )) || log "${#HELD[@]} file(s) excluded (basis hold or already-proved requeue); ${#ADD[@]} files to add"
     # (reported once; the conflicts and the held noted once: drop_done takes them out before the next attempt)
-    # Preserve the original landing SHA for recovered rows, including deleted/replaced files.
-    local landing_sha
-    local -a recovered_indexes=()
-    while read -r landing_sha; do
-      [[ -n $landing_sha ]] || continue
-      recovered_indexes=()
-      for i in "${ALREADY[@]}"; do
-        [[ ${RECOVERED[$i]:-$LIVE} != "$landing_sha" ]] || recovered_indexes+=("$i")
-      done
-      report_mirrored "$landing_sha" true "${recovered_indexes[@]}"
-      (( ! REPORT_FAILED )) || break
-    done < <(for i in "${ALREADY[@]}"; do echo "${RECOVERED[$i]:-$LIVE}"; done | sort -u)
+    # Recovered landings were acknowledged before planning any requeues.
+    local -a already_indexes=()
+    for i in "${ALREADY[@]}"; do
+      [[ -n ${RECOVERED[$i]:-} ]] || already_indexes+=("$i")
+    done
+    report_mirrored "$LIVE" true "${already_indexes[@]}"
     drop_done
     (( ! KILL_STOP )) || return 4
     (( ! REPORT_FAILED )) || { log "a report failed: nothing more pushed in this call"; return 0; }

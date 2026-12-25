@@ -35,6 +35,8 @@ base_phase=${OMA_MIRROR_BASE_PHASE:-both}
 : "${OMA_MIRROR_EPHEMERAL_BASE:=0}"
 : "${OMA_MIRROR_SHORT_FETCH_RETRY:=1}"  # 1: at most 3 fetch tries (5 s, 15 s backoff); 0: the old long backoff
 [[ $OMA_MIRROR_SHORT_FETCH_RETRY == 0 || $OMA_MIRROR_SHORT_FETCH_RETRY == 1 ]] || exit 1
+: "${OMA_MIRROR_BASE_FETCH_RETRY:=0}"  # 1 (--base only): base_fetch_main below replaces both policies
+[[ $OMA_MIRROR_BASE_FETCH_RETRY == 0 || $OMA_MIRROR_BASE_FETCH_RETRY == 1 ]] || exit 1
 [[ $OMA_MIRROR_EPHEMERAL_BASE == 0 || ( $OMA_MIRROR_EPHEMERAL_BASE == 1 && $mode == --base && $OMA_MIRROR_STORE == dir ) ]] || {
   echo 'ephemeral base requires the opt-in dir base build' >&2; exit 1;
 }
@@ -579,8 +581,81 @@ if [[ $mode == --base ]]; then
   if [[ $(git -C "$repo" config --get remote.origin.promisor || true) == true ]]; then fetch_flags=(--refetch --no-filter); fi
 fi
 fetch_cap=600; [[ $mode != --base ]] || fetch_cap=3600
+[[ $mode != --base || $OMA_MIRROR_BASE_FETCH_RETRY != 1 ]] || fetch_cap=${OMA_MIRROR_BASE_FETCH_BUDGET:-5400}
+[[ $fetch_cap =~ ^[1-9][0-9]{1,5}$ ]] || { echo 'OMA_MIRROR_BASE_FETCH_BUDGET must be 10-999999 seconds' >&2; exit 1; }
+# BEGIN base_fetch_main (tests/test_mirror_fetch_retry.sh sources this block)
+# The --base GitHub fetch: each attempt may use the whole remaining budget (OMA_MIRROR_BASE_FETCH_ATTEMPT
+# caps it; 0, the default, means no cap) and is killed when it stops making progress (stderr --progress
+# output and objects/pack bytes both still for 180 s, until this attempt has written a pack index); 429 and other transient
+# failures back off 60, 120, 240, 480 s (+jitter) until the overall budget (fetch_cap) runs out.
+# One line per attempt: attempt= elapsed= limit= bytes= reason=. Sets ok and attempt like fetch_main.
+base_fetch_main() {
+  local cap=${OMA_MIRROR_BASE_FETCH_ATTEMPT:-0} stall=${OMA_MIRROR_BASE_FETCH_STALL:-180}
+  local poll=${OMA_MIRROR_BASE_FETCH_POLL:-5} delay=${OMA_MIRROR_BASE_FETCH_BACKOFF:-60}
+  local t0=$SECONDS objdir errf pid rc reason bytes size0 size peak errsz last_seen last_change
+  local budget elapsed t_attempt pause killed pfd waited=0
+  objdir=$(git -C "$repo" rev-parse --path-format=absolute --git-path objects)
+  errf=$(mktemp "${work:-${TMPDIR:-/tmp}}/fetch-err.XXXXXX")
+  # Poll with read -t on an idle FIFO, not an external sleep.
+  rm -f "$errf.poll"; mkfifo -m 600 "$errf.poll"; exec {pfd}<> "$errf.poll"
+  ok=0; attempt=0
+  pack_bytes() { local f n=0; for f in "$objdir"/pack/*; do [[ ! -f $f ]] || n=$(( n + $(stat -c %s "$f" 2>/dev/null || echo 0) )); done; echo "$n"; }
+  # A pack index written during this attempt: the transfer is done and local checks may be quiet.
+  new_idx() { local f; for f in "$objdir"/pack/pack-*.idx; do [[ ! $f -nt $errf.mark ]] || return 0; done; return 1; }
+  while :; do
+    elapsed=$(( SECONDS - t0 )); (( elapsed >= waited )) || elapsed=$waited
+    budget=$(( fetch_cap - elapsed )); (( budget > 5 )) || break
+    (( cap == 0 || budget <= cap )) || budget=$cap
+    attempt=$(( attempt + 1 )); t_attempt=$SECONDS; killed=
+    if [[ $OMA_MIRROR_STORE == dir ]]; then
+      python3 -I "$here/mirror_artifact.py" space "$repo" bundle
+    fi
+    size0=$(pack_bytes); peak=$size0; : > "$errf"; touch "$errf.mark"
+    timeout -k 2 "$budget" git -C "$repo" -c protocol.version=2 -c gc.auto=0 -c maintenance.auto=false \
+      fetch --progress --no-tags "${fetch_flags[@]}" origin "+refs/heads/main:$ref" 2> "$errf" &
+    pid=$!; last_seen=-1:-1; last_change=$SECONDS
+    while kill -0 "$pid" 2>/dev/null; do
+      read -r -t "$poll" -u "$pfd" _ || :
+      kill -0 "$pid" 2>/dev/null || break
+      size=$(pack_bytes); errsz=$(stat -c %s "$errf" 2>/dev/null || echo 0); (( size <= peak )) || peak=$size
+      if [[ $size:$errsz != "$last_seen" ]]; then last_seen=$size:$errsz; last_change=$SECONDS
+      elif (( SECONDS - last_change >= stall )) && ! new_idx; then
+        # Before the pack lands, silence means a stalled transfer.
+        killed=stall; kill -TERM "$pid" 2>/dev/null || :; break
+      fi
+    done
+    rc=0; wait "$pid" || rc=$?
+    size=$(pack_bytes); (( size <= peak )) || peak=$size  # before a failed attempt's tmp packs are removed
+    if (( rc != 0 )) || [[ -n $killed ]]; then
+      # timeout(1) leads its own process group; no git helper may outlive the attempt or keep writing.
+      kill -KILL -- -"$pid" 2>/dev/null || :
+      rm -f -- "$objdir"/pack/tmp_pack_* "$objdir"/pack/tmp_idx_*
+    fi
+    bytes=$(( peak - size0 )); (( bytes >= 0 )) || bytes=0
+    if (( rc == 0 )); then reason=ok
+    elif [[ -n $killed ]]; then reason=$killed
+    elif (( rc == 124 || rc == 137 )); then reason=wall
+    elif grep -qiE 'repository not found|authentication failed|could not read username' "$errf"; then reason=fatal
+    elif grep -qiE 'HTTP[/ 0-9.]*429|returned error: 429|too many requests' "$errf"; then reason=429
+    else reason=rc$rc; fi
+    echo "oma-mirror: base fetch attempt=$attempt elapsed=$(( SECONDS - t_attempt ))s limit=${budget}s bytes=$bytes reason=$reason" >&2
+    if [[ $reason == ok ]]; then ok=1; break; fi
+    tr '\r' '\n' < "$errf" | grep -v -E '^(remote: )?(Counting|Compressing|Receiving|Resolving|Enumerating|Total)|^[[:space:]]*$' | tail -3 >&2 || :
+    [[ $reason != fatal ]] || break
+    pause=$(( delay + RANDOM % (delay / 4 + 1) ))
+    elapsed=$(( SECONDS - t0 )); (( elapsed >= waited )) || elapsed=$waited
+    (( elapsed + pause + 60 < fetch_cap )) || break  # no pause for a final attempt shorter than 60 s
+    echo "oma-mirror: GitHub fetch attempt=$attempt failed; retry in ${pause}s" >&2
+    sleep "$pause"; waited=$(( elapsed + pause ))
+    (( delay >= 480 )) || delay=$(( delay * 2 ))
+  done
+  exec {pfd}<&-
+  rm -f "$errf" "$errf.poll" "$errf.mark"
+}
+# END base_fetch_main
 fetch_main() {
   fetch_start=$SECONDS; waited=0; delay=30; ok=0; attempt=0
+  if [[ $mode == --base && $OMA_MIRROR_BASE_FETCH_RETRY == 1 ]]; then base_fetch_main; else
   [[ $OMA_MIRROR_SHORT_FETCH_RETRY != 1 ]] || delay=5
   while :; do
     elapsed=$(( SECONDS - fetch_start )); (( elapsed >= waited )) || elapsed=$waited
@@ -600,6 +675,7 @@ fetch_main() {
     if [[ $OMA_MIRROR_SHORT_FETCH_RETRY == 1 ]]; then delay=15
     else delay=$(( delay * 2 )); (( delay <= 600 )) || delay=600; fi
   done
+  fi
   (( ok )) || { echo "oma-mirror: GitHub fetch failed after $attempt attempts (budget ${fetch_cap}s); stopping" >&2; exit 1; }
   new_tip=$(git -C "$repo" rev-parse "$ref")
   fetched_now=$(date -u +%Y-%m-%dT%H:%M:%SZ)

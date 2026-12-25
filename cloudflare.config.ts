@@ -202,10 +202,10 @@ export default defineConfig({
       // a file accepted with a verified production receipt final at that acceptance (state 'accepted', credit owed, the
       // GitHub mirror later); "0" (default) as before. Only with the owner's and Julian's go.
       OMA_ACCEPT_CREDIT: bindings.text("0"),
-      // The kill switch of credit at acceptance (lib/acceptenv.ts): "1" refuses every accept write (shadow included) and
-      // the mirror's actions; rows already credited stay credited. The D1 row sub_meta 'accept_kill' (a runner re-check
-      // mismatch) does the same. Keep it "1" when turning OMA_ACCEPT_CREDIT off while accepted rows are not mirrored yet
-      // (their paths stay held as landed: lib/submitstore.ts acceptedUnmirrored).
+      // Emergency stop for credit at acceptance (lib/acceptenv.ts): "1" blocks accept writes (shadow included), mirror
+      // actions and acceptance payments; already-granted credit stays. The D1 row sub_meta 'accept_kill' (a runner
+      // re-check mismatch) does the same. For an ordinary turn-off, use docs/accept-mirror.md#turning-it-off: CREDIT=0,
+      // keep KILL=0 and no D1 kill row, then drain before stopping the mirror. Pending acceptances keep their paths held.
       OMA_ACCEPT_KILL: bindings.text("0"),
       // (hz1's production key, public, live since 18 Dec 2026: {"748a0fabf475b93f":"QoWIuWenDf9qNkxUM2XnDKtuJqvvPGZEjDzvmbzJ6J8="};
       // docs/accept-at-hz1.md. "{}" trusts no key: set it here only on the owner's decision)

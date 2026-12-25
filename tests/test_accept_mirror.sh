@@ -97,13 +97,31 @@ landed_files() { git --git-dir="$fx/origin.git" diff-tree -r --no-commit-id --na
 # The offline flow tests also replace the site's transport; production planning/reporting stays intact.
 # Other curl calls still reach the existing loopback mock site. No /proc or secret-bearing argv needed.
 REALCURL=$(command -v curl); export REALCURL
-export GITHUB_REPOSITORY=fixture/repo GITHUB_API_URL=https://api.github.test FAKE_COMPARE_ROOT="$fx" REALGIT
+export GITHUB_REPOSITORY=fixture/repo GITHUB_API_URL=https://api.github.test FAKE_COMPARE_ROOT="$fx" REALGIT MOCK_SITE_SCRIPT="$here/tests/mock_site.py"
 mkdir -p "$fx/api-bin"
 cat > "$fx/api-bin/curl" <<'PYCURL'
 #!/usr/bin/env python3
-import json, os, re, subprocess, sys, time
+import io, json, os, re, runpy, subprocess, sys, time
 from pathlib import Path
+from unittest.mock import patch
 args = sys.argv[1:]
+if args and args[-1] == 'https://mirror.mock.test/api/queue':
+    raw = sys.stdin.buffer.read()
+    with patch.dict(os.environ, {'MOCK_SITE': os.environ['MOCK_SITE'], 'MOCK_PORT_FILE': ''}), \
+         patch.object(sys, 'argv', ['mock_site.py', '0']), \
+         patch('http.server.HTTPServer'):
+        H = runpy.run_path(os.environ['MOCK_SITE_SCRIPT'])['H']
+    req = object.__new__(H)
+    req.path = '/api/queue'
+    req.command = 'POST'
+    req.headers = {'Content-Length': str(len(raw))}
+    req.rfile = io.BytesIO(raw)
+    out = []
+    req.send = lambda code, value, headers=None: out.extend((code, value))
+    req.do_POST()
+    Path(args[args.index('-o') + 1]).write_text(json.dumps(out[1]))
+    sys.stdout.write(str(out[0]))
+    sys.exit(0)
 if args and args[-1] == 'https://mirror.site.test/api/queue':
     site = Path(os.environ['MOCK_SITE'])
     body = json.load(sys.stdin)
@@ -128,6 +146,8 @@ if args and args[-1] == 'https://mirror.site.test/api/queue':
     elif action == 'mirror_requeue':
         if (site / 'mirror_requeue_kill').exists():
             status, response = '409', dict(error='accept_killed')
+        elif not isinstance(body.get('reason'), str) or not body['reason'].strip() or len(body['reason'].encode('utf-16-le')) // 2 > 240:
+            status, response = '400', dict(error='bad_request')
         elif (site / 'mirror_requeue_fail').exists():
             status, response = '503', dict(error='unavailable')
         else:
@@ -498,20 +518,76 @@ compare_tests() {
     mirror_history "$main0" && [[ $(wc -l < "$fx/history-calls") == 10 ]]
   }
   basis_probe history_progress_probe || fail "history continuation: page cap/budget lost progress"
+  # A later pass sees a new LIVE. Keep the 1000-commit tail instead of walking
+  # those ten pages again; its missing parent remains the pagination cursor.
+  local oldlive=$live oldtail
+  oldtail=$(jq -r '.commits[-1].parents[0]' "$fx/bc/mirror.history/$oldlive.json")
+  advance_main 1; live=$(omain)
   history_resume_probe() {
     LIVE=$live
     eval "$(sed -n '/^mirror_history() {/,/^# .github\/publisher-lanes/{ /^# .github\/publisher-lanes/!p; }' "$here/tools/accept_mirror.sh")"
     echo 503 > "$fx/history-mode"
-    mirror_history "$main0" || return 1
-    jq -e '.complete == false and (.commits | length) == 1000' "$HISTORY_FILE" >/dev/null || return 1
+    mirror_history "$main0" && return 1
+    [[ ! -f $HISTORY_FILE && $(cat "$BC/mirror.history/live") == "$oldlive" ]] || return 1
     echo auto > "$fx/history-mode"
     mirror_history "$main0" || return 1
-    jq -e '.complete and (.commits | length) == 1102' "$HISTORY_FILE" >/dev/null || return 1
-    mirror_history "$main0" && [[ $(wc -l < "$fx/history-calls") == 13 ]] || return 1
+    jq -e '.complete and (.commits | length) == 1103' "$HISTORY_FILE" >/dev/null || return 1
+    [[ $(sed -n '13p' "$fx/history-calls" | jq -r .head) == "$oldtail" ]] || return 1
+    mirror_history "$main0" && [[ $(wc -l < "$fx/history-calls") == 14 ]] || return 1
     LIVE=$main0
-    mirror_history "$main0" && [[ $(wc -l < "$fx/history-calls") == 14 ]]
+    mirror_history "$main0" && [[ $(wc -l < "$fx/history-calls") == 15 ]] || return 1
+    jq -e '.complete and (.commits | length) == 2' "$HISTORY_FILE" >/dev/null
   }
   basis_probe history_resume_probe || fail "history continuation: restart/error/cache per LIVE"
+  # Start with an older cached tip, then a >25-page gap. Main advances on EVERY
+  # pass. Also test a DAG ancestor reachable only as the merge's second parent:
+  # it must never be spliced, but must not pin the walk above the root forever.
+  local anchor pass count prior_count prior_size tail
+  for mode in first-parent second-parent; do
+    setup; anchor=$main0; live=$anchor
+    history_anchor_probe() {
+      LIVE=$live
+      eval "$(sed -n '/^mirror_history() {/,/^# .github\/publisher-lanes/{ /^# .github\/publisher-lanes/!p; }' "$here/tools/accept_mirror.sh")"
+      mirror_history "$anchor" && jq -e '.complete' "$HISTORY_FILE" >/dev/null
+    }
+    basis_probe history_anchor_probe || fail "moving history ($mode): anchor cache missing"
+    if [[ $mode == second-parent ]]; then
+      git --git-dir="$fx/origin.git" update-ref refs/heads/main "$anchor^"
+    fi
+    advance_main 2600
+    if [[ $mode == second-parent ]]; then
+      parent=$(omain); tree=$(git --git-dir="$fx/origin.git" rev-parse 'main^{tree}')
+      merge=$(git --git-dir="$fx/origin.git" commit-tree "$tree" -p "$parent" -p "$anchor" -m 'Merge old main (#78)')
+      git --git-dir="$fx/origin.git" update-ref refs/heads/main "$merge"
+    fi
+    for pass in 1 2 3 4; do
+      prior_count=$(wc -l < "$fx/history-calls")
+      oldlive=$(cat "$fx/bc/mirror.history/live")
+      prior_size=$(jq '.commits | length' "$fx/bc/mirror.history/$oldlive.json")
+      tail=$(jq -r '.commits[-1].parents[0] // empty' "$fx/bc/mirror.history/$oldlive.json")
+      advance_main 1; live=$(omain)
+      moving_history_probe() {
+        LIVE=$live
+        eval "$(sed -n '/^mirror_history() {/,/^# .github\/publisher-lanes/{ /^# .github\/publisher-lanes/!p; }' "$here/tools/accept_mirror.sh")"
+        mirror_history "$anchor" || return 1
+        count=$(wc -l < "$fx/history-calls")
+        (( count > prior_count && count <= prior_count + 10 )) || return 1
+        [[ $(cat "$BC/mirror.history/live") == "$LIVE" ]] || return 1
+        jq -e --argjson size "$prior_size" '(.commits | length) > $size' "$HISTORY_FILE" >/dev/null || return 1
+        if (( pass > 1 )); then
+          [[ $(sed -n "$((prior_count + 2))p" "$fx/history-calls" | jq -r .head) == "$tail" ]] || return 1
+        fi
+        if [[ $mode == second-parent ]]; then
+          jq -e --arg old "$anchor" 'all(.commits[]; .sha != $old)' "$HISTORY_FILE" >/dev/null || return 1
+        fi
+        jq -e --arg old "$anchor" 'if .complete then has("pending") | not else .pending == $old end' "$HISTORY_FILE" >/dev/null
+      }
+      basis_probe moving_history_probe || fail "moving history ($mode, pass $pass): lost prefix, anchor or cursor"
+      jq -e '.complete' "$fx/bc/mirror.history/$live.json" >/dev/null && break
+    done
+    [[ $pass == 3 ]] && jq -e '.complete and (has("pending") | not)' "$fx/bc/mirror.history/$live.json" >/dev/null ||
+      fail "moving history ($mode): old tip still pins a >25-page walk"
+  done
   python3 -I - "$here/.github/workflows/batch-pr.yml" <<'PYWF' || fail "mirror-only clone depth/syntax"
 import re, subprocess, sys, yaml
 jobs = yaml.safe_load(open(sys.argv[1]))['jobs']
@@ -588,17 +664,20 @@ EOF_DATE
     fail "compare fairness: full failures missing or truncated/skipped env demoted"
   [[ $(jq -sc 'map(.cap)' "$fx/compare-calls") == '["30","30","20"]' && $(cat "$fx/bc/mirror.cursor") == 0 ]] ||
     fail "compare fairness: expected truncated third compare, deferred fourth and wrapped cursor"
+  local historybase
+  historybase=$(cat "$fx/bc/mirror.history/live")
   advance_main 1; live=$(omain); : > "$fx/compare-calls"
   PATH="$fx/bin:$PATH" run
   [[ $RC == 0 && $(landed_files "$live" "$(omain)") == 'proofs/compare3.lean proofs/compare4.lean ' &&
      $(jq -c '.seqs' "$MOCK_SITE/mirrored.log") == '[3,4]' && ! -s $fx/bc/mirror.skip ]] ||
     fail "compare fairness: healthy envs starved after LIVE moved ($RC): $(tail -5 "$fx/err")"
-  [[ $(jq -sc '.[0:2] | map([.base, .cap])' "$fx/compare-calls") == \
+  [[ $(jq -sc --arg history "$historybase" 'map(select(.base != $history)) | .[0:2] | map([.base, .cap])' "$fx/compare-calls") == \
      "$(jq -nc --arg c "${envs[2]}" --arg d "${envs[3]}" '[[$c,"30"],[$d,"30"]]')" &&
      $(jq 'length' "$MOCK_SITE/mirror_pending.json") == 4 ]] || fail "compare fairness: order or four-row fixture changed"
+  historybase=$(cat "$fx/bc/mirror.history/live")
   advance_main 1; : > "$fx/compare-calls"
   PATH="$fx/bin:$PATH" run
-  [[ $RC == 0 && $(jq -sc 'map(.base)' "$fx/compare-calls") == \
+  [[ $RC == 0 && $(jq -sc --arg history "$historybase" 'map(select(.base != $history)) | map(.base)' "$fx/compare-calls") == \
      "$(jq -nc --arg a "${envs[0]}" --arg b "${envs[1]}" '[$a,$b]')" && ! -s $fx/bc/mirror.skip ]] ||
     fail "compare fairness: failed envs became ineligible"
 
@@ -828,7 +907,7 @@ EOF_GIT
 }
 safety_flow_tests() {
   local -x OMA_SITE=https://mirror.site.test
-  local cbid mutation rule before landing src state exp realpython
+  local cbid mutation rule before landing src state exp realpython watched
   # Production example: the site and hz1 count independently. Both supported batch forms bind.
   for cbid in c20261219000000123-p1 c20261219000000123-r2-p3; do
     setup
@@ -880,6 +959,25 @@ safety_flow_tests() {
     publish; run
     [[ $RC == 0 && $(landed_files "$before" "$(omain)") == 'proofs/new.lean ' ]] || fail "basis requeue: new acceptance stuck"
   done
+  # A 230-character watched path must fit the site's reason limit, with identical saved evidence.
+  setup; watched="statements/$(printf '%0214d' 0).lean"
+  row 1 "proofs/${watched#statements/}" candidate; publish
+  printf 'changed\n' > "$fx/seed/$watched"
+  git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm 'long watched path changed' && git -C "$fx/seed" push -q "file://$fx/origin.git" main
+  before=$(omain); run
+  [[ $RC == 0 && $(omain) == "$before" && $(calls mirror_requeue) == 1 && ! -s $MOCK_SITE/mirrored.log ]] &&
+    jq -e --arg why "basis changed: $watched" --slurpfile saved "$fx/bc/mirror.already-proved.jsonl" '
+      .seqs == [1] and .reason == $why[:240] and (.reason | length) == 240 and
+      .reason == $saved[-1].reason and .acceptances == [$saved[-1].acceptance]' "$MOCK_SITE/mirror_requeued.log" >/dev/null ||
+    fail "long basis reason: rejected, unbounded or saved evidence differs ($RC): $(tail -5 "$fx/err")"
+  # The cap counts UTF-16 units like the route: an astral character at the limit is dropped whole.
+  capf=$(sed -n 's/^  reason=\$(jq -rn --arg reason "\$2" '"'"'\(.*\)'"'"') || return 1$/\1/p' "$here/tools/accept_mirror.sh")
+  [[ -n $capf ]] || fail "reason cap: helper not found"
+  for inp in "basis changed: $(printf 'a%.0s' {1..224})𝔽bb" "$(printf '𝔽%.0s' {1..130})" "short 𝔽"; do
+    out=$(jq -rn --arg reason "$inp" "$capf")
+    python3 -I -c 'import sys; a,b=sys.argv[1],sys.argv[2]; u=len(a.encode("utf-16-le"))//2; sys.exit(0 if u<=240 and b.startswith(a) and (u>=239 or a==b) else 1)' "$out" "$inp" ||
+      fail "reason cap: not within 240 UTF-16 units or not a whole-character prefix: ${#out}"
+  done
   # Incomplete landing history cannot justify requeue, even with a proven basis change.
   setup; row 1 proofs/new.lean candidate; publish
   printf '\n# changed\n' >> "$fx/seed/tools/lint.py"
@@ -892,6 +990,39 @@ safety_flow_tests() {
   [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirrored.log ]] &&
     jq -e '.seqs == [1] and .reason == "basis changed: tools/lint.py"' "$MOCK_SITE/mirror_requeued.log" >/dev/null ||
     fail "basis requeue: env beyond first history page stayed unknown"
+  # Two passes with a moving main: an old signed env beyond the ten-page cap
+  # must be reached on pass two, using the saved tail, and safely requeued.
+  setup; row 1 proofs/expired.lean expired '.expires = 1'; publish; advance_main 1100
+  before=$(omain); run
+  [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirror_requeued.log &&
+     $(wc -l < "$fx/history-calls") == 10 ]] || fail "moving history: first pass did not preserve partial progress"
+  local oldtail
+  oldtail=$(jq -r '.commits[-1].parents[0]' "$fx/bc/mirror.history/$before.json")
+  advance_main 1; before=$(omain); run
+  [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirrored.log &&
+     $(wc -l < "$fx/history-calls") == 13 && $(sed -n '12p' "$fx/history-calls" | jq -r .head) == "$oldtail" ]] &&
+    jq -e '.seqs == [1] and .reason == "receipt expired"' "$MOCK_SITE/mirror_requeued.log" >/dev/null ||
+    fail "moving history: old env restarted from page one or was not requeued"
+  # A second ten-page prefix cannot reach the previous tip. Save BOTH its
+  # pagination progress and its old-chain anchor, then resume after main moves.
+  setup; row 1 proofs/expired.lean expired '.expires = 1'; publish; advance_main 1100
+  before=$(omain); run
+  local anchor=$before prefix tail
+  oldtail=$(jq -r '.commits[-1].parents[0]' "$fx/bc/mirror.history/$anchor.json")
+  advance_main 1100; prefix=$(omain); run
+  tail=$(jq -r '.commits[-1].parents[0]' "$fx/bc/mirror.history/$prefix.json")
+  [[ $RC == 0 && ! -s $MOCK_SITE/mirror_requeued.log && $(wc -l < "$fx/history-calls") == 20 &&
+     $(cat "$fx/bc/mirror.history/live") == "$prefix" &&
+     $(jq -r .pending "$fx/bc/mirror.history/$prefix.json") == "$anchor" ]] ||
+    fail "moving prefix: newest partial prefix or pending old anchor lost"
+  advance_main 1; before=$(omain); run
+  [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirrored.log &&
+     $(wc -l < "$fx/history-calls") -le 30 &&
+     $(sed -n '22p' "$fx/history-calls" | jq -r .head) == "$tail" &&
+     $(sed -n '23p' "$fx/history-calls" | jq -r .head) == "$oldtail" ]] &&
+    jq -e '.seqs == [1] and .reason == "receipt expired"' "$MOCK_SITE/mirror_requeued.log" >/dev/null &&
+    jq -e 'has("pending") | not' "$fx/bc/mirror.history/$before.json" >/dev/null ||
+    fail "moving prefix: pagination restarted or older landing evidence stayed undiscovered"
   setup; row 1 proofs/expired.lean expired '.expires = 1'; publish; advance_main 110; before=$(omain); run
   [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirrored.log ]] &&
     jq -e '.seqs == [1] and .reason == "receipt expired"' "$MOCK_SITE/mirror_requeued.log" >/dev/null ||
@@ -945,7 +1076,8 @@ EOF_CLOCK
   # A fresh workflow must recover a completed landing before basis changes, deletion and expiry.
   setup; row 1 proofs/landed.lean landed; row 2 proofs/landedtoo.lean unchanged; publish; run; landing=$(omain)
   [[ $RC == 0 && $landing != "$main0" ]] || fail "recovery fixture did not land"
-  rm -f "$MOCK_SITE/mirrored.done" "$MOCK_SITE/mirrored.log"; rm -rf "$fx/bc"
+  row 3 proofs/requeue.lean pending; publish
+  rm -f "$MOCK_SITE/mirrored.done" "$MOCK_SITE/mirrored.log" "$MOCK_SITE/requests.log"; rm -rf "$fx/bc"
   git -C "$fx/seed" fetch -q "file://$fx/origin.git" main && git -C "$fx/seed" reset -q --hard FETCH_HEAD
   rm "$fx/seed/proofs/landed.lean"; printf '\n# changed\n' >> "$fx/seed/tools/lint.py"
   git -C "$fx/seed" add -A && git -C "$fx/seed" commit -qm 'delete after landing' && git -C "$fx/seed" push -q "file://$fx/origin.git" main
@@ -958,9 +1090,22 @@ python3() {
 }
 EOF_CLOCK
   run
-  [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirror_requeued.log && ! -s $fx/bc/mirror.skip ]] &&
+  [[ $RC == 0 && $(omain) == "$before" && $(jq -c '.seqs' "$MOCK_SITE/mirror_requeued.log") == '[3]' ]] &&
     jq -e --arg sha "$landing" '.seqs == [1,2] and .mirror_sha == $sha and .already == true' "$MOCK_SITE/mirrored.log" >/dev/null ||
     fail "completed landing: basis/expiry requeued it or original SHA lost ($RC): $(tail -6 "$fx/err")"
+  jq -es '[.[] | .action | select(. == "mirrored" or . == "mirror_requeue")] == ["mirrored", "mirror_requeue"]' \
+    "$MOCK_SITE/requests.log" >/dev/null || fail "completed landing: requeue reported before mirrored"
+  # Retry saved requeue evidence with a failing site: recovery still gets acknowledged first.
+  rm -f "$MOCK_SITE/mirrored.done" "$MOCK_SITE/mirrored.log" "$MOCK_SITE/requests.log" \
+    "$MOCK_SITE/mirror_identities.done" "$MOCK_SITE/mirror_requeued.log"
+  touch "$MOCK_SITE/mirror_requeue_fail"; echo 'sleep() { :; }' >> "$fx/repo/tools/batch_lib.sh"
+  run
+  [[ $RC == 5 && $(omain) == "$before" && ! -s $MOCK_SITE/mirror_requeued.log ]] &&
+    jq -e --arg sha "$landing" '.seqs == [1,2] and .mirror_sha == $sha and .already == true' "$MOCK_SITE/mirrored.log" >/dev/null ||
+    fail "completed landing: failed requeue left recovery unacknowledged ($RC): $(tail -6 "$fx/err")"
+  jq -es '[.[] | .action | select(. == "mirrored" or . == "mirror_requeue")] ==
+    ["mirrored", "mirror_requeue", "mirror_requeue", "mirror_requeue"]' "$MOCK_SITE/requests.log" >/dev/null ||
+    fail "completed landing: saved requeue retried before mirrored"
   # OFF remains the first gate, even with an expired row and no keys or workspace.
   setup; row 1 proofs/off.lean expired '.expires = 1'; publish
   FLAG=0 ACCEPT_MIRROR_KEYS='' run
@@ -968,11 +1113,113 @@ EOF_CLOCK
   echo "mirror safety flow tests finished ($FAILS failures)"
 }
 
+park_flow_tests() {
+  local -x OMA_SITE=https://mirror.mock.test
+  local before m why want
+  # Bad body at head of queue with good rows behind it: reported once per pass over 3 passes,
+  # then parked on pass 3 so good rows mirror in that pass while the bad row stays unlanded/unrequeued.
+  setup
+  row 1 proofs/bad1.lean "bad body"
+  row 2 proofs/good2.lean "good two"
+  row 3 proofs/good3.lean "good three"
+  publish
+  printf '1\n' > "$MOCK_SITE/mirror_unreadable"
+  before=$(omain)
+  # An outage (reason unavailable) or a site that names no reason: never reported toward parking, nothing pushed.
+  for why in unavailable none; do
+    printf '%s\n' "$why" > "$MOCK_SITE/unreadable_reason"
+    ACCEPT_MIRROR_ROUNDS=5 run
+    [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirrored.log && ! -s $MOCK_SITE/mirror_body_unreadable.log ]] ||
+      fail "park head ($why): reported or pushed ($RC): $(tail -5 "$fx/err")"
+    [[ $why == none ]] && want=unknown || want=$why
+    grep -q "receipt 1: body not served ($want): not counted toward parking, ending this round" "$fx/err" || fail "park head ($why): not logged"
+    if [[ $why == none ]]; then
+      grep -q '^::warning title=Accept mirror site too old::receipt 1 is blocked' "$fx/out" || fail "park head (none): no old-site warning"
+    else
+      ! grep -q 'Accept mirror site too old' "$fx/out" || fail "park head ($why): old-site warning with a reason"
+    fi
+  done
+  rm -f "$MOCK_SITE/unreadable_reason"
+  ACCEPT_MIRROR_ROUNDS=5 run
+  jq -es 'all(.reason == "missing")' "$MOCK_SITE/mirror_body_unreadable.reasons" >/dev/null || fail "park head pass 1: reason not sent"
+  [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirrored.log && ! -s $MOCK_SITE/mirror_requeued.log ]] ||
+    fail "park head pass 1: pushed/requeued ($RC): $(tail -5 "$fx/err")"
+  [[ $(wc -l < "$MOCK_SITE/mirror_body_unreadable.log") == 1 ]] &&
+    jq -e '.seq == 1 and .tries == 1 and .parked == false and .park_after == 3' "$MOCK_SITE/mirror_body_unreadable.log" >/dev/null ||
+    fail "park head pass 1: not reported exactly once: $(cat "$MOCK_SITE/mirror_body_unreadable.log" 2>/dev/null)"
+  grep -q 'receipt 1: body unreadable (missing, try 1 of 3): still pending' "$fx/err" || fail "park head pass 1: not logged"
+  grep -q 'held_over_24h=0 oldest_held_h=0 parked=0' "$fx/err" || fail "park head pass 1: summary missing parked=0"
+  ! grep -q 'Accept mirror parked' "$fx/out" || fail "park head pass 1: parked warning with nothing parked"
+  [[ $(cat "$fx/bc/mirror.cursor") == 0 ]] || fail "park head pass 1: cursor moved"
+
+  ACCEPT_MIRROR_ROUNDS=5 run
+  [[ $RC == 0 && $(omain) == "$before" && ! -s $MOCK_SITE/mirrored.log && $(wc -l < "$MOCK_SITE/mirror_body_unreadable.log") == 2 ]] &&
+    tail -1 "$MOCK_SITE/mirror_body_unreadable.log" | jq -e '.seq == 1 and .tries == 2 and .parked == false' >/dev/null ||
+    fail "park head pass 2: wrong state or retry count ($RC): $(tail -5 "$fx/err")"
+  grep -q 'receipt 1: body unreadable (missing, try 2 of 3): still pending' "$fx/err" || fail "park head pass 2: not logged"
+
+  ACCEPT_MIRROR_ROUNDS=5 run
+  m=$(omain)
+  [[ $RC == 0 && $(landed_files "$before" "$m") == "proofs/good2.lean proofs/good3.lean " &&
+     $(jq -c '.seqs' "$MOCK_SITE/mirrored.log") == '[2,3]' && ! -s $MOCK_SITE/mirror_requeued.log &&
+     $(wc -l < "$MOCK_SITE/mirror_body_unreadable.log") == 3 ]] &&
+    tail -1 "$MOCK_SITE/mirror_body_unreadable.log" | jq -e '.seq == 1 and .tries == 3 and .parked == true' >/dev/null ||
+    fail "park head pass 3: bad row not parked or good rows not mirrored ($RC): $(tail -5 "$fx/err")"
+  grep -q 'receipt 1: body unreadable (missing, try 3 of 3): parked; continuing past it' "$fx/err" || fail "park head pass 3: park not logged"
+  grep -q 'held_over_24h=0 oldest_held_h=0 parked=1' "$fx/err" || fail "park head pass 3: summary missing parked=1: $(tail -5 "$fx/err")"
+  grep -q '^::warning title=Accept mirror parked::1 row(s) parked' "$fx/out" || fail "park head pass 3: no parked warning"
+
+  # Next pass sees parked=1, skips the parked row, and does not call mirror_body_unreadable again.
+  run
+  [[ $RC == 0 && $(omain) == "$m" && $(wc -l < "$MOCK_SITE/mirror_body_unreadable.log") == 3 ]] &&
+    grep -q 'held_over_24h=0 oldest_held_h=0 parked=1' "$fx/err" ||
+    fail "park head pass 4: parked row re-reported or count lost"
+
+  # Bad row between good rows with ACCEPT_MIRROR_PARK_TRIES=2: pass 1 mirrors prefix and reports once;
+  # pass 2 parks it and mirrors the trailing good row.
+  setup
+  row 1 proofs/pre1.lean "prefix"
+  row 2 proofs/mid_bad.lean "unreadable mid"
+  row 3 proofs/post3.lean "suffix"
+  publish
+  printf '2\n' > "$MOCK_SITE/mirror_unreadable"
+  before=$(omain)
+  ACCEPT_MIRROR_PARK_TRIES=2 ACCEPT_MIRROR_ROUNDS=5 run
+  m=$(omain)
+  [[ $RC == 0 && $(landed_files "$before" "$m") == "proofs/pre1.lean " &&
+     $(jq -c '.seqs' "$MOCK_SITE/mirrored.log") == '[1]' && $(cat "$fx/bc/mirror.cursor") == 1 &&
+     $(wc -l < "$MOCK_SITE/mirror_body_unreadable.log") == 1 ]] &&
+    jq -e '.seq == 2 and .tries == 1 and .parked == false and .park_after == 2' "$MOCK_SITE/mirror_body_unreadable.log" >/dev/null ||
+    fail "park mid pass 1: wrong prefix/report/cursor ($RC): $(tail -5 "$fx/err")"
+
+  ACCEPT_MIRROR_PARK_TRIES=2 ACCEPT_MIRROR_ROUNDS=5 run
+  [[ $RC == 0 && $(landed_files "$m" "$(omain)") == "proofs/post3.lean " &&
+     $(jq -sc '[.[].seqs[]] | sort' "$MOCK_SITE/mirrored.log") == '[1,3]' && ! -s $MOCK_SITE/mirror_requeued.log &&
+     $(wc -l < "$MOCK_SITE/mirror_body_unreadable.log") == 2 ]] &&
+    tail -1 "$MOCK_SITE/mirror_body_unreadable.log" | jq -e '.seq == 2 and .tries == 2 and .parked == true and .park_after == 2' >/dev/null &&
+    grep -q 'held_over_24h=0 oldest_held_h=0 parked=1' "$fx/err" ||
+    fail "park mid pass 2: did not park and mirror suffix ($RC): $(tail -5 "$fx/err")"
+
+  # Transient 503 on mirror_body_unreadable is attempted only once per pass (no retry storm) and keeps cursor.
+  setup
+  row 1 proofs/bad_err.lean "bad"
+  row 2 proofs/good_err.lean "good"
+  publish
+  printf '1\n' > "$MOCK_SITE/mirror_unreadable"
+  touch "$MOCK_SITE/mirror_body_unreadable_fail"
+  before=$(omain)
+  ACCEPT_MIRROR_ROUNDS=5 run
+  [[ $RC == 0 && $(omain) == "$before" && $(calls mirror_body_unreadable) == 1 && $(cat "$fx/bc/mirror.cursor") == 0 ]] ||
+    fail "park 503: retried within pass or moved cursor ($RC, calls $(calls mirror_body_unreadable)): $(tail -5 "$fx/err")"
+  echo "body-unreadable park flow tests finished ($FAILS failures)"
+}
+
 compare_tests
 compare_flow_tests
 recheck_flow_tests
 batch_recheck_flow_tests
 safety_flow_tests
+park_flow_tests
 if [[ ${1:-} == --offline ]]; then
   (( FAILS == 0 )) || exit 1
   echo 'offline accept_mirror tests passed'; exit 0
@@ -1916,15 +2163,17 @@ summary_probe() {
     printf '%s\n' "$*" >> "$fx/summary-log"
   }
   basis_summary
-  [[ $(cat "$fx/summary") == 'held_over_24h=2 oldest_held_h=49' ]] || return 1
+  [[ $(cat "$fx/summary") == 'held_over_24h=2 oldest_held_h=49 parked=0' ]] || return 1
   # Check current main so this is a successful basis check.
   LIVE=$(omain)
   PATHS=(proofs/summary1.lean proofs/summary2.lean proofs/summary3.lean proofs/summary4.lean proofs/summary5.lean)
   SENV=("$LIVE" "$LIVE" "$LIVE" "$LIVE" "$LIVE")
   basis_on_live > "$fx/summary-out" || return 1
   [[ ${#HELD[@]} == 0 && ${#BASIS_HELD_AT[@]} == 0 ]] || return 1
-  basis_summary
-  [[ $(cat "$fx/summary") == 'held_over_24h=0 oldest_held_h=0' ]]
+  PARKED_COUNT=2 basis_summary
+  [[ $(cat "$fx/summary") == 'held_over_24h=0 oldest_held_h=0 parked=2' ]] || return 1
+  PARKED_COUNT=0 basis_summary
+  [[ $(cat "$fx/summary") == 'held_over_24h=0 oldest_held_h=0 parked=0' ]]
 }
 basis_probe summary_probe || {
   fail "hold summary: count/age/boundary/deduplication/success clearing/zero holds"

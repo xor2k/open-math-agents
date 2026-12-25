@@ -1,6 +1,6 @@
 """Opt-in box feeder support; no authentication policy or receipt verification lives here.
 
-Only --loop uses the runtime. All persisted data is scheduling metadata and claim/receipt
+Both --loop and key mode use the runtime. All persisted data is scheduling metadata and claim/receipt
 identifiers, never credentials, submitted content, responses or exception messages.
 """
 import copy
@@ -21,6 +21,7 @@ import urllib.error
 # (queue/route.ts and SubmitStore.claim/renew). Allow the full HTTP timeout too.
 SITE_LEASE = 3600
 SITE_TIMEOUT = 60
+SITE_RELEASE_MARGIN = 60  # Conservative clock/request margin for inferred release acknowledgements.
 ABANDON_WINDOW = 96 * 3600
 ABANDON_LIMIT = 2
 
@@ -30,6 +31,10 @@ class CoolingDown(Exception):
 
 
 class Stopped(Exception):
+    pass
+
+
+class MissingState(ValueError):
     pass
 
 
@@ -60,23 +65,23 @@ def settings(c, env, loop, state_dir):
     c.order_last = order == "last"
     c.backoff_base = integer("OMA_ACCEPT_LANE_BACKOFF_BASE", 5, 1, 3600)
     c.backoff_max = integer("OMA_ACCEPT_LANE_BACKOFF_MAX", 60, c.backoff_base, 3600)
-    if not loop:
-        return
-    if c.once:
+    if loop and c.once:
         raise ValueError("--loop conflicts with ACCEPT_LANE_ONCE=1")
     if not state_dir or not os.path.isabs(state_dir) or not os.path.isdir(state_dir):
-        raise ValueError("--loop requires an existing absolute ACCEPT_LANE_STATE_DIR (or STATE_DIRECTORY)")
+        raise ValueError("--loop/key mode requires an existing absolute ACCEPT_LANE_STATE_DIR (or STATE_DIRECTORY)")
     c.feeder_state = os.path.join(state_dir, "feeder.json")
+    c.feeder_marker = os.path.join(state_dir, "feeder.initialized")
     c.feeder_lock = os.path.join(state_dir, "feeder.lock")
     c.heartbeat_file = env.get("OMA_ACCEPT_LANE_HEARTBEAT_FILE", os.path.join(state_dir, "heartbeat.json"))
     c.stop_file = env.get("OMA_ACCEPT_LANE_STOP_FILE", os.path.join(state_dir, "STOP"))
-    paths = [c.feeder_state, c.feeder_lock, c.heartbeat_file, c.stop_file,
+    paths = [c.feeder_state, c.feeder_marker, c.feeder_lock, c.heartbeat_file, c.stop_file,
              c.checks.path, c.syncs.path, c.site_key, env["LEANFAST_SECRET_FILE"]]
     if c.status_file:
         paths.append(c.status_file)
     if len({os.path.realpath(p) for p in paths}) != len(paths):
         raise ValueError("feeder paths must be distinct from each other and credential/status/check files")
-    for name, path in (("OMA_ACCEPT_LANE_HEARTBEAT_FILE", c.heartbeat_file),
+    for name, path in (("feeder.initialized", c.feeder_marker),
+                       ("OMA_ACCEPT_LANE_HEARTBEAT_FILE", c.heartbeat_file),
                        ("OMA_ACCEPT_LANE_STOP_FILE", c.stop_file)):
         if not os.path.isabs(path) or not os.path.isdir(os.path.dirname(path)) or os.path.islink(path):
             raise ValueError(f"{name}: absolute path in an existing directory required (no symlink)")
@@ -224,7 +229,9 @@ class Feeder:
                 with open(cfg.feeder_state, encoding="utf-8") as f:
                     self.data = json.load(f)
             except FileNotFoundError:
-                pass
+                if os.path.lexists(cfg.feeder_marker):
+                    raise MissingState("feeder.json missing after initialization; restore the journal "
+                                       "from backup; startup refused (exit 2, FEEDER-NOTES.md)") from None
             self._validate()
             restart = self.data["restart"]
             if restart["active"]:
@@ -235,6 +242,8 @@ class Feeder:
             if self.blocked():
                 self._halt_abandoned()
             self.heartbeat(force=True)
+            if not os.path.exists(cfg.feeder_marker):
+                atomic_json(cfg.feeder_marker, {"version": 1})
         except Exception:
             self.owner.close()
             raise
@@ -296,17 +305,24 @@ class Feeder:
                 # Neither that flag nor a cleared intent proves the claim reply arrived.
                 v["reply_received"] = False
                 v["settled"] = False
+            if isinstance(v, dict) and set(v) == previous | {"reply_received"}:
+                v["releasing"] = []
+            if isinstance(v, dict) and set(v) == previous | {"reply_received", "releasing"}:
+                # Renewed upper bounds cannot establish the original lease's lower bound.
+                v["claim_started"] = None
             if (not re.fullmatch(r"c[0-9]{14}hzl[0-9a-f]{8,16}", claim) or not isinstance(v, dict)
-                    or set(v) != previous | {"reply_received"}
+                    or set(v) != previous | {"reply_received", "releasing", "claim_started"}
                     or v["mode"] not in ("live", "shadow")
                     or type(v["settled"]) is not bool or type(v["reply_received"]) is not bool
                     or type(v["reserved"]) is not int or not 0 <= v["reserved"] <= 200
                     or not isinstance(v["seqs"], list) or any(type(n) is not int for n in v["seqs"])
+                    or not isinstance(v["releasing"], list) or any(type(n) is not int for n in v["releasing"])
+                    or not set(v["releasing"]).issubset(v["seqs"])
                     or (v["settled"] and (v["seqs"] or not v["reply_received"]))):
                 raise ValueError("invalid pending claim")
-            for key in ("intent_until", "lease_until", "renew_until"):
+            for key in ("intent_until", "lease_until", "renew_until", "claim_started"):
                 n = v[key]
-                if key == "renew_until" and n is None:
+                if key in ("renew_until", "claim_started") and n is None:
                     continue
                 if type(n) not in (int, float) or not math.isfinite(n) or n < 0:
                     raise ValueError("invalid pending deadline")
@@ -381,10 +397,14 @@ class Feeder:
 
     def expired(self, claim):
         with self.lock:
-            row = self.data["pending"][claim]
+            row = self.data["pending"].get(claim)
+            if row is None:
+                return True
             until = max(row["intent_until"], row["lease_until"])
-            if row["batch"] or time.time() < until:
+            if time.time() < until:
                 return False
+            # An unknown checker outcome cannot extend site ownership indefinitely.
+            # Recovery never accepts results after this maximum possible lease.
             # Count and forget in ONE durable write; a crash cannot lose the count.
             # Only its own received claim reply plus all files reported/released
             # settles a claim. Discovery releases never settle a lost claim reply.
@@ -463,9 +483,11 @@ class Feeder:
                 raise Stopped()  # Admission and the gate share this lock, before claim HTTP.
             now = time.time()
             row = self.data["pending"].setdefault(claim, {
-                "mode": mode, "seqs": [], "intent_until": 0,
-                "lease_until": now + SITE_TIMEOUT + SITE_LEASE, "renew_until": None, "batch": None})
+                "mode": mode, "seqs": [], "intent_until": 0, "claim_started": now,
+                "lease_until": now + SITE_TIMEOUT + SITE_LEASE, "renew_until": None, "batch": None,
+                "releasing": []})
             row["seqs"] = list(seqs)
+            row["releasing"] = [s for s in row["releasing"] if s in seqs]
             row["intent_until"] = now + SITE_TIMEOUT + SITE_LEASE if uncertain else 0
             row["reserved"] = reserved if uncertain else 0
             row["reply_received"] = not uncertain
@@ -511,6 +533,36 @@ class Feeder:
                 row["reserved"] = 0
             self._save()
 
+    def releasing(self, claim, seqs):
+        """Journal in-flight defers; infer retries only before any possible lapse."""
+        with self.lock:
+            row = self.data["pending"].get(claim)
+            if row is None:
+                return set()
+            current = set(row["seqs"]).intersection(seqs)
+            retried = set(row["releasing"]).intersection(current)
+            row["releasing"] = sorted(set(row["releasing"]) | current)
+            try:
+                self._save()
+            except OSError:
+                return set()  # Still attempt HTTP cleanup, without inferring a retry acknowledgement.
+            started = row["claim_started"]
+            if started is None or time.time() >= started + SITE_LEASE - SITE_RELEASE_MARGIN:
+                return set()  # Check after fsync, immediately before the caller sends the retry.
+            return retried
+
+    def release_replied(self, claim, seqs):
+        """A definitive reply ends uncertainty, including refusals and rate limits."""
+        with self.lock:
+            row = self.data["pending"].get(claim)
+            if row is None:
+                return
+            row["releasing"] = [s for s in row["releasing"] if s not in seqs]
+            try:
+                self._save()
+            except OSError:
+                pass  # Stop is set; still process any actual cleanup acknowledgements.
+
     def released(self, claim, seqs):
         with self.lock:
             row = self.data["pending"].get(claim)
@@ -518,6 +570,7 @@ class Feeder:
                 return
             acknowledged = set(row["seqs"]).intersection(seqs)
             row["seqs"] = [s for s in row["seqs"] if s not in acknowledged]
+            row["releasing"] = [s for s in row["releasing"] if s not in acknowledged]
             if row["reply_received"] and acknowledged and not row["seqs"]:
                 row["settled"] = True
             if row["settled"]:
@@ -533,7 +586,8 @@ class Feeder:
         with self.lock:
             return copy.deepcopy(self.data["pending"])
 
-    def request(self, source, send, must=False, on_limit=None, wait_cooldown=True, validate=None):
+    def request(self, source, send, must=False, on_limit=None, wait_cooldown=True, validate=None,
+                on_response=None):
         """Lock only gate transitions. Network calls and retry sleeps are concurrent.
 
         A probe reserves its next window on disk before sending. Only that probe
@@ -590,6 +644,8 @@ class Feeder:
                     malformed = not validate(body)
                 if malformed and not limited and status not in (401, 403):
                     status, body = 0, None  # Bad schema/JSON is transient, never a successful poll/probe.
+                if on_response is not None:
+                    on_response(status, body)
                 with self.lock:
                     current = self.data["cooldowns"].get(source)
                     if limited:

@@ -67,6 +67,10 @@ jobs:
           OMA_MIRROR_BASE_PHASE: build
           OMA_MIRROR_EPHEMERAL_BASE: '1'
           OMA_MIRROR_SHORT_FETCH_RETRY: '1'
+          # 1: attempts end on a 180 s no-progress kill (not a fixed cap), 60-480 s backoff; repo variable '0' restores the 3-try policy.
+          OMA_MIRROR_BASE_FETCH_RETRY: ${{ vars.OMA_MIRROR_BASE_FETCH_RETRY || '1' }}
+          # Overall fetch budget; 5400 s leaves ~75 min of this step for bundle create and verify.
+          OMA_MIRROR_BASE_FETCH_BUDGET: ${{ vars.OMA_MIRROR_BASE_FETCH_BUDGET || '5400' }}
           OMA_MIRROR_OUT: ${{ steps.artifact_disk.outputs.root }}/artifact
         run: |
           # Peak RSS (GNU time: the largest single waited descendant, not a sum) and elapsed time; exit code unchanged.

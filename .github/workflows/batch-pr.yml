@@ -1135,6 +1135,15 @@ jobs:
           REPO: ${{ github.repository }}
           PR: ${{ inputs.pr || '' }}
           LANES_REST: ${{ vars.LANES_REST || '1' }}   # (0: a batch is read with Git alone, tools/lane_rest.sh)
+          # Git's own stall limit for this step (repository variables; empty, the default: off, as before): a Git transfer
+          # here (fetch or push, the loop's batches and site claims alike) that moves fewer than BATCH_GIT_LOW_SPEED_LIMIT
+          # bytes a second, on average over BATCH_GIT_LOW_SPEED_TIME seconds, ends with "Operation too slow" and is handled
+          # as any failed read or push. 24 Dec loop runs: two fetches stalled 70 and 105 minutes before GitHub's 429 ended
+          # them, no check running on that shard meanwhile. Suggested: 1 and 300 (under 300 bytes in 5 minutes: a dead
+          # connection; Git's keepalives during pack work are counted). Both must be set; empty or 0 is off (git's
+          # GIT_HTTP_LOW_SPEED_*). The job's setup steps (the clone, the caches) are not affected
+          GIT_HTTP_LOW_SPEED_LIMIT: ${{ vars.BATCH_GIT_LOW_SPEED_LIMIT || '' }}
+          GIT_HTTP_LOW_SPEED_TIME: ${{ vars.BATCH_GIT_LOW_SPEED_TIME || '' }}
           DRY_RUN: ${{ inputs.dry_run && '1' || '0' }}
           CREDIT_ONLY: ${{ inputs.credit_only && '1' || '0' }}
           SITE_RELEASE: ${{ inputs.site_release || '' }}
@@ -1207,6 +1216,8 @@ jobs:
           BATCH_GROUP_MAX: ${{ vars.BATCH_GROUP_MAX || '8' }}
           BATCH_GROUP_WAIT: ${{ vars.BATCH_GROUP_WAIT || '300' }}
           BATCH_BLOCKERS_PER_PASS: ${{ vars.BATCH_BLOCKERS_PER_PASS || '4' }}
+          BATCH_SKIP_DEAD: ${{ vars.BATCH_SKIP_DEAD || '0' }}   # (1: the batches the pass's map found dead are passed over, tools/batch_pr.sh)
+          BATCH_READ_LOCAL: ${{ vars.BATCH_READ_LOCAL || '0' }}   # (1: a batch's read negotiates from main alone and skips a head already here, tools/lane_rest.sh lane_take)
           BATCH_BLOCKERS_SHARE: ${{ vars.BATCH_BLOCKERS_SHARE || '50' }}   # (percent of a pass blockers may start in)
           # the site's main observed by shard 0's loop every BATCH_MAIN_OBSERVE_SECONDS (tools/batch_pr.sh; variable,
           # seconds, 0: never; unset or empty: the script's default, 300)
@@ -1299,6 +1310,17 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPO: ${{ github.repository }}
         run: bash .github/site-ax-stop.sh free "$BC.ax-hold" "$BC.ax-stop"
+      # Prerequisite reuse (OMA_PREREQ_REUSE, docs/prereq-reuse.md): checks that disagreed with reuse and in full stop
+      # reuse for the job (tools/batch_check.sh reuse_stop, the store's file "stop"); shown here as a warning, as
+      # batch-check.yml's "batch_check.sh stop" does. Nothing to show (reuse off, or no disagreement): nothing said
+      - name: Prerequisite reuse disagreements
+        if: ${{ always() && steps.work.outcome != 'skipped' }}
+        timeout-minutes: 1
+        run: |
+          f="${OMA_PREREQ_STORE:-/mnt/oma/prereqs}/stop"
+          [[ -s $f ]] || exit 0
+          said=$(head -c 2000 "$f" | tr '\n' ';' | tr -cd "A-Za-z0-9_.,;:/' -")
+          echo "::warning title=prerequisite reuse stopped::Checks disagreed with reuse and in full ($said). Set OMA_PREREQ_REUSE=0 and look at these files."
       # the re-check mismatches this job could not get to the site (tools/site_batch.sh recheck_outbox_send removes the
       # file once the site took them all: then nothing is uploaded); deleted by the run that sends them (r3 review P1-d).
       # Julian 19 Dec P1: no longer best-effort. Up to 3 tries (30 s, then 90 s apart; overwrite: a try that failed half
