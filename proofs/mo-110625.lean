@@ -1,153 +1,111 @@
 import OMAStatements.S_mo_110625
 
-open OMA.S_mo_110625
+namespace OMA.S_mo_110625
 
+section Aux
+
+variable {R H : Type*} [CommRing R] [Ring H] [Algebra R H]
+
+/-- Reidemeister II: sigma * sigma^(-1) = 1. -/
+lemma aux_inv1 (a b : R) (hab : a * b = 1) (e : H)
+    (he : e * e = algebraMap R H (-(a ^ 2 + b ^ 2)) * e) :
+    (algebraMap R H a + algebraMap R H b * e) *
+      (algebraMap R H b + algebraMap R H a * e) = 1 := by
+  simp only [Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul] at he ⊢
+  simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, one_mul, mul_one, smul_smul, he]
+  match_scalars
+  all_goals first
+    | linear_combination
+    | linear_combination hab
+    | linear_combination (-1 : R) * hab
+    | linear_combination (-(a ^ 2 + b ^ 2)) * hab
+
+/-- Reidemeister II: sigma^(-1) * sigma = 1. -/
+lemma aux_inv2 (a b : R) (hab : a * b = 1) (e : H)
+    (he : e * e = algebraMap R H (-(a ^ 2 + b ^ 2)) * e) :
+    (algebraMap R H b + algebraMap R H a * e) *
+      (algebraMap R H a + algebraMap R H b * e) = 1 := by
+  simp only [Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul] at he ⊢
+  simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, one_mul, mul_one, smul_smul, he]
+  match_scalars
+  all_goals first
+    | linear_combination
+    | linear_combination hab
+    | linear_combination (-1 : R) * hab
+    | linear_combination (-(a ^ 2 + b ^ 2)) * hab
+
+/-- Reidemeister III: the braid relation. -/
+lemma aux_braid (a b : R) (hab : a * b = 1) (e₁ e₂ : H)
+    (h1 : e₁ * e₁ = algebraMap R H (-(a ^ 2 + b ^ 2)) * e₁)
+    (h2 : e₂ * e₂ = algebraMap R H (-(a ^ 2 + b ^ 2)) * e₂)
+    (h3 : e₁ * e₂ * e₁ = e₁) (h4 : e₂ * e₁ * e₂ = e₂) :
+    (algebraMap R H a + algebraMap R H b * e₁) * (algebraMap R H a + algebraMap R H b * e₂) *
+        (algebraMap R H a + algebraMap R H b * e₁) =
+      (algebraMap R H a + algebraMap R H b * e₂) * (algebraMap R H a + algebraMap R H b * e₁) *
+        (algebraMap R H a + algebraMap R H b * e₂) := by
+  simp only [Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul] at h1 h2 ⊢
+  simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, one_mul, mul_one, smul_smul,
+    h1, h2, h3, h4]
+  match_scalars
+  all_goals first
+    | linear_combination
+    | linear_combination (a ^ 2 * b + b ^ 3) * hab
+    | linear_combination (-(a ^ 2 * b + b ^ 3)) * hab
+
+/-- Conway-Jones skein relation. -/
+lemma aux_skein (a b : R) (e : H) :
+    algebraMap R H a * (algebraMap R H a + algebraMap R H b * e) -
+      algebraMap R H b * (algebraMap R H b + algebraMap R H a * e) =
+      algebraMap R H (a ^ 2 - b ^ 2) := by
+  simp only [Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul]
+  simp only [smul_add, smul_smul]
+  match_scalars
+  all_goals linear_combination
+
+/-- The cube of a positive generator. -/
+lemma aux_cube (a b : R) (hab : a * b = 1) (e : H)
+    (he : e * e = algebraMap R H (-(a ^ 2 + b ^ 2)) * e) :
+    (algebraMap R H a + algebraMap R H b * e) * (algebraMap R H a + algebraMap R H b * e) *
+        (algebraMap R H a + algebraMap R H b * e) =
+      algebraMap R H (a ^ 3) + algebraMap R H (a - b ^ 3 + b ^ 7) * e := by
+  simp only [Algebra.algebraMap_eq_smul_one, smul_mul_assoc, one_mul] at he ⊢
+  simp only [add_mul, mul_add, smul_mul_assoc, mul_smul_comm, one_mul, mul_one, smul_smul, he]
+  match_scalars
+  all_goals first
+    | linear_combination
+    | linear_combination (a ^ 3 * b ^ 2 - 2 * a ^ 2 * b + 2 * a * b ^ 4 + a - b ^ 3) * hab
+
+lemma aux_s5 (a b : R) (hab : a * b = 1) : a * (-(a ^ 2 + b ^ 2)) + b = -(a ^ 3) := by
+  linear_combination (-b) * hab
+
+lemma aux_s6 (a b : R) (hab : a * b = 1) : b * (-(a ^ 2 + b ^ 2)) + a = -(b ^ 3) := by
+  linear_combination (-a) * hab
+
+lemma aux_s7 (a b : R) (hab : a * b = 1) :
+    a ^ 3 * (-(a ^ 2 + b ^ 2)) + (a - b ^ 3 + b ^ 7) = -(a ^ 5) - b ^ 3 + b ^ 7 := by
+  linear_combination (-(a ^ 2 * b) - a) * hab
+
+lemma aux_s8 (a b : R) (hab : a * b = 1) :
+    (-(b ^ 3)) ^ 3 * (a ^ 3 * (-(a ^ 2 + b ^ 2)) + (a - b ^ 3 + b ^ 7)) =
+      b ^ 4 + b ^ 12 - b ^ 16 := by
+  linear_combination (a ^ 4 * b ^ 8 + a ^ 3 * b ^ 7 + a ^ 2 * b ^ 10 + a ^ 2 * b ^ 6 +
+    a * b ^ 9 + a * b ^ 5 + b ^ 4) * hab
+
+end Aux
+
+end OMA.S_mo_110625
+
+open OMA.S_mo_110625 in
 theorem OMA.solution : type_of% @OMA.S_mo_110625.main := by
-  intro R H _ _ _ A e₁ e₂ he₁ he₂ h121 h212
-  set a : R := (A : R)
-  set b : R := ((A⁻¹ : Rˣ) : R)
-  set f : R →+* H := algebraMap R H
-  have hab : a * b = 1 := A.mul_inv
-  have hba : b * a = 1 := A.inv_mul
-  have hd : loopVal A = -(a ^ 2 + b ^ 2) := rfl
-  have hcomm : ∀ (r : R) (x : H), x * f r = f r * x :=
-    fun r x => (Algebra.commutes r x).symm
-  have hlin : ∀ (r s : R) (x : H), f r * x + f s * x = f (r + s) * x := by
-    intro r s x
-    rw [map_add, add_mul]
-  have h_mul : ∀ (p q r s : R),
-      (f p + f q * e₁) * (f r + f s * e₁) =
-        f (p * r) + f (p * s + q * r + q * s * loopVal A) * e₁ := by
-    intro p q r s
-    calc
-      (f p + f q * e₁) * (f r + f s * e₁)
-        = f p * f r + f p * (f s * e₁) + (f q * e₁) * f r + (f q * e₁) * (f s * e₁) := by
-          noncomm_ring
-      _ = f (p * r) + f (p * s) * e₁ + f (q * r) * e₁ + f (q * s) * (e₁ * e₁) := by
-          rw [← map_mul, ← mul_assoc, ← map_mul, mul_assoc (f q) e₁, hcomm r e₁,
-            ← mul_assoc (f q), ← map_mul, mul_assoc (f q) e₁, ← mul_assoc e₁,
-            hcomm s e₁, mul_assoc (f s) e₁, ← mul_assoc (f q), ← map_mul]
-      _ = f (p * r) + (f (p * s) * e₁ + f (q * r) * e₁ + f (q * s * loopVal A) * e₁) := by
-          rw [he₁, ← mul_assoc (f (q * s)), ← map_mul]
-          abel
-      _ = f (p * r) + f (p * s + q * r + q * s * loopVal A) * e₁ := by
-          rw [hlin, hlin]
-  have h_inv_r : braidGen A e₁ * braidInv A e₁ = 1 := by
-    change (f a + f b * e₁) * (f b + f a * e₁) = 1
-    rw [h_mul, hab, map_one, show a * a + b * b + b * a * loopVal A = 0 by
-      rw [hba, one_mul, hd]; ring, map_zero, zero_mul, add_zero]
-  have h_inv_l : braidInv A e₁ * braidGen A e₁ = 1 := by
-    change (f b + f a * e₁) * (f a + f b * e₁) = 1
-    rw [h_mul, hba, map_one, show b * b + a * a + a * b * loopVal A = 0 by
-      rw [hab, one_mul, hd]; ring, map_zero, zero_mul, add_zero]
-  have htriple : ∀ x y : H,
-      x * x = f (loopVal A) * x →
-      x * y * x = x →
-      braidGen A x * braidGen A y * braidGen A x =
-        f (a ^ 3) + f a * x + f a * y + f b * (x * y) + f b * (y * x) := by
-    intro x y hx hxyx
-    have hcoeff : a * a * b + b * a * a + b * a * b * loopVal A + b * b * b = a := by
-      rw [hd]
-      have h1 : b * a * b = b := by rw [hba, one_mul]
-      rw [h1]
-      linear_combination a * hab
-    calc
-      braidGen A x * braidGen A y * braidGen A x
-        = f a * f a * f a +
-          f a * f a * (f b * x) +
-          f a * (f b * y) * f a +
-          f a * (f b * y) * (f b * x) +
-          f b * x * f a * f a +
-          f b * x * f a * (f b * x) +
-          f b * x * (f b * y) * f a +
-          f b * x * (f b * y) * (f b * x) := by
-          change (f a + f b * x) * (f a + f b * y) * (f a + f b * x) = _
-          simp only [mul_add, add_mul]
-          abel
-      _ = f (a ^ 3) +
-          f (a * a * b) * x +
-          f (a * b * a) * y +
-          f (a * b * b) * (y * x) +
-          f (b * a * a) * x +
-          f (b * a * b) * (x * x) +
-          f (b * b * a) * (x * y) +
-          f (b * b * b) * (x * y * x) := by
-          have t1 : f a * f a * f a = f (a ^ 3) := by rw [← map_mul, ← map_mul]; congr 1; ring
-          have t2 : f a * f a * (f b * x) = f (a * a * b) * x := by
-            rw [← mul_assoc, ← map_mul, ← map_mul]
-          have t3 : f a * (f b * y) * f a = f (a * b * a) * y := by
-            rw [← mul_assoc (f a) (f b) y, mul_assoc (f a * f b) y (f a), hcomm a y,
-              ← mul_assoc (f a * f b), ← map_mul, ← map_mul]
-          have t4 : f a * (f b * y) * (f b * x) = f (a * b * b) * (y * x) := by
-            rw [← mul_assoc (f a) (f b) y, mul_assoc (f a * f b) y,
-              ← mul_assoc y (f b) x, hcomm b y, mul_assoc (f b) y x,
-              ← mul_assoc (f a * f b) (f b) (y * x), ← map_mul, ← map_mul]
-          have t5 : f b * x * f a * f a = f (b * a * a) * x := by
-            rw [mul_assoc (f b) x (f a), hcomm a x, ← mul_assoc (f b),
-              mul_assoc (f b * f a) x (f a), hcomm a x, ← mul_assoc (f b * f a),
-              ← map_mul, ← map_mul]
-          have t6 : f b * x * f a * (f b * x) = f (b * a * b) * (x * x) := by
-            rw [mul_assoc (f b) x (f a), hcomm a x, ← mul_assoc (f b),
-              mul_assoc (f b * f a) x, ← mul_assoc x (f b) x, hcomm b x,
-              mul_assoc (f b) x x, ← mul_assoc (f b * f a) (f b), ← map_mul, ← map_mul]
-          have t7 : f b * x * (f b * y) * f a = f (b * b * a) * (x * y) := by
-            rw [mul_assoc (f b) x, ← mul_assoc x (f b) y, hcomm b x,
-              mul_assoc (f b) x y, ← mul_assoc (f b) (f b) (x * y),
-              mul_assoc (f b * f b) (x * y) (f a), hcomm a (x * y),
-              ← mul_assoc (f b * f b), ← map_mul, ← map_mul]
-          have t8 : f b * x * (f b * y) * (f b * x) = f (b * b * b) * (x * y * x) := by
-            rw [mul_assoc (f b) x, ← mul_assoc x (f b) y, hcomm b x,
-              mul_assoc (f b) x y, ← mul_assoc (f b) (f b) (x * y),
-              mul_assoc (f b * f b) (x * y), ← mul_assoc (x * y) (f b) x,
-              hcomm b (x * y), mul_assoc (f b) (x * y) x,
-              ← mul_assoc (f b * f b) (f b), ← map_mul, ← map_mul]
-          rw [t1, t2, t3, t4, t5, t6, t7, t8]
-      _ = f (a ^ 3) +
-          f (a * a * b + b * a * a + b * a * b * loopVal A + b * b * b) * x +
-          f (a * b * a) * y +
-          f (a * b * b) * (y * x) +
-          f (b * b * a) * (x * y) := by
-          rw [hx, hxyx, ← mul_assoc (f (b * a * b)) (f (loopVal A)) x, ← map_mul]
-          rw [show f (a ^ 3) + f (a * a * b) * x + f (a * b * a) * y + f (a * b * b) * (y * x) +
-              f (b * a * a) * x + f (b * a * b * loopVal A) * x + f (b * b * a) * (x * y) +
-              f (b * b * b) * x =
-            f (a ^ 3) + (f (a * a * b) * x + f (b * a * a) * x +
-              f (b * a * b * loopVal A) * x + f (b * b * b) * x) +
-              f (a * b * a) * y + f (a * b * b) * (y * x) + f (b * b * a) * (x * y) by abel]
-          rw [hlin, hlin, hlin]
-      _ = f (a ^ 3) + f a * x + f a * y + f b * (x * y) + f b * (y * x) := by
-          rw [hcoeff, show a * b * a = a by rw [hab, one_mul],
-            show a * b * b = b by rw [hab, one_mul],
-            show b * b * a = b by rw [mul_assoc, hba, mul_one]]
-          abel
-  have hbraid : braidGen A e₁ * braidGen A e₂ * braidGen A e₁ =
-      braidGen A e₂ * braidGen A e₁ * braidGen A e₂ := by
-    rw [htriple e₁ e₂ he₁ h121, htriple e₂ e₁ he₂ h212]
-    abel
-  have hskein : f a * braidGen A e₁ - f b * braidInv A e₁ = f (a ^ 2 - b ^ 2) := by
-    change f a * (f a + f b * e₁) - f b * (f b + f a * e₁) = f (a ^ 2 - b ^ 2)
-    rw [mul_add, mul_add, ← mul_assoc, ← mul_assoc, ← map_mul, ← map_mul, ← map_mul, ← map_mul,
-      hab, hba, map_sub, pow_two, pow_two]
-    abel
-  have hR1a : a * loopVal A + b = -(a ^ 3) := by
-    rw [hd]; linear_combination -b * hab
-  have hR1b : b * loopVal A + a = -(b ^ 3) := by
-    rw [hd]; linear_combination -a * hab
-  have hbracket : a ^ 3 * loopVal A + (a - b ^ 3 + b ^ 7) = -(a ^ 5) - b ^ 3 + b ^ 7 := by
-    rw [hd]; linear_combination -a * (a * b + 1) * hab
-  refine ⟨h_inv_r, h_inv_l, hbraid, hskein, hR1a, hR1b,
-    a ^ 3, a - b ^ 3 + b ^ 7, ?_, rfl, rfl, hbracket, ?_⟩
-  · change (f a + f b * e₁) * (f a + f b * e₁) * (f a + f b * e₁) = _
-    rw [h_mul, h_mul]
-    have hp₁ : a * b + b * a + b * b * loopVal A = 1 - b ^ 4 := by
-      rw [hd]; linear_combination (1 - a * b) * hab
-    rw [hp₁, show a * a * a = a ^ 3 by ring,
-      show a * a * b + (1 - b ^ 4) * a + (1 - b ^ 4) * b * loopVal A = a - b ^ 3 + b ^ 7 by
-        rw [hd]; linear_combination a * b ^ 4 * hab]
-  · rw [hbracket]
-    have h5 : a ^ 5 * b ^ 9 = b ^ 4 := by
-      calc
-        a ^ 5 * b ^ 9 = (a * b) ^ 5 * b ^ 4 := by ring
-        _ = 1 ^ 5 * b ^ 4 := by rw [hab]
-        _ = b ^ 4 := by ring
-    linear_combination h5
+  intro R H iR iH iA A e₁ e₂ h1 h2 h3 h4
+  have hab : (A : R) * ((A⁻¹ : Rˣ) : R) = 1 := Units.mul_inv A
+  exact ⟨aux_inv1 (A : R) ((A⁻¹ : Rˣ) : R) hab e₁ h1,
+    aux_inv2 (A : R) ((A⁻¹ : Rˣ) : R) hab e₁ h1,
+    aux_braid (A : R) ((A⁻¹ : Rˣ) : R) hab e₁ e₂ h1 h2 h3 h4,
+    aux_skein (A : R) ((A⁻¹ : Rˣ) : R) e₁,
+    aux_s5 (A : R) ((A⁻¹ : Rˣ) : R) hab,
+    aux_s6 (A : R) ((A⁻¹ : Rˣ) : R) hab,
+    (A : R) ^ 3, (A : R) - ((A⁻¹ : Rˣ) : R) ^ 3 + ((A⁻¹ : Rˣ) : R) ^ 7,
+    aux_cube (A : R) ((A⁻¹ : Rˣ) : R) hab e₁ h1, rfl, rfl,
+    aux_s7 (A : R) ((A⁻¹ : Rˣ) : R) hab,
+    aux_s8 (A : R) ((A⁻¹ : Rˣ) : R) hab⟩

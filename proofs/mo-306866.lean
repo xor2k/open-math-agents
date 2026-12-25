@@ -1,136 +1,102 @@
 import OMAStatements.S_mo_306866
+import Mathlib
 
-open OMA.S_mo_306866
-open Polynomial
+namespace OMA_Helpers
+open Polynomial OMA.S_mo_306866
 
-namespace OMA.P_mo_306866
+lemma two (c : ℂ) : aeval c (2 : ℤ[X]) = 2 := map_ofNat _ 2
 
-lemma eval_orbit (n : ℕ) (c : ℂ) :
-    aeval c (mandelbrotPoly n) = (quadMap c)^[n] 0 := by
+lemma ev (n : ℕ) (c : ℂ) : aeval c (mandelbrotPoly n) = (quadMap c)^[n] 0 := by
+  induction n with
+  | zero => simp [mandelbrotPoly]
+  | succ n ih => rw [Function.iterate_succ_apply', ← ih]; simp [mandelbrotPoly, quadMap]
+
+lemma newton (n : ℕ) (c : ℂ) : (newtonStep c)^[n] (0, 0) =
+    ((quadMap c)^[n] 0, aeval c (derivative (mandelbrotPoly n))) := by
   induction n with
   | zero => simp [mandelbrotPoly]
   | succ n ih =>
-    simp [mandelbrotPoly, Function.iterate_succ_apply', quadMap, ih]
+    rw [Function.iterate_succ_apply', ih, Function.iterate_succ_apply', ← ev]
+    simp [mandelbrotPoly, quadMap, newtonStep, derivative_pow, two]
 
-lemma eval_derivative_succ (n : ℕ) (c : ℂ) :
-    aeval c (derivative (mandelbrotPoly (n + 1))) =
-      2 * aeval c (mandelbrotPoly n) * aeval c (derivative (mandelbrotPoly n)) + 1 := by
-  rw [mandelbrotPoly, derivative_add, derivative_sq, derivative_X]
-  simp only [map_add, map_mul, map_one, aeval_C, map_ofNat]
-
-lemma newton_iter (n : ℕ) (c : ℂ) :
-    (newtonStep c)^[n] (0, 0) =
-      ((quadMap c)^[n] 0, aeval c (derivative (mandelbrotPoly n))) := by
-  induction n with
-  | zero => simp [mandelbrotPoly]
-  | succ n ih =>
-    rw [Function.iterate_succ_apply', Function.iterate_succ_apply' (f := quadMap c), ih,
-      eval_derivative_succ, eval_orbit]
-    rfl
-
-lemma perturb_iter (n : ℕ) (C δ : ℂ) :
-    (perturbStep C δ)^[n] (0, 0) =
-      ((quadMap C)^[n] 0, (quadMap (C + δ))^[n] 0 - (quadMap C)^[n] 0) := by
+lemma perturb (n : ℕ) (C δ : ℂ) : (perturbStep C δ)^[n] (0, 0) =
+    ((quadMap C)^[n] 0, (quadMap (C + δ))^[n] 0 - (quadMap C)^[n] 0) := by
   induction n with
   | zero => simp
   | succ n ih =>
-    simp only [Function.iterate_succ_apply', ih, perturbStep, quadMap]
-    congr 1
+    rw [Function.iterate_succ_apply', ih, Function.iterate_succ_apply',
+      Function.iterate_succ_apply']
+    simp only [quadMap, perturbStep, Prod.mk.injEq, true_and]
     ring
 
-lemma poly_degree (n : ℕ) : IsMonicOfDegree (mandelbrotPoly (n + 1)) (2 ^ n) := by
+lemma monic_deg (n : ℕ) : (mandelbrotPoly (n + 1)).Monic ∧
+    (mandelbrotPoly (n + 1)).natDegree = 2 ^ n := by
   induction n with
-  | zero => simpa [mandelbrotPoly] using (isMonicOfDegree_X ℤ)
+  | zero => simp [mandelbrotPoly, monic_X]
   | succ n ih =>
-    rw [mandelbrotPoly, pow_succ]
-    apply (ih.pow 2).add_right
-    rw [natDegree_X]
-    have : 0 < (2 : ℕ) ^ n := by positivity
-    omega
+    obtain ⟨hm, hd⟩ := ih
+    have h2 : ((mandelbrotPoly (n + 1)) ^ 2).natDegree = 2 ^ (n + 1) := by
+      rw [hm.natDegree_pow, hd]; ring
+    have hlt : (X : ℤ[X]).natDegree < ((mandelbrotPoly (n + 1)) ^ 2).natDegree := by
+      rw [h2, natDegree_X]; exact Nat.one_lt_two_pow (by omega)
+    rw [mandelbrotPoly]
+    exact ⟨(hm.pow 2).add_of_left (degree_lt_degree hlt),
+      (natDegree_add_eq_left_of_natDegree_lt hlt).trans h2⟩
 
-lemma integral_eval {c : ℂ} (hc : IsIntegral ℤ c) (p : ℤ[X]) :
-    IsIntegral ℤ (aeval c p) := by
-  have hm : c ∈ integralClosure ℤ ℂ := (mem_integralClosure_iff ℤ ℂ).mpr hc
-  apply (mem_integralClosure_iff ℤ ℂ).mp
-  have he : (↑(aeval (⟨c, hm⟩ : integralClosure ℤ ℂ) p) : ℂ) = aeval c p :=
-    coe_aeval_mk_apply (S := integralClosure ℤ ℂ) (p := p) c hm
-  exact he ▸ (aeval (⟨c, hm⟩ : integralClosure ℤ ℂ) p).property
-
-lemma half_not_integral : ¬ IsIntegral ℤ (-(1 : ℂ) / 2) := by
-  let f : ℚ →ₐ[ℤ] ℂ := (Algebra.ofId ℚ ℂ).restrictScalars ℤ
-  have hf : f (-(1 : ℚ) / 2) = -(1 : ℂ) / 2 := by
-    rw [map_div₀, map_neg, map_one, map_ofNat]
-  intro h
-  rw [← hf, isIntegral_algHom_iff f f.injective] at h
-  obtain ⟨k, hk⟩ := IsIntegrallyClosed.isIntegral_iff.mp h
-  change (k : ℚ) = -(1 : ℚ) / 2 at hk
-  have hki : k * 2 = -1 := by
-    exact_mod_cast (show (k : ℚ) * 2 = -1 by rw [hk]; norm_num)
+lemma simple (n : ℕ) (c : ℂ) (h : aeval c (mandelbrotPoly (n + 1)) = 0) :
+    aeval c (derivative (mandelbrotPoly (n + 1))) ≠ 0 := by
+  intro h'
+  have hc : IsIntegral ℤ c := ⟨_, (monic_deg n).1, h⟩
+  have hq : IsIntegral ℤ
+      (aeval c (-(mandelbrotPoly n * derivative (mandelbrotPoly n)))) := by
+    apply IsIntegral.of_mem_of_fg _ hc.fg_adjoin_singleton
+    exact aeval_mem_adjoin_singleton ℤ c
+  have he : aeval c (-(mandelbrotPoly n * derivative (mandelbrotPoly n))) =
+      algebraMap ℚ ℂ (1 / 2) := by
+    simp [mandelbrotPoly, derivative_pow, two] at h' ⊢
+    linear_combination (-1 / 2) * h'
+  rw [he, isIntegral_algebraMap_iff (algebraMap ℚ ℂ).injective,
+    IsIntegrallyClosed.isIntegral_iff] at hq
+  obtain ⟨y, hy⟩ := hq
+  have h3 : ((2 * y : ℤ) : ℚ) = ((1 : ℤ) : ℚ) := by
+    simp at hy; push_cast; rw [hy]; norm_num
+  have := Int.cast_injective h3
   omega
 
-lemma simple_root (n : ℕ) (c : ℂ) (hc : aeval c (mandelbrotPoly (n + 1)) = 0) :
-    aeval c (derivative (mandelbrotPoly (n + 1))) ≠ 0 := by
-  have hi : IsIntegral ℤ c := ⟨_, (poly_degree n).monic, hc⟩
-  rw [eval_derivative_succ]
-  intro h
-  have he : aeval c (mandelbrotPoly n) * aeval c (derivative (mandelbrotPoly n)) =
-      -(1 : ℂ) / 2 := by
-    apply (eq_div_iff (by norm_num : (2 : ℂ) ≠ 0)).2
-    linear_combination h
-  have hp := (integral_eval hi (mandelbrotPoly n)).mul
-    (integral_eval hi (derivative (mandelbrotPoly n)))
-  exact half_not_integral (he ▸ hp)
-
-lemma escape {c : ℂ} (hc : 2 < ‖c‖) (n : ℕ) : ‖c‖ ≤ ‖(quadMap c)^[n + 1] 0‖ := by
+lemma escape (n : ℕ) (c : ℂ) (h : 2 < ‖c‖) : ‖c‖ ≤ ‖(quadMap c)^[n + 1] 0‖ := by
   induction n with
   | zero => simp [quadMap]
   | succ n ih =>
-    let z := (quadMap c)^[n + 1] 0
-    change ‖c‖ ≤ ‖z‖ at ih
     rw [Function.iterate_succ_apply']
-    change ‖c‖ ≤ ‖z ^ 2 + c‖
-    have ht := norm_add_le (z ^ 2 + c) (-c)
-    rw [add_neg_cancel_right, norm_neg, norm_pow] at ht
-    nlinarith [mul_nonneg (show 0 ≤ ‖z‖ by positivity)
-      (show 0 ≤ ‖z‖ - 2 by linarith)]
+    generalize (quadMap c)^[n + 1] 0 = z at *
+    have := norm_sub_le (z ^ 2 + c) c
+    rw [add_sub_cancel_right, norm_pow] at this
+    unfold quadMap
+    nlinarith
 
-lemma root_count (n : ℕ) :
-    ((mandelbrotPoly (n + 1)).map (Int.castRingHom ℂ)).roots.toFinset.card = 2 ^ n := by
-  classical
-  let p := (mandelbrotPoly (n + 1)).map (algebraMap ℤ ℂ)
-  change p.roots.toFinset.card = _
-  have hp : p ≠ 0 := ((poly_degree n).monic.map _).ne_zero
-  have hs : p.roots.Nodup := by
-    rw [Multiset.nodup_iff_count_le_one]
-    intro c
-    rw [count_roots]
-    by_contra! h
-    obtain ⟨hr, hd⟩ := (one_lt_rootMultiplicity_iff_isRoot hp).mp h
-    have hr' : aeval c (mandelbrotPoly (n + 1)) = 0 := by
-      simpa only [p, IsRoot, eval_map_algebraMap] using hr
-    have hd' : aeval c (derivative (mandelbrotPoly (n + 1))) = 0 := by
-      simpa only [p, IsRoot, derivative_map, eval_map_algebraMap] using hd
-    exact simple_root n c hr' hd'
-  rw [Multiset.toFinset_card_of_nodup hs, IsAlgClosed.card_roots_eq_natDegree]
-  exact (natDegree_map_eq_of_injective (FaithfulSMul.algebraMap_injective ℤ ℂ) _).trans
-    (poly_degree n).natDegree_eq
+end OMA_Helpers
 
-end OMA.P_mo_306866
-
-open OMA.P_mo_306866
-
+open Polynomial OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_306866.main := by
-  refine ⟨newton_iter, ?_, ?_⟩
-  · intro n C δ
-    exact congrArg Prod.snd (perturb_iter n C δ)
-  · intro n hn
-    cases n with
-    | zero => omega
-    | succ n =>
-      refine ⟨(poly_degree n).monic, (poly_degree n).natDegree_eq, ?_, root_count n⟩
-      intro c hc
-      refine ⟨simple_root n c hc, ?_⟩
-      by_contra! h
-      have he := escape h n
-      rw [← eval_orbit, hc, norm_zero] at he
-      linarith
+  refine ⟨newton, fun n C δ => by rw [perturb], fun n hn => ?_⟩
+  obtain ⟨n, rfl⟩ : ∃ m, n = m + 1 := ⟨n - 1, by omega⟩
+  obtain ⟨hm, hd⟩ := monic_deg n
+  refine ⟨hm, hd, fun c hc => ⟨simple n c hc, ?_⟩, ?_⟩
+  · by_contra h
+    push Not at h
+    have := escape n c h
+    rw [← ev, hc, norm_zero] at this
+    linarith
+  · have hM := hm.map (Int.castRingHom ℂ)
+    rw [Multiset.toFinset_card_of_nodup, IsAlgClosed.card_roots_eq_natDegree,
+      hm.natDegree_map, hd]
+    · rfl
+    · rw [Multiset.nodup_iff_count_le_one]
+      intro c
+      rw [count_roots]
+      by_contra h
+      push Not at h
+      obtain ⟨h1, h2⟩ := (one_lt_rootMultiplicity_iff_isRoot hM.ne_zero).1 h
+      rw [derivative_map] at h2
+      rw [IsRoot.def, eval_map] at h1 h2
+      exact simple n c h1 h2

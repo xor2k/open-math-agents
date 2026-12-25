@@ -1,163 +1,135 @@
 import OMAStatements.S_mo_306597
 
-open OMA.S_mo_306597
+namespace OMA.S_mo_306597
+
 open CategoryTheory
 
-theorem OMA.solution : type_of% @OMA.S_mo_306597.main := by
+universe u1 v1
+
+/-- A morphism lying in both the inverse and the direct class is an identity. -/
+theorem aux_both {C : Type u1} [Category.{v1} C] (R : ReedyStructure C)
+    {x y : C} {f : x ⟶ y} (hi : R.inv f) (hd : R.dir f) :
+    ∃ h : x = y, HEq f (𝟙 x) :=
+  R.dir_deg_eq_id hd (le_antisymm (R.dir_deg_le hd) (R.inv_deg_le hi))
+
+/-- A split monomorphism is direct. -/
+theorem aux_splitMono_dir {C : Type u1} [Category.{v1} C] (R : ReedyStructure C)
+    {x y : C} (f : x ⟶ y) (g : y ⟶ x) (hfg : f ≫ g = 𝟙 x) : R.dir f := by
+  obtain ⟨z, m, d, hm, hd, hmd⟩ := R.factor_exists f
+  obtain ⟨w, m2, d2, hm2, hd2, hmd2⟩ := R.factor_exists (d ≫ g)
+  have key : (m ≫ m2) ≫ d2 = 𝟙 x ≫ 𝟙 x := by
+    rw [Category.assoc, hmd2, ← Category.assoc, hmd, hfg, Category.id_comp]
+  obtain ⟨hw, -, -⟩ :=
+    R.factor_unique (R.inv_comp hm hm2) hd2 (R.inv_id x) (R.dir_id x) key
+  subst hw
+  obtain ⟨hz, hmid⟩ :=
+    R.inv_deg_eq_id hm (le_antisymm (R.inv_deg_le hm) (R.inv_deg_le hm2))
+  subst hz
+  have hm1 := eq_of_heq hmid
+  subst hm1
+  rw [← hmd, Category.id_comp]
+  exact hd
+
+/-- A split epimorphism is inverse. -/
+theorem aux_splitEpi_inv {C : Type u1} [Category.{v1} C] (R : ReedyStructure C)
+    {x y : C} (f : x ⟶ y) (g : y ⟶ x) (hgf : g ≫ f = 𝟙 y) : R.inv f := by
+  obtain ⟨z, m, d, hm, hd, hmd⟩ := R.factor_exists f
+  obtain ⟨w, m3, d3, hm3, hd3, hmd3⟩ := R.factor_exists (g ≫ m)
+  have key : m3 ≫ (d3 ≫ d) = 𝟙 y ≫ 𝟙 y := by
+    rw [← Category.assoc, hmd3, Category.assoc, hmd, hgf, Category.id_comp]
+  obtain ⟨hw, -, -⟩ :=
+    R.factor_unique hm3 (R.dir_comp hd3 hd) (R.inv_id y) (R.dir_id y) key
+  subst hw
+  obtain ⟨hz, hdid⟩ :=
+    R.dir_deg_eq_id hd (le_antisymm (R.dir_deg_le hd) (R.dir_deg_le hd3))
+  subst hz
+  have hd1 := eq_of_heq hdid
+  subst hd1
+  rw [← hmd, Category.comp_id]
+  exact hm
+
+/-- Every isomorphism is an identity. -/
+theorem aux_iso {C : Type u1} [Category.{v1} C] (R : ReedyStructure C)
+    {x y : C} (e : x ≅ y) : ∃ h : x = y, HEq e.hom (𝟙 x) :=
+  aux_both R (aux_splitEpi_inv R e.hom e.inv e.inv_hom_id)
+    (aux_splitMono_dir R e.hom e.inv e.hom_inv_id)
+
+/-- Unique diagonal lifting for squares with an inverse left map and a direct right map. -/
+theorem aux_lift {C : Type u1} [Category.{v1} C] (R : ReedyStructure C)
+    {a b c d : C} {l : a ⟶ b} {r : c ⟶ d} {u : a ⟶ c} {v : b ⟶ d}
+    (hl : R.inv l) (hr : R.dir r) (hsq : l ≫ v = u ≫ r) :
+    ∃! t : b ⟶ c, l ≫ t = u ∧ t ≫ r = v := by
+  obtain ⟨z, m, e, hm, he, hme⟩ := R.factor_exists u
+  obtain ⟨z', m', e', hm', he', hme'⟩ := R.factor_exists v
+  have key : (l ≫ m') ≫ e' = m ≫ (e ≫ r) := by
+    rw [Category.assoc, hme', hsq, ← hme, Category.assoc]
+  obtain ⟨hz, h1, h2⟩ :=
+    R.factor_unique (R.inv_comp hl hm') he' hm (R.dir_comp he hr) key
+  subst hz
+  have h1' := eq_of_heq h1
+  have h2' := eq_of_heq h2
+  refine ⟨m' ≫ e, ⟨?_, ?_⟩, ?_⟩
+  · rw [← Category.assoc, h1', hme]
+  · rw [Category.assoc, ← h2', hme']
+  · rintro t ⟨ht1, ht2⟩
+    obtain ⟨y, n, k, hn, hk, hnk⟩ := R.factor_exists t
+    have e1 : (l ≫ n) ≫ k = m ≫ e := by
+      rw [Category.assoc, hnk, ht1, hme]
+    have e2 : n ≫ (k ≫ r) = m' ≫ e' := by
+      rw [← Category.assoc, hnk, ht2, hme']
+    obtain ⟨hy, -, hk'⟩ := R.factor_unique (R.inv_comp hl hn) hk hm he e1
+    subst hy
+    obtain ⟨-, hn', -⟩ := R.factor_unique hn (R.dir_comp hk hr) hm' he' e2
+    have hk2 := eq_of_heq hk'
+    have hn2 := eq_of_heq hn'
+    rw [← hnk, hk2, hn2]
+
+/-- The delooping of a group admits a classical Reedy structure iff the group is trivial. -/
+theorem aux_group (G : Type v1) [Group G] :
+    Nonempty (ReedyStructure (SingleObj G)) ↔ Subsingleton G := by
   constructor
+  · rintro ⟨R⟩
+    have hall : ∀ g : G, g = 1 := by
+      intro g
+      obtain ⟨_, hg⟩ := aux_iso R (x := SingleObj.star G) (y := SingleObj.star G)
+        { hom := g, inv := g⁻¹, hom_inv_id := inv_mul_cancel g,
+          inv_hom_id := mul_inv_cancel g }
+      exact eq_of_heq hg
+    exact ⟨fun a b => by rw [hall a, hall b]⟩
+  · intro hG
+    refine ⟨{ deg := fun _ => 0
+              dir := fun _ => True
+              inv := fun _ => True
+              dir_id := fun _ => trivial
+              inv_id := fun _ => trivial
+              dir_comp := fun _ _ => trivial
+              inv_comp := fun _ _ => trivial
+              dir_deg_le := fun _ => le_rfl
+              inv_deg_le := fun _ => le_rfl
+              dir_deg_eq_id := ?_
+              inv_deg_eq_id := ?_
+              factor_exists := ?_
+              factor_unique := ?_ }⟩
+    · intro x y f _ _
+      obtain rfl : x = y := Subsingleton.elim x y
+      exact ⟨rfl, heq_of_eq (Subsingleton.elim (α := G) f (𝟙 x))⟩
+    · intro x y f _ _
+      obtain rfl : x = y := Subsingleton.elim x y
+      exact ⟨rfl, heq_of_eq (Subsingleton.elim (α := G) f (𝟙 x))⟩
+    · intro x y f
+      exact ⟨x, 𝟙 x, f, trivial, trivial, Category.id_comp f⟩
+    · intro x y z₁ z₂ m₁ e₁ m₂ e₂ _ _ _ _ _
+      obtain rfl : z₁ = z₂ := Subsingleton.elim z₁ z₂
+      exact ⟨rfl, heq_of_eq (Subsingleton.elim (α := G) m₁ m₂),
+        heq_of_eq (Subsingleton.elim (α := G) e₁ e₂)⟩
+
+end OMA.S_mo_306597
+
+theorem OMA.solution : type_of% @OMA.S_mo_306597.main := by
+  refine ⟨?_, ?_⟩
   · intro C _ R
-    have h_inter : ∀ {x y : C} {f : x ⟶ y}, R.inv f → R.dir f →
-        ∃ h : x = y, HEq f (𝟙 x) := by
-      intro x y f hi hd
-      have h1 : R.deg x ≤ R.deg y := R.dir_deg_le hd
-      have h2 : R.deg y ≤ R.deg x := R.inv_deg_le hi
-      exact R.dir_deg_eq_id hd (le_antisymm h1 h2)
-    have h_iso : ∀ {x y : C} (e : x ≅ y),
-        ∃ h : x = y, HEq e.hom (𝟙 x) := by
-      intro x y e
-      obtain ⟨z₁, m₁, d₁, hm₁, hd₁, hfac₁⟩ := R.factor_exists e.hom
-      obtain ⟨z₂, m₂, d₂, hm₂, hd₂, hfac₂⟩ := R.factor_exists e.inv
-      obtain ⟨z₃, m₃, d₃, hm₃, hd₃, hfac₃⟩ := R.factor_exists (d₁ ≫ m₂)
-      have hcomp_id : (m₁ ≫ m₃) ≫ (d₃ ≫ d₂) = 𝟙 x ≫ 𝟙 x := by
-        calc (m₁ ≫ m₃) ≫ (d₃ ≫ d₂)
-            = m₁ ≫ (m₃ ≫ d₃) ≫ d₂ := by simp only [Category.assoc]
-          _ = m₁ ≫ (d₁ ≫ m₂) ≫ d₂ := by rw [hfac₃]
-          _ = (m₁ ≫ d₁) ≫ (m₂ ≫ d₂) := by simp only [Category.assoc]
-          _ = e.hom ≫ e.inv := by rw [hfac₁, hfac₂]
-          _ = 𝟙 x := e.hom_inv_id
-          _ = 𝟙 x ≫ 𝟙 x := by simp
-      obtain ⟨hz3x, hm_eq, hd_eq⟩ := R.factor_unique
-        (R.inv_comp hm₁ hm₃) (R.dir_comp hd₃ hd₂)
-        (R.inv_id x) (R.dir_id x) hcomp_id
-      have hm_eq' : HEq (m₁ ≫ m₃) (𝟙 x) := hm_eq
-      have hd_eq' : HEq (d₃ ≫ d₂) (𝟙 x) := hd_eq
-      have hdeg_m1 : R.deg z₁ = R.deg x := by
-        have h1 : R.deg z₁ ≤ R.deg x := R.inv_deg_le hm₁
-        have h2 : R.deg z₃ ≤ R.deg z₁ := R.inv_deg_le hm₃
-        have h3 : R.deg z₃ = R.deg x := by rw [hz3x]
-        omega
-      have hdeg_d2 : R.deg z₂ = R.deg x := by
-        have h1 : R.deg z₂ ≤ R.deg x := R.dir_deg_le hd₂
-        have h2 : R.deg z₃ ≤ R.deg z₂ := R.dir_deg_le hd₃
-        have h3 : R.deg z₃ = R.deg x := by rw [hz3x]
-        omega
-      obtain ⟨hz1x, hm1_id⟩ := R.inv_deg_eq_id hm₁ hdeg_m1
-      subst hz1x
-      have hm1_id' : m₁ = 𝟙 x := eq_of_heq hm1_id
-      have hhom_dir : R.dir e.hom := by
-        rw [← hfac₁, hm1_id', Category.id_comp]; exact hd₁
-      -- Symmetric factorization for e.inv ≫ e.hom = 𝟙 y to get R.inv e.hom
-      obtain ⟨z₄, m₄, d₄, hm₄, hd₄, hfac₄⟩ := R.factor_exists (d₂ ≫ m₁)
-      have hcomp_y : (m₂ ≫ m₄) ≫ (d₄ ≫ d₁) = 𝟙 y ≫ 𝟙 y := by
-        calc (m₂ ≫ m₄) ≫ (d₄ ≫ d₁)
-            = m₂ ≫ (m₄ ≫ d₄) ≫ d₁ := by simp only [Category.assoc]
-          _ = m₂ ≫ (d₂ ≫ m₁) ≫ d₁ := by rw [hfac₄]
-          _ = (m₂ ≫ d₂) ≫ (m₁ ≫ d₁) := by simp only [Category.assoc]
-          _ = e.inv ≫ e.hom := by rw [hfac₂, hfac₁]
-          _ = 𝟙 y := e.inv_hom_id
-          _ = 𝟙 y ≫ 𝟙 y := by simp
-      obtain ⟨hz4y, _, _⟩ := R.factor_unique
-        (R.inv_comp hm₂ hm₄) (R.dir_comp hd₄ hd₁)
-        (R.inv_id y) (R.dir_id y) hcomp_y
-      have hdeg_d1 : R.deg x = R.deg y := by
-        have h1 : R.deg x ≤ R.deg y := R.dir_deg_le hd₁
-        have h2 : R.deg z₄ ≤ R.deg x := R.dir_deg_le hd₄
-        have h3 : R.deg z₄ = R.deg y := by rw [hz4y]
-        omega
-      have hhom_inv : R.inv e.hom := by
-        obtain ⟨hxy, heq⟩ := R.dir_deg_eq_id hhom_dir hdeg_d1
-        subst hxy
-        have : e.hom = 𝟙 x := eq_of_heq heq
-        rw [this]; exact R.inv_id x
-      exact h_inter hhom_inv hhom_dir
-    have h_lift : ∀ {a b c d : C} {l : a ⟶ b} {r : c ⟶ d} {u : a ⟶ c} {v : b ⟶ d},
-        R.inv l → R.dir r → l ≫ v = u ≫ r →
-        ∃! t : b ⟶ c, l ≫ t = u ∧ t ≫ r = v := by
-      intro a b c d l r u v hl hr hsq
-      obtain ⟨z₁, u₁, u₂, hu₁, hu₂, hufac⟩ := R.factor_exists u
-      obtain ⟨z₂, v₁, v₂, hv₁, hv₂, hvfac⟩ := R.factor_exists v
-      have hfac_eq : (l ≫ v₁) ≫ v₂ = u₁ ≫ (u₂ ≫ r) := by
-        calc (l ≫ v₁) ≫ v₂
-            = l ≫ (v₁ ≫ v₂) := by simp only [Category.assoc]
-          _ = l ≫ v := by rw [hvfac]
-          _ = u ≫ r := hsq
-          _ = (u₁ ≫ u₂) ≫ r := by rw [hufac]
-          _ = u₁ ≫ (u₂ ≫ r) := by simp only [Category.assoc]
-      obtain ⟨hz, hm_eq, hd_eq⟩ := R.factor_unique
-        (R.inv_comp hl hv₁) hv₂ hu₁ (R.dir_comp hu₂ hr) hfac_eq
-      subst hz
-      have hm_eq' : l ≫ v₁ = u₁ := eq_of_heq hm_eq
-      have hd_eq' : v₂ = u₂ ≫ r := eq_of_heq hd_eq
-      refine ⟨v₁ ≫ u₂, ⟨?_, ?_⟩, ?_⟩
-      · calc l ≫ (v₁ ≫ u₂) = (l ≫ v₁) ≫ u₂ := by simp only [Category.assoc]
-          _ = u₁ ≫ u₂ := by rw [hm_eq']
-          _ = u := hufac
-      · calc (v₁ ≫ u₂) ≫ r = v₁ ≫ (u₂ ≫ r) := by simp only [Category.assoc]
-          _ = v₁ ≫ v₂ := by rw [← hd_eq']
-          _ = v := hvfac
-      · intro t ⟨htu, htv⟩
-        obtain ⟨zₜ, t₁, t₂, ht₁, ht₂, htfac⟩ := R.factor_exists t
-        have h1 : (l ≫ t₁) ≫ t₂ = u₁ ≫ u₂ := by
-          rw [Category.assoc, htfac, htu, hufac]
-        obtain ⟨hz1, _, ht2_eq⟩ := R.factor_unique
-          (R.inv_comp hl ht₁) ht₂ hu₁ hu₂ h1
-        subst hz1
-        have ht2_eq' : t₂ = u₂ := eq_of_heq ht2_eq
-        have h2 : t₁ ≫ (u₂ ≫ r) = v₁ ≫ v₂ := by
-          rw [← Category.assoc, ← ht2_eq', htfac, htv, hvfac]
-        obtain ⟨hz2, ht1_eq, _⟩ := R.factor_unique
-          ht₁ (R.dir_comp hu₂ hr) hv₁ hv₂ h2
-        rw [← htfac, ht2_eq']
-        exact congrArg (fun k => k ≫ u₂) (by cases hz2; exact eq_of_heq ht1_eq)
-    exact ⟨h_inter, h_iso, h_lift⟩
+    exact ⟨fun hi hd => OMA.S_mo_306597.aux_both R hi hd,
+      fun e => OMA.S_mo_306597.aux_iso R e,
+      fun hl hr hsq => OMA.S_mo_306597.aux_lift R hl hr hsq⟩
   · intro G _
-    constructor
-    · rintro ⟨R⟩
-      constructor
-      intro a b
-      have ha : ∃ h : SingleObj.star G = SingleObj.star G,
-          HEq (a : SingleObj.star G ⟶ SingleObj.star G) (𝟙 (SingleObj.star G)) := by
-        obtain ⟨z₁, m₁, d₁, hm₁, hd₁, hfac₁⟩ := R.factor_exists (a : SingleObj.star G ⟶ SingleObj.star G)
-        cases z₁
-        obtain ⟨_, hm1_id⟩ := R.inv_deg_eq_id hm₁ rfl
-        obtain ⟨_, hd1_id⟩ := R.dir_deg_eq_id hd₁ rfl
-        have hm1' : m₁ = 𝟙 (SingleObj.star G) := eq_of_heq hm1_id
-        have hd1' : d₁ = 𝟙 (SingleObj.star G) := eq_of_heq hd1_id
-        refine ⟨rfl, ?_⟩
-        exact heq_of_eq (by rw [← hfac₁, hm1', hd1']; exact Category.id_comp (𝟙 _))
-      have hb : ∃ h : SingleObj.star G = SingleObj.star G,
-          HEq (b : SingleObj.star G ⟶ SingleObj.star G) (𝟙 (SingleObj.star G)) := by
-        obtain ⟨z₁, m₁, d₁, hm₁, hd₁, hfac₁⟩ := R.factor_exists (b : SingleObj.star G ⟶ SingleObj.star G)
-        cases z₁
-        obtain ⟨_, hm1_id⟩ := R.inv_deg_eq_id hm₁ rfl
-        obtain ⟨_, hd1_id⟩ := R.dir_deg_eq_id hd₁ rfl
-        have hm1' : m₁ = 𝟙 (SingleObj.star G) := eq_of_heq hm1_id
-        have hd1' : d₁ = 𝟙 (SingleObj.star G) := eq_of_heq hd1_id
-        refine ⟨rfl, ?_⟩
-        exact heq_of_eq (by rw [← hfac₁, hm1', hd1']; exact Category.id_comp (𝟙 _))
-      have ha1 : a = 1 := eq_of_heq ha.2
-      have hb1 : b = 1 := eq_of_heq hb.2
-      rw [ha1, hb1]
-    · intro hsub
-      refine ⟨{
-        deg := fun _ => 0
-        dir := fun f => f = 𝟙 _
-        inv := fun f => f = 𝟙 _
-        dir_id := fun _ => rfl
-        inv_id := fun _ => rfl
-        dir_comp := fun hf hg => by rw [hf, hg]; exact Category.id_comp (𝟙 _)
-        inv_comp := fun hf hg => by rw [hf, hg]; exact Category.id_comp (𝟙 _)
-        dir_deg_le := fun _ => le_rfl
-        inv_deg_le := fun _ => le_rfl
-        dir_deg_eq_id := fun {x y f} hf _ => by
-          cases x; cases y; exact ⟨rfl, heq_of_eq hf⟩
-        inv_deg_eq_id := fun {x y f} hf _ => by
-          cases x; cases y; exact ⟨rfl, heq_of_eq hf⟩
-        factor_exists := fun {x y} f => by
-          cases x; cases y
-          exact ⟨SingleObj.star G, 𝟙 _, 𝟙 _, rfl, rfl,
-            (Category.id_comp (𝟙 _)).trans (Subsingleton.elim (1 : G) f)⟩
-        factor_unique := fun {x y z₁ z₂ m₁ e₁ m₂ e₂} hm₁ he₁ hm₂ he₂ _ => by
-          cases x; cases y; cases z₁; cases z₂
-          exact ⟨rfl, heq_of_eq (hm₁.trans hm₂.symm), heq_of_eq (he₁.trans he₂.symm)⟩
-      }⟩
+    exact OMA.S_mo_306597.aux_group G

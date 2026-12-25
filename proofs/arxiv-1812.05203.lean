@@ -1,94 +1,74 @@
 import OMAStatements.S_arxiv_1812_05203
 import Mathlib
 
-namespace OMA_H_S
+namespace OMA_Helpers
+open Filter Topology OMA.S_arxiv_1812_05203
 
-lemma rec_unit {n : ℕ} (u : Fin n → ℂ) (hu : ∀ i, ‖u i‖ = 1) (K : ℕ) :
-    ∃ k, K ≤ k ∧ ∀ i, ‖u i ^ k - 1‖ < 1/2 := by
-  let v : ℕ → (Fin n → ℂ) := fun k i => u i ^ k
-  have hb : ∀ k, v k ∈ Metric.closedBall (0 : Fin n → ℂ) 1 := by
-    intro k
-    rw [mem_closedBall_zero_iff, pi_norm_le_iff_of_nonneg zero_le_one]
-    intro i
-    simp [v, hu i]
-  obtain ⟨a, _, φ, hφ, ht⟩ := tendsto_subseq_of_bounded Metric.isBounded_closedBall hb
-  obtain ⟨N, hN⟩ := Metric.cauchySeq_iff.1 ht.cauchySeq (1/2) (by norm_num)
-  have h1 : (N + φ N + K) ≤ φ (N + φ N + K) := hφ.id_le _
-  refine ⟨φ (N + φ N + K) - φ N, by omega, fun i => ?_⟩
-  have h2 := hN (N + φ N + K) (by omega) N le_rfl
-  have h3 := (dist_le_pi_dist (v (φ (N + φ N + K))) (v (φ N)) i).trans_lt h2
-  rw [dist_eq_norm] at h3
-  have e : u i ^ φ (N + φ N + K) - u i ^ φ N = u i ^ φ N * (u i ^ (φ (N + φ N + K) - φ N) - 1) := by
-    rw [mul_sub, mul_one, ← pow_add]
-    congr 2
-    omega
-  simp only [v] at h3
-  rw [e, norm_mul, norm_pow, hu i, one_pow, one_mul] at h3
-  exact h3
+lemma freq {n : ℕ} (α : Fin n → ℂ) :
+    ∃ᶠ k : ℕ in atTop, ∀ i, ‖α i‖ ^ k / 2 ≤ ((α i) ^ k).re := by
+  let u : Fin n → Circle := fun i => Circle.exp (Complex.arg (α i))
+  have h := mapClusterPt_one_atTop_pow u
+  have hU : {w : Fin n → Circle | ∀ i, 1 / 2 < ((w i : Circle) : ℂ).re} ∈ 𝓝 (1 : Fin n → Circle) := by
+    apply IsOpen.mem_nhds
+    · simp only [Set.setOf_forall]
+      refine isOpen_iInter_of_finite fun i => isOpen_lt continuous_const ?_
+      fun_prop
+    · intro i
+      norm_num
+  refine (h.frequently hU).mono fun k hk i => ?_
+  have h1 : 1 / 2 < (((u i : Circle) : ℂ) ^ k).re := by simpa using hk i
+  have h2 : α i = ((‖α i‖ : ℝ) : ℂ) * (u i : ℂ) := by
+    simp [u, Circle.coe_exp, Complex.norm_mul_exp_arg_mul_I]
+  have h3 : ((α i) ^ k).re = ‖α i‖ ^ k * (((u i : Circle) : ℂ) ^ k).re := by
+    conv_lhs => rw [h2, mul_pow, ← Complex.ofReal_pow, Complex.re_ofReal_mul]
+  rw [h3]
+  have := pow_nonneg (norm_nonneg (α i)) k
+  nlinarith
 
-end OMA_H_S
+lemma bound {n : ℕ} (α : Fin n → ℂ) (h : HasSubexponentialPowerSums α) (i : Fin n) :
+    ‖α i‖ ≤ 1 := by
+  by_contra hc
+  push Not at hc
+  obtain ⟨R, hR1, hRa⟩ := exists_between hc
+  obtain ⟨C, hC⟩ := h R hR1
+  have ha : 0 < ‖α i‖ := by linarith
+  have ht : Tendsto (fun k : ℕ => C * (R / ‖α i‖) ^ k) atTop (𝓝 (C * 0)) :=
+    (tendsto_pow_atTop_nhds_zero_of_lt_one (by positivity) ((div_lt_one ha).2 hRa)).const_mul C
+  have he := ht.eventually (gt_mem_nhds (show C * 0 < 1 / 2 by norm_num))
+  obtain ⟨k, hk, hk2⟩ := ((freq α).and_eventually he).exists
+  have h1 : ‖α i‖ ^ k / 2 ≤ C * R ^ k := by
+    calc ‖α i‖ ^ k / 2 ≤ ∑ j, ‖α j‖ ^ k / 2 :=
+          Finset.single_le_sum (f := fun j => ‖α j‖ ^ k / 2)
+            (fun j _ => by positivity) (Finset.mem_univ i)
+      _ ≤ ∑ j, ((α j) ^ k).re := Finset.sum_le_sum fun j _ => hk j
+      _ = (powerSum α k).re := by simp [powerSum]
+      _ ≤ ‖powerSum α k‖ := Complex.re_le_norm _
+      _ ≤ _ := hC k
+  have hp : 0 < ‖α i‖ ^ k := by positivity
+  rw [div_pow, ← mul_div_assoc, div_lt_iff₀ hp] at hk2
+  linarith
+
+lemma temp {n : ℕ} (α : Fin n → ℂ) (hp : (∏ i : Fin n, ‖α i‖) = 1)
+    (h : ∀ i, ‖α i‖ ≤ 1) : IsTempered α := by
+  intro i
+  have h1 := Finset.mul_prod_erase Finset.univ (fun j => ‖α j‖) (Finset.mem_univ i)
+  have h2 : ∏ j ∈ Finset.univ.erase i, ‖α j‖ ≤ 1 :=
+    Finset.prod_le_one (fun j _ => norm_nonneg _) (fun j _ => h j)
+  have h3 := norm_nonneg (α i)
+  have h4 := h i
+  simp only [hp] at h1
+  nlinarith
+
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_arxiv_1812_05203.main := by
-  intro n α hprod
-  unfold OMA.S_arxiv_1812_05203.IsTempered OMA.S_arxiv_1812_05203.HasSubexponentialPowerSums
-    OMA.S_arxiv_1812_05203.powerSum
-  have hne : ∀ i, 0 < ‖α i‖ := by
-    intro i
-    refine lt_of_le_of_ne (norm_nonneg _) (fun h => ?_)
-    rw [Finset.prod_eq_zero (Finset.mem_univ i) h.symm] at hprod
-    exact zero_ne_one hprod
-  have key : (∀ i, ‖α i‖ ≤ 1) → ∀ i, ‖α i‖ = 1 := by
-    intro h i
-    refine le_antisymm (h i) ?_
-    rw [← hprod, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i)]
-    exact mul_le_of_le_one_right (norm_nonneg _)
-      (Finset.prod_le_one (fun _ _ => norm_nonneg _) (fun j _ => h j))
-  refine ⟨⟨?_, ?_⟩, ⟨fun h i => (h i).le, key⟩⟩
-  · intro h R hR
-    refine ⟨n, fun k => ?_⟩
-    refine (norm_sum_le _ _).trans ?_
-    simp only [norm_pow, h, one_pow, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
-      nsmul_eq_mul, mul_one]
-    exact le_mul_of_one_le_right (Nat.cast_nonneg _) (one_le_pow₀ hR.le)
-  · intro h
-    apply key
-    by_contra hc
-    push Not at hc
-    obtain ⟨i0, hi0⟩ := hc
-    obtain ⟨j, _, hj⟩ := Finset.exists_max_image Finset.univ (fun i => ‖α i‖) ⟨i0, Finset.mem_univ _⟩
-    set M := ‖α j‖ with hM
-    have hM1 : 1 < M := lt_of_lt_of_le hi0 (hj i0 (Finset.mem_univ _))
-    obtain ⟨R, hR1, hRM⟩ := exists_between hM1
-    obtain ⟨C, hC⟩ := h R hR1
-    have hR0 : 0 < R := by linarith
-    obtain ⟨K, hK⟩ := pow_unbounded_of_one_lt (2*C) ((one_lt_div hR0).2 hRM)
-    let u : Fin n → ℂ := fun i => α i / (‖α i‖ : ℂ)
-    have hu : ∀ i, ‖u i‖ = 1 := by
-      intro i
-      simp only [u, norm_div, Complex.norm_real, norm_norm]
-      exact div_self (hne i).ne'
-    obtain ⟨k, hk, hk'⟩ := OMA_H_S.rec_unit u hu K
-    have hre : ∀ i, ‖α i‖^k * (1/2) ≤ (α i ^ k).re := by
-      intro i
-      have e : α i = (‖α i‖ : ℂ) * u i := by
-        have : (‖α i‖ : ℂ) ≠ 0 := by exact_mod_cast (hne i).ne'
-        simp only [u]; field_simp
-      have h1 : 1/2 ≤ (u i ^ k).re := by
-        have := (Complex.abs_re_le_norm (u i ^ k - 1)).trans (hk' i).le
-        rw [Complex.sub_re, Complex.one_re, abs_le] at this
-        linarith [this.1]
-      have e2 : α i ^ k = ((‖α i‖^k : ℝ) : ℂ) * u i ^ k := by
-        conv_lhs => rw [e]
-        rw [mul_pow, Complex.ofReal_pow]
-      rw [e2, Complex.re_ofReal_mul]
-      exact mul_le_mul_of_nonneg_left h1 (pow_nonneg (norm_nonneg _) _)
-    have h1 : M^k * (1/2) ≤ (∑ i, α i ^ k).re := by
-      rw [Complex.re_sum]
-      refine (hre j).trans (Finset.single_le_sum (f := fun i => (α i ^ k).re) (fun i _ => ?_) (Finset.mem_univ j))
-      exact le_trans (mul_nonneg (pow_nonneg (norm_nonneg _) _) (by norm_num)) (hre i)
-    have h2 := h1.trans ((Complex.re_le_norm _).trans (hC k))
-    have h3 : (M/R)^K ≤ (M/R)^k := pow_le_pow_right₀ ((one_lt_div hR0).2 hRM).le hk
-    have h4 : (M/R)^k ≤ 2*C := by
-      rw [div_pow, div_le_iff₀ (pow_pos hR0 _)]
-      linarith
-    linarith
+  intro n α hp
+  refine ⟨⟨fun h R hR => ⟨n, fun k => ?_⟩, fun h => ?_⟩, fun h i => (h i).le, ?_⟩
+  · have h1 : ‖OMA.S_arxiv_1812_05203.powerSum α k‖ ≤ n := by
+      refine (norm_sum_le _ _).trans ?_
+      simp [norm_pow, show ∀ i, ‖α i‖ = 1 from h]
+    have h2 : 1 ≤ R ^ k := one_le_pow₀ hR.le
+    have h3 : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+    nlinarith
+  · exact OMA_Helpers.temp α hp (OMA_Helpers.bound α h)
+  · exact OMA_Helpers.temp α hp
