@@ -1,1019 +1,1102 @@
 import OMAReductions.R_mo_365710_R1_H3_R1_H4_R1
+import Mathlib
 
--- Step mo-365710.R1.H3.R1.H4.R1.H2: hypothesis H2 of reduction mo-365710.R1.H3.R1.H4.R1
 -- Credit: @ordinarybob
--- Explicit even-subalgebra Weyl homomorphism and cyclic quadratic extension relations in DM.
 
-namespace OMA.P_mo_365710_R1_H3_R1_H4_R1_H2
+-- Credit: @bigdegenenergy
 
 open OMA.S_mo_365710
+
+namespace OMA.P_mo_365710_R1_H3_R1_H4_R1_H2
 
 private lemma comm_inv {D : Type} [DivisionRing D] {a b : D} (h : a * b = b * a) :
     a * b⁻¹ = b⁻¹ * a := by
   by_cases hb : b = 0
   · subst hb; simp
   · apply mul_left_cancel₀ hb
-    rw [← mul_assoc, ← h, mul_assoc, mul_inv_cancel₀ hb, mul_one,
-        ← mul_assoc, mul_inv_cancel₀ hb, one_mul]
+    apply mul_right_cancel₀ hb
+    calc
+      b * (a * b⁻¹) * b = (b * a) * (b⁻¹ * b) := by simp only [mul_assoc]
+      _ = b * a := by rw [inv_mul_cancel₀ hb, mul_one]
+      _ = a * b := h.symm
+      _ = (b * b⁻¹) * a * b := by rw [mul_inv_cancel₀ hb, one_mul]
+      _ = b * (b⁻¹ * a) * b := by simp only [mul_assoc]
 
-private lemma comm_two_inv {D : Type} [DivisionRing D] [CharZero D] (x : D) :
-    (2 : D)⁻¹ * x = x * (2 : D)⁻¹ :=
-  (comm_inv (show x * (2 : D) = (2 : D) * x by noncomm_ring)).symm
+private lemma comm_inv_left {D : Type} [DivisionRing D] {a b : D} (h : a * b = b * a) :
+    a⁻¹ * b = b * a⁻¹ :=
+  (comm_inv h.symm).symm
 
-private lemma comm_sub {R : Type*} [Ring R] {z a b : R}
-    (ha : z * a = a * z) (hb : z * b = b * z) : z * (a - b) = (a - b) * z := by
-  rw [mul_sub, sub_mul, ha, hb]
+private lemma comm_add {D : Type} [Ring D] {a b c : D}
+    (h1 : a * b = b * a) (h2 : a * c = c * a) : a * (b + c) = (b + c) * a := by
+  rw [mul_add, add_mul, h1, h2]
 
-private lemma comm_add {R : Type*} [Ring R] {z a b : R}
-    (ha : z * a = a * z) (hb : z * b = b * z) : z * (a + b) = (a + b) * z := by
-  rw [mul_add, add_mul, ha, hb]
+private lemma comm_sub {D : Type} [Ring D] {a b c : D}
+    (h1 : a * b = b * a) (h2 : a * c = c * a) : a * (b - c) = (b - c) * a := by
+  rw [mul_sub, sub_mul, h1, h2]
 
-private lemma comm_mul {R : Type*} [Ring R] {z a b : R}
-    (ha : z * a = a * z) (hb : z * b = b * z) : z * (a * b) = (a * b) * z := by
-  rw [← mul_assoc, ha, mul_assoc, hb, ← mul_assoc]
+private lemma comm_mul {D : Type} [Ring D] {a b c : D}
+    (h1 : a * b = b * a) (h2 : a * c = c * a) : a * (b * c) = (b * c) * a := by
+  rw [← mul_assoc, h1, mul_assoc, h2, ← mul_assoc]
 
-private lemma comm_neg {R : Type*} [Ring R] {z a : R}
-    (ha : z * a = a * z) : z * (-a) = (-a) * z := by
-  rw [mul_neg, neg_mul, ha]
+private lemma comm_neg {D : Type} [Ring D] {a b : D}
+    (h : a * b = b * a) : a * (-b) = (-b) * a := by
+  rw [mul_neg, neg_mul, h]
 
-private lemma comm_ofNat {R : Type*} [Ring R] (z : R) (n : ℕ) :
-    z * (n : R) = (n : R) * z :=
-  (Nat.cast_commute n z).symm.eq
+private lemma comm_ofNat {D : Type} [Ring D] (n : ℕ) (a : D) :
+    (n : D) * a = a * (n : D) := by
+  exact (Nat.cast_commute n a).eq
 
-private lemma evalCZ_hom {K DM : Type} [Field K] [DivisionRing DM] [Algebra K DM]
-    (C Z : DM) (hCZ : C * Z = Z * C) :
-    ∃ f : MvPolynomial (Fin 2) K →+* DM,
-      (∀ p, f p = ∑ d ∈ p.support, algebraMap K DM (MvPolynomial.coeff d p) * C ^ (d 0) * Z ^ (d 1)) ∧
-      (∀ k : K, f (MvPolynomial.C k) = algebraMap K DM k) ∧
-      f (MvPolynomial.X 0) = C ∧ f (MvPolynomial.X 1) = Z := by
-  let g : MvPolynomial (Fin 2) K → DM :=
-    fun p => ∑ d ∈ p.support, algebraMap K DM (MvPolynomial.coeff d p) * C ^ (d 0) * Z ^ (d 1)
-  have hg_zero : g 0 = 0 := by simp [g]
-  have hg_subset : ∀ (p : MvPolynomial (Fin 2) K) (s : Finset (Fin 2 →₀ ℕ)),
-      p.support ⊆ s →
-      g p = ∑ d ∈ s, algebraMap K DM (MvPolynomial.coeff d p) * C ^ (d 0) * Z ^ (d 1) := by
-    intro p s hs
-    refine Finset.sum_subset hs fun d _ hd => ?_
-    rw [MvPolynomial.notMem_support_iff.mp hd, map_zero, zero_mul, zero_mul]
-  have hg_add : ∀ p q, g (p + q) = g p + g q := by
-    intro p q
-    classical
-    let s := p.support ∪ q.support
-    rw [hg_subset (p + q) s MvPolynomial.support_add,
-        hg_subset p s Finset.subset_union_left,
-        hg_subset q s Finset.subset_union_right,
-        ← Finset.sum_add_distrib]
-    refine Finset.sum_congr rfl fun d _ => ?_
-    rw [MvPolynomial.coeff_add, map_add, add_mul, add_mul]
-  have hg_mon : ∀ d k, g (MvPolynomial.monomial d k) = algebraMap K DM k * C ^ (d 0) * Z ^ (d 1) := by
-    intro d k
-    rw [hg_subset (MvPolynomial.monomial d k) {d} MvPolynomial.support_monomial_subset,
-        Finset.sum_singleton, MvPolynomial.coeff_monomial, if_pos rfl]
-  have hg_C : ∀ k : K, g (MvPolynomial.C k) = algebraMap K DM k := by
-    intro k
-    rw [MvPolynomial.C_apply, hg_mon]
-    simp
-  have hg_one : g 1 = 1 := by
-    simpa only [map_one] using hg_C 1
-  have hg_X0 : g (MvPolynomial.X 0) = C := by
-    rw [MvPolynomial.X, hg_mon]
-    simp
-  have hg_X1 : g (MvPolynomial.X 1) = Z := by
-    rw [MvPolynomial.X, hg_mon]
-    simp
-  have hg_mul : ∀ p q, g (p * q) = g p * g q := by
-    intro p
-    induction p using MvPolynomial.induction_on' with
-    | monomial d1 k1 =>
-      intro q
-      induction q using MvPolynomial.induction_on' with
-      | monomial d2 k2 =>
-        rw [MvPolynomial.monomial_mul, hg_mon, hg_mon, hg_mon, Finsupp.add_apply, Finsupp.add_apply,
-            map_mul, pow_add, pow_add]
-        have hc1 : C ^ d1 0 * algebraMap K DM k2 = algebraMap K DM k2 * C ^ d1 0 :=
-          (Algebra.commutes k2 (C ^ d1 0)).symm
-        have hc2 : Z ^ d1 1 * algebraMap K DM k2 = algebraMap K DM k2 * Z ^ d1 1 :=
-          (Algebra.commutes k2 (Z ^ d1 1)).symm
-        have hc3 : Z ^ d1 1 * C ^ d2 0 = C ^ d2 0 * Z ^ d1 1 :=
-          ((Commute.symm (show Commute C Z from hCZ)).pow_left (d1 1)).pow_right (d2 0)
-        calc
-          algebraMap K DM k1 * algebraMap K DM k2 * (C ^ d1 0 * C ^ d2 0) * (Z ^ d1 1 * Z ^ d2 1)
-              = algebraMap K DM k1 * (algebraMap K DM k2 * C ^ d1 0) * C ^ d2 0 * Z ^ d1 1 * Z ^ d2 1 := by
-                simp only [mul_assoc]
-          _ = algebraMap K DM k1 * (C ^ d1 0 * algebraMap K DM k2) * C ^ d2 0 * Z ^ d1 1 * Z ^ d2 1 := by
-                rw [hc1]
-          _ = algebraMap K DM k1 * C ^ d1 0 * algebraMap K DM k2 * (C ^ d2 0 * Z ^ d1 1) * Z ^ d2 1 := by
-                simp only [mul_assoc]
-          _ = algebraMap K DM k1 * C ^ d1 0 * algebraMap K DM k2 * (Z ^ d1 1 * C ^ d2 0) * Z ^ d2 1 := by
-                rw [hc3]
-          _ = algebraMap K DM k1 * C ^ d1 0 * (algebraMap K DM k2 * Z ^ d1 1) * C ^ d2 0 * Z ^ d2 1 := by
-                simp only [mul_assoc]
-          _ = algebraMap K DM k1 * C ^ d1 0 * (Z ^ d1 1 * algebraMap K DM k2) * C ^ d2 0 * Z ^ d2 1 := by
-                rw [hc2]
-          _ = algebraMap K DM k1 * C ^ d1 0 * Z ^ d1 1 * (algebraMap K DM k2 * C ^ d2 0 * Z ^ d2 1) := by
-                simp only [mul_assoc]
-      | add q1 q2 ih1 ih2 =>
-        rw [mul_add, hg_add, ih1, ih2, hg_add, mul_add]
-    | add p1 p2 ih1 ih2 =>
-      intro q
-      rw [add_mul, hg_add, ih1 q, ih2 q, hg_add, add_mul]
-  exact ⟨{ toFun := g, map_one' := hg_one, map_mul' := hg_mul,
-           map_zero' := hg_zero, map_add' := hg_add },
-         fun _ => rfl, hg_C, hg_X0, hg_X1⟩
+private lemma centralizer_inv_mem {D : Type} [DivisionRing D] {S : Set D} {x : D}
+    (hx : x ∈ Subring.centralizer S) : x⁻¹ ∈ Subring.centralizer S := by
+  rw [Subring.mem_centralizer_iff] at hx ⊢
+  intro s hs
+  exact comm_inv (hx s hs)
 
-private lemma comm_evalCZ {K DM : Type} [Field K] [DivisionRing DM] [Algebra K DM]
-    {C Z x : DM} (hCx : C * x = x * C) (hZx : Z * x = x * Z)
-    (p : MvPolynomial (Fin 2) K) :
-    (∑ d ∈ p.support, algebraMap K DM (MvPolynomial.coeff d p) * C ^ (d 0) * Z ^ (d 1)) * x =
-      x * (∑ d ∈ p.support, algebraMap K DM (MvPolynomial.coeff d p) * C ^ (d 0) * Z ^ (d 1)) := by
-  rw [Finset.sum_mul, Finset.mul_sum]
+private lemma center_isUnit_of_ne_zero {D : Type} [DivisionRing D] {S : Set D}
+    {z : Subring.center (Subring.centralizer S)} (hz : z ≠ 0) : IsUnit z := by
+  have hz_ne : ((z : Subring.centralizer S) : D) ≠ 0 := by
+    intro h0
+    apply hz
+    apply Subtype.ext
+    apply Subtype.ext
+    exact h0
+  have hinv_memB : ((z : Subring.centralizer S) : D)⁻¹ ∈ Subring.centralizer S :=
+    centralizer_inv_mem z.1.2
+  let invB : Subring.centralizer S := ⟨((z : Subring.centralizer S) : D)⁻¹, hinv_memB⟩
+  have hinv_memZ : invB ∈ Subring.center (Subring.centralizer S) := by
+    rw [Subring.mem_center_iff]
+    intro b
+    apply Subtype.ext
+    have hzb : ((z : Subring.centralizer S) : D) * (b : D) =
+        (b : D) * ((z : Subring.centralizer S) : D) := by
+      have h := (Subring.mem_center_iff.mp z.2 b).symm
+      exact congrArg Subtype.val h
+    exact (comm_inv_left hzb).symm
+  let invZ : Subring.center (Subring.centralizer S) := ⟨invB, hinv_memZ⟩
+  refine isUnit_iff_exists.mpr ⟨invZ, ?_, ?_⟩
+  · apply Subtype.ext
+    apply Subtype.ext
+    exact mul_inv_cancel₀ hz_ne
+  · apply Subtype.ext
+    apply Subtype.ext
+    exact inv_mul_cancel₀ hz_ne
+
+private lemma mvPolynomial_eval₂_fin2
+    {K R : Type} [CommSemiring K] [CommSemiring R]
+    (f : K →+* R) (c0 c1 : R) (p : MvPolynomial (Fin 2) K) :
+    MvPolynomial.eval₂Hom f (fun i : Fin 2 => if i = 0 then c0 else c1) p =
+      ∑ d ∈ p.support, f (MvPolynomial.coeff d p) * c0 ^ (d 0) * c1 ^ (d 1) := by
+  conv_lhs => rw [p.as_sum]
+  rw [map_sum]
   refine Finset.sum_congr rfl fun d _ => ?_
-  have h1 : algebraMap K DM (MvPolynomial.coeff d p) * x = x * algebraMap K DM (MvPolynomial.coeff d p) :=
-    Algebra.commutes _ x
-  have h2 : C ^ (d 0) * x = x * C ^ (d 0) := (Commute.pow_left hCx (d 0)).eq
-  have h3 : Z ^ (d 1) * x = x * Z ^ (d 1) := (Commute.pow_left hZx (d 1)).eq
-  exact (comm_mul (comm_mul h1.symm h2.symm) h3.symm).symm
+  rw [MvPolynomial.monomial_eq, map_mul, MvPolynomial.eval₂Hom_C, map_finsuppProd]
+  have h10 : (1 : Fin 2) ≠ 0 := by decide
+  have hprod : (d.prod fun i e =>
+      MvPolynomial.eval₂Hom f (fun j : Fin 2 => if j = 0 then c0 else c1)
+        (MvPolynomial.X i ^ e)) = c0 ^ (d 0) * c1 ^ (d 1) := by
+    rw [Finsupp.prod_fintype _ _ (fun _ => by rw [pow_zero, map_one]), Fin.prod_univ_two]
+    simp only [map_pow, MvPolynomial.eval₂Hom_X', if_true, if_neg h10]
+  rw [hprod, mul_assoc]
 
-private lemma lift_frac_hom {K DM : Type} [Field K] [DivisionRing DM] [Algebra K DM]
-    (C Z : DM) (hCZ : C * Z = Z * C)
-    (hCZ_ind : ∀ p : MvPolynomial (Fin 2) K, p ≠ 0 →
+private lemma fin2_eq_zero_or_one (i : Fin 2) : i = 0 ∨ i = 1 := by
+  fin_cases i
+  · exact Or.inl rfl
+  · exact Or.inr rfl
+
+private lemma mk_weyl_hom
+    (K : Type) [Field K]
+    (DM : Type) [DivisionRing DM] [Algebra K DM]
+    (C Z x0 d0 x1 d1 U : DM)
+    (hU : U ≠ 0)
+    (hCZ_comm : C * Z = Z * C)
+    (hCx0 : C * x0 = x0 * C) (hCd0 : C * d0 = d0 * C)
+    (hCx1 : C * x1 = x1 * C) (hCd1 : C * d1 = d1 * C)
+    (hCU : C * U = U * C)
+    (hZx0 : Z * x0 = x0 * Z) (hZd0 : Z * d0 = d0 * Z)
+    (hZx1 : Z * x1 = x1 * Z) (hZd1 : Z * d1 = d1 * Z)
+    (hZU : Z * U = U * Z)
+    (hx0x1 : x0 * x1 = x1 * x0)
+    (hd0d1 : d0 * d1 = d1 * d0)
+    (hd0x0 : d0 * x0 = x0 * d0 + 1)
+    (hd0x1 : d0 * x1 = x1 * d0)
+    (hd1x0 : d1 * x0 = x0 * d1)
+    (hd1x1 : d1 * x1 = x1 * d1 + 1)
+    (hCZ : ∀ p : MvPolynomial (Fin 2) K, p ≠ 0 →
       ∑ d ∈ p.support, algebraMap K DM (MvPolynomial.coeff d p) * C ^ (d 0) * Z ^ (d 1) ≠ 0) :
     let L := FractionRing (MvPolynomial (Fin 2) K)
+    let qW := RingCon.mk' (ringConGen (WeylRel L 2))
+    let aL := algebraMap L (WeylAlgebra L 2)
     let pL := algebraMap (MvPolynomial (Fin 2) K) L
-    ∃ φL : L →+* DM,
-      (∀ k : K, φL (pL (MvPolynomial.C k)) = algebraMap K DM k) ∧
-      φL (pL (MvPolynomial.X 0)) = C ∧
-      φL (pL (MvPolynomial.X 1)) = Z ∧
-      (∀ x : DM, C * x = x * C → Z * x = x * Z → ∀ l : L, φL l * x = x * φL l) := by
-  classical
-  intro L pL
-  rcases evalCZ_hom (K := K) C Z hCZ with ⟨evalCZ, hevalCZ, hevalK, hevalX0, hevalX1⟩
-  have heval_ne : ∀ p : MvPolynomial (Fin 2) K, p ≠ 0 → evalCZ p ≠ 0 := by
-    intro p hp; rw [hevalCZ]; exact hCZ_ind p hp
-  have heval_comm : ∀ p q : MvPolynomial (Fin 2) K, evalCZ p * evalCZ q = evalCZ q * evalCZ p := by
-    intro p q; rw [← map_mul, mul_comm, map_mul]
-  have hpL_inj : Function.Injective pL := IsFractionRing.injective (MvPolynomial (Fin 2) K) L
-  have hdiv_surj : ∀ l : L, ∃ a b : MvPolynomial (Fin 2) K, b ≠ 0 ∧ l = pL a * (pL b)⁻¹ := by
-    intro l
-    rcases IsFractionRing.div_surjective (A := MvPolynomial (Fin 2) K) l with ⟨a, b, hb, hEq⟩
-    exact ⟨a, b, nonZeroDivisors.ne_zero hb, by rw [← hEq, div_eq_mul_inv]⟩
-  let numL : L → MvPolynomial (Fin 2) K := fun l => (hdiv_surj l).choose
-  let denL : L → MvPolynomial (Fin 2) K := fun l => (hdiv_surj l).choose_spec.choose
-  have hdenL : ∀ l, denL l ≠ 0 := fun l => (hdiv_surj l).choose_spec.choose_spec.1
-  have hrepL : ∀ l, l = pL (numL l) * (pL (denL l))⁻¹ := fun l => (hdiv_surj l).choose_spec.choose_spec.2
-  have hfrac_wd : ∀ a b c d : MvPolynomial (Fin 2) K, b ≠ 0 → d ≠ 0 →
-      pL a * (pL b)⁻¹ = pL c * (pL d)⁻¹ → evalCZ a * (evalCZ b)⁻¹ = evalCZ c * (evalCZ d)⁻¹ := by
-    intro a b c d hb hd heq
-    have hpb : pL b ≠ 0 := fun h => hb (hpL_inj (h.trans (map_zero pL).symm))
-    have hpd : pL d ≠ 0 := fun h => hd (hpL_inj (h.trans (map_zero pL).symm))
-    have had : a * d = c * b := by
-      apply hpL_inj
-      rw [map_mul, map_mul]
-      have h1 := congrArg (fun x : L => x * (pL b * pL d)) heq
-      have hl : pL a * (pL b)⁻¹ * (pL b * pL d) = pL a * pL d := by
-        rw [mul_assoc (pL a), ← mul_assoc (pL b)⁻¹, inv_mul_cancel₀ hpb, one_mul]
-      have hr : pL c * (pL d)⁻¹ * (pL b * pL d) = pL c * pL b := by
-        rw [mul_comm (pL b) (pL d), mul_assoc (pL c), ← mul_assoc (pL d)⁻¹, inv_mul_cancel₀ hpd, one_mul]
-      rw [hl, hr] at h1
-      exact h1
-    have heb : evalCZ b ≠ 0 := heval_ne b hb
-    have hed : evalCZ d ≠ 0 := heval_ne d hd
-    have hev : evalCZ a * evalCZ d = evalCZ c * evalCZ b := by
-      simpa only [map_mul] using congrArg evalCZ had
-    apply mul_right_cancel₀ hed
-    calc evalCZ a * (evalCZ b)⁻¹ * evalCZ d = evalCZ a * evalCZ d * (evalCZ b)⁻¹ := by
-            rw [mul_assoc, ← comm_inv (heval_comm d b), mul_assoc]
-      _ = evalCZ c * evalCZ b * (evalCZ b)⁻¹ := by rw [hev]
-      _ = evalCZ c := by rw [mul_assoc, mul_inv_cancel₀ heb, mul_one]
-      _ = evalCZ c * (evalCZ d)⁻¹ * evalCZ d := by rw [mul_assoc, inv_mul_cancel₀ hed, mul_one]
-  let φL_fun : L → DM := fun l => evalCZ (numL l) * (evalCZ (denL l))⁻¹
-  have hφL_eq : ∀ l a b, b ≠ 0 → l = pL a * (pL b)⁻¹ → φL_fun l = evalCZ a * (evalCZ b)⁻¹ := by
-    intro l a b hb hl
-    exact hfrac_wd (numL l) (denL l) a b (hdenL l) hb ((hrepL l).symm.trans hl)
-  have hφL_one : φL_fun 1 = 1 := by
-    rw [hφL_eq 1 1 1 one_ne_zero (by simp), map_one, inv_one, mul_one]
-  have hφL_zero : φL_fun 0 = 0 := by
-    rw [hφL_eq 0 0 1 one_ne_zero (by simp), map_zero, zero_mul]
-  have hφL_add : ∀ x y : L, φL_fun (x + y) = φL_fun x + φL_fun y := by
-    intro x y
-    set a := numL x; set b := denL x; set c := numL y; set d := denL y
-    have hb : b ≠ 0 := hdenL x
-    have hd : d ≠ 0 := hdenL y
-    have hbd : b * d ≠ 0 := mul_ne_zero hb hd
-    have hpb : pL b ≠ 0 := fun h => hb (hpL_inj (h.trans (map_zero pL).symm))
-    have hpd : pL d ≠ 0 := fun h => hd (hpL_inj (h.trans (map_zero pL).symm))
-    have hsum : x + y = pL (a * d + c * b) * (pL (b * d))⁻¹ := by
-      rw [hrepL x, hrepL y, map_add, map_mul, map_mul, map_mul, mul_inv_rev, add_mul]
-      congr 1
-      · calc pL a * (pL b)⁻¹ = pL a * (pL d * (pL d)⁻¹) * (pL b)⁻¹ := by
-                rw [mul_inv_cancel₀ hpd, mul_one]
-          _ = pL a * pL d * ((pL d)⁻¹ * (pL b)⁻¹) := by ring
-      · calc pL c * (pL d)⁻¹ = pL c * (pL b * (pL b)⁻¹) * (pL d)⁻¹ := by
-                rw [mul_inv_cancel₀ hpb, mul_one]
-          _ = pL c * pL b * ((pL d)⁻¹ * (pL b)⁻¹) := by ring
-    rw [hφL_eq (x + y) (a * d + c * b) (b * d) hbd hsum, map_add, map_mul, map_mul, map_mul,
-        mul_inv_rev, add_mul]
-    have heb : evalCZ b ≠ 0 := heval_ne b hb
-    have hed : evalCZ d ≠ 0 := heval_ne d hd
-    congr 1
-    · rw [mul_assoc (evalCZ a), ← mul_assoc (evalCZ d), mul_inv_cancel₀ hed, one_mul]
-    · change evalCZ c * evalCZ b * ((evalCZ d)⁻¹ * (evalCZ b)⁻¹) = evalCZ c * (evalCZ d)⁻¹
-      calc evalCZ c * evalCZ b * ((evalCZ d)⁻¹ * (evalCZ b)⁻¹)
-          = evalCZ c * (evalCZ b * (evalCZ d)⁻¹) * (evalCZ b)⁻¹ := by simp only [mul_assoc]
-        _ = evalCZ c * ((evalCZ d)⁻¹ * evalCZ b) * (evalCZ b)⁻¹ := by rw [comm_inv (heval_comm b d)]
-        _ = evalCZ c * (evalCZ d)⁻¹ * (evalCZ b * (evalCZ b)⁻¹) := by simp only [mul_assoc]
-        _ = evalCZ c * (evalCZ d)⁻¹ := by rw [mul_inv_cancel₀ heb, mul_one]
-  have hφL_mul : ∀ x y : L, φL_fun (x * y) = φL_fun x * φL_fun y := by
-    intro x y
-    set a := numL x; set b := denL x; set c := numL y; set d := denL y
-    have hb : b ≠ 0 := hdenL x
-    have hd : d ≠ 0 := hdenL y
-    have hbd : b * d ≠ 0 := mul_ne_zero hb hd
-    have hprod : x * y = pL (a * c) * (pL (b * d))⁻¹ := by
-      rw [hrepL x, hrepL y, map_mul, map_mul, mul_inv_rev]
-      ring
-    rw [hφL_eq (x * y) (a * c) (b * d) hbd hprod, map_mul, map_mul, mul_inv_rev]
-    have hcomm_b : (evalCZ c * (evalCZ d)⁻¹) * (evalCZ b)⁻¹ = (evalCZ b)⁻¹ * (evalCZ c * (evalCZ d)⁻¹) :=
-      comm_inv (comm_mul (heval_comm b c) (comm_inv (heval_comm b d))).symm
-    calc evalCZ a * evalCZ c * ((evalCZ d)⁻¹ * (evalCZ b)⁻¹)
-        = evalCZ a * ((evalCZ c * (evalCZ d)⁻¹) * (evalCZ b)⁻¹) := by simp only [mul_assoc]
-      _ = evalCZ a * ((evalCZ b)⁻¹ * (evalCZ c * (evalCZ d)⁻¹)) := by rw [hcomm_b]
-      _ = evalCZ a * (evalCZ b)⁻¹ * (evalCZ c * (evalCZ d)⁻¹) := by simp only [mul_assoc]
-  let φL : L →+* DM :=
-    { toFun := φL_fun, map_one' := hφL_one, map_mul' := hφL_mul,
-      map_zero' := hφL_zero, map_add' := hφL_add }
-  have hφL_pL : ∀ p : MvPolynomial (Fin 2) K, φL (pL p) = evalCZ p := by
+    ∃ (Φ : WeylAlgebra L 2 →+* DM),
+      (∀ k : K, Φ (aL (pL (MvPolynomial.C k))) = algebraMap K DM k) ∧
+      Φ (aL (pL (MvPolynomial.X 0))) = C ∧ Φ (aL (pL (MvPolynomial.X 1))) = Z ∧
+      Φ (qW (FreeAlgebra.ι L (.inl 0))) = x0 ∧
+      Φ (qW (FreeAlgebra.ι L (.inr 0))) = d0 ∧
+      Φ (qW (FreeAlgebra.ι L (.inl 1))) = x1 ∧
+      Φ (qW (FreeAlgebra.ι L (.inr 1))) = d1 ∧
+      (∀ l : L, U⁻¹ * Φ (aL l) * U = Φ (aL l)) := by
+  intro L qW aL pL
+  let B : Subring DM := Subring.centralizer ({C, Z} : Set DM)
+  let Z_B := Subring.center B
+  have hmemB : ∀ x : DM, C * x = x * C → Z * x = x * Z → x ∈ B := by
+    intro x hxC hxZ
+    rw [Subring.mem_centralizer_iff]
+    rintro y (rfl | rfl)
+    · exact hxC
+    · exact hxZ
+  have hx0_B : x0 ∈ B := hmemB x0 hCx0 hZx0
+  have hd0_B : d0 ∈ B := hmemB d0 hCd0 hZd0
+  have hx1_B : x1 ∈ B := hmemB x1 hCx1 hZx1
+  have hd1_B : d1 ∈ B := hmemB d1 hCd1 hZd1
+  have hU_B : U ∈ B := hmemB U hCU hZU
+  have hC_B : C ∈ B := hmemB C rfl hCZ_comm.symm
+  have hZ_B : Z ∈ B := hmemB Z hCZ_comm rfl
+  have hK_B : ∀ k : K, algebraMap K DM k ∈ B := fun k =>
+    hmemB (algebraMap K DM k) (Algebra.commutes k C).symm (Algebra.commutes k Z).symm
+  have hC_ZB : (⟨C, hC_B⟩ : B) ∈ Z_B := by
+    rw [Subring.mem_center_iff]
+    intro b
+    apply Subtype.ext
+    exact ((Subring.mem_centralizer_iff.mp b.2) C (Or.inl rfl)).symm
+  have hZ_ZB : (⟨Z, hZ_B⟩ : B) ∈ Z_B := by
+    rw [Subring.mem_center_iff]
+    intro b
+    apply Subtype.ext
+    exact ((Subring.mem_centralizer_iff.mp b.2) Z (Or.inr rfl)).symm
+  have hK_ZB : ∀ k : K, (⟨algebraMap K DM k, hK_B k⟩ : B) ∈ Z_B := by
+    intro k
+    rw [Subring.mem_center_iff]
+    intro b
+    apply Subtype.ext
+    exact (Algebra.commutes k (b : DM)).symm
+  let fK : K →+* Z_B :=
+    { toFun := fun k => ⟨⟨algebraMap K DM k, hK_B k⟩, hK_ZB k⟩
+      map_one' := by apply Subtype.ext; apply Subtype.ext; exact map_one _
+      map_mul' := fun x y => by apply Subtype.ext; apply Subtype.ext; exact map_mul _ x y
+      map_zero' := by apply Subtype.ext; apply Subtype.ext; exact map_zero _
+      map_add' := fun x y => by apply Subtype.ext; apply Subtype.ext; exact map_add _ x y }
+  let cZB : Z_B := ⟨⟨C, hC_B⟩, hC_ZB⟩
+  let zZB : Z_B := ⟨⟨Z, hZ_B⟩, hZ_ZB⟩
+  let φP : MvPolynomial (Fin 2) K →+* Z_B :=
+    MvPolynomial.eval₂Hom fK (fun i : Fin 2 => if i = 0 then cZB else zZB)
+  have hφP_val : ∀ p : MvPolynomial (Fin 2) K,
+      ((φP p : B) : DM) =
+        ∑ d ∈ p.support, algebraMap K DM (MvPolynomial.coeff d p) * C ^ (d 0) * Z ^ (d 1) := by
     intro p
-    change φL_fun (pL p) = evalCZ p
-    rw [hφL_eq (pL p) p 1 one_ne_zero (by simp), map_one, inv_one, mul_one]
-  refine ⟨φL, fun k => ?_, ?_, ?_, fun x hCx hZx l => ?_⟩
-  · rw [hφL_pL, hevalK]
-  · rw [hφL_pL, hevalX0]
-  · rw [hφL_pL, hevalX1]
-  · rcases hdiv_surj l with ⟨a, b, _, rfl⟩
-    rw [map_mul, map_inv₀, hφL_pL, hφL_pL]
-    have ha : evalCZ a * x = x * evalCZ a := by
-      rw [hevalCZ]; exact comm_evalCZ hCx hZx a
-    have hb' : evalCZ b * x = x * evalCZ b := by
-      rw [hevalCZ]; exact comm_evalCZ hCx hZx b
-    exact (comm_mul ha.symm (comm_inv hb'.symm)).symm
+    rw [mvPolynomial_eval₂_fin2]
+    let emb : Z_B →+* DM := B.subtype.comp Z_B.subtype
+    change emb (∑ d ∈ p.support, fK (MvPolynomial.coeff d p) * cZB ^ (d 0) * zZB ^ (d 1)) = _
+    rw [map_sum]
+    refine Finset.sum_congr rfl fun d _ => ?_
+    simp only [map_mul, map_pow, emb, RingHom.comp_apply, Subring.coe_subtype, fK, cZB, zZB,
+      RingHom.coe_mk, MonoidHom.coe_mk, OneHom.coe_mk]
+  have hφP_units : ∀ y : nonZeroDivisors (MvPolynomial (Fin 2) K), IsUnit (φP y) := by
+    intro y
+    apply center_isUnit_of_ne_zero
+    intro h0
+    have hval0 : ((φP y : B) : DM) = 0 := congrArg (fun t : Z_B => ((t : B) : DM)) h0
+    rw [hφP_val] at hval0
+    exact hCZ y.1 (nonZeroDivisors.ne_zero y.2) hval0
+  let φL : L →+* Z_B := IsLocalization.lift (M := nonZeroDivisors (MvPolynomial (Fin 2) K)) hφP_units
+  let φLB : L →+* B := Z_B.subtype.comp φL
+  have hφLB_comm : ∀ (l : L) (b : B), φLB l * b = b * φLB l := by
+    intro l b
+    exact (Subring.mem_center_iff.mp (φL l).2 b).symm
+  let _ : Algebra L B := φLB.toAlgebra' hφLB_comm
+  let x0B : B := ⟨x0, hx0_B⟩
+  let d0B : B := ⟨d0, hd0_B⟩
+  let x1B : B := ⟨x1, hx1_B⟩
+  let d1B : B := ⟨d1, hd1_B⟩
+  let genMap : Fin 2 ⊕ Fin 2 → B :=
+    Sum.elim (fun i : Fin 2 => if i = 0 then x0B else x1B)
+      (fun i : Fin 2 => if i = 0 then d0B else d1B)
+  let ψ : Operators L 2 →ₐ[L] B := FreeAlgebra.lift L genMap
+  let ψD : Operators L 2 →+* DM := B.subtype.comp ψ.toRingHom
+  have hψD_x0 : ψD (FreeAlgebra.ι L (.inl 0)) = x0 := by
+    change ((ψ (FreeAlgebra.ι L (.inl 0)) : B) : DM) = x0
+    rw [FreeAlgebra.lift_ι_apply]; rfl
+  have hψD_x1 : ψD (FreeAlgebra.ι L (.inl 1)) = x1 := by
+    change ((ψ (FreeAlgebra.ι L (.inl 1)) : B) : DM) = x1
+    rw [FreeAlgebra.lift_ι_apply]; rfl
+  have hψD_d0 : ψD (FreeAlgebra.ι L (.inr 0)) = d0 := by
+    change ((ψ (FreeAlgebra.ι L (.inr 0)) : B) : DM) = d0
+    rw [FreeAlgebra.lift_ι_apply]; rfl
+  have hψD_d1 : ψD (FreeAlgebra.ι L (.inr 1)) = d1 := by
+    change ((ψ (FreeAlgebra.ι L (.inr 1)) : B) : DM) = d1
+    rw [FreeAlgebra.lift_ι_apply]; rfl
+  have h01 : (0 : Fin 2) ≠ 1 := by decide
+  have h10 : (1 : Fin 2) ≠ 0 := by decide
+  have hcon : ringConGen (WeylRel L 2) ≤ RingCon.ker ψD := by
+    rw [RingCon.ringConGen_le]
+    intro a b hr
+    change ψD a = ψD b
+    cases hr with
+    | positions i j =>
+      rw [map_mul, map_mul]
+      rcases fin2_eq_zero_or_one i with rfl | rfl <;> rcases fin2_eq_zero_or_one j with rfl | rfl
+      · rfl
+      · rw [hψD_x0, hψD_x1]; exact hx0x1
+      · rw [hψD_x0, hψD_x1]; exact hx0x1.symm
+      · rfl
+    | derivatives i j =>
+      rw [map_mul, map_mul]
+      rcases fin2_eq_zero_or_one i with rfl | rfl <;> rcases fin2_eq_zero_or_one j with rfl | rfl
+      · rfl
+      · rw [hψD_d0, hψD_d1]; exact hd0d1
+      · rw [hψD_d0, hψD_d1]; exact hd0d1.symm
+      · rfl
+    | mixed i j =>
+      rcases fin2_eq_zero_or_one i with rfl | rfl <;> rcases fin2_eq_zero_or_one j with rfl | rfl
+      · rw [if_pos rfl, map_mul, map_add, map_mul, map_one, hψD_d0, hψD_x0]; exact hd0x0
+      · rw [if_neg h01, add_zero, map_mul, map_mul, hψD_d0, hψD_x1]; exact hd0x1
+      · rw [if_neg h10, add_zero, map_mul, map_mul, hψD_d1, hψD_x0]; exact hd1x0
+      · rw [if_pos rfl, map_mul, map_add, map_mul, map_one, hψD_d1, hψD_x1]; exact hd1x1
+  let Φ : WeylAlgebra L 2 →+* DM := RingCon.lift (ringConGen (WeylRel L 2)) ψD hcon
+  have hΦ_aL : ∀ l : L, Φ (aL l) = ((φL l : B) : DM) := by
+    intro l
+    have haL_eq : aL l = qW (algebraMap L (Operators L 2) l) := rfl
+    rw [haL_eq]
+    change ψD (algebraMap L (Operators L 2) l) = ((φL l : B) : DM)
+    simp only [ψD, RingHom.comp_apply, AlgHom.toRingHom_eq_coe, RingHom.coe_coe, ψ.commutes]
+    rfl
+  have hΦ_K : ∀ k : K, Φ (aL (pL (MvPolynomial.C k))) = algebraMap K DM k := by
+    intro k
+    rw [hΦ_aL]
+    have h1 : φL (pL (MvPolynomial.C k)) = φP (MvPolynomial.C k) :=
+      IsLocalization.lift_eq (M := nonZeroDivisors (MvPolynomial (Fin 2) K)) hφP_units _
+    rw [h1]
+    simp only [φP, MvPolynomial.eval₂Hom_C, fK, RingHom.coe_mk, MonoidHom.coe_mk, OneHom.coe_mk]
+  have hΦ_X0 : Φ (aL (pL (MvPolynomial.X 0))) = C := by
+    rw [hΦ_aL]
+    have h1 : φL (pL (MvPolynomial.X 0)) = φP (MvPolynomial.X 0) :=
+      IsLocalization.lift_eq (M := nonZeroDivisors (MvPolynomial (Fin 2) K)) hφP_units _
+    rw [h1]
+    simp only [φP, MvPolynomial.eval₂Hom_X', if_true, cZB]
+  have hΦ_X1 : Φ (aL (pL (MvPolynomial.X 1))) = Z := by
+    rw [hΦ_aL]
+    have h1 : φL (pL (MvPolynomial.X 1)) = φP (MvPolynomial.X 1) :=
+      IsLocalization.lift_eq (M := nonZeroDivisors (MvPolynomial (Fin 2) K)) hφP_units _
+    rw [h1]
+    simp only [φP, MvPolynomial.eval₂Hom_X', if_neg h10, zZB]
+  have hU_L : ∀ l : L, U⁻¹ * Φ (aL l) * U = Φ (aL l) := by
+    intro l
+    rw [hΦ_aL]
+    have hcomm : ((φL l : B) : DM) * U = U * ((φL l : B) : DM) :=
+      congrArg Subtype.val (hφLB_comm l ⟨U, hU_B⟩)
+    rw [mul_assoc, hcomm, ← mul_assoc, inv_mul_cancel₀ hU, one_mul]
+  exact ⟨Φ, hΦ_K, hΦ_X0, hΦ_X1, hψD_x0, hψD_d0, hψD_x1, hψD_d1, hU_L⟩
 
-private lemma w_alg_identities {DM : Type} [DivisionRing DM] (E F H U V C : DM)
+private lemma core_identities
+    {DM : Type} [DivisionRing DM] (E F H U V C : DM)
     (hCE : C * E = E * C) (hCF : C * F = F * C) (hCH : C * H = H * C)
-    (hCU : C * U = U * C) (hCV : C * V = V * C)
     (hHE : H * E = E * H + 2 * E) (hHF : H * F = F * H - 2 * F) (hEF : E * F = F * E + H)
     (hHU : H * U = U * H + U) (hHV : H * V = V * H - V)
-    (hEU : E * U = U * E) (hEV : E * V = V * E + U) (hFU : F * U = U * F + V)
-    (hFV : F * V = V * F) (hUV : U * V = V * U + 2 * (E * F + F * E) + H * H - C)
-    (hE : E ≠ 0) (hU : U ≠ 0)
-    (hQ : (4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V -
-            (2 * (E * F + F * E) + H * H) * (2 * (E * F + F * E) + H * H) +
-            2 * C * (2 * (E * F + F * E) + H * H) + (2 * (E * F + F * E) + H * H) + C) +
-            (2 * (E * F + F * E) + H * H) * (2 * (E * F + F * E) + H * H) -
-            2 * C * (2 * (E * F + F * E) + H * H) + (2 * (E * F + F * E) + H * H) - 3 * C -
-            2 * ((2 * (E * F + F * E) + H * H) - C) * (U⁻¹ * (2 * E * V + U * H - U)) ≠ 0) :
+    (hEU : E * U = U * E) (hEV : E * V = V * E + U)
+    (hFU : F * U = U * F + V) (hFV : F * V = V * F)
+    (hUV : U * V = V * U + 2 * (E * F + F * E) + H * H - C)
+    (hU : U ≠ 0) :
     let Ω := 2 * (E * F + F * E) + H * H
-    let s := U⁻¹ * (2 * E * V + U * H - U)
+    let S := 2 * E * V + U * H - U
+    let s := U⁻¹ * S
     let A := Ω - s * s + 1
-    let Z := 4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V - Ω * Ω + 2 * C * Ω + Ω + C
+    let Z0 := 4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V
+    let Z := Z0 - Ω * Ω + 2 * C * Ω + Ω + C
     let Q := Z + Ω * Ω - 2 * C * Ω + Ω - 3 * C - 2 * (Ω - C) * s
-    U * U * A = E * Q ∧ U⁻¹ * E * U = E ∧ U⁻¹ * H * U = H + 1 ∧
-    U⁻¹ * s * U = s + 1 - 2 * A * Q⁻¹ * (Ω - C) ∧
-    U⁻¹ * A * U = (Ω + 2 * s + 1) - (U⁻¹ * s * U) * (U⁻¹ * s * U) + 1 ∧
-    E * s = s * E ∧ H * s = s * H ∧ E * A = A * E ∧ H * A = A * H ∧ A * s = s * A + 2 * A ∧
-    Z * E = E * Z ∧ Z * H = H * Z ∧ Z * U = U * Z ∧ Z * C = C * Z ∧
-    Z * s = s * Z ∧ Z * A = A * Z ∧ C * s = s * C ∧ C * A = A * C := by
-  intro Ω s A Z Q
-  -- Derived commutator rearrangements
+    C * Ω = Ω * C ∧
+    Ω * E = E * Ω ∧ Ω * F = F * Ω ∧ Ω * H = H * Ω ∧
+    E * S = S * E ∧ E * s = s * E ∧
+    U⁻¹ * H * U = H + 1 ∧ H * s = s * H ∧
+    Ω * U = U * Ω + 2 * S + U ∧
+    U * S = S * U + 2 * E * (Ω - C) - U * U ∧
+    U * U * Ω - S * S + U * S + U * U = E * (Z0 + 2 * (Ω - C)) ∧
+    U * U * A = E * Q ∧
+    Ω * s - s * Ω = 2 * A := by
+  intro Ω S s A Z0 Z Q
+  have hUs_eq : U * s = S := by
+    dsimp only [s]
+    rw [mul_inv_cancel_left₀ hU]
   have hFE : F * E = E * F - H := eq_sub_of_add_eq hEF.symm
-  have hEH : E * H = H * E - 2 * E := eq_sub_of_add_eq hHE.symm
-  have hFH : F * H = H * F + 2 * F := by rw [hHF]; abel
-  have hUH : U * H = H * U - U := eq_sub_of_add_eq hHU.symm
-  have hVH : V * H = H * V + V := by rw [hHV]; abel
-  have hVE : V * E = E * V - U := eq_sub_of_add_eq hEV.symm
-  have hUF : U * F = F * U - V := eq_sub_of_add_eq hFU.symm
-  have hVU : V * U = U * V - (Ω - C) := by
+  have hUV_Om : U * V = V * U + Ω - C := by
     dsimp only [Ω]; rw [hUV]; abel
-  have hOm1 : Ω = 4 * E * F + H * H - 2 * H := by
-    dsimp only [Ω]; rw [hFE]; noncomm_ring
-  have hOm2 : Ω = 4 * F * E + H * H + 2 * H := by
-    dsimp only [Ω]; rw [hEF]; noncomm_ring
-  -- Centrality of Ω in sl_2
+  have hOm_EF : Ω = 4 * E * F - 2 * H + H * H := by
+    dsimp only [Ω]
+    rw [hFE]
+    noncomm_ring
+  have hOm_FE : Ω = 4 * F * E + 2 * H + H * H := by
+    dsimp only [Ω]
+    rw [hEF]
+    noncomm_ring
+  have hCOm : C * Ω = Ω * C := by
+    dsimp only [Ω]
+    exact comm_add (comm_mul (comm_ofNat 2 C).symm (comm_add (comm_mul hCE hCF) (comm_mul hCF hCE)))
+      (comm_mul hCH hCH)
   have hOmE : Ω * E = E * Ω := by
-    have h1 : H * H * E = E * H * H + 4 * E * H + 4 * E := by
-      calc H * H * E = H * (H * E) := by rw [mul_assoc]
+    have hH2E : H * H * E = E * (H * H) + 4 * E * H + 4 * E := by
+      calc
+        H * H * E = H * (H * E) := by rw [mul_assoc]
         _ = H * (E * H + 2 * E) := by rw [hHE]
         _ = (H * E) * H + 2 * (H * E) := by noncomm_ring
         _ = (E * H + 2 * E) * H + 2 * (E * H + 2 * E) := by rw [hHE]
-        _ = E * H * H + 4 * E * H + 4 * E := by noncomm_ring
-    calc Ω * E = (4 * F * E + H * H + 2 * H) * E := by rw [hOm2]
-      _ = 4 * (F * E) * E + H * H * E + 2 * (H * E) := by noncomm_ring
-      _ = 4 * (E * F - H) * E + (E * H * H + 4 * E * H + 4 * E) + 2 * (E * H + 2 * E) := by
-          rw [hFE, h1, hHE]
-      _ = 4 * E * F * E - 4 * (H * E) + E * H * H + 6 * E * H + 8 * E := by noncomm_ring
-      _ = 4 * E * F * E - 4 * (E * H + 2 * E) + E * H * H + 6 * E * H + 8 * E := by rw [hHE]
-      _ = E * (4 * F * E + H * H + 2 * H) := by noncomm_ring
-      _ = E * Ω := by rw [← hOm2]
+        _ = E * (H * H) + 4 * E * H + 4 * E := by noncomm_ring
+    have hEFE : 4 * E * F * E = 4 * E * (E * F - H) := by
+      calc
+        4 * E * F * E = 4 * E * (F * E) := by noncomm_ring
+        _ = 4 * E * (E * F - H) := by rw [hFE]
+    calc
+      Ω * E = (4 * E * F - 2 * H + H * H) * E := by rw [hOm_EF]
+      _ = 4 * E * F * E - 2 * (H * E) + H * H * E := by noncomm_ring
+      _ = 4 * E * (E * F - H) - 2 * (E * H + 2 * E) + (E * (H * H) + 4 * E * H + 4 * E) := by
+        rw [hEFE, hHE, hH2E]
+      _ = E * (4 * E * F - 2 * H + H * H) := by noncomm_ring
+      _ = E * Ω := by rw [← hOm_EF]
   have hOmF : Ω * F = F * Ω := by
-    have h1 : H * H * F = F * H * H - 4 * F * H + 4 * F := by
-      calc H * H * F = H * (H * F) := by rw [mul_assoc]
+    have hH2F : H * H * F = F * (H * H) - 4 * F * H + 4 * F := by
+      calc
+        H * H * F = H * (H * F) := by rw [mul_assoc]
         _ = H * (F * H - 2 * F) := by rw [hHF]
         _ = (H * F) * H - 2 * (H * F) := by noncomm_ring
         _ = (F * H - 2 * F) * H - 2 * (F * H - 2 * F) := by rw [hHF]
-        _ = F * H * H - 4 * F * H + 4 * F := by noncomm_ring
-    calc Ω * F = (4 * E * F + H * H - 2 * H) * F := by rw [hOm1]
-      _ = 4 * (E * F) * F + H * H * F - 2 * (H * F) := by noncomm_ring
-      _ = 4 * (F * E + H) * F + (F * H * H - 4 * F * H + 4 * F) - 2 * (F * H - 2 * F) := by
-          rw [hEF, h1, hHF]
-      _ = 4 * F * E * F + 4 * (H * F) + F * H * H - 6 * F * H + 8 * F := by noncomm_ring
-      _ = 4 * F * E * F + 4 * (F * H - 2 * F) + F * H * H - 6 * F * H + 8 * F := by rw [hHF]
-      _ = F * (4 * E * F + H * H - 2 * H) := by noncomm_ring
-      _ = F * Ω := by rw [← hOm1]
+        _ = F * (H * H) - 4 * F * H + 4 * F := by noncomm_ring
+    have hFEF : 4 * F * E * F = 4 * F * (F * E + H) := by
+      calc
+        4 * F * E * F = 4 * F * (E * F) := by noncomm_ring
+        _ = 4 * F * (F * E + H) := by rw [hEF]
+    calc
+      Ω * F = (4 * F * E + 2 * H + H * H) * F := by rw [hOm_FE]
+      _ = 4 * F * E * F + 2 * (H * F) + H * H * F := by noncomm_ring
+      _ = 4 * F * (F * E + H) + 2 * (F * H - 2 * F) + (F * (H * H) - 4 * F * H + 4 * F) := by
+        rw [hFEF, hHF, hH2F]
+      _ = F * (4 * F * E + 2 * H + H * H) := by noncomm_ring
+      _ = F * Ω := by rw [← hOm_FE]
   have hOmH : Ω * H = H * Ω := by
-    calc Ω * H = Ω * (E * F - F * E) := by rw [hFE]; noncomm_ring
-      _ = Ω * E * F - Ω * F * E := by noncomm_ring
-      _ = E * Ω * F - F * Ω * E := by rw [hOmE, hOmF]
-      _ = E * (F * Ω) - F * (E * Ω) := by rw [mul_assoc E, hOmF, mul_assoc F, hOmE]
-      _ = (E * F - F * E) * Ω := by noncomm_ring
-      _ = H * Ω := by rw [hFE]; noncomm_ring
-  have hCOm : C * Ω = Ω * C := by
-    dsimp only [Ω]
-    exact comm_add (comm_mul (comm_ofNat C 2) (comm_add (comm_mul hCE hCF) (comm_mul hCF hCE)))
-      (comm_mul hCH hCH)
-  -- Us = U * s = 2 * E * V + U * H - U
-  set Us : DM := 2 * E * V + U * H - U
-  have hUs_def : U * s = Us := by
-    dsimp only [s, Us]
-    rw [mul_inv_cancel_left₀ hU]
-  have hEUs : E * Us = Us * E := by
-    calc E * Us = 2 * E * (E * V) + (E * U) * H - E * U := by dsimp only [Us]; noncomm_ring
-      _ = 2 * E * (V * E + U) + U * (E * H) - U * E := by rw [hEV, hEU]; noncomm_ring
-      _ = 2 * E * V * E + 2 * (E * U) + U * (H * E - 2 * E) - U * E := by rw [hEH]; noncomm_ring
-      _ = 2 * E * V * E + 2 * (U * E) + U * H * E - 2 * U * E - U * E := by rw [hEU]; noncomm_ring
-      _ = Us * E := by dsimp only [Us]; noncomm_ring
-  have hHUs : H * Us = Us * H + Us := by
-    calc H * Us = 2 * (H * E) * V + (H * U) * H - H * U := by dsimp only [Us]; noncomm_ring
-      _ = 2 * (E * H + 2 * E) * V + (U * H + U) * H - (U * H + U) := by rw [hHE, hHU]
-      _ = 2 * E * (H * V) + 4 * E * V + U * H * H - U := by noncomm_ring
-      _ = 2 * E * (V * H - V) + 4 * E * V + U * H * H - U := by rw [hHV]
-      _ = Us * H + Us := by dsimp only [Us]; noncomm_ring
-  have hOmU : Ω * U = U * Ω + 2 * Us + U := by
-    have h1 : H * H * U = U * H * H + 2 * U * H + U := by
-      calc H * H * U = H * (H * U) := by rw [mul_assoc]
+    have hHEF : H * (E * F) = (E * F) * H := by
+      calc
+        H * (E * F) = (H * E) * F := by rw [← mul_assoc]
+        _ = (E * H + 2 * E) * F := by rw [hHE]
+        _ = E * (H * F) + 2 * E * F := by noncomm_ring
+        _ = E * (F * H - 2 * F) + 2 * E * F := by rw [hHF]
+        _ = (E * F) * H := by noncomm_ring
+    calc
+      Ω * H = (4 * E * F - 2 * H + H * H) * H := by rw [hOm_EF]
+      _ = 4 * ((E * F) * H) - 2 * H * H + H * H * H := by noncomm_ring
+      _ = 4 * (H * (E * F)) - 2 * H * H + H * H * H := by rw [hHEF]
+      _ = H * (4 * E * F - 2 * H + H * H) := by noncomm_ring
+      _ = H * Ω := by rw [← hOm_EF]
+  have hES : E * S = S * E := by
+    have hEH : E * H = H * E - 2 * E := eq_sub_of_add_eq hHE.symm
+    have hEUH : E * (U * H) = U * H * E - 2 * U * E := by
+      calc
+        E * (U * H) = (E * U) * H := by rw [← mul_assoc]
+        _ = (U * E) * H := by rw [hEU]
+        _ = U * (E * H) := by rw [mul_assoc]
+        _ = U * (H * E - 2 * E) := by rw [hEH]
+        _ = U * H * E - 2 * U * E := by noncomm_ring
+    calc
+      E * S = 2 * E * (E * V) + E * (U * H) - E * U := by dsimp only [S]; noncomm_ring
+      _ = 2 * E * (V * E + U) + (U * H * E - 2 * U * E) - U * E := by rw [hEV, hEUH, hEU]
+      _ = 2 * E * V * E + 2 * (E * U) + U * H * E - 2 * U * E - U * E := by noncomm_ring
+      _ = 2 * E * V * E + 2 * (U * E) + U * H * E - 2 * U * E - U * E := by rw [hEU]
+      _ = S * E := by dsimp only [S]; noncomm_ring
+  have hEs : E * s = s * E := by
+    dsimp only [s]
+    have h1 : E * U⁻¹ = U⁻¹ * E := comm_inv hEU
+    calc
+      E * (U⁻¹ * S) = (E * U⁻¹) * S := by rw [← mul_assoc]
+      _ = U⁻¹ * (E * S) := by rw [h1, mul_assoc]
+      _ = U⁻¹ * (S * E) := by rw [hES]
+      _ = U⁻¹ * S * E := by rw [← mul_assoc]
+  have hHS : H * S = S * H + S := by
+    have hHEV : H * (E * V) = E * V * H + E * V := by
+      calc
+        H * (E * V) = (H * E) * V := by rw [← mul_assoc]
+        _ = (E * H + 2 * E) * V := by rw [hHE]
+        _ = E * (H * V) + 2 * E * V := by noncomm_ring
+        _ = E * (V * H - V) + 2 * E * V := by rw [hHV]
+        _ = E * V * H + E * V := by noncomm_ring
+    calc
+      H * S = 2 * (H * (E * V)) + (H * U) * H - H * U := by dsimp only [S]; noncomm_ring
+      _ = 2 * (E * V * H + E * V) + (U * H + U) * H - (U * H + U) := by rw [hHEV, hHU]
+      _ = S * H + S := by dsimp only [S]; noncomm_ring
+  have hUH_rel : U⁻¹ * H * U = H + 1 := by
+    calc
+      U⁻¹ * H * U = U⁻¹ * (H * U) := by rw [mul_assoc]
+      _ = U⁻¹ * (U * H + U) := by rw [hHU]
+      _ = U⁻¹ * U * H + U⁻¹ * U := by noncomm_ring
+      _ = H + 1 := by rw [inv_mul_cancel₀ hU, one_mul]
+  have hHs : H * s = s * H := by
+    have hUHU : U * H = (H - 1) * U := by
+      calc
+        U * H = H * U - U := eq_sub_of_add_eq hHU.symm
+        _ = (H - 1) * U := by noncomm_ring
+    apply mul_left_cancel₀ hU
+    calc
+      U * (H * s) = (U * H) * s := by rw [← mul_assoc]
+      _ = (H - 1) * (U * s) := by rw [hUHU, mul_assoc]
+      _ = (H - 1) * S := by rw [hUs_eq]
+      _ = H * S - S := by noncomm_ring
+      _ = S * H := by rw [hHS]; abel
+      _ = U * (s * H) := by rw [← hUs_eq, mul_assoc]
+  have hOmU : Ω * U = U * Ω + 2 * S + U := by
+    have hEFU : E * F * U = U * E * F + E * V := by
+      calc
+        E * F * U = E * (F * U) := by rw [mul_assoc]
+        _ = E * (U * F + V) := by rw [hFU]
+        _ = (E * U) * F + E * V := by noncomm_ring
+        _ = U * E * F + E * V := by rw [hEU]
+    have hH2U : H * H * U = U * H * H + 2 * U * H + U := by
+      calc
+        H * H * U = H * (H * U) := by rw [mul_assoc]
         _ = H * (U * H + U) := by rw [hHU]
         _ = (H * U) * H + H * U := by noncomm_ring
         _ = (U * H + U) * H + (U * H + U) := by rw [hHU]
         _ = U * H * H + 2 * U * H + U := by noncomm_ring
-    calc Ω * U = (4 * E * F + H * H - 2 * H) * U := by rw [hOm1]
-      _ = 4 * E * (F * U) + H * H * U - 2 * (H * U) := by noncomm_ring
-      _ = 4 * E * (U * F + V) + (U * H * H + 2 * U * H + U) - 2 * (U * H + U) := by
-          rw [hFU, h1, hHU]
-      _ = 4 * (E * U) * F + 4 * E * V + U * H * H - U := by noncomm_ring
-      _ = 4 * (U * E) * F + 4 * E * V + U * H * H - U := by rw [hEU]
-      _ = U * (4 * E * F + H * H - 2 * H) + 2 * (2 * E * V + U * H - U) + U := by noncomm_ring
-      _ = U * Ω + 2 * Us + U := by rw [← hOm1]
+    calc
+      Ω * U = (4 * E * F - 2 * H + H * H) * U := by rw [hOm_EF]
+      _ = 4 * (E * F * U) - 2 * (H * U) + H * H * U := by noncomm_ring
+      _ = 4 * (U * E * F + E * V) - 2 * (U * H + U) + (U * H * H + 2 * U * H + U) := by
+        rw [hEFU, hHU, hH2U]
+      _ = U * (4 * E * F - 2 * H + H * H) + 2 * (2 * E * V + U * H - U) + U := by noncomm_ring
+      _ = U * Ω + 2 * S + U := by rw [← hOm_EF]
   have hOmV : Ω * V = V * Ω + 4 * F * U - 2 * H * V - 3 * V := by
-    have h1 : H * H * V = V * H * H - 2 * V * H + V := by
-      calc H * H * V = H * (H * V) := by rw [mul_assoc]
+    have hFEV : F * E * V = V * F * E + F * U := by
+      calc
+        F * E * V = F * (E * V) := by rw [mul_assoc]
+        _ = F * (V * E + U) := by rw [hEV]
+        _ = (F * V) * E + F * U := by noncomm_ring
+        _ = V * F * E + F * U := by rw [hFV]
+    have hH2V : H * H * V = V * H * H - 2 * V * H + V := by
+      calc
+        H * H * V = H * (H * V) := by rw [mul_assoc]
         _ = H * (V * H - V) := by rw [hHV]
         _ = (H * V) * H - H * V := by noncomm_ring
         _ = (V * H - V) * H - (V * H - V) := by rw [hHV]
         _ = V * H * H - 2 * V * H + V := by noncomm_ring
-    calc Ω * V = (4 * F * E + H * H + 2 * H) * V := by rw [hOm2]
-      _ = 4 * F * (E * V) + H * H * V + 2 * (H * V) := by noncomm_ring
-      _ = 4 * F * (V * E + U) + (V * H * H - 2 * V * H + V) + 2 * (V * H - V) := by
-          rw [hEV, h1, hHV]
-      _ = 4 * (F * V) * E + 4 * F * U + V * H * H - V := by noncomm_ring
-      _ = 4 * (V * F) * E + 4 * F * U + V * H * H - V := by rw [hFV]
-      _ = V * (4 * F * E + H * H + 2 * H) + 4 * F * U - 2 * (V * H) - V := by noncomm_ring
-      _ = V * Ω + 4 * F * U - 2 * (H * V + V) - V := by rw [← hOm2, hVH]
-      _ = V * Ω + 4 * F * U - 2 * H * V - 3 * V := by noncomm_ring
-  have hUUs : U * Us = Us * U + 2 * E * (Ω - C) - U * U := by
-    calc U * Us = 2 * (U * E) * V + U * (U * H) - U * U := by dsimp only [Us]; noncomm_ring
-      _ = 2 * (E * U) * V + U * (H * U - U) - U * U := by rw [← hEU, hUH]
-      _ = 2 * E * (U * V) + U * H * U - 2 * U * U := by noncomm_ring
-      _ = 2 * E * (V * U + Ω - C) + U * H * U - 2 * U * U := by
-          have : U * V = V * U + Ω - C := by dsimp only [Ω]; rw [hUV]; abel
-          rw [this]
+    calc
+      Ω * V = (4 * F * E + 2 * H + H * H) * V := by rw [hOm_FE]
+      _ = 4 * (F * E * V) + 2 * (H * V) + H * H * V := by noncomm_ring
+      _ = 4 * (V * F * E + F * U) + 2 * (V * H - V) + (V * H * H - 2 * V * H + V) := by
+        rw [hFEV, hHV, hH2V]
+      _ = V * (4 * F * E + 2 * H + H * H) + 4 * F * U - 2 * (V * H - V) - 3 * V := by
+        noncomm_ring
+      _ = V * Ω + 4 * F * U - 2 * H * V - 3 * V := by rw [← hOm_FE, ← hHV]; noncomm_ring
+  have hUS : U * S = S * U + 2 * E * (Ω - C) - U * U := by
+    have hU2H : U * U * H = U * H * U - U * U := by
+      have h1 : U * (H * U) = U * (U * H + U) := congrArg (U * ·) hHU
+      have h2 : U * H * U = U * U * H + U * U := by
+        simpa only [mul_add, mul_assoc] using h1
+      exact eq_sub_of_add_eq h2.symm
+    calc
+      U * S = 2 * (U * E) * V + U * U * H - U * U := by dsimp only [S]; noncomm_ring
+      _ = 2 * E * (U * V) + (U * H * U - U * U) - U * U := by rw [← hEU, hU2H]; noncomm_ring
+      _ = 2 * E * (V * U + Ω - C) + (U * H * U - U * U) - U * U := by rw [hUV_Om]
       _ = (2 * E * V + U * H - U) * U + 2 * E * (Ω - C) - U * U := by noncomm_ring
-      _ = Us * U + 2 * E * (Ω - C) - U * U := rfl
-  have hUsU : Us * U = U * Us + U * U - 2 * E * (Ω - C) := by
-    rw [hUUs]; abel
-  have hOmUs : Ω * Us = Us * Ω + 2 * U * (Ω + 1) + Us := by
-    have h4EHV : 4 * E * H * V = 2 * (H - 2) * (2 * E * V) := by
-      calc 4 * E * H * V = 4 * (E * H) * V := by simp only [mul_assoc]
-        _ = 4 * (H * E - 2 * E) * V := by rw [hEH]
-        _ = 2 * (H - 2) * (2 * E * V) := by noncomm_ring
-    have h8EFU : 8 * E * F * U = 2 * (Ω - H * H + 2 * H) * U := by
-      have : 4 * E * F = Ω - H * H + 2 * H := by rw [hOm1]; abel
-      calc 8 * E * F * U = 2 * (4 * E * F) * U := by noncomm_ring
-        _ = 2 * (Ω - H * H + 2 * H) * U := by rw [this]
-    have h2UsH : 2 * Us * (H - 1) = 2 * (H - 2) * Us := by
-      have : Us * H = H * Us - Us := eq_sub_of_add_eq hHUs.symm
-      calc 2 * Us * (H - 1) = 2 * (Us * H) - 2 * Us := by noncomm_ring
-        _ = 2 * (H * Us - Us) - 2 * Us := by rw [this]
-        _ = 2 * (H - 2) * Us := by noncomm_ring
-    have hHHU : H * H * U = U * H * H + 2 * U * H + U := by
-      calc H * H * U = H * (H * U) := by rw [mul_assoc]
-        _ = H * (U * H + U) := by rw [hHU]
-        _ = (H * U) * H + H * U := by noncomm_ring
-        _ = (U * H + U) * H + (U * H + U) := by rw [hHU]
-        _ = U * H * H + 2 * U * H + U := by noncomm_ring
-    calc Ω * Us = Ω * (2 * E * V + U * (H - 1)) := by dsimp only [Us]; noncomm_ring
-      _ = 2 * (Ω * E) * V + (Ω * U) * (H - 1) := by noncomm_ring
-      _ = 2 * E * (Ω * V) + (U * Ω + 2 * Us + U) * (H - 1) := by rw [hOmE, hOmU]; noncomm_ring
-      _ = 2 * E * (V * Ω + 4 * F * U - 2 * H * V - 3 * V) +
-            U * (Ω * H - Ω) + 2 * Us * (H - 1) + U * (H - 1) := by rw [hOmV]; noncomm_ring
-      _ = 2 * E * V * Ω + 8 * E * F * U - 4 * E * H * V - 6 * E * V +
-            U * (H * Ω - Ω) + 2 * (H - 2) * Us + U * (H - 1) := by rw [hOmH, h2UsH]; noncomm_ring
-      _ = (2 * E * V + U * H - U) * Ω + 2 * (Ω - H * H + 2 * H) * U -
-            2 * (H - 2) * (2 * E * V) - 6 * E * V +
-            2 * (H - 2) * (2 * E * V + U * (H - 1)) + U * (H - 1) := by
-          rw [h8EFU, h4EHV]; dsimp only [Us]; noncomm_ring
-      _ = Us * Ω + 2 * (Ω * U) - 2 * (H * H * U) + 4 * (H * U) - 6 * E * V +
-            2 * (H * U) * (H - 1) - 4 * U * (H - 1) + U * (H - 1) := by
-          dsimp only [Us]; noncomm_ring
-      _ = Us * Ω + 2 * (U * Ω + 2 * Us + U) - 2 * (U * H * H + 2 * U * H + U) +
-            4 * (U * H + U) - 6 * E * V +
-            2 * (U * H + U) * (H - 1) - 3 * U * (H - 1) := by rw [hOmU, hHHU, hHU]; noncomm_ring
-      _ = Us * Ω + 2 * U * (Ω + 1) + Us + 3 * Us - 6 * E * V - 3 * U * H + 3 * U := by
+      _ = S * U + 2 * E * (Ω - C) - U * U := rfl
+  have hU2s2 : U * U * (s * s) = S * S - U * S + 2 * E * (Ω - C) * s := by
+    have hUSUinv : U * S * U⁻¹ = S - U + 2 * E * (Ω - C) * U⁻¹ := by
+      apply mul_right_cancel₀ hU
+      calc
+        U * S * U⁻¹ * U = U * S := by rw [mul_assoc, inv_mul_cancel₀ hU, mul_one]
+        _ = S * U + 2 * E * (Ω - C) - U * U := hUS
+        _ = (S - U) * U + 2 * E * (Ω - C) * (U⁻¹ * U) := by
+          rw [inv_mul_cancel₀ hU, mul_one]; noncomm_ring
+        _ = (S - U + 2 * E * (Ω - C) * U⁻¹) * U := by noncomm_ring
+    calc
+      U * U * (s * s) = (U * (U * s) * U⁻¹) * (U * s) := by
+        simp only [mul_assoc, inv_mul_cancel_left₀ hU]
+      _ = (U * S * U⁻¹) * S := by rw [hUs_eq]
+      _ = (S - U + 2 * E * (Ω - C) * U⁻¹) * S := by rw [hUSUinv]
+      _ = S * S - U * S + 2 * E * (Ω - C) * (U⁻¹ * S) := by noncomm_ring
+      _ = S * S - U * S + 2 * E * (Ω - C) * s := rfl
+  have hPolyA : U * U * Ω - S * S + U * S + U * U = E * (Z0 + 2 * (Ω - C)) := by
+    let T1 : DM := U * (H - 1)
+    have hS_T1 : S = 2 * E * V + T1 := by dsimp only [S, T1]; noncomm_ring
+    have hT1_sq : T1 * T1 = U * U * (H * H - H) := by
+      have hH1U : (H - 1) * U = U * H := by
+        calc
+          (H - 1) * U = H * U - U := by noncomm_ring
+          _ = U * H := by rw [hHU]; abel
+      calc
+        T1 * T1 = U * ((H - 1) * U) * (H - 1) := by dsimp only [T1]; noncomm_ring
+        _ = U * (U * H) * (H - 1) := by rw [hH1U]
+        _ = U * U * (H * H - H) := by noncomm_ring
+    have hpart1 : U * U * Ω + U * S + U * U - T1 * T1 = 4 * E * U * U * F + 2 * E * U * V := by
+      have hUE2 : U * U * E = E * U * U := by
+        calc
+          U * U * E = U * (U * E) := by rw [mul_assoc]
+          _ = U * (E * U) := by rw [hEU]
+          _ = (U * E) * U := by rw [← mul_assoc]
+          _ = E * U * U := by rw [← hEU]
+      have hUS_exp : U * S = 2 * E * U * V + U * U * (H - 1) := by
+        calc
+          U * S = 2 * (U * E) * V + U * U * (H - 1) := by dsimp only [S]; noncomm_ring
+          _ = 2 * E * U * V + U * U * (H - 1) := by rw [← hEU]; noncomm_ring
+      calc
+        U * U * Ω + U * S + U * U - T1 * T1
+            = U * U * (4 * E * F - 2 * H + H * H) + (2 * E * U * V + U * U * (H - 1)) +
+                U * U - U * U * (H * H - H) := by rw [hOm_EF, hUS_exp, hT1_sq]
+        _ = 4 * (U * U * E) * F + 2 * E * U * V := by noncomm_ring
+        _ = 4 * E * U * U * F + 2 * E * U * V := by rw [hUE2]; noncomm_ring
+    have hH_VU : H * (V * U) = V * U * H := by
+      calc
+        H * (V * U) = (H * V) * U := by rw [← mul_assoc]
+        _ = (V * H - V) * U := by rw [hHV]
+        _ = V * (H * U) - V * U := by noncomm_ring
+        _ = V * (U * H + U) - V * U := by rw [hHU]
+        _ = V * U * H := by noncomm_ring
+    have hT1_H2 : T1 = (H - 2) * U := by
+      calc
+        T1 = U * H - U := by dsimp only [T1]; noncomm_ring
+        _ = (H * U - U) - U := by rw [hHU]; abel
+        _ = (H - 2) * U := by noncomm_ring
+    have hH2_E : (H - 2) * E = E * H := by
+      calc
+        (H - 2) * E = H * E - 2 * E := by noncomm_ring
+        _ = E * H := by rw [hHE]; abel
+    have h2T1EV : 2 * T1 * E * V = 2 * E * H * (U * V) := by
+      calc
+        2 * T1 * E * V = 2 * (H - 2) * (U * E) * V := by rw [hT1_H2]; noncomm_ring
+        _ = 2 * ((H - 2) * E) * (U * V) := by rw [← hEU]; noncomm_ring
+        _ = 2 * E * H * (U * V) := by rw [hH2_E]; noncomm_ring
+    have h2EVT1 : 2 * E * V * T1 = 2 * E * H * (V * U) - 2 * E * (V * U) := by
+      calc
+        2 * E * V * T1 = 2 * E * (V * U * H) - 2 * E * (V * U) := by dsimp only [T1]; noncomm_ring
+        _ = 2 * E * (H * (V * U)) - 2 * E * (V * U) := by rw [hH_VU]
+        _ = 2 * E * H * (V * U) - 2 * E * (V * U) := by noncomm_ring
+    have h4EVEV : 4 * E * V * (E * V) = 4 * E * E * V * V - 4 * E * (U * V) := by
+      have hVE : V * E = E * V - U := eq_sub_of_add_eq hEV.symm
+      calc
+        4 * E * V * (E * V) = 4 * E * (V * E) * V := by noncomm_ring
+        _ = 4 * E * (E * V - U) * V := by rw [hVE]
+        _ = 4 * E * E * V * V - 4 * E * (U * V) := by noncomm_ring
+    have hS2_sub : S * S - T1 * T1 =
+        4 * E * E * V * V - 4 * E * (U * V) + 2 * E * H * (U * V + V * U) - 2 * E * (V * U) := by
+      calc
+        S * S - T1 * T1 = (2 * E * V + T1) * (2 * E * V + T1) - T1 * T1 := by rw [hS_T1]
+        _ = 4 * E * V * (E * V) + 2 * E * V * T1 + 2 * T1 * E * V := by noncomm_ring
+        _ = (4 * E * E * V * V - 4 * E * (U * V)) + (2 * E * H * (V * U) - 2 * E * (V * U)) +
+            2 * E * H * (U * V) := by rw [h4EVEV, h2EVT1, h2T1EV]
+        _ = 4 * E * E * V * V - 4 * E * (U * V) + 2 * E * H * (U * V + V * U) - 2 * E * (V * U) := by
           noncomm_ring
-      _ = Us * Ω + 2 * U * (Ω + 1) + Us := by dsimp only [Us]; noncomm_ring
-  -- Key degree-3 identity B: U*U*(Ω + 1) - Us*Us + U*Us = E*(Wpart + 2*Ω - 2*C)
-  set Wpart : DM := 4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V
-  have hQ_eq : Q = Wpart + 2 * Ω - 2 * C - 2 * (Ω - C) * s := by
-    dsimp only [Q, Z, Wpart]; noncomm_ring
-  have hIdB : U * U * (Ω + 1) - Us * Us + U * Us = E * (Wpart + 2 * Ω - 2 * C) := by
-    have h4EF : 4 * E * F = Ω - H * H + 2 * H := by rw [hOm1]; abel
-    have hOmU2 : Ω * (U * U) = U * U * Ω + 4 * U * Us + 4 * U * U - 4 * E * (Ω - C) := by
-      calc Ω * (U * U) = (Ω * U) * U := by rw [mul_assoc]
-        _ = (U * Ω + 2 * Us + U) * U := by rw [hOmU]
-        _ = U * (Ω * U) + 2 * (Us * U) + U * U := by noncomm_ring
-        _ = U * (U * Ω + 2 * Us + U) + 2 * (U * Us + U * U - 2 * E * (Ω - C)) + U * U := by
-            rw [hOmU, hUsU]
-        _ = U * U * Ω + 4 * U * Us + 4 * U * U - 4 * E * (Ω - C) := by noncomm_ring
-    have hHU2 : H * (U * U) = U * U * (H + 2) := by
-      calc H * (U * U) = (H * U) * U := by rw [mul_assoc]
-        _ = (U * H + U) * U := by rw [hHU]
-        _ = U * (H * U) + U * U := by noncomm_ring
-        _ = U * (U * H + U) + U * U := by rw [hHU]
-        _ = U * U * (H + 2) := by noncomm_ring
-    have hH2U2 : H * H * (U * U) = U * U * (H + 2) * (H + 2) := by
-      calc H * H * (U * U) = H * (H * (U * U)) := by rw [mul_assoc]
-        _ = H * (U * U * (H + 2)) := by rw [hHU2]
-        _ = (H * (U * U)) * (H + 2) := by rw [← mul_assoc]
-        _ = U * U * (H + 2) * (H + 2) := by rw [hHU2]
-    have hEHUV : E * H * (U * V + V * U) = 2 * E * U * V * H - E * H * (Ω - C) := by
-      have h1 : H * U * V = U * V * H := by
-        calc H * U * V = (H * U) * V := rfl
-          _ = (U * H + U) * V := by rw [hHU]
-          _ = U * (H * V) + U * V := by noncomm_ring
-          _ = U * (V * H - V) + U * V := by rw [hHV]
-          _ = U * V * H := by noncomm_ring
-      calc E * H * (U * V + V * U) = E * H * (U * V + (U * V - (Ω - C))) := by rw [hVU]
-        _ = 2 * E * (H * U * V) - E * H * (Ω - C) := by noncomm_ring
-        _ = 2 * E * (U * V * H) - E * H * (Ω - C) := by rw [h1]
-        _ = 2 * E * U * V * H - E * H * (Ω - C) := by noncomm_ring
-    have hEW : E * (Wpart + 2 * Ω - 2 * C) =
-        U * U * Ω + 8 * E * U * V + U * U * (2 * H - H * H) -
-        4 * E * U * V * H + 2 * E * (Ω - C) * (H - 1) - 4 * E * E * V * V := by
-      have hHOmC : H * (Ω - C) = (Ω - C) * H := comm_sub hOmH.symm hCH.symm
-      calc E * (Wpart + 2 * Ω - 2 * C)
-          = (4 * E * F) * (U * U) - 2 * (E * H * (U * V + V * U)) - 4 * E * E * V * V +
-              2 * E * (Ω - C) := by dsimp only [Wpart]; noncomm_ring
-        _ = (Ω - H * H + 2 * H) * (U * U) - 2 * (2 * E * U * V * H - E * H * (Ω - C)) -
-              4 * E * E * V * V + 2 * E * (Ω - C) := by rw [h4EF, hEHUV]
-        _ = Ω * (U * U) - H * H * (U * U) + 2 * (H * (U * U)) - 4 * E * U * V * H +
-              2 * E * (H * (Ω - C)) - 4 * E * E * V * V + 2 * E * (Ω - C) := by noncomm_ring
-        _ = (U * U * Ω + 4 * U * Us + 4 * U * U - 4 * E * (Ω - C)) -
-              U * U * (H + 2) * (H + 2) + 2 * (U * U * (H + 2)) - 4 * E * U * V * H +
-              2 * E * ((Ω - C) * H) - 4 * E * E * V * V + 2 * E * (Ω - C) := by
-            rw [hOmU2, hH2U2, hHU2, hHOmC]
-        _ = U * U * Ω + 4 * U * (2 * E * V + U * H - U) + 4 * U * U -
-              U * U * (H + 2) * (H + 2) + 2 * U * U * (H + 2) - 4 * E * U * V * H +
-              2 * E * (Ω - C) * (H - 1) - 4 * E * E * V * V := by dsimp only [Us]; noncomm_ring
-        _ = U * U * Ω + 8 * (U * E) * V + U * U * (2 * H - H * H) -
-              4 * E * U * V * H + 2 * E * (Ω - C) * (H - 1) - 4 * E * E * V * V := by noncomm_ring
-        _ = U * U * Ω + 8 * E * U * V + U * U * (2 * H - H * H) -
-              4 * E * U * V * H + 2 * E * (Ω - C) * (H - 1) - 4 * E * E * V * V := by
-            rw [← hEU]; noncomm_ring
-    have hUs2 : Us * Us = 4 * E * E * V * V - 6 * E * U * V + 4 * E * U * V * H -
-        2 * E * (Ω - C) * (H - 1) + U * U * (H * H - H) := by
-      have ht1 : (2 * E * V) * (2 * E * V) = 4 * E * E * V * V - 4 * E * U * V := by
-        calc (2 * E * V) * (2 * E * V) = 4 * E * (V * E) * V := by noncomm_ring
-          _ = 4 * E * (E * V - U) * V := by rw [hVE]
-          _ = 4 * E * E * V * V - 4 * E * U * V := by noncomm_ring
-      have ht2 : (2 * E * V) * (U * (H - 1)) =
-          2 * E * U * V * (H - 1) - 2 * E * (Ω - C) * (H - 1) := by
-        calc (2 * E * V) * (U * (H - 1)) = 2 * E * (V * U) * (H - 1) := by noncomm_ring
-          _ = 2 * E * (U * V - (Ω - C)) * (H - 1) := by rw [hVU]
-          _ = 2 * E * U * V * (H - 1) - 2 * E * (Ω - C) * (H - 1) := by noncomm_ring
-      have ht3 : (U * (H - 1)) * (2 * E * V) = 2 * E * U * V * H := by
-        have h1 : (H - 1) * E = E * (H + 1) := by rw [sub_mul, one_mul, hHE]; noncomm_ring
-        have h2 : (H + 1) * V = V * H := by rw [add_mul, one_mul, hHV]; abel
-        calc (U * (H - 1)) * (2 * E * V) = 2 * U * ((H - 1) * E) * V := by noncomm_ring
-          _ = 2 * U * (E * (H + 1)) * V := by rw [h1]
-          _ = 2 * (U * E) * ((H + 1) * V) := by noncomm_ring
-          _ = 2 * (E * U) * (V * H) := by rw [← hEU, h2]
-          _ = 2 * E * U * V * H := by noncomm_ring
-      have ht4 : (U * (H - 1)) * (U * (H - 1)) = U * U * (H * H - H) := by
-        calc (U * (H - 1)) * (U * (H - 1)) = U * (H * U - U) * (H - 1) := by noncomm_ring
-          _ = U * (U * H) * (H - 1) := by rw [hHU]; noncomm_ring
-          _ = U * U * (H * H - H) := by noncomm_ring
-      calc Us * Us = (2 * E * V + U * (H - 1)) * (2 * E * V + U * (H - 1)) := by
-              dsimp only [Us]; noncomm_ring
-        _ = (2 * E * V) * (2 * E * V) + (2 * E * V) * (U * (H - 1)) +
-              (U * (H - 1)) * (2 * E * V) + (U * (H - 1)) * (U * (H - 1)) := by noncomm_ring
-        _ = (4 * E * E * V * V - 4 * E * U * V) +
-              (2 * E * U * V * (H - 1) - 2 * E * (Ω - C) * (H - 1)) +
-              (2 * E * U * V * H) + (U * U * (H * H - H)) := by rw [ht1, ht2, ht3, ht4]
-        _ = 4 * E * E * V * V - 6 * E * U * V + 4 * E * U * V * H -
-              2 * E * (Ω - C) * (H - 1) + U * U * (H * H - H) := by noncomm_ring
-    have hUUs_exp : U * Us = 2 * E * U * V + U * U * (H - 1) := by
-      calc U * Us = 2 * (U * E) * V + U * U * H - U * U := by dsimp only [Us]; noncomm_ring
-        _ = 2 * (E * U) * V + U * U * H - U * U := by rw [← hEU]
-        _ = 2 * E * U * V + U * U * (H - 1) := by noncomm_ring
-    rw [hEW, hUs2, hUUs_exp]
-    noncomm_ring
-  -- Deduce U * U * A = E * Q
+    have hFU2 : F * U * U = U * U * F + U * V + V * U := by
+      calc
+        F * U * U = (F * U) * U := rfl
+        _ = (U * F + V) * U := by rw [hFU]
+        _ = U * (F * U) + V * U := by noncomm_ring
+        _ = U * (U * F + V) + V * U := by rw [hFU]
+        _ = U * U * F + U * V + V * U := by noncomm_ring
+    calc
+      U * U * Ω - S * S + U * S + U * U
+          = (U * U * Ω + U * S + U * U - T1 * T1) - (S * S - T1 * T1) := by abel
+      _ = (4 * E * U * U * F + 2 * E * U * V) -
+          (4 * E * E * V * V - 4 * E * (U * V) + 2 * E * H * (U * V + V * U) - 2 * E * (V * U)) := by
+        rw [hpart1, hS2_sub]
+      _ = E * (4 * (U * U * F + U * V + V * U) - 2 * H * (U * V + V * U) - 4 * E * V * V +
+          2 * (U * V - V * U)) := by noncomm_ring
+      _ = E * (4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V + 2 * (Ω - C)) := by
+        rw [← hFU2, hUV_Om]; noncomm_ring
+      _ = E * (Z0 + 2 * (Ω - C)) := rfl
   have hU2A : U * U * A = E * Q := by
-    have hU2s2 : U * U * (s * s) = Us * Us + 2 * E * (Ω - C) * s - U * Us := by
-      calc U * U * (s * s) = U * (U * s) * s := by simp only [mul_assoc]
-        _ = (U * Us) * s := by rw [hUs_def]
-        _ = (Us * U + 2 * E * (Ω - C) - U * U) * s := by rw [hUUs]
-        _ = Us * (U * s) + 2 * E * (Ω - C) * s - U * (U * s) := by noncomm_ring
-        _ = Us * Us + 2 * E * (Ω - C) * s - U * Us := by rw [hUs_def]
-    calc U * U * A = U * U * (Ω + 1) - U * U * (s * s) := by dsimp only [A]; noncomm_ring
-      _ = U * U * (Ω + 1) - (Us * Us + 2 * E * (Ω - C) * s - U * Us) := by rw [hU2s2]
-      _ = (U * U * (Ω + 1) - Us * Us + U * Us) - 2 * E * (Ω - C) * s := by abel
-      _ = E * (Wpart + 2 * Ω - 2 * C) - 2 * E * (Ω - C) * s := by rw [hIdB]
-      _ = E * (Wpart + 2 * Ω - 2 * C - 2 * (Ω - C) * s) := by noncomm_ring
+    have hQ_eq : Q = Z0 + 2 * (Ω - C) - 2 * (Ω - C) * s := by
+      dsimp only [Q, Z]; noncomm_ring
+    calc
+      U * U * A = U * U * (Ω - s * s + 1) := rfl
+      _ = U * U * Ω - U * U * (s * s) + U * U := by noncomm_ring
+      _ = U * U * Ω - (S * S - U * S + 2 * E * (Ω - C) * s) + U * U := by rw [hU2s2]
+      _ = (U * U * Ω - S * S + U * S + U * U) - 2 * E * (Ω - C) * s := by abel
+      _ = E * (Z0 + 2 * (Ω - C)) - 2 * E * (Ω - C) * s := by rw [hPolyA]
+      _ = E * (Z0 + 2 * (Ω - C) - 2 * (Ω - C) * s) := by noncomm_ring
       _ = E * Q := by rw [← hQ_eq]
-  -- Deduce U-conjugation identities
-  have hU_E : U⁻¹ * E * U = E := by
-    calc U⁻¹ * E * U = U⁻¹ * (E * U) := by rw [mul_assoc]
-      _ = U⁻¹ * (U * E) := by rw [hEU]
-      _ = E := inv_mul_cancel_left₀ hU E
-  have hU_H : U⁻¹ * H * U = H + 1 := by
-    rw [mul_assoc, hHU, mul_add, inv_mul_cancel_left₀ hU, inv_mul_cancel₀ hU]
-  have hU_Om : U⁻¹ * Ω * U = Ω + 2 * s + 1 := by
-    rw [mul_assoc, hOmU, mul_add, mul_add, inv_mul_cancel_left₀ hU, inv_mul_cancel₀ hU]
-    have h2 : U⁻¹ * (2 * Us) = 2 * s := by
-      have hc2 : U⁻¹ * (2 : DM) = (2 : DM) * U⁻¹ := by noncomm_ring
-      calc U⁻¹ * (2 * Us) = (U⁻¹ * 2) * Us := by rw [mul_assoc]
-        _ = 2 * (U⁻¹ * Us) := by rw [hc2, mul_assoc]
-        _ = 2 * s := by rw [← hUs_def, inv_mul_cancel_left₀ hU]
-    rw [h2]
-  have hU_s : U⁻¹ * s * U = s + 1 - 2 * A * Q⁻¹ * (Ω - C) := by
-    have hAQ : (U * U)⁻¹ * E = A * Q⁻¹ := by
-      have hUUne : U * U ≠ 0 := mul_ne_zero hU hU
-      apply mul_left_cancel₀ hUUne
-      apply mul_right_cancel₀ hQ
-      calc U * U * ((U * U)⁻¹ * E) * Q = (U * U * (U * U)⁻¹) * (E * Q) := by simp only [mul_assoc]
-        _ = E * Q := by rw [mul_inv_cancel₀ hUUne, one_mul]
-        _ = U * U * A := hU2A.symm
-        _ = U * U * (A * Q⁻¹) * Q := by
-            rw [mul_assoc (U * U), mul_assoc A, inv_mul_cancel₀ hQ, mul_one]
-    have hUUinv : U⁻¹ * U⁻¹ = (U * U)⁻¹ := (mul_inv_rev U U).symm
-    have hsU : U * s * U = U * U * (s + 1) - 2 * E * (Ω - C) := by
-      calc U * s * U = Us * U := by rw [hUs_def]
-        _ = U * Us + U * U - 2 * E * (Ω - C) := hUsU
-        _ = U * (U * s) + U * U - 2 * E * (Ω - C) := by rw [hUs_def]
-        _ = U * U * (s + 1) - 2 * E * (Ω - C) := by noncomm_ring
-    have hc2 : (U * U)⁻¹ * (2 : DM) = (2 : DM) * (U * U)⁻¹ := by noncomm_ring
-    calc U⁻¹ * s * U = U⁻¹ * (U⁻¹ * U) * s * U := by rw [inv_mul_cancel₀ hU, mul_one]
-      _ = U⁻¹ * U⁻¹ * (U * s * U) := by simp only [mul_assoc]
-      _ = U⁻¹ * U⁻¹ * (U * U * (s + 1) - 2 * E * (Ω - C)) := by rw [hsU]
-      _ = (U * U)⁻¹ * (U * U) * (s + 1) - ((U * U)⁻¹ * 2) * E * (Ω - C) := by
-          rw [mul_sub, hUUinv]; simp only [mul_assoc]
-      _ = s + 1 - 2 * ((U * U)⁻¹ * E) * (Ω - C) := by
-          rw [inv_mul_cancel₀ (mul_ne_zero hU hU), one_mul, hc2]; simp only [mul_assoc]
-      _ = s + 1 - 2 * A * Q⁻¹ * (Ω - C) := by rw [hAQ]; simp only [mul_assoc]
-  have hU_A : U⁻¹ * A * U = (Ω + 2 * s + 1) - (U⁻¹ * s * U) * (U⁻¹ * s * U) + 1 := by
-    have hs2 : U⁻¹ * (s * s) * U = (U⁻¹ * s * U) * (U⁻¹ * s * U) := by
-      simp only [mul_assoc, mul_inv_cancel_left₀ hU]
-    calc U⁻¹ * A * U = U⁻¹ * Ω * U - U⁻¹ * (s * s) * U + U⁻¹ * 1 * U := by
-            dsimp only [A]; noncomm_ring
-      _ = (Ω + 2 * s + 1) - (U⁻¹ * s * U) * (U⁻¹ * s * U) + 1 := by
-            rw [hU_Om, hs2, mul_one, inv_mul_cancel₀ hU]
-  -- Commutators among E, H, s, A (for the 6 Weyl relations)
-  have hEs : E * s = s * E := by
+  have hOmS : Ω * S - S * Ω = 2 * U * Ω + S + 2 * U := by
+    have hVH1 : V * (H - 1) = H * V := by
+      calc
+        V * (H - 1) = V * H - V := by noncomm_ring
+        _ = H * V := hHV.symm
+    have hEFU : E * F * U = U * E * F + E * V := by
+      calc
+        E * F * U = E * (F * U) := by rw [mul_assoc]
+        _ = E * (U * F + V) := by rw [hFU]
+        _ = (E * U) * F + E * V := by noncomm_ring
+        _ = U * E * F + E * V := by rw [hEU]
+    have h1 : Ω * (2 * E * V) - (2 * E * V) * Ω = 2 * E * (Ω * V - V * Ω) := by
+      calc
+        Ω * (2 * E * V) - (2 * E * V) * Ω = 2 * (Ω * E) * V - 2 * E * V * Ω := by noncomm_ring
+        _ = 2 * (E * Ω) * V - 2 * E * V * Ω := by rw [hOmE]
+        _ = 2 * E * (Ω * V - V * Ω) := by noncomm_ring
+    have h2 : Ω * (U * (H - 1)) - (U * (H - 1)) * Ω = (Ω * U - U * Ω) * (H - 1) := by
+      have hOmH1 : (H - 1) * Ω = Ω * (H - 1) := by
+        calc
+          (H - 1) * Ω = H * Ω - Ω := by noncomm_ring
+          _ = Ω * H - Ω := by rw [hOmH]
+          _ = Ω * (H - 1) := by noncomm_ring
+      calc
+        Ω * (U * (H - 1)) - (U * (H - 1)) * Ω = Ω * U * (H - 1) - U * ((H - 1) * Ω) := by
+          noncomm_ring
+        _ = Ω * U * (H - 1) - U * (Ω * (H - 1)) := by rw [hOmH1]
+        _ = (Ω * U - U * Ω) * (H - 1) := by noncomm_ring
+    have h3 : (2 * S + U) * (H - 1) =
+        4 * E * H * V + 2 * U * H * H - 3 * U * H + U := by
+      calc
+        (2 * S + U) * (H - 1) = (4 * E * V + 2 * U * H - U) * (H - 1) := by
+          dsimp only [S]; noncomm_ring
+        _ = 4 * E * (V * (H - 1)) + (2 * U * H - U) * (H - 1) := by noncomm_ring
+        _ = 4 * E * (H * V) + (2 * U * H - U) * (H - 1) := by rw [hVH1]
+        _ = 4 * E * H * V + 2 * U * H * H - 3 * U * H + U := by noncomm_ring
+    calc
+      Ω * S - S * Ω
+          = (Ω * (2 * E * V) - (2 * E * V) * Ω) + (Ω * (U * (H - 1)) - (U * (H - 1)) * Ω) := by
+        dsimp only [S]; noncomm_ring
+      _ = 2 * E * (Ω * V - V * Ω) + (Ω * U - U * Ω) * (H - 1) := by rw [h1, h2]
+      _ = 2 * E * (4 * F * U - 2 * H * V - 3 * V) + (2 * S + U) * (H - 1) := by
+        rw [hOmV, hOmU]; noncomm_ring
+      _ = 8 * (E * F * U) - 4 * E * H * V - 6 * E * V +
+          (4 * E * H * V + 2 * U * H * H - 3 * U * H + U) := by rw [h3]; noncomm_ring
+      _ = 8 * (U * E * F + E * V) - 6 * E * V + 2 * U * H * H - 3 * U * H + U := by
+        rw [hEFU]; abel
+      _ = 2 * U * (4 * E * F - 2 * H + H * H) + (2 * E * V + U * H - U) + 2 * U := by
+        noncomm_ring
+      _ = 2 * U * Ω + S + 2 * U := by rw [← hOm_EF]
+  have hOms : Ω * s - s * Ω = 2 * A := by
+    have hU2OmUinv : U * U * Ω * U⁻¹ = U * Ω - 2 * S + U - 4 * E * (Ω - C) * U⁻¹ := by
+      have hUOmUinv : U * Ω * U⁻¹ = Ω - 2 * S * U⁻¹ - 1 := by
+        apply mul_right_cancel₀ hU
+        calc
+          U * Ω * U⁻¹ * U = U * Ω := by rw [mul_assoc, inv_mul_cancel₀ hU, mul_one]
+          _ = Ω * U - 2 * S - U := by rw [hOmU]; abel
+          _ = Ω * U - 2 * S * (U⁻¹ * U) - U := by rw [inv_mul_cancel₀ hU, mul_one]
+          _ = (Ω - 2 * S * U⁻¹ - 1) * U := by noncomm_ring
+      have hUSUinv : U * S * U⁻¹ = S - U + 2 * E * (Ω - C) * U⁻¹ := by
+        apply mul_right_cancel₀ hU
+        calc
+          U * S * U⁻¹ * U = U * S := by rw [mul_assoc, inv_mul_cancel₀ hU, mul_one]
+          _ = S * U + 2 * E * (Ω - C) - U * U := hUS
+          _ = (S - U) * U + 2 * E * (Ω - C) * (U⁻¹ * U) := by
+            rw [inv_mul_cancel₀ hU, mul_one]; noncomm_ring
+          _ = (S - U + 2 * E * (Ω - C) * U⁻¹) * U := by noncomm_ring
+      calc
+        U * U * Ω * U⁻¹ = U * (U * Ω * U⁻¹) := by noncomm_ring
+        _ = U * (Ω - 2 * S * U⁻¹ - 1) := by rw [hUOmUinv]
+        _ = U * Ω - 2 * (U * S * U⁻¹) - U := by noncomm_ring
+        _ = U * Ω - 2 * (S - U + 2 * E * (Ω - C) * U⁻¹) - U := by rw [hUSUinv]
+        _ = U * Ω - 2 * S + U - 4 * E * (Ω - C) * U⁻¹ := by noncomm_ring
     apply mul_left_cancel₀ hU
-    calc U * (E * s) = E * (U * s) := by rw [← mul_assoc, ← hEU, mul_assoc]
-      _ = E * Us := by rw [hUs_def]
-      _ = Us * E := hEUs
-      _ = U * (s * E) := by rw [← hUs_def, mul_assoc]
-  have hHs : H * s = s * H := by
     apply mul_left_cancel₀ hU
-    calc U * (H * s) = (U * H) * s := by rw [mul_assoc]
-      _ = (H * U - U) * s := by rw [hUH]
-      _ = H * Us - Us := by rw [sub_mul, mul_assoc, hUs_def]
-      _ = Us * H := by rw [hHUs]; abel
-      _ = U * (s * H) := by rw [← hUs_def, mul_assoc]
+    have hLHS : U * (U * (Ω * s - s * Ω)) =
+        (U * Ω - 2 * S + U) * S - U * S * Ω - 4 * E * (Ω - C) * s := by
+      have h1 : U * (U * (Ω * s)) = (U * U * Ω * U⁻¹) * S := by
+        calc
+          U * (U * (Ω * s)) = (U * U * Ω * U⁻¹) * (U * s) := by
+            simp only [mul_assoc, inv_mul_cancel_left₀ hU]
+          _ = (U * U * Ω * U⁻¹) * S := by rw [hUs_eq]
+      have h2 : U * (U * (s * Ω)) = U * S * Ω := by
+        calc
+          U * (U * (s * Ω)) = U * (U * s) * Ω := by simp only [mul_assoc]
+          _ = U * S * Ω := by rw [hUs_eq]
+      calc
+        U * (U * (Ω * s - s * Ω)) = U * (U * (Ω * s)) - U * (U * (s * Ω)) := by noncomm_ring
+        _ = (U * U * Ω * U⁻¹) * S - U * S * Ω := by rw [h1, h2]
+        _ = (U * Ω - 2 * S + U - 4 * E * (Ω - C) * U⁻¹) * S - U * S * Ω := by rw [hU2OmUinv]
+        _ = (U * Ω - 2 * S + U) * S - U * S * Ω - 4 * E * (Ω - C) * (U⁻¹ * S) := by noncomm_ring
+        _ = (U * Ω - 2 * S + U) * S - U * S * Ω - 4 * E * (Ω - C) * s := rfl
+    have hRHS : U * (U * (2 * A)) =
+        2 * (U * U * Ω - S * S + U * S + U * U) - 4 * E * (Ω - C) * s := by
+      calc
+        U * (U * (2 * A)) = 2 * (U * U * A) := by noncomm_ring
+        _ = 2 * (U * U * Ω - U * U * (s * s) + U * U) := by dsimp only [A]; noncomm_ring
+        _ = 2 * (U * U * Ω - (S * S - U * S + 2 * E * (Ω - C) * s) + U * U) := by rw [hU2s2]
+        _ = 2 * (U * U * Ω - S * S + U * S + U * U) - 4 * E * (Ω - C) * s := by noncomm_ring
+    rw [hLHS, hRHS]
+    have hpoly : (U * Ω - 2 * S + U) * S - U * S * Ω = 2 * (U * U * Ω - S * S + U * S + U * U) := by
+      calc
+        (U * Ω - 2 * S + U) * S - U * S * Ω = U * (Ω * S - S * Ω) - 2 * S * S + U * S := by
+          noncomm_ring
+        _ = U * (2 * U * Ω + S + 2 * U) - 2 * S * S + U * S := by rw [hOmS]
+        _ = 2 * (U * U * Ω - S * S + U * S + U * U) := by noncomm_ring
+    rw [hpoly]
+  exact ⟨hCOm, hOmE, hOmF, hOmH, hES, hEs, hUH_rel, hHs, hOmU, hUS, hPolyA, hU2A, hOms⟩
+
+private lemma Z_central
+    {DM : Type} [DivisionRing DM] (E F H U V C Ω S Z0 Z : DM)
+    (hCE : C * E = E * C) (hCF : C * F = F * C) (hCH : C * H = H * C)
+    (hCU : C * U = U * C) (hCV : C * V = V * C)
+    (hHE : H * E = E * H + 2 * E) (hHF : H * F = F * H - 2 * F) (hEF : E * F = F * E + H)
+    (hEU : E * U = U * E) (hEV : E * V = V * E + U)
+    (hFU : F * U = U * F + V) (hFV : F * V = V * F)
+    (hE : E ≠ 0)
+    (hCOm : C * Ω = Ω * C) (hOmE : Ω * E = E * Ω) (hOmF : Ω * F = F * Ω)
+    (hES : E * S = S * E) (hOmU : Ω * U = U * Ω + 2 * S + U)
+    (hUS : U * S = S * U + 2 * E * (Ω - C) - U * U)
+    (hZ0_def : Z0 = 4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V)
+    (hZ_def : Z = Z0 - Ω * Ω + 2 * C * Ω + Ω + C)
+    (hPolyA : U * U * Ω - S * S + U * S + U * U = E * (Z0 + 2 * (Ω - C))) :
+    E * Z = Z * E ∧ F * Z = Z * F ∧ U * Z = Z * U ∧
+    H * Z = Z * H ∧ V * Z = Z * V ∧ C * Z = Z * C := by
+  have hFE : F * E = E * F - H := eq_sub_of_add_eq hEF.symm
+  have hEZ0 : E * Z0 = Z0 * E := by
+    have hE_UV : E * (U * V + V * U) = (U * V + V * U) * E + 2 * U * U := by
+      calc
+        E * (U * V + V * U) = (E * U) * V + (E * V) * U := by noncomm_ring
+        _ = (U * E) * V + (V * E + U) * U := by rw [hEU, hEV]
+        _ = U * (E * V) + (V * E + U) * U := by noncomm_ring
+        _ = U * (V * E + U) + (V * E + U) * U := by rw [hEV]
+        _ = U * V * E + V * (E * U) + 2 * U * U := by noncomm_ring
+        _ = U * V * E + V * (U * E) + 2 * U * U := by rw [hEU]
+        _ = (U * V + V * U) * E + 2 * U * U := by noncomm_ring
+    have hEV2 : E * (V * V) = (V * V) * E + (U * V + V * U) := by
+      calc
+        E * (V * V) = (E * V) * V := by rw [← mul_assoc]
+        _ = (V * E + U) * V := by rw [hEV]
+        _ = V * (E * V) + U * V := by noncomm_ring
+        _ = V * (V * E + U) + U * V := by rw [hEV]
+        _ = (V * V) * E + (U * V + V * U) := by noncomm_ring
+    have hE_FU2 : E * (F * U * U) = (F * U * U) * E + H * U * U := by
+      calc
+        E * (F * U * U) = (E * F) * U * U := by simp only [mul_assoc]
+        _ = (F * E + H) * U * U := by rw [hEF]
+        _ = F * (E * U) * U + H * U * U := by noncomm_ring
+        _ = F * (U * E) * U + H * U * U := by rw [hEU]
+        _ = F * U * (E * U) + H * U * U := by noncomm_ring
+        _ = F * U * (U * E) + H * U * U := by rw [hEU]
+        _ = (F * U * U) * E + H * U * U := by noncomm_ring
+    have hE_HUV : E * (H * (U * V + V * U)) =
+        (H * (U * V + V * U)) * E - 2 * E * (U * V + V * U) + 2 * H * U * U := by
+      have hEH : E * H = H * E - 2 * E := eq_sub_of_add_eq hHE.symm
+      calc
+        E * (H * (U * V + V * U)) = (E * H) * (U * V + V * U) := by rw [← mul_assoc]
+        _ = (H * E - 2 * E) * (U * V + V * U) := by rw [hEH]
+        _ = H * (E * (U * V + V * U)) - 2 * E * (U * V + V * U) := by noncomm_ring
+        _ = H * ((U * V + V * U) * E + 2 * U * U) - 2 * E * (U * V + V * U) := by rw [hE_UV]
+        _ = (H * (U * V + V * U)) * E - 2 * E * (U * V + V * U) + 2 * H * U * U := by noncomm_ring
+    calc
+      E * Z0 = 4 * (E * (F * U * U)) - 2 * (E * (H * (U * V + V * U))) - 4 * E * (E * (V * V)) := by
+        rw [hZ0_def]; noncomm_ring
+      _ = 4 * ((F * U * U) * E + H * U * U) -
+          2 * ((H * (U * V + V * U)) * E - 2 * E * (U * V + V * U) + 2 * H * U * U) -
+          4 * E * ((V * V) * E + (U * V + V * U)) := by rw [hE_FU2, hE_HUV, hEV2]
+      _ = (4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V) * E := by noncomm_ring
+      _ = Z0 * E := by rw [← hZ0_def]
+  have hEZ : E * Z = Z * E := by
+    rw [hZ_def]
+    exact comm_add (comm_add (comm_add (comm_sub hEZ0 (comm_mul hOmE.symm hOmE.symm))
+      (comm_mul (comm_mul (comm_ofNat 2 E).symm hCE.symm) hOmE.symm)) hOmE.symm) hCE.symm
+  have hFZ0 : F * Z0 = Z0 * F := by
+    have hF_UV : F * (U * V + V * U) = (U * V + V * U) * F + 2 * V * V := by
+      calc
+        F * (U * V + V * U) = (F * U) * V + (F * V) * U := by noncomm_ring
+        _ = (U * F + V) * V + (V * F) * U := by rw [hFU, hFV]
+        _ = U * (F * V) + V * V + V * (F * U) := by noncomm_ring
+        _ = U * (V * F) + V * V + V * (U * F + V) := by rw [hFV, hFU]
+        _ = (U * V + V * U) * F + 2 * V * V := by noncomm_ring
+    have hFU2 : F * (U * U) = (U * U) * F + (U * V + V * U) := by
+      calc
+        F * (U * U) = (F * U) * U := by rw [← mul_assoc]
+        _ = (U * F + V) * U := by rw [hFU]
+        _ = U * (F * U) + V * U := by noncomm_ring
+        _ = U * (U * F + V) + V * U := by rw [hFU]
+        _ = (U * U) * F + (U * V + V * U) := by noncomm_ring
+    have hF_EV2 : F * (E * V * V) = (E * V * V) * F - H * V * V := by
+      calc
+        F * (E * V * V) = (F * E) * V * V := by simp only [mul_assoc]
+        _ = (E * F - H) * V * V := by rw [hFE]
+        _ = E * (F * V) * V - H * V * V := by noncomm_ring
+        _ = E * (V * F) * V - H * V * V := by rw [hFV]
+        _ = E * V * (F * V) - H * V * V := by noncomm_ring
+        _ = E * V * (V * F) - H * V * V := by rw [hFV]
+        _ = (E * V * V) * F - H * V * V := by noncomm_ring
+    have hF_HUV : F * (H * (U * V + V * U)) =
+        (H * (U * V + V * U)) * F + 2 * F * (U * V + V * U) + 2 * H * V * V := by
+      have hFH : F * H = H * F + 2 * F := by rw [hHF]; abel
+      calc
+        F * (H * (U * V + V * U)) = (F * H) * (U * V + V * U) := by rw [← mul_assoc]
+        _ = (H * F + 2 * F) * (U * V + V * U) := by rw [hFH]
+        _ = H * (F * (U * V + V * U)) + 2 * F * (U * V + V * U) := by noncomm_ring
+        _ = H * ((U * V + V * U) * F + 2 * V * V) + 2 * F * (U * V + V * U) := by rw [hF_UV]
+        _ = (H * (U * V + V * U)) * F + 2 * F * (U * V + V * U) + 2 * H * V * V := by noncomm_ring
+    calc
+      F * Z0 = 4 * F * (F * (U * U)) - 2 * (F * (H * (U * V + V * U))) - 4 * (F * (E * V * V)) := by
+        rw [hZ0_def]; noncomm_ring
+      _ = 4 * F * ((U * U) * F + (U * V + V * U)) -
+          2 * ((H * (U * V + V * U)) * F + 2 * F * (U * V + V * U) + 2 * H * V * V) -
+          4 * ((E * V * V) * F - H * V * V) := by rw [hFU2, hF_HUV, hF_EV2]
+      _ = (4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V) * F := by noncomm_ring
+      _ = Z0 * F := by rw [← hZ0_def]
+  have hFZ : F * Z = Z * F := by
+    rw [hZ_def]
+    exact comm_add (comm_add (comm_add (comm_sub hFZ0 (comm_mul hOmF.symm hOmF.symm))
+      (comm_mul (comm_mul (comm_ofNat 2 F).symm hCF.symm) hOmF.symm)) hOmF.symm) hCF.symm
+  have hUZ : U * Z = Z * U := by
+    have hEZ_poly : E * Z = U * U * Ω - S * S + U * S + U * U - E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) := by
+      have h1 : Z0 + 2 * (Ω - C) = Z + (Ω * Ω - 2 * C * Ω + Ω - 3 * C) := by
+        rw [hZ_def]; noncomm_ring
+      have h2 : E * Z + E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) =
+          U * U * Ω - S * S + U * S + U * U := by
+        calc
+          E * Z + E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)
+              = E * (Z + (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) := by rw [← mul_add]
+          _ = E * (Z0 + 2 * (Ω - C)) := by rw [← h1]
+          _ = U * U * Ω - S * S + U * S + U * U := hPolyA.symm
+      exact eq_sub_of_add_eq h2
+    have hU_Om_comm : U * Ω - Ω * U = -(2 * S + U) := by rw [hOmU]; abel
+    have hU_S_comm : U * S - S * U = 2 * E * (Ω - C) - U * U := by rw [hUS]; abel
+    have hU_S2 : U * (S * S) - (S * S) * U =
+        2 * E * (Ω - C) * S + 2 * E * S * (Ω - C) - U * U * S - S * U * U := by
+      have h1 : U * (S * S) - (S * S) * U = (U * S - S * U) * S + S * (U * S - S * U) := by
+        noncomm_ring
+      rw [h1, hU_S_comm]
+      have hSE : S * E = E * S := hES.symm
+      calc
+        (2 * E * (Ω - C) - U * U) * S + S * (2 * E * (Ω - C) - U * U)
+            = 2 * E * (Ω - C) * S - U * U * S + 2 * (S * E) * (Ω - C) - S * U * U := by
+          noncomm_ring
+        _ = 2 * E * (Ω - C) * S - U * U * S + 2 * (E * S) * (Ω - C) - S * U * U := by rw [hSE]
+        _ = 2 * E * (Ω - C) * S + 2 * E * S * (Ω - C) - U * U * S - S * U * U := by noncomm_ring
+    have hSU2 : S * U * U - U * U * S =
+        -2 * E * U * (Ω - C) - 2 * E * (Ω - C) * U + 2 * U * U * U := by
+      have h1 : S * U * U - U * U * S = -((U * S - S * U) * U + U * (U * S - S * U)) := by
+        noncomm_ring
+      rw [h1, hU_S_comm]
+      have hUE : U * E = E * U := hEU.symm
+      calc
+        -((2 * E * (Ω - C) - U * U) * U + U * (2 * E * (Ω - C) - U * U))
+            = -2 * E * (Ω - C) * U + U * U * U - 2 * (U * E) * (Ω - C) + U * U * U := by
+          noncomm_ring
+        _ = -2 * E * (Ω - C) * U + U * U * U - 2 * (E * U) * (Ω - C) + U * U * U := by rw [hUE]
+        _ = -2 * E * U * (Ω - C) - 2 * E * (Ω - C) * U + 2 * U * U * U := by noncomm_ring
+    have hU_Om2 : U * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) - (Ω * Ω - 2 * C * Ω + Ω - 3 * C) * U =
+        -((2 * S + U) * (Ω - C) + (Ω - C) * (2 * S + U) + (2 * S + U)) := by
+      have hUC : U * C = C * U := hCU.symm
+      have h1 : U * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) - (Ω * Ω - 2 * C * Ω + Ω - 3 * C) * U =
+          (U * Ω - Ω * U) * (Ω - C) + (Ω - C) * (U * Ω - Ω * U) + (U * Ω - Ω * U) := by
+        have hC_UOm : C * (U * Ω) = U * (Ω * C) := by
+          calc
+            C * (U * Ω) = (C * U) * Ω := by rw [← mul_assoc]
+            _ = (U * C) * Ω := by rw [hCU]
+            _ = U * (C * Ω) := by rw [mul_assoc]
+            _ = U * (Ω * C) := by rw [hCOm]
+        have hC_OmU : C * (Ω * U) = Ω * (U * C) := by
+          calc
+            C * (Ω * U) = (C * Ω) * U := by rw [← mul_assoc]
+            _ = (Ω * C) * U := by rw [hCOm]
+            _ = Ω * (C * U) := by rw [mul_assoc]
+            _ = Ω * (U * C) := by rw [hCU]
+        calc
+          U * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) - (Ω * Ω - 2 * C * Ω + Ω - 3 * C) * U
+              = U * Ω * Ω - 2 * (U * C) * Ω + U * Ω - 3 * (U * C) -
+                (Ω * Ω * U - 2 * C * Ω * U + Ω * U - 3 * C * U) := by noncomm_ring
+          _ = U * Ω * Ω - 2 * (C * (U * Ω)) + U * Ω - 3 * (C * U) -
+              (Ω * Ω * U - 2 * (C * (Ω * U)) + Ω * U - 3 * C * U) := by rw [hUC]; noncomm_ring
+          _ = U * Ω * Ω - Ω * Ω * U - C * (U * Ω) - U * (Ω * C) + C * (Ω * U) + Ω * (U * C) +
+              (U * Ω - Ω * U) := by rw [hC_UOm, hC_OmU]; noncomm_ring
+          _ = (U * Ω - Ω * U) * (Ω - C) + (Ω - C) * (U * Ω - Ω * U) + (U * Ω - Ω * U) := by
+            noncomm_ring
+      rw [h1, hU_Om_comm]
+      noncomm_ring
+    have hU_EZ : U * (E * Z) = (E * Z) * U := by
+      apply sub_eq_zero.mp
+      have hUE : U * E = E * U := hEU.symm
+      have hcomm1 : U * (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) -
+          (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) * U =
+          E * (U * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) - (Ω * Ω - 2 * C * Ω + Ω - 3 * C) * U) := by
+        calc
+          U * (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) - (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) * U
+              = (U * E) * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) -
+                E * ((Ω * Ω - 2 * C * Ω + Ω - 3 * C) * U) := by noncomm_ring
+          _ = E * (U * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) - (Ω * Ω - 2 * C * Ω + Ω - 3 * C) * U) := by
+            rw [hUE]; noncomm_ring
+      calc
+        U * (E * Z) - (E * Z) * U
+            = U * U * (U * Ω - Ω * U) - (U * (S * S) - (S * S) * U) + U * (U * S - S * U) -
+              (U * (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) -
+                (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) * U) := by
+          rw [hEZ_poly]; noncomm_ring
+        _ = U * U * (-(2 * S + U)) -
+            (2 * E * (Ω - C) * S + 2 * E * S * (Ω - C) - U * U * S - S * U * U) +
+            U * (2 * E * (Ω - C) - U * U) -
+            E * (-((2 * S + U) * (Ω - C) + (Ω - C) * (2 * S + U) + (2 * S + U))) := by
+          rw [hU_Om_comm, hU_S2, hU_S_comm, hcomm1, hU_Om2]
+        _ = (S * U * U - U * U * S) - 2 * U * U * U + 2 * (U * E) * (Ω - C) +
+            E * (U * (Ω - C) + (Ω - C) * U + 2 * S + U) := by noncomm_ring
+        _ = (-2 * E * U * (Ω - C) - 2 * E * (Ω - C) * U + 2 * U * U * U) - 2 * U * U * U +
+            2 * (E * U) * (Ω - C) + E * (U * (Ω - C) + (Ω - C) * U + 2 * S + U) := by
+          rw [hSU2, hUE]
+        _ = E * (U * (Ω - C) - (Ω - C) * U + 2 * S + U) := by noncomm_ring
+        _ = E * ((U * Ω - Ω * U) - (U * C - C * U) + 2 * S + U) := by noncomm_ring
+        _ = E * (-(2 * S + U) - 0 + 2 * S + U) := by rw [hU_Om_comm, ← hCU, sub_self]
+        _ = 0 := by noncomm_ring
+    apply mul_left_cancel₀ hE
+    calc
+      E * (U * Z) = (E * U) * Z := by rw [← mul_assoc]
+      _ = U * (E * Z) := by rw [hEU, mul_assoc]
+      _ = (E * Z) * U := hU_EZ
+      _ = E * (Z * U) := by rw [mul_assoc]
+  have hHZ : H * Z = Z * H := by
+    have hH_eq : H = E * F - F * E := by rw [hEF]; abel
+    rw [hH_eq]
+    exact (comm_sub (comm_mul hEZ.symm hFZ.symm) (comm_mul hFZ.symm hEZ.symm)).symm
+  have hVZ : V * Z = Z * V := by
+    have hV_eq : V = F * U - U * F := by rw [hFU]; abel
+    rw [hV_eq]
+    exact (comm_sub (comm_mul hFZ.symm hUZ.symm) (comm_mul hUZ.symm hFZ.symm)).symm
+  have hCZ_comm : C * Z = Z * C := by
+    rw [hZ_def]
+    have hCZ0 : C * Z0 = Z0 * C := by
+      rw [hZ0_def]
+      exact comm_sub (comm_sub
+        (comm_mul (comm_mul (comm_mul (comm_ofNat 4 C).symm hCF) hCU) hCU)
+        (comm_mul (comm_mul (comm_ofNat 2 C).symm hCH)
+          (comm_add (comm_mul hCU hCV) (comm_mul hCV hCU))))
+        (comm_mul (comm_mul (comm_mul (comm_ofNat 4 C).symm hCE) hCV) hCV)
+    exact comm_add (comm_add (comm_add (comm_sub hCZ0 (comm_mul hCOm hCOm))
+      (comm_mul (comm_mul (comm_ofNat 2 C).symm rfl) hCOm)) hCOm) rfl
+  exact ⟨hEZ, hFZ, hUZ, hHZ, hVZ, hCZ_comm⟩
+
+theorem h2_proof : OMA.R_mo_365710_R1_H3_R1_H4_R1.H2 := by
+  intro K _ _ _ DM _ _ E F H U V C
+    hCE hCF hCH hCU hCV hHE hHF hEF hHU hHV hEU hEV hFU hFV hUV
+    L Ω s A Z Q hE hU hA hQ hCZ qW aL pL
+  have _ : CharZero DM := charZero_of_injective_algebraMap (algebraMap K DM).injective
+  have h2_ne : (2 : DM) ≠ 0 := two_ne_zero
+  let S : DM := 2 * E * V + U * H - U
+  let Z0 : DM := 4 * F * U * U - 2 * H * (U * V + V * U) - 4 * E * V * V
+  rcases core_identities E F H U V C hCE hCF hCH hHE hHF hEF hHU hHV hEU hEV hFU hFV hUV hU with
+    ⟨hCOm, hOmE, hOmF, hOmH, hES, hEs, hUH_rel, hHs, hOmU, hUS, hPolyA, hU2A, hOms⟩
+  rcases Z_central E F H U V C Ω S Z0 Z hCE hCF hCH hCU hCV hHE hHF hEF hEU hEV hFU hFV hE
+      hCOm hOmE hOmF hES hOmU hUS rfl rfl hPolyA with
+    ⟨hEZ, hFZ, hUZ, hHZ, hVZ, hCZ_comm⟩
+  have hUs_eq : U * s = S := by
+    dsimp only [s, S]
+    rw [mul_inv_cancel_left₀ hU]
+  have h2inv_comm : ∀ x : DM, (2 : DM)⁻¹ * x = x * (2 : DM)⁻¹ := fun x =>
+    comm_inv_left (comm_ofNat 2 x)
+  have hCS : C * S = S * C := by
+    dsimp only [S]
+    exact comm_sub (comm_add (comm_mul (comm_mul (comm_ofNat 2 C).symm hCE) hCV)
+      (comm_mul hCU hCH)) hCU
+  have hCs : C * s = s * C := by
+    dsimp only [s]
+    exact comm_mul (comm_inv hCU) hCS
+  have hCA : C * A = A * C := by
+    dsimp only [A]
+    exact comm_add (comm_sub hCOm (comm_mul hCs hCs)) (by simp)
+  have hCd0 : C * ((2 : DM)⁻¹ * H * E⁻¹) = ((2 : DM)⁻¹ * H * E⁻¹) * C :=
+    comm_mul (comm_mul (h2inv_comm C).symm hCH) (comm_inv hCE)
+  have hCd1 : C * (-((2 : DM)⁻¹ * s * A⁻¹)) = (-((2 : DM)⁻¹ * s * A⁻¹)) * C :=
+    comm_neg (comm_mul (comm_mul (h2inv_comm C).symm hCs) (comm_inv hCA))
+  have hZOm : Z * Ω = Ω * Z := by
+    dsimp only [Ω]
+    exact comm_add (comm_mul (comm_ofNat 2 Z).symm
+      (comm_add (comm_mul hEZ.symm hFZ.symm) (comm_mul hFZ.symm hEZ.symm)))
+      (comm_mul hHZ.symm hHZ.symm)
+  have hZS : Z * S = S * Z := by
+    dsimp only [S]
+    exact comm_sub (comm_add (comm_mul (comm_mul (comm_ofNat 2 Z).symm hEZ.symm) hVZ.symm)
+      (comm_mul hUZ.symm hHZ.symm)) hUZ.symm
+  have hZs : Z * s = s * Z := by
+    dsimp only [s]
+    exact comm_mul (comm_inv hUZ.symm) hZS
+  have hZA : Z * A = A * Z := by
+    dsimp only [A]
+    exact comm_add (comm_sub hZOm (comm_mul hZs hZs)) (by simp)
+  have hZd0 : Z * ((2 : DM)⁻¹ * H * E⁻¹) = ((2 : DM)⁻¹ * H * E⁻¹) * Z :=
+    comm_mul (comm_mul (h2inv_comm Z).symm hHZ.symm) (comm_inv hEZ.symm)
+  have hZd1 : Z * (-((2 : DM)⁻¹ * s * A⁻¹)) = (-((2 : DM)⁻¹ * s * A⁻¹)) * Z :=
+    comm_neg (comm_mul (comm_mul (h2inv_comm Z).symm hZs) (comm_inv hZA))
   have hEA : E * A = A * E := by
     dsimp only [A]
     exact comm_add (comm_sub hOmE.symm (comm_mul hEs hEs)) (by simp)
   have hHA : H * A = A * H := by
     dsimp only [A]
     exact comm_add (comm_sub hOmH.symm (comm_mul hHs hHs)) (by simp)
-  have hOms : Ω * s - s * Ω = 2 * A := by
+  have hd0x0 : ((2 : DM)⁻¹ * H * E⁻¹) * E = E * ((2 : DM)⁻¹ * H * E⁻¹) + 1 := by
+    have hEHEinv : E * H * E⁻¹ = H - 2 := by
+      have hEH : E * H = H * E - 2 * E := eq_sub_of_add_eq hHE.symm
+      calc
+        E * H * E⁻¹ = (H * E - 2 * E) * E⁻¹ := by rw [hEH]
+        _ = H * (E * E⁻¹) - 2 * (E * E⁻¹) := by noncomm_ring
+        _ = H - 2 := by rw [mul_inv_cancel₀ hE, mul_one, mul_one]
+    calc
+      ((2 : DM)⁻¹ * H * E⁻¹) * E = (2 : DM)⁻¹ * H * (E⁻¹ * E) := by simp only [mul_assoc]
+      _ = (2 : DM)⁻¹ * H := by rw [inv_mul_cancel₀ hE, mul_one]
+      _ = (2 : DM)⁻¹ * (H - 2) + (2 : DM)⁻¹ * 2 := by noncomm_ring
+      _ = (2 : DM)⁻¹ * (E * H * E⁻¹) + 1 := by rw [hEHEinv, inv_mul_cancel₀ h2_ne]
+      _ = E * ((2 : DM)⁻¹ * H * E⁻¹) + 1 := by
+        rw [← mul_assoc (2 : DM)⁻¹, ← mul_assoc (2 : DM)⁻¹, h2inv_comm E]; simp only [mul_assoc]
+  have hd1x1 : (-((2 : DM)⁻¹ * s * A⁻¹)) * A = A * (-((2 : DM)⁻¹ * s * A⁻¹)) + 1 := by
+    have hAs : A * s = s * A + 2 * A := by
+      have h1 : A * s - s * A = Ω * s - s * Ω := by dsimp only [A]; noncomm_ring
+      have h2 : A * s - s * A = 2 * A := h1.trans hOms
+      rw [← h2]; abel
+    have hAsAinv : A * s * A⁻¹ = s + 2 := by
+      calc
+        A * s * A⁻¹ = (s * A + 2 * A) * A⁻¹ := by rw [hAs]
+        _ = s * (A * A⁻¹) + 2 * (A * A⁻¹) := by noncomm_ring
+        _ = s + 2 := by rw [mul_inv_cancel₀ hA, mul_one, mul_one]
+    calc
+      (-((2 : DM)⁻¹ * s * A⁻¹)) * A = -((2 : DM)⁻¹ * s * (A⁻¹ * A)) := by
+        rw [neg_mul]; simp only [mul_assoc]
+      _ = -((2 : DM)⁻¹ * s) := by rw [inv_mul_cancel₀ hA, mul_one]
+      _ = -((2 : DM)⁻¹ * (s + 2)) + (2 : DM)⁻¹ * 2 := by noncomm_ring
+      _ = -((2 : DM)⁻¹ * (A * s * A⁻¹)) + 1 := by rw [hAsAinv, inv_mul_cancel₀ h2_ne]
+      _ = A * (-((2 : DM)⁻¹ * s * A⁻¹)) + 1 := by
+        rw [mul_neg, ← mul_assoc (2 : DM)⁻¹, ← mul_assoc (2 : DM)⁻¹, h2inv_comm A]
+        simp only [mul_assoc]
+  have hd0x1 : ((2 : DM)⁻¹ * H * E⁻¹) * A = A * ((2 : DM)⁻¹ * H * E⁻¹) :=
+    (comm_mul (comm_mul (h2inv_comm A).symm hHA.symm) (comm_inv hEA.symm)).symm
+  have hd1x0 : (-((2 : DM)⁻¹ * s * A⁻¹)) * E = E * (-((2 : DM)⁻¹ * s * A⁻¹)) :=
+    (comm_neg (comm_mul (comm_mul (h2inv_comm E).symm hEs) (comm_inv hEA))).symm
+  have hd0d1 : ((2 : DM)⁻¹ * H * E⁻¹) * (-((2 : DM)⁻¹ * s * A⁻¹)) =
+      (-((2 : DM)⁻¹ * s * A⁻¹)) * ((2 : DM)⁻¹ * H * E⁻¹) := by
+    have hcomm_d0_s : ((2 : DM)⁻¹ * H * E⁻¹) * s = s * ((2 : DM)⁻¹ * H * E⁻¹) :=
+      (comm_mul (comm_mul (h2inv_comm s).symm hHs.symm) (comm_inv hEs.symm)).symm
+    exact comm_neg (comm_mul (comm_mul (h2inv_comm _).symm hcomm_d0_s) (comm_inv hd0x1))
+  rcases mk_weyl_hom K DM C Z E ((2 : DM)⁻¹ * H * E⁻¹) A (-((2 : DM)⁻¹ * s * A⁻¹)) U
+      hU hCZ_comm hCE hCd0 hCA hCd1 hCU hEZ.symm hZd0 hZA hZd1 hUZ.symm
+      hEA hd0d1 hd0x0 hd0x1 hd1x0 hd1x1 hCZ with
+    ⟨Φ, hΦ_K, hΦ_X0, hΦ_X1, hΦ_x0, hΦ_d0, hΦ_x1, hΦ_d1, hU_L⟩
+  have hUE : U⁻¹ * E * U = E := by
+    rw [mul_assoc, hEU, ← mul_assoc, inv_mul_cancel₀ hU, one_mul]
+  have hUs_conj : U⁻¹ * s * U = s + 1 - 2 * A * Q⁻¹ * (Ω - C) := by
+    have hSU : S * U = U * S + U * U - 2 * E * (Ω - C) := by
+      rw [hUS]; abel
+    have hUsU : U * (U * (U⁻¹ * s * U)) = U * (U * s) + U * U - 2 * E * (Ω - C) := by
+      calc
+        U * (U * (U⁻¹ * s * U)) = U * (s * U) := by
+          rw [mul_assoc U⁻¹ s U, mul_inv_cancel_left₀ hU]
+        _ = (U * s) * U := by rw [← mul_assoc]
+        _ = S * U := by rw [hUs_eq]
+        _ = U * S + U * U - 2 * E * (Ω - C) := hSU
+        _ = U * (U * s) + U * U - 2 * E * (Ω - C) := by rw [hUs_eq]
+    have h2term : U * (U * (2 * A * Q⁻¹ * (Ω - C))) = 2 * E * (Ω - C) := by
+      calc
+        U * (U * (2 * A * Q⁻¹ * (Ω - C))) = 2 * (U * U * A) * Q⁻¹ * (Ω - C) := by noncomm_ring
+        _ = 2 * (E * Q) * Q⁻¹ * (Ω - C) := by rw [hU2A]
+        _ = 2 * E * (Q * Q⁻¹) * (Ω - C) := by noncomm_ring
+        _ = 2 * E * (Ω - C) := by rw [mul_inv_cancel₀ hQ, mul_one]
     apply mul_left_cancel₀ hU
-    have hUOm : U * Ω = Ω * U - 2 * Us - U := by rw [hOmU]; abel
-    calc U * (Ω * s - s * Ω) = (U * Ω) * s - (U * s) * Ω := by noncomm_ring
-      _ = (Ω * U - 2 * Us - U) * s - Us * Ω := by rw [hUOm, hUs_def]
-      _ = Ω * (U * s) - Us * Ω - 2 * Us * s - U * s := by noncomm_ring
-      _ = (Ω * Us - Us * Ω) - 2 * Us * s - Us := by rw [hUs_def]
-      _ = (2 * U * (Ω + 1) + Us) - 2 * (U * s) * s - Us := by rw [hOmUs, ← hUs_def]; noncomm_ring
-      _ = 2 * U * (Ω - s * s + 1) := by noncomm_ring
-      _ = U * (2 * A) := by dsimp only [A]; noncomm_ring
-  have hAs : A * s = s * A + 2 * A := by
-    have : A * s - s * A = 2 * A := by
-      have hss : s * s * s = s * (s * s) := mul_assoc s s s
-      calc A * s - s * A = (Ω - s * s + 1) * s - s * (Ω - s * s + 1) := rfl
-        _ = Ω * s - s * Ω := by noncomm_ring
-        _ = 2 * A := hOms
-    rw [← this]; abel
-  -- Centrality of Z with respect to E, F, H, U, V, C
-  have hWE : Wpart * E = E * Wpart := by
-    have hU2E : U * U * E = E * U * U := by
-      calc U * U * E = U * (U * E) := by rw [mul_assoc]
-        _ = U * (E * U) := by rw [← hEU]
-        _ = (U * E) * U := by rw [← mul_assoc]
-        _ = E * U * U := by rw [← hEU]
-    have h1 : 4 * F * U * U * E - E * (4 * F * U * U) = -(4 * H * U * U) := by
-      calc 4 * F * U * U * E - E * (4 * F * U * U)
-          = 4 * F * (U * U * E) - 4 * (E * F) * U * U := by noncomm_ring
-        _ = 4 * (F * E) * U * U - 4 * (F * E + H) * U * U := by rw [hU2E, hEF]; noncomm_ring
-        _ = -(4 * H * U * U) := by noncomm_ring
-    have h2 : (U * V + V * U) * E = E * (U * V + V * U) - 2 * U * U := by
-      calc (U * V + V * U) * E = U * (V * E) + V * (U * E) := by noncomm_ring
-        _ = U * (E * V - U) + V * (E * U) := by rw [hVE, ← hEU]
-        _ = (U * E) * V - U * U + (V * E) * U := by noncomm_ring
-        _ = (E * U) * V - U * U + (E * V - U) * U := by rw [← hEU, hVE]
-        _ = E * (U * V + V * U) - 2 * U * U := by noncomm_ring
-    have h3 : (2 * H * (U * V + V * U)) * E - E * (2 * H * (U * V + V * U)) =
-        4 * E * (U * V + V * U) - 4 * H * U * U := by
-      calc (2 * H * (U * V + V * U)) * E - E * (2 * H * (U * V + V * U))
-          = 2 * H * ((U * V + V * U) * E) - 2 * (E * H) * (U * V + V * U) := by noncomm_ring
-        _ = 2 * H * (E * (U * V + V * U) - 2 * U * U) -
-              2 * (H * E - 2 * E) * (U * V + V * U) := by rw [h2, hEH]
-        _ = 4 * E * (U * V + V * U) - 4 * H * U * U := by noncomm_ring
-    have hV2E : V * V * E = E * V * V - U * V - V * U := by
-      calc V * V * E = V * (V * E) := by rw [mul_assoc]
-        _ = V * (E * V - U) := by rw [hVE]
-        _ = (V * E) * V - V * U := by noncomm_ring
-        _ = (E * V - U) * V - V * U := by rw [hVE]
-        _ = E * V * V - U * V - V * U := by noncomm_ring
-    have h4 : (4 * E * V * V) * E - E * (4 * E * V * V) = -(4 * E * (U * V + V * U)) := by
-      calc (4 * E * V * V) * E - E * (4 * E * V * V)
-          = 4 * E * (V * V * E) - 4 * E * E * V * V := by noncomm_ring
-        _ = 4 * E * (E * V * V - U * V - V * U) - 4 * E * E * V * V := by rw [hV2E]
-        _ = -(4 * E * (U * V + V * U)) := by noncomm_ring
-    have hdiff : Wpart * E - E * Wpart = 0 := by
-      calc Wpart * E - E * Wpart
-          = (4 * F * U * U * E - E * (4 * F * U * U)) -
-            ((2 * H * (U * V + V * U)) * E - E * (2 * H * (U * V + V * U))) -
-            ((4 * E * V * V) * E - E * (4 * E * V * V)) := by dsimp only [Wpart]; noncomm_ring
-        _ = -(4 * H * U * U) - (4 * E * (U * V + V * U) - 4 * H * U * U) -
-            (-(4 * E * (U * V + V * U))) := by rw [h1, h3, h4]
-        _ = 0 := by abel
-    exact sub_eq_zero.mp hdiff
-  have hWF : Wpart * F = F * Wpart := by
-    have hU2F : U * U * F = F * U * U - U * V - V * U := by
-      calc U * U * F = U * (U * F) := by rw [mul_assoc]
-        _ = U * (F * U - V) := by rw [hUF]
-        _ = (U * F) * U - U * V := by noncomm_ring
-        _ = (F * U - V) * U - U * V := by rw [hUF]
-        _ = F * U * U - U * V - V * U := by noncomm_ring
-    have h1 : (4 * F * U * U) * F - F * (4 * F * U * U) = -(4 * F * (U * V + V * U)) := by
-      calc (4 * F * U * U) * F - F * (4 * F * U * U)
-          = 4 * F * (U * U * F) - 4 * F * F * U * U := by noncomm_ring
-        _ = 4 * F * (F * U * U - U * V - V * U) - 4 * F * F * U * U := by rw [hU2F]
-        _ = -(4 * F * (U * V + V * U)) := by noncomm_ring
-    have h2 : (U * V + V * U) * F = F * (U * V + V * U) - 2 * V * V := by
-      calc (U * V + V * U) * F = U * (V * F) + V * (U * F) := by noncomm_ring
-        _ = U * (F * V) + V * (F * U - V) := by rw [← hFV, hUF]
-        _ = (U * F) * V + (V * F) * U - V * V := by noncomm_ring
-        _ = (F * U - V) * V + (F * V) * U - V * V := by rw [hUF, ← hFV]
-        _ = F * (U * V + V * U) - 2 * V * V := by noncomm_ring
-    have h3 : (2 * H * (U * V + V * U)) * F - F * (2 * H * (U * V + V * U)) =
-        -(4 * F * (U * V + V * U)) - 4 * H * V * V := by
-      calc (2 * H * (U * V + V * U)) * F - F * (2 * H * (U * V + V * U))
-          = 2 * H * ((U * V + V * U) * F) - 2 * (F * H) * (U * V + V * U) := by noncomm_ring
-        _ = 2 * H * (F * (U * V + V * U) - 2 * V * V) -
-              2 * (H * F + 2 * F) * (U * V + V * U) := by rw [h2, hFH]
-        _ = -(4 * F * (U * V + V * U)) - 4 * H * V * V := by noncomm_ring
-    have hV2F : V * V * F = F * V * V := by
-      calc V * V * F = V * (V * F) := by rw [mul_assoc]
-        _ = V * (F * V) := by rw [← hFV]
-        _ = (V * F) * V := by rw [← mul_assoc]
-        _ = F * V * V := by rw [← hFV]
-    have h4 : (4 * E * V * V) * F - F * (4 * E * V * V) = 4 * H * V * V := by
-      calc (4 * E * V * V) * F - F * (4 * E * V * V)
-          = 4 * E * (V * V * F) - 4 * (F * E) * V * V := by noncomm_ring
-        _ = 4 * (E * F) * V * V - 4 * (E * F - H) * V * V := by rw [hV2F, hFE]; noncomm_ring
-        _ = 4 * H * V * V := by noncomm_ring
-    have hdiff : Wpart * F - F * Wpart = 0 := by
-      calc Wpart * F - F * Wpart
-          = (4 * F * U * U * F - F * (4 * F * U * U)) -
-            ((2 * H * (U * V + V * U)) * F - F * (2 * H * (U * V + V * U))) -
-            ((4 * E * V * V) * F - F * (4 * E * V * V)) := by dsimp only [Wpart]; noncomm_ring
-        _ = -(4 * F * (U * V + V * U)) - (-(4 * F * (U * V + V * U)) - 4 * H * V * V) -
-            (4 * H * V * V) := by rw [h1, h3, h4]
-        _ = 0 := by abel
-    exact sub_eq_zero.mp hdiff
-  have hZE : Z * E = E * Z := by
-    have hZdef : Z = Wpart - Ω * Ω + 2 * C * Ω + Ω + C := by dsimp only [Z, Wpart]
-    rw [hZdef]
-    exact (comm_add (comm_add (comm_add (comm_sub hWE.symm (comm_mul hOmE.symm hOmE.symm))
-      (comm_mul (comm_mul (comm_ofNat E 2) hCE.symm) hOmE.symm)) hOmE.symm) hCE.symm).symm
-  have hZF : Z * F = F * Z := by
-    have hZdef : Z = Wpart - Ω * Ω + 2 * C * Ω + Ω + C := by dsimp only [Z, Wpart]
-    rw [hZdef]
-    exact (comm_add (comm_add (comm_add (comm_sub hWF.symm (comm_mul hOmF.symm hOmF.symm))
-      (comm_mul (comm_mul (comm_ofNat F 2) hCF.symm) hOmF.symm)) hOmF.symm) hCF.symm).symm
-  have hZH : Z * H = H * Z := by
-    have hHdef : H = E * F - F * E := by rw [hFE]; abel
-    rw [hHdef]
-    exact comm_sub (comm_mul hZE hZF) (comm_mul hZF hZE)
-  have hZC : Z * C = C * Z := by
-    have hWC : C * Wpart = Wpart * C := by
-      dsimp only [Wpart]
-      exact comm_sub (comm_sub (comm_mul (comm_mul (comm_mul (comm_ofNat C 4) hCF) hCU) hCU)
-        (comm_mul (comm_mul (comm_ofNat C 2) hCH) (comm_add (comm_mul hCU hCV) (comm_mul hCV hCU))))
-        (comm_mul (comm_mul (comm_mul (comm_ofNat C 4) hCE) hCV) hCV)
-    have hZdef : Z = Wpart - Ω * Ω + 2 * C * Ω + Ω + C := by dsimp only [Z, Wpart]
-    rw [hZdef]
-    exact (comm_add (comm_add (comm_add (comm_sub hWC (comm_mul hCOm hCOm))
-      (comm_mul (comm_mul (comm_ofNat C 2) rfl) hCOm)) hCOm) rfl).symm
-  have hZU : Z * U = U * Z := by
-    apply mul_left_cancel₀ hE
-    have hEZ_eq : E * Z = U * U * (Ω + 1) - Us * Us + U * Us - E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) := by
-      have : E * (Wpart + 2 * Ω - 2 * C) = E * Z + E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) := by
-        dsimp only [Z, Wpart]; noncomm_ring
-      rw [← hIdB] at this
-      rw [this]; abel
-    have h1 : (U * U * (Ω + 1)) * U - U * (U * U * (Ω + 1)) = 2 * U * U * Us + U * U * U := by
-      calc (U * U * (Ω + 1)) * U - U * (U * U * (Ω + 1))
-          = U * U * (Ω * U) - U * U * U * Ω := by noncomm_ring
-        _ = U * U * (U * Ω + 2 * Us + U) - U * U * U * Ω := by rw [hOmU]
-        _ = 2 * U * U * Us + U * U * U := by noncomm_ring
-    have h2 : (Us * Us) * U - U * (Us * Us) =
-        2 * U * U * Us + 2 * U * U * U - 4 * E * U * (Ω - C) - 4 * E * Us - 2 * E * U -
-        2 * E * (Ω * Us + Us * Ω) + 4 * E * C * Us := by
-      have hUsU2 : Us * (U * U) = U * U * Us + 2 * U * U * U - 4 * E * U * (Ω - C) -
-          2 * E * (2 * Us + U) := by
-        calc Us * (U * U) = (Us * U) * U := by rw [mul_assoc]
-          _ = (U * Us + U * U - 2 * E * (Ω - C)) * U := by rw [hUsU]
-          _ = U * (Us * U) + U * U * U - 2 * E * (Ω * U - C * U) := by noncomm_ring
-          _ = U * (U * Us + U * U - 2 * E * (Ω - C)) + U * U * U -
-                2 * E * (U * Ω + 2 * Us + U - U * C) := by rw [hUsU, hOmU, hCU]
-          _ = U * U * Us + 2 * U * U * U - 2 * (U * E) * (Ω - C) -
-                2 * E * U * (Ω - C) - 2 * E * (2 * Us + U) := by noncomm_ring
-          _ = U * U * Us + 2 * U * U * U - 4 * E * U * (Ω - C) -
-                2 * E * (2 * Us + U) := by rw [← hEU]; noncomm_ring
-      have hCUs : C * Us = Us * C := by
-        dsimp only [Us]
-        exact comm_sub (comm_add (comm_mul (comm_mul (comm_ofNat C 2) hCE) hCV) (comm_mul hCU hCH)) hCU
-      calc (Us * Us) * U - U * (Us * Us)
-          = Us * (Us * U) - (U * Us) * Us := by noncomm_ring
-        _ = Us * (U * Us + U * U - 2 * E * (Ω - C)) -
-              (Us * U + 2 * E * (Ω - C) - U * U) * Us := by
-            rw [show Us * (Us * U) = Us * (U * Us + U * U - 2 * E * (Ω - C)) by rw [hUsU],
-                show (U * Us) * Us = (Us * U + 2 * E * (Ω - C) - U * U) * Us by rw [hUUs]]
-        _ = Us * (U * U) + U * U * Us - 2 * (Us * E) * (Ω - C) - 2 * E * (Ω - C) * Us := by
-            noncomm_ring
-        _ = (U * U * Us + 2 * U * U * U - 4 * E * U * (Ω - C) - 2 * E * (2 * Us + U)) +
-              U * U * Us - 2 * (E * Us) * (Ω - C) - 2 * E * (Ω - C) * Us := by
-            rw [hUsU2, ← hEUs]
-        _ = 2 * U * U * Us + 2 * U * U * U - 4 * E * U * (Ω - C) - 4 * E * Us - 2 * E * U -
-              2 * E * (Ω * Us + Us * Ω) + 2 * E * (Us * C + C * Us) := by noncomm_ring
-        _ = 2 * U * U * Us + 2 * U * U * U - 4 * E * U * (Ω - C) - 4 * E * Us - 2 * E * U -
-              2 * E * (Ω * Us + Us * Ω) + 4 * E * C * Us := by
-            rw [← hCUs]; noncomm_ring
-    have h3 : (U * Us) * U - U * (U * Us) = U * U * U - 2 * E * U * (Ω - C) := by
-      calc (U * Us) * U - U * (U * Us) = U * (Us * U - U * Us) := by noncomm_ring
-        _ = U * (U * U - 2 * E * (Ω - C)) := by rw [hUsU]; noncomm_ring
-        _ = U * U * U - 2 * (U * E) * (Ω - C) := by noncomm_ring
-        _ = U * U * U - 2 * E * U * (Ω - C) := by rw [← hEU]; noncomm_ring
-    have h4 : (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) * U - U * (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) =
-        2 * E * (Ω * Us + Us * Ω) + 2 * E * U * (Ω - C) + 4 * E * Us + 2 * E * U - 4 * E * C * Us := by
-      have hOm2U : (Ω * Ω) * U - U * (Ω * Ω) = 2 * (Ω * Us + Us * Ω) + 2 * U * Ω + 2 * Us + U := by
-        have hUOm : U * Ω = Ω * U - 2 * Us - U := by rw [hOmU]; abel
-        calc (Ω * Ω) * U - U * (Ω * Ω) = Ω * (Ω * U) - (U * Ω) * Ω := by noncomm_ring
-          _ = Ω * (U * Ω + 2 * Us + U) - (Ω * U - 2 * Us - U) * Ω := by
-              rw [show Ω * (Ω * U) = Ω * (U * Ω + 2 * Us + U) by rw [hOmU], hUOm]
-          _ = 2 * (Ω * Us + Us * Ω) + (Ω * U) + U * Ω := by noncomm_ring
-          _ = 2 * (Ω * Us + Us * Ω) + (U * Ω + 2 * Us + U) + U * Ω := by rw [hOmU]
-          _ = 2 * (Ω * Us + Us * Ω) + 2 * U * Ω + 2 * Us + U := by noncomm_ring
-      have hCU_comm : C * (Ω * U) - U * (C * Ω) = 2 * C * Us + C * U := by
-        calc C * (Ω * U) - U * (C * Ω) = C * (Ω * U) - (U * C) * Ω := by noncomm_ring
-          _ = C * (U * Ω + 2 * Us + U) - (C * U) * Ω := by rw [hOmU, ← hCU]
-          _ = 2 * C * Us + C * U := by noncomm_ring
-      have hE_pull : ∀ X : DM, (E * X) * U - U * (E * X) = E * (X * U - U * X) := by
-        intro X
-        calc (E * X) * U - U * (E * X) = E * (X * U) - (U * E) * X := by noncomm_ring
-          _ = E * (X * U) - (E * U) * X := by rw [← hEU]
-          _ = E * (X * U - U * X) := by noncomm_ring
-      rw [hE_pull]
-      have hinner : (Ω * Ω - 2 * C * Ω + Ω - 3 * C) * U - U * (Ω * Ω - 2 * C * Ω + Ω - 3 * C) =
-          2 * (Ω * Us + Us * Ω) + 2 * U * (Ω - C) + 4 * Us + 2 * U - 4 * C * Us := by
-        calc (Ω * Ω - 2 * C * Ω + Ω - 3 * C) * U - U * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)
-            = ((Ω * Ω) * U - U * (Ω * Ω)) - 2 * (C * (Ω * U) - U * (C * Ω)) +
-                (Ω * U - U * Ω) - 3 * (C * U - U * C) := by noncomm_ring
-          _ = (2 * (Ω * Us + Us * Ω) + 2 * U * Ω + 2 * Us + U) -
-                2 * (2 * C * Us + C * U) + (2 * Us + U) - 0 := by
-                rw [hOm2U, hCU_comm, hOmU, hCU, sub_self, mul_zero]; noncomm_ring
-          _ = 2 * (Ω * Us + Us * Ω) + 2 * U * Ω - 2 * (C * U) + 4 * Us + 2 * U - 4 * C * Us := by
-                noncomm_ring
-          _ = 2 * (Ω * Us + Us * Ω) + 2 * U * (Ω - C) + 4 * Us + 2 * U - 4 * C * Us := by
-                rw [hCU]; noncomm_ring
-      rw [hinner]; noncomm_ring
-    have hEZ_comm : (E * Z) * U = U * (E * Z) := by
-      apply sub_eq_zero.mp
-      calc (E * Z) * U - U * (E * Z)
-          = ((U * U * (Ω + 1)) * U - U * (U * U * (Ω + 1))) -
-            ((Us * Us) * U - U * (Us * Us)) +
-            ((U * Us) * U - U * (U * Us)) -
-            ((E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C)) * U -
-              U * (E * (Ω * Ω - 2 * C * Ω + Ω - 3 * C))) := by rw [hEZ_eq]; noncomm_ring
-        _ = (2 * U * U * Us + U * U * U) -
-            (2 * U * U * Us + 2 * U * U * U - 4 * E * U * (Ω - C) - 4 * E * Us - 2 * E * U -
-              2 * E * (Ω * Us + Us * Ω) + 4 * E * C * Us) +
-            (U * U * U - 2 * E * U * (Ω - C)) -
-            (2 * E * (Ω * Us + Us * Ω) + 2 * E * U * (Ω - C) + 4 * E * Us + 2 * E * U -
-              4 * E * C * Us) := by rw [h1, h2, h3, h4]
-        _ = 0 := by noncomm_ring
-    calc E * (Z * U) = (E * Z) * U := by rw [mul_assoc]
-      _ = U * (E * Z) := hEZ_comm
-      _ = (U * E) * Z := by rw [mul_assoc]
-      _ = (E * U) * Z := by rw [← hEU]
-      _ = E * (U * Z) := by rw [mul_assoc]
-  have hZV : Z * V = V * Z := by
-    have hVdef : V = F * U - U * F := by rw [hUF]; abel
-    rw [hVdef]
-    exact comm_sub (comm_mul hZF hZU) (comm_mul hZU hZF)
-  have hZOm : Z * Ω = Ω * Z := by
-    dsimp only [Ω]
-    exact comm_add (comm_mul (comm_ofNat Z 2) (comm_add (comm_mul hZE hZF) (comm_mul hZF hZE)))
-      (comm_mul hZH hZH)
-  have hZUs : Z * Us = Us * Z := by
-    dsimp only [Us]
-    exact comm_sub (comm_add (comm_mul (comm_mul (comm_ofNat Z 2) hZE) hZV) (comm_mul hZU hZH)) hZU
-  have hZs : Z * s = s * Z := by
-    dsimp only [s]
-    exact comm_mul (comm_inv hZU) hZUs
-  have hZA : Z * A = A * Z := by
-    dsimp only [A]
-    exact comm_add (comm_sub hZOm (comm_mul hZs hZs)) (by simp)
-  have hCs : C * s = s * C := by
-    dsimp only [s]
-    exact comm_mul (comm_inv hCU)
-      (comm_sub (comm_add (comm_mul (comm_mul (comm_ofNat C 2) hCE) hCV) (comm_mul hCU hCH)) hCU)
-  have hCA : C * A = A * C := by
-    dsimp only [A]
-    exact comm_add (comm_sub hCOm (comm_mul hCs hCs)) (by simp)
-  exact ⟨hU2A, hU_E, hU_H, hU_s, hU_A, hEs, hHs, hEA, hHA, hAs, hZE, hZH, hZU, hZC, hZs, hZA, hCs, hCA⟩
+    apply mul_left_cancel₀ hU
+    calc
+      U * (U * (U⁻¹ * s * U)) = U * (U * s) + U * U - 2 * E * (Ω - C) := hUsU
+      _ = U * (U * s) + U * U - U * (U * (2 * A * Q⁻¹ * (Ω - C))) := by rw [h2term]
+      _ = U * (U * (s + 1 - 2 * A * Q⁻¹ * (Ω - C))) := by noncomm_ring
+  have hUA_conj : U⁻¹ * A * U = (Ω + 2 * s + 1) - (U⁻¹ * s * U) * (U⁻¹ * s * U) + 1 := by
+    have hUOmU : U⁻¹ * Ω * U = Ω + 2 * s + 1 := by
+      apply mul_left_cancel₀ hU
+      calc
+        U * (U⁻¹ * Ω * U) = Ω * U := by
+          rw [← mul_assoc, ← mul_assoc, mul_inv_cancel₀ hU, one_mul]
+        _ = U * Ω + 2 * S + U := hOmU
+        _ = U * Ω + 2 * (U * s) + U := by rw [hUs_eq]
+        _ = U * (Ω + 2 * s + 1) := by noncomm_ring
+    have hUs2U : U⁻¹ * (s * s) * U = (U⁻¹ * s * U) * (U⁻¹ * s * U) := by
+      simp only [mul_assoc, mul_inv_cancel_left₀ hU]
+    calc
+      U⁻¹ * A * U = U⁻¹ * (Ω - s * s + 1) * U := rfl
+      _ = U⁻¹ * Ω * U - U⁻¹ * (s * s) * U + U⁻¹ * U := by noncomm_ring
+      _ = (Ω + 2 * s + 1) - (U⁻¹ * s * U) * (U⁻¹ * s * U) + 1 := by
+        rw [hUOmU, hUs2U, inv_mul_cancel₀ hU]
+  exact ⟨Φ, hΦ_K, hΦ_X0, hΦ_X1, hΦ_x0, hΦ_d0, hΦ_x1, hΦ_d1, hU_L, hU2A, hUE, hUH_rel,
+    hUs_conj, hUA_conj⟩
 
 end OMA.P_mo_365710_R1_H3_R1_H4_R1_H2
 
-theorem OMA.solution : OMA.R_mo_365710_R1_H3_R1_H4_R1.H2 := by
-  open OMA.S_mo_365710 OMA.P_mo_365710_R1_H3_R1_H4_R1_H2 in
-  intro K _ _ _ DM _ _ E F H U V C
-    hCE hCF hCH hCU hCV
-    hHE hHF hEF hHU hHV hEU hEV hFU hFV hUV
-    L Ω s A Z Q
-    hE hU hA hQ hCZ_ind
-    qW aL pL
-  have : CharZero DM := charZero_of_injective_algebraMap (algebraMap K DM).injective
-  have h2ne : (2 : DM) ≠ 0 := two_ne_zero
-  obtain ⟨hU2A, hU_E, hU_H, hU_s, hU_A, hEs, hHs, hEA, hHA, hAs,
-          hZE, hZH, hZU, hZC, hZs, hZA, hCs, hCA⟩ :=
-    w_alg_identities E F H U V C hCE hCF hCH hCU hCV hHE hHF hEF hHU hHV hEU hEV hFU hFV hUV hE hU hQ
-  -- Lift evalCZ to φL : L →+* DM
-  rcases lift_frac_hom (K := K) C Z hZC.symm hCZ_ind with ⟨φL, hφL_K, hφL_X0, hφL_X1, hφL_comm⟩
-  -- Build Sub := Subring.centralizer (Set.range φL) with Algebra L Sub
-  let Sub : Subring DM := Subring.centralizer (Set.range φL)
-  have hφL_mem : ∀ l : L, φL l ∈ Sub := by
-    intro l
-    rw [Subring.mem_centralizer_iff]
-    rintro _ ⟨l', rfl⟩
-    rw [← map_mul, mul_comm, map_mul]
-  let φL_sub : L →+* Sub := φL.codRestrict Sub hφL_mem
-  let _ : Algebra L Sub :=
-    { smul := fun l x => φL_sub l * x
-      algebraMap := φL_sub
-      commutes' := fun l x => by
-        apply Subtype.ext
-        change φL l * x.1 = x.1 * φL l
-        exact (Subring.mem_centralizer_iff.mp x.2) (φL l) ⟨l, rfl⟩
-      smul_def' := fun _ _ => rfl }
-  -- Package the 4 Weyl generators into Sub
-  let gx0 : Sub := ⟨E, by
-    rw [Subring.mem_centralizer_iff]; rintro _ ⟨l, rfl⟩; exact hφL_comm E hCE hZE l⟩
-  let gd0 : Sub := ⟨(2 : DM)⁻¹ * H * E⁻¹, by
-    rw [Subring.mem_centralizer_iff]; rintro _ ⟨l, rfl⟩
-    exact hφL_comm _
-      (comm_mul (comm_mul (comm_two_inv C).symm hCH) (comm_inv hCE))
-      (comm_mul (comm_mul (comm_two_inv Z).symm hZH) (comm_inv hZE)) l⟩
-  let gx1 : Sub := ⟨A, by
-    rw [Subring.mem_centralizer_iff]; rintro _ ⟨l, rfl⟩; exact hφL_comm A hCA hZA l⟩
-  let gd1 : Sub := ⟨-((2 : DM)⁻¹ * s * A⁻¹), by
-    rw [Subring.mem_centralizer_iff]; rintro _ ⟨l, rfl⟩
-    exact hφL_comm _
-      (comm_neg (comm_mul (comm_mul (comm_two_inv C).symm hCs) (comm_inv hCA)))
-      (comm_neg (comm_mul (comm_mul (comm_two_inv Z).symm hZs) (comm_inv hZA))) l⟩
-  let genFn : Fin 2 ⊕ Fin 2 → Sub
-    | .inl 0 => gx0
-    | .inl 1 => gx1
-    | .inr 0 => gd0
-    | .inr 1 => gd1
-  let liftFree : Operators L 2 →ₐ[L] Sub := FreeAlgebra.lift L genFn
-  -- Verify the 6 Weyl relations in DM
-  have hrel_d0x0 : ((2 : DM)⁻¹ * H * E⁻¹) * E = E * ((2 : DM)⁻¹ * H * E⁻¹) + 1 := by
-    have hE2 : E * (2 : DM)⁻¹ = (2 : DM)⁻¹ * E := (comm_two_inv E).symm
-    calc ((2 : DM)⁻¹ * H * E⁻¹) * E = (2 : DM)⁻¹ * H * (E⁻¹ * E) := by simp only [mul_assoc]
-      _ = (2 : DM)⁻¹ * H := by rw [inv_mul_cancel₀ hE, mul_one]
-      _ = (2 : DM)⁻¹ * (E * H + 2 * E) * E⁻¹ := by
-          rw [← hHE, mul_assoc (2 : DM)⁻¹, mul_assoc H, mul_inv_cancel₀ hE, mul_one]
-      _ = (2 : DM)⁻¹ * E * H * E⁻¹ + ((2 : DM)⁻¹ * 2) * (E * E⁻¹) := by noncomm_ring
-      _ = E * ((2 : DM)⁻¹ * H * E⁻¹) + 1 := by
-          rw [← hE2, inv_mul_cancel₀ h2ne, mul_inv_cancel₀ hE, mul_one]; simp only [mul_assoc]
-  have hrel_d1x1 : (-((2 : DM)⁻¹ * s * A⁻¹)) * A = A * (-((2 : DM)⁻¹ * s * A⁻¹)) + 1 := by
-    have hA2 : A * (2 : DM)⁻¹ = (2 : DM)⁻¹ * A := (comm_two_inv A).symm
-    have hlhs : (-((2 : DM)⁻¹ * s * A⁻¹)) * A = -((2 : DM)⁻¹ * s) := by
-      rw [neg_mul, mul_assoc, inv_mul_cancel₀ hA, mul_one]
-    have hrhs : A * (-((2 : DM)⁻¹ * s * A⁻¹)) + 1 = -((2 : DM)⁻¹ * s) := by
-      calc A * (-((2 : DM)⁻¹ * s * A⁻¹)) + 1
-          = -((A * (2 : DM)⁻¹) * s * A⁻¹) + 1 := by simp only [mul_neg, mul_assoc]
-        _ = -((2 : DM)⁻¹ * (A * s) * A⁻¹) + 1 := by rw [hA2]; simp only [mul_assoc]
-        _ = -((2 : DM)⁻¹ * (s * A + 2 * A) * A⁻¹) + 1 := by rw [hAs]
-        _ = -((2 : DM)⁻¹ * s * (A * A⁻¹) + ((2 : DM)⁻¹ * 2) * (A * A⁻¹)) + 1 := by noncomm_ring
-        _ = -((2 : DM)⁻¹ * s + 1) + 1 := by rw [mul_inv_cancel₀ hA, inv_mul_cancel₀ h2ne, mul_one, mul_one]
-        _ = -((2 : DM)⁻¹ * s) := by abel
-    rw [hlhs, hrhs]
-  have hrel_d0x1 : ((2 : DM)⁻¹ * H * E⁻¹) * A = A * ((2 : DM)⁻¹ * H * E⁻¹) :=
-    (comm_mul (comm_mul (comm_two_inv A).symm hHA.symm) (comm_inv hEA.symm)).symm
-  have hrel_d1x0 : (-((2 : DM)⁻¹ * s * A⁻¹)) * E = E * (-((2 : DM)⁻¹ * s * A⁻¹)) :=
-    (comm_neg (comm_mul (comm_mul (comm_two_inv E).symm hEs) (comm_inv hEA))).symm
-  have hrel_d0d1 : ((2 : DM)⁻¹ * H * E⁻¹) * (-((2 : DM)⁻¹ * s * A⁻¹)) =
-      (-((2 : DM)⁻¹ * s * A⁻¹)) * ((2 : DM)⁻¹ * H * E⁻¹) := by
-    have hE_d1 : E * (-((2 : DM)⁻¹ * s * A⁻¹)) = (-((2 : DM)⁻¹ * s * A⁻¹)) * E := hrel_d1x0.symm
-    have hH_d1 : H * (-((2 : DM)⁻¹ * s * A⁻¹)) = (-((2 : DM)⁻¹ * s * A⁻¹)) * H :=
-      comm_neg (comm_mul (comm_mul (comm_two_inv H).symm hHs) (comm_inv hHA))
-    exact (comm_mul (comm_mul (comm_two_inv _).symm hH_d1.symm) (comm_inv hE_d1.symm)).symm
-  -- Check that WeylRel lies in ker liftFree
-  have hker : ringConGen (WeylRel L 2) ≤ RingCon.ker liftFree.toRingHom := by
-    rw [RingCon.ringConGen_le]
-    intro a b hr
-    change liftFree a = liftFree b
-    cases hr with
-    | positions i j =>
-      rw [map_mul, map_mul, FreeAlgebra.lift_ι_apply, FreeAlgebra.lift_ι_apply]
-      apply Subtype.ext
-      fin_cases i <;> fin_cases j
-      · rfl
-      · exact hEA
-      · exact hEA.symm
-      · rfl
-    | derivatives i j =>
-      rw [map_mul, map_mul, FreeAlgebra.lift_ι_apply, FreeAlgebra.lift_ι_apply]
-      apply Subtype.ext
-      fin_cases i <;> fin_cases j
-      · rfl
-      · exact hrel_d0d1
-      · exact hrel_d0d1.symm
-      · rfl
-    | mixed i j =>
-      fin_cases i <;> fin_cases j <;> apply Subtype.ext
-      · rw [if_pos rfl, map_mul, map_add, map_mul, map_one,
-            FreeAlgebra.lift_ι_apply, FreeAlgebra.lift_ι_apply]
-        exact hrel_d0x0
-      · rw [if_neg (by decide), add_zero, map_mul, map_mul,
-            FreeAlgebra.lift_ι_apply, FreeAlgebra.lift_ι_apply]
-        exact hrel_d0x1
-      · rw [if_neg (by decide), add_zero, map_mul, map_mul,
-            FreeAlgebra.lift_ι_apply, FreeAlgebra.lift_ι_apply]
-        exact hrel_d1x0
-      · rw [if_pos rfl, map_mul, map_add, map_mul, map_one,
-            FreeAlgebra.lift_ι_apply, FreeAlgebra.lift_ι_apply]
-        exact hrel_d1x1
-  let Φsub : WeylAlgebra L 2 →+* Sub := (ringConGen (WeylRel L 2)).lift liftFree.toRingHom hker
-  let Φ : WeylAlgebra L 2 →+* DM := Sub.subtype.comp Φsub
-  have hΦ_mk : ∀ p : Operators L 2, Φ (qW p) = (liftFree p).1 := fun _ => rfl
-  have hΦ_aL : ∀ l : L, Φ (aL l) = φL l := by
-    intro l
-    have h1 : aL l = qW (algebraMap L (Operators L 2) l) := rfl
-    rw [h1, hΦ_mk, liftFree.commutes]
-    rfl
-  refine ⟨Φ, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, hU2A, hU_E, hU_H, hU_s, hU_A⟩
-  · intro k; rw [hΦ_aL, hφL_K]
-  · rw [hΦ_aL, hφL_X0]
-  · rw [hΦ_aL, hφL_X1]
-  · rw [hΦ_mk, FreeAlgebra.lift_ι_apply]
-  · rw [hΦ_mk, FreeAlgebra.lift_ι_apply]
-  · rw [hΦ_mk, FreeAlgebra.lift_ι_apply]
-  · rw [hΦ_mk, FreeAlgebra.lift_ι_apply]
-  · intro l
-    rw [hΦ_aL, mul_assoc, hφL_comm U hCU hZU l, ← mul_assoc, inv_mul_cancel₀ hU, one_mul]
-
+theorem OMA.solution : OMA.R_mo_365710_R1_H3_R1_H4_R1.H2 :=
+  OMA.P_mo_365710_R1_H3_R1_H4_R1_H2.h2_proof

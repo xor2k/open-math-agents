@@ -1,165 +1,85 @@
 import OMAStatements.S_mo_437369
+import Mathlib
 
-/-!
-# Borger Frobenius-lift families and multiplicative monoid actions
+namespace OMA_Helpers
 
-Source: https://mathoverflow.net/questions/437369
-Credit: @Kay0k1
+noncomputable def ext {M : Type} [Monoid M] (φ : Nat.Primes → M) (n : ℕ) : M :=
+  if h : n.Prime then φ ⟨n, h⟩ else 1
 
-Proof of the canonical bijection between pairwise commuting prime-indexed ring endomorphisms
-and PNat-actions by ring endomorphisms, the iterated Frobenius-lift congruence, and triviality
-on Int.
--/
+lemma ext_comm {M : Type} [Monoid M] (φ : Nat.Primes → M)
+    (h : ∀ p q, φ p * φ q = φ q * φ p) (a b : ℕ) : Commute (ext φ a) (ext φ b) := by
+  unfold ext
+  split_ifs
+  · exact h _ _
+  · exact Commute.one_right _
+  · exact Commute.one_left _
+  · exact Commute.one_left _
 
-private lemma prime_pow_lift {R : Type} [CommRing R] (f : R →+* R) (p : ℕ) (hp : p.Prime)
-    (hlift : ∀ x : R, ∃ y : R, f x = x ^ p + (p : R) * y) :
-    ∀ (k : ℕ) (x : R), ∃ y : R, (f ^ k) x = x ^ (p ^ k) + (p : R) * y := by
-  intro k
-  induction k with
-  | zero =>
-    intro x
-    refine ⟨0, ?_⟩
-    simp
-  | succ k ih =>
-    intro x
-    rcases ih x with ⟨y, hy⟩
-    have hmul : (f ^ (k + 1)) x = f ((f ^ k) x) := by
-      rw [pow_succ']
-      rfl
-    rw [hmul, hy, map_add, map_pow, map_mul, map_natCast]
-    rcases hlift x with ⟨z, hz⟩
-    rw [hz]
-    have hcong : (x ^ p + (p : R) * z) ^ (p ^ k) ≡ (x ^ p) ^ (p ^ k) [SMOD (Ideal.span {(p : R)})] := by
-      have hx : x ^ p + (p : R) * z ≡ x ^ p [SMOD (Ideal.span {(p : R)})] := by
-        rw [SModEq.sub_mem]
-        have hsub : (x ^ p + (p : R) * z) - x ^ p = (p : R) * z := by ring
-        rw [hsub]
-        exact Ideal.mul_mem_right z _ (Ideal.subset_span (Set.mem_singleton _))
-      exact hx.pow (p ^ k)
-    rw [SModEq.sub_mem, Ideal.mem_span_singleton] at hcong
-    rcases hcong with ⟨w, hw⟩
-    refine ⟨w + f y, ?_⟩
-    have hpow : (x ^ p) ^ (p ^ k) = x ^ (p ^ (k + 1)) := by
-      rw [← pow_mul, pow_succ']
-    rw [hpow] at hw
-    linear_combination hw
-
-private def foldPrimeEnd {R : Type} [CommRing R]
-    (φ : {φ : Nat.Primes → (R →+* R) // ∀ p q, (φ p).comp (φ q) = (φ q).comp (φ p)}) :
-    List ℕ → (R →+* R)
-  | [] => RingHom.id R
-  | p :: ps =>
-      if hp : p.Prime then (φ.1 ⟨p, hp⟩).comp (foldPrimeEnd φ ps)
-      else foldPrimeEnd φ ps
-
-private lemma foldPrimeEnd_append {R : Type} [CommRing R]
-    (φ : {φ : Nat.Primes → (R →+* R) // ∀ p q, (φ p).comp (φ q) = (φ q).comp (φ p)})
-    (l₁ l₂ : List ℕ) :
-    foldPrimeEnd φ (l₁ ++ l₂) = (foldPrimeEnd φ l₁).comp (foldPrimeEnd φ l₂) := by
-  induction l₁ with
-  | nil => simp [foldPrimeEnd]
-  | cons p ps ih =>
-    simp only [List.cons_append, foldPrimeEnd]
-    by_cases hp : p.Prime
-    · simp only [dif_pos hp, ih, RingHom.comp_assoc]
-    · simp only [dif_neg hp, ih]
-
-private lemma foldPrimeEnd_perm {R : Type} [CommRing R]
-    (φ : {φ : Nat.Primes → (R →+* R) // ∀ p q, (φ p).comp (φ q) = (φ q).comp (φ p)})
-    {l₁ l₂ : List ℕ} (h : l₁.Perm l₂) :
-    foldPrimeEnd φ l₁ = foldPrimeEnd φ l₂ := by
-  induction h with
-  | nil => rfl
-  | cons x _ ih =>
-    simp only [foldPrimeEnd, ih]
-  | swap x y l =>
-    simp only [foldPrimeEnd]
-    by_cases hx : x.Prime <;> by_cases hy : y.Prime
-    · simp only [dif_pos hx, dif_pos hy]
-      ext z
-      change (φ.1 ⟨y, hy⟩) ((φ.1 ⟨x, hx⟩) (foldPrimeEnd φ l z)) =
-             (φ.1 ⟨x, hx⟩) ((φ.1 ⟨y, hy⟩) (foldPrimeEnd φ l z))
-      exact congrFun (congrArg DFunLike.coe (φ.2 ⟨y, hy⟩ ⟨x, hx⟩)) _
-    · simp only [dif_pos hx, dif_neg hy]
-    · simp only [dif_neg hx, dif_pos hy]
-    · simp only [dif_neg hx, dif_neg hy]
-  | trans _ _ ih1 ih2 => exact ih1.trans ih2
-
-private def extendFromPrimes {R : Type} [CommRing R]
-    (φ : {φ : Nat.Primes → (R →+* R) // ∀ p q, (φ p).comp (φ q) = (φ q).comp (φ p)}) :
-    ℕ+ →* (R →+* R) where
-  toFun n := foldPrimeEnd φ n.val.primeFactorsList
-  map_one' := by
-    simp [foldPrimeEnd]; rfl
+noncomputable def lift {M : Type} [Monoid M] (φ : Nat.Primes → M)
+    (h : ∀ p q, φ p * φ q = φ q * φ p) : ℕ+ →* M where
+  toFun n := (((n : ℕ).primeFactorsList).map (ext φ)).prod
+  map_one' := by simp
   map_mul' a b := by
-    have hp : (a.val * b.val).primeFactorsList.Perm (a.val.primeFactorsList ++ b.val.primeFactorsList) :=
-      Nat.perm_primeFactorsList_mul a.ne_zero b.ne_zero
-    exact (foldPrimeEnd_perm φ hp).trans (foldPrimeEnd_append φ _ _)
+    rw [← List.prod_append, ← List.map_append]
+    refine List.Perm.prod_eq' ?_ ?_
+    · rw [PNat.mul_coe]
+      exact (Nat.perm_primeFactorsList_mul a.ne_zero b.ne_zero).map _
+    · rw [List.pairwise_map]
+      exact List.pairwise_of_forall (fun x y => ext_comm φ h x y)
 
-private lemma extendFromPrimes_prime {R : Type} [CommRing R]
-    (φ : {φ : Nat.Primes → (R →+* R) // ∀ p q, (φ p).comp (φ q) = (φ q).comp (φ p)})
-    (p : Nat.Primes) :
-    extendFromPrimes φ ⟨p.1, p.2.pos⟩ = φ.1 p := by
-  change foldPrimeEnd φ p.1.primeFactorsList = φ.1 p
-  rw [Nat.primeFactorsList_prime p.2]
-  simp only [foldPrimeEnd, dif_pos p.2, RingHom.comp_id]
-  rfl
+lemma lift_prime {M : Type} [Monoid M] (φ : Nat.Primes → M)
+    (h : ∀ p q, φ p * φ q = φ q * φ p) (p : Nat.Primes) :
+    lift φ h ⟨p.1, p.2.pos⟩ = φ p := by
+  change ((Nat.primeFactorsList p.1).map (ext φ)).prod = φ p
+  rw [Nat.primeFactorsList_prime p.2, List.map_singleton, List.prod_singleton]
+  exact dif_pos p.2
 
-private lemma pnat_induction_primes {P : ℕ+ → Prop}
-    (h1 : P 1)
-    (hp : ∀ p : Nat.Primes, P ⟨p.1, p.2.pos⟩)
-    (hmul : ∀ a b : ℕ+, P a → P b → P (a * b)) :
-    ∀ n : ℕ+, P n := by
-  have haux : ∀ k : ℕ, (hk : k ≠ 0) → P ⟨k, Nat.pos_of_ne_zero hk⟩ := by
-    intro k
-    induction k using Nat.strong_induction_on with
-    | h k ih =>
-      intro hk
-      by_cases hk1 : k = 1
-      · subst hk1; exact h1
-      · obtain ⟨p, hp_prime, hdvd⟩ := Nat.exists_prime_and_dvd hk1
-        rcases hdvd with ⟨m, rfl⟩
-        have hm_ne : m ≠ 0 := right_ne_zero_of_mul hk
-        have hm_lt : m < p * m := lt_mul_of_one_lt_left (Nat.pos_of_ne_zero hm_ne) hp_prime.one_lt
-        have heq : (⟨p * m, Nat.pos_of_ne_zero hk⟩ : ℕ+) =
-            ⟨p, hp_prime.pos⟩ * ⟨m, Nat.pos_of_ne_zero hm_ne⟩ := rfl
-        rw [heq]
-        exact hmul _ _ (hp ⟨p, hp_prime⟩) (ih m hm_lt hm_ne)
-  intro n
-  exact haux n.val n.ne_zero
+lemma hom_ext {M : Type} [Monoid M] (F G : ℕ+ →* M)
+    (h : ∀ p : Nat.Primes, F ⟨p.1, p.2.pos⟩ = G ⟨p.1, p.2.pos⟩) : F = G := by
+  have key : ∀ n : ℕ, ∀ hn : 0 < n, F ⟨n, hn⟩ = G ⟨n, hn⟩ := by
+    intro n
+    induction n using induction_on_primes with
+    | zero => intro hn; exact absurd hn (lt_irrefl _)
+    | one => intro hn; exact (map_one F).trans (map_one G).symm
+    | prime_mul p a hp ih =>
+      intro hn
+      have ha : 0 < a := Nat.pos_of_mul_pos_left hn
+      exact (F.map_mul ⟨p, hp.pos⟩ ⟨a, ha⟩).trans
+        ((congrArg₂ (· * ·) (h ⟨p, hp⟩) (ih ha)).trans (G.map_mul ⟨p, hp.pos⟩ ⟨a, ha⟩).symm)
+  exact MonoidHom.ext fun n => key n.1 n.2
+
+lemma hom_comm {M : Type} [Monoid M] (F : ℕ+ →* M) (a b : ℕ+) : F a * F b = F b * F a := by
+  rw [← map_mul, ← map_mul, mul_comm]
+
+noncomputable def equiv (M : Type) [Monoid M] :
+    {φ : Nat.Primes → M // ∀ p q, φ p * φ q = φ q * φ p} ≃ (ℕ+ →* M) where
+  toFun φ := lift φ.1 φ.2
+  invFun F := ⟨fun p => F ⟨p.1, p.2.pos⟩, fun _ _ => hom_comm F _ _⟩
+  left_inv φ := Subtype.ext (funext fun p => lift_prime φ.1 φ.2 p)
+  right_inv F := hom_ext _ _ fun p => lift_prime _ _ p
+
+lemma frob {R : Type} [CommRing R] (p : ℕ) (f : R →+* R)
+    (hf : ∀ x : R, ∃ y : R, f x = x ^ p + (p : R) * y) (k : ℕ) (x : R) :
+    ∃ y : R, (f ^ k) x = x ^ (p ^ k) + (p : R) * y := by
+  induction k with
+  | zero => exact ⟨0, by simp⟩
+  | succ k ih =>
+    obtain ⟨w, hw⟩ := ih
+    obtain ⟨y, hy⟩ := hf (x ^ p ^ k)
+    refine ⟨y + f w, ?_⟩
+    rw [pow_succ', RingHom.mul_def, RingHom.comp_apply, hw, map_add, map_mul, hy, map_natCast,
+      pow_succ, pow_mul]
+    ring
+
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_437369.main := by
-  constructor
-  · intro R _
-    let e : {φ : Nat.Primes → (R →+* R) // ∀ p q, (φ p).comp (φ q) = (φ q).comp (φ p)} ≃
-        (ℕ+ →* (R →+* R)) :=
-      { toFun := extendFromPrimes
-        invFun := fun Φ => ⟨fun p => Φ ⟨p.1, p.2.pos⟩, by
-          intro p q
-          exact (Φ.map_mul ⟨p.1, p.2.pos⟩ ⟨q.1, q.2.pos⟩).symm.trans
-            ((congrArg Φ (mul_comm (⟨p.1, p.2.pos⟩ : ℕ+) ⟨q.1, q.2.pos⟩)).trans
-              (Φ.map_mul ⟨q.1, q.2.pos⟩ ⟨p.1, p.2.pos⟩))⟩
-        left_inv := fun φ => Subtype.ext (funext fun p => extendFromPrimes_prime φ p)
-        right_inv := fun Φ => by
-          ext n
-          have hEq : ∀ m : ℕ+, extendFromPrimes ⟨fun p => Φ ⟨p.1, p.2.pos⟩, by
-              intro p q
-              exact (Φ.map_mul ⟨p.1, p.2.pos⟩ ⟨q.1, q.2.pos⟩).symm.trans
-                ((congrArg Φ (mul_comm (⟨p.1, p.2.pos⟩ : ℕ+) ⟨q.1, q.2.pos⟩)).trans
-                  (Φ.map_mul ⟨q.1, q.2.pos⟩ ⟨p.1, p.2.pos⟩))⟩ m = Φ m :=
-            pnat_induction_primes
-              (by rw [map_one, map_one])
-              (fun p => extendFromPrimes_prime _ p)
-              (fun a b ha hb => by rw [map_mul, map_mul, ha, hb])
-          exact congrFun (congrArg DFunLike.coe (hEq n)) _ }
-    refine ⟨e, ?_, ?_⟩
-    · intro φ p
-      exact extendFromPrimes_prime φ p
-    · intro φ hlift p k x
-      have hmap : e φ (⟨p.1, p.2.pos⟩ ^ k) = (φ.1 p) ^ k :=
-        (map_pow (extendFromPrimes φ) ⟨p.1, p.2.pos⟩ k).trans
-          (congrArg (· ^ k) (extendFromPrimes_prime φ p))
-      rw [hmap]
-      exact prime_pow_lift (φ.1 p) p.1 p.2 (hlift p) k x
-  · intro Φ n
-    exact Subsingleton.elim (Φ n) (RingHom.id ℤ)
+  refine ⟨fun R _ => ⟨OMA_Helpers.equiv (R →+* R),
+    fun φ p => OMA_Helpers.lift_prime φ.1 φ.2 p, ?_⟩, fun Φ n => Subsingleton.elim _ _⟩
+  intro φ hφ p k x
+  have hp : OMA_Helpers.equiv (R →+* R) φ ⟨p.1, p.2.pos⟩ = φ.1 p :=
+    OMA_Helpers.lift_prime φ.1 φ.2 p
+  have hk := (map_pow (OMA_Helpers.equiv (R →+* R) φ) ⟨p.1, p.2.pos⟩ k).trans
+    (congrArg (· ^ k) hp)
+  obtain ⟨y, hy⟩ := OMA_Helpers.frob p.1 (φ.1 p) (hφ p) k x
+  exact ⟨y, (congrArg (fun g : R →+* R => g x) hk).trans hy⟩

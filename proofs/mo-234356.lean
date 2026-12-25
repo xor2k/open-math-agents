@@ -1,450 +1,428 @@
 import OMAStatements.S_mo_234356
+import Mathlib
 
-/-!
-A J-invariant alternating form on C^2 has four real coordinates.  Integrality of the mixed part on
-the lattice is equivalent to an isogeny A -> B, and integrality at the glued vector (a, b) forces the
-two diagonal coordinates to be divisible by n.
--/
+namespace OMA_Helpers
 
-open OMA.S_mo_234356 Complex
+open Complex OMA.S_mo_234356
 
-namespace P234356
+lemma li3gen {V : Type*} [AddCommGroup V] [Module ℝ V] (A B C : V) :
+    LinearIndependent ℝ ![A, B, C] ↔
+      ∀ x y z : ℝ, x • A + y • B + z • C = 0 → x = 0 ∧ y = 0 ∧ z = 0 := by
+  rw [Fintype.linearIndependent_iff]
+  constructor
+  · intro h x y z hx
+    have := h ![x, y, z] (by rw [Fin.sum_univ_three]; simpa using hx)
+    exact ⟨this 0, this 1, this 2⟩
+  · intro h g hg
+    rw [Fin.sum_univ_three] at hg
+    obtain ⟨h0, h1, h2⟩ := h (g 0) (g 1) (g 2) hg
+    intro i
+    fin_cases i <;> assumption
 
-/-- Forms with prescribed coordinates. -/
-noncomputable def mk (x y m1 m2 : ℝ) : Form :=
-  LinearMap.mk₂ ℝ (fun v w : ℂ × ℂ =>
-    x * (v.1.re * w.1.im - v.1.im * w.1.re) + y * (v.2.re * w.2.im - v.2.im * w.2.re)
-    + m1 * (v.1.re * w.2.re + v.1.im * w.2.im - w.1.re * v.2.re - w.1.im * v.2.im)
-    + m2 * (v.1.re * w.2.im - v.1.im * w.2.re - w.1.re * v.2.im + w.1.im * v.2.re))
-    (by intro a b c; simp; ring) (by intro a b c; simp; ring)
-    (by intro a b c; simp; ring) (by intro a b c; simp; ring)
+lemma li3 (A B C : Form) :
+    LinearIndependent ℝ ![A, B, C] ↔
+      ∀ x y z : ℝ, x • A + y • B + z • C = 0 → x = 0 ∧ y = 0 ∧ z = 0 :=
+  li3gen A B C
 
-lemma mk_apply (x y m1 m2 : ℝ) (v w : ℂ × ℂ) : mk x y m1 m2 v w =
-    x * (v.1.re * w.1.im - v.1.im * w.1.re) + y * (v.2.re * w.2.im - v.2.im * w.2.re)
-    + m1 * (v.1.re * w.2.re + v.1.im * w.2.im - w.1.re * v.2.re - w.1.im * v.2.im)
-    + m2 * (v.1.re * w.2.im - v.1.im * w.2.re - w.1.re * v.2.im + w.1.im * v.2.re) := rfl
+lemma cancel_form (E : Form) : E + (-1 : ℝ) • E = 0 := by
+  refine LinearMap.ext fun v => LinearMap.ext fun w => ?_
+  change E v w + (-1) * E v w = 0
+  ring
 
-lemma normal (E : Form) (h0 : ∀ v, E v v = 0) (hJ : ∀ v w, E (I • v) (I • w) = E v w) :
-    ∃ x y m1 m2 : ℝ, E = mk x y m1 m2 := by
+noncomputable def G (c : ℝ) (f : (ℂ × ℂ) →ₗ[ℂ] ℂ) : Form :=
+  LinearMap.mk₂ ℝ (fun v w => c * ((starRingEnd ℂ) (f v) * f w).im)
+    (by intro a b w; simp only [map_add, add_mul, add_im]; ring)
+    (by
+      intro r a w
+      have h : f (r • a) = (r : ℂ) * f a := by
+        have : r • a = (r : ℂ) • a := by ext <;> simp
+        rw [this, map_smul, smul_eq_mul]
+      rw [h]; simp; ring)
+    (by intro a b w; simp only [map_add, mul_add, add_im])
+    (by
+      intro r a w
+      have h : f (r • w) = (r : ℂ) * f w := by
+        have : r • w = (r : ℂ) • w := by ext <;> simp
+        rw [this, map_smul, smul_eq_mul]
+      rw [h]; simp; ring)
+
+lemma G_apply (c : ℝ) (f : (ℂ × ℂ) →ₗ[ℂ] ℂ) (v w : ℂ × ℂ) :
+    G c f v w = c * ((starRingEnd ℂ) (f v) * f w).im := rfl
+
+lemma G_self (c : ℝ) (f : (ℂ × ℂ) →ₗ[ℂ] ℂ) (v : ℂ × ℂ) : G c f v v = 0 := by
+  rw [G_apply]; simp; right; ring
+
+lemma G_I (c : ℝ) (f : (ℂ × ℂ) →ₗ[ℂ] ℂ) (v w : ℂ × ℂ) :
+    G c f (I • v) (I • w) = G c f v w := by
+  simp only [G_apply, map_smul, smul_eq_mul]
+  simp
+
+lemma im_D (τ : ℂ) (x y x' y' : ℝ) :
+    ((starRingEnd ℂ) ((x : ℂ) + y * τ) * ((x' : ℂ) + y' * τ)).im = (x * y' - y * x') * τ.im := by
+  simp; ring
+
+lemma mem_latt {τ z : ℂ} : z ∈ latt τ ↔ ∃ a b : ℤ, z = (a : ℂ) + b * τ := by
+  unfold latt
+  rw [AddSubgroup.mem_closure_pair]
+  constructor
+  · rintro ⟨a, b, h⟩; exact ⟨a, b, by rw [← h]; simp⟩
+  · rintro ⟨a, b, h⟩; exact ⟨a, b, by rw [h]; simp⟩
+
+lemma mem_Lam {n : ℕ} {τ σ : ℂ} {p q r s : ℤ} {v : ℂ × ℂ} (h : v ∈ Lam n τ σ p q r s) :
+    ∃ k a b c d : ℤ, v.1 = k * tors n τ p q + a + b * τ ∧ v.2 = k * tors n σ r s + c + d * σ := by
+  unfold Lam at h
+  induction h using AddSubgroup.closure_induction with
+  | mem x hx =>
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
+    rcases hx with rfl | rfl | rfl | rfl | rfl
+    · exact ⟨1, 0, 0, 0, 0, by simp, by simp⟩
+    · exact ⟨0, 1, 0, 0, 0, by simp, by simp⟩
+    · exact ⟨0, 0, 1, 0, 0, by simp, by simp⟩
+    · exact ⟨0, 0, 0, 1, 0, by simp, by simp⟩
+    · exact ⟨0, 0, 0, 0, 1, by simp, by simp⟩
+  | zero => exact ⟨0, 0, 0, 0, 0, by simp, by simp⟩
+  | add x y _ _ hx hy =>
+    obtain ⟨k, a, b, c, d, h1, h2⟩ := hx
+    obtain ⟨k', a', b', c', d', h1', h2'⟩ := hy
+    refine ⟨k + k', a + a', b + b', c + c', d + d', ?_, ?_⟩
+    · rw [Prod.fst_add, h1, h1']; push_cast; ring
+    · rw [Prod.snd_add, h2, h2']; push_cast; ring
+  | neg x _ hx =>
+    obtain ⟨k, a, b, c, d, h1, h2⟩ := hx
+    refine ⟨-k, -a, -b, -c, -d, ?_, ?_⟩
+    · rw [Prod.fst_neg, h1]; push_cast; ring
+    · rw [Prod.snd_neg, h2]; push_cast; ring
+
+lemma int_tors {n : ℕ} (hn : 0 < n) {τ : ℂ} (hτ : 0 < τ.im) (p q k a b k' a' b' : ℤ) :
+    ∃ K : ℤ, (n / τ.im : ℝ) * ((starRingEnd ℂ) (k * tors n τ p q + a + b * τ) *
+      (k' * tors n τ p q + a' + b' * τ)).im = K := by
+  have hn' : (n : ℝ) ≠ 0 := by positivity
+  have key : ∀ k a b : ℤ, (k : ℂ) * tors n τ p q + a + b * τ
+      = ((k * p / n + a : ℝ) : ℂ) + ((k * q / n + b : ℝ) : ℂ) * τ := by
+    intro k a b; unfold tors; push_cast; ring
+  rw [key, key, im_D]
+  refine ⟨k * p * b' + a * k' * q - k * q * a' - b * k' * p + n * (a * b' - b * a'), ?_⟩
+  push_cast
+  field_simp
+  ring
+
+lemma n_mem {n : ℕ} (hn : 0 < n) {τ : ℂ} (p q k a b : ℤ) :
+    (n : ℂ) * (k * tors n τ p q + a + b * τ) ∈ latt τ := by
+  have hn' : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
+  refine mem_latt.2 ⟨k * p + n * a, k * q + n * b, ?_⟩
+  unfold tors; push_cast; field_simp; ring
+
+lemma form_expand (E : Form) (h1 : ∀ v, E v v = 0) (h2 : ∀ v w, E (I • v) (I • w) = E v w) :
+    ∃ x y a b : ℝ, ∀ v w : ℂ × ℂ, E v w =
+      x * (v.1.re * w.1.im - v.1.im * w.1.re) + y * (v.2.re * w.2.im - v.2.im * w.2.re)
+      + a * (v.1.re * w.2.re + v.1.im * w.2.im) + b * (v.1.re * w.2.im - v.1.im * w.2.re)
+      - a * (w.1.re * v.2.re + w.1.im * v.2.im) - b * (w.1.re * v.2.im - w.1.im * v.2.re) := by
   have anti : ∀ v w, E v w = - E w v := by
     intro v w
-    have := h0 (v + w)
-    simp only [map_add, LinearMap.add_apply, h0] at this
+    have h := h1 (v + w)
+    simp only [map_add, LinearMap.add_apply, h1] at h
+    linarith
+  have e1 : E (I, 0) (0, I) = E (1, 0) (0, 1) := by
+    have := h2 (1, 0) (0, 1); simpa using this
+  have e2 : E (I, 0) (0, 1) = - E (1, 0) (0, I) := by
+    have := h2 (1, 0) (0, I)
+    have h3 : (I • ((0 : ℂ), I)) = -((0 : ℂ), (1 : ℂ)) := by ext <;> simp
+    have h4 : (I • ((1 : ℂ), (0 : ℂ))) = (I, 0) := by ext <;> simp
+    rw [h3, h4, map_neg] at this
     linarith
   refine ⟨E (1, 0) (I, 0), E (0, 1) (0, I), E (1, 0) (0, 1), E (1, 0) (0, I), ?_⟩
-  have e1 : E (I, 0) (0, I) = E (1, 0) (0, 1) := by
-    have := hJ (1, 0) (0, 1); simpa using this
-  have e2 : E (I, 0) (0, 1) = - E (1, 0) (0, I) := by
-    have := hJ (1, 0) (0, I)
-    have h : (I • ((0 : ℂ), I) : ℂ × ℂ) = -(0, 1) := by ext <;> simp
-    rw [h, map_neg] at this
-    have h' : (I • ((1 : ℂ), (0 : ℂ)) : ℂ × ℂ) = (I, 0) := by ext <;> simp
-    rw [h'] at this
-    linarith
   have dec : ∀ v : ℂ × ℂ, v = v.1.re • ((1 : ℂ), (0 : ℂ)) + v.1.im • (I, (0 : ℂ))
       + v.2.re • ((0 : ℂ), (1 : ℂ)) + v.2.im • ((0 : ℂ), I) := by
-    intro v
-    refine Prod.ext (Complex.ext ?_ ?_) (Complex.ext ?_ ?_) <;> simp
-  refine LinearMap.ext fun v => LinearMap.ext fun w => ?_
-  rw [mk_apply]
+    intro v; ext <;> simp
+  intro v w
   conv_lhs => rw [dec v, dec w]
-  simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul, h0]
-  rw [anti (I, 0) (1, 0), anti (0, I) (0, 1), anti (0, 1) (1, 0), anti (0, I) (1, 0),
-    anti (0, 1) (I, 0), anti (0, I) (I, 0), e1, e2]
+  simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply, smul_eq_mul, h1]
+  rw [anti (I, 0) (1, 0), anti (0, I) (0, 1), anti (0, 1) (1, 0), anti (0, 1) (I, 0),
+    anti (0, I) (1, 0), anti (0, I) (I, 0), e1, e2]
   ring
 
-lemma mk_alt (x y m1 m2 : ℝ) (v : ℂ × ℂ) : mk x y m1 m2 v v = 0 := by rw [mk_apply]; ring
+lemma re_zero {τ : ℂ} (hτ : 0 < τ.im) {x y : ℝ} (h : (x : ℂ) + y * τ = 0) : x = 0 ∧ y = 0 := by
+  have h1 := congrArg Complex.im h
+  have h2 := congrArg Complex.re h
+  simp at h1 h2
+  have hy : y = 0 := by
+    rcases h1 with h1 | h1
+    · exact h1
+    · exact absurd h1 hτ.ne'
+  subst hy
+  simpa using h2
 
-lemma mk_J (x y m1 m2 : ℝ) (v w : ℂ × ℂ) :
-    mk x y m1 m2 (I • v) (I • w) = mk x y m1 m2 v w := by
-  simp only [mk_apply, Prod.smul_fst, Prod.smul_snd, smul_eq_mul, mul_re, mul_im, I_re, I_im]
-  ring
+noncomputable def bas (n : ℕ) (τ σ : ℂ) (p q r s a b c d : ℤ) : Fin 4 → ℂ × ℂ :=
+  ![(tors n τ p q, tors n σ r s), (-b + a * τ, 0), (0, r + s * σ), (0, -d + c * σ)]
 
-lemma int_gens (E : Form) (S : Set (ℂ × ℂ)) (h : ∀ x ∈ S, ∀ y ∈ S, ∃ k : ℤ, E x y = k) :
-    ∀ v ∈ AddSubgroup.closure S, ∀ w ∈ AddSubgroup.closure S, ∃ k : ℤ, E v w = k := by
-  have h1 : ∀ x ∈ S, ∀ w ∈ AddSubgroup.closure S, ∃ k : ℤ, E x w = k := by
-    intro x hx w hw
-    induction hw using AddSubgroup.closure_induction with
-    | mem y hy => exact h x hx y hy
-    | zero => exact ⟨0, by simp⟩
-    | add a b _ _ ha hb =>
-      obtain ⟨k, hk⟩ := ha; obtain ⟨l, hl⟩ := hb
-      exact ⟨k + l, by rw [map_add, hk, hl]; push_cast; ring⟩
-    | neg a _ ha =>
-      obtain ⟨k, hk⟩ := ha
-      exact ⟨-k, by rw [map_neg, hk]; push_cast; ring⟩
-  intro v hv w hw
-  induction hv using AddSubgroup.closure_induction with
-  | mem y hy => exact h1 y hy w hw
-  | zero => exact ⟨0, by simp⟩
-  | add a b _ _ ha hb =>
-    obtain ⟨k, hk⟩ := ha; obtain ⟨l, hl⟩ := hb
-    exact ⟨k + l, by rw [map_add, LinearMap.add_apply, hk, hl]; push_cast; ring⟩
-  | neg a _ ha =>
-    obtain ⟨k, hk⟩ := ha
-    exact ⟨-k, by rw [map_neg, LinearMap.neg_apply, hk]; push_cast; ring⟩
+lemma gens (n : ℕ) (τ σ : ℂ) (p q r s : ℤ) :
+    (tors n τ p q, tors n σ r s) ∈ Lam n τ σ p q r s ∧
+    (∀ x y : ℤ, ((x : ℂ) + y * τ, (0 : ℂ)) ∈ Lam n τ σ p q r s) ∧
+    (∀ x y : ℤ, ((0 : ℂ), (x : ℂ) + y * σ) ∈ Lam n τ σ p q r s) := by
+  have h : ∀ v ∈ (insert (tors n τ p q, tors n σ r s)
+    {((1 : ℂ), (0 : ℂ)), (τ, 0), (0, 1), (0, σ)} : Set (ℂ × ℂ)), v ∈ Lam n τ σ p q r s :=
+    fun v hv => AddSubgroup.subset_closure hv
+  refine ⟨h _ (by simp), fun x y => ?_, fun x y => ?_⟩
+  · have := add_mem (zsmul_mem (h (1, 0) (by simp)) x) (zsmul_mem (h (τ, 0) (by simp)) y)
+    simpa using this
+  · have := add_mem (zsmul_mem (h (0, 1) (by simp)) x) (zsmul_mem (h (0, σ) (by simp)) y)
+    simpa using this
 
-lemma one_mem (τ : ℂ) : (1 : ℂ) ∈ latt τ := AddSubgroup.subset_closure (by simp)
-lemma self_mem (τ : ℂ) : τ ∈ latt τ := AddSubgroup.subset_closure (by simp)
+lemma bas_closure {n : ℕ} (hn : 0 < n) (τ σ : ℂ) (p q r s a b c d : ℤ)
+    (h1 : a * p + b * q = 1) (h2 : c * r + d * s = 1) :
+    AddSubgroup.closure (Set.range (bas n τ σ p q r s a b c d)) = Lam n τ σ p q r s := by
+  have hn' : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
+  have h1' : (a : ℂ) * p + b * q = 1 := by exact_mod_cast h1
+  have h2' : (c : ℂ) * r + d * s = 1 := by exact_mod_cast h2
+  obtain ⟨g0, g1, g2⟩ := gens n τ σ p q r s
+  have t1 : (n : ℂ) * tors n τ p q = p + q * τ := by unfold tors; field_simp
+  have t2 : (n : ℂ) * tors n σ r s = r + s * σ := by unfold tors; field_simp
+  apply le_antisymm
+  · rw [AddSubgroup.closure_le]
+    rintro _ ⟨i, rfl⟩
+    fin_cases i
+    · exact g0
+    · have := g1 (-b) a
+      simpa [bas] using this
+    · exact g2 r s
+    · have := g2 (-d) c
+      simpa [bas] using this
+  · have m : ∀ i, bas n τ σ p q r s a b c d i ∈
+      AddSubgroup.closure (Set.range (bas n τ σ p q r s a b c d)) :=
+      fun i => AddSubgroup.subset_closure ⟨i, rfl⟩
+    have m0 := m 0
+    have m1 := m 1
+    have m2 := m 2
+    have m3 := m 3
+    have m4 := sub_mem (zsmul_mem m0 n) m2
+    have e4 : ((n : ℤ) • bas n τ σ p q r s a b c d 0 - bas n τ σ p q r s a b c d 2)
+        = ((p : ℂ) + q * τ, (0 : ℂ)) := by
+      apply Prod.ext
+      · simp [bas, t1]
+      · simp [bas, t2]
+    rw [e4] at m4
+    unfold Lam
+    rw [AddSubgroup.closure_le]
+    intro x hx
+    simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
+    rw [SetLike.mem_coe]
+    rcases hx with rfl | rfl | rfl | rfl | rfl
+    · exact m0
+    · have e := sub_mem (zsmul_mem m4 a) (zsmul_mem m1 q)
+      have e' : a • ((p : ℂ) + q * τ, (0 : ℂ)) - q • bas n τ σ p q r s a b c d 1 = (1, 0) := by
+        apply Prod.ext
+        · simp [bas]; linear_combination h1'
+        · simp [bas]
+      rwa [e'] at e
+    · have e := add_mem (zsmul_mem m4 b) (zsmul_mem m1 p)
+      have e' : b • ((p : ℂ) + q * τ, (0 : ℂ)) + p • bas n τ σ p q r s a b c d 1 = (τ, 0) := by
+        apply Prod.ext
+        · simp [bas]; linear_combination τ * h1'
+        · simp [bas]
+      rwa [e'] at e
+    · have e := sub_mem (zsmul_mem m2 c) (zsmul_mem m3 s)
+      have e' : c • bas n τ σ p q r s a b c d 2 - s • bas n τ σ p q r s a b c d 3 = (0, 1) := by
+        apply Prod.ext
+        · simp [bas]
+        · simp [bas]; linear_combination h2'
+      rwa [e'] at e
+    · have e := add_mem (zsmul_mem m2 d) (zsmul_mem m3 r)
+      have e' : d • bas n τ σ p q r s a b c d 2 + r • bas n τ σ p q r s a b c d 3 = (0, σ) := by
+        apply Prod.ext
+        · simp [bas]
+        · simp [bas]; linear_combination σ * h2'
+      rwa [e'] at e
 
-lemma mem_latt {τ z : ℂ} : z ∈ latt τ ↔ ∃ a b : ℤ, (a : ℂ) + b * τ = z := by
-  rw [latt, AddSubgroup.mem_closure_pair]
-  simp
-
-/-- The unit form of an elliptic curve is integral on its lattice. -/
-lemma unit_int {τ : ℂ} (hτ : 0 < τ.im) {z w : ℂ} (hz : z ∈ latt τ) (hw : w ∈ latt τ) :
-    ∃ k : ℤ, (z.re * w.im - z.im * w.re) / τ.im = k := by
-  obtain ⟨a, b, rfl⟩ := mem_latt.mp hz
-  obtain ⟨c, d, rfl⟩ := mem_latt.mp hw
-  refine ⟨a * d - b * c, ?_⟩
-  rw [div_eq_iff hτ.ne']
-  simp
-  ring
-
-lemma gens_mem {τ σ : ℂ} {x : ℂ × ℂ}
-    (hx : x ∈ ({((1 : ℂ), (0 : ℂ)), (τ, 0), (0, 1), (0, σ)} : Set (ℂ × ℂ))) :
-    x.1 ∈ latt τ ∧ x.2 ∈ latt σ := by
-  simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
-  rcases hx with rfl | rfl | rfl | rfl
-  · exact ⟨one_mem τ, zero_mem _⟩
-  · exact ⟨self_mem τ, zero_mem _⟩
-  · exact ⟨zero_mem _, one_mem σ⟩
-  · exact ⟨zero_mem _, self_mem σ⟩
-
-lemma tors_mul {n : ℕ} (hn : 0 < n) (τ : ℂ) (p q : ℤ) :
-    ((n : ℝ) : ℂ) * tors n τ p q ∈ latt τ := by
-  rw [mem_latt]
-  refine ⟨p, q, ?_⟩
-  have : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
-  rw [tors]; push_cast; field_simp
-
-/-- n times a form which is integral on the product lattice is integral on Lam. -/
-lemma lift_int {n : ℕ} (hn : 0 < n) {τ σ : ℂ} (p q r s : ℤ) (E : Form) (h0 : ∀ v, E v v = 0)
-    (h : ∀ v w : ℂ × ℂ, v.1 ∈ latt τ → v.2 ∈ latt σ → w.1 ∈ latt τ → w.2 ∈ latt σ →
-      ∃ k : ℤ, E v w = k) :
-    ∀ v ∈ Lam n τ σ p q r s, ∀ w ∈ Lam n τ σ p q r s, ∃ k : ℤ, ((n : ℝ) • E) v w = k := by
-  have ht : ((n : ℝ) • (tors n τ p q, tors n σ r s) : ℂ × ℂ).1 ∈ latt τ ∧
-      ((n : ℝ) • (tors n τ p q, tors n σ r s) : ℂ × ℂ).2 ∈ latt σ := by
-    constructor
-    · simpa using tors_mul hn τ p q
-    · simpa using tors_mul hn σ r s
-  refine int_gens _ _ ?_
-  intro x hx y hy
-  rcases Set.mem_insert_iff.mp hx with rfl | hx <;> rcases Set.mem_insert_iff.mp hy with rfl | hy
-  · exact ⟨0, by simp [h0]⟩
-  · obtain ⟨h1, h2⟩ := gens_mem hy
-    obtain ⟨k, hk⟩ := h _ y ht.1 ht.2 h1 h2
-    refine ⟨k, ?_⟩
-    rw [← hk, map_smul]; rfl
-  · obtain ⟨h1, h2⟩ := gens_mem hx
-    obtain ⟨k, hk⟩ := h x _ h1 h2 ht.1 ht.2
-    refine ⟨k, ?_⟩
-    rw [← hk, map_smul]; rfl
-  · obtain ⟨h1, h2⟩ := gens_mem hx
-    obtain ⟨h3, h4⟩ := gens_mem hy
-    obtain ⟨k, hk⟩ := h x y h1 h2 h3 h4
-    exact ⟨n * k, by simp [hk]⟩
-
-lemma ns_smul {n : ℕ} (hn : 0 < n) {τ σ : ℂ} (p q r s : ℤ) (x y m1 m2 : ℝ)
-    (h : ∀ v w : ℂ × ℂ, v.1 ∈ latt τ → v.2 ∈ latt σ → w.1 ∈ latt τ → w.2 ∈ latt σ →
-      ∃ k : ℤ, mk x y m1 m2 v w = k) :
-    IsNS (Lam n τ σ p q r s) (mk (n * x) (n * y) (n * m1) (n * m2)) := by
-  refine ⟨mk_alt _ _ _ _, mk_J _ _ _ _, ?_⟩
-  have := lift_int hn p q r s (mk x y m1 m2) (mk_alt _ _ _ _) h
-  intro v hv w hw
-  obtain ⟨k, hk⟩ := this v hv w hw
-  refine ⟨k, ?_⟩
-  rw [← hk, LinearMap.smul_apply, LinearMap.smul_apply, smul_eq_mul, mk_apply, mk_apply]; ring
-
-lemma dvd_of {n : ℕ} (hn : 0 < n) {p q : ℤ} (hc : IsCoprime p q) {X : ℤ} {k l : ℤ}
-    (h1 : (X : ℝ) * p / n = k) (h2 : (X : ℝ) * q / n = l) : ∃ x : ℤ, (X : ℝ) = n * x := by
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  obtain ⟨a, b, hab⟩ := hc
-  rw [div_eq_iff hn'] at h1 h2
-  refine ⟨a * k + b * l, ?_⟩
-  have hab' : (a : ℝ) * p + b * q = 1 := by exact_mod_cast hab
-  push_cast
-  linear_combination (a : ℝ) * h1 + b * h2 - X * hab'
-
-lemma mem_Lam_gen {n : ℕ} {τ σ : ℂ} {p q r s : ℤ} {x : ℂ × ℂ}
-    (hx : x ∈ (insert (tors n τ p q, tors n σ r s)
-      {((1 : ℂ), (0 : ℂ)), (τ, 0), (0, 1), (0, σ)} : Set (ℂ × ℂ))) : x ∈ Lam n τ σ p q r s :=
-  AddSubgroup.subset_closure hx
-
-lemma tors_re {n : ℕ} (τ : ℂ) (p q : ℤ) : (tors n τ p q).re = (p + q * τ.re) / n := by
-  rw [tors, Complex.div_natCast_re]; simp
-
-lemma tors_im {n : ℕ} (τ : ℂ) (p q : ℤ) : (tors n τ p q).im = (q * τ.im) / n := by
-  rw [tors, Complex.div_natCast_im]; simp
-
-lemma span_of_not_isog {n : ℕ} (hn : 0 < n) {τ σ : ℂ} (hτ : 0 < τ.im) (hσ : 0 < σ.im)
-    {p q r s : ℤ} (hpq : IsCoprime p q) (hrs : IsCoprime r s) (hiso : ¬ Isogenous τ σ) (E : Form)
-    (hE : IsNS (Lam n τ σ p q r s) E) :
-    ∃ x y : ℤ, E = mk (x * (n / τ.im)) (y * (n / σ.im)) 0 0 := by
-  obtain ⟨h0, hJ, hint⟩ := hE
-  obtain ⟨x, y, m1, m2, rfl⟩ := normal E h0 hJ
-  have g1 : ((1 : ℂ), (0 : ℂ)) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-  have g2 : (τ, (0 : ℂ)) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-  have g3 : ((0 : ℂ), (1 : ℂ)) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-  have g4 : ((0 : ℂ), σ) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-  have g5 : (tors n τ p q, tors n σ r s) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-  have hmix : (⟨σ.im * m2, -(σ.im * m1)⟩ : ℂ) = 0 := by
-    by_contra hne
-    apply hiso
-    refine ⟨_, hne, ?_⟩
-    intro z hz
-    have hz' : (z, (0 : ℂ)) ∈ Lam n τ σ p q r s := by
-      obtain ⟨a, b, rfl⟩ := mem_latt.mp hz
-      have := add_mem (zsmul_mem g1 a) (zsmul_mem g2 b)
-      convert this using 1
-      ext <;> simp
-    obtain ⟨k1, hk1⟩ := hint _ hz' _ g3
-    obtain ⟨k2, hk2⟩ := hint _ hz' _ g4
-    simp only [mk_apply, zero_re, zero_im, one_re, one_im] at hk1 hk2
-    rw [mem_latt]
-    refine ⟨k2, -k1, ?_⟩
-    apply Complex.ext
-    · simp
-      rw [← hk1, ← hk2]; ring
-    · simp
-      rw [← hk1]; ring
-  have hm2 : m2 = 0 := by
-    have := congrArg Complex.re hmix
-    simpa [hσ.ne'] using this
-  have hm1 : m1 = 0 := by
-    have := congrArg Complex.im hmix
-    simpa [hσ.ne'] using this
-  subst hm1 hm2
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  obtain ⟨X, hX⟩ := hint _ g1 _ g2
-  obtain ⟨Y, hY⟩ := hint _ g3 _ g4
-  obtain ⟨a1, ha1⟩ := hint _ g5 _ g1
-  obtain ⟨a2, ha2⟩ := hint _ g5 _ g2
-  obtain ⟨b1, hb1⟩ := hint _ g5 _ g3
-  obtain ⟨b2, hb2⟩ := hint _ g5 _ g4
-  simp only [mk_apply, zero_re, zero_im, one_re, one_im, tors_re, tors_im] at hX hY ha1 ha2 hb1 hb2
-  obtain ⟨x', hx'⟩ := dvd_of hn hpq (X := X) (k := a2) (l := -a1)
-    (by rw [← hX, ← ha2]; field_simp; ring) (by push_cast; rw [← hX, ← ha1]; field_simp; ring)
-  obtain ⟨y', hy'⟩ := dvd_of hn hrs (X := Y) (k := b2) (l := -b1)
-    (by rw [← hY, ← hb2]; field_simp; ring) (by push_cast; rw [← hY, ← hb1]; field_simp; ring)
-  refine ⟨x', y', ?_⟩
-  congr 1
-  · field_simp; linarith
-  · field_simp; linarith
-
-lemma li3 {W : Type*} [AddCommGroup W] [Module ℝ W] (u v w : W)
-    (h : ∀ a b c : ℝ, a • u + b • v + c • w = 0 → a = 0 ∧ b = 0 ∧ c = 0) :
-    LinearIndependent ℝ ![u, v, w] := by
+lemma bas_li {n : ℕ} (hn : 0 < n) {τ σ : ℂ} (hτ : 0 < τ.im) (hσ : 0 < σ.im)
+    (p q r s a b c d : ℤ)
+    (h1 : a * p + b * q = 1) (h2 : c * r + d * s = 1) :
+    LinearIndependent ℝ (bas n τ σ p q r s a b c d) := by
+  have hn' : (n : ℝ) ≠ 0 := by positivity
+  have h1' : (a : ℝ) * p + b * q = 1 := by exact_mod_cast h1
+  have h2' : (c : ℝ) * r + d * s = 1 := by exact_mod_cast h2
   rw [Fintype.linearIndependent_iff]
   intro g hg
-  rw [Fin.sum_univ_three] at hg
-  obtain ⟨h1, h2, h3⟩ := h (g 0) (g 1) (g 2) hg
+  rw [Fin.sum_univ_four] at hg
+  have e1 := congrArg Prod.fst hg
+  have e2 := congrArg Prod.snd hg
+  simp [bas, tors] at e1 e2
+  have f1 := re_zero hτ (x := g 0 / n * p - g 1 * b) (y := g 0 / n * q + g 1 * a)
+    (by push_cast; rw [← e1]; ring)
+  have f2 := re_zero hσ (x := g 0 / n * r + g 2 * r - g 3 * d) (y := g 0 / n * s + g 2 * s + g 3 * c)
+    (by push_cast; rw [← e2]; ring)
+  have k0 : g 0 / n = 0 := by linear_combination a * f1.1 + b * f1.2 - g 0 / n * h1'
+  have k1 : g 1 = 0 := by linear_combination p * f1.2 - q * f1.1 - g 1 * h1'
+  rw [k0] at f2
+  have k2 : g 2 = 0 := by linear_combination c * f2.1 + d * f2.2 - g 2 * h2'
+  have k3 : g 3 = 0 := by linear_combination r * f2.2 - s * f2.1 - g 3 * h2'
+  have k0' : g 0 = 0 := by
+    rcases div_eq_zero_iff.1 k0 with h | h
+    · exact h
+    · exact absurd h hn'
   intro i
-  fin_cases i
-  · exact h1
-  · exact h2
-  · exact h3
+  fin_cases i <;> assumption
 
-lemma indep {n : ℕ} (hn : 0 < n) {τ σ : ℂ} (hτ : 0 < τ.im) (hσ : 0 < σ.im) {m1 m2 : ℝ}
-    (hm : ¬ (m1 = 0 ∧ m2 = 0)) :
-    LinearIndependent ℝ ![mk (n / τ.im) 0 0 0, mk 0 (n / σ.im) 0 0, mk 0 0 m1 m2] := by
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  refine li3 (W := Form) _ _ _ ?_
-  intro a b c hg
-  have ev : ∀ v w, a * mk (n / τ.im) 0 0 0 v w + b * mk 0 (n / σ.im) 0 0 v w
-      + c * mk 0 0 m1 m2 v w = 0 := fun v w => congrArg (fun F : Form => F v w) hg
-  have e1 := ev (1, 0) (I, 0)
-  have e2 := ev (0, 1) (0, I)
-  have e3 := ev (1, 0) (0, 1)
-  have e4 := ev (1, 0) (0, I)
-  simp [mk_apply, hn', hτ.ne', hσ.ne'] at e1 e2 e3 e4
-  refine ⟨e1, e2, ?_⟩
-  by_contra h
-  exact hm ⟨e3.resolve_left h, e4.resolve_left h⟩
+/-- Values of the forms on the basis. -/
+lemma det_vals {n : ℕ} (hn : 0 < n) {τ : ℂ} (hτ : 0 < τ.im) (p q a b : ℤ)
+    (h1 : a * p + b * q = 1) :
+    (n / τ.im : ℝ) * ((starRingEnd ℂ) (tors n τ p q) * (-b + a * τ)).im = 1 ∧
+    (n / τ.im : ℝ) * ((starRingEnd ℂ) (tors n τ p q) * (p + q * τ)).im = 0 ∧
+    (n / τ.im : ℝ) * ((starRingEnd ℂ) ((p : ℂ) + q * τ) * (-b + a * τ)).im = n := by
+  have hn' : (n : ℝ) ≠ 0 := by positivity
+  have h1' : (a : ℝ) * p + b * q = 1 := by exact_mod_cast h1
+  have t : tors n τ p q = ((p / n : ℝ) : ℂ) + ((q / n : ℝ) : ℂ) * τ := by
+    unfold tors; push_cast; ring
+  have t1 : (-b + a * τ : ℂ) = ((-b : ℝ) : ℂ) + ((a : ℝ) : ℂ) * τ := by push_cast; ring
+  have t2 : (p + q * τ : ℂ) = ((p : ℝ) : ℂ) + ((q : ℝ) : ℂ) * τ := by push_cast; ring
+  rw [t, t1, t2, im_D, im_D, im_D]
+  refine ⟨?_, ?_, ?_⟩
+  · field_simp; linear_combination h1'
+  · field_simp; ring
+  · field_simp; linear_combination h1'
 
-lemma extra {n : ℕ} (hn : 0 < n) {τ σ : ℂ} (hσ : 0 < σ.im)
-    (p q r s : ℤ) (hiso : Isogenous τ σ) :
-    ∃ m1 m2 : ℝ, ¬ (m1 = 0 ∧ m2 = 0) ∧ IsNS (Lam n τ σ p q r s) (mk 0 0 m1 m2) := by
-  obtain ⟨l, hl, hmap⟩ := hiso
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  refine ⟨n * (-l.im / σ.im), n * (l.re / σ.im), ?_, ?_⟩
-  · rintro ⟨h1, h2⟩
-    simp [hn', hσ.ne'] at h1 h2
-    exact hl (Complex.ext h2 h1)
-  · have := ns_smul (τ := τ) (σ := σ) hn p q r s 0 0 (-l.im / σ.im) (l.re / σ.im) ?_
-    · simpa using this
-    intro v w hv1 hv2 hw1 hw2
-    obtain ⟨k1, hk1⟩ := unit_int hσ (hmap _ hv1) hw2
-    obtain ⟨k2, hk2⟩ := unit_int hσ (hmap _ hw1) hv2
-    refine ⟨k1 - k2, ?_⟩
-    push_cast
-    rw [← hk1, ← hk2, mk_apply]
-    simp only [mul_re, mul_im]
-    ring
+end OMA_Helpers
 
-lemma basis_ex {n : ℕ} (hn : 0 < n) {τ σ : ℂ} (hτ : 0 < τ.im) (hσ : 0 < σ.im)
-    {p q r s : ℤ} (hpq : IsCoprime p q) (hrs : IsCoprime r s) :
-    ∃ e : Fin 4 → ℂ × ℂ,
-      AddSubgroup.closure (Set.range e) = Lam n τ σ p q r s ∧ LinearIndependent ℝ e ∧
-      pair e (mk (n / τ.im) 0 0 0) (mk (n / τ.im) 0 0 0) = 0 ∧
-      pair e (mk 0 (n / σ.im) 0 0) (mk 0 (n / σ.im) 0 0) = 0 ∧
-      pair e (mk 0 (n / σ.im) 0 0) (mk (n / τ.im) 0 0 0) = n := by
-  obtain ⟨a, b, hab⟩ := hpq
-  obtain ⟨c, d, hcd⟩ := hrs
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  have hnc : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
-  have hτ' := hτ.ne'
-  have hσ' := hσ.ne'
-  have hab' : (a : ℝ) * p + b * q = 1 := by exact_mod_cast hab
-  have hcd' : (c : ℝ) * r + d * s = 1 := by exact_mod_cast hcd
-  have habc : (a : ℂ) * p + b * q = 1 := by exact_mod_cast hab
-  have hcdc : (c : ℂ) * r + d * s = 1 := by exact_mod_cast hcd
-  let v0 : ℂ × ℂ := (tors n τ p q, tors n σ r s)
-  let v1 : ℂ × ℂ := (-(b : ℂ) + a * τ, 0)
-  let v2 : ℂ × ℂ := (0, (r : ℂ) + s * σ)
-  let v3 : ℂ × ℂ := (0, -(d : ℂ) + c * σ)
-  have hB : pair ![v0, v1, v2, v3] (mk 0 (n / σ.im) 0 0) (mk (n / τ.im) 0 0 0) = n := by
-    · simp only [pair, mk_apply]
-      simp [v0, v1, v2, v3, tors_re, tors_im]
-      field_simp
-      linear_combination ((c : ℝ) * r + d * s) * hab' + hcd'
-  refine ⟨![v0, v1, v2, v3], ?_, ?_, ?_, ?_, hB⟩
-  · apply le_antisymm
-    · rw [AddSubgroup.closure_le]
-      have g1 : ((1 : ℂ), (0 : ℂ)) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-      have g2 : (τ, (0 : ℂ)) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-      have g3 : ((0 : ℂ), (1 : ℂ)) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-      have g4 : ((0 : ℂ), σ) ∈ Lam n τ σ p q r s := mem_Lam_gen (by simp)
-      rintro _ ⟨i, rfl⟩
-      fin_cases i
-      · exact mem_Lam_gen (by simp [v0])
-      · have := add_mem (zsmul_mem g1 (-b)) (zsmul_mem g2 a)
-        change v1 ∈ Lam n τ σ p q r s
-        convert this using 1
-        ext <;> simp [v1]
-      · have := add_mem (zsmul_mem g3 r) (zsmul_mem g4 s)
-        change v2 ∈ Lam n τ σ p q r s
-        convert this using 1
-        ext <;> simp [v2]
-      · have := add_mem (zsmul_mem g3 (-d)) (zsmul_mem g4 c)
-        change v3 ∈ Lam n τ σ p q r s
-        convert this using 1
-        ext <;> simp [v3]
-    · rw [Lam, AddSubgroup.closure_le]
-      have m0 : v0 ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3]) :=
-        AddSubgroup.subset_closure ⟨0, rfl⟩
-      have m1 : v1 ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3]) :=
-        AddSubgroup.subset_closure ⟨1, rfl⟩
-      have m2 : v2 ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3]) :=
-        AddSubgroup.subset_closure ⟨2, rfl⟩
-      have m3 : v3 ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3]) :=
-        AddSubgroup.subset_closure ⟨3, rfl⟩
-      have mA : ((p : ℂ) + q * τ, (0 : ℂ)) ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3]) := by
-        have := sub_mem (zsmul_mem m0 (n : ℤ)) m2
-        convert this using 1
-        refine Prod.ext ?_ ?_
-        · simp [v0, v2, tors]; field_simp
-        · simp [v0, v2, tors]; field_simp; ring
-      intro x hx
-      simp only [Set.mem_insert_iff, Set.mem_singleton_iff] at hx
-      rcases hx with rfl | rfl | rfl | rfl | rfl
-      · exact m0
-      · have := sub_mem (zsmul_mem mA a) (zsmul_mem m1 q)
-        change _ ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3])
-        convert this using 1
-        refine Prod.ext ?_ (by simp [v1])
-        simp [v1]; linear_combination -habc
-      · have := add_mem (zsmul_mem mA b) (zsmul_mem m1 p)
-        change _ ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3])
-        convert this using 1
-        refine Prod.ext ?_ (by simp [v1])
-        simp [v1]; linear_combination -τ * habc
-      · have := sub_mem (zsmul_mem m2 c) (zsmul_mem m3 s)
-        change _ ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3])
-        convert this using 1
-        refine Prod.ext (by simp [v2, v3]) ?_
-        simp [v2, v3]; linear_combination -hcdc
-      · have := add_mem (zsmul_mem m2 d) (zsmul_mem m3 r)
-        change _ ∈ AddSubgroup.closure (Set.range ![v0, v1, v2, v3])
-        convert this using 1
-        refine Prod.ext (by simp [v2, v3]) ?_
-        simp [v2, v3]; linear_combination -σ * hcdc
-  · rw [Fintype.linearIndependent_iff]
-    intro g hg
-    rw [Fin.sum_univ_four] at hg
-    have ev : ∀ (F : Form) w, g 0 * F v0 w + g 1 * F v1 w + g 2 * F v2 w + g 3 * F v3 w = 0 := by
-      intro F w
-      have := congrArg (fun v => F v w) hg
-      simpa using this
-    have e0 : g 0 = 0 := by
-      have := ev (mk (n / τ.im) 0 0 0) v1
-      simp [mk_apply, v0, v1, v2, v3, tors_re, tors_im] at this
-      field_simp at this
-      linear_combination this - g 0 * hab'
-    have e1 : g 1 = 0 := by
-      have := ev (mk 1 0 0 0) (((p : ℂ) + q * τ), 0)
-      simp [mk_apply, v0, v1, v2, v3, tors_re, tors_im, e0] at this
-      rcases this with h | h
-      · exact h
-      · exfalso
-        have : τ.im = 0 := by linear_combination -h - τ.im * hab'
-        exact hτ' this
-    have e2 : g 2 = 0 := by
-      have := ev (mk 0 1 0 0) v3
-      simp [mk_apply, v0, v1, v2, v3, tors_re, tors_im, e0] at this
-      have h2 : g 2 * σ.im = 0 := by linear_combination this - g 2 * σ.im * hcd'
-      exact (mul_eq_zero.mp h2).resolve_right hσ'
-    have e3 : g 3 = 0 := by
-      have := ev (mk 0 1 0 0) v2
-      simp [mk_apply, v0, v1, v2, v3, tors_re, tors_im, e0, e2] at this
-      rcases this with h | h
-      · exact h
-      · exfalso
-        have : σ.im = 0 := by linear_combination -h - σ.im * hcd'
-        exact hσ' this
-    intro i
-    fin_cases i
-    · exact e0
-    · exact e1
-    · exact e2
-    · exact e3
-  · simp [pair, mk_apply, v0, v1, v2, v3]
-  · simp [pair, mk_apply, v0, v1, v2, v3]
-
-end P234356
-
-open P234356 in
+open OMA_Helpers OMA.S_mo_234356 Complex in
 theorem OMA.solution : type_of% @OMA.S_mo_234356.main := by
   intro n τ σ p q r s hn hτ hσ hpq hrs
-  have hn' : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-  have hind := fun (h : Isogenous τ σ) => extra hn hσ p q r s h
-  refine ⟨mk (n / τ.im) 0 0 0, mk 0 (n / σ.im) 0 0, ?_, ?_, ?_, ?_, basis_ex hn hτ hσ hpq hrs,
-    ⟨?_, ?_⟩, ?_⟩
-  · intro v w; rw [mk_apply]; simp; ring
-  · intro v w; rw [mk_apply]; simp; ring
-  · have := ns_smul (τ := τ) (σ := σ) hn p q r s (1 / τ.im) 0 0 0 ?_
-    · simpa [div_eq_mul_inv] using this
-    intro v w hv1 _ hw1 _
-    obtain ⟨k, hk⟩ := unit_int hτ hv1 hw1
-    exact ⟨k, by rw [← hk, mk_apply]; ring⟩
-  · have := ns_smul (τ := τ) (σ := σ) hn p q r s 0 (1 / σ.im) 0 0 ?_
-    · simpa [div_eq_mul_inv] using this
-    intro v w _ hv2 _ hw2
-    obtain ⟨k, hk⟩ := unit_int hσ hv2 hw2
-    exact ⟨k, by rw [← hk, mk_apply]; ring⟩
-  · intro hall hiso
-    obtain ⟨m1, m2, hm, hE⟩ := hind hiso
-    obtain ⟨x, y, hxy⟩ := hall _ hE
-    have h1 := congrArg (fun F : Form => F (1, 0) (0, 1)) hxy
-    have h2 := congrArg (fun F : Form => F (1, 0) (0, I)) hxy
-    simp [mk_apply] at h1 h2
-    exact hm ⟨h1, h2⟩
-  · intro hiso E hE
-    obtain ⟨x, y, h⟩ := span_of_not_isog hn hτ hσ hpq hrs hiso E hE
-    refine ⟨x, y, ?_⟩
-    rw [h]
+  obtain ⟨a, b, h1⟩ := hpq
+  obtain ⟨c, d, h2⟩ := hrs
+  have hn' : (n : ℝ) ≠ 0 := by positivity
+  obtain ⟨g0, g1, g2⟩ := gens n τ σ p q r s
+  obtain ⟨d1, d2, d3⟩ := det_vals hn hτ p q a b h1
+  obtain ⟨d1', d2', d3'⟩ := det_vals hn hσ r s c d h2
+  have hB : ∀ v w, G (n / τ.im) (LinearMap.fst ℂ ℂ ℂ) v w
+      = (n / τ.im : ℝ) * ((starRingEnd ℂ) v.1 * w.1).im := fun v w => rfl
+  have hA : ∀ v w, G (n / σ.im) (LinearMap.snd ℂ ℂ ℂ) v w
+      = (n / σ.im : ℝ) * ((starRingEnd ℂ) v.2 * w.2).im := fun v w => rfl
+  have iso : Isogenous τ σ → ∃ E, IsNS (Lam n τ σ p q r s) E ∧
+      LinearIndependent ℝ ![G (n / τ.im) (LinearMap.fst ℂ ℂ ℂ),
+        G (n / σ.im) (LinearMap.snd ℂ ℂ ℂ), E] := by
+    rintro ⟨l, hl, hl2⟩
+    refine ⟨G (n ^ 2 / σ.im) (l • LinearMap.fst ℂ ℂ ℂ + LinearMap.snd ℂ ℂ ℂ),
+      ⟨G_self _ _, G_I _ _, ?_⟩, ?_⟩
+    · have key : ∀ v ∈ Lam n τ σ p q r s, ∃ x y : ℤ, (n : ℂ) * (l * v.1 + v.2) = x + y * σ := by
+        intro v hv
+        obtain ⟨k, a, b, c, d, e1, e2⟩ := mem_Lam hv
+        have m1 := hl2 _ (n_mem hn (τ := τ) p q k a b)
+        have m2 := n_mem hn (τ := σ) r s k c d
+        rw [← e1] at m1
+        rw [← e2] at m2
+        obtain ⟨x, y, h⟩ := mem_latt.1 (add_mem m1 m2)
+        exact ⟨x, y, by rw [← h]; ring⟩
+      intro v hv w hw
+      obtain ⟨x, y, h⟩ := key v hv
+      obtain ⟨x', y', h'⟩ := key w hw
+      refine ⟨x * y' - y * x', ?_⟩
+      have := im_D σ x y x' y'
+      push_cast at this
+      rw [← h, ← h'] at this
+      have e : ((starRingEnd ℂ) ((n : ℂ) * (l * v.1 + v.2)) * ((n : ℂ) * (l * w.1 + w.2))).im
+          = n ^ 2 * ((starRingEnd ℂ) (l * v.1 + v.2) * (l * w.1 + w.2)).im := by
+        rw [show (starRingEnd ℂ) ((n : ℂ) * (l * v.1 + v.2)) * ((n : ℂ) * (l * w.1 + w.2))
+          = ((n ^ 2 : ℝ) : ℂ) * ((starRingEnd ℂ) (l * v.1 + v.2) * (l * w.1 + w.2)) by
+            rw [map_mul, Complex.conj_natCast]; push_cast; ring, Complex.im_ofReal_mul]
+      rw [e] at this
+      rw [G_apply]
+      change (n ^ 2 / σ.im : ℝ) * ((starRingEnd ℂ) (l * v.1 + v.2) * (l * w.1 + w.2)).im = _
+      push_cast
+      rw [div_mul_eq_mul_div, this]
+      field_simp
+    · rw [li3]
+      intro x y z hg
+      have ev : ∀ v w : ℂ × ℂ, x * ((n / τ.im : ℝ) * ((starRingEnd ℂ) v.1 * w.1).im)
+          + y * ((n / σ.im : ℝ) * ((starRingEnd ℂ) v.2 * w.2).im)
+          + z * ((n ^ 2 / σ.im : ℝ) *
+            ((starRingEnd ℂ) (l * v.1 + v.2) * (l * w.1 + w.2)).im) = 0 := by
+        intro v w
+        exact congrArg (fun F : Form => F v w) hg
+      have k2 : z = 0 := by
+        have := ev (1, 0) (0, I * l)
+        have hl' : 0 < Complex.normSq l := Complex.normSq_pos.2 hl
+        rw [Complex.normSq_apply] at hl'
+        have e : ((starRingEnd ℂ) (l * 1 + 0) * (l * 0 + I * l)).im = l.re * l.re + l.im * l.im := by
+          simp
+        simp only [e] at this
+        have hp : (n ^ 2 / σ.im : ℝ) * (l.re * l.re + l.im * l.im) ≠ 0 := by positivity
+        simp only [mul_zero, zero_mul, map_zero, Complex.zero_im, zero_add] at this
+        exact (mul_eq_zero.1 this).resolve_right hp
+      have k0 : x = 0 := by
+        have := ev (1, 0) (I, 0)
+        simpa [k2, hn.ne', hτ.ne'] using this
+      have k1 : y = 0 := by
+        have := ev (0, 1) (0, I)
+        simpa [k2, hn.ne', hσ.ne'] using this
+      exact ⟨k0, k1, k2⟩
+  refine ⟨G (n / τ.im) (LinearMap.fst ℂ ℂ ℂ), G (n / σ.im) (LinearMap.snd ℂ ℂ ℂ),
+    fun v w => by rw [hB]; ring, fun v w => by rw [hA]; ring,
+    ⟨G_self _ _, G_I _ _, ?_⟩, ⟨G_self _ _, G_I _ _, ?_⟩,
+    ⟨bas n τ σ p q r s a b c d, bas_closure hn τ σ p q r s a b c d h1 h2,
+      bas_li hn hτ hσ p q r s a b c d h1 h2, ?_, ?_, ?_⟩, ⟨?_, ?_⟩, iso⟩
+  · intro v hv w hw
+    obtain ⟨k, a, b, c, d, e1, e2⟩ := mem_Lam hv
+    obtain ⟨k', a', b', c', d', e1', e2'⟩ := mem_Lam hw
+    rw [hB, e1, e1']
+    exact int_tors hn hτ _ _ _ _ _ _ _ _
+  · intro v hv w hw
+    obtain ⟨k, a, b, c, d, e1, e2⟩ := mem_Lam hv
+    obtain ⟨k', a', b', c', d', e1', e2'⟩ := mem_Lam hw
+    rw [hA, e2, e2']
+    exact int_tors hn hσ _ _ _ _ _ _ _ _
+  · simp [pair, hB, bas]
+  · simp only [pair, hA, bas, Matrix.cons_val, d2']
+    simp
+  · simp only [pair, hA, hB, bas, Matrix.cons_val, d2', d1, d3']
+    simp
+  · intro h hi
+    obtain ⟨E, hE, hli⟩ := iso hi
+    obtain ⟨x, y, hxy⟩ := h E hE
+    rw [li3] at hli
+    have := (hli x y (-1) (by rw [← hxy]; exact cancel_form E)).2.2
+    norm_num at this
+  · rintro hni E ⟨E1, E2, E3⟩
+    obtain ⟨x, y, u, v, hE⟩ := form_expand E E1 E2
+    have huv : (σ.im : ℂ) * (v - u * I) = 0 := by
+      by_contra hne
+      refine hni ⟨_, hne, ?_⟩
+      intro z hz
+      obtain ⟨i, j, hij⟩ := mem_latt.1 hz
+      have hz' := g1 i j
+      rw [← hij] at hz'
+      have o1 := g2 1 0
+      have o2 := g2 0 1
+      obtain ⟨k1, hk1⟩ := E3 _ hz' _ o1
+      obtain ⟨k2, hk2⟩ := E3 _ hz' _ o2
+      rw [hE] at hk1 hk2
+      simp at hk1 hk2
+      refine mem_latt.2 ⟨k2, -k1, ?_⟩
+      apply Complex.ext
+      · simp
+        linear_combination hk2 - σ.re * hk1
+      · simp
+        linear_combination -σ.im * hk1
+    have huv' : (v : ℂ) - u * I = 0 := by
+      rcases mul_eq_zero.1 huv with h | h
+      · exact absurd (by exact_mod_cast h) hσ.ne'
+      · exact h
+    have hv : v = 0 := by simpa using congrArg Complex.re huv'
+    have hu : u = 0 := by simpa using congrArg Complex.im huv'
+    subst hv hu
+    have hE' : ∀ v w, E v w = (x * τ.im / n) * ((n / τ.im : ℝ) * ((starRingEnd ℂ) v.1 * w.1).im)
+        + (y * σ.im / n) * ((n / σ.im : ℝ) * ((starRingEnd ℂ) v.2 * w.2).im) := by
+      intro v w
+      rw [hE]
+      simp only [mul_im, conj_re, conj_im]
+      field_simp
+      ring
+    have m1 := g1 (-b) a
+    have m2 := g2 (-d) c
+    push_cast at m1 m2
+    obtain ⟨X, hX⟩ := E3 _ g0 _ m1
+    obtain ⟨Y, hY⟩ := E3 _ g0 _ m2
+    rw [hE'] at hX hY
+    simp only [d1, d1'] at hX hY
+    simp at hX hY
+    refine ⟨X, Y, ?_⟩
     refine LinearMap.ext fun v => LinearMap.ext fun w => ?_
-    simp [mk_apply]; ring
-  · intro hiso
-    obtain ⟨m1, m2, hm, hE⟩ := hind hiso
-    exact ⟨_, hE, indep hn hτ hσ hm⟩
+    rw [hE', hX, hY]
+    rfl

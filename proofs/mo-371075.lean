@@ -1,129 +1,97 @@
 import OMAStatements.S_mo_371075
 import Mathlib
 
-theorem OMA_Helpers.nn {N ι : Type} [AddCommGroup N] (B : N →ₗ[ℤ] N →ₗ[ℤ] ℤ) (C : ι → N)
-    (meet : ∀ i j, i ≠ j → 0 ≤ B (C i) (C j)) (s : Finset ι) (g : ι → ℤ) :
-    0 ≤ B (∑ i ∈ s, (max (g i) 0) • C i) (∑ i ∈ s, (max (-g i) 0) • C i) := by
-  simp only [map_sum, map_smul, LinearMap.sum_apply, LinearMap.smul_apply, smul_eq_mul]
-  refine Finset.sum_nonneg fun i _ => ?_
-  try rw [Finset.mul_sum]
-  refine Finset.sum_nonneg fun j _ => ?_
-  by_cases hij : i = j
-  · subst hij
-    rcases le_total (g i) 0 with h | h
-    · simp [max_eq_right h]
-    · simp [h]
-  · have := meet _ _ hij
-    have := meet _ _ (Ne.symm hij)
-    positivity
+-- ID: mo-371075
+-- UTC: 2026-12-25T12:16:28Z
+-- SHA: 19edc093270cfcfc87c947de0bb3ad14e44dbde8
+-- Model: GPT-6
 
+set_option maxHeartbeats 1500000 in
 theorem OMA.solution : type_of% @OMA.S_mo_371075.main := by
-  intro N _ _ _ B hsymm H K hH hodge hK ι C meet ample hKC p adj
+  classical
+  intro N _ _ _ B sym H K _ hodge hK ι C meet ample orth p adj
+  -- Transfer negativity to the orthogonal complement of K over the integers.
   have neg : ∀ D, B K D = 0 → D ≠ 0 → B D D < 0 := by
-    intro D hD hD0
-    by_cases hd : B H D = 0
-    · exact hodge D hd hD0
-    have hm : B H K ≠ 0 := by
-      intro h
-      have hK0 : K ≠ 0 := by
-        rintro rfl
-        simp at hK
-      have := hodge K h hK0
-      omega
-    have e1 : B H (B H K • D - B H D • K) = 0 := by
-      simp only [map_sub, map_smul, smul_eq_mul]; ring
-    have e2 : B (B H K • D - B H D • K) (B H K • D - B H D • K)
-        = (B H K)^2 * B D D + (B H D)^2 * B K K := by
-      have hD' : B D K = 0 := by rw [hsymm, hD]
-      simp only [map_sub, map_smul, smul_eq_mul, LinearMap.sub_apply, LinearMap.smul_apply, hD, hD']
-      ring
-    have e3 : B (B H K • D - B H D • K) (B H K • D - B H D • K) ≤ 0 := by
-      by_cases h : B H K • D - B H D • K = 0
-      · rw [h]; simp
-      · exact (hodge _ e1 h).le
-    have h1 : 0 < (B H D)^2 * B K K := by positivity
-    have h2 : 0 < (B H K)^2 := by positivity
-    by_contra h
-    push Not at h
-    have := mul_nonneg h2.le h
-    linarith
-  have ne : ∀ i, C i ≠ 0 := by
-    intro i h
-    have := ample i
-    rw [h] at this
-    simp at this
-  have self : ∀ i, B (C i) (C i) = -2 ∧ p i = 0 := by
+    intro D hd hn
+    by_cases h : B H D = 0
+    · exact hodge D h hn
+    let E := B H K • D - B H D • K
+    have he : B H E = 0 := by simp [E, mul_comm]
+    have en : E ≠ 0 := by
+      intro ez
+      have hh := congrArg (B K) ez
+      simp [E, hd, h, hK.ne'] at hh
+    have lt := hodge E he en
+    simp only [E, map_sub, map_smul, LinearMap.sub_apply, LinearMap.smul_apply,
+      smul_eq_mul, sym D K, hd] at lt
+    by_contra! hdd
+    nlinarith only [lt, mul_nonneg (sq_nonneg (B H K)) hdd,
+      mul_nonneg (sq_nonneg (B H D)) hK.le]
+  have sp : Submodule.span ℤ (Set.range C) ≤ LinearMap.ker (B K) := by
+    apply Submodule.span_le.mpr
+    rintro _ ⟨i, rfl⟩
+    exact orth i
+  have sq : ∀ i, B (C i) (C i) = -2 ∧ p i = 0 := by
     intro i
-    have h1 := neg (C i) (hKC i) (ne i)
-    have h2 := adj i
-    rw [hKC i] at h2
-    constructor <;> omega
+    have hn : C i ≠ 0 := by
+      intro hi
+      simpa [hi] using ample i
+    have := neg _ (orth i) hn
+    specialize adj i
+    rw [orth] at adj
+    omega
+  -- Absolute values preserve diagonal terms and can only increase cross terms.
   have li : LinearIndependent ℤ C := by
-    rw [linearIndependent_iff']
-    intro s g hg
-    have hPM : ∑ i ∈ s, (max (g i) 0) • C i = ∑ i ∈ s, (max (-g i) 0) • C i := by
-      rw [← sub_eq_zero, ← Finset.sum_sub_distrib, ← hg]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [← sub_smul]
-      congr 1
-      omega
-    have hnn := OMA_Helpers.nn B C meet s g
-    have hP : ∑ i ∈ s, (max (g i) 0) • C i = 0 := by
-      by_contra h
-      have h1 := neg _ (by simp [map_sum, hKC]) h
-      rw [← hPM] at hnn
-      omega
-    have key : ∀ a : ι → ℤ, (∀ i, 0 ≤ a i) → ∑ i ∈ s, a i • C i = 0 → ∀ i ∈ s, a i = 0 := by
-      intro a ha h i hi
-      have h1 := congrArg (B H) h
-      simp only [map_sum, map_smul, smul_eq_mul, map_zero] at h1
-      have h2 := (Finset.sum_eq_zero_iff_of_nonneg
-        (fun j _ => mul_nonneg (ha j) (ample j).le)).1 h1 i hi
-      exact (mul_eq_zero.1 h2).resolve_right (ample i).ne'
-    intro i hi
-    have h1 : max (g i) 0 = 0 :=
-      key (fun i => max (g i) 0) (fun i => le_max_right _ _) hP i hi
-    have h2 : max (-g i) 0 = 0 :=
-      key (fun i => max (-g i) 0) (fun i => le_max_right _ _) (hPM.symm.trans hP) i hi
-    omega
-  have spanK : ∀ D ∈ Submodule.span ℤ (Set.range C), B K D = 0 := by
-    intro D hD
-    have : Submodule.span ℤ (Set.range C) ≤ LinearMap.ker (B K) := by
-      rw [Submodule.span_le]
-      rintro _ ⟨i, rfl⟩
-      exact hKC i
-    exact this hD
-  refine ⟨self, ?_, li, ?_, fun D hD h0 => neg D (spanK D hD) h0⟩
+    apply linearIndependent_iff'.mpr
+    intro s f hf i hi
+    by_contra hfi
+    let D := ∑ j ∈ s, |f j| • C j
+    have pos : 0 < B H D := by
+      simp only [D, map_sum, map_smul, smul_eq_mul]
+      exact Finset.sum_pos' (fun j _ => mul_nonneg (abs_nonneg _) (ample j).le)
+        ⟨i, hi, mul_pos (abs_pos.mpr hfi) (ample i)⟩
+    have dn : D ≠ 0 := by intro e; simp [e] at pos
+    have dk : B K D = 0 := by simp [D, map_sum, orth]
+    have ge : B (∑ j ∈ s, f j • C j) (∑ j ∈ s, f j • C j) ≤ B D D := by
+      simp only [D, map_sum, LinearMap.sum_apply, map_smul, LinearMap.smul_apply,
+        smul_eq_mul, Finset.mul_sum]
+      apply Finset.sum_le_sum
+      intro a _
+      apply Finset.sum_le_sum
+      intro b _
+      simp only [← mul_assoc, ← abs_mul]
+      by_cases e : a = b
+      · subst b
+        rw [abs_of_nonneg (mul_self_nonneg _)]
+      · exact mul_le_mul_of_nonneg_right (le_abs_self _) (meet b a (Ne.symm e))
+    rw [hf, map_zero] at ge
+    exact (neg D dk dn).not_ge ge
+  refine ⟨sq, ?_, li, ?_, fun D hD => neg D (sp hD)⟩
   · intro i j hij
-    have h1 := meet i j hij
-    have hne : C i + C j ≠ 0 := by
-      intro h
-      have h3 := congrArg (B H) h
-      simp only [map_add, map_zero] at h3
-      have := ample i
-      have := ample j
-      omega
-    have h2 := neg (C i + C j) (by simp [hKC]) hne
-    simp only [map_add, LinearMap.add_apply, (self i).1, (self j).1, hsymm (C j) (C i)] at h2
+    have nz : C i + C j ≠ 0 := by
+      intro e
+      have h := congrArg (B H) e
+      rw [map_add, map_zero] at h
+      exact (add_pos (ample i) (ample j)).ne' h
+    have h := neg _ (by rw [map_add, orth, orth, add_zero]) nz
+    simp only [map_add, LinearMap.add_apply, (sq i).1, (sq j).1,
+      sym (C j) (C i)] at h
+    have := meet i j hij
     omega
-  · have hfin : Finite ι := li.finite
-    refine ⟨hfin, ?_⟩
-    have := Fintype.ofFinite ι
-    have li2 : LinearIndependent ℤ (Sum.elim C (fun _ : Unit => K)) := by
-      refine li.sum_type ?_ ?_
-      · rw [linearIndependent_iff']
-        intro s g hg i hi
-        have h1 := congrArg (B K) hg
-        simp only [map_sum, map_smul, smul_eq_mul, map_zero] at h1
-        have hs : s = {i} := by ext x; simp [hi]
-        rw [hs, Finset.sum_singleton] at h1
-        exact (mul_eq_zero.1 h1).resolve_right hK.ne'
-      · rw [Submodule.disjoint_def]
-        intro x hx hx'
-        have h1 := spanK x hx
-        rw [Set.range_const, Submodule.mem_span_singleton] at hx'
-        obtain ⟨a, rfl⟩ := hx'
-        rw [map_smul, smul_eq_mul] at h1
-        rw [(mul_eq_zero.1 h1).resolve_right hK.ne', zero_smul]
-    have h := li2.fintype_card_le_finrank
-    simpa [Nat.card_eq_fintype_card] using h
+  · have : Finite ι := li.finite
+    let _ := Fintype.ofFinite ι
+    let v : Option ι → N := fun t => Option.elim t K C
+    have extli : LinearIndependent ℤ v := by
+      apply Fintype.linearIndependent_iff.mpr
+      intro g hg
+      rw [Fintype.sum_option] at hg
+      change g none • K + ∑ i, g (some i) • C i = 0 at hg
+      have hk := congrArg (B K) hg
+      have h0 : g none = 0 := by
+        simpa [map_sum, orth, smul_eq_mul, hK.ne'] using hk
+      rw [h0, zero_smul, zero_add] at hg
+      rintro (_ | i)
+      · exact h0
+      · exact Fintype.linearIndependent_iff.mp li (fun j => g (some j)) hg i
+    exact ⟨inferInstance, by simpa [Nat.card_eq_fintype_card] using
+      extli.fintype_card_le_finrank⟩

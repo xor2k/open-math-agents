@@ -1,26 +1,19 @@
 import OMAStatements.S_mo_344437
+import Mathlib
 
-/-!
-# Torus partition function of the c = 1 compact boson
+namespace OMA_Helpers
+open Filter Topology OMA.S_mo_344437
 
-Source: https://mathoverflow.net/questions/344437
-Credit: @Kay0k1
--/
-
-open Filter Topology ModularForm
-open OMA.S_mo_344437
-
-private lemma theta_summable {a : ℝ} (ha : 0 < a) :
-    Summable fun n : ℤ => Real.exp (-Real.pi * a * (n : ℝ) ^ 2) := by
-  have h := (summable_jacobiTheta₂_term_iff 0 (Complex.I * a)).mpr (by simpa using ha)
-  have h' := h.norm
-  refine h'.congr fun n => ?_
-  rw [jacobiTheta₂_term, Complex.norm_exp]
+lemma summ {a : ℝ} (ha : 0 < a) :
+    Summable (fun n : ℤ => Real.exp (-Real.pi * a * (n : ℝ) ^ 2)) := by
+  have h := ((summable_jacobiTheta₂_term_iff 0 (Complex.I * a)).mpr (by simpa using ha)).norm
+  refine h.congr fun n => ?_
+  rw [norm_jacobiTheta₂_term]
   congr 1
-  simp [pow_two, Complex.mul_re, Complex.mul_im]
+  simp
   ring
 
-private lemma theta_S {a : ℝ} (ha : 0 < a) : theta a = 1 / Real.sqrt a * theta (1 / a) := by
+lemma theta_inv {a : ℝ} (ha : 0 < a) : theta a = 1 / √a * theta (1 / a) := by
   unfold theta
   rw [Real.tsum_exp_neg_mul_int_sq ha, Real.sqrt_eq_rpow]
   congr 1
@@ -28,164 +21,126 @@ private lemma theta_S {a : ℝ} (ha : 0 < a) : theta a = 1 / Real.sqrt a * theta
   congr 1
   ring
 
-private lemma eta_S {t : ℝ} (ht : 0 < t) :
-    ‖eta (Complex.I * (1 / t : ℝ))‖ ^ 2 = t * ‖eta (Complex.I * t)‖ ^ 2 := by
-  have hz : Complex.I * (t : ℂ) ∈ UpperHalfPlane.upperHalfPlaneSet := by
-    show 0 < (Complex.I * (t : ℂ)).im
-    simpa using ht
-  have h := eta_comp_eq_csqrt_I_inv hz
-  have harg : (-1 : ℂ) / (Complex.I * t) = Complex.I * ((1 / t : ℝ) : ℂ) := by
-    have ht0 : (t : ℂ) ≠ 0 := by exact_mod_cast ht.ne'
+lemma theta_lim : Tendsto theta atTop (𝓝 1) := by
+  have h := tendsto_tsum_of_dominated_convergence (𝓕 := (atTop : Filter ℝ))
+    (f := fun (a : ℝ) (n : ℤ) => Real.exp (-Real.pi * a * (n : ℝ) ^ 2))
+    (g := fun n : ℤ => if n = 0 then (1 : ℝ) else 0) (summ one_pos) ?_ ?_
+  · rw [tsum_ite_eq] at h
+    exact h
+  · intro n
+    by_cases hn : n = 0
+    · simp [hn]
+    · simp only [hn, if_false]
+      have hc : 0 < Real.pi * (n : ℝ) ^ 2 := by positivity
+      have := Real.tendsto_exp_neg_atTop_nhds_zero.comp (tendsto_id.const_mul_atTop hc)
+      refine this.congr fun a => ?_
+      simp only [Function.comp, id]
+      congr 1
+      ring
+  · filter_upwards [eventually_ge_atTop (1 : ℝ)] with a ha n
+    rw [Real.norm_of_nonneg (Real.exp_pos _).le]
+    apply Real.exp_le_exp.mpr
+    have hc : 0 ≤ Real.pi * (n : ℝ) ^ 2 := by positivity
+    nlinarith
+
+lemma sqrt_norm_sq (z : ℂ) : ‖Complex.sqrt z‖ ^ 2 = ‖z‖ := by
+  rw [← norm_pow]
+  congr 1
+  simp [Complex.sqrt]
+
+lemma eta_inv {t : ℝ} (ht : 0 < t) :
+    ‖ModularForm.eta (Complex.I * ((1 / t : ℝ) : ℂ))‖ ^ 2
+      = t * ‖ModularForm.eta (Complex.I * t)‖ ^ 2 := by
+  have h := ModularForm.eta_comp_eq_csqrt_I_inv
+    (show Complex.I * (t : ℂ) ∈ UpperHalfPlane.upperHalfPlaneSet by
+      simpa [UpperHalfPlane.upperHalfPlaneSet] using ht)
+  have ht' : (t : ℂ) ≠ 0 := by exact_mod_cast ht.ne'
+  have e : -1 / (Complex.I * (t : ℂ)) = Complex.I * ((1 / t : ℝ) : ℂ) := by
     push_cast
     field_simp
-    rw [Complex.I_sq]
-  simp only [Function.comp_apply, Pi.smul_apply, Pi.mul_apply, smul_eq_mul, harg] at h
-  have hs : ∀ z : ℂ, z ≠ 0 → ‖Complex.sqrt z‖ ^ 2 = ‖z‖ := by
-    intro z _
-    rw [← norm_pow]
-    unfold Complex.sqrt
-    exact congrArg _ (by exact_mod_cast Complex.cpow_nat_inv_pow z two_ne_zero)
-  have h1 : ‖Complex.sqrt Complex.I‖ ^ 2 = 1 := by
-    rw [hs _ Complex.I_ne_zero, Complex.norm_I]
-  have h2 : ‖Complex.sqrt (Complex.I * t)‖ ^ 2 = t := by
-    rw [hs _ (mul_ne_zero Complex.I_ne_zero (by exact_mod_cast ht.ne'))]
-    simp [abs_of_pos ht]
-  rw [h, norm_mul, norm_mul, norm_inv, mul_pow, mul_pow, inv_pow, h1, h2, inv_one, one_mul]
-
-private lemma Z_S (R t : ℝ) (hR : 0 < R) (ht : 0 < t) : Z R (1 / t) = Z R t := by
-  unfold Z
-  rw [eta_S ht]
-  have ha : 0 < 2 * t / R ^ 2 := by positivity
-  have hb : 0 < t * R ^ 2 / 2 := by positivity
-  have e1 : 2 * (1 / t) / R ^ 2 = 1 / (t * R ^ 2 / 2) := by field_simp
-  have e2 : (1 / t) * R ^ 2 / 2 = 1 / (2 * t / R ^ 2) := by field_simp
-  rw [e1, e2]
-  have hA := theta_S ha
-  have hB := theta_S hb
-  have hprod : Real.sqrt (2 * t / R ^ 2) * Real.sqrt (t * R ^ 2 / 2) = t := by
-    rw [← Real.sqrt_mul ha.le]
-    have : 2 * t / R ^ 2 * (t * R ^ 2 / 2) = t ^ 2 := by field_simp
-    rw [this, Real.sqrt_sq ht.le]
-  have hsa : Real.sqrt (2 * t / R ^ 2) ≠ 0 := (Real.sqrt_pos.mpr ha).ne'
-  have hsb : Real.sqrt (t * R ^ 2 / 2) ≠ 0 := (Real.sqrt_pos.mpr hb).ne'
-  have key : theta (2 * t / R ^ 2) * theta (t * R ^ 2 / 2) =
-      theta (1 / (t * R ^ 2 / 2)) * theta (1 / (2 * t / R ^ 2)) / t := by
-    rw [hA, hB]
-    generalize theta (1 / (t * R ^ 2 / 2)) = Y
-    generalize theta (1 / (2 * t / R ^ 2)) = X
-    have hu : Real.sqrt (2 * t / R ^ 2) * Real.sqrt (t * R ^ 2 / 2) = t := hprod
-    generalize Real.sqrt (2 * t / R ^ 2) = u at hu
-    generalize Real.sqrt (t * R ^ 2 / 2) = v at hu
-    rw [← hu]
-    ring
-  rw [key, div_div]
-
-private lemma theta_tendsto : Tendsto theta atTop (𝓝 1) := by
-  have h : Tendsto (fun a : ℝ => jacobiTheta (Complex.I * a) - 1) atTop (𝓝 0) := by
-    have hc : Tendsto (fun a : ℝ => Complex.I * (a : ℂ)) atTop (comap Complex.im atTop) := by
-      rw [tendsto_comap_iff]
-      refine tendsto_id.congr fun a => ?_
-      simp
-    refine (isBigO_at_im_infty_jacobiTheta_sub_one.comp_tendsto hc).trans_tendsto ?_
-    have : Tendsto (fun a : ℝ => Real.exp (-Real.pi * a)) atTop (𝓝 0) :=
-      Real.tendsto_exp_atBot.comp (tendsto_id.const_mul_atTop_of_neg (by
-        have := Real.pi_pos; linarith))
-    refine this.congr fun a => ?_
     simp
-  have h2 : Tendsto (fun a : ℝ => (jacobiTheta (Complex.I * a)).re) atTop (𝓝 1) := by
-    have h3 := (Complex.continuous_re.tendsto _).comp (h.add_const 1)
-    simpa [Function.comp_def] using h3
-  refine h2.congr fun a => ?_
-  have : jacobiTheta (Complex.I * a) = (theta a : ℂ) := by
-    unfold jacobiTheta theta
-    rw [Complex.ofReal_tsum]
-    refine tsum_congr fun n => ?_
-    rw [Complex.ofReal_exp]
-    congr 1
-    push_cast
-    linear_combination ((Real.pi : ℂ) * (n : ℂ) ^ 2 * (a : ℂ)) * Complex.I_sq
-  rw [this, Complex.ofReal_re]
+  simp only [Function.comp, e, Pi.smul_apply, Pi.mul_apply, smul_eq_mul] at h
+  rw [h, norm_mul, norm_mul, mul_pow, mul_pow, sqrt_norm_sq, norm_inv, inv_pow, sqrt_norm_sq]
+  simp [abs_of_pos ht]
 
-private lemma prod_tendsto :
-    Tendsto (fun t : ℝ => ∏' n, (1 - eta_q n (Complex.I * t))) atTop (𝓝 1) := by
-  have htprod : Tendsto (fun q : ℂ => ∏' (n : ℕ), (1 - q ^ (n + 1))) (𝓝 0) (𝓝 1) := by
-    have := tendsto_tprod_one_add_of_dominated_convergence (𝓕 := 𝓝 0) (g := 0)
-      (f := fun (q : ℂ) (n : ℕ) => -q ^ (n + 1)) (bound := fun n => (1 / 2 : ℝ) ^ (n + 1))
-    simp only [Pi.zero_apply, norm_neg, norm_pow, add_zero, tprod_one] at this
-    simp_rw [sub_eq_add_neg]
-    refine this
-      (by simpa only [pow_succ'] using (summable_geometric_of_abs_lt_one (by norm_num)).mul_left _)
-      (fun k => by simpa using ((continuous_pow (M := ℂ) (k + 1)).tendsto 0).neg) ?_
-    filter_upwards [Metric.ball_mem_nhds (0 : ℂ) (by norm_num : (0 : ℝ) < 1 / 2)] with q hq k
-    exact pow_le_pow_left₀ (norm_nonneg _) (mem_ball_zero_iff.mp hq).le _
+lemma P_lim : Tendsto (fun t : ℝ => ‖∏' n : ℕ, (1 - ModularForm.eta_q n (Complex.I * t))‖)
+    atTop (𝓝 1) := by
+  have htprod : Tendsto (fun q : ℂ ↦ ∏' (n : ℕ), (1 - q ^ (n + 1))) (𝓝 0) (𝓝 1) := by
+    have h := (ModularForm.differentiableOn_tprod_one_sub_pow.differentiableAt
+      (Metric.isOpen_ball.mem_nhds (Metric.mem_ball_self one_pos))).continuousAt.tendsto
+    simpa using h
   have hq : Tendsto (fun t : ℝ => Function.Periodic.qParam 1 (Complex.I * t)) atTop (𝓝 0) := by
     rw [tendsto_zero_iff_norm_tendsto_zero]
-    have : Tendsto (fun t : ℝ => Real.exp (-(2 * Real.pi) * t)) atTop (𝓝 0) :=
-      Real.tendsto_exp_atBot.comp (tendsto_id.const_mul_atTop_of_neg (by
-        have := Real.pi_pos; linarith))
-    refine this.congr fun t => ?_
-    rw [Function.Periodic.norm_qParam]
-    simp
-  exact htprod.comp hq
+    have := Real.tendsto_exp_neg_atTop_nhds_zero.comp
+      (tendsto_id.const_mul_atTop Real.two_pi_pos)
+    refine this.congr fun a => ?_
+    simp [Function.Periodic.norm_qParam]
+  simpa using (htprod.comp hq).norm
 
-private lemma eta_norm (t : ℝ) :
-    ‖eta (Complex.I * t)‖ ^ 2 =
-      Real.exp (-(2 * Real.pi * t * 1 / 12)) * ‖∏' n, (1 - eta_q n (Complex.I * t))‖ ^ 2 := by
-  unfold eta
-  rw [norm_mul, mul_pow, Function.Periodic.norm_qParam, ← Real.exp_nat_mul]
-  congr 2
-  simp
-  ring
-
-private lemma Z_long (R : ℝ) (hR : 0 < R) :
+lemma Z_lim {R : ℝ} (hR : 0 < R) :
     Tendsto (fun t => Z R t * Real.exp (-(2 * Real.pi * t * 1 / 12))) atTop (𝓝 1) := by
   have h1 : Tendsto (fun t : ℝ => theta (2 * t / R ^ 2)) atTop (𝓝 1) := by
-    refine theta_tendsto.comp ?_
-    have : Tendsto (fun t : ℝ => (2 / R ^ 2) * t) atTop atTop :=
-      tendsto_id.const_mul_atTop (by positivity)
-    exact this.congr fun t => by ring
+    refine theta_lim.comp ((tendsto_id.const_mul_atTop (show 0 < 2 / R ^ 2 by positivity)).congr
+      fun t => ?_)
+    simp only [id]; ring
   have h2 : Tendsto (fun t : ℝ => theta (t * R ^ 2 / 2)) atTop (𝓝 1) := by
-    refine theta_tendsto.comp ?_
-    have : Tendsto (fun t : ℝ => (R ^ 2 / 2) * t) atTop atTop :=
-      tendsto_id.const_mul_atTop (by positivity)
-    exact this.congr fun t => by ring
-  have h3 := (h1.mul h2).div (prod_tendsto.norm.pow 2) (by simp)
-  have h4 : Tendsto (fun t : ℝ => theta (2 * t / R ^ 2) * theta (t * R ^ 2 / 2) /
-      ‖∏' n, (1 - eta_q n (Complex.I * t))‖ ^ 2) atTop (𝓝 1) := by
-    have e : (1 : ℝ) * 1 / ‖(1 : ℂ)‖ ^ 2 = 1 := by simp
-    rw [e] at h3
-    exact h3
-  refine h4.congr fun t => ?_
-  unfold Z
-  rw [eta_norm, div_mul_eq_mul_div, mul_comm (Real.exp _), mul_div_mul_right _ _ (Real.exp_ne_zero _)]
+    refine theta_lim.comp ((tendsto_id.const_mul_atTop (show 0 < R ^ 2 / 2 by positivity)).congr
+      fun t => ?_)
+    simp only [id]; ring
+  have h := (h1.mul h2).div (P_lim.pow 2) (by norm_num)
+  norm_num at h
+  refine h.congr fun t => ?_
+  have e : Real.exp (-(2 * Real.pi * t * 1 / 12))
+      = ‖Function.Periodic.qParam 24 (Complex.I * t)‖ ^ 2 := by
+    rw [Function.Periodic.norm_qParam, ← Real.exp_nat_mul]
+    congr 1
+    simp
+    ring
+  have hne : ‖Function.Periodic.qParam 24 (Complex.I * t)‖ ≠ 0 :=
+    norm_ne_zero_iff.mpr (Function.Periodic.qParam_ne_zero _)
+  unfold Z ModularForm.eta
+  rw [e, norm_mul, mul_pow, div_mul_eq_mul_div, mul_comm (‖_‖ ^ 2) (‖_‖ ^ 2),
+    mul_div_mul_right _ _ (pow_ne_zero 2 hne)]
+  rfl
 
+lemma Z_inv {R t : ℝ} (hR : 0 < R) (ht : 0 < t) : Z R (1 / t) = Z R t := by
+  unfold Z
+  rw [eta_inv ht, theta_inv (a := 2 * (1 / t) / R ^ 2) (by positivity),
+    theta_inv (a := 1 / t * R ^ 2 / 2) (by positivity),
+    show 1 / (2 * (1 / t) / R ^ 2) = t * R ^ 2 / 2 by field_simp,
+    show 1 / (1 / t * R ^ 2 / 2) = 2 * t / R ^ 2 by field_simp]
+  have hs : √(2 * (1 / t) / R ^ 2) * √(1 / t * R ^ 2 / 2) = 1 / t := by
+    rw [← Real.sqrt_mul (by positivity),
+      show 2 * (1 / t) / R ^ 2 * (1 / t * R ^ 2 / 2) = (1 / t) ^ 2 by field_simp,
+      Real.sqrt_sq (by positivity)]
+  have hs' : 1 / √(2 * (1 / t) / R ^ 2) * (1 / √(1 / t * R ^ 2 / 2)) = t := by
+    rw [div_mul_div_comm, hs]; simp
+  rw [mul_mul_mul_comm, hs', mul_div_mul_left _ _ ht.ne', mul_comm (theta _)]
+
+end OMA_Helpers
+
+open OMA_Helpers OMA.S_mo_344437 in
 theorem OMA.solution : type_of% @OMA.S_mo_344437.main := by
-  refine ⟨?_, Z_S, ?_, Z_long, ?_⟩
-  · intro R t hR ht
-    have hR2 : 0 < R ^ 2 := by positivity
-    have ha : 0 < 2 * t / R ^ 2 := by positivity
-    have hb : 0 < t * R ^ 2 / 2 := by positivity
-    have s1 := theta_summable ha
-    have s2 := theta_summable hb
+  refine ⟨fun R t hR ht => ?_, fun R t hR ht => Z_inv hR ht, fun R t hR => ?_,
+    fun R hR => Z_lim hR, fun R hR => ?_⟩
+  · have hR2 : 0 < R ^ 2 := by positivity
+    have h1 := summ (a := 2 * t / R ^ 2) (by positivity)
+    have h2 := summ (a := t * R ^ 2 / 2) (by positivity)
     unfold theta
-    rw [s1.tsum_mul_tsum s2 (s1.mul_of_nonneg s2 (fun _ => (Real.exp_pos _).le)
+    rw [h1.tsum_mul_tsum h2 (h1.mul_of_nonneg h2 (fun _ => (Real.exp_pos _).le)
       (fun _ => (Real.exp_pos _).le))]
     refine tsum_congr fun p => ?_
     rw [← Real.exp_add]
     congr 1
-    field_simp
     ring
-  · intro R t hR
-    unfold Z
-    have e1 : 2 * t / (2 / R) ^ 2 = t * R ^ 2 / 2 := by field_simp; try ring
-    have e2 : t * (2 / R) ^ 2 / 2 = 2 * t / R ^ 2 := by field_simp; try ring
-    rw [e1, e2, mul_comm (theta (t * R ^ 2 / 2))]
-  · intro R hR
-    have h := (Z_long R hR).comp (tendsto_inv_nhdsGT_zero (𝕜 := ℝ))
+  · unfold Z
+    rw [show 2 * t / (2 / R) ^ 2 = t * R ^ 2 / 2 by field_simp; try ring,
+      show t * (2 / R) ^ 2 / 2 = 2 * t / R ^ 2 by field_simp; try ring, mul_comm (theta _)]
+  · have h := (Z_lim hR).comp tendsto_inv_nhdsGT_zero
     refine h.congr' ?_
     filter_upwards [self_mem_nhdsWithin] with t ht
-    have ht' : (0 : ℝ) < t := ht
-    simp only [Function.comp_apply]
-    rw [← one_div, Z_S R t hR ht']
+    have ht : 0 < t := ht
+    simp only [Function.comp]
+    rw [← one_div, Z_inv hR ht]
     congr 2
     field_simp

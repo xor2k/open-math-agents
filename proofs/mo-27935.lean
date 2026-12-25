@@ -1,478 +1,460 @@
 import OMAStatements.S_mo_27935
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_27935
 
-namespace OMA.P_mo_27935
+section gen
+variable {B : Type} [CommRing B] {K : Type} [Field K] [Algebra B K]
 
-section charts
-variable {B K : Type} [CommRing B] [Field K] [Algebra B K]
-
-theorem div_mem {J : Ideal B} {a j : B} (hj : j ∈ J) :
+lemma mem_chart {J : Ideal B} {a j : B} (h : j ∈ J) :
     algebraMap B K j / algebraMap B K a ∈ chart K J a :=
-  Algebra.subset_adjoin ⟨j, hj, rfl⟩
+  Algebra.subset_adjoin ⟨j, h, rfl⟩
 
-theorem chart_mono {J J' : Ideal B} (h : J ≤ J') (a : B) : chart K J a ≤ chart K J' a :=
-  Algebra.adjoin_mono fun _ ⟨j, hj, hz⟩ => ⟨j, h hj, hz⟩
+lemma nchart_sub {J J' : Ideal B} {a b : B}
+    (h : ∀ j ∈ J, IsIntegral (chart K J' b) (algebraMap B K j / algebraMap B K a)) :
+    nchart K J a ⊆ nchart K J' b := by
+  intro z hz
+  have hle : ∀ x ∈ chart K J a, x ∈ integralClosure (chart K J' b) K := by
+    intro x hx
+    induction hx using Algebra.adjoin_induction with
+    | mem x hx => obtain ⟨j, hj, rfl⟩ := hx; exact h j hj
+    | algebraMap r =>
+      exact (integralClosure (chart K J' b) K).algebraMap_mem (algebraMap B (chart K J' b) r)
+    | add x y _ _ hx hy => exact add_mem hx hy
+    | mul x y _ _ hx hy => exact mul_mem hx hy
+  let i : chart K J a →+* integralClosure (chart K J' b) K :=
+    { toFun := fun x => ⟨x.1, hle x.1 x.2⟩
+      map_one' := rfl
+      map_mul' := fun _ _ => rfl
+      map_zero' := rfl
+      map_add' := fun _ _ => rfl }
+  have h1 : IsIntegral (integralClosure (chart K J' b) K) z :=
+    IsIntegral.map_of_comp_eq i (RingHom.id K) (by ext x; rfl) hz
+  exact isIntegral_trans (R := chart K J' b) z h1
 
-theorem chart_map {A : Type} [CommRing A] (φ : A →+* B) (I : Ideal A) (a : B) :
-    chart K (I.map φ) a = Algebra.adjoin B {z | ∃ i ∈ I, z = algebraMap B K (φ i) / algebraMap B K a} := by
-  apply le_antisymm
-  · refine Algebra.adjoin_le ?_
-    rintro _ ⟨j, hj, rfl⟩
-    refine Submodule.span_induction (p := fun j _ => algebraMap B K j / algebraMap B K a ∈
-      Algebra.adjoin B {z | ∃ i ∈ I, z = algebraMap B K (φ i) / algebraMap B K a}) ?_ ?_ ?_ ?_ hj
-    · rintro _ ⟨i, hi, rfl⟩
-      exact Algebra.subset_adjoin ⟨i, hi, rfl⟩
-    · rw [map_zero, zero_div]; exact Subalgebra.zero_mem _
-    · intro x y _ _ hx hy
-      rw [map_add, add_div]; exact Subalgebra.add_mem _ hx hy
-    · intro b x _ hx
-      rw [smul_eq_mul, map_mul, mul_div_assoc]
-      exact Subalgebra.mul_mem _ (Subalgebra.algebraMap_mem _ b) hx
-  · refine Algebra.adjoin_mono ?_
-    rintro _ ⟨i, hi, rfl⟩
-    exact ⟨φ i, Ideal.mem_map_of_mem φ hi, rfl⟩
+lemma int_of_mem {J : Ideal B} {z : K} {b : B} (h : z ∈ chart K J b) :
+    IsIntegral (chart K J b) z :=
+  isIntegral_algebraMap (R := chart K J b) (A := K) (x := ⟨z, h⟩)
 
-theorem nchart_eq {J J' : Ideal B} {a : B} (h : J ≤ J')
-    (hint : ∀ j ∈ J', IsIntegral (chart K J a) (algebraMap B K j / algebraMap B K a)) :
-    nchart K J a = nchart K J' a := by
-  have key : chart K J' a ≤ (integralClosure (chart K J a) K).restrictScalars B := by
-    refine Algebra.adjoin_le ?_
-    rintro _ ⟨j, hj, rfl⟩
-    exact hint j hj
-  ext z
-  constructor
-  · rintro ⟨p, hp, hz⟩
-    exact ⟨p.map (Subalgebra.inclusion (chart_mono h a)).toRingHom, hp.map _, by
-      rw [Polynomial.eval₂_map]; exact hz⟩
-  · rintro ⟨p, hp, hz⟩
-    let ι : chart K J' a →+* integralClosure (chart K J a) K :=
-      RingHom.codRestrict (algebraMap (chart K J' a) K) (integralClosure (chart K J a) K)
-        (fun c => key c.2)
-    have h1 : IsIntegral (integralClosure (chart K J a) K) z :=
-      ⟨p.map ι, hp.map _, by rw [Polynomial.eval₂_map]; exact hz⟩
-    exact isIntegral_trans (R := chart K J a) z h1
-
-theorem integral_of_reduction {J J' : Ideal B} (n : ℕ) (hfg : J'.FG)
-    (hr : J * J' ^ n = J' ^ (n + 1)) {a : B} (ha' : a ∈ J') (ha : algebraMap B K a ≠ 0)
+lemma red_int {J J' : Ideal B} {n : ℕ} (hfg : J'.FG) (hle : J ≤ J')
+    (hr : J * J' ^ n = J' ^ (n + 1)) {a : B} (ha : a ∈ J) (ha0 : algebraMap B K a ≠ 0)
     {j : B} (hj : j ∈ J') : IsIntegral (chart K J a) (algebraMap B K j / algebraMap B K a) := by
-  classical
-  let g : B →ₗ[B] K := (LinearMap.mulRight B ((algebraMap B K a)⁻¹ ^ n)) ∘ₗ Algebra.linearMap B K
-  have hg : ∀ b, g b = algebraMap B K b * (algebraMap B K a)⁻¹ ^ n := fun b => rfl
-  let N : Submodule (chart K J a) K := Submodule.span _ (g '' (J' ^ n : Ideal B))
+  let N : Submodule (chart K J a) K := Submodule.span _ (algebraMap B K '' (J' ^ n : Ideal B))
   have hNfg : N.FG := by
-    obtain ⟨S, hS⟩ := (Submodule.FG.pow hfg n : (J' ^ n).FG)
-    refine ⟨S.image g, ?_⟩
+    obtain ⟨S, hS⟩ := hfg.pow (n := n)
+    classical
+    refine ⟨S.image (algebraMap B K), ?_⟩
     apply le_antisymm
-    · refine Submodule.span_mono ?_
-      rw [Finset.coe_image]
-      exact Set.image_mono (hS ▸ Submodule.subset_span)
-    · refine Submodule.span_le.2 ?_
-      rintro _ ⟨b, hb, rfl⟩
-      have hb' : b ∈ Submodule.span B (S : Set B) := hS ▸ hb
-      have h2 : g b ∈ (Submodule.span B (S : Set B)).map g := ⟨b, hb', rfl⟩
-      rw [Submodule.map_span] at h2
-      rw [Finset.coe_image]
-      exact Submodule.span_le_restrictScalars B (chart K J a) _ h2
-  refine isIntegral_of_smul_mem_submodule N ?_ hNfg _ ?_
-  · intro h0
-    have h1 : g (a ^ n) ∈ N := Submodule.subset_span ⟨a ^ n, Ideal.pow_mem_pow ha' n, rfl⟩
-    rw [h0, Submodule.mem_bot, hg, map_pow, ← mul_pow, mul_inv_cancel₀ ha, one_pow] at h1
-    exact one_ne_zero h1
-  · intro w hw
-    refine Submodule.span_induction (p := fun w _ => (algebraMap B K j / algebraMap B K a) • w ∈ N)
-      ?_ ?_ ?_ ?_ hw
-    · rintro _ ⟨b, hb, rfl⟩
-      have h1 : j * b ∈ J * J' ^ n := by
-        rw [hr, pow_succ']; exact Ideal.mul_mem_mul hj hb
-      have h2 : ∀ c ∈ J * J' ^ n, (algebraMap B K a)⁻¹ * g c ∈ N := by
-        intro c hc
-        refine Submodule.mul_induction_on hc ?_ ?_
-        · intro i hi b hb
-          have h3 := N.smul_mem ⟨_, div_mem (K := K) (a := a) hi⟩ (Submodule.subset_span ⟨b, hb, rfl⟩)
-          convert h3 using 1
-          rw [hg, map_mul]
-          change _ = (algebraMap B K i / algebraMap B K a) * g b
-          rw [hg]; ring
-        · intro x y hx hy
-          rw [map_add, mul_add]; exact N.add_mem hx hy
-      have h3 := h2 _ h1
-      convert h3 using 1
-      rw [hg, hg, map_mul, smul_eq_mul]; ring
-    · rw [smul_zero]; exact N.zero_mem
-    · intro x y _ _ hx hy
-      rw [smul_add]; exact N.add_mem hx hy
-    · intro c x _ hx
-      rw [smul_comm]; exact N.smul_mem c hx
+    · apply Submodule.span_le.2
+      intro x hx
+      simp only [Finset.coe_image, Set.mem_image] at hx
+      obtain ⟨y, hy, rfl⟩ := hx
+      exact Submodule.subset_span ⟨y, by rw [← hS]; exact Submodule.subset_span hy, rfl⟩
+    · apply Submodule.span_le.2
+      rintro _ ⟨y, hy, rfl⟩
+      rw [← hS] at hy
+      change y ∈ Submodule.span B _ at hy
+      induction hy using Submodule.span_induction with
+      | mem x hx => exact Submodule.subset_span (by simpa using ⟨x, hx, rfl⟩)
+      | zero => simp
+      | add x y _ _ hx hy => rw [map_add]; exact add_mem hx hy
+      | smul c x _ hx =>
+        rw [smul_eq_mul, map_mul]
+        exact Submodule.smul_mem _ (algebraMap B (chart K J a) c) hx
+  have hN0 : N ≠ ⊥ := by
+    intro h0
+    have : algebraMap B K (a ^ n) ∈ N :=
+      Submodule.subset_span ⟨_, Ideal.pow_mem_pow (hle ha) n, rfl⟩
+    rw [h0, Submodule.mem_bot, map_pow] at this
+    exact pow_ne_zero n ha0 this
+  refine isIntegral_of_smul_mem_submodule N hN0 hNfg _ ?_
+  intro x hx
+  induction hx using Submodule.span_induction with
+  | mem x hx =>
+    obtain ⟨y, hy, rfl⟩ := hx
+    have h1 : j * y ∈ J * J' ^ n := by
+      rw [hr, pow_succ']; exact Ideal.mul_mem_mul hj hy
+    have h2 : ∀ w ∈ J * J' ^ n, algebraMap B K w / algebraMap B K a ∈ N := by
+      intro w hw
+      induction hw using Submodule.mul_induction_on' with
+      | mem_mul_mem p hp q hq =>
+        have := N.smul_mem ⟨_, mem_chart (K := K) (a := a) hp⟩ (Submodule.subset_span ⟨q, hq, rfl⟩)
+        convert this using 1
+        change _ = (algebraMap B K p / algebraMap B K a) * algebraMap B K q
+        rw [map_mul]; ring
+      | add p _ q _ h1 h2 => rw [map_add, add_div]; exact add_mem h1 h2
+    have := h2 _ h1
+    rw [map_mul] at this
+    rw [smul_eq_mul]
+    convert this using 1
+    ring
+  | zero => simp
+  | add x y _ _ hx hy => rw [smul_add]; exact add_mem hx hy
+  | smul c x _ hx => rw [smul_comm]; exact N.smul_mem c hx
 
-theorem covering {J J' : Ideal B} (n : ℕ) (hr : J * J' ^ n = J' ^ (n + 1)) {a : B} (ha' : a ∈ J')
-    (ha : algebraMap B K a ≠ 0) : (1 : K) ∈ Submodule.span (chart K J' a)
+lemma pow_chart {J : Ideal B} {a : B} (n : ℕ) :
+    ∀ y ∈ J ^ n, algebraMap B K y / algebraMap B K a ^ n ∈ chart K J a := by
+  induction n with
+  | zero => intro y _; simpa using (chart K J a).algebraMap_mem y
+  | succ n ih =>
+    intro y hy
+    rw [pow_succ] at hy
+    induction hy using Submodule.mul_induction_on' with
+    | mem_mul_mem p hp q hq =>
+      have := mul_mem (ih p hp) (mem_chart (K := K) (a := a) hq)
+      rw [map_mul, pow_succ, mul_div_mul_comm]
+      exact this
+    | add p _ q _ h1 h2 => rw [map_add, add_div]; exact add_mem h1 h2
+
+lemma red_one {J J' : Ideal B} {n : ℕ}
+    (hr : J * J' ^ n = J' ^ (n + 1)) {a : B} (ha : a ∈ J') (ha0 : algebraMap B K a ≠ 0) :
+    (1 : K) ∈ Submodule.span (chart K J' a)
       {z | ∃ j ∈ J, z = algebraMap B K j / algebraMap B K a} := by
-  set N := Submodule.span (chart K J' a) {z | ∃ j ∈ J, z = algebraMap B K j / algebraMap B K a}
-  have hpow : ∀ (n : ℕ), ∀ b ∈ J' ^ n, algebraMap B K b / algebraMap B K a ^ n ∈ chart K J' a := by
-    intro n
-    induction n with
-    | zero => intro b _; rw [pow_zero, div_one]; exact Subalgebra.algebraMap_mem _ b
-    | succ n ih =>
-      intro b hb
-      rw [pow_succ] at hb
-      refine Submodule.mul_induction_on hb ?_ ?_
-      · intro x hx y hy
-        have h1 := Subalgebra.mul_mem _ (ih x hx) (div_mem (K := K) (a := a) hy)
-        convert h1 using 1
-        rw [map_mul, pow_succ]; field_simp
-      · intro x y hx hy
-        rw [map_add, add_div]; exact Subalgebra.add_mem _ hx hy
-  have h1 : ∀ c ∈ J * J' ^ n, algebraMap B K c / algebraMap B K a ^ (n + 1) ∈ N := by
-    intro c hc
-    refine Submodule.mul_induction_on hc ?_ ?_
-    · intro i hi b hb
-      have h3 := N.smul_mem ⟨_, hpow n b hb⟩ (Submodule.subset_span ⟨i, hi, rfl⟩)
-      convert h3 using 1
-      change _ = (algebraMap B K b / algebraMap B K a ^ n) * (algebraMap B K i / algebraMap B K a)
-      rw [map_mul, pow_succ]; field_simp
-    · intro x y hx hy
-      rw [map_add, add_div]; exact N.add_mem hx hy
-  have h2 := h1 (a ^ (n + 1)) (hr ▸ Ideal.pow_mem_pow ha' _)
-  rwa [map_pow, div_self (pow_ne_zero _ ha)] at h2
+  have h2 : ∀ w ∈ J * J' ^ n, algebraMap B K w / algebraMap B K a ^ (n + 1) ∈
+      Submodule.span (chart K J' a) {z | ∃ j ∈ J, z = algebraMap B K j / algebraMap B K a} := by
+    intro w hw
+    induction hw using Submodule.mul_induction_on' with
+    | mem_mul_mem p hp q hq =>
+      have := Submodule.smul_mem (Submodule.span (chart K J' a)
+        {z | ∃ j ∈ J, z = algebraMap B K j / algebraMap B K a})
+        ⟨_, pow_chart (K := K) (a := a) n q hq⟩ (Submodule.subset_span ⟨p, hp, rfl⟩)
+      convert this using 1
+      change _ = (algebraMap B K q / algebraMap B K a ^ n) * (algebraMap B K p / algebraMap B K a)
+      rw [map_mul, pow_succ, ← mul_div_mul_comm, mul_comm (algebraMap B K p)]
+    | add p _ q _ h1 h2 => rw [map_add, add_div]; exact add_mem h1 h2
+  have := h2 (a ^ (n + 1)) (by rw [hr]; exact Ideal.pow_mem_pow ha _)
+  rwa [map_pow, div_self (pow_ne_zero _ ha0)] at this
 
-theorem chart_pow (J : Ideal B) (e : ℕ) (he : 1 ≤ e) {a : B} (haJ : a ∈ J)
-    (ha : algebraMap B K a ≠ 0) : chart K (J ^ e) (a ^ e) = chart K J a := by
+lemma pow_eq {J : Ideal B} {e : ℕ} (he : 1 ≤ e) {a : B} (ha : a ∈ J)
+    (ha0 : algebraMap B K a ≠ 0) : chart K (J ^ e) (a ^ e) = chart K J a := by
   apply le_antisymm
-  · refine Algebra.adjoin_le ?_
-    rintro _ ⟨j, hj, rfl⟩
-    change algebraMap B K j / algebraMap B K (a ^ e) ∈ chart K J a
-    rw [map_pow]
-    clear he
-    induction e generalizing j with
-    | zero => rw [pow_zero, div_one]; exact Subalgebra.algebraMap_mem _ j
-    | succ n ih =>
-      rw [pow_succ] at hj
-      refine Submodule.mul_induction_on hj ?_ ?_
-      · intro x hx y hy
-        have h1 := Subalgebra.mul_mem _ (ih x hx) (div_mem (K := K) (a := a) hy)
-        convert h1 using 1
-        rw [map_mul, pow_succ]; field_simp
-      · intro x y hx hy
-        rw [map_add, add_div]; exact Subalgebra.add_mem _ hx hy
-  · refine Algebra.adjoin_le ?_
-    rintro _ ⟨j, hj, rfl⟩
-    refine Algebra.subset_adjoin ⟨j * a ^ (e - 1), ?_, ?_⟩
-    · obtain ⟨n, rfl⟩ : ∃ n, e = n + 1 := ⟨e - 1, by omega⟩
-      rw [pow_succ']
-      exact Ideal.mul_mem_mul hj (Ideal.pow_mem_pow haJ _)
-    · obtain ⟨n, rfl⟩ : ∃ n, e = n + 1 := ⟨e - 1, by omega⟩
-      rw [Nat.add_sub_cancel, map_mul, map_pow, map_pow, pow_succ]; field_simp
+  · apply Algebra.adjoin_le
+    rintro _ ⟨y, hy, rfl⟩
+    rw [map_pow]; exact pow_chart e y hy
+  · apply Algebra.adjoin_le
+    rintro _ ⟨y, hy, rfl⟩
+    obtain ⟨f, rfl⟩ : ∃ f, e = f + 1 := ⟨e - 1, by omega⟩
+    have := mem_chart (K := K) (a := a ^ (f + 1)) (J := J ^ (f + 1)) (j := a ^ f * y)
+      (by rw [pow_succ]; exact Ideal.mul_mem_mul (Ideal.pow_mem_pow ha f) hy)
+    have key : algebraMap B K (a ^ f * y) / algebraMap B K (a ^ (f + 1)) =
+        algebraMap B K y / algebraMap B K a := by
+      rw [map_mul, map_pow, map_pow, pow_succ, mul_div_mul_left _ _ (pow_ne_zero f ha0)]
+    rw [key] at this
+    exact this
 
-theorem reduction (u w : B) (e : ℕ) :
-    Ideal.span {u ^ e, w ^ e} ≤ Ideal.span {u, w} ^ e ∧
-    Ideal.span {u ^ e, w ^ e} * (Ideal.span {u, w} ^ e) ^ 1 = (Ideal.span {u, w} ^ e) ^ (1 + 1) := by
-  have h1 : Ideal.span {u ^ e, w ^ e} ≤ Ideal.span {u, w} ^ e := by
-    rw [Ideal.span_le]
-    rintro _ (rfl | rfl)
-    · exact Ideal.pow_mem_pow (Ideal.subset_span (by simp)) e
-    · exact Ideal.pow_mem_pow (Ideal.subset_span (by simp)) e
-  refine ⟨h1, le_antisymm ?_ ?_⟩
-  · rw [pow_succ' _ 1]; exact Ideal.mul_mono_left h1
-  · rw [pow_one, ← pow_mul, Ideal.span_insert, Ideal.span_insert, ← Submodule.add_eq_sup,
-      ← Submodule.add_eq_sup, add_pow, ← Ideal.span_singleton_pow, ← Ideal.span_singleton_pow]
-    set U := Ideal.span {u}
-    set W := Ideal.span {w}
-    rw [Ideal.sum_eq_sup]
-    refine Finset.sup_le fun i hi => ?_
-    refine Ideal.mul_le_left.trans ?_
-    have hi' : i ≤ e * (1 + 1) := Nat.lt_succ_iff.1 (Finset.mem_range.1 hi)
-    have hU : U ≤ U + W := le_sup_left
-    have hW : W ≤ U + W := le_sup_right
-    rcases le_total e i with h | h
-    · calc U ^ i * W ^ (e * (1 + 1) - i) = U ^ e * (U ^ (i - e) * W ^ (e * (1 + 1) - i)) := by
-            rw [← mul_assoc, ← pow_add]; congr 2; omega
-        _ ≤ (U ^ e + W ^ e) * ((U + W) ^ (i - e) * (U + W) ^ (e * (1 + 1) - i)) :=
-            Ideal.mul_mono le_sup_left (Ideal.mul_mono (Ideal.pow_right_mono hU _) (Ideal.pow_right_mono hW _))
-        _ = (U ^ e + W ^ e) * (U + W) ^ e := by rw [← pow_add]; congr 2; omega
-    · calc U ^ i * W ^ (e * (1 + 1) - i) = W ^ e * (U ^ i * W ^ (e - i)) := by
-            rw [mul_left_comm, ← pow_add]; congr 2; omega
-        _ ≤ (U ^ e + W ^ e) * ((U + W) ^ i * (U + W) ^ (e - i)) :=
-            Ideal.mul_mono le_sup_right (Ideal.mul_mono (Ideal.pow_right_mono hU _) (Ideal.pow_right_mono hW _))
-        _ = (U ^ e + W ^ e) * (U + W) ^ e := by rw [← pow_add]; congr 2; omega
+lemma pair_int {p q b : B} {J' : Ideal B} {a : B}
+    (hp : IsIntegral (chart K J' b) (algebraMap B K p / algebraMap B K a))
+    (hq : IsIntegral (chart K J' b) (algebraMap B K q / algebraMap B K a)) :
+    ∀ j ∈ Ideal.span {p, q}, IsIntegral (chart K J' b) (algebraMap B K j / algebraMap B K a) := by
+  intro j hj
+  obtain ⟨c, d, rfl⟩ := Ideal.mem_span_pair.1 hj
+  have hc : ∀ c : B, IsIntegral (chart K J' b) (algebraMap B K c) := fun c =>
+    isIntegral_algebraMap (R := chart K J' b) (A := K) (x := algebraMap B (chart K J' b) c)
+  have := ((hc c).mul hp).add ((hc d).mul hq)
+  rw [map_add, map_mul, map_mul, add_div, mul_div_assoc, mul_div_assoc]
+  exact this
 
-theorem nchart_pow (u w : B) (e : ℕ) (he : 1 ≤ e) {a : B} (ha : algebraMap B K a ≠ 0)
-    (haJ : a ∈ Ideal.span {u, w}) (hae : a ^ e ∈ Ideal.span {u ^ e, w ^ e}) :
-    nchart K (Ideal.span {u ^ e, w ^ e}) (a ^ e) = nchart K (Ideal.span {u, w}) a := by
-  obtain ⟨h1, h2⟩ := reduction u w e
-  have h3 : algebraMap B K (a ^ e) ≠ 0 := by rw [map_pow]; exact pow_ne_zero _ ha
-  have hfg : (Ideal.span {u, w} ^ e).FG :=
-    Submodule.FG.pow (Submodule.fg_span ((Set.finite_singleton w).insert u)) e
-  rw [nchart_eq h1 fun j hj => integral_of_reduction 1 hfg h2 (h1 hae) h3 hj]
-  unfold nchart
-  rw [chart_pow _ e he haJ ha]
-end charts
+lemma pair_pow {p q a : B} {e : ℕ} (he : 1 ≤ e) :
+    nchart K (Ideal.span {p ^ e, q ^ e}) (a ^ e) = nchart K (Ideal.span {p, q}) a := by
+  have hp : p ∈ Ideal.span {p, q} := Ideal.subset_span (by simp)
+  have hq : q ∈ Ideal.span {p, q} := Ideal.subset_span (by simp)
+  have hp' : p ^ e ∈ Ideal.span {p ^ e, q ^ e} := Ideal.subset_span (by simp)
+  have hq' : q ^ e ∈ Ideal.span {p ^ e, q ^ e} := Ideal.subset_span (by simp)
+  apply Set.Subset.antisymm
+  · apply nchart_sub
+    apply pair_int
+    · rw [map_pow, map_pow, ← div_pow]
+      exact (int_of_mem (mem_chart hp)).pow e
+    · rw [map_pow, map_pow, ← div_pow]
+      exact (int_of_mem (mem_chart hq)).pow e
+  · apply nchart_sub
+    apply pair_int
+    · apply IsIntegral.of_pow (n := e) (by omega)
+      rw [div_pow, ← map_pow, ← map_pow]
+      exact int_of_mem (mem_chart hp')
+    · apply IsIntegral.of_pow (n := e) (by omega)
+      rw [div_pow, ← map_pow, ← map_pow]
+      exact int_of_mem (mem_chart hq')
+
+end gen
 
 section node
 open MvPolynomial
-variable (k : Type) [Field k] (m : ℕ)
+variable (k : Type) [Field k] (m e : ℕ)
 
-theorem prime_node (hm : 2 ≤ m) :
-    Prime (X 0 * X 1 - X 2 ^ m : MvPolynomial (Fin 3) k) := by
-  have h : Irreducible ((X 1 : MvPolynomial (Fin 3) k) * X 0 + (- X 2 ^ m)) := by
-    refine irreducible_mul_X_add _ _ 0 (X_ne_zero 1) ?_ ?_ ?_
-    · rw [vars_X]; simp
-    · intro h
-      rw [vars_neg] at h
-      have := vars_pow _ _ h
-      rw [vars_X] at this
-      simp at this
-    · have hp : Prime (X 1 : MvPolynomial (Fin 3) k) := X_prime
-      refine (hp.irreducible.isRelPrime_iff_not_dvd).2 ?_
-      rw [dvd_neg]
-      intro h
-      have := hp.dvd_of_dvd_pow h
-      rw [X_dvd_X] at this
-      simp at this
-  have h2 := h.prime
-  convert h2 using 1
+lemma e3 (hm : 2 ≤ m) (he : 2 ≤ e) (a b c : ℕ) :
+    (a + (e * m - 1) * b + e * c - (a + c / m) - e * (c % m)) / (e * m - 1) = b + c / m := by
+  have h4 : 4 ≤ e * m := Nat.mul_le_mul he hm
+  have hc := Nat.div_add_mod c m
+  generalize c / m = q at *
+  generalize c % m = r at *
+  obtain ⟨f, hf⟩ : ∃ f, e * m = f + 1 := ⟨e * m - 1, by omega⟩
+  have h5 : e * c = f * q + q + e * r := by
+    rw [← hc, mul_add, ← mul_assoc, hf]; ring
+  rw [h5, hf, Nat.add_sub_cancel]
+  apply Nat.div_eq_of_eq_mul_right (by omega)
+  rw [mul_add]; omega
+
+noncomputable def psi : MvPolynomial (Fin 3) k →ₐ[k] MvPolynomial (Fin 2) k :=
+  aeval ![X 0 ^ m * X 1, X 1 ^ (e * m - 1), X 0 * X 1 ^ e]
+
+lemma psi_rel (hm : 2 ≤ m) (he : 2 ≤ e) :
+    psi k m e (X 0 * X 1 - X 2 ^ m) = 0 := by
+  have : 1 ≤ e * m := Nat.mul_pos (by omega) (by omega)
+  obtain ⟨f, hf⟩ : ∃ f, e * m = f + 1 := ⟨e * m - 1, by omega⟩
+  simp only [psi, map_sub, map_mul, map_pow, aeval_X]
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val, mul_pow, ← pow_mul, hf]
+  simp only [Nat.add_sub_cancel]
   ring
 
-theorem dom (hm : 2 ≤ m) : IsDomain (Node k m) := by
-  have hp := prime_node k m hm
-  exact (Ideal.Quotient.isDomain_iff_prime _).2 ((Ideal.span_singleton_prime hp.ne_zero).2 hp)
+lemma psi_mon (a b c : ℕ) : psi k m e (X 0 ^ a * X 1 ^ b * X 2 ^ c) =
+        X 0 ^ (m * a + c) * X 1 ^ (a + (e * m - 1) * b + e * c) := by
+  simp only [psi, map_mul, map_pow, aeval_X]
+  simp only [Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val]
+  ring
 
-/-- The arc sending u, v, t to monomials in two variables. -/
-noncomputable def arc : MvPolynomial (Fin 3) k →ₐ[k] MvPolynomial (Fin 2) k :=
-  aeval ![X 0 ^ 2 * X 1 ^ 3, X 0 ^ (3 * m - 2) * X 1 ^ (2 * m - 3), X 0 ^ 3 * X 1 ^ 2]
+lemma node_mon {R S : Type} [CommRing R] [CommRing S] (f : R →+* S) (x y z : R)
+    (h : f (z ^ m) = f (x * y)) (a b c : ℕ) :
+    f (x ^ (a + c / m) * y ^ (b + c / m) * z ^ (c % m)) = f (x ^ a * y ^ b * z ^ c) := by
+  conv_rhs => rw [← Nat.div_add_mod c m, pow_add, pow_mul]
+  rw [map_mul, map_mul, map_mul, map_mul, map_mul, map_pow _ (z ^ m), h]
+  simp only [map_mul, map_pow]
+  ring
 
-theorem arc_rel (hm : 2 ≤ m) : arc k m (X 0 * X 1 - X 2 ^ m) = 0 := by
-  unfold arc
-  rw [map_sub, map_mul, map_pow, aeval_X, aeval_X, aeval_X]
-  change (X 0 ^ 2 * X 1 ^ 3) * (X 0 ^ (3 * m - 2) * X 1 ^ (2 * m - 3)) - (X 0 ^ 3 * X 1 ^ 2) ^ m = 0
-  rw [mul_pow, ← pow_mul, ← pow_mul, mul_mul_mul_comm, ← pow_add, ← pow_add,
-    show 2 + (3 * m - 2) = 3 * m by omega, show 3 + (2 * m - 3) = 2 * m by omega, sub_self]
+noncomputable def nq : MvPolynomial (Fin 3) k →ₐ[k] Node k m :=
+  Ideal.Quotient.mkₐ k (Ideal.span {(X 0 * X 1 - X 2 ^ m : MvPolynomial (Fin 3) k)})
 
-/-- The arc on the node. -/
-noncomputable def narc (hm : 2 ≤ m) : Node k m →+* MvPolynomial (Fin 2) k :=
-  Ideal.Quotient.lift _ (arc k m).toRingHom (by
+lemma nq_rel : nq k m (X 2 ^ m) = nq k m (X 0 * X 1) := by
+  have h : (X 0 * X 1 - X 2 ^ m : MvPolynomial (Fin 3) k) ∈
+    Ideal.span {(X 0 * X 1 - X 2 ^ m : MvPolynomial (Fin 3) k)} :=
+    Ideal.subset_span (Set.mem_singleton _)
+  exact ((Ideal.Quotient.mk_eq_mk_iff_sub_mem _ _).2 h).symm
+
+noncomputable def sig : MvPolynomial (Fin 2) k →ₗ[k] Node k m :=
+  (basisMonomials (Fin 2) k).constr k (fun s =>
+    nq k m (X 0 ^ (s 0 / m) * X 1 ^ ((s 1 - s 0 / m - e * (s 0 % m)) / (e * m - 1))
+      * X 2 ^ (s 0 % m)))
+
+lemma sig_mon (i j : ℕ) : sig k m e (X 0 ^ i * X 1 ^ j) =
+    nq k m (X 0 ^ (i / m) * X 1 ^ ((j - i / m - e * (i % m)) / (e * m - 1))
+      * X 2 ^ (i % m)) := by
+  have h : (X 0 ^ i * X 1 ^ j : MvPolynomial (Fin 2) k) =
+      basisMonomials (Fin 2) k (Finsupp.single 0 i + Finsupp.single 1 j) := by
+    rw [coe_basisMonomials, X_pow_eq_monomial, X_pow_eq_monomial, monomial_mul, one_mul]
+  rw [h, sig, Module.Basis.constr_basis]
+  simp
+
+lemma sig_psi_mon (hm : 2 ≤ m) (he : 2 ≤ e) (a b c : ℕ) :
+    sig k m e (psi k m e (X 0 ^ a * X 1 ^ b * X 2 ^ c)) =
+      nq k m (X 0 ^ a * X 1 ^ b * X 2 ^ c) := by
+  have h1 : (m * a + c) / m = a + c / m := Nat.mul_add_div (by omega) _ _
+  have h2 : (m * a + c) % m = c % m := Nat.mul_add_mod _ _ _
+  rw [psi_mon, sig_mon, h1, h2, e3 m e hm he]
+  exact node_mon m (nq k m).toRingHom (X 0) (X 1) (X 2) (nq_rel k m) a b c
+
+lemma sig_psi (hm : 2 ≤ m) (he : 2 ≤ e) (p : MvPolynomial (Fin 3) k) :
+    sig k m e (psi k m e p) = nq k m p := by
+  have H : (sig k m e) ∘ₗ (psi k m e).toLinearMap = (nq k m).toLinearMap := by
+    refine (basisMonomials (Fin 3) k).ext fun s => ?_
+    have hs : basisMonomials (Fin 3) k s = X 0 ^ s 0 * X 1 ^ s 1 * X 2 ^ s 2 := by
+      change monomial s 1 = _
+      rw [monomial_eq, Finsupp.prod_fintype _ _ (by simp),
+        Fin.prod_univ_three, C_1, one_mul]
+    rw [hs]
+    exact sig_psi_mon k m e hm he _ _ _
+  exact LinearMap.congr_fun H p
+
+noncomputable def phi (hm : 2 ≤ m) (he : 2 ≤ e) : Node k m →+* MvPolynomial (Fin 2) k :=
+  Ideal.Quotient.lift _ (psi k m e).toRingHom (by
     intro a ha
-    obtain ⟨b, rfl⟩ := Ideal.mem_span_singleton'.1 ha
-    change arc k m _ = 0
-    rw [map_mul, arc_rel k m hm, mul_zero])
+    have : Ideal.span {(X 0 * X 1 - X 2 ^ m : MvPolynomial (Fin 3) k)} ≤
+        RingHom.ker (psi k m e).toRingHom := by
+      rw [Ideal.span_singleton_le_iff_mem]
+      exact psi_rel k m e hm he
+    exact this ha)
 
-theorem narc_u (hm : 2 ≤ m) : narc k m hm (u k m) = X 0 ^ 2 * X 1 ^ 3 := by
-  change arc k m (X 0) = _
-  unfold arc; rw [aeval_X]; rfl
-
-theorem narc_t (hm : 2 ≤ m) : narc k m hm (t k m) = X 0 ^ 3 * X 1 ^ 2 := by
-  change arc k m (X 2) = _
-  unfold arc; rw [aeval_X]; rfl
-
-/-- Polynomials in u and t. -/
-noncomputable def ut : MvPolynomial (Fin 2) k →ₐ[k] MvPolynomial (Fin 3) k := aeval ![X 0, X 2]
-
-theorem arc_ut_injective : Function.Injective (fun g => arc k m (ut k g)) := by
-  let E : (Fin 2 →₀ ℕ) → (Fin 2 →₀ ℕ) := fun s =>
-    Finsupp.single 0 (2 * s 0 + 3 * s 1) + Finsupp.single 1 (3 * s 0 + 2 * s 1)
-  have hE : Function.Injective E := by
-    intro s s' h
-    have h0 := DFunLike.congr_fun h 0
-    have h1 := DFunLike.congr_fun h 1
-    simp [E] at h0 h1
-    ext i
-    fin_cases i
-    · change s 0 = s' 0; omega
-    · change s 1 = s' 1; omega
-  have hmon : ∀ s c, arc k m (ut k (monomial s c)) = monomial (E s) c := by
-    intro s c
-    rw [monomial_eq, Finsupp.prod_fintype _ _ (by simp), Fin.prod_univ_two, map_mul, map_mul, map_mul, map_mul]
-    unfold ut arc
-    simp only [map_pow, aeval_X, aeval_C, MvPolynomial.algebraMap_eq, Matrix.cons_val_zero,
-      Matrix.cons_val_one, Matrix.cons_val]
-    rw [monomial_eq, Finsupp.prod_fintype _ _ (by simp), Fin.prod_univ_two]
-    simp only [E, Finsupp.add_apply, Finsupp.single_apply]
-    simp only [Fin.isValue, if_true, if_false, zero_ne_one, one_ne_zero, add_zero, zero_add]
-    ring
-  have hsum : ∀ g, arc k m (ut k g) = AddMonoidAlgebra.mapDomain E g := by
-    intro g
-    induction g using MvPolynomial.induction_on' with
-    | monomial s c => rw [hmon]; exact (AddMonoidAlgebra.mapDomain_single).symm
-    | add p q hp hq => rw [map_add, map_add, hp, hq]; exact (AddMonoidAlgebra.mapDomain_add _ _ _).symm
-  intro g g' h
-  apply AddMonoidAlgebra.mapDomain_injective hE
-  rw [← hsum, ← hsum]; exact h
-
-theorem narc_injective (hm : 2 ≤ m) : Function.Injective (narc k m hm) := by
-  haveI := dom k m hm
-  have hu : u k m ≠ 0 := by
-    intro h
-    have h1 := narc_u k m hm
-    rw [h, map_zero] at h1
-    exact mul_ne_zero (pow_ne_zero 2 (X_ne_zero 0)) (pow_ne_zero 3 (X_ne_zero 1)) h1.symm
-  have huv : u k m * Ideal.Quotient.mk _ (X 1) = t k m ^ m := by
-    unfold u t
-    rw [← map_mul, ← map_pow]
-    exact Ideal.Quotient.eq.2 (Ideal.mem_span_singleton_self _)
-  have hred : ∀ f : MvPolynomial (Fin 3) k, ∃ (N : ℕ) (g : MvPolynomial (Fin 2) k),
-      u k m ^ N * Ideal.Quotient.mk _ f = Ideal.Quotient.mk _ (ut k g) := by
-    intro f
-    induction f using MvPolynomial.induction_on with
-    | C a => exact ⟨0, C a, by unfold ut; rw [aeval_C, pow_zero, one_mul]; rfl⟩
-    | add p q hp hq =>
-      obtain ⟨N, g, hg⟩ := hp
-      obtain ⟨M, h, hh⟩ := hq
-      refine ⟨N + M, X 0 ^ M * g + X 0 ^ N * h, ?_⟩
-      rw [map_add (ut k), map_mul (ut k), map_mul (ut k), map_pow, map_pow, map_add, map_add, map_mul, map_mul, ← hg, ← hh]
-      have : Ideal.Quotient.mk (Ideal.span {(X 0 * X 1 - X 2 ^ m : MvPolynomial (Fin 3) k)}) (ut k (X 0)) = u k m := by
-        unfold ut; rw [aeval_X]; rfl
-      rw [map_pow, map_pow, this]; ring
-    | mul_X p i hp =>
-      obtain ⟨N, g, hg⟩ := hp
-      have h0 : Ideal.Quotient.mk (Ideal.span {(X 0 * X 1 - X 2 ^ m : MvPolynomial (Fin 3) k)}) (ut k (X 0)) = u k m := by
-        unfold ut; rw [aeval_X]; rfl
-      have h2 : Ideal.Quotient.mk (Ideal.span {(X 0 * X 1 - X 2 ^ m : MvPolynomial (Fin 3) k)}) (ut k (X 1)) = t k m := by
-        unfold ut; rw [aeval_X]; rfl
-      fin_cases i
-      · refine ⟨N, g * X 0, ?_⟩
-        rw [map_mul (ut k), map_mul, map_mul, ← hg, h0, mul_assoc]; rfl
-      · refine ⟨N + 1, g * X 1 ^ m, ?_⟩
-        rw [map_mul (ut k), map_mul, map_mul, ← hg, map_pow, map_pow, h2, ← huv, pow_succ]
-        change _ * (_ * Ideal.Quotient.mk _ (X 1)) = _
-        ring
-      · refine ⟨N, g * X 1, ?_⟩
-        rw [map_mul (ut k), map_mul, map_mul, ← hg, h2, mul_assoc]; rfl
+lemma phi_inj (hm : 2 ≤ m) (he : 2 ≤ e) : Function.Injective (phi k m e hm he) := by
   rw [injective_iff_map_eq_zero]
-  intro b hb
-  obtain ⟨f, rfl⟩ := Ideal.Quotient.mk_surjective b
-  obtain ⟨N, g, hg⟩ := hred f
-  have h1 : arc k m (ut k g) = 0 := by
-    change narc k m hm (Ideal.Quotient.mk _ (ut k g)) = 0
-    rw [← hg, map_mul, hb, mul_zero]
-  have h2 : g = 0 := arc_ut_injective k m (by change arc k m (ut k g) = arc k m (ut k 0); rw [h1]; simp)
-  rw [h2, map_zero, map_zero] at hg
-  exact (mul_eq_zero.1 hg).resolve_left (pow_ne_zero N hu)
+  intro a ha
+  obtain ⟨p, rfl⟩ := Ideal.Quotient.mk_surjective a
+  have h : psi k m e p = 0 := ha
+  have h2 := sig_psi k m e hm he p
+  rw [h, map_zero] at h2
+  exact h2.symm
 
-theorem not_principal (e : ℕ) (hm : 2 ≤ m) (he : 2 ≤ e) (K : Type) [Field K] [Algebra (Node k m) K]
-    [IsFractionRing (Node k m) K] (r : K)
-    (hr : r = algebraMap (Node k m) K (u k m) / algebraMap (Node k m) K (t k m)) :
-    ¬ ∃ s1 ∈ nchart K (Ideal.span {u k m ^ e, t k m}) (t k m),
-          ∃ s2 ∈ nchart K (Ideal.span {u k m ^ e, t k m}) (t k m), s1 + s2 = 1 ∧
-            s1 * r ∈ nchart K (Ideal.span {u k m ^ e, t k m}) (t k m) ∧
-            s2 * r⁻¹ ∈ nchart K (Ideal.span {u k m ^ e, t k m}) (t k m) := by
-  haveI := dom k m hm
+lemma phi_u (hm : 2 ≤ m) (he : 2 ≤ e) : phi k m e hm he (u k m) = X 0 ^ m * X 1 := by
+  change psi k m e (X 0) = _
+  simp [psi]
+
+lemma phi_t (hm : 2 ≤ m) (he : 2 ≤ e) : phi k m e hm he (t k m) = X 0 * X 1 ^ e := by
+  change psi k m e (X 2) = _
+  simp [psi]
+
+lemma int_range {P L K B : Type} [CommRing P] [IsDomain P] [IsIntegrallyClosed P] [Field L]
+    [Algebra P L] [IsFractionRing P L] [Field K] [CommRing B] [Algebra B K]
+    (C : Subalgebra B K) (g : K →+* L) (h : ∀ c ∈ C, ∃ p, algebraMap P L p = g c)
+    {z : K} (hz : IsIntegral C z) : ∃ p, algebraMap P L p = g z := by
+  have hinj := IsFractionRing.injective P L
+  choose f hf using h
+  let i : C →+* P :=
+    { toFun := fun c => f c.1 c.2
+      map_one' := hinj (by rw [hf]; simp)
+      map_mul' := fun x y => hinj (by rw [map_mul, hf, hf, hf]; simp)
+      map_zero' := hinj (by rw [hf]; simp)
+      map_add' := fun x y => hinj (by rw [map_add, hf, hf, hf]; simp) }
+  have : IsIntegral P (g z) :=
+    IsIntegral.map_of_comp_eq i g (by ext c; exact hf c.1 c.2) hz
+  exact IsIntegrallyClosed.isIntegral_iff.1 this
+
+lemma f1 {L : Type} [Field L] {p x y : L} (hx : x ≠ 0) (hy : y ≠ 0) (m e : ℕ) :
+    p * x ^ (m + 1) = y * (y ^ e * (p * (x ^ (m + 2) * y / (x * y ^ (e + 2))))) := by
+  field_simp
+  ring
+
+lemma f2 {L : Type} [Field L] {p x y : L} (hx : x ≠ 0) (hy : y ≠ 0) (m e : ℕ) :
+    p * y ^ (e + 1) = x * (x ^ m * (p * (x ^ (m + 2) * y / (x * y ^ (e + 2)))⁻¹)) := by
+  field_simp
+  ring
+
+lemma f3 {L : Type} [Field L] {c d x y : L} (hx : x ≠ 0) (hy : y ≠ 0) (m e f : ℕ)
+    (hf : m * e = f + 1) :
+    c * x ^ f + d = (c * (x ^ m * y) ^ e + d * (x * y ^ e)) / (x * y ^ e) := by
+  rw [mul_pow, ← pow_mul, hf, pow_succ]
+  field_simp
+
+lemma part4 (hm : 2 ≤ m) (he : 2 ≤ e) (K : Type) [Field K] [Algebra (Node k m) K]
+    [IsFractionRing (Node k m) K] (s1 s2 : K)
+    (h1 : s1 ∈ nchart K (Ideal.span {u k m ^ e, t k m}) (t k m))
+    (h2 : s2 ∈ nchart K (Ideal.span {u k m ^ e, t k m}) (t k m)) (h12 : s1 + s2 = 1)
+    (h3 : s1 * (algebraMap (Node k m) K (u k m) / algebraMap (Node k m) K (t k m)) ∈
+      nchart K (Ideal.span {u k m ^ e, t k m}) (t k m))
+    (h4 : s2 * (algebraMap (Node k m) K (u k m) / algebraMap (Node k m) K (t k m))⁻¹ ∈
+      nchart K (Ideal.span {u k m ^ e, t k m}) (t k m)) : False := by
   let P := MvPolynomial (Fin 2) k
   let L := FractionRing P
-  have hinj : Function.Injective ((algebraMap P L).comp (narc k m hm)) :=
-    (IsFractionRing.injective P L).comp (narc_injective k m hm)
-  let Θ : K →+* L := IsFractionRing.lift hinj
-  have hΘ : ∀ b, Θ (algebraMap (Node k m) K b) = algebraMap P L (narc k m hm b) := fun b =>
-    IsFractionRing.lift_algebraMap hinj b
-  let x : L := algebraMap P L (X 0)
-  let y : L := algebraMap P L (X 1)
-  have hx : x ≠ 0 := by
-    change algebraMap P L _ ≠ 0
-    rw [Ne, IsFractionRing.to_map_eq_zero_iff]; exact X_ne_zero 0
-  have hy : y ≠ 0 := by
-    change algebraMap P L _ ≠ 0
-    rw [Ne, IsFractionRing.to_map_eq_zero_iff]; exact X_ne_zero 1
-  have hu : Θ (algebraMap (Node k m) K (u k m)) = x ^ 2 * y ^ 3 := by
-    rw [hΘ, narc_u, map_mul, map_pow, map_pow]
-  have ht : Θ (algebraMap (Node k m) K (t k m)) = x ^ 3 * y ^ 2 := by
-    rw [hΘ, narc_t, map_mul, map_pow, map_pow]
-  have hC : ∀ c ∈ chart K (Ideal.span {u k m ^ e, t k m}) (t k m), Θ c ∈ (algebraMap P L).range := by
+  have hinj : Function.Injective (algebraMap P L) := IsFractionRing.injective P L
+  have hg0 : Function.Injective ((algebraMap P L).comp (phi k m e hm he)) :=
+    hinj.comp (phi_inj k m e hm he)
+  haveI : IsDomain (Node k m) := (phi_inj k m e hm he).isDomain _
+  let g : K →+* L := IsFractionRing.lift hg0
+  have hg : ∀ b, g (algebraMap (Node k m) K b) = algebraMap P L (phi k m e hm he b) := fun b =>
+    IsFractionRing.lift_algebraMap hg0 b
+  have hx : algebraMap P L (X 0) ≠ 0 := by
+    rw [Ne, map_eq_zero_iff _ hinj]; exact X_ne_zero _
+  have hy : algebraMap P L (X 1) ≠ 0 := by
+    rw [Ne, map_eq_zero_iff _ hinj]; exact X_ne_zero _
+  have hu : g (algebraMap (Node k m) K (u k m)) =
+      algebraMap P L (X 0) ^ m * algebraMap P L (X 1) := by
+    rw [hg, phi_u, ← map_pow, ← map_mul]
+  have ht : g (algebraMap (Node k m) K (t k m)) =
+      algebraMap P L (X 0) * algebraMap P L (X 1) ^ e := by
+    rw [hg, phi_t, ← map_pow, ← map_mul]
+  have hC : ∀ c ∈ chart K (Ideal.span {u k m ^ e, t k m}) (t k m),
+      ∃ p, algebraMap P L p = g c := by
     intro c hc
-    refine Algebra.adjoin_induction (p := fun c _ => Θ c ∈ (algebraMap P L).range) ?_ ?_ ?_ ?_ hc
-    · rintro _ ⟨j, hj, rfl⟩
-      obtain ⟨a, b, rfl⟩ := Ideal.mem_span_pair.1 hj
-      refine ⟨narc k m hm a * (X 0 ^ (2 * e - 3) * X 1 ^ (3 * e - 2)) + narc k m hm b, ?_⟩
+    induction hc using Algebra.adjoin_induction with
+    | mem x hx' =>
+      obtain ⟨j, hj, rfl⟩ := hx'
+      obtain ⟨c, d, rfl⟩ := Ideal.mem_span_pair.1 hj
+      have h4 : 4 ≤ m * e := Nat.mul_le_mul hm he
+      obtain ⟨f, hf⟩ : ∃ f, m * e = f + 1 := ⟨m * e - 1, by omega⟩
+      refine ⟨phi k m e hm he c * X 0 ^ f + phi k m e hm he d, ?_⟩
+      have := f3 (c := algebraMap P L (phi k m e hm he c)) (d := algebraMap P L (phi k m e hm he d))
+        hx hy m e f hf
+      rw [← hu, ← ht, ← hg, ← hg] at this
       rw [map_div₀, map_add (algebraMap (Node k m) K), map_mul (algebraMap (Node k m) K),
-        map_mul (algebraMap (Node k m) K), map_pow (algebraMap (Node k m) K), map_add Θ, map_mul Θ,
-        map_mul Θ, map_pow Θ, hu, ht, hΘ, hΘ, map_add, map_mul, map_mul, map_pow, map_pow]
-      change _ * (x ^ _ * y ^ _) + _ = _
-      rw [eq_div_iff (mul_ne_zero (pow_ne_zero 3 hx) (pow_ne_zero 2 hy)), mul_pow, ← pow_mul, ← pow_mul,
-        show 2 * e = (2 * e - 3) + 3 by omega, show 3 * e = (3 * e - 2) + 2 by omega, pow_add x, pow_add y,
-        show (2 * e - 3 + 3) - 3 = 2 * e - 3 by omega, show (3 * e - 2 + 2) - 2 = 3 * e - 2 by omega]
-      ring
-    · intro b; exact ⟨_, (hΘ b).symm⟩
-    · intro a b _ _ ha hb; rw [map_add]; exact Subring.add_mem _ ha hb
-    · intro a b _ _ ha hb; rw [map_mul]; exact Subring.mul_mem _ ha hb
-  have hN : ∀ c ∈ nchart K (Ideal.span {u k m ^ e, t k m}) (t k m), ∃ p : P, algebraMap P L p = Θ c := by
-    rintro c ⟨p, hp, hc⟩
-    let C := chart K (Ideal.span {u k m ^ e, t k m}) (t k m)
-    let ψ : C →+* (algebraMap P L).range := (Θ.comp (algebraMap C K)).codRestrict _ (fun c => hC c.1 c.2)
-    have h1 : IsIntegral (algebraMap P L).range (Θ c) := by
-      refine ⟨p.map ψ, hp.map ψ, ?_⟩
-      rw [Polynomial.eval₂_map]
-      have h2 := congrArg Θ hc
-      rw [map_zero, Polynomial.hom_eval₂] at h2
-      have h5 : (algebraMap (algebraMap P L).range L).comp ψ = Θ.comp (algebraMap C K) := by
-        ext a; rfl
-      rw [h5]
-      exact h2
-    have h2 : IsIntegral P (Θ c) := by
-      obtain ⟨q, hq, hqc⟩ := h1
-      let ε : P ≃+* (algebraMap P L).range :=
-        RingEquiv.ofBijective (algebraMap P L).rangeRestrict
-          ⟨fun a b hab => IsFractionRing.injective P L (congrArg Subtype.val hab),
-            (algebraMap P L).rangeRestrict_surjective⟩
-      refine ⟨q.map ε.symm.toRingHom, hq.map _, ?_⟩
-      rw [Polynomial.eval₂_map]
-      convert hqc using 2
-      ext a
-      obtain ⟨b, rfl⟩ := ε.surjective a
-      change algebraMap P L (ε.symm (ε b)) = algebraMap P L b
-      rw [ε.symm_apply_apply]
-    exact IsIntegrallyClosed.isIntegral_iff.1 h2
-  have hΘr : Θ r = y / x := by
-    rw [hr, map_div₀, hu, ht, div_eq_div_iff (mul_ne_zero (pow_ne_zero 3 hx) (pow_ne_zero 2 hy)) hx]; ring
-  rintro ⟨s1, h1, s2, h2, h12, h3, h4⟩
-  obtain ⟨p1, hp1⟩ := hN s1 h1
-  obtain ⟨p2, hp2⟩ := hN s2 h2
-  obtain ⟨q1, hq1⟩ := hN _ h3
-  obtain ⟨q2, hq2⟩ := hN _ h4
-  have hPinj := IsFractionRing.injective P L
-  have e1 : p1 * X 1 = q1 * X 0 := by
-    apply hPinj
-    rw [map_mul, map_mul, hp1, hq1, map_mul, hΘr]
-    change Θ s1 * y = Θ s1 * (y / x) * x
-    rw [mul_assoc, div_mul_cancel₀ _ hx]
-  have e2 : p2 * X 0 = q2 * X 1 := by
-    apply hPinj
-    rw [map_mul, map_mul, hp2, hq2, map_mul, map_inv₀, hΘr]
-    change Θ s2 * x = Θ s2 * (y / x)⁻¹ * y
-    rw [inv_div, mul_assoc, div_mul_cancel₀ _ hy]
-  have e3 : p1 + p2 = 1 := by
-    apply hPinj
-    rw [map_add, map_one, hp1, hp2, ← map_add, h12, map_one]
-  have hX0 : Prime (X 0 : P) := X_prime
-  have hX1 : Prime (X 1 : P) := X_prime
-  have d1 : (X 0 : P) ∣ p1 := (hX0.dvd_or_dvd (Dvd.intro_left q1 e1.symm)).resolve_right (by
-    rw [X_dvd_X]; simp)
-  have d2 : (X 1 : P) ∣ p2 := (hX1.dvd_or_dvd (Dvd.intro_left q2 e2.symm)).resolve_right (by
-    rw [X_dvd_X]; simp)
-  obtain ⟨a, rfl⟩ := d1
-  obtain ⟨b, rfl⟩ := d2
-  have := congrArg (constantCoeff (R := k) (σ := Fin 2)) e3
+        map_mul (algebraMap (Node k m) K), map_pow (algebraMap (Node k m) K), map_add g,
+        map_mul g, map_mul g, map_pow g, ← this, hg, hg]
+      exact (map_add (algebraMap P L) _ _).trans (congrArg (· + _)
+        ((map_mul (algebraMap P L) _ _).trans (congrArg (_ * ·) (map_pow (algebraMap P L) _ _))))
+    | algebraMap r => exact ⟨_, (hg r).symm⟩
+    | add x y _ _ hx hy =>
+      obtain ⟨p, hp⟩ := hx
+      obtain ⟨q, hq⟩ := hy
+      exact ⟨p + q, by rw [map_add, map_add, hp, hq]⟩
+    | mul x y _ _ hx hy =>
+      obtain ⟨p, hp⟩ := hx
+      obtain ⟨q, hq⟩ := hy
+      exact ⟨p * q, by rw [map_mul, map_mul, hp, hq]⟩
+  obtain ⟨p1, hp1⟩ := int_range _ g hC h1
+  obtain ⟨p2, hp2⟩ := int_range _ g hC h2
+  obtain ⟨p3, hp3⟩ := int_range _ g hC h3
+  obtain ⟨p4, hp4⟩ := int_range _ g hC h4
+  rw [map_mul, map_div₀, hu, ht, ← hp1] at hp3
+  rw [map_mul, map_inv₀, map_div₀, hu, ht, ← hp2] at hp4
+  have q3 : p1 + p2 = 1 := by
+    apply hinj
+    rw [map_add, hp1, hp2, ← map_add, h12, map_one, map_one]
+  clear hC hu ht h1 h2 h3 h4
+  obtain ⟨m', hm'⟩ : ∃ m', m = m' + 2 := ⟨m - 2, by omega⟩
+  obtain ⟨e', he'⟩ : ∃ e', e = e' + 2 := ⟨e - 2, by omega⟩
+  rw [hm', he'] at hp3 hp4
+  have q1 : p1 * X 0 ^ (m' + 1) = X 1 * (X 1 ^ e' * p3) := by
+    apply hinj
+    rw [map_mul, map_mul, map_mul, map_pow, map_pow, hp3]
+    exact f1 hx hy m' e'
+  have q2 : p2 * X 1 ^ (e' + 1) = X 0 * (X 0 ^ m' * p4) := by
+    apply hinj
+    rw [map_mul, map_mul, map_mul, map_pow, map_pow, hp4]
+    exact f2 hx hy m' e'
+  have ne : ∀ i j : Fin 2, i ≠ j → ¬ (X i : MvPolynomial (Fin 2) k) ∣ X j := by
+    intro i j hij h
+    rw [X_dvd_X] at h
+    simp_all
+  have pr : ∀ i : Fin 2, Prime (X i : MvPolynomial (Fin 2) k) := fun i => X_prime
+  have d1 : (X 1 : MvPolynomial (Fin 2) k) ∣ p1 := by
+    rcases (pr 1).dvd_or_dvd (Dvd.intro _ q1.symm) with h | h
+    · exact h
+    · exact absurd ((pr 1).dvd_of_dvd_pow h) (ne 1 0 (by decide))
+  have d2 : (X 0 : MvPolynomial (Fin 2) k) ∣ p2 := by
+    rcases (pr 0).dvd_or_dvd (Dvd.intro _ q2.symm) with h | h
+    · exact h
+    · exact absurd ((pr 0).dvd_of_dvd_pow h) (ne 0 1 (by decide))
+  obtain ⟨a, ha⟩ := d1
+  obtain ⟨b, hb⟩ := d2
+  rw [ha, hb] at q3
+  have := congrArg (constantCoeff (σ := Fin 2) (R := k)) q3
+  rw [map_add, map_mul, map_mul, constantCoeff_X, constantCoeff_X, map_one] at this
   simp at this
+
 end node
+end OMA_Helpers
 
-end OMA.P_mo_27935
-
-open OMA.P_mo_27935
-
+open OMA.S_mo_27935 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_27935.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro A B K _ _ _ _ φ I a
-    exact chart_map φ I (φ a)
+    apply le_antisymm
+    · apply Algebra.adjoin_le
+      rintro _ ⟨j, hj, rfl⟩
+      change j ∈ Submodule.span B _ at hj
+      induction hj using Submodule.span_induction with
+      | mem x hx =>
+        obtain ⟨i, hi, rfl⟩ := hx
+        exact Algebra.subset_adjoin ⟨i, hi, rfl⟩
+      | zero => simp
+      | add x y _ _ hx hy => rw [map_add, add_div]; exact add_mem hx hy
+      | smul c x _ hx =>
+        rw [smul_eq_mul, map_mul, mul_div_assoc]
+        exact mul_mem (Subalgebra.algebraMap_mem _ c) hx
+    · apply Algebra.adjoin_mono
+      rintro _ ⟨i, hi, rfl⟩
+      exact ⟨φ i, Ideal.mem_map_of_mem φ hi, rfl⟩
   · intro B K _ _ _ J J' n hfg hle hr
-    exact ⟨fun a ha h0 => nchart_eq hle fun j hj => integral_of_reduction n hfg hr (hle ha) h0 hj,
-      fun a ha h0 => covering n hr ha h0⟩
-  · intro B K _ _ _ J e he a haJ ha
-    exact chart_pow J e he haJ ha
+    refine ⟨fun a ha ha0 => ?_, fun a ha ha0 => red_one hr ha ha0⟩
+    apply Set.Subset.antisymm
+    · exact nchart_sub fun j hj => int_of_mem (mem_chart (hle hj))
+    · exact nchart_sub fun j hj => red_int hfg hle hr ha ha0 hj
+  · intro B K _ _ _ J e he a ha ha0
+    exact pow_eq he ha ha0
   · intro A B K _ _ _ _ φ x s u e j he hx hu hs
-    have h1 : (Ideal.span {x, s ^ (e * j)}).map φ = Ideal.span {u ^ e, (φ s ^ j) ^ e} := by
-      rw [Ideal.map_span, Set.image_pair, hx, map_pow, ← pow_mul, mul_comm j e]
-    have h2 : algebraMap B K (φ s ^ j) ≠ 0 := by rw [map_pow]; exact pow_ne_zero _ hs
-    have h3 : φ (s ^ (e * j)) = (φ s ^ j) ^ e := by rw [map_pow, ← pow_mul, mul_comm j e]
-    rw [h1, hx, h3]
-    exact ⟨nchart_pow u _ e he hu (Ideal.subset_span (by simp)) (Ideal.subset_span (by simp)),
-      nchart_pow u _ e he h2 (Ideal.subset_span (by simp)) (Ideal.subset_span (by simp))⟩
+    have h : (Ideal.span {x, s ^ (e * j)}).map φ = Ideal.span {u ^ e, (φ s ^ j) ^ e} := by
+      rw [Ideal.map_span, Set.image_pair, hx, map_pow, ← pow_mul, mul_comm e j]
+    rw [h, hx, map_pow, mul_comm e j, pow_mul]
+    exact ⟨pair_pow he, pair_pow he⟩
   · intro k _ m e hm he
-    refine ⟨dom k m hm, fun K _ _ _ => ?_⟩
-    exact not_principal k m e hm he K _ rfl
+    refine ⟨(phi_inj k m e hm he).isDomain _, ?_⟩
+    intro K _ _ _ r
+    rintro ⟨s1, h1, s2, h2, h12, h3, h4⟩
+    exact part4 k m e hm he K s1 s2 h1 h2 h12 h3 h4

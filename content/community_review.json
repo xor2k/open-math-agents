@@ -25238,6 +25238,36 @@
     "mradon1337"
    ],
    "issue": 197245
+  },
+  "mo-360297": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/360297,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197376"
+   ],
+   "reason": "Community review (issue 197376): **Lean (`main`):** `∀ (n) f δ ε, walshNorm f = δ*√(2^n) → 0 ε → ε ≤ 1-δ → ∃ g, hamming f g ≤ ε*2^n ∧ walshNorm f + c*ε*√(2^n) ≤ walshNorm g` **Source:** \"does there exist h differing from f on at most eps N coordinates with W(h) = W(f)+Omega(eps) sqrt N, for all eps = 1-delta?\" (https://mathoverflow.net/questions/360297, 2020-05-14) **Why:** Omega(eps) is asymptotic for constant eps; the formalization demands one c for all n and all eps0, including eps*2^n1 where g must equal f, so it is false for trivial reasons (the proof uses n=1). The disproof does not touch the intended question. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197376
+  },
+  "mo-184588": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/184588",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197378"
+   ],
+   "reason": "Community review (issue 197378): **Lean (`main`):** ∀ε0 ∃ t∈(0,ε), ‖t•x‖ ≤ 1 **Source:** \"φ_K(x):= inf{t0 : tx∈K}. Is there some results linking regularity of φ_K to ∂K?\" https://mathoverflow.net/questions/184588 (2014-10-16) **Why:** Exploits the mis-typed gauge definition (inf is 0); regularity question untouched. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197378
   }
  },
  "known": {
@@ -46926,6 +46956,257 @@
     "mradon1337"
    ],
    "issue": 197289
+  },
+  "mo-418320": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/418320",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197335"
+   ],
+   "reason": "Community review (issue 197335): **Lean (`main`):** `(hasAlgorithm noParameters ↔ hasAlgorithm b) ∧ (definesIntegers b → definesIntegers noParameters)` **Source:** Emil Jeřábek's comment, 2022-03-17 (https://mathoverflow.net/questions/418320): \"Fix ξ∈R=O_K such that K=Q(ξ). Then given a system of polynomials p∈R[x_1..x_n], introduce a new variable z for ξ ... add the minimal polynomial f_ξ ... solvable over R iff the original system is\". The asker replied \"that answers my question!\". The Lean header credits these comments. **Why:** Part 1 (coefficient elimination) is exactly this comment, which predates the PR. The same argument is a reduction from parameters in R to integer polynomials, which covers the addendum part. Checked via the Stack Exchange API (2022-03-17): Emil Jeřábek: \"Fix $\\xi\\in R=O_K$ such that $K=\\mathbb Q(\\xi)$. Then given a system of polynomials $p\\in R[x_1,\\dots,x_n]$, introduce a new variable $z$ for $\\xi$, write each $p$ as a polynomial in $\\mathbb Q[x_1,\\dots,x_n,z]$, add to the system the minimal polynomial $f_\\xi\\in\\mathbb Q[z]$ of $\\xi$ ...\"; the asker Fedya the same day: \"Thanks [@]EmilJeřábek, that answers my question!\" _AI-assisted review (Claude); the quoted Lean lines and source text…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197335
+  },
+  "mo-429379": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/429379,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197336"
+   ],
+   "reason": "Community review (issue 197336): **Lean (`main`):** `∃ T : TopologicalSpace Diffs, Dense {f | weaklyMixing f} ∧ IsGδ {f | weaklyMixing f}` (disproved) **Source:** The Lean header says \"Anthony Quas answered the mathematical question in the MathOverflow comments\" (https://mathoverflow.net/questions/429379, 2022). **Why:** A length-preserving C¹ circle diffeomorphism is a rotation or a reflection. Neither is weakly mixing, so the set is empty and cannot be dense. The comment predates the PR. I did not fetch the comment text. Checked via the Stack Exchange API: Anthony Quas, 2022-08-29: \"Homeomorphisms of the circle are never weak mixing.\" and 2022-08-30 the argument: \"Given an orientation-preserving homeomorphism, it has a rotation number $a$. If $a$ is irrational, there is a factor map from $T$ to a rigid rotation by $a$. That precludes weak mixing. If $a$ is rational, any ergodic invariant measure is supported on a periodic orbit so is not weak-mixing. If $T$ is orientation-reversing, then $T^2$ ...\" Every C¹ diffeomorphism is a homeomorphism, so the set of weakly mixing maps in `main` is empty and cannot be dense. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the reposit…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197336
+  },
+  "mo-434956": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/194690"
+   ],
+   "reason": "Community review (issue 194690): #### Lean statement (statements/mo-434956.lean) [code] #### MathOverflow quotes (Stack Exchange API) Question (Gordhob Brain, 2022-11-20): Proof. From the implicit function theorem, the set $\\Phi^{-1}\\left(y_0\\right)$ is a $C^1$ submanifold near $x_0$ with tangent space the kernel of $T \\Phi\\left(x_0\\right)$. [...] Can someone please explain the following sentence? [...] Edit: Thanks again. I think now I understand the proof. Comment by Igor Khavkine (2022-11-20): The sentence you highlighted in bold is completely analogous to the finite dimensional implicit function theorem, I don't see what is there to explain. The terminology \"splitting kernel\" I guess is not the only way to phrase it. I believe it is simply a necessary hypothesis to apply the Banach space version of the implicit function theorem, that $X = T_{x_0}X \\cong \\ker T\\Phi(x_0) \\times Z$, where $Z\\subset T_{x_0}X$ complements $\\ker T\\Phi(x_0)$. In general Banach spaces, not all subspaces are complemented. Comment by Gordhob Brain (2022-11-20): Thanks so much. Comment by Jochen Wengenroth (2022-11-21): Instead of surjective with splitting kernel you can also say that $T\\phi(x_0)$ has a continuous linear right inverse. #…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "eltociear"
+   ],
+   "issue": 194690
+  },
+  "mo-102180": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/102180",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197338"
+   ],
+   "reason": "Community review (issue 197338): **Lean (`main`):** `∀ m n d Γ, CliffordRel Γ → (spin antisymmetric) ∧ (bracket relations for all indices)` **Source:** Answer 102407, 2012-07-16 (https://mathoverflow.net/questions/102180): \"You start with a real vector space V with a symmetric bilinear form g and construct the corresponding Clifford algebra Cl(V,g)\" and the spin generators give a so(V,g) representation for any signature. **Why:** The question asks whether the construction works for arbitrary m. The answer shows it does, for any signature. The formal statement is the general-signature case, with the commutator typo fixed to an anticommutator. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "drdedge",
+    "mradon1337"
+   ],
+   "issue": 197338
+  },
+  "mo-497810": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/194691"
+   ],
+   "reason": "Community review (issue 194691): #### Lean statement (statements/mo-497810.lean) [code] #### MathOverflow quotes (Stack Exchange API) Question (User5678, 2025-07-16): Can anyone help me to find references for the statement: Let $H$ be a connected semisimple real algebraic group with Lie algebra $\\mathfrak{h}$. Let $\\Gamma$ be a discrete group, and suppose $\\rho : \\Gamma \\rightarrow H$ is a homomorphism such that $\\rho(\\Gamma)$ is Zariski dense in $H$. Then $\\{ x \\in \\mathfrak{h} \\ : \\ \\operatorname{Ad}(\\rho(\\gamma)) \\cdot x = x \\ \\forall \\gamma \\in \\Gamma \\} = \\{ 0 \\}.$ Comment by Theo Johnson-Freyd (2025-07-16): For each $x \\in \\mathfrak{h}$, the subgroup $\\{h \\in H : \\mathrm{Ad}(h)x = x\\} \\subset H$ is Zariski-closed. So if it contains $\\Gamma$, then it is all of $H$. In other words, if $x$ is fixed by $\\Gamma$, then $x$ is fixed by all of $H$. But $H$ is semisimple, so its adjoint action has no nonzero fixed points. #### Explanation The asker does not pose an open problem: they ask for a reference for a statement they already believe, and `main` is that statement verbatim. On the same day Theo Johnson-Freyd's comment gave a complete two-line proof (stabilizer of x is Zariski closed, so it contains H; semisimple…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "eltociear"
+   ],
+   "issue": 194691
+  },
+  "mo-220025": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/194692"
+   ],
+   "reason": "Community review (issue 194692): #### Lean statement (statements/mo-220025.lean) [code] #### MathOverflow quotes (Stack Exchange API) Question (2015-10-05): Suppose that there exists an open subset $U \\subset X$ and a morphism $f:\\mathrm{Spec}(A) \\to U$. Then, is it true that for all but finitely many $i \\in I$, there exists a morphism $f_i:\\mathrm{Spec}(A_i) \\to U$ such that its composition with the natural morphism $\\mathrm{Spec}(A) \\to \\mathrm{Spec}(A_i)$ is simply $f$? [...] I do not know if this question is obvious but was unable to find a reference or counterexample. Comment by Jason Starr (2015-10-05): The Yoneda functor of a finitely presented morphism is limit preserving. I think this is what you are asking about, cf. EGA IV_3, Section 8. #### Explanation The asker requested a reference or counterexample; Jason Starr's comment on the same day supplied it: U → Spec R is of finite presentation (open in a noetherian projective R-scheme over a noetherian base), so Hom_R(Spec –, U) commutes with filtered colimits of R-algebras (EGA IV 8.14.2 / 8.8.2, Stacks 01ZC), which gives f_i for all sufficiently large i. The Lean statement adopts exactly this \"for all sufficiently large i\" reading and its own Remark says…",
+   "reporter": "jswiergo",
+   "confirmed_by": [
+    "CydeWeys",
+    "eltociear"
+   ],
+   "issue": 194692
+  },
+  "mo-230187": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/230187",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197339"
+   ],
+   "reason": "Community review (issue 197339): **Lean (`main`):** `(∃ p, StrictPartial n p ∧ ¬ Crepant p) ∧ ∃ p q, StrictPartial n p ∧ StrictPartial n q ∧ Crepant p ∧ Crepant q ∧ p ≠ q` **Source:** Answer 230256, 2016-02-05 (https://mathoverflow.net/questions/230187): \"This is a partial resolution, but it is not crepant.\" It also has the lemma that every partial resolution intermediate to the crepant resolution is crepant. **Why:** The answer already gives both parts: not all partial resolutions are crepant, and the intermediate ones are all crepant, so there are several. The toric encoding only restates this. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197339
+  },
+  "mo-376267": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/376267",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197340"
+   ],
+   "reason": "Community review (issue 197340): **Lean (`main`):** `IsGreatest {k | ...visibleVertices...} (2 * N - 4)` **Source:** Answer 376359, 2020-11-13 (https://mathoverflow.net/questions/376267): \"your question is equivalent to 'what is the maximal number of vertices of a polyhedron with N faces' ... the answer here is 2N-4\". **Why:** The answer states exactly the formal claim with the same projective-transform argument, and cites a paper for 2N-4. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197340
+  },
+  "mo-420702": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/420702,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197341"
+   ],
+   "reason": "Community review (issue 197341): **Lean (`main`):** `P.map f ≠ ⊤ → (P.map f).height ≤ P.height` **Source:** \"Serre (1957) proved ... If P is a prime ideal in a regular ring, then the superheight of P is equal to codim P\" (https://mathoverflow.net/questions/420702, 2022-04-20). The question itself notes this generalizes (*). **Why:** The formal claim is the special case (*) of Serre's theorem, which the question cites. The asker only wanted a direct proof. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197341
+  },
+  "oeis-a068232": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/197342"
+   ],
+   "reason": "Community review (issue 197342): **Lean (`main`):** `∀ n ≥ 1, ∃ i, ∀ j n, Nat.nth Nat.Prime (i + j) % 12 = 1` **Source:** OEIS A068232: \"Dickson's conjecture implies that a(n) exists for all n.\" Shiu, \"Strings of congruent primes\", J. London Math. Soc. 61 (2000), proves unconditionally that arbitrarily long runs of consecutive primes in any admissible residue class exist. The proof file cites it. **Why:** The theorem is known unconditionally from Shiu (2000), before the entry (2002) and before the PR. I did not open the paper. mo-409940: FAITHFUL mo-180210: FAITHFUL mo-300337: FAITHFUL mo-228203: FAITHFUL mo-446857: FAITHFUL mo-373137: FAITHFUL mo-497448: FAITHFUL arxiv-2303.16512: FAITHFUL mo-294229: FAITHFUL _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197342
+  },
+  "mo-385215": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/385215",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197344"
+   ],
+   "reason": "Community review (issue 197344): **Lean (`main`):** `omega q t (E q t (omega t q f)) = E t⁻¹ q⁻¹ f` **Source:** Answer 386012, 2021-03-10 (https://mathoverflow.net/questions/385215): \"a proof of the result ... is outlined in example (= exercise) 2 of Section VI.3\" of Macdonald's Symmetric Functions and Hall Polynomials (2nd ed.). **Why:** The identity is Macdonald (3.9), and the answer points to a proof outline in the book. It predates the PR. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197344
+  },
+  "mo-424041": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/424041",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197345"
+   ],
+   "reason": "Community review (issue 197345): **Lean (`main`):** `(R * R.transpose).det ≠ 0 → (∀ i, 0 weights R i) → ∀ x, (∀ i, 0 ≤ (V.mulVec x) i) → x = 0` **Source:** answer 424098 (2022-06-06, https://mathoverflow.net/questions/424041): \"Suppose that det M_{J,J} ≠ 0 for some set J ⊆ [n] of cardinality |J| = k ... Suppose also that Mc = 0 for some c ... c_j ≥ 0 for all j and c_j 0 for all j ∈ J. Then the zero vector is the only vector that has nonnegative inner product with every v_m.\" **Why:** det(R Rᵀ) ≠ 0 forces det M_JJ = det(V_J)² ≠ 0, and the weights w lie in ker R, so V_J Vᵀ w = 0 gives Vᵀw = 0, i.e. M w = 0 with w 0. That is the answer's criterion with c = w, so the Lean claim is a special case of the posted answer. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197345
+  },
+  "mo-79716": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/197346"
+   ],
+   "reason": "Community review (issue 197346): **Lean (`main`):** `main : ... Continuous T → (∀ x k, 1 ≤ k → T^[k] x ≠ x) → ∀ n, 1 ≤ n → ∃ U, IsOpen U ∧ IsMarker T n U` (disproved) **Source:** Tsukamoto-Tsutaya-Yoshinaga, \"G-index, topological dynamics and marker property\", arXiv:2012.15372 (2020-12-30): \"we construct a free dynamical system which does not have the marker property. This solves a problem which has been open for several years.\" The proof header itself says it follows this paper. PR 174520 was opened 2026. **Why:** A published paper already refutes the formal claim (a free, i.e. aperiodic, system without markers). The MO page lists neither paper nor answer, so this is literature-known only. Checked on arXiv: arXiv:2012.15372 (published 2020-12-30), abstract: \"As an application, we construct a free dynamical system which does not have the marker property. This solves a problem which has been open for several years.\" _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197346
+  },
+  "mo-404289": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/404289,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197382"
+   ],
+   "reason": "Community review (issue 197382): **Lean (`main`):** `Martingale X ℱ μ → Martingale X (Filtration.natural X hX) μ` **Source:** m7e comment 2021-09-19: \"If G_t is the natural filtration, then G_t ⊂ F_t ... So you would have E(X_t|G_s)=E(E(X_t|F_s)|G_s)=E(X_s|G_s)=X_s.\" (https://mathoverflow.net/questions/404289, via StackExchange API; asker replies \"Oh, no wonder I couldnt come up with anything\") **Why:** The comment already proves exactly the formal claim (no such example exists) before the PR (#166583). Checked via the Stack Exchange API (2021-09-19): m7e: \"If $\\mathcal{G}_t$ is the natural filtration, then $\\mathcal{G}_t\\subset\\mathcal{F}_t$ because for all $s\\leq t$, $X_s$ is $\\mathcal{F}_s\\subset\\mathcal{F}_t$-measurable. So you would have $E(X_t|\\mathcal{G}_s)=E(E(X_t|\\mathcal{F}_s)|\\mathcal{G_s})=E(X_s|\\mathcal{G}_s)=X_s$\"; the asker the same day: \"Oh, no wonder I couldnt come up with anything. I missed this, thanks!\" _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197382
+  },
+  "mo-476317": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/476317",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197383"
+   ],
+   "reason": "Community review (issue 197383): **Lean (`main`):** `∃ e : ((kernel d) ⊗ X) ≅ kernel h, e.hom ≫ kernel.ι h = ((kernel.ι d) ▷ X) ≫ (λ_ X).hom` **Source:** Nulhomologous comment 2024-08-04: \"The short answer to your question is yes ... we have a functorial map from the tensor product of the kernel to the kernel of the tensor product ... This map is epi by the adjointness of the tensor product. The mono part is from the previous property.\" (https://mathoverflow.net/questions/476317) **Why:** Answered with the adjointness argument and the result is Deligne-Milne Prop. 1.17 itself; the Lean proof uses the same adjunction. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197383
+  },
+  "mo-441614": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/441614,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197384"
+   ],
+   "reason": "Community review (issue 197384): **Lean (`main`):** `IsIdempotentComplete (Cᵒᵖ ⥤ Type w) ∧ IsIdempotentComplete (Karoubi C)` **Source:** \"In Cauchy completion in category theory, Bordeaux and Dejean give the following theorem ... (2) ... idempotent-complete\" and \"which itself comes from $\\hat{C}$ being co-complete\" (https://mathoverflow.net/questions/441614, asked 2023-02-25). **Why:** The question already cites the theorem and its proof route; the Lean proof is a Mathlib lemma. The open ask (a more direct proof) is not a mathematical claim. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197384
+  },
+  "mo-265674": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/265674,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197385"
+   ],
+   "reason": "Community review (issue 197385): **Lean (`main`):** `∃ A' B' b', feas A B b C D γ = {z | A'.mulVec z.1 + B'.mulVec (cast z.2) ≤ b'}` (p+q+q rows) **Source:** \"you can replace them by two inequality constraints: $Cx+Dy\\leq \\gamma$ and $-Cx-Dy\\leq -\\gamma$\" (answer 266041, https://mathoverflow.net/questions/265674, posted 2017-03-31). **Why:** The answer already gives exactly this reduction; the Lean proof is the same stacking. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197385
+  },
+  "mo-253840": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/253840",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197386"
+   ],
+   "reason": "Community review (issue 197386): **Lean (`main`):** `lower k alpha ≤ f k alpha y ∧ f k alpha y ≤ 1` for y_i ≥ 1 **Source:** Answer 254388 (2016-11-10): \"Note that 1 ≤ Y_i ∞ ... 1/[1+(1/(1+k))^{α/2}]^{k+1} ≤ 1/Z_k ≤ 1\" https://mathoverflow.net/questions/253840 **Why:** Formalizes exactly the bound already given in the answer; the expectation question itself is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197386
   }
  },
  "checked": {

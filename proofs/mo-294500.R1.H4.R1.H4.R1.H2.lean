@@ -1,970 +1,849 @@
 import OMAReductions.R_mo_294500_R1_H4_R1_H4_R1
+import Mathlib
 
--- Step mo-294500.R1.H4.R1.H4.R1.H2: hypothesis H2 of reduction mo-294500.R1.H4.R1.H4.R1
 -- Credit: @ordinarybob
 
-open MeasureTheory Set Metric Filter Topology OMA.S_mo_294500
-open scoped ContDiff ENNReal NNReal RealInnerProductSpace
+-- Credit: @bigdegenenergy
 
-section Helpers
+namespace OMA.P_mo_294500_R1_H4_R1_H4_R1_H2
 
-private lemma euclidean_hausdorff_bounds (d : ℕ) (E : Set (Space d)) :
-    volume E ≤ Measure.hausdorffMeasure (d : ℝ) E ∧
-    Measure.hausdorffMeasure (d : ℝ) E ≤
-      ENNReal.ofReal ((Real.sqrt d) ^ d) * volume E := by
-  let e : Space d ≃ᵐ (Fin d → ℝ) := (MeasurableEquiv.toLp 2 (Fin d → ℝ)).symm
-  have hvp : MeasurePreserving e volume volume :=
-    EuclideanSpace.volume_preserving_symm_measurableEquiv_toLp (Fin d)
-  have hvol_eq : volume (e '' E) = volume E := by
-    have hpre : e ⁻¹' (e '' E) = E := Set.preimage_image_eq E e.injective
-    rw [← hvp.measure_preimage_emb e.measurableEmbedding, hpre]
-  have hpi : (Measure.hausdorffMeasure (d : ℝ) : Measure (Fin d → ℝ)) = volume := by
-    have h := hausdorffMeasure_pi_real (ι := Fin d)
-    simpa [Fintype.card_fin] using h
-  have hlip1 : LipschitzWith 1 e := by
-    refine LipschitzWith.of_dist_le_mul fun x y => ?_
-    simp only [NNReal.coe_one, one_mul, dist_eq_norm]
-    change ‖(WithLp.equiv 2 (Fin d → ℝ)) x - (WithLp.equiv 2 (Fin d → ℝ)) y‖ ≤ ‖x - y‖
-    rw [pi_norm_le_iff_of_nonneg (norm_nonneg (x - y))]
-    intro i
-    simpa using PiLp.norm_apply_le (x - y) i
-  let c : ℝ≥0 := ⟨Real.sqrt d, Real.sqrt_nonneg d⟩
-  have hlip2 : LipschitzWith c e.symm := by
-    refine LipschitzWith.of_dist_le_mul fun x y => ?_
-    rw [dist_eq_norm, dist_eq_norm]
-    change ‖(WithLp.equiv 2 (Fin d → ℝ)).symm x - (WithLp.equiv 2 (Fin d → ℝ)).symm y‖ ≤
-      Real.sqrt d * ‖x - y‖
-    have hsq : ‖(WithLp.equiv 2 (Fin d → ℝ)).symm x - (WithLp.equiv 2 (Fin d → ℝ)).symm y‖ ^ 2 ≤
-        (Real.sqrt d * ‖x - y‖) ^ 2 := by
-      rw [EuclideanSpace.norm_sq_eq, mul_pow, Real.sq_sqrt (Nat.cast_nonneg d)]
-      calc ∑ i : Fin d, ‖((WithLp.equiv 2 (Fin d → ℝ)).symm x -
-              (WithLp.equiv 2 (Fin d → ℝ)).symm y) i‖ ^ 2
-          = ∑ i : Fin d, ‖(x - y) i‖ ^ 2 := by rfl
-        _ ≤ ∑ _i : Fin d, ‖x - y‖ ^ 2 := by
-            refine Finset.sum_le_sum fun i _ => ?_
-            exact pow_le_pow_left₀ (norm_nonneg _) (norm_le_pi_norm (x - y) i) 2
-        _ = (d : ℝ) * ‖x - y‖ ^ 2 := by simp
-    nlinarith [norm_nonneg ((WithLp.equiv 2 (Fin d → ℝ)).symm x -
-      (WithLp.equiv 2 (Fin d → ℝ)).symm y), mul_nonneg (Real.sqrt_nonneg d) (norm_nonneg (x - y))]
-  constructor
-  · calc volume E = volume (e '' E) := hvol_eq.symm
-      _ = Measure.hausdorffMeasure (d : ℝ) (e '' E) := by rw [hpi]
-      _ ≤ ((1 : ℝ≥0) : ℝ≥0∞) ^ (d : ℝ) * Measure.hausdorffMeasure (d : ℝ) E :=
-          hlip1.hausdorffMeasure_image_le (Nat.cast_nonneg d) E
-      _ = Measure.hausdorffMeasure (d : ℝ) E := by simp
-  · have himg : e.symm '' (e '' E) = E := by
-      ext z
-      simp only [Set.mem_image]
-      constructor
-      · rintro ⟨_, ⟨w, hw, rfl⟩, rfl⟩
-        simpa using hw
-      · intro hz
-        exact ⟨e z, ⟨z, hz, rfl⟩, by simp⟩
-    have hcoeff : (c : ℝ≥0∞) ^ (d : ℝ) = ENNReal.ofReal ((Real.sqrt d) ^ d) := by
-      rw [ENNReal.rpow_natCast, ENNReal.ofReal_pow (Real.sqrt_nonneg d)]
-      congr 1
-      exact (ENNReal.ofReal_eq_coe_nnreal (Real.sqrt_nonneg d)).symm
-    calc Measure.hausdorffMeasure (d : ℝ) E
-        = Measure.hausdorffMeasure (d : ℝ) (e.symm '' (e '' E)) := by rw [himg]
-      _ ≤ (c : ℝ≥0∞) ^ (d : ℝ) * Measure.hausdorffMeasure (d : ℝ) (e '' E) :=
-          hlip2.hausdorffMeasure_image_le (Nat.cast_nonneg d) _
-      _ = ENNReal.ofReal ((Real.sqrt d) ^ d) * volume E := by rw [hcoeff, hpi, hvol_eq]
+open OMA.S_mo_294500 MeasureTheory Metric Set Filter
+open scoped ContDiff ENNReal NNReal RealInnerProductSpace Topology
 
-private lemma tangent_normal_frame {n : ℕ} (hn : 3 ≤ n) (L : Space n →L[ℝ] ℝ) (hL : L ≠ 0) :
-    ∃ (ν : Space n) (ι : Space (n - 1) →ₗᵢ[ℝ] Space n) (π : Space n →L[ℝ] Space (n - 1)),
-      ‖ν‖ = 1 ∧ 0 < L ν ∧ (∀ u, ⟪ι u, ν⟫ = 0) ∧ (∀ u, L (ι u) = 0) ∧
-      (∀ w, L w = 0 → ∃ u, ι u = w) ∧
-      (∀ y, ‖π y‖ ≤ ‖y‖) ∧ (∀ u, π (ι u) = u) ∧ π ν = 0 ∧
-      (∀ y, ι (π y) + ⟪y, ν⟫ • ν = y) := by
-  let g : Space n := (InnerProductSpace.toDual ℝ (Space n)).symm L
-  have hg_eq : ∀ w : Space n, ⟪g, w⟫ = L w := fun w => by
-    have h := InnerProductSpace.toDual_symm_apply (𝕜 := ℝ) (E := Space n) (y := L) (x := w)
-    exact h
-  have hg_ne : g ≠ 0 := by
+private noncomputable def lowerTriEquiv {E : Type*} [NormedAddCommGroup E] [NormedSpace ℝ E]
+    (a : E →L[ℝ] ℝ) {b : ℝ} (hb : b ≠ 0) : (E × ℝ) ≃L[ℝ] (E × ℝ) where
+  toFun p := (p.1, a p.1 + b * p.2)
+  invFun p := (p.1, b⁻¹ * (p.2 - a p.1))
+  map_add' p q := by
+    ext
+    · rfl
+    · simp only [Prod.fst_add, Prod.snd_add, map_add]
+      ring
+  map_smul' c p := by
+    ext
+    · rfl
+    · simp only [Prod.smul_fst, Prod.smul_snd, map_smul, smul_eq_mul, RingHom.id_apply]
+      ring
+  left_inv p := by
+    ext
+    · rfl
+    · simp only
+      field_simp [hb]
+      ring
+  right_inv p := by
+    ext
+    · rfl
+    · simp only
+      field_simp [hb]
+      ring
+  continuous_toFun := by fun_prop
+  continuous_invFun := by fun_prop
+
+private lemma injective_norm_lower_bound {d : ℕ} (hd : 1 ≤ d)
+    {F : Type*} [NormedAddCommGroup F] [NormedSpace ℝ F]
+    (A : Space d →L[ℝ] F) (hA : Function.Injective A) :
+    ∃ c₀ : ℝ, 0 < c₀ ∧ ∀ h : Space d, c₀ * ‖h‖ ≤ ‖A h‖ := by
+  have hne : (Metric.sphere (0 : Space d) 1).Nonempty := by
+    refine ⟨EuclideanSpace.single ⟨0, hd⟩ (1 : ℝ), ?_⟩
+    simp
+  have hcomp : IsCompact (Metric.sphere (0 : Space d) 1) := isCompact_sphere 0 1
+  have hcont : ContinuousOn (fun h : Space d => ‖A h‖) (Metric.sphere 0 1) :=
+    (continuous_norm.comp A.continuous).continuousOn
+  obtain ⟨h₀, hh₀_mem, hh₀_min⟩ := hcomp.exists_isMinOn hne hcont
+  have hh₀_norm : ‖h₀‖ = 1 := by simpa [Metric.mem_sphere] using hh₀_mem
+  have hh₀_ne : h₀ ≠ 0 := by
     intro h0
-    apply hL
-    ext w
-    rw [← hg_eq w, h0, inner_zero_left, zero_apply]
-  have hgnorm : 0 < ‖g‖ := norm_pos_iff.mpr hg_ne
-  let ν : Space n := ‖g‖⁻¹ • g
-  have hν_norm : ‖ν‖ = 1 := by
-    simp only [ν, norm_smul, norm_inv, norm_norm]
-    exact inv_mul_cancel₀ (ne_of_gt hgnorm)
+    rw [h0, norm_zero] at hh₀_norm
+    norm_num at hh₀_norm
+  have hAh₀_ne : A h₀ ≠ 0 := by
+    intro h0
+    exact hh₀_ne (hA (by rwa [map_zero]))
+  refine ⟨‖A h₀‖, norm_pos_iff.mpr hAh₀_ne, fun h => ?_⟩
+  by_cases hh : h = 0
+  · subst hh
+    simp
+  · have hhn : 0 < ‖h‖ := norm_pos_iff.mpr hh
+    have hunit : ‖h‖⁻¹ • h ∈ Metric.sphere (0 : Space d) 1 := by
+      rw [Metric.mem_sphere, dist_zero_right, norm_smul, Real.norm_of_nonneg (inv_nonneg.mpr hhn.le),
+        inv_mul_cancel₀ hhn.ne']
+    have hle : ‖A h₀‖ ≤ ‖A (‖h‖⁻¹ • h)‖ := hh₀_min hunit
+    rw [map_smul, norm_smul, Real.norm_of_nonneg (inv_nonneg.mpr hhn.le)] at hle
+    calc ‖A h₀‖ * ‖h‖ ≤ (‖h‖⁻¹ * ‖A h‖) * ‖h‖ :=
+          mul_le_mul_of_nonneg_right hle hhn.le
+      _ = ‖A h‖ := by field_simp [hhn.ne']
+
+private lemma hausdorffMeasure_space_eq_smul_volume (d : ℕ) :
+    ∃ C : ℝ≥0, (Measure.hausdorffMeasure (d : ℝ) : Measure (Space d)) = C • volume := by
+  have hfr : (d : ℝ) = (Module.finrank ℝ (Space d) : ℝ) := by
+    rw [finrank_euclideanSpace_fin]
+  refine ⟨Measure.addHaarScalarFactor
+      (Measure.hausdorffMeasure (Module.finrank ℝ (Space d) : ℝ) : Measure (Space d)) volume, ?_⟩
+  rw [hfr]
+  exact Measure.isAddLeftInvariant_eq_smul
+    (Measure.hausdorffMeasure (Module.finrank ℝ (Space d) : ℝ) : Measure (Space d)) volume
+
+private lemma exists_ortho_equiv {n : ℕ} (hn : 2 ≤ n) (ν : Space n) (hν : ‖ν‖ = 1) :
+    ∃ (ι : Space (n - 1) →ₗᵢ[ℝ] Space n) (E : (Space (n - 1) × ℝ) ≃L[ℝ] Space n),
+      (∀ u : Space (n - 1), ⟪ι u, ν⟫ = 0) ∧
+      (∀ u : Space (n - 1), ∀ t : ℝ, E (u, t) = ι u + t • ν) ∧
+      (∀ w : Space n, ⟪w, ν⟫ = 0 → ∃ u : Space (n - 1), ι u = w) := by
   have hν_ne : ν ≠ 0 := by
-    intro h0; rw [h0, norm_zero] at hν_norm; norm_num at hν_norm
-  have hL_eq : ∀ w : Space n, L w = ‖g‖ * ⟪ν, w⟫ := by
-    intro w
-    rw [← hg_eq w]
-    simp only [ν, inner_smul_left, RCLike.conj_to_real]
-    field_simp [ne_of_gt hgnorm]
-  have hLν : 0 < L ν := by
-    rw [hL_eq ν, real_inner_self_eq_norm_sq, hν_norm, one_pow, mul_one]
-    exact hgnorm
-  let W : Submodule ℝ (Space n) := (Submodule.span ℝ {ν})ᗮ
-  have hmemW : ∀ w : Space n, w ∈ W ↔ ⟪w, ν⟫ = 0 := by
-    intro w
-    rw [Submodule.mem_orthogonal_singleton_iff_inner_left]
-  have hfinW : Module.finrank ℝ W = n - 1 := by
-    have h1 := Submodule.finrank_add_finrank_orthogonal (Submodule.span ℝ ({ν} : Set (Space n)))
-    change Module.finrank ℝ (Submodule.span ℝ ({ν} : Set (Space n))) + Module.finrank ℝ W =
-      Module.finrank ℝ (Space n) at h1
-    have h2 : Module.finrank ℝ (Submodule.span ℝ ({ν} : Set (Space n))) = 1 :=
-      finrank_span_singleton hν_ne
-    have h3 : Module.finrank ℝ (Space n) = n := finrank_euclideanSpace_fin
-    omega
-  let b : OrthonormalBasis (Fin (n - 1)) ℝ W := (stdOrthonormalBasis ℝ W).reindex (finCongr hfinW)
-  let ι : Space (n - 1) →ₗᵢ[ℝ] Space n := W.subtypeₗᵢ.comp b.repr.symm.toLinearIsometry
-  have hι_mem : ∀ u, ι u ∈ W := fun u => (b.repr.symm u).property
-  have hι_orth : ∀ u, ⟪ι u, ν⟫ = 0 := fun u => (hmemW (ι u)).mp (hι_mem u)
-  have hι_L : ∀ u, L (ι u) = 0 := fun u => by
-    rw [hL_eq (ι u), real_inner_comm, hι_orth u, mul_zero]
-  have hι_surj : ∀ w, L w = 0 → ∃ u, ι u = w := by
+    intro h0
+    rw [h0, norm_zero] at hν
+    norm_num at hν
+  have hfact : Fact (Module.finrank ℝ (Space n) = (n - 1) + 1) :=
+    ⟨by rw [finrank_euclideanSpace_fin]; omega⟩
+  let b : OrthonormalBasis (Fin (n - 1)) ℝ (ℝ ∙ ν)ᗮ :=
+    OrthonormalBasis.fromOrthogonalSpanSingleton (n - 1) hν_ne
+  let ι : Space (n - 1) →ₗᵢ[ℝ] Space n :=
+    (ℝ ∙ ν)ᗮ.subtypeₗᵢ.comp b.repr.symm.toLinearIsometry
+  have horth : ∀ u : Space (n - 1), ⟪ι u, ν⟫ = 0 := by
+    intro u
+    have hmem : (b.repr.symm u : Space n) ∈ (ℝ ∙ ν)ᗮ := (b.repr.symm u).2
+    rw [Submodule.mem_orthogonal_singleton_iff_inner_left] at hmem
+    simpa [ι] using hmem
+  have hsurj : ∀ w : Space n, ⟪w, ν⟫ = 0 → ∃ u : Space (n - 1), ι u = w := by
     intro w hw
-    have hwW : w ∈ W := by
-      rw [hmemW, real_inner_comm]
-      rw [hL_eq w] at hw
-      exact (mul_eq_zero.mp hw).resolve_left (ne_of_gt hgnorm)
-    refine ⟨b.repr ⟨w, hwW⟩, ?_⟩
+    have hmem : w ∈ (ℝ ∙ ν)ᗮ :=
+      (Submodule.mem_orthogonal_singleton_iff_inner_left).mpr hw
+    refine ⟨b.repr ⟨w, hmem⟩, ?_⟩
     simp [ι]
-  let projW : Space n →ₗ[ℝ] W :=
-    { toFun := fun y => ⟨y - ⟪y, ν⟫ • ν, by
-        rw [hmemW, inner_sub_left, inner_smul_left, real_inner_self_eq_norm_sq, hν_norm]
-        simp⟩
-      map_add' := fun x y => by
-        ext1; simp only [Submodule.coe_add, inner_add_left, add_smul]; abel
-      map_smul' := fun r x => by
-        ext1; simp only [SetLike.val_smul, inner_smul_left, RCLike.conj_to_real,
-          RingHom.id_apply, smul_sub, smul_smul] }
-  have hprojW_norm : ∀ y : Space n, ‖projW y‖ ≤ ‖y‖ := by
-    intro y
-    have horth : ⟪y - ⟪y, ν⟫ • ν, ⟪y, ν⟫ • ν⟫ = 0 := by
-      rw [inner_smul_right, inner_sub_left, inner_smul_left, real_inner_self_eq_norm_sq, hν_norm]
-      simp
-    have hpyth : ‖y - ⟪y, ν⟫ • ν‖ ^ 2 + ‖⟪y, ν⟫ • ν‖ ^ 2 = ‖y‖ ^ 2 := by
-      have h1 := norm_add_sq_eq_norm_sq_add_norm_sq_real horth
-      simpa [sub_add_cancel, sq] using h1.symm
-    have hsq : ‖projW y‖ ^ 2 ≤ ‖y‖ ^ 2 := by
-      change ‖y - ⟪y, ν⟫ • ν‖ ^ 2 ≤ ‖y‖ ^ 2
-      nlinarith [sq_nonneg ‖⟪y, ν⟫ • ν‖]
-    nlinarith [norm_nonneg (projW y), norm_nonneg y]
-  let πLin : Space n →ₗ[ℝ] Space (n - 1) := b.repr.toLinearMap.comp projW
-  let π : Space n →L[ℝ] Space (n - 1) :=
-    πLin.mkContinuous 1 fun y => by
-      rw [one_mul]
-      simpa [πLin, LinearIsometryEquiv.norm_map] using hprojW_norm y
-  refine ⟨ν, ι, π, hν_norm, hLν, hι_orth, hι_L, hι_surj, ?_, ?_, ?_, ?_⟩
-  · intro y
-    simpa [π, πLin, LinearIsometryEquiv.norm_map] using hprojW_norm y
-  · intro u
-    have h1 : projW (ι u) = b.repr.symm u := by
-      ext1
-      simp only [projW, LinearMap.coe_mk, AddHom.coe_mk, hι_orth u, zero_smul, sub_zero, ι]
-      rfl
-    change b.repr (projW (ι u)) = u
-    rw [h1, LinearIsometryEquiv.apply_symm_apply]
-  · change b.repr (projW ν) = 0
-    have h1 : projW ν = 0 := by
-      ext1
-      simp only [projW, LinearMap.coe_mk, AddHom.coe_mk, real_inner_self_eq_norm_sq, hν_norm,
-        one_pow, one_smul, sub_self, ZeroMemClass.coe_zero]
-    rw [h1, map_zero]
-  · intro y
-    change ((b.repr.symm (b.repr (projW y)) : W) : Space n) + ⟪y, ν⟫ • ν = y
-    rw [LinearIsometryEquiv.symm_apply_apply]
-    simp [projW]
+  have hν_inner : ⟪ν, ν⟫ = 1 := by
+    rw [real_inner_self_eq_norm_sq, hν, one_pow]
+  have hproj_mem : ∀ w : Space n, w - ⟪w, ν⟫ • ν ∈ (ℝ ∙ ν)ᗮ := fun w => by
+    rw [Submodule.mem_orthogonal_singleton_iff_inner_left, inner_sub_left, inner_smul_left,
+      conj_trivial, hν_inner, mul_one, sub_self]
+  let projLin : Space n →ₗ[ℝ] (ℝ ∙ ν)ᗮ :=
+    { toFun := fun w => ⟨w - ⟪w, ν⟫ • ν, hproj_mem w⟩
+      map_add' := fun w₁ w₂ => Subtype.ext <| by
+        change (w₁ + w₂) - ⟪w₁ + w₂, ν⟫ • ν = (w₁ - ⟪w₁, ν⟫ • ν) + (w₂ - ⟪w₂, ν⟫ • ν)
+        rw [inner_add_left, add_smul]
+        abel
+      map_smul' := fun c w => Subtype.ext <| by
+        change (c • w) - ⟪c • w, ν⟫ • ν = c • (w - ⟪w, ν⟫ • ν)
+        rw [inner_smul_left, conj_trivial, smul_sub, smul_smul] }
+  let proj : Space n →L[ℝ] (ℝ ∙ ν)ᗮ :=
+    { projLin with cont := projLin.continuous_of_finiteDimensional }
+  let E : (Space (n - 1) × ℝ) ≃L[ℝ] Space n :=
+    { toFun := fun p => ι p.1 + p.2 • ν
+      invFun := fun w => (b.repr (proj w), ⟪w, ν⟫)
+      map_add' := fun p q => by
+        simp only [Prod.fst_add, Prod.snd_add, map_add, add_smul]
+        abel
+      map_smul' := fun c p => by
+        simp only [Prod.smul_fst, Prod.smul_snd, map_smul, smul_add, smul_smul, RingHom.id_apply,
+          smul_eq_mul]
+      left_inv := fun p => by
+        rcases p with ⟨u, t⟩
+        refine Prod.ext ?_ ?_
+        · have h1 : ⟪ι u + t • ν, ν⟫ = t := by
+            rw [inner_add_left, inner_smul_left, horth u, hν_inner]
+            simp
+          have h2 : proj (ι u + t • ν) = b.repr.symm u := by
+            refine Subtype.ext ?_
+            change (ι u + t • ν) - ⟪ι u + t • ν, ν⟫ • ν = (b.repr.symm u : Space n)
+            rw [h1, add_sub_cancel_right]
+            rfl
+          simp [h2]
+        · change ⟪ι u + t • ν, ν⟫ = t
+          rw [inner_add_left, inner_smul_left, horth u, hν_inner]
+          simp
+      right_inv := fun w => by
+        change (b.repr.symm (b.repr (proj w)) : Space n) + ⟪w, ν⟫ • ν = w
+        rw [LinearIsometryEquiv.symm_apply_apply]
+        change (w - ⟪w, ν⟫ • ν) + ⟪w, ν⟫ • ν = w
+        exact sub_add_cancel w (⟪w, ν⟫ • ν)
+      continuous_toFun := by
+        exact (ι.continuous.comp continuous_fst).add (continuous_snd.smul continuous_const)
+      continuous_invFun := by
+        exact (b.repr.continuous.comp proj.continuous).prodMk
+          (continuous_id.inner continuous_const) }
+  exact ⟨ι, E, horth, fun _ _ => rfl, hsurj⟩
 
-private noncomputable def lowerTriEquiv {d : ℕ} (a : Space d →L[ℝ] ℝ) (b : ℝ) (hb : b ≠ 0) :
-    (Space d × ℝ) ≃L[ℝ] (Space d × ℝ) :=
-  { toFun := fun p => (p.1, a p.1 + b * p.2)
-    invFun := fun p => (p.1, b⁻¹ * (p.2 - a p.1))
-    map_add' := fun p q => by
-      ext
-      · rfl
-      · simp only [Prod.snd_add, Prod.fst_add, map_add]; ring
-    map_smul' := fun r p => by
-      ext
-      · rfl
-      · simp only [Prod.smul_snd, Prod.smul_fst, map_smul, smul_eq_mul, RingHom.id_apply]; ring
-    left_inv := fun p => by
-      ext
-      · rfl
-      · dsimp only; field_simp [hb]; ring
-    right_inv := fun p => by
-      ext
-      · rfl
-      · dsimp only; field_simp [hb]; ring
-    continuous_toFun := by fun_prop
-    continuous_invFun := by fun_prop }
-
-private lemma continuousLinearMap_lower_bound {d : ℕ}
-    (H : Space d →L[ℝ] (Space d →L[ℝ] ℝ)) (hinj : Function.Injective H) :
-    ∃ c : ℝ, 0 < c ∧ ∀ w : Space d, 2 * c * ‖w‖ ≤ ‖H w‖ := by
-  by_cases hd : d = 0
-  · subst hd
-    refine ⟨1, zero_lt_one, fun w => ?_⟩
-    have hw : w = 0 := Subsingleton.elim w 0
-    simp [hw]
-  · have hne : (Metric.sphere (0 : Space d) 1).Nonempty := by
-      refine ⟨EuclideanSpace.single ⟨0, Nat.pos_of_ne_zero hd⟩ (1 : ℝ), ?_⟩
-      rw [Metric.mem_sphere, dist_zero_right, EuclideanSpace.single, PiLp.norm_single,
-        Real.norm_eq_abs, abs_one]
-    have hcomp : IsCompact (Metric.sphere (0 : Space d) 1) := isCompact_sphere 0 1
-    have hcont : ContinuousOn (fun w : Space d => ‖H w‖) (Metric.sphere 0 1) :=
-      (H.continuous.norm).continuousOn
-    obtain ⟨w₀, hw₀, hmin⟩ := hcomp.exists_isMinOn hne hcont
-    have hw₀_ne : w₀ ≠ 0 := by
-      intro h0
-      rw [Metric.mem_sphere, dist_zero_right, h0, norm_zero] at hw₀
-      norm_num at hw₀
-    have hpos : 0 < ‖H w₀‖ := by
-      rw [norm_pos_iff]
-      intro h0
-      exact hw₀_ne (hinj (by rwa [map_zero]))
-    refine ⟨‖H w₀‖ / 2, by linarith, fun w => ?_⟩
-    by_cases hw : w = 0
-    · simp [hw]
-    · have hwn : 0 < ‖w‖ := norm_pos_iff.mpr hw
-      have hmem : ‖w‖⁻¹ • w ∈ Metric.sphere (0 : Space d) 1 := by
-        rw [Metric.mem_sphere, dist_zero_right, norm_smul, norm_inv, norm_norm]
-        exact inv_mul_cancel₀ (ne_of_gt hwn)
-      have hle : ‖H w₀‖ ≤ ‖H (‖w‖⁻¹ • w)‖ := hmin hmem
-      rw [map_smul, norm_smul, norm_inv, norm_norm] at hle
-      have hmul := mul_le_mul_of_nonneg_right hle (le_of_lt hwn)
-      have hmul' : ‖w‖⁻¹ * ‖H w‖ * ‖w‖ = ‖H w‖ := by field_simp [ne_of_gt hwn]
-      linarith
-
-private lemma implicit_graph_fn {n : ℕ}
-    {U : Set (Space n)} {F : Space n → ℝ} {x : Space n}
-    {ν : Space n} {ι : Space (n - 1) →ₗᵢ[ℝ] Space n} {π : Space n →L[ℝ] Space (n - 1)}
-    (hU : IsOpen U) (hxU : x ∈ U) (hF : ContDiffOn ℝ ∞ F U) (hFx : F x = 0)
-    (hLν : 0 < fderiv ℝ F x ν) (hdecomp : ∀ y, ι (π y) + ⟪y, ν⟫ • ν = y) :
-    ∃ (φ : Space (n - 1) → ℝ) (r₀ : ℝ),
-      0 < r₀ ∧ ContDiffOn ℝ ∞ φ (Metric.ball 0 r₀) ∧ φ 0 = 0 ∧
-      (∀ u ∈ Metric.ball 0 r₀, x + ι u + φ u • ν ∈ U ∧ F (x + ι u + φ u • ν) = 0) ∧
-      (∀ r : ℝ, 0 < r → 2 * r ≤ r₀ →
-        ∃ V : Set (Space n), IsOpen V ∧ x ∈ V ∧ V ⊆ U ∧
-          ∀ y ∈ V, F y = 0 →
-            π (y - x) ∈ Metric.ball 0 (r / 2) ∧ y = x + ι (π (y - x)) + φ (π (y - x)) • ν) := by
-  let coord : Space (n - 1) × ℝ → Space n := fun p => x + ι p.1 + p.2 • ν
-  let Φ : Space (n - 1) × ℝ → Space (n - 1) × ℝ := fun p => (p.1, F (coord p))
-  have hcoord_cd : ContDiff ℝ ∞ coord := by
-    change ContDiff ℝ ∞ (fun p : Space (n - 1) × ℝ => (x + ι.toContinuousLinearMap p.1) + p.2 • ν)
-    fun_prop
-  have hcoord0 : coord (0, 0) = x := by simp [coord]
-  have hF_at : ∀ p : Space (n - 1) × ℝ, coord p ∈ U → ContDiffAt ℝ ∞ F (coord p) :=
-    fun p hp => hF.contDiffAt (hU.mem_nhds hp)
-  have hΦ_at : ∀ p : Space (n - 1) × ℝ, coord p ∈ U → ContDiffAt ℝ ∞ Φ p := fun p hp => by
-    have h1 : ContDiffAt ℝ ∞ (fun q : Space (n - 1) × ℝ => q.1) p := contDiffAt_fst
-    have h2 : ContDiffAt ℝ ∞ (fun q : Space (n - 1) × ℝ => F (coord q)) p :=
-      (hF_at p hp).comp p hcoord_cd.contDiffAt
-    exact h1.prodMk h2
-  have hcoord_fd : ∀ p : Space (n - 1) × ℝ,
-      HasFDerivAt coord
-        (ι.toContinuousLinearMap.comp (ContinuousLinearMap.fst ℝ (Space (n - 1)) ℝ) +
-          (ContinuousLinearMap.snd ℝ (Space (n - 1)) ℝ).smulRight ν) p := by
-    intro p
-    have h1 : HasFDerivAt (fun q : Space (n - 1) × ℝ => x + ι.toContinuousLinearMap q.1)
-        (ι.toContinuousLinearMap.comp (ContinuousLinearMap.fst ℝ (Space (n - 1)) ℝ)) p := by
-      have h := (hasFDerivAt_const x p).add (ι.toContinuousLinearMap.hasFDerivAt.comp p hasFDerivAt_fst)
-      rw [zero_add] at h
-      exact h
-    have h2 : HasFDerivAt (fun q : Space (n - 1) × ℝ => q.2 • ν)
-        ((ContinuousLinearMap.snd ℝ (Space (n - 1)) ℝ).smulRight ν) p :=
-      hasFDerivAt_snd.smul_const ν
-    exact h1.add h2
-  have hΦ_fd : ∀ p : Space (n - 1) × ℝ, coord p ∈ U →
-      ∀ hb : fderiv ℝ F (coord p) ν ≠ 0,
-        HasFDerivAt Φ
-          (lowerTriEquiv ((fderiv ℝ F (coord p)).comp ι.toContinuousLinearMap)
-            (fderiv ℝ F (coord p) ν) hb : (Space (n - 1) × ℝ) →L[ℝ] (Space (n - 1) × ℝ)) p := by
-    intro p hp hb
-    have hFp : HasFDerivAt F (fderiv ℝ F (coord p)) (coord p) :=
-      ((hF_at p hp).differentiableAt (by simp)).hasFDerivAt
-    have h2 : HasFDerivAt (fun q : Space (n - 1) × ℝ => F (coord q))
-        ((fderiv ℝ F (coord p)).comp
-          (ι.toContinuousLinearMap.comp (ContinuousLinearMap.fst ℝ (Space (n - 1)) ℝ) +
-            (ContinuousLinearMap.snd ℝ (Space (n - 1)) ℝ).smulRight ν)) p :=
-      hFp.comp p (hcoord_fd p)
-    have hprod := hasFDerivAt_fst.prodMk h2
-    have hderiv :
-        (lowerTriEquiv ((fderiv ℝ F (coord p)).comp ι.toContinuousLinearMap)
-            (fderiv ℝ F (coord p) ν) hb : (Space (n - 1) × ℝ) →L[ℝ] (Space (n - 1) × ℝ)) =
-          (ContinuousLinearMap.fst ℝ (Space (n - 1)) ℝ).prod
-            ((fderiv ℝ F (coord p)).comp
-              (ι.toContinuousLinearMap.comp (ContinuousLinearMap.fst ℝ (Space (n - 1)) ℝ) +
-                (ContinuousLinearMap.snd ℝ (Space (n - 1)) ℝ).smulRight ν)) := by
-      apply ContinuousLinearMap.ext
-      rintro ⟨u, t⟩
-      apply Prod.ext
-      · rfl
-      · simp [lowerTriEquiv, mul_comm]
-    rw [hderiv]
-    exact hprod
-  have hΦ_cd0 : ContDiffAt ℝ ∞ Φ (0, 0) := hΦ_at (0, 0) (by rwa [hcoord0])
-  have hLν_ne : fderiv ℝ F (coord (0, 0)) ν ≠ 0 := by
-    rw [hcoord0]; exact ne_of_gt hLν
-  let Φ'0 := lowerTriEquiv ((fderiv ℝ F (coord (0, 0))).comp ι.toContinuousLinearMap)
-    (fderiv ℝ F (coord (0, 0)) ν) hLν_ne
-  have hΦ_fd0 : HasFDerivAt Φ (Φ'0 : (Space (n - 1) × ℝ) →L[ℝ] (Space (n - 1) × ℝ)) (0, 0) :=
-    hΦ_fd (0, 0) (by rwa [hcoord0]) hLν_ne
-  have hΦ0 : Φ (0, 0) = (0, 0) := by simp [Φ, hcoord0, hFx]
-  have he_exists :
-      ∃ e : OpenPartialHomeomorph (Space (n - 1) × ℝ) (Space (n - 1) × ℝ),
-        (∀ p, e p = Φ p) ∧ (0, 0) ∈ e.source ∧ (0, 0) ∈ e.target ∧
-        (∀ q ∈ e.target, coord (e.symm q) ∈ U →
-          fderiv ℝ F (coord (e.symm q)) ν ≠ 0 → ContDiffAt ℝ ∞ e.symm q) := by
-    let e0 : OpenPartialHomeomorph (Space (n - 1) × ℝ) (Space (n - 1) × ℝ) :=
-      hΦ_cd0.toOpenPartialHomeomorph Φ hΦ_fd0 (by simp)
-    refine ⟨e0, fun _ => rfl, hΦ_cd0.mem_toOpenPartialHomeomorph_source hΦ_fd0 (by simp), ?_, ?_⟩
-    · rw [← hΦ0]
-      exact hΦ_cd0.image_mem_toOpenPartialHomeomorph_target hΦ_fd0 (by simp)
-    · intro q hq hqU hqne
-      exact e0.contDiffAt_symm hq (hΦ_fd (e0.symm q) hqU hqne) (hΦ_at (e0.symm q) hqU)
-  obtain ⟨e, he_coe, he_src, he_tgt, he_symm_cd⟩ := he_exists
-  have he_symm0 : e.symm (0, 0) = (0, 0) := by
-    calc e.symm (0, 0) = e.symm (e (0, 0)) := by rw [he_coe, hΦ0]
-      _ = (0, 0) := e.left_inv he_src
-  let φ : Space (n - 1) → ℝ := fun u => (e.symm (u, 0)).2
-  have hφ0 : φ 0 = 0 := by simp [φ, he_symm0]
-  have hU_open_p : IsOpen {p : Space (n - 1) × ℝ | coord p ∈ U} := hU.preimage hcoord_cd.continuous
-  have hfderiv_cont : ContinuousOn (fun y => fderiv ℝ F y ν) U :=
-    (hF.continuousOn_fderiv_of_isOpen hU (by simp)).clm_apply continuousOn_const
-  have hpos_open : IsOpen {y ∈ U | fderiv ℝ F y ν ≠ 0} := by
-    have h2 : IsOpen (U ∩ {y | fderiv ℝ F y ν ≠ 0}) :=
-      hfderiv_cont.isOpen_inter_preimage hU isOpen_ne
-    simpa [Set.inter_def] using h2
-  have hx_pos : x ∈ {y ∈ U | fderiv ℝ F y ν ≠ 0} := ⟨hxU, ne_of_gt hLν⟩
-  have hgood_tgt : {u : Space (n - 1) | (u, (0 : ℝ)) ∈ e.target ∧
-      coord (e.symm (u, (0 : ℝ))) ∈ {y ∈ U | fderiv ℝ F y ν ≠ 0}} ∈ 𝓝 (0 : Space (n - 1)) := by
-    have hcont_i : Continuous (fun u : Space (n - 1) => (u, (0 : ℝ))) :=
-      continuous_id.prodMk continuous_const
-    have h1 : {u : Space (n - 1) | (u, (0 : ℝ)) ∈ e.target} ∈ 𝓝 (0 : Space (n - 1)) :=
-      (e.open_target.preimage hcont_i).mem_nhds he_tgt
-    have hsymm_cont : ContinuousAt e.symm (0, (0 : ℝ)) :=
-      e.symm.continuousOn.continuousAt (e.open_target.mem_nhds he_tgt)
-    have hcont_symm : ContinuousAt (fun u : Space (n - 1) => coord (e.symm (u, (0 : ℝ)))) 0 :=
-      hcoord_cd.continuous.continuousAt.comp
-        (hsymm_cont.comp (f := fun u : Space (n - 1) => (u, (0 : ℝ))) hcont_i.continuousAt)
-    have h2 : {u : Space (n - 1) | coord (e.symm (u, (0 : ℝ))) ∈ {y ∈ U | fderiv ℝ F y ν ≠ 0}} ∈
-        𝓝 (0 : Space (n - 1)) :=
-      hcont_symm.preimage_mem_nhds (hpos_open.mem_nhds (by simpa [he_symm0, hcoord0] using hx_pos))
-    exact Filter.inter_mem h1 h2
-  obtain ⟨r₁, hr₁_pos, hr₁_sub⟩ := Metric.mem_nhds_iff.mp hgood_tgt
-  obtain ⟨r₄, hr₄_pos, hr₄_src⟩ := Metric.mem_nhds_iff.mp (e.open_source.mem_nhds he_src)
-  obtain ⟨r₅, hr₅_pos, hr₅_U⟩ := Metric.mem_nhds_iff.mp
-    (hU_open_p.mem_nhds (show coord (0, 0) ∈ U by rwa [hcoord0]))
-  have hφ_cd_on : ContDiffOn ℝ ∞ φ (Metric.ball 0 r₁) := by
-    intro u hu
-    have hgu := hr₁_sub hu
-    have hcd_symm : ContDiffAt ℝ ∞ e.symm (u, (0 : ℝ)) :=
-      he_symm_cd (u, (0 : ℝ)) hgu.1 hgu.2.1 hgu.2.2
-    exact (contDiffAt_snd.comp (u, (0 : ℝ)) hcd_symm |>.comp u
-      (contDiffAt_id.prodMk contDiffAt_const)).contDiffWithinAt
-  have hgraph_eq : ∀ u ∈ Metric.ball 0 r₁,
-      x + ι u + φ u • ν ∈ U ∧ F (x + ι u + φ u • ν) = 0 := by
-    intro u hu
-    have hgu := hr₁_sub hu
-    have hri : Φ (e.symm (u, 0)) = (u, 0) := by
-      rw [← he_coe]
-      exact e.right_inv hgu.1
-    have h1 : (e.symm (u, 0)).1 = u := congrArg Prod.fst hri
-    have hpair : e.symm (u, 0) = (u, φ u) := Prod.ext h1 rfl
-    have h2 : F (coord (e.symm (u, 0))) = 0 := congrArg Prod.snd hri
-    rw [hpair] at h2
-    refine ⟨?_, h2⟩
-    simpa [hpair, coord] using hgu.2.1
-  have hφ_cd0 : ContDiffAt ℝ ∞ φ 0 :=
-    hφ_cd_on.contDiffAt (isOpen_ball.mem_nhds (mem_ball_self hr₁_pos))
-  let r₀ : ℝ := min (min r₁ r₄) r₅
-  have hr₀_pos : 0 < r₀ := lt_min (lt_min hr₁_pos hr₄_pos) hr₅_pos
-  have hr₀_r1 : r₀ ≤ r₁ := (min_le_left _ _).trans (min_le_left _ _)
-  have hr₀_r4 : r₀ ≤ r₄ := (min_le_left _ _).trans (min_le_right _ _)
-  have hr₀_r5 : r₀ ≤ r₅ := min_le_right _ _
-  refine ⟨φ, r₀, hr₀_pos, hφ_cd_on.mono (Metric.ball_subset_ball hr₀_r1), hφ0,
-    fun u hu => hgraph_eq u (Metric.ball_subset_ball hr₀_r1 hu), ?_⟩
-  intro r hr_pos h2r
-  have hφ_small_r : ∀ᶠ u : Space (n - 1) in 𝓝 0, |φ u| < r / 2 := by
-    have hcont : ContinuousAt (fun u => |φ u|) 0 := hφ_cd0.continuousAt.abs
-    exact hcont.eventually (gt_mem_nhds (by simp [hφ0]; linarith))
-  obtain ⟨δ₀, hδ₀_pos, hδ₀_φ⟩ := Metric.mem_nhds_iff.mp hφ_small_r
-  let ρ : ℝ := min (r / 2) δ₀
-  have hρ_pos : 0 < ρ := lt_min (by linarith) hδ₀_pos
-  let V : Set (Space n) := {y : Space n | ‖π (y - x)‖ < ρ ∧ |⟪y - x, ν⟫| < r / 2}
-  have hV_open : IsOpen V := by
-    have h1 : IsOpen {y : Space n | ‖π (y - x)‖ < ρ} :=
-      isOpen_lt (π.continuous.comp (continuous_id.sub continuous_const)).norm continuous_const
-    have h2 : IsOpen {y : Space n | |⟪y - x, ν⟫| < r / 2} :=
-      isOpen_lt (((continuous_id.sub continuous_const).inner continuous_const).abs) continuous_const
-    exact h1.inter h2
-  have hxV : x ∈ V := by simp [V, hρ_pos, hr_pos]
-  have hV_sub_U : V ⊆ U := by
-    intro y hy
-    have h1 : ‖π (y - x)‖ < r₅ := lt_of_lt_of_le (lt_of_lt_of_le hy.1 (min_le_left _ _)) (by linarith)
-    have h2 : |⟪y - x, ν⟫| < r₅ := lt_of_lt_of_le hy.2 (by linarith)
-    have hmem : (π (y - x), ⟪y - x, ν⟫) ∈ Metric.ball ((0 : Space (n - 1)), (0 : ℝ)) r₅ := by
-      rw [Metric.mem_ball, Prod.dist_eq, max_lt_iff]
-      simp only [dist_zero_right, Real.norm_eq_abs]
-      exact ⟨h1, h2⟩
-    have hU' := hr₅_U hmem
-    have hy_eq : coord (π (y - x), ⟪y - x, ν⟫) = y := by
-      simp only [coord]
-      have hd := hdecomp (y - x)
-      rw [add_assoc, hd, add_sub_cancel]
-    rwa [← hy_eq]
-  refine ⟨V, hV_open, hxV, hV_sub_U, ?_⟩
-  intro y hy hFy
-  set u := π (y - x)
-  set t := ⟪y - x, ν⟫
-  have hu_r : u ∈ Metric.ball 0 (r / 2) := by
-    rw [Metric.mem_ball, dist_zero_right]
-    exact lt_of_lt_of_le hy.1 (min_le_left _ _)
-  have hu_δ : u ∈ Metric.ball 0 δ₀ := by
-    rw [Metric.mem_ball, dist_zero_right]
-    exact lt_of_lt_of_le hy.1 (min_le_right _ _)
-  have hφu_lt : |φ u| < r / 2 := hδ₀_φ hu_δ
-  have hut_src : (u, t) ∈ e.source := by
-    apply hr₄_src
-    rw [Metric.mem_ball, Prod.dist_eq, max_lt_iff]
-    simp only [dist_zero_right, Real.norm_eq_abs]
-    exact ⟨lt_of_lt_of_le (mem_ball_zero_iff.mp hu_r) (by linarith),
-      lt_of_lt_of_le hy.2 (by linarith)⟩
-  have huφ_src : (u, φ u) ∈ e.source := by
-    apply hr₄_src
-    rw [Metric.mem_ball, Prod.dist_eq, max_lt_iff]
-    simp only [dist_zero_right, Real.norm_eq_abs]
-    exact ⟨lt_of_lt_of_le (mem_ball_zero_iff.mp hu_r) (by linarith),
-      lt_of_lt_of_le hφu_lt (by linarith)⟩
-  have hy_eq : coord (u, t) = y := by
-    simp only [coord, u, t]
-    have hd := hdecomp (y - x)
-    rw [add_assoc, hd, add_sub_cancel]
-  have hΦ_eq : e (u, t) = e (u, φ u) := by
-    have h1 : e (u, t) = (u, 0) := by
-      rw [he_coe]
-      change (u, F (coord (u, t))) = (u, 0)
-      rw [hy_eq, hFy]
-    have h2 : e (u, φ u) = (u, 0) := by
-      rw [he_coe]
-      change (u, F (x + ι u + φ u • ν)) = (u, 0)
-      have hg := hgraph_eq u (Metric.ball_subset_ball (by linarith : r / 2 ≤ r₁) hu_r)
-      rw [hg.2]
-    rw [h1, h2]
-  have ht_eq : t = φ u := congrArg Prod.snd (e.injOn hut_src huφ_src hΦ_eq)
-  refine ⟨hu_r, ?_⟩
-  rw [← ht_eq]
-  exact hy_eq.symm
-
-private lemma graph_hessian_inj {n : ℕ}
-    {U : Set (Space n)} {F : Space n → ℝ} {x : Space n}
-    {ν : Space n} {ι : Space (n - 1) →ₗᵢ[ℝ] Space n}
-    {φ : Space (n - 1) → ℝ} {r₀ : ℝ}
-    (hU : IsOpen U) (hxU : x ∈ U) (hF : ContDiffOn ℝ ∞ F U) (hcurv : CurvedAt F x)
-    (hLν : 0 < fderiv ℝ F x ν) (hι_L : ∀ u, fderiv ℝ F x (ι u) = 0)
-    (hι_surj : ∀ w, fderiv ℝ F x w = 0 → ∃ u, ι u = w)
-    (hr₀ : 0 < r₀) (hφ_cd_on : ContDiffOn ℝ ∞ φ (Metric.ball 0 r₀)) (hφ0 : φ 0 = 0)
-    (hgraph_eq : ∀ u ∈ Metric.ball 0 r₀, x + ι u + φ u • ν ∈ U ∧ F (x + ι u + φ u • ν) = 0) :
-    fderiv ℝ φ 0 = 0 ∧ Function.Injective (fderiv ℝ (fderiv ℝ φ) 0) := by
-  let Ψ : Space (n - 1) → Space n := fun u => x + ι u + φ u • ν
-  have hΨ0 : Ψ 0 = x := by simp [Ψ, hφ0]
-  have hφ_cd0 : ContDiffAt ℝ ∞ φ 0 :=
-    hφ_cd_on.contDiffAt (isOpen_ball.mem_nhds (mem_ball_self hr₀))
-  have hdφ_cd0 : ContDiffAt ℝ ∞ (fderiv ℝ φ) 0 := hφ_cd0.fderiv_right (by simp)
-  have hΨ_fd : ∀ u ∈ Metric.ball 0 r₀,
-      HasFDerivAt Ψ (ι.toContinuousLinearMap + (fderiv ℝ φ u).smulRight ν) u := by
-    intro u hu
-    have hφd : HasFDerivAt φ (fderiv ℝ φ u) u :=
-      ((hφ_cd_on.contDiffAt (isOpen_ball.mem_nhds hu)).differentiableAt (by simp)).hasFDerivAt
-    have h1 : HasFDerivAt (fun v : Space (n - 1) => x + ι.toContinuousLinearMap v)
-        ι.toContinuousLinearMap u := by
-      have h := (hasFDerivAt_const x u).add ι.toContinuousLinearMap.hasFDerivAt
-      rw [zero_add] at h
-      exact h
-    exact h1.add (hφd.smul_const ν)
-  have hFΨ_zero : ∀ u ∈ Metric.ball 0 r₀,
-      (fderiv ℝ F (Ψ u)).comp (ι.toContinuousLinearMap + (fderiv ℝ φ u).smulRight ν) = 0 := by
-    intro u hu
-    have hloc : (F ∘ Ψ) =ᶠ[𝓝 u] (fun _ => (0 : ℝ)) := by
-      filter_upwards [isOpen_ball.mem_nhds hu] with v hv
-      exact (hgraph_eq v hv).2
-    have hFu : HasFDerivAt F (fderiv ℝ F (Ψ u)) (Ψ u) :=
-      ((hF.contDiffAt (hU.mem_nhds (hgraph_eq u hu).1)).differentiableAt (by simp)).hasFDerivAt
-    have hcomp := hFu.comp u (hΨ_fd u hu)
-    have h0 : HasFDerivAt (F ∘ Ψ) (0 : Space (n - 1) →L[ℝ] ℝ) u :=
-      (hasFDerivAt_const (0 : ℝ) u).congr_of_eventuallyEq hloc
-    exact hcomp.unique h0
-  have hfderivφ0 : fderiv ℝ φ 0 = 0 := by
-    ext w
-    have h0 := congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T w) (hFΨ_zero 0 (mem_ball_self hr₀))
-    simp only [ContinuousLinearMap.comp_apply, add_apply,
-      ContinuousLinearMap.smulRight_apply, LinearIsometry.coe_toContinuousLinearMap,
-      zero_apply, hΨ0, map_add, map_smul, smul_eq_mul, hι_L w, zero_add] at h0
-    exact (mul_eq_zero.mp h0).resolve_right (ne_of_gt hLν)
-  refine ⟨hfderivφ0, ?_⟩
-  intro v₁ v₂ hv
-  have hvsub : fderiv ℝ (fderiv ℝ φ) 0 (v₁ - v₂) = 0 := by
-    rw [map_sub, hv, sub_self]
-  suffices h0 : v₁ - v₂ = 0 from sub_eq_zero.mp h0
-  set v := v₁ - v₂
-  have hΨ_fd0 : HasFDerivAt Ψ ι.toContinuousLinearMap 0 := by
-    have h := hΨ_fd 0 (mem_ball_self hr₀)
-    rw [hfderivφ0] at h
-    have hz : (0 : Space (n - 1) →L[ℝ] ℝ).smulRight ν = 0 := by ext u; simp
-    rw [hz, add_zero] at h
-    exact h
-  have hdF_cd0 : ContDiffAt ℝ ∞ (fderiv ℝ F) x :=
-    (hF.contDiffAt (hU.mem_nhds hxU)).fderiv_right (by simp)
-  have hdF_fd0 : HasFDerivAt (fderiv ℝ F) (fderiv ℝ (fderiv ℝ F) x) (Ψ 0) := by
-    rw [hΨ0]
-    exact (hdF_cd0.differentiableAt (by simp)).hasFDerivAt
-  have hv_zero : ∀ w : Space (n - 1), fderiv ℝ (fderiv ℝ F) x (ι v) (ι w) = 0 := by
-    intro w
-    have hloc : (fun u => fderiv ℝ F (Ψ u) (ι w) + fderiv ℝ φ u w * fderiv ℝ F (Ψ u) ν) =ᶠ[𝓝 0]
-        (fun _ => (0 : ℝ)) := by
-      filter_upwards [isOpen_ball.mem_nhds (mem_ball_self hr₀)] with u hu
-      have hu0 := congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T w) (hFΨ_zero u hu)
-      simpa [map_add, map_smul, smul_eq_mul] using hu0
-    have hterm1 : HasFDerivAt (fun u => fderiv ℝ F (Ψ u) (ι w))
-        ((ContinuousLinearMap.apply ℝ ℝ (ι w)).comp
-          ((fderiv ℝ (fderiv ℝ F) x).comp ι.toContinuousLinearMap)) 0 :=
-      (ContinuousLinearMap.apply ℝ ℝ (ι w)).hasFDerivAt.comp 0 (hdF_fd0.comp 0 hΨ_fd0)
-    have hφw_fd : HasFDerivAt (fun u => fderiv ℝ φ u w)
-        ((ContinuousLinearMap.apply ℝ ℝ w).comp (fderiv ℝ (fderiv ℝ φ) 0)) 0 :=
-      (ContinuousLinearMap.apply ℝ ℝ w).hasFDerivAt.comp 0
-        (hdφ_cd0.differentiableAt (by simp)).hasFDerivAt
-    have hFν_fd : HasFDerivAt (fun u => fderiv ℝ F (Ψ u) ν)
-        ((ContinuousLinearMap.apply ℝ ℝ ν).comp
-          ((fderiv ℝ (fderiv ℝ F) x).comp ι.toContinuousLinearMap)) 0 :=
-      (ContinuousLinearMap.apply ℝ ℝ ν).hasFDerivAt.comp 0 (hdF_fd0.comp 0 hΨ_fd0)
-    have hterm2 := hφw_fd.mul hFν_fd
-    have hsum_fd := hterm1.add hterm2
-    have h0_fd : HasFDerivAt (fun u => fderiv ℝ F (Ψ u) (ι w) + fderiv ℝ φ u w * fderiv ℝ F (Ψ u) ν)
-        (0 : Space (n - 1) →L[ℝ] ℝ) 0 :=
-      (hasFDerivAt_const (0 : ℝ) 0).congr_of_eventuallyEq hloc
-    have heq := congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T v) (hsum_fd.unique h0_fd)
-    simp only [add_apply, ContinuousLinearMap.comp_apply,
-      ContinuousLinearMap.apply_apply, smul_apply,
-      zero_apply, LinearIsometry.coe_toContinuousLinearMap,
-      hfderivφ0, hΨ0, zero_smul, zero_add, hvsub, smul_zero, add_zero] at heq
-    exact heq
-  have hιv_zero : ι v = 0 := by
-    apply hcurv.2 (ι v) (hι_L v)
-    intro w' hw'
-    obtain ⟨w, rfl⟩ := hι_surj w' hw'
-    exact hv_zero w
-  exact ι.injective (by rwa [map_zero])
-
-private lemma local_graph_at {n : ℕ} (hn : 3 ≤ n)
-    {U : Set (Space n)} {F : Space n → ℝ} {x : Space n}
-    (hU : IsOpen U) (hxU : x ∈ U) (hF : ContDiffOn ℝ ∞ F U)
-    (hFx : F x = 0) (hcurv : CurvedAt F x) :
-    ∃ (ι : Space (n - 1) →ₗᵢ[ℝ] Space n) (ν : Space n) (π : Space n →L[ℝ] Space (n - 1))
-      (φ : Space (n - 1) → ℝ) (r c : ℝ),
-      0 < r ∧ 0 < c ∧ ‖ν‖ = 1 ∧ (∀ u, ⟪ι u, ν⟫ = 0) ∧
-      (∀ y, ‖π y‖ ≤ ‖y‖) ∧ (∀ u, π (ι u) = u) ∧ (∀ y, ι (π y) + ⟪y, ν⟫ • ν = y) ∧
+private lemma local_curved_chart {n : ℕ} (hn : 2 ≤ n) {S : Set (Space n)}
+    (hS : CurvedHypersurface S) {x : Space n} (hx : x ∈ S) :
+    ∃ (U V : Set (Space n)) (F G : Space n → ℝ)
+      (ι : Space (n - 1) →ₗᵢ[ℝ] Space n) (E : (Space (n - 1) × ℝ) ≃L[ℝ] Space n)
+      (ν : Space n) (φ : Space (n - 1) → ℝ) (r c M : ℝ),
+      IsOpen U ∧ IsOpen V ∧ x ∈ U ∧ x ∈ V ∧ 0 < r ∧ 0 < c ∧ 0 < M ∧
+      ContDiffOn ℝ ∞ F U ∧ ContDiffOn ℝ ∞ G U ∧ fderiv ℝ F x ≠ 0 ∧
+      (∀ y ∈ U, y ∈ S ↔ F y = 0 ∧ 0 ≤ G y) ∧
+      (G x = 0 → ∃ v : Space n, fderiv ℝ F x v = 0 ∧ fderiv ℝ G x v ≠ 0) ∧
+      ‖ν‖ = 1 ∧ (∀ u : Space (n - 1), ⟪ι u, ν⟫ = 0) ∧
+      (∀ u : Space (n - 1), ∀ t : ℝ, E (u, t) = ι u + t • ν) ∧
+      (∀ w : Space n, fderiv ℝ F x w = 0 → ∃ u : Space (n - 1), ι u = w) ∧
       ContDiffOn ℝ ∞ φ (Metric.ball 0 (2 * r)) ∧
       φ 0 = 0 ∧ fderiv ℝ φ 0 = 0 ∧
-      (∀ u ∈ Metric.ball 0 (2 * r), ‖fderiv ℝ φ u‖ ≤ 1) ∧
       (∀ u ∈ Metric.ball 0 (2 * r), x + ι u + φ u • ν ∈ U ∧ F (x + ι u + φ u • ν) = 0) ∧
       (∀ u ∈ Metric.ball 0 (2 * r), ∀ v ∈ Metric.ball 0 (2 * r),
         c * ‖u - v‖ ≤ ‖fderiv ℝ φ u - fderiv ℝ φ v‖) ∧
-      ∃ V : Set (Space n), IsOpen V ∧ x ∈ V ∧ V ⊆ U ∧
-        ∀ y ∈ V, F y = 0 →
-          π (y - x) ∈ Metric.ball 0 (r / 2) ∧ y = x + ι (π (y - x)) + φ (π (y - x)) • ν := by
-  obtain ⟨ν, ι, π, hν_norm, hLν, hι_orth, hι_L, hι_surj, hπ_norm, hπ_ι, _, hdecomp⟩ :=
-    tangent_normal_frame hn (fderiv ℝ F x) hcurv.1
-  obtain ⟨φ, r₀, hr₀_pos, hφ_cd_on, hφ0, hgraph_eq, hV_of_r⟩ :=
-    implicit_graph_fn hU hxU hF hFx hLν hdecomp
-  obtain ⟨hfderivφ0, hH_inj⟩ :=
-    graph_hessian_inj hU hxU hF hcurv hLν hι_L hι_surj hr₀_pos hφ_cd_on hφ0 hgraph_eq
-  obtain ⟨c, hc_pos, hc_lb⟩ := continuousLinearMap_lower_bound (fderiv ℝ (fderiv ℝ φ) 0) hH_inj
-  have hφ_cd0 : ContDiffAt ℝ ∞ φ 0 :=
-    hφ_cd_on.contDiffAt (isOpen_ball.mem_nhds (mem_ball_self hr₀_pos))
-  have hdφ_cd0 : ContDiffAt ℝ ∞ (fderiv ℝ φ) 0 := hφ_cd0.fderiv_right (by simp)
-  have hstrict : HasStrictFDerivAt (fderiv ℝ φ) (fderiv ℝ (fderiv ℝ φ) 0) 0 :=
-    hdφ_cd0.hasStrictFDerivAt (by simp)
-  have hsmall_o : ∀ᶠ p : Space (n - 1) × Space (n - 1) in 𝓝 (0, 0),
-      ‖fderiv ℝ φ p.1 - fderiv ℝ φ p.2 - fderiv ℝ (fderiv ℝ φ) 0 (p.1 - p.2)‖ ≤ c * ‖p.1 - p.2‖ :=
-    hstrict.isLittleO.bound hc_pos
-  have hsmall_grad : ∀ᶠ u : Space (n - 1) in 𝓝 0, ‖fderiv ℝ φ u‖ ≤ 1 := by
-    have hcont : ContinuousAt (fun u => ‖fderiv ℝ φ u‖) 0 := (hdφ_cd0.continuousAt).norm
-    have hlt : ‖fderiv ℝ φ 0‖ < 1 := by simp [hfderivφ0]
-    exact Filter.Eventually.mono (hcont.eventually (gt_mem_nhds hlt)) fun u hu => le_of_lt hu
-  obtain ⟨r₂, hr₂_pos, hr₂_o⟩ := Metric.mem_nhds_iff.mp hsmall_o
-  obtain ⟨r₃, hr₃_pos, hr₃_g⟩ := Metric.mem_nhds_iff.mp hsmall_grad
-  let r : ℝ := min (min (r₀ / 4) (r₂ / 4)) (r₃ / 4)
-  have hr_pos : 0 < r := by positivity
-  have hr_r0 : 2 * r ≤ r₀ := by
-    have : r ≤ r₀ / 4 := (min_le_left _ _).trans (min_le_left _ _)
+      (∀ A : Set (Space n), MeasurableSet A →
+        Measure.hausdorffMeasure ((n : ℝ) - 1) (S ∩ V ∩ A) ≤
+          ENNReal.ofReal M * volume {u ∈ Metric.ball 0 (r / 2) | x + ι u + φ u • ν ∈ A}) := by
+  obtain ⟨U, F, G, hU_open, hxU, hF_cd, hG_cd, hSU, hCurv, hbdry⟩ := hS.2.2 x hx
+  have hFx : F x = 0 := ((hSU x hxU).mp hx).1
+  obtain ⟨hDF_ne, hHess_nd⟩ := hCurv
+  let g : Space n := (InnerProductSpace.toDual ℝ (Space n)).symm (fderiv ℝ F x)
+  have hg_inner : ∀ v : Space n, ⟪g, v⟫ = fderiv ℝ F x v := fun v =>
+    InnerProductSpace.toDual_symm_apply
+  have hg_ne : g ≠ 0 := by
+    intro hg0
+    apply hDF_ne
+    ext v
+    rw [← hg_inner v, hg0, inner_zero_left]
+    rfl
+  have hgn_pos : 0 < ‖g‖ := norm_pos_iff.mpr hg_ne
+  let ν : Space n := ‖g‖⁻¹ • g
+  have hν_norm : ‖ν‖ = 1 := by
+    rw [norm_smul, Real.norm_of_nonneg (inv_nonneg.mpr hgn_pos.le), inv_mul_cancel₀ hgn_pos.ne']
+  have hDF_eq : ∀ v : Space n, fderiv ℝ F x v = ‖g‖ * ⟪ν, v⟫ := by
+    intro v
+    rw [← hg_inner v, show ⟪ν, v⟫ = ‖g‖⁻¹ * ⟪g, v⟫ by simp [ν, inner_smul_left]]
+    field_simp [hgn_pos.ne']
+  have hDF_ν : fderiv ℝ F x ν = ‖g‖ := by
+    rw [hDF_eq ν, real_inner_self_eq_norm_sq, hν_norm, one_pow, mul_one]
+  obtain ⟨ι, E, horth, hE_apply, hsurj⟩ := exists_ortho_equiv hn ν hν_norm
+  have hDF_ι : ∀ u : Space (n - 1), fderiv ℝ F x (ι u) = 0 := by
+    intro u
+    rw [hDF_eq (ι u), real_inner_comm, horth u, mul_zero]
+  have hsurj_ker : ∀ w : Space n, fderiv ℝ F x w = 0 → ∃ u : Space (n - 1), ι u = w := by
+    intro w hw
+    have hw_orth : ⟪w, ν⟫ = 0 := by
+      rw [hDF_eq w, real_inner_comm] at hw
+      exact (mul_eq_zero.mp hw).resolve_left hgn_pos.ne'
+    exact hsurj w hw_orth
+  let P : Space (n - 1) × ℝ → Space n := fun p => x + E p
+  have hP_cd : ContDiff ℝ ∞ P := contDiff_const.add E.toContinuousLinearMap.contDiff
+  have hP_fderiv : ∀ p, HasFDerivAt P (E : Space (n - 1) × ℝ →L[ℝ] Space n) p := fun p =>
+    (E.toContinuousLinearMap.hasFDerivAt (x := p)).const_add x
+  have hP0 : P (0, 0) = x := by simp [P]
+  let H : Space (n - 1) × ℝ → Space (n - 1) × ℝ := fun p => (p.1, F (P p))
+  let W₀ : Set (Space (n - 1) × ℝ) := P ⁻¹' U
+  have hW₀_open : IsOpen W₀ := hU_open.preimage hP_cd.continuous
+  have h0_W₀ : (0, (0 : ℝ)) ∈ W₀ := by simpa [W₀, hP0] using hxU
+  have hH_cd : ContDiffOn ℝ ∞ H W₀ :=
+    contDiffOn_fst.prodMk (hF_cd.comp hP_cd.contDiffOn (Set.mapsTo_preimage P U))
+  have hH_fderiv : ∀ p ∈ W₀, ∀ hb : fderiv ℝ F (P p) ν ≠ 0,
+      HasFDerivAt H
+        (lowerTriEquiv ((fderiv ℝ F (P p)).comp ι.toContinuousLinearMap) hb :
+          Space (n - 1) × ℝ →L[ℝ] Space (n - 1) × ℝ) p := by
+    intro p hp hb
+    have hF_diff : DifferentiableAt ℝ F (P p) :=
+      (hF_cd.contDiffAt (hU_open.mem_nhds hp)).differentiableAt (by simp)
+    have hFP : HasFDerivAt (fun q => F (P q)) ((fderiv ℝ F (P p)).comp E.toContinuousLinearMap) p :=
+      hF_diff.hasFDerivAt.comp p (hP_fderiv p)
+    have hprod := hasFDerivAt_fst.prodMk hFP
+    have hL_eq :
+        (lowerTriEquiv ((fderiv ℝ F (P p)).comp ι.toContinuousLinearMap) hb :
+          Space (n - 1) × ℝ →L[ℝ] Space (n - 1) × ℝ) =
+        (ContinuousLinearMap.fst ℝ (Space (n - 1)) ℝ).prod
+          ((fderiv ℝ F (P p)).comp E.toContinuousLinearMap) := by
+      refine ContinuousLinearMap.ext fun q => Prod.ext rfl ?_
+      rcases q with ⟨du, dt⟩
+      change fderiv ℝ F (P p) (ι du) + fderiv ℝ F (P p) ν * dt = fderiv ℝ F (P p) (E (du, dt))
+      rw [hE_apply, map_add, ContinuousLinearMap.map_smul _ dt ν, smul_eq_mul]
+      ring
+    rw [hL_eq]
+    exact hprod
+  have hH_cd0 : ContDiffAt ℝ ∞ H (0, 0) := hH_cd.contDiffAt (hW₀_open.mem_nhds h0_W₀)
+  have hDF_ν0 : fderiv ℝ F (P (0, 0)) ν ≠ 0 := by rw [hP0, hDF_ν]; exact hgn_pos.ne'
+  let e := hH_cd0.toOpenPartialHomeomorph H (hH_fderiv (0, 0) h0_W₀ hDF_ν0) (by simp)
+  have he_coe : (e : Space (n - 1) × ℝ → Space (n - 1) × ℝ) = H := rfl
+  have h0_src : (0, (0 : ℝ)) ∈ e.source :=
+    hH_cd0.mem_toOpenPartialHomeomorph_source (hH_fderiv (0, 0) h0_W₀ hDF_ν0) (by simp)
+  have hH0 : H (0, 0) = (0, 0) := by simp [H, hP0, hFx]
+  have h0_tgt : (0, (0 : ℝ)) ∈ e.target := by
+    rw [← hH0]
+    exact hH_cd0.image_mem_toOpenPartialHomeomorph_target (hH_fderiv (0, 0) h0_W₀ hDF_ν0) (by simp)
+  have he_symm0 : e.symm (0, 0) = (0, 0) := by
+    have := e.left_inv h0_src
+    simpa [he_coe, hH0] using this
+  have hDF_cont : ContinuousOn (fun p => fderiv ℝ F (P p) ν) W₀ := by
+    have h1 : ContinuousOn (fderiv ℝ F) U :=
+      hF_cd.continuousOn_fderiv_of_isOpen hU_open (by simp)
+    exact (ContinuousLinearMap.apply ℝ ℝ ν).continuous.comp_continuousOn
+      (h1.comp hP_cd.continuous.continuousOn (Set.mapsTo_preimage P U))
+  let W₁ : Set (Space (n - 1) × ℝ) := e.source ∩ (W₀ ∩ {p | fderiv ℝ F (P p) ν ≠ 0})
+  have hW₁_open : IsOpen W₁ :=
+    e.open_source.inter (hDF_cont.isOpen_inter_preimage hW₀_open isOpen_ne)
+  have h0_W₁ : (0, (0 : ℝ)) ∈ W₁ := ⟨h0_src, h0_W₀, hDF_ν0⟩
+  let T₁ : Set (Space (n - 1) × ℝ) := e.target ∩ e.symm ⁻¹' W₁
+  have hT₁_open : IsOpen T₁ :=
+    e.continuousOn_symm.isOpen_inter_preimage e.open_target hW₁_open
+  have h0_T₁ : (0, (0 : ℝ)) ∈ T₁ := ⟨h0_tgt, by simpa [he_symm0] using h0_W₁⟩
+  have he_symm_cd : ContDiffOn ℝ ∞ e.symm T₁ := by
+    rw [hT₁_open.contDiffOn_iff]
+    intro q hq
+    exact e.contDiffAt_symm hq.1 (hH_fderiv (e.symm q) hq.2.2.1 hq.2.2.2)
+      (hH_cd.contDiffAt (hW₀_open.mem_nhds hq.2.2.1))
+  let φ : Space (n - 1) → ℝ := fun u => (e.symm (u, 0)).2
+  let U_u : Set (Space (n - 1)) := (fun u => (u, (0 : ℝ))) ⁻¹' T₁
+  have hUu_open : IsOpen U_u := hT₁_open.preimage (continuous_id.prodMk continuous_const)
+  have h0_Uu : (0 : Space (n - 1)) ∈ U_u := h0_T₁
+  have hφ_cd_Uu : ContDiffOn ℝ ∞ φ U_u := by
+    have hmap : ContDiff ℝ ∞ (fun u : Space (n - 1) => (u, (0 : ℝ))) :=
+      contDiff_id.prodMk contDiff_const
+    exact contDiff_snd.comp_contDiffOn (he_symm_cd.comp hmap.contDiffOn (Set.mapsTo_preimage _ _))
+  have hφ0 : φ 0 = 0 := by simp [φ, he_symm0]
+  have he_symm_fst : ∀ u ∈ U_u, (e.symm (u, 0)).1 = u := by
+    intro u hu
+    have hrt1 := congrArg Prod.fst (e.right_inv hu.1)
+    simpa [he_coe, H] using hrt1
+  let Φ : Space (n - 1) → Space n := fun u => x + ι u + φ u • ν
+  have hΦ_eq_P : ∀ u ∈ U_u, Φ u = P (e.symm (u, 0)) := by
+    intro u hu
+    have hpair : e.symm (u, 0) = (u, φ u) := Prod.ext (he_symm_fst u hu) rfl
+    simp [Φ, P, hpair, hE_apply, add_assoc]
+  have hΦ_mem_U : ∀ u ∈ U_u, Φ u ∈ U := by
+    intro u hu
+    rw [hΦ_eq_P u hu]
+    exact hu.2.2.1
+  have hF_Φ : ∀ u ∈ U_u, F (Φ u) = 0 := by
+    intro u hu
+    have hrt2 := congrArg Prod.snd (e.right_inv hu.1)
+    rw [hΦ_eq_P u hu]
+    simpa [he_coe, H] using hrt2
+  have hΦ0 : Φ 0 = x := by simp [Φ, hφ0]
+  have hΦ_cd_Uu : ContDiffOn ℝ ∞ Φ U_u :=
+    (contDiffOn_const.add ι.toContinuousLinearMap.contDiff.contDiffOn).add
+      (hφ_cd_Uu.smul contDiffOn_const)
+  have hΦ_fderiv : ∀ u ∈ U_u, ∀ w : Space (n - 1),
+      fderiv ℝ Φ u w = ι w + (fderiv ℝ φ u w) • ν := by
+    intro u hu w
+    have hφ_diff : DifferentiableAt ℝ φ u :=
+      (hφ_cd_Uu.contDiffAt (hUu_open.mem_nhds hu)).differentiableAt (by simp)
+    have h1 : HasFDerivAt (fun z => x + ι z) ι.toContinuousLinearMap u :=
+      (ι.toContinuousLinearMap.hasFDerivAt (x := u)).const_add x
+    have h2 : HasFDerivAt (fun z => φ z • ν) ((fderiv ℝ φ u).smulRight ν) u :=
+      hφ_diff.hasFDerivAt.smul_const ν
+    have h3 : HasFDerivAt Φ (ι.toContinuousLinearMap + (fderiv ℝ φ u).smulRight ν) u :=
+      h1.add h2
+    rw [h3.fderiv]
+    simp
+  have hfirst : ∀ u ∈ U_u, ∀ w : Space (n - 1),
+      fderiv ℝ F (Φ u) (ι w) + fderiv ℝ φ u w * fderiv ℝ F (Φ u) ν = 0 := by
+    intro u hu w
+    have hF_diff : DifferentiableAt ℝ F (Φ u) :=
+      (hF_cd.contDiffAt (hU_open.mem_nhds (hΦ_mem_U u hu))).differentiableAt (by simp)
+    have hΦ_diff : DifferentiableAt ℝ Φ u :=
+      (hΦ_cd_Uu.contDiffAt (hUu_open.mem_nhds hu)).differentiableAt (by simp)
+    have hcomp : HasFDerivAt (F ∘ Φ) ((fderiv ℝ F (Φ u)).comp (fderiv ℝ Φ u)) u :=
+      hF_diff.hasFDerivAt.comp u hΦ_diff.hasFDerivAt
+    have hloc : (F ∘ Φ) =ᶠ[𝓝 u] fun _ => (0 : ℝ) :=
+      Filter.eventuallyEq_iff_exists_mem.mpr ⟨U_u, hUu_open.mem_nhds hu, fun z hz => hF_Φ z hz⟩
+    have hzero : HasFDerivAt (F ∘ Φ) (0 : Space (n - 1) →L[ℝ] ℝ) u :=
+      (hasFDerivAt_const (𝕜 := ℝ) (0 : ℝ) u).congr_of_eventuallyEq hloc
+    have hval := congrArg (fun L : Space (n - 1) →L[ℝ] ℝ => L w) (hcomp.unique hzero)
+    simp only [ContinuousLinearMap.comp_apply, zero_apply,
+      hΦ_fderiv u hu w, map_add, map_smul, smul_eq_mul] at hval
+    exact hval
+  have hDφ0 : fderiv ℝ φ 0 = 0 := by
+    ext w
+    have h := hfirst 0 h0_Uu w
+    rw [hΦ0, hDF_ι w, zero_add, hDF_ν] at h
+    exact (mul_eq_zero.mp h).resolve_right hgn_pos.ne'
+  have hDΦ0 : fderiv ℝ Φ 0 = ι.toContinuousLinearMap := by
+    ext w
+    rw [hΦ_fderiv 0 h0_Uu w, hDφ0]
+    simp
+  have hF_cd_x : ContDiffAt ℝ ∞ F x := hF_cd.contDiffAt (hU_open.mem_nhds hxU)
+  have hDF_diff_x : DifferentiableAt ℝ (fderiv ℝ F) x :=
+    (hF_cd_x.fderiv_right (m := ∞) (by simp)).differentiableAt (by simp)
+  have hφ_cd_0 : ContDiffAt ℝ ∞ φ 0 := hφ_cd_Uu.contDiffAt (hUu_open.mem_nhds h0_Uu)
+  have hDφ_cd_0 : ContDiffAt ℝ ∞ (fderiv ℝ φ) 0 := hφ_cd_0.fderiv_right (m := ∞) (by simp)
+  have hDφ_diff_0 : DifferentiableAt ℝ (fderiv ℝ φ) 0 := hDφ_cd_0.differentiableAt (by simp)
+  have hΦ_diff_0 : DifferentiableAt ℝ Φ 0 :=
+    (hΦ_cd_Uu.contDiffAt (hUu_open.mem_nhds h0_Uu)).differentiableAt (by simp)
+  have hsecond : ∀ v w : Space (n - 1),
+      fderiv ℝ (fderiv ℝ F) x (ι v) (ι w) + fderiv ℝ (fderiv ℝ φ) 0 v w * ‖g‖ = 0 := by
+    intro v w
+    have hDF_at_Φ0 : HasFDerivAt (fderiv ℝ F) (fderiv ℝ (fderiv ℝ F) x) (Φ 0) := by
+      rw [hΦ0]; exact hDF_diff_x.hasFDerivAt
+    have hΦ_at_0 : HasFDerivAt Φ ι.toContinuousLinearMap 0 := by
+      rw [← hDΦ0]; exact hΦ_diff_0.hasFDerivAt
+    have hDFΦ : HasFDerivAt (fun u => fderiv ℝ F (Φ u))
+        ((fderiv ℝ (fderiv ℝ F) x).comp ι.toContinuousLinearMap) 0 :=
+      hDF_at_Φ0.comp 0 hΦ_at_0
+    have hterm1 : HasFDerivAt (fun u => fderiv ℝ F (Φ u) (ι w))
+        ((ContinuousLinearMap.apply ℝ ℝ (ι w)).comp
+          ((fderiv ℝ (fderiv ℝ F) x).comp ι.toContinuousLinearMap)) 0 :=
+      (ContinuousLinearMap.apply ℝ ℝ (ι w)).hasFDerivAt.comp 0 hDFΦ
+    have hDφw : HasFDerivAt (fun u => fderiv ℝ φ u w)
+        ((ContinuousLinearMap.apply ℝ ℝ w).comp (fderiv ℝ (fderiv ℝ φ) 0)) 0 :=
+      (ContinuousLinearMap.apply ℝ ℝ w).hasFDerivAt.comp 0 hDφ_diff_0.hasFDerivAt
+    have hDFΦν : DifferentiableAt ℝ (fun u => fderiv ℝ F (Φ u) ν) 0 :=
+      ((ContinuousLinearMap.apply ℝ ℝ ν).hasFDerivAt.comp 0 hDFΦ).differentiableAt
+    have hsum := hterm1.add (hDφw.mul hDFΦν.hasFDerivAt)
+    have hloc : (fun u => fderiv ℝ F (Φ u) (ι w) + fderiv ℝ φ u w * fderiv ℝ F (Φ u) ν) =ᶠ[𝓝 0]
+        fun _ => (0 : ℝ) :=
+      Filter.eventuallyEq_iff_exists_mem.mpr ⟨U_u, hUu_open.mem_nhds h0_Uu, fun z hz => hfirst z hz w⟩
+    have hzero : HasFDerivAt
+        (fun u => fderiv ℝ F (Φ u) (ι w) + fderiv ℝ φ u w * fderiv ℝ F (Φ u) ν)
+        (0 : Space (n - 1) →L[ℝ] ℝ) 0 :=
+      (hasFDerivAt_const (𝕜 := ℝ) (0 : ℝ) 0).congr_of_eventuallyEq hloc
+    have hval := congrArg (fun L : Space (n - 1) →L[ℝ] ℝ => L v) (hsum.unique hzero)
+    simp only [add_apply, ContinuousLinearMap.comp_apply,
+      ContinuousLinearMap.apply_apply, smul_apply,
+      zero_apply, smul_eq_mul, hDφ0, hΦ0, hDF_ν, zero_mul,
+      LinearIsometry.coe_toContinuousLinearMap] at hval
     linarith
-  have hr_r2 : 2 * r ≤ r₂ := by
-    have : r ≤ r₂ / 4 := (min_le_left _ _).trans (min_le_right _ _)
+  let A : Space (n - 1) →L[ℝ] (Space (n - 1) →L[ℝ] ℝ) := fderiv ℝ (fderiv ℝ φ) 0
+  have hA_inj : Function.Injective A := by
+    intro v₁ v₂ hAv
+    have hsub : A (v₁ - v₂) = 0 := by rw [map_sub, hAv, sub_self]
+    have hι_zero : ι (v₁ - v₂) = 0 := by
+      refine hHess_nd (ι (v₁ - v₂)) (hDF_ι (v₁ - v₂)) fun w' hw' => ?_
+      obtain ⟨w, rfl⟩ := hsurj_ker w' hw'
+      have hsec := hsecond (v₁ - v₂) w
+      have hAvw : A (v₁ - v₂) w = 0 := by rw [hsub]; rfl
+      change fderiv ℝ (fderiv ℝ F) x (ι (v₁ - v₂)) (ι w) + A (v₁ - v₂) w * ‖g‖ = 0 at hsec
+      rw [hAvw, zero_mul, add_zero] at hsec
+      exact hsec
+    exact sub_eq_zero.mp (ι.injective (by simpa [map_zero] using hι_zero))
+  obtain ⟨c₀, hc₀_pos, hc₀_bound⟩ := injective_norm_lower_bound (by omega : 1 ≤ n - 1) A hA_inj
+  have hstrict : HasStrictFDerivAt (fderiv ℝ φ) A 0 :=
+    hDφ_cd_0.hasStrictFDerivAt' hDφ_diff_0.hasFDerivAt (by simp)
+  have hbound := hstrict.isLittleO.bound (half_pos hc₀_pos)
+  rw [nhds_prod_eq] at hbound
+  obtain ⟨s₁, hs₁, s₂, hs₂, hpair⟩ := Filter.eventually_prod_iff.mp hbound
+  obtain ⟨r₁, hr₁_pos, hr₁_sub⟩ := Metric.mem_nhds_iff.mp (Filter.inter_mem hs₁ hs₂)
+  obtain ⟨r_u, hru_pos, hru_sub⟩ := Metric.isOpen_iff.mp hUu_open 0 h0_Uu
+  have hW₁_nhds : W₁ ∈ 𝓝 (0 : Space (n - 1)) ×ˢ 𝓝 (0 : ℝ) := by
+    rw [← nhds_prod_eq]
+    exact hW₁_open.mem_nhds h0_W₁
+  obtain ⟨t₁, ht₁, t₂, ht₂, hW₁_prod⟩ := Filter.mem_prod_iff.mp hW₁_nhds
+  obtain ⟨r₂, hr₂_pos, hr₂_sub⟩ := Metric.mem_nhds_iff.mp ht₁
+  obtain ⟨δ, hδ_pos, hδ_sub⟩ := Metric.mem_nhds_iff.mp ht₂
+  let r : ℝ := min (min (r₁ / 2) (r_u / 3)) r₂
+  have hr_pos : 0 < r := by dsimp [r]; positivity
+  have h2r_le_r1 : 2 * r ≤ r₁ := by
+    have : r ≤ r₁ / 2 := (min_le_left _ _).trans (min_le_left _ _)
     linarith
-  have hr_r3 : 2 * r ≤ r₃ := by
-    have : r ≤ r₃ / 4 := min_le_right _ _
+  have h2r_lt_ru : 2 * r < r_u := by
+    have : r ≤ r_u / 3 := (min_le_left _ _).trans (min_le_right _ _)
     linarith
-  obtain ⟨V, hV_open, hxV, hV_sub_U, hV_eq⟩ := hV_of_r r hr_pos hr_r0
-  refine ⟨ι, ν, π, φ, r, c, hr_pos, hc_pos, hν_norm, hι_orth, hπ_norm, hπ_ι, hdecomp,
-    hφ_cd_on.mono (Metric.ball_subset_ball hr_r0), hφ0, hfderivφ0, ?_, ?_, ?_,
-    V, hV_open, hxV, hV_sub_U, hV_eq⟩
-  · intro u hu
-    exact hr₃_g (Metric.ball_subset_ball hr_r3 hu)
-  · intro u hu
-    exact hgraph_eq u (Metric.ball_subset_ball hr_r0 hu)
-  · intro u hu v hv
-    have hmem : (u, v) ∈ Metric.ball ((0 : Space (n - 1)), (0 : Space (n - 1))) r₂ := by
-      rw [Metric.mem_ball, Prod.dist_eq, max_lt_iff]
-      exact ⟨Metric.ball_subset_ball hr_r2 hu, Metric.ball_subset_ball hr_r2 hv⟩
-    have hrem := Set.mem_ofPred_eq.mp (hr₂_o hmem)
-    dsimp only at hrem
-    have hlb := hc_lb (u - v)
-    have htri2 : ‖fderiv ℝ (fderiv ℝ φ) 0 (u - v)‖ ≤
-        ‖fderiv ℝ φ u - fderiv ℝ φ v‖ +
-        ‖fderiv ℝ φ u - fderiv ℝ φ v - fderiv ℝ (fderiv ℝ φ) 0 (u - v)‖ := by
-      have h1 : fderiv ℝ (fderiv ℝ φ) 0 (u - v) =
-          (fderiv ℝ φ u - fderiv ℝ φ v) -
-          (fderiv ℝ φ u - fderiv ℝ φ v - fderiv ℝ (fderiv ℝ φ) 0 (u - v)) := by abel
-      calc ‖fderiv ℝ (fderiv ℝ φ) 0 (u - v)‖
-          = ‖(fderiv ℝ φ u - fderiv ℝ φ v) -
-              (fderiv ℝ φ u - fderiv ℝ φ v - fderiv ℝ (fderiv ℝ φ) 0 (u - v))‖ := by rw [← h1]
+  have hr_le_r2 : r ≤ r₂ := min_le_right _ _
+  have hball_sub_Uu : Metric.ball (0 : Space (n - 1)) (2 * r) ⊆ U_u :=
+    (Metric.ball_subset_ball h2r_lt_ru.le).trans hru_sub
+  have hclosed_sub_Uu : Metric.closedBall (0 : Space (n - 1)) r ⊆ U_u :=
+    (Metric.closedBall_subset_ball (by linarith : r < r_u)).trans hru_sub
+  have hφ_cd_ball : ContDiffOn ℝ ∞ φ (Metric.ball 0 (2 * r)) := hφ_cd_Uu.mono hball_sub_Uu
+  have hgrad_mono : ∀ u ∈ Metric.ball (0 : Space (n - 1)) (2 * r),
+      ∀ v ∈ Metric.ball (0 : Space (n - 1)) (2 * r),
+      (c₀ / 2) * ‖u - v‖ ≤ ‖fderiv ℝ φ u - fderiv ℝ φ v‖ := by
+    intro u hu v hv
+    have hu1 : u ∈ Metric.ball 0 r₁ := Metric.ball_subset_ball h2r_le_r1 hu
+    have hv1 : v ∈ Metric.ball 0 r₁ := Metric.ball_subset_ball h2r_le_r1 hv
+    have hrem : ‖fderiv ℝ φ u - fderiv ℝ φ v - A (u - v)‖ ≤ (c₀ / 2) * ‖u - v‖ :=
+      hpair (hr₁_sub hu1).1 (hr₁_sub hv1).2
+    have htri : ‖A (u - v)‖ ≤ ‖fderiv ℝ φ u - fderiv ℝ φ v‖ +
+        ‖fderiv ℝ φ u - fderiv ℝ φ v - A (u - v)‖ := by
+      have heq : A (u - v) = (fderiv ℝ φ u - fderiv ℝ φ v) -
+          (fderiv ℝ φ u - fderiv ℝ φ v - A (u - v)) := by abel
+      calc ‖A (u - v)‖ = ‖(fderiv ℝ φ u - fderiv ℝ φ v) -
+              (fderiv ℝ φ u - fderiv ℝ φ v - A (u - v))‖ := congrArg norm heq
         _ ≤ ‖fderiv ℝ φ u - fderiv ℝ φ v‖ +
-            ‖fderiv ℝ φ u - fderiv ℝ φ v - fderiv ℝ (fderiv ℝ φ) 0 (u - v)‖ :=
-            norm_sub_le _ _
-    linarith only [hrem, hlb, htri2]
+              ‖fderiv ℝ φ u - fderiv ℝ φ v - A (u - v)‖ := norm_sub_le _ _
+    linarith [hc₀_bound (u - v)]
+  let V : Set (Space n) :=
+    (fun y => E.symm (y - x)) ⁻¹' (Metric.ball (0 : Space (n - 1)) (r / 2) ×ˢ Metric.ball (0 : ℝ) δ)
+  have hV_open : IsOpen V :=
+    (Metric.isOpen_ball.prod Metric.isOpen_ball).preimage
+      (E.symm.continuous.comp (continuous_id.sub continuous_const))
+  have hx_V : x ∈ V := by
+    simp only [V, Set.mem_preimage, sub_self, map_zero, Set.mem_prod]
+    exact ⟨Metric.mem_ball_self (by positivity), Metric.mem_ball_self hδ_pos⟩
+  have hSV_sub : S ∩ V ⊆ Φ '' Metric.ball (0 : Space (n - 1)) (r / 2) := by
+    intro y ⟨hyS, hyV⟩
+    let p : Space (n - 1) × ℝ := E.symm (y - x)
+    have hp1 : p.1 ∈ Metric.ball (0 : Space (n - 1)) (r / 2) := hyV.1
+    have hp2 : p.2 ∈ Metric.ball (0 : ℝ) δ := hyV.2
+    have hp_W₁ : p ∈ W₁ :=
+      hW₁_prod ⟨hr₂_sub (Metric.ball_subset_ball (by linarith : r / 2 ≤ r₂) hp1), hδ_sub hp2⟩
+    have hy_eq : y = P p := by simp [P, p]
+    have hy_U : y ∈ U := by rw [hy_eq]; exact hp_W₁.2.1
+    have hFy : F y = 0 := ((hSU y hy_U).mp hyS).1
+    have he_p : e p = (p.1, 0) := by
+      change (p.1, F (P p)) = (p.1, 0)
+      rw [← hy_eq, hFy]
+    have hp_eq : p = e.symm (p.1, 0) := by rw [← he_p, e.left_inv hp_W₁.1]
+    have hp2_eq : p.2 = φ p.1 := congrArg Prod.snd hp_eq
+    refine ⟨p.1, hp1, ?_⟩
+    rw [hy_eq]
+    change x + ι p.1 + φ p.1 • ν = x + E p
+    rw [← hp2_eq, add_assoc, ← hE_apply p.1 p.2]
+  have hDφ_cont_cb : ContinuousOn (fderiv ℝ φ) (Metric.closedBall (0 : Space (n - 1)) r) :=
+    (hφ_cd_Uu.continuousOn_fderiv_of_isOpen hUu_open (by simp)).mono hclosed_sub_Uu
+  obtain ⟨L_real, hL_bound⟩ :=
+    (isCompact_closedBall (0 : Space (n - 1)) r).exists_bound_of_continuousOn hDφ_cont_cb
+  let L : ℝ≥0 := Real.toNNReal (max L_real 0)
+  have hφ_lip : LipschitzOnWith L φ (Metric.ball (0 : Space (n - 1)) (r / 2)) := by
+    refine Convex.lipschitzOnWith_of_nnnorm_fderiv_le (𝕜 := ℝ) ?_ ?_ (convex_ball 0 (r / 2))
+    · intro u hu
+      have hu' : u ∈ U_u :=
+        hclosed_sub_Uu (Metric.ball_subset_closedBall (Metric.ball_subset_ball (by linarith) hu))
+      exact (hφ_cd_Uu.contDiffAt (hUu_open.mem_nhds hu')).differentiableAt (by simp)
+    · intro u hu
+      have hu_cb : u ∈ Metric.closedBall (0 : Space (n - 1)) r :=
+        Metric.ball_subset_closedBall (Metric.ball_subset_ball (by linarith) hu)
+      have h1 : ‖fderiv ℝ φ u‖ ≤ L_real := hL_bound u hu_cb
+      have h2 : ‖fderiv ℝ φ u‖ ≤ (L : ℝ) := by
+        dsimp [L]
+        exact (h1.trans (le_max_left _ _)).trans (le_max_left _ _)
+      exact_mod_cast h2
+  have hΦ_lip : LipschitzOnWith (1 + L) Φ (Metric.ball (0 : Space (n - 1)) (r / 2)) := by
+    rw [lipschitzOnWith_iff_norm_sub_le]
+    intro u hu v hv
+    have hφ_sub : ‖φ u - φ v‖ ≤ (L : ℝ) * ‖u - v‖ :=
+      lipschitzOnWith_iff_norm_sub_le.mp hφ_lip hu hv
+    have hΦ_sub : Φ u - Φ v = ι (u - v) + (φ u - φ v) • ν := by
+      simp only [Φ, map_sub, sub_smul]
+      abel
+    rw [hΦ_sub]
+    calc ‖ι (u - v) + (φ u - φ v) • ν‖
+        ≤ ‖ι (u - v)‖ + ‖(φ u - φ v) • ν‖ := norm_add_le _ _
+      _ = ‖u - v‖ + ‖φ u - φ v‖ := by rw [ι.norm_map, norm_smul, hν_norm, mul_one]
+      _ ≤ ‖u - v‖ + (L : ℝ) * ‖u - v‖ := by linarith
+      _ = ((1 + L : ℝ≥0) : ℝ) * ‖u - v‖ := by push_cast; ring
+  obtain ⟨C_haar, hC_haar⟩ := hausdorffMeasure_space_eq_smul_volume (n - 1)
+  have hd_eq : ((n - 1 : ℕ) : ℝ) = (n : ℝ) - 1 := by
+    simpa using Nat.cast_sub (R := ℝ) (by omega : 1 ≤ n)
+  have hd_nonneg : (0 : ℝ) ≤ (n : ℝ) - 1 := by
+    rw [← hd_eq]
+    exact Nat.cast_nonneg (n - 1)
+  let M : ℝ := ((1 + (L : ℝ)) ^ ((n : ℝ) - 1)) * (C_haar : ℝ) + 1
+  have hM_pos : 0 < M := by dsimp [M]; positivity
+  refine ⟨U, V, F, G, ι, E, ν, φ, r, c₀ / 2, M, hU_open, hV_open, hxU, hx_V, hr_pos,
+    half_pos hc₀_pos, hM_pos, hF_cd, hG_cd, hDF_ne, hSU, hbdry, hν_norm, horth, hE_apply, hsurj_ker,
+    hφ_cd_ball, hφ0, hDφ0,
+    fun u hu => ⟨hΦ_mem_U u (hball_sub_Uu hu), hF_Φ u (hball_sub_Uu hu)⟩,
+    hgrad_mono, ?_⟩
+  intro A _hA
+  let B : Set (Space (n - 1)) := {u ∈ Metric.ball (0 : Space (n - 1)) (r / 2) | Φ u ∈ A}
+  have hB_sub : B ⊆ Metric.ball (0 : Space (n - 1)) (r / 2) := fun u hu => hu.1
+  have hSVA_sub : S ∩ V ∩ A ⊆ Φ '' B := by
+    intro y ⟨hySV, hyA⟩
+    obtain ⟨u, hu_ball, hu_eq⟩ := hSV_sub hySV
+    exact ⟨u, ⟨hu_ball, hu_eq.symm ▸ hyA⟩, hu_eq⟩
+  have hstep1 := (hΦ_lip.mono hB_sub).hausdorffMeasure_image_le hd_nonneg
+  have hstep2 : (Measure.hausdorffMeasure ((n : ℝ) - 1) : Measure (Space (n - 1))) B =
+      (C_haar : ℝ≥0∞) * volume B := by
+    rw [← hd_eq, hC_haar, Measure.smul_apply, ENNReal.smul_def, smul_eq_mul]
+  have hconst_le : (((1 + L : ℝ≥0) : ℝ≥0∞) ^ ((n : ℝ) - 1)) * (C_haar : ℝ≥0∞) ≤ ENNReal.ofReal M := by
+    have h1 : (((1 + L : ℝ≥0) : ℝ≥0∞) ^ ((n : ℝ) - 1)) =
+        ENNReal.ofReal ((1 + (L : ℝ)) ^ ((n : ℝ) - 1)) := by
+      rw [← ENNReal.ofReal_rpow_of_nonneg (by positivity) hd_nonneg]
+      congr 1
+      simp [ENNReal.ofReal_add, ENNReal.ofReal_coe_nnreal]
+    have h2 : (C_haar : ℝ≥0∞) = ENNReal.ofReal (C_haar : ℝ) := (ENNReal.ofReal_coe_nnreal).symm
+    rw [h1, h2, ← ENNReal.ofReal_mul (by positivity)]
+    exact ENNReal.ofReal_le_ofReal (by dsimp [M]; linarith)
+  calc Measure.hausdorffMeasure ((n : ℝ) - 1) (S ∩ V ∩ A)
+      ≤ Measure.hausdorffMeasure ((n : ℝ) - 1) (Φ '' B) := measure_mono hSVA_sub
+    _ ≤ (((1 + L : ℝ≥0) : ℝ≥0∞) ^ ((n : ℝ) - 1)) *
+          Measure.hausdorffMeasure ((n : ℝ) - 1) B := hstep1
+    _ = (((1 + L : ℝ≥0) : ℝ≥0∞) ^ ((n : ℝ) - 1)) * ((C_haar : ℝ≥0∞) * volume B) := by
+        rw [hstep2]
+    _ = ((((1 + L : ℝ≥0) : ℝ≥0∞) ^ ((n : ℝ) - 1)) * (C_haar : ℝ≥0∞)) * volume B := by
+        rw [mul_assoc]
+    _ ≤ ENNReal.ofReal M * volume B := by gcongr
 
-private lemma exists_interior_point {n : ℕ} (hn : 3 ≤ n) {S : Set (Space n)}
+private lemma exists_interior_point {n : ℕ} (hn : 2 ≤ n) {S : Set (Space n)}
     (hS : CurvedHypersurface S) :
-    ∃ (x : Space n) (U : Set (Space n)) (F G : Space n → ℝ),
-      x ∈ S ∧ IsOpen U ∧ x ∈ U ∧ ContDiffOn ℝ ∞ F U ∧ ContDiffOn ℝ ∞ G U ∧
-      (∀ y ∈ U, y ∈ S ↔ F y = 0 ∧ 0 ≤ G y) ∧ CurvedAt F x ∧ 0 < G x := by
-  obtain ⟨x₀, hx₀S⟩ := hS.1
-  obtain ⟨U₀, F₀, G₀, hU₀, hx₀U₀, hF₀, hG₀, hmem₀, hcurv₀, hbdy₀⟩ := hS.2.2 x₀ hx₀S
-  have hFx₀ : F₀ x₀ = 0 := ((hmem₀ x₀ hx₀U₀).mp hx₀S).1
-  have hGx₀_nn : 0 ≤ G₀ x₀ := ((hmem₀ x₀ hx₀U₀).mp hx₀S).2
-  by_cases hGx₀_pos : 0 < G₀ x₀
-  · exact ⟨x₀, U₀, F₀, G₀, hx₀S, hU₀, hx₀U₀, hF₀, hG₀, hmem₀, hcurv₀, hGx₀_pos⟩
-  · have hGx₀_zero : G₀ x₀ = 0 := le_antisymm (not_lt.mp hGx₀_pos) hGx₀_nn
-    obtain ⟨ι₀, ν₀, π₀, φ₀, r₀, c₀, hr₀, hc₀, hν₀, hι₀_orth, hπ₀_norm, hπ₀_ι, hdecomp₀,
-      hφ₀_cd, hφ₀_0, hφ₀_fd0, _, hφ₀_graph, _, _⟩ :=
-      local_graph_at hn hU₀ hx₀U₀ hF₀ hFx₀ hcurv₀
-    obtain ⟨v₀, hv₀F, hv₀G⟩ := hbdy₀ hGx₀_zero
-    let Ψ₀ : Space (n - 1) → Space n := fun u => x₀ + ι₀ u + φ₀ u • ν₀
-    have hΨ₀_0 : Ψ₀ 0 = x₀ := by simp [Ψ₀, hφ₀_0]
-    have hΨ₀_fd0 : HasFDerivAt Ψ₀ ι₀.toContinuousLinearMap 0 := by
-      have h1' : HasFDerivAt (fun u => x₀ + ι₀.toContinuousLinearMap u)
-          ι₀.toContinuousLinearMap 0 := by
-        have h := (hasFDerivAt_const x₀ 0).add ι₀.toContinuousLinearMap.hasFDerivAt
-        rw [zero_add] at h
-        exact h
-      have h2' : HasFDerivAt (fun u => φ₀ u • ν₀) (0 : Space (n - 1) →L[ℝ] Space n) 0 := by
-        have hd := ((hφ₀_cd.contDiffAt (isOpen_ball.mem_nhds
-          (mem_ball_self (by linarith : 0 < 2 * r₀)))).differentiableAt (by simp)).hasFDerivAt
-        rw [hφ₀_fd0] at hd
-        have hsm := hd.smul_const ν₀
-        have hz : (0 : Space (n - 1) →L[ℝ] ℝ).smulRight ν₀ = 0 := by ext u; simp
-        rw [hz] at hsm
-        exact hsm
-      have hsum := h1'.add h2'
-      rw [add_zero] at hsum
-      exact hsum
-    have hF₀_comp_zero : (fderiv ℝ F₀ x₀).comp ι₀.toContinuousLinearMap = 0 := by
-      have hloc : (fun u => F₀ (Ψ₀ u)) =ᶠ[𝓝 0] (fun _ => (0 : ℝ)) := by
-        filter_upwards [isOpen_ball.mem_nhds (mem_ball_self (by linarith : 0 < 2 * r₀))] with u hu
-        exact (hφ₀_graph u hu).2
-      have hF_fd0 : HasFDerivAt F₀ (fderiv ℝ F₀ x₀) (Ψ₀ 0) := by
-        rw [hΨ₀_0]
-        exact ((hF₀.contDiffAt (hU₀.mem_nhds hx₀U₀)).differentiableAt (by simp)).hasFDerivAt
-      have hcomp := hF_fd0.comp 0 hΨ₀_fd0
-      exact hcomp.unique ((hasFDerivAt_const (0 : ℝ) 0).congr_of_eventuallyEq hloc)
-    -- Express v₀ = ι₀ w₀
-    have hv₀_orth : ⟪v₀, ν₀⟫ = 0 := by
-      have h1 : fderiv ℝ F₀ x₀ (ι₀ (π₀ v₀)) = 0 :=
-        congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T (π₀ v₀)) hF₀_comp_zero
-      have hν_ne0 : fderiv ℝ F₀ x₀ ν₀ ≠ 0 := by
-        intro hzero
-        apply hcurv₀.1
-        ext y
-        rw [← hdecomp₀ y, map_add, map_smul, hzero, smul_zero, add_zero]
-        exact congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T (π₀ y)) hF₀_comp_zero
-      have h2 := congrArg (fderiv ℝ F₀ x₀) (hdecomp₀ v₀)
-      rw [hv₀F, map_add, map_smul, h1, zero_add, smul_eq_mul] at h2
-      exact (mul_eq_zero.mp h2).resolve_right hν_ne0
-    have hv₀_eq : ι₀ (π₀ v₀) = v₀ := by
-      have h := hdecomp₀ v₀
-      rw [hv₀_orth, zero_smul, add_zero] at h
-      exact h
-    let w₀ : Space (n - 1) := if 0 < fderiv ℝ G₀ x₀ v₀ then π₀ v₀ else -(π₀ v₀)
-    have hw₀_pos : 0 < fderiv ℝ G₀ x₀ (ι₀ w₀) := by
-      dsimp only [w₀]
-      split_ifs with hpos
-      · rwa [hv₀_eq]
-      · rw [map_neg, map_neg, hv₀_eq]
-        have hneg : fderiv ℝ G₀ x₀ v₀ < 0 := lt_of_le_of_ne (not_lt.mp hpos) hv₀G
-        linarith
-    have hev_pos : ∀ᶠ t : ℝ in 𝓝[>] 0, 0 < G₀ (Ψ₀ (t • w₀)) := by
-      have hline : HasDerivAt (fun t : ℝ => t • w₀) w₀ 0 := by
-        simpa using (hasDerivAt_id (0 : ℝ)).smul_const w₀
-      have hG_fd0 : HasFDerivAt G₀ (fderiv ℝ G₀ x₀) (Ψ₀ 0) := by
-        rw [hΨ₀_0]
-        exact ((hG₀.contDiffAt (hU₀.mem_nhds hx₀U₀)).differentiableAt (by simp)).hasFDerivAt
-      have hGΨ : HasFDerivAt (fun u => G₀ (Ψ₀ u))
-          ((fderiv ℝ G₀ x₀).comp ι₀.toContinuousLinearMap) ((0 : ℝ) • w₀) := by
-        rw [zero_smul]
-        exact hG_fd0.comp 0 hΨ₀_fd0
-      have hcurve := hGΨ.comp_hasDerivAt 0 hline
-      have htend := hcurve.tendsto_slope_zero_right
-      have hgt : ∀ᶠ t : ℝ in 𝓝[>] 0,
-          0 < t⁻¹ • (G₀ (Ψ₀ ((0 + t) • w₀)) - G₀ (Ψ₀ ((0 : ℝ) • w₀))) :=
-        htend.eventually (Ioi_mem_nhds hw₀_pos)
-      filter_upwards [hgt, self_mem_nhdsWithin] with t ht htpos
-      have h0 : G₀ (Ψ₀ ((0 : ℝ) • w₀)) = 0 := by simp [Ψ₀, hφ₀_0, hGx₀_zero]
-      rw [zero_add, h0, sub_zero, smul_eq_mul] at ht
-      have hinv : 0 < t⁻¹ := inv_pos.mpr htpos
-      nlinarith
-    have hev_ball : ∀ᶠ t : ℝ in 𝓝[>] 0, t • w₀ ∈ Metric.ball (0 : Space (n - 1)) r₀ := by
-      have hcont : Continuous (fun t : ℝ => t • w₀) := continuous_id.smul continuous_const
-      exact nhdsWithin_le_nhds (hcont.continuousAt.preimage_mem_nhds
-        (isOpen_ball.mem_nhds (show (0 : ℝ) • w₀ ∈ Metric.ball 0 r₀ by
-          rw [zero_smul]; exact mem_ball_self hr₀)))
-    obtain ⟨t₁, ht₁_pos, ht₁_ball⟩ := (hev_pos.and hev_ball).exists
-    let u₁ : Space (n - 1) := t₁ • w₀
-    let x₁ : Space n := Ψ₀ u₁
-    have hu₁_2r : u₁ ∈ Metric.ball 0 (2 * r₀) := Metric.ball_subset_ball (by linarith) ht₁_ball
-    have hx₁U₀ : x₁ ∈ U₀ := (hφ₀_graph u₁ hu₁_2r).1
-    have hF₀x₁ : F₀ x₁ = 0 := (hφ₀_graph u₁ hu₁_2r).2
-    have hG₀x₁ : 0 < G₀ x₁ := ht₁_pos
-    have hx₁S : x₁ ∈ S := (hmem₀ x₁ hx₁U₀).mpr ⟨hF₀x₁, le_of_lt hG₀x₁⟩
-    obtain ⟨U₁, F₁, G₁, hU₁, hx₁U₁, hF₁, hG₁, hmem₁, hcurv₁, hbdy₁⟩ := hS.2.2 x₁ hx₁S
-    refine ⟨x₁, U₁, F₁, G₁, hx₁S, hU₁, hx₁U₁, hF₁, hG₁, hmem₁, hcurv₁, ?_⟩
-    have hG₁_nn : 0 ≤ G₁ x₁ := ((hmem₁ x₁ hx₁U₁).mp hx₁S).2
-    by_contra hnotpos
-    have hG₁_zero : G₁ x₁ = 0 := le_antisymm (not_lt.mp hnotpos) hG₁_nn
-    obtain ⟨v₁, hv₁F, hv₁G⟩ := hbdy₁ hG₁_zero
-    -- Near u₁, Ψ₀(u) ∈ S ∩ U₁
-    have hΨ₀_cd : ContDiffAt ℝ ∞ Ψ₀ u₁ := by
-      have h1 := hφ₀_cd.contDiffAt (isOpen_ball.mem_nhds hu₁_2r)
-      exact (contDiffAt_const.add ι₀.toContinuousLinearMap.contDiff.contDiffAt).add
-        (h1.smul contDiffAt_const)
-    have hΨ₀_in_S : ∀ᶠ u in 𝓝 u₁, Ψ₀ u ∈ S ∧ Ψ₀ u ∈ U₁ := by
-      have h1 : ∀ᶠ u in 𝓝 u₁, u ∈ Metric.ball 0 (2 * r₀) := isOpen_ball.mem_nhds hu₁_2r
-      have h2 : ∀ᶠ u in 𝓝 u₁, Ψ₀ u ∈ U₁ :=
-        hΨ₀_cd.continuousAt.preimage_mem_nhds (hU₁.mem_nhds hx₁U₁)
-      have h3 : ∀ᶠ u in 𝓝 u₁, 0 < G₀ (Ψ₀ u) := by
-        have hG₀_cont : ContinuousAt G₀ (Ψ₀ u₁) :=
-          (hG₀.contDiffAt (hU₀.mem_nhds hx₁U₀)).continuousAt
-        exact (hG₀_cont.comp hΨ₀_cd.continuousAt).eventually (Ioi_mem_nhds hG₀x₁)
-      filter_upwards [h1, h2, h3] with u hu1 hu2 hu3
-      have hg := hφ₀_graph u hu1
-      exact ⟨(hmem₀ (Ψ₀ u) hg.1).mpr ⟨hg.2, le_of_lt hu3⟩, hu2⟩
-    have hΨ₀_fd1 : HasFDerivAt Ψ₀ (fderiv ℝ Ψ₀ u₁) u₁ :=
-      (hΨ₀_cd.differentiableAt (by simp)).hasFDerivAt
-    -- fderiv ℝ Ψ₀ u₁ is injective because π₀ (Ψ₀ u - x₀) = u
-    have hΨ₀_inj : Function.Injective (fderiv ℝ Ψ₀ u₁) := by
-      have hleft : ∀ u, π₀ (Ψ₀ u - x₀) = u := by
-        intro u
-        have h1 : Ψ₀ u - x₀ = ι₀ u + φ₀ u • ν₀ := by simp only [Ψ₀]; abel
-        have hπ₀_ν : π₀ ν₀ = 0 := by
-          have h2 := hdecomp₀ ν₀
-          have h3 : ⟪ν₀, ν₀⟫ = 1 := by rw [real_inner_self_eq_norm_sq, hν₀, one_pow]
-          rw [h3, one_smul] at h2
-          have h4 : ι₀ (π₀ ν₀) = 0 := by
-            have := add_right_cancel (b := ν₀) (by simpa using h2)
-            exact this
-          exact ι₀.injective (by rwa [map_zero])
-        rw [h1, map_add, map_smul, hπ₀_ι, hπ₀_ν, smul_zero, add_zero]
-      have hcomp : HasFDerivAt (fun u => π₀ (Ψ₀ u - x₀)) (π₀.comp (fderiv ℝ Ψ₀ u₁)) u₁ :=
-        π₀.hasFDerivAt.comp u₁ (hΨ₀_fd1.sub_const x₀)
-      have hid : HasFDerivAt (fun u => π₀ (Ψ₀ u - x₀)) (ContinuousLinearMap.id ℝ (Space (n - 1))) u₁ := by
-        have heq : (fun u => π₀ (Ψ₀ u - x₀)) = id := funext hleft
-        rw [heq]; exact hasFDerivAt_id u₁
-      have hpi_comp := hcomp.unique hid
-      intro a b hab
-      have ha : π₀ (fderiv ℝ Ψ₀ u₁ a) = a :=
-        congrArg (fun T : Space (n - 1) →L[ℝ] Space (n - 1) => T a) hpi_comp
-      have hb : π₀ (fderiv ℝ Ψ₀ u₁ b) = b :=
-        congrArg (fun T : Space (n - 1) →L[ℝ] Space (n - 1) => T b) hpi_comp
-      rw [← ha, ← hb, hab]
-    -- range (fderiv ℝ Ψ₀ u₁) ⊆ ker (fderiv ℝ F₁ x₁), hence equal by dimension
-    have hrange_le : LinearMap.range (fderiv ℝ Ψ₀ u₁).toLinearMap ≤
-        LinearMap.ker (fderiv ℝ F₁ x₁).toLinearMap := by
-      rintro _ ⟨z, rfl⟩
-      rw [LinearMap.mem_ker]
-      have hloc : (fun u => F₁ (Ψ₀ u)) =ᶠ[𝓝 u₁] (fun _ => (0 : ℝ)) := by
-        filter_upwards [hΨ₀_in_S] with u hu
-        exact ((hmem₁ (Ψ₀ u) hu.2).mp hu.1).1
-      have hcomp : HasFDerivAt (fun u => F₁ (Ψ₀ u))
-          ((fderiv ℝ F₁ x₁).comp (fderiv ℝ Ψ₀ u₁)) u₁ :=
-        ((hF₁.contDiffAt (hU₁.mem_nhds hx₁U₁)).differentiableAt (by simp)).hasFDerivAt.comp u₁ hΨ₀_fd1
-      have h0' := hcomp.unique ((hasFDerivAt_const (0 : ℝ) u₁).congr_of_eventuallyEq hloc)
-      exact congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T z) h0'
-    have hrange_eq : LinearMap.range (fderiv ℝ Ψ₀ u₁).toLinearMap =
-        LinearMap.ker (fderiv ℝ F₁ x₁).toLinearMap := by
-      apply Submodule.eq_of_le_of_finrank_eq hrange_le
-      have h1 : Module.finrank ℝ (LinearMap.range (fderiv ℝ Ψ₀ u₁).toLinearMap) = n - 1 := by
-        rw [LinearMap.finrank_range_of_inj hΨ₀_inj, finrank_euclideanSpace_fin]
-      have h2 : Module.finrank ℝ (LinearMap.ker (fderiv ℝ F₁ x₁).toLinearMap) = n - 1 := by
-        have hsurj : LinearMap.range (fderiv ℝ F₁ x₁).toLinearMap = ⊤ := by
-          rw [Submodule.eq_top_iff']
-          intro r
-          have hex : ∃ y : Space n, fderiv ℝ F₁ x₁ y ≠ 0 := by
-            by_contra h
-            push Not at h
-            apply hcurv₁.1
-            ext y
-            exact h y
-          obtain ⟨y, hy⟩ := hex
-          refine ⟨(r / fderiv ℝ F₁ x₁ y) • y, ?_⟩
-          simp [map_smul, smul_eq_mul, div_mul_cancel₀ _ hy]
-        have hrk := LinearMap.finrank_range_add_finrank_ker (fderiv ℝ F₁ x₁).toLinearMap
-        rw [hsurj, finrank_top, Module.finrank_self, finrank_euclideanSpace_fin] at hrk
-        omega
-      rw [h1, h2]
-    -- G₁ ∘ Ψ₀ has a local minimum at u₁, so fderiv (G₁ ∘ Ψ₀) u₁ = 0
-    have hmin : IsLocalMin (fun u => G₁ (Ψ₀ u)) u₁ := by
-      filter_upwards [hΨ₀_in_S] with u hu
-      have hnn := ((hmem₁ (Ψ₀ u) hu.2).mp hu.1).2
-      change G₁ x₁ ≤ G₁ (Ψ₀ u)
-      linarith
-    have hG₁_fd : HasFDerivAt (fun u => G₁ (Ψ₀ u))
-        ((fderiv ℝ G₁ x₁).comp (fderiv ℝ Ψ₀ u₁)) u₁ :=
-      ((hG₁.contDiffAt (hU₁.mem_nhds hx₁U₁)).differentiableAt (by simp)).hasFDerivAt.comp u₁ hΨ₀_fd1
-    have hG₁_zero_d : (fderiv ℝ G₁ x₁).comp (fderiv ℝ Ψ₀ u₁) = 0 :=
-      hmin.hasFDerivAt_eq_zero hG₁_fd
-    have hv₁_mem : v₁ ∈ LinearMap.range (fderiv ℝ Ψ₀ u₁).toLinearMap := by
-      rw [hrange_eq, LinearMap.mem_ker]
-      exact hv₁F
-    obtain ⟨z, hz⟩ := hv₁_mem
-    have h0 := congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T z) hG₁_zero_d
-    simp only [ContinuousLinearMap.comp_apply, zero_apply] at h0
-    have h0' : fderiv ℝ G₁ x₁ v₁ = 0 := by
-      rw [← hz]; exact h0
-    exact hv₁G h0'
+    ∃ x₀ ∈ S, ∃ (u₀ : Space (n - 1)) (Φ₀ : Space (n - 1) → Space n) (δ₀ : ℝ),
+      0 < δ₀ ∧ ContDiffOn ℝ ∞ Φ₀ (Metric.ball u₀ δ₀) ∧
+      Φ₀ u₀ = x₀ ∧ (∀ u ∈ Metric.ball u₀ δ₀, Φ₀ u ∈ S) ∧
+      Function.Injective (fderiv ℝ Φ₀ u₀) := by
+  obtain ⟨x₁, hx₁⟩ := hS.1
+  obtain ⟨U, _V, F, G, ι, _E, ν, φ, r, _c, _M, hU_open, _hV_open, hx₁U, _hx₁V, hr, _hc, _hM,
+    _hF_cd, hG_cd, _hDF_ne, hSU, hbdry, hν, horth, _hE_apply, hsurj_ker, hφ_cd, hφ0, hDφ0,
+    hΦ_mem, _hmono, _hmeas⟩ := local_curved_chart hn hS hx₁
+  let Φ : Space (n - 1) → Space n := fun u => x₁ + ι u + φ u • ν
+  have hΦ_cd : ContDiffOn ℝ ∞ Φ (Metric.ball 0 (2 * r)) :=
+    (contDiffOn_const.add ι.toContinuousLinearMap.contDiff.contDiffOn).add
+      (hφ_cd.smul contDiffOn_const)
+  have hΦ0 : Φ 0 = x₁ := by simp [Φ, hφ0]
+  have hΦ_fderiv_inj : ∀ u ∈ Metric.ball (0 : Space (n - 1)) (2 * r),
+      Function.Injective (fderiv ℝ Φ u) := by
+    intro u hu
+    have hφ_diff : DifferentiableAt ℝ φ u :=
+      (hφ_cd.contDiffAt (Metric.isOpen_ball.mem_nhds hu)).differentiableAt (by simp)
+    have h1 : HasFDerivAt (fun z => x₁ + ι z) ι.toContinuousLinearMap u :=
+      (ι.toContinuousLinearMap.hasFDerivAt (x := u)).const_add x₁
+    have h2 : HasFDerivAt (fun z => φ z • ν) ((fderiv ℝ φ u).smulRight ν) u :=
+      hφ_diff.hasFDerivAt.smul_const ν
+    have hDFΦ : fderiv ℝ Φ u = ι.toContinuousLinearMap + (fderiv ℝ φ u).smulRight ν :=
+      (h1.add h2).fderiv
+    intro w₁ w₂ hw
+    have hsub : fderiv ℝ Φ u (w₁ - w₂) = 0 := by rw [map_sub, hw, sub_self]
+    rw [hDFΦ] at hsub
+    simp only [ContinuousLinearMap.add_apply, LinearIsometry.coe_toContinuousLinearMap,
+      ContinuousLinearMap.smulRight_apply] at hsub
+    have hnorm_sq : ‖ι (w₁ - w₂) + (fderiv ℝ φ u (w₁ - w₂)) • ν‖ ^ 2 =
+        ‖w₁ - w₂‖ ^ 2 + (fderiv ℝ φ u (w₁ - w₂)) ^ 2 := by
+      rw [norm_add_sq_real, ι.norm_map, inner_smul_right, horth (w₁ - w₂), mul_zero, mul_zero,
+        add_zero, norm_smul, hν, mul_one, Real.norm_eq_abs, sq_abs]
+    rw [hsub, norm_zero, zero_pow (by norm_num)] at hnorm_sq
+    have hwn : ‖w₁ - w₂‖ = 0 := by
+      nlinarith [sq_nonneg ‖w₁ - w₂‖, sq_nonneg (fderiv ℝ φ u (w₁ - w₂))]
+    exact sub_eq_zero.mp (norm_eq_zero.mp hwn)
+  have hGx₁_nonneg : 0 ≤ G x₁ := ((hSU x₁ hx₁U).mp hx₁).2
+  have hex_pos : ∃ u₀ ∈ Metric.ball (0 : Space (n - 1)) (2 * r), 0 < G (Φ u₀) := by
+    rcases lt_or_eq_of_le hGx₁_nonneg with hpos | hzero
+    · exact ⟨0, Metric.mem_ball_self (by positivity), by rwa [hΦ0]⟩
+    · obtain ⟨v, hv_ker, hv_G⟩ := hbdry hzero.symm
+      obtain ⟨w₀, hw₀⟩ := hsurj_ker v hv_ker
+      let w : Space (n - 1) := if 0 < fderiv ℝ G x₁ (ι w₀) then w₀ else -w₀
+      have hw_pos : 0 < fderiv ℝ G x₁ (ι w) := by
+        dsimp [w]
+        have hne : fderiv ℝ G x₁ (ι w₀) ≠ 0 := by rwa [hw₀]
+        split_ifs with h
+        · exact h
+        · rw [map_neg, map_neg]
+          have hlt : fderiv ℝ G x₁ (ι w₀) < 0 := lt_of_le_of_ne (not_lt.mp h) hne
+          linarith
+      have hG_diff : DifferentiableAt ℝ G x₁ :=
+        (hG_cd.contDiffAt (hU_open.mem_nhds hx₁U)).differentiableAt (by simp)
+      have hφ_diff0 : DifferentiableAt ℝ φ 0 :=
+        (hφ_cd.contDiffAt (Metric.isOpen_ball.mem_nhds
+          (Metric.mem_ball_self (by positivity)))).differentiableAt (by simp)
+      have hΦ_fd0 : HasFDerivAt Φ ι.toContinuousLinearMap 0 := by
+        have h1 : HasFDerivAt (fun z => x₁ + ι z) ι.toContinuousLinearMap 0 :=
+          (ι.toContinuousLinearMap.hasFDerivAt (x := 0)).const_add x₁
+        have h2 : HasFDerivAt (fun z => φ z • ν) ((fderiv ℝ φ 0).smulRight ν) 0 :=
+          hφ_diff0.hasFDerivAt.smul_const ν
+        have h3 : HasFDerivAt Φ (ι.toContinuousLinearMap + (fderiv ℝ φ 0).smulRight ν) 0 :=
+          h1.add h2
+        simpa [hDφ0] using h3
+      have hline : HasDerivAt (fun t : ℝ => t • w) w 0 := by
+        simpa using (hasDerivAt_id (0 : ℝ)).smul_const w
+      have hΦ_line : HasDerivAt (fun t : ℝ => Φ (t • w)) (ι w) 0 := by
+        have h0 : HasFDerivAt Φ ι.toContinuousLinearMap ((0 : ℝ) • w) := by
+          rwa [zero_smul]
+        exact h0.comp_hasDerivAt 0 hline
+      have hγ : HasDerivAt (fun t : ℝ => G (Φ (t • w))) (fderiv ℝ G x₁ (ι w)) 0 := by
+        have hG0 : HasFDerivAt G (fderiv ℝ G x₁) (Φ ((0 : ℝ) • w)) := by
+          rw [zero_smul, hΦ0]; exact hG_diff.hasFDerivAt
+        exact hG0.comp_hasDerivAt 0 hΦ_line
+      have htend := hγ.tendsto_slope_zero_right
+      have hev1 : ∀ᶠ t in 𝓝[>] (0 : ℝ), 0 < t⁻¹ * (G (Φ (t • w)) - G (Φ (0 • w))) := by
+        have hmem := htend.eventually (Ioi_mem_nhds hw_pos)
+        refine hmem.mono fun t ht => ?_
+        simpa [smul_eq_mul] using ht
+      have hev2 : ∀ᶠ t in 𝓝[>] (0 : ℝ), t • w ∈ Metric.ball (0 : Space (n - 1)) (2 * r) := by
+        have hcont : Continuous (fun t : ℝ => t • w) := continuous_id.smul continuous_const
+        have h0 : (0 : ℝ) • w ∈ Metric.ball (0 : Space (n - 1)) (2 * r) := by
+          rw [zero_smul]
+          exact Metric.mem_ball_self (by positivity)
+        exact nhdsWithin_le_nhds (hcont.continuousAt.preimage_mem_nhds (Metric.isOpen_ball.mem_nhds h0))
+      have hev3 : ∀ᶠ t in 𝓝[>] (0 : ℝ), (0 : ℝ) < t := self_mem_nhdsWithin
+      obtain ⟨t, ht_ball, ht_pos, ht_slope⟩ := (hev2.and (hev3.and hev1)).exists
+      simp only [zero_smul, hΦ0, ← hzero, sub_zero] at ht_slope
+      have hGpos : 0 < G (Φ (t • w)) := by
+        have hinv : 0 < t⁻¹ := inv_pos.mpr ht_pos
+        nlinarith
+      exact ⟨t • w, ht_ball, hGpos⟩
+  obtain ⟨u₀, hu₀_ball, hGu₀_pos⟩ := hex_pos
+  have hx₀_U : Φ u₀ ∈ U := (hΦ_mem u₀ hu₀_ball).1
+  have hFx₀ : F (Φ u₀) = 0 := (hΦ_mem u₀ hu₀_ball).2
+  have hx₀_S : Φ u₀ ∈ S := (hSU (Φ u₀) hx₀_U).mpr ⟨hFx₀, hGu₀_pos.le⟩
+  have hGΦ_cont : ContinuousAt (fun u => G (Φ u)) u₀ :=
+    (hG_cd.continuousOn.continuousAt (hU_open.mem_nhds hx₀_U)).comp
+      (hΦ_cd.continuousOn.continuousAt (Metric.isOpen_ball.mem_nhds hu₀_ball))
+  have hopen_mem : (fun u => G (Φ u)) ⁻¹' Ioi 0 ∩ Metric.ball 0 (2 * r) ∈ 𝓝 u₀ :=
+    Filter.inter_mem (hGΦ_cont.preimage_mem_nhds (isOpen_Ioi.mem_nhds hGu₀_pos))
+      (Metric.isOpen_ball.mem_nhds hu₀_ball)
+  obtain ⟨δ₀, hδ₀_pos, hδ₀_sub⟩ := Metric.mem_nhds_iff.mp hopen_mem
+  refine ⟨Φ u₀, hx₀_S, u₀, Φ, δ₀, hδ₀_pos, hΦ_cd.mono (fun u hu => (hδ₀_sub hu).2), rfl, ?_,
+    hΦ_fderiv_inj u₀ hu₀_ball⟩
+  intro u hu
+  have h1 := hδ₀_sub hu
+  have h2 := hΦ_mem u h1.2
+  exact (hSU (Φ u) h2.1).mpr ⟨h2.2, le_of_lt h1.1⟩
 
-end Helpers
+end OMA.P_mo_294500_R1_H4_R1_H4_R1_H2
 
 theorem OMA.solution : OMA.R_mo_294500_R1_H4_R1_H4_R1.H2 := by
+  open OMA.S_mo_294500 OMA.P_mo_294500_R1_H4_R1_H4_R1_H2 MeasureTheory Metric Set Filter in
+  open scoped ContDiff ENNReal NNReal RealInnerProductSpace Topology in
   intro n hn S hS
-  have hd_cast : ((n : ℝ) - 1) = ((n - 1 : ℕ) : ℝ) := by
-    rw [Nat.cast_sub (by omega : 1 ≤ n), Nat.cast_one]
+  have hn2 : 2 ≤ n := by omega
   constructor
-  · intro x hxS
-    obtain ⟨U, F, G, hU, hxU, hF, _, hmem, hcurv, _⟩ := hS.2.2 x hxS
-    have hFx : F x = 0 := ((hmem x hxU).mp hxS).1
-    obtain ⟨ι, ν, π, φ, r, c, hr, hc, hν, hι_orth, hπ_norm, hπ_ι, hdecomp,
-      hφ_cd, hφ0, hφ_fd0, hφ_grad, hφ_graph, hφ_sep, V, hV_open, hxV, hV_sub_U, hV_eq⟩ :=
-      local_graph_at hn hU hxU hF hFx hcurv
-    let d := n - 1
-    let M : ℝ := (2 * Real.sqrt d) ^ d
-    have hd_nat : 0 < d := by omega
-    have hd_pos : (0 : ℝ) < d := Nat.cast_pos.mpr hd_nat
-    have hM_pos : 0 < M := by positivity
-    refine ⟨V, ι, ν, φ, r, c, M, hV_open, hxV, hr, hc, hM_pos, hν, hι_orth,
-      hφ_cd, hφ0, hφ_fd0, hφ_sep, ?_⟩
-    intro A _
-    let Ψ : Space d → Space n := fun u => x + ι u + φ u • ν
-    let E : Set (Space d) := {u ∈ Metric.ball 0 (r / 2) | Ψ u ∈ A}
-    have hsub : S ∩ V ∩ A ⊆ Ψ '' E := by
-      rintro y ⟨⟨hyS, hyV⟩, hyA⟩
-      have hFy : F y = 0 := ((hmem y (hV_sub_U hyV)).mp hyS).1
-      obtain ⟨hu_ball, hy_eq⟩ := hV_eq y hyV hFy
-      refine ⟨π (y - x), ⟨hu_ball, ?_⟩, hy_eq.symm⟩
-      have h : Ψ (π (y - x)) = y := hy_eq.symm
-      rwa [h]
-    have hφ_lip : LipschitzOnWith 1 φ (Metric.ball 0 (r / 2)) := by
-      refine Convex.lipschitzOnWith_of_nnnorm_fderiv_le
-        (fun u hu => (hφ_cd.contDiffAt (isOpen_ball.mem_nhds
-          (Metric.ball_subset_ball (by linarith) hu))).differentiableAt (by simp))
-        (fun u hu => ?_)
-        (convex_ball (0 : Space d) (r / 2))
-      rw [← NNReal.coe_le_coe, coe_nnnorm, NNReal.coe_one]
-      exact hφ_grad u (Metric.ball_subset_ball (by linarith) hu)
-    have hΨ_lip : LipschitzOnWith 2 Ψ E := by
-      refine LipschitzOnWith.of_dist_le_mul fun u hu v hv => ?_
-      have hu' : u ∈ Metric.ball 0 (r / 2) := hu.1
-      have hv' : v ∈ Metric.ball 0 (r / 2) := hv.1
-      have h1 : ‖φ u - φ v‖ ≤ ‖u - v‖ := by
-        simpa [dist_eq_norm] using hφ_lip.dist_le_mul u hu' v hv'
-      have hdiff : Ψ u - Ψ v = ι (u - v) + (φ u - φ v) • ν := by
-        simp only [Ψ, map_sub, sub_smul]; abel
-      rw [dist_eq_norm, dist_eq_norm, hdiff]
-      calc ‖ι (u - v) + (φ u - φ v) • ν‖
-          ≤ ‖ι (u - v)‖ + ‖(φ u - φ v) • ν‖ := norm_add_le _ _
-        _ = ‖u - v‖ + ‖φ u - φ v‖ * ‖ν‖ := by rw [ι.norm_map, norm_smul]
-        _ ≤ ‖u - v‖ + ‖u - v‖ * 1 := by rw [hν]; linarith
-        _ = ((2 : ℝ≥0) : ℝ) * ‖u - v‖ := by norm_num; ring
-    rw [hd_cast]
-    have h1 := measure_mono (μ := Measure.hausdorffMeasure (d : ℝ)) hsub
-    have h2 := hΨ_lip.hausdorffMeasure_image_le (Nat.cast_nonneg d)
-    have h3 := (euclidean_hausdorff_bounds d E).2
-    have hM_eq : ((2 : ℝ≥0) : ℝ≥0∞) ^ (d : ℝ) * ENNReal.ofReal ((Real.sqrt d) ^ d) =
-        ENNReal.ofReal M := by
-      rw [ENNReal.rpow_natCast, ← ENNReal.ofReal_coe_nnreal, ← ENNReal.ofReal_pow (by positivity),
-        ← ENNReal.ofReal_mul (by positivity)]
-      congr 1
-      simp only [M, NNReal.coe_ofNat, mul_pow]
-    calc Measure.hausdorffMeasure (d : ℝ) (S ∩ V ∩ A)
-        ≤ Measure.hausdorffMeasure (d : ℝ) (Ψ '' E) := h1
-      _ ≤ ((2 : ℝ≥0) : ℝ≥0∞) ^ (d : ℝ) * Measure.hausdorffMeasure (d : ℝ) E := h2
-      _ ≤ ((2 : ℝ≥0) : ℝ≥0∞) ^ (d : ℝ) * (ENNReal.ofReal ((Real.sqrt d) ^ d) * volume E) := by
-          gcongr
-      _ = ENNReal.ofReal M * volume E := by rw [← mul_assoc, hM_eq]
-  · obtain ⟨x, U, F, G, hxS, hU, hxU, hF, hG, hmem, hcurv, hGx_pos⟩ := exists_interior_point hn hS
-    have hFx : F x = 0 := ((hmem x hxU).mp hxS).1
-    obtain ⟨ι, ν, π, φ, r, c, hr, hc, hν, hι_orth, hπ_norm, hπ_ι, hdecomp,
-      hφ_cd, hφ0, hφ_fd0, hφ_grad, hφ_graph, hφ_sep, _⟩ :=
-      local_graph_at hn hU hxU hF hFx hcurv
-    let d := n - 1
-    let Ψ : Space d → Space n := fun u => x + ι u + φ u • ν
-    have hΨ_cont0 : ContinuousAt Ψ 0 := by
-      have h1 := (hφ_cd.contDiffAt (isOpen_ball.mem_nhds (mem_ball_self (by linarith : 0 < 2 * r)))).continuousAt
-      exact (continuousAt_const.add ι.continuous.continuousAt).add (h1.smul continuousAt_const)
-    have hG_pos_nhds : ∀ᶠ u in 𝓝 (0 : Space d), 0 < G (Ψ u) := by
-      have hΨ0 : Ψ 0 = x := by simp [Ψ, hφ0]
-      have hG_cont : ContinuousAt G (Ψ 0) := by
-        rw [hΨ0]
-        exact (hG.contDiffAt (hU.mem_nhds hxU)).continuousAt
-      have h1 : ContinuousAt (fun u => G (Ψ u)) 0 := hG_cont.comp hΨ_cont0
-      exact h1.eventually (Ioi_mem_nhds (show 0 < G (Ψ 0) by rwa [hΨ0]))
-    obtain ⟨rG, hrG_pos, hrG_sub⟩ := Metric.mem_nhds_iff.mp hG_pos_nhds
-    let r' : ℝ := min r (rG / 2)
-    have hr'_pos : 0 < r' := lt_min hr (by linarith)
-    have hr'_le : 2 * r' ≤ 2 * r := by
-      have : r' ≤ r := min_le_left _ _
-      linarith
-    refine ⟨x, ι, ν, φ, r', c, 1, hr'_pos, hc, zero_lt_one, hν, hι_orth,
-      hφ_cd.mono (Metric.ball_subset_ball hr'_le), hφ0, hφ_fd0,
-      fun u hu v hv => hφ_sep u (Metric.ball_subset_ball hr'_le hu) v (Metric.ball_subset_ball hr'_le hv), ?_⟩
-    intro A _
-    let E : Set (Space d) := {u ∈ Metric.ball 0 (r' / 2) | Ψ u ∈ A}
-    have hproj_sub : E ⊆ (fun y => π (y - x)) '' (S ∩ A) := by
+  · intro x hx
+    obtain ⟨_U, V, _F, _G, ι, _E, ν, φ, r, c, M, _hU_open, hV_open, _hxU, hxV, hr, hc, hM,
+      _hF_cd, _hG_cd, _hDF_ne, _hSU, _hbdry, hν, horth, _hE_apply, _hsurj, hφ_cd, hφ0, hDφ0,
+      _hΦ_mem, hmono, hmeas⟩ := local_curved_chart hn2 hS hx
+    exact ⟨V, ι, ν, φ, r, c, M, hV_open, hxV, hr, hc, hM, hν, horth, hφ_cd, hφ0, hDφ0,
+      hmono, hmeas⟩
+  · obtain ⟨x₀, hx₀S, u₀, Φ₀, δ₀, hδ₀_pos, hΦ₀_cd, hΦ₀_u₀, hΦ₀_inS, hΦ₀_inj⟩ :=
+      exists_interior_point hn2 hS
+    obtain ⟨U, _V, F, G, ι, E, ν, φ, r, c, _M, hU_open, _hV_open, hx₀U, _hx₀V, hr, hc, _hM,
+      hF_cd, hG_cd, hDF_ne, hSU, hbdry, hν, horth, hE_apply, _hsurj, hφ_cd, hφ0, hDφ0, hΦ_mem,
+      hmono, _hmeas⟩ := local_curved_chart hn2 hS hx₀S
+    have hGx₀_pos : 0 < G x₀ := by
+      have hGx₀_nn : 0 ≤ G x₀ := ((hSU x₀ hx₀U).mp hx₀S).2
+      rcases lt_or_eq_of_le hGx₀_nn with hpos | hzero
+      · exact hpos
+      · exfalso
+        obtain ⟨v, hv_ker, hv_G⟩ := hbdry hzero.symm
+        have hΦ₀_diff : DifferentiableAt ℝ Φ₀ u₀ :=
+          (hΦ₀_cd.contDiffAt (Metric.isOpen_ball.mem_nhds
+            (Metric.mem_ball_self hδ₀_pos))).differentiableAt (by simp)
+        have hF_diff : DifferentiableAt ℝ F x₀ :=
+          (hF_cd.contDiffAt (hU_open.mem_nhds hx₀U)).differentiableAt (by simp)
+        have hG_diff : DifferentiableAt ℝ G x₀ :=
+          (hG_cd.contDiffAt (hU_open.mem_nhds hx₀U)).differentiableAt (by simp)
+        have hpreU : Φ₀ ⁻¹' U ∩ Metric.ball u₀ δ₀ ∈ 𝓝 u₀ :=
+          Filter.inter_mem
+            (hΦ₀_diff.continuousAt.preimage_mem_nhds
+              (by rw [hΦ₀_u₀]; exact hU_open.mem_nhds hx₀U))
+            (Metric.isOpen_ball.mem_nhds (Metric.mem_ball_self hδ₀_pos))
+        have hFΦ₀_zero : (F ∘ Φ₀) =ᶠ[𝓝 u₀] fun _ => (0 : ℝ) :=
+          Filter.eventuallyEq_iff_exists_mem.mpr ⟨Φ₀ ⁻¹' U ∩ Metric.ball u₀ δ₀, hpreU, fun u hu =>
+            ((hSU (Φ₀ u) hu.1).mp (hΦ₀_inS u hu.2)).1⟩
+        have hGΦ₀_min : IsLocalMin (G ∘ Φ₀) u₀ := by
+          rw [IsLocalMin, IsMinFilter]
+          filter_upwards [hpreU] with u hu
+          have hnn : 0 ≤ G (Φ₀ u) := ((hSU (Φ₀ u) hu.1).mp (hΦ₀_inS u hu.2)).2
+          simpa [Function.comp, hΦ₀_u₀, ← hzero] using hnn
+        have hcompF : HasFDerivAt (F ∘ Φ₀) ((fderiv ℝ F x₀).comp (fderiv ℝ Φ₀ u₀)) u₀ := by
+          have hF0 : HasFDerivAt F (fderiv ℝ F x₀) (Φ₀ u₀) := by rw [hΦ₀_u₀]; exact hF_diff.hasFDerivAt
+          exact hF0.comp u₀ hΦ₀_diff.hasFDerivAt
+        have hcompF0 : (fderiv ℝ F x₀).comp (fderiv ℝ Φ₀ u₀) = 0 :=
+          hcompF.unique ((hasFDerivAt_const (𝕜 := ℝ) (0 : ℝ) u₀).congr_of_eventuallyEq hFΦ₀_zero)
+        have hcompG : HasFDerivAt (G ∘ Φ₀) ((fderiv ℝ G x₀).comp (fderiv ℝ Φ₀ u₀)) u₀ := by
+          have hG0 : HasFDerivAt G (fderiv ℝ G x₀) (Φ₀ u₀) := by rw [hΦ₀_u₀]; exact hG_diff.hasFDerivAt
+          exact hG0.comp u₀ hΦ₀_diff.hasFDerivAt
+        have hcompG0 : (fderiv ℝ G x₀).comp (fderiv ℝ Φ₀ u₀) = 0 :=
+          hGΦ₀_min.hasFDerivAt_eq_zero hcompG
+        let LΦ : Space (n - 1) →ₗ[ℝ] Space n := (fderiv ℝ Φ₀ u₀).toLinearMap
+        let LF : Space n →ₗ[ℝ] ℝ := (fderiv ℝ F x₀).toLinearMap
+        have hsub : LinearMap.range LΦ ≤ LinearMap.ker LF := by
+          rintro y ⟨h, rfl⟩
+          change fderiv ℝ F x₀ (fderiv ℝ Φ₀ u₀ h) = 0
+          exact congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T h) hcompF0
+        have hLF_ne : LF ≠ 0 := fun h0 => hDF_ne (ContinuousLinearMap.ext fun w =>
+          congrArg (fun T : Space n →ₗ[ℝ] ℝ => T w) h0)
+        have hrange_LF : LinearMap.range LF = ⊤ := by
+          have hex : ∃ w₀ : Space n, LF w₀ ≠ 0 := by
+            by_contra hall
+            push Not at hall
+            exact hLF_ne (LinearMap.ext hall)
+          obtain ⟨w₀, hw₀⟩ := hex
+          rw [eq_top_iff]
+          intro y _
+          refine ⟨(y / LF w₀) • w₀, ?_⟩
+          rw [map_smul, smul_eq_mul, div_mul_cancel₀ _ hw₀]
+        have hker_dim : Module.finrank ℝ (LinearMap.ker LF) = n - 1 := by
+          have h := LinearMap.finrank_range_add_finrank_ker LF
+          rw [hrange_LF, finrank_top, Module.finrank_self, finrank_euclideanSpace_fin] at h
+          omega
+        have hrange_dim : Module.finrank ℝ (LinearMap.range LΦ) = n - 1 := by
+          rw [LinearMap.finrank_range_of_inj hΦ₀_inj, finrank_euclideanSpace_fin]
+        have heq_sub : LinearMap.range LΦ = LinearMap.ker LF :=
+          Submodule.eq_of_le_of_finrank_eq hsub (by rw [hrange_dim, hker_dim])
+        have hv_in : v ∈ LinearMap.range LΦ := by
+          rw [heq_sub]
+          exact hv_ker
+        rcases hv_in with ⟨h, rfl⟩
+        exact hv_G (congrArg (fun T : Space (n - 1) →L[ℝ] ℝ => T h) hcompG0)
+    -- Shrink r so Φ (ball 0 (r' / 2)) ⊆ S
+    let Φ : Space (n - 1) → Space n := fun u => x₀ + ι u + φ u • ν
+    have hΦ_cd : ContDiffOn ℝ ∞ Φ (Metric.ball 0 (2 * r)) :=
+      (contDiffOn_const.add ι.toContinuousLinearMap.contDiff.contDiffOn).add
+        (hφ_cd.smul contDiffOn_const)
+    have hΦ0 : Φ 0 = x₀ := by simp [Φ, hφ0]
+    have hGΦ_cont0 : ContinuousAt (fun u => G (Φ u)) 0 :=
+      (hG_cd.continuousOn.continuousAt (by rw [hΦ0]; exact hU_open.mem_nhds hx₀U)).comp
+        (hΦ_cd.continuousOn.continuousAt (Metric.isOpen_ball.mem_nhds
+          (Metric.mem_ball_self (by positivity))))
+    have hnhds_G : (fun u => G (Φ u)) ⁻¹' Ioi 0 ∈ 𝓝 (0 : Space (n - 1)) :=
+      hGΦ_cont0.preimage_mem_nhds (isOpen_Ioi.mem_nhds (by rwa [hΦ0]))
+    obtain ⟨δG, hδG_pos, hδG_sub⟩ := Metric.mem_nhds_iff.mp hnhds_G
+    let r' : ℝ := min r δG
+    have hr'_pos : 0 < r' := lt_min hr hδG_pos
+    have hr'_le : r' ≤ r := min_le_left _ _
+    have hr'_le_δ : r' ≤ δG := min_le_right _ _
+    have hΦ_in_S : ∀ u ∈ Metric.ball (0 : Space (n - 1)) (r' / 2), Φ u ∈ S := by
       intro u hu
-      have hu_2r : u ∈ Metric.ball 0 (2 * r) :=
-        Metric.ball_subset_ball (by linarith [min_le_left r (rG / 2)]) hu.1
-      have hu_rG : u ∈ Metric.ball 0 rG :=
-        Metric.ball_subset_ball (by linarith [min_le_right r (rG / 2)]) hu.1
-      have hgraph := hφ_graph u hu_2r
-      have hGu : 0 < G (Ψ u) := hrG_sub hu_rG
-      have hΨS : Ψ u ∈ S := (hmem (Ψ u) hgraph.1).mpr ⟨hgraph.2, le_of_lt hGu⟩
-      refine ⟨Ψ u, ⟨hΨS, hu.2⟩, ?_⟩
-      have hπ_ν : π ν = 0 := by
-        have h2 := hdecomp ν
-        have h3 : ⟪ν, ν⟫ = 1 := by rw [real_inner_self_eq_norm_sq, hν, one_pow]
-        rw [h3, one_smul] at h2
-        have h4 : ι (π ν) = 0 := add_right_cancel (b := ν) (by simpa using h2)
-        exact ι.injective (by rwa [map_zero])
-      have h1 : Ψ u - x = ι u + φ u • ν := by simp only [Ψ]; abel
-      dsimp only
-      rw [h1, map_add, map_smul, hπ_ι, hπ_ν, smul_zero, add_zero]
-    have hproj_lip : LipschitzWith 1 (fun y : Space n => π (y - x)) := by
-      refine LipschitzWith.of_dist_le_mul fun y₁ y₂ => ?_
-      simp only [NNReal.coe_one, one_mul, dist_eq_norm]
-      have h1 : π (y₁ - x) - π (y₂ - x) = π (y₁ - y₂) := by
-        rw [← map_sub]; congr 1; abel
-      rw [h1]
-      exact hπ_norm (y₁ - y₂)
-    rw [hd_cast, ENNReal.ofReal_one, one_mul]
-    calc volume E ≤ Measure.hausdorffMeasure (d : ℝ) E := (euclidean_hausdorff_bounds d E).1
-      _ ≤ Measure.hausdorffMeasure (d : ℝ) ((fun y => π (y - x)) '' (S ∩ A)) :=
-          measure_mono hproj_sub
-      _ ≤ ((1 : ℝ≥0) : ℝ≥0∞) ^ (d : ℝ) * Measure.hausdorffMeasure (d : ℝ) (S ∩ A) :=
-          hproj_lip.hausdorffMeasure_image_le (Nat.cast_nonneg d) (S ∩ A)
-      _ = Measure.hausdorffMeasure (d : ℝ) (S ∩ A) := by simp
+      have hu2r : u ∈ Metric.ball (0 : Space (n - 1)) (2 * r) :=
+        Metric.ball_subset_ball (by linarith) hu
+      have huδ : u ∈ Metric.ball (0 : Space (n - 1)) δG :=
+        Metric.ball_subset_ball (by linarith) hu
+      have hmem := hΦ_mem u hu2r
+      have hGpos : 0 < G (Φ u) := hδG_sub huδ
+      exact (hSU (Φ u) hmem.1).mpr ⟨hmem.2, hGpos.le⟩
+    -- 1-Lipschitz orthogonal projection π(y) = (E.symm (y - x₀)).1
+    let π : Space n → Space (n - 1) := fun y => (E.symm (y - x₀)).1
+    have hπ_Φ : ∀ u : Space (n - 1), π (Φ u) = u := by
+      intro u
+      have hsub : Φ u - x₀ = E (u, φ u) := by
+        rw [hE_apply]
+        simp only [Φ, add_assoc, add_sub_cancel_left]
+      dsimp only [π]
+      rw [hsub, E.symm_apply_apply]
+    have hπ_lip : LipschitzWith 1 π := by
+      rw [lipschitzWith_iff_norm_sub_le]
+      intro y₁ y₂
+      let p : Space (n - 1) × ℝ := E.symm (y₁ - y₂)
+      have hdiff_π : π y₁ - π y₂ = p.1 := by
+        have hlin : E.symm (y₁ - x₀) - E.symm (y₂ - x₀) = E.symm (y₁ - y₂) := by
+          rw [← map_sub]
+          congr 1
+          abel
+        exact congrArg Prod.fst hlin
+      have hEy : y₁ - y₂ = ι p.1 + p.2 • ν := by
+        have h1 : E p = y₁ - y₂ := E.apply_symm_apply (y₁ - y₂)
+        rw [← h1, hE_apply]
+      have hsq : ‖y₁ - y₂‖ ^ 2 = ‖p.1‖ ^ 2 + p.2 ^ 2 := by
+        rw [hEy, norm_add_sq_real, ι.norm_map, inner_smul_right, horth p.1, mul_zero, mul_zero,
+          add_zero, norm_smul, hν, mul_one, Real.norm_eq_abs, sq_abs]
+      rw [hdiff_π]
+      simp only [NNReal.coe_one, one_mul]
+      nlinarith [norm_nonneg p.1, norm_nonneg (y₁ - y₂), sq_nonneg p.2]
+    -- Compare volume and Hausdorff measure on Space (n - 1)
+    let Cvol : ℝ≥0 :=
+      Measure.addHaarScalarFactor (volume : Measure (Space (n - 1)))
+        (Measure.hausdorffMeasure ((n - 1 : ℕ) : ℝ))
+    have hCvol_ne : Cvol ≠ 0 :=
+      Measure.addHaarScalarFactor_volume_hausdorffMeasure_ne_zero (n - 1)
+    have hCvol_pos : (0 : ℝ) < (Cvol : ℝ) := NNReal.coe_pos.mpr (pos_iff_ne_zero.mpr hCvol_ne)
+    have hvol_eq : (volume : Measure (Space (n - 1))) =
+        Cvol • (Measure.hausdorffMeasure ((n - 1 : ℕ) : ℝ) : Measure (Space (n - 1))) := by
+      rw [← EuclideanSpace.euclideanHausdorffMeasure_eq_volume (n - 1),
+        Measure.euclideanHausdorffMeasure_def (n - 1)]
+    let m : ℝ := (Cvol : ℝ)⁻¹
+    have hm_pos : 0 < m := inv_pos.mpr hCvol_pos
+    have hd_eq : ((n - 1 : ℕ) : ℝ) = (n : ℝ) - 1 := by
+      simpa using Nat.cast_sub (R := ℝ) (by omega : 1 ≤ n)
+    have hd_nonneg : (0 : ℝ) ≤ (n : ℝ) - 1 := by
+      rw [← hd_eq]
+      exact Nat.cast_nonneg (n - 1)
+    refine ⟨x₀, ι, ν, φ, r', c, m, hr'_pos, hc, hm_pos, hν, horth,
+      hφ_cd.mono (Metric.ball_subset_ball (by linarith)), hφ0, hDφ0,
+      fun u hu v hv => hmono u (Metric.ball_subset_ball (by linarith) hu) v
+        (Metric.ball_subset_ball (by linarith) hv), ?_⟩
+    intro A _hA
+    let B : Set (Space (n - 1)) := {u ∈ Metric.ball (0 : Space (n - 1)) (r' / 2) | Φ u ∈ A}
+    have hB_sub : B ⊆ π '' (S ∩ A) := by
+      intro u hu
+      exact ⟨Φ u, ⟨hΦ_in_S u hu.1, hu.2⟩, hπ_Φ u⟩
+    have hH_le :
+        (Measure.hausdorffMeasure ((n : ℝ) - 1) : Measure (Space (n - 1))) B ≤
+          Measure.hausdorffMeasure ((n : ℝ) - 1) (S ∩ A) := by
+      calc (Measure.hausdorffMeasure ((n : ℝ) - 1) : Measure (Space (n - 1))) B
+          ≤ Measure.hausdorffMeasure ((n : ℝ) - 1) (π '' (S ∩ A)) := measure_mono hB_sub
+        _ ≤ ((1 : ℝ≥0) : ℝ≥0∞) ^ ((n : ℝ) - 1) *
+              Measure.hausdorffMeasure ((n : ℝ) - 1) (S ∩ A) :=
+            hπ_lip.hausdorffMeasure_image_le hd_nonneg (S ∩ A)
+        _ = Measure.hausdorffMeasure ((n : ℝ) - 1) (S ∩ A) := by simp
+    have hm_vol : ENNReal.ofReal m * volume B =
+        (Measure.hausdorffMeasure ((n : ℝ) - 1) : Measure (Space (n - 1))) B := by
+      rw [hvol_eq, Measure.smul_apply, ENNReal.smul_def, smul_eq_mul, ← mul_assoc, ← hd_eq]
+      have hcancel : ENNReal.ofReal m * (Cvol : ℝ≥0∞) = 1 := by
+        rw [show (Cvol : ℝ≥0∞) = ENNReal.ofReal (Cvol : ℝ) from ENNReal.ofReal_coe_nnreal.symm,
+          ← ENNReal.ofReal_mul hm_pos.le, show m * (Cvol : ℝ) = 1 from inv_mul_cancel₀ hCvol_pos.ne',
+          ENNReal.ofReal_one]
+      rw [hcancel, one_mul]
+    rw [hm_vol]
+    exact hH_le
