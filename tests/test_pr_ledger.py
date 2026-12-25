@@ -122,6 +122,13 @@ class FakeGitHub:
                         totalCount=len(files), nodes=files[:100],
                         pageInfo=dict(hasNextPage=len(files) > 100, endCursor='f100' if len(files) > 100 else None)))
 
+    @staticmethod
+    def asked(query, node):
+        """Only the fields the query's own selection names, as GitHub answers (a fake that returned the whole node hid
+        that the sweep's listing never asked for changedFiles)."""
+        fields = query[query.index('node {' if 'edges' in query else 'pullRequest('):]
+        return {k: v for k, v in node.items() if re.search(rf'\b{k}\b', fields)}
+
     def __call__(self, repo, query, variables, root, budget):
         budget.request()
         self.calls.append(dict(variables))
@@ -156,7 +163,7 @@ class FakeGitHub:
             return out
         if 'm0' in variables or 'n0' in variables:   # node reads by number (n0: r8's state reads, for the r8 proofs)
             m = 'm' if 'm0' in variables else 'n'
-            return {f'p{i}': self.node(variables[f'{m}{i}'])
+            return {f'p{i}': self.asked(query, self.node(variables[f'{m}{i}']))
                     if variables[f'{m}{i}'] in self.prs and variables[f'{m}{i}'] not in self.unreadable else None
                     for i in range(len(variables))}
         if 'number' in variables:
@@ -193,7 +200,7 @@ class FakeGitHub:
 
         def shown(n):
             node = self.node(n)
-            return {k: node[k] for k in ('number', 'updatedAt', 'state', 'baseRefName')} if light else node
+            return self.asked(query, node)
         return dict(pullRequests=dict(edges=[dict(cursor=cur(n), node=shown(n)) for n in page],
                                       pageInfo=dict(hasNextPage=len(order) > len(page),
                                                     endCursor=cur(page[-1]) if page else None)))
@@ -725,6 +732,31 @@ class ListingModeTest(unittest.TestCase):
         with self.assertRaises(RuntimeError), redirect_stdout(io.StringIO()):
             self.page()
         self.assertEqual(self.store.pages, [])
+
+    def test_a_list_that_reads_to_its_end_at_the_cap_is_not_complete(self):
+        # GraphQL's totalCount is capped too: 3,000 of 3,001 files read without an error were recorded as complete
+        capped = [(f'x{i}', 'MODIFIED') for i in range(2999)] + [('proofs/a.lean', 'ADDED')]
+        self.gh.add(1, T0 - timedelta(hours=1), capped, changed=3001)
+        self.gh.add(2, T0 - timedelta(minutes=30), capped, changed=3000)
+        self.page()
+        rows = {p['pr']: p for p in self.store.pages[0]['prs']}
+        self.assertEqual((rows[1].get('reason'), rows[1]['files']), ('too-many-files', []))
+        self.assertEqual((rows[2].get('reason'), [f['path'] for f in rows[2]['files']]), (None, ['proofs/a.lean']))
+        row = ledger.by_number('o/r', 1, self.gh.asked(ledger.node_query(1), self.gh.node(1)), self.root,
+                               ledger.LedgerBudget(), self.gh, T0, no_sleep)
+        self.assertEqual(row['reason'], 'too-many-files')   # the by-number reads too
+
+    def test_every_query_that_gives_a_file_list_asks_for_the_count(self):
+        for query in (ledger.LIST_QUERY, ledger.node_query(1)):
+            node = self.gh.asked(query, self.gh_node())
+            self.assertIn('changedFiles', node)
+        del node['changedFiles']
+        with self.assertRaises(RuntimeError):   # never taken as under the cap
+            ledger.at_file_cap('o/r', node, self.root, ledger.LedgerBudget(), self.gh)
+
+    def gh_node(self):
+        self.gh.add(9, T0 - timedelta(hours=1), [('proofs/z.lean', 'ADDED')])
+        return self.gh.node(9)
 
     def test_a_pr_without_a_file_list_below_the_cap_stays_a_read_error(self):
         self.gh.add(1, T0 - timedelta(hours=1), [(f'x{i}', 'MODIFIED') for i in range(2999)], no_list=True)

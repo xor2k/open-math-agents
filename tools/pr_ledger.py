@@ -197,7 +197,7 @@ LIST_QUERY = '''query($owner:String!,$name:String!,$cursor:String,$n:Int!,$field
   repository(owner:$owner,name:$name) { nameWithOwner
     pullRequests(states:OPEN,baseRefName:"main",first:$n,after:$cursor,orderBy:{field:$field,direction:$dir}) {
       pageInfo { hasNextPage endCursor }
-      edges { cursor node { number headRefOid baseRefName baseRefOid state createdAt updatedAt isDraft
+      edges { cursor node { number headRefOid baseRefName baseRefOid state createdAt updatedAt isDraft changedFiles
         files(first:100) { totalCount pageInfo { hasNextPage endCursor } nodes { path changeType } } } }
     }
   }
@@ -738,12 +738,16 @@ def read_nodes(repo, numbers, root, budget, read, sleep=time.sleep):
 
 
 def at_file_cap(repo, node, root, budget, read):
-    """True when a PR changes more files than GitHub lists (changedFiles over LIST_FILES), or when GraphQL lists no
-    files at all for it (files: null) and REST shows it at GitHub's 3,000-file cap (its last page is full).
-    22 Dec: #166766 renames every file of the repository; each sweep page that listed it failed, so no sweep ever completed. A PR below the cap, or a REST read that fails, stays a read error.
-    GitHub's own count decides first: #191592 changes 17,488 files, GraphQL lists 3,000 of them and answers
-    files: null for some of the pages, so its list never reads to the end."""
-    if type(node.get('changedFiles')) is int and node['changedFiles'] > LIST_FILES:
+    """True when a PR changes more files than GitHub lists (changedFiles, its own count, over LIST_FILES), or when
+    GraphQL lists no files at all for it (files: null) and REST shows it at that cap (its last page is full).
+    22 Dec: #166766 (every file of the repository) and #191592 (17,488 files: GraphQL said 3,000 and answered files: null
+    for some of the pages) failed each sweep page that listed them. The count also refuses a list that reads to its end
+    at 3,000 of more files (all_files compares it with GraphQL's capped totalCount only). A PR at or below the cap, or
+    a REST read that fails, stays a read error, and so does a node without the count: every query must ask for it."""
+    changed = node.get('changedFiles')
+    if type(changed) is not int or changed < 0:
+        raise RuntimeError('PR without its changedFiles count')
+    if changed > LIST_FILES:
         return True
     if 'files' not in node or node['files'] is not None:
         return False
