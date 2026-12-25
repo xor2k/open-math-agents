@@ -1,43 +1,37 @@
 import OMAStatements.S_mo_50289
-
-open OMA.S_mo_50289
+import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_50289.main := by
-  constructor
-  · intro k _ T T2 base hmap_scale hmap_add pairEq
-      h_scale_one h_scale_zero h_scale_mul
-      h_add_zero_r h_add_zero_l h_add_comm h_add_assoc
-      h_smul_add h_add_smul
-    let acg : AddCommGroup T :=
-      { add := fun s t => hmap_add (pairEq.symm (s, t))
-        zero := base
-        neg := fun t => hmap_scale (-1) t
-        add_assoc := h_add_assoc
-        zero_add := h_add_zero_l
-        add_zero := h_add_zero_r
-        add_comm := h_add_comm
+  refine ⟨?_, ?_⟩
+  · intro k _ T T2 base sc ad e h1 h0 hmul hzr hzl hcomm hassoc hsa has
+    letI : Zero T := ⟨base⟩
+    letI : Add T := ⟨fun s t => ad (e.symm (s, t))⟩
+    letI : Neg T := ⟨fun t => sc (-1) t⟩
+    letI A : AddCommGroup T :=
+      { add_assoc := hassoc
+        zero_add := hzl
+        add_zero := hzr
+        add_comm := hcomm
+        nsmul := nsmulRec
+        zsmul := zsmulRec
         neg_add_cancel := fun t => by
-          calc hmap_add (pairEq.symm (hmap_scale (-1) t, t))
-              = hmap_add (pairEq.symm (hmap_scale (-1) t, hmap_scale 1 t)) := by
-                rw [h_scale_one]
-            _ = hmap_scale (-1 + 1) t := (h_add_smul (-1) 1 t).symm
-            _ = hmap_scale 0 t := by norm_num
-            _ = base := h_scale_zero t
-        nsmul := @nsmulRec T ⟨base⟩ ⟨fun s t => hmap_add (pairEq.symm (s, t))⟩
-        zsmul := @zsmulRec T ⟨base⟩ ⟨fun s t => hmap_add (pairEq.symm (s, t))⟩
-          ⟨fun t => hmap_scale (-1) t⟩
-          (@nsmulRec T ⟨base⟩ ⟨fun s t => hmap_add (pairEq.symm (s, t))⟩) }
-    let mod : Module k T :=
-      { smul := hmap_scale
-        one_smul := h_scale_one
-        mul_smul := h_scale_mul
+          change ad (e.symm (sc (-1) t, t)) = base
+          have h := has (-1) 1 t
+          rw [h1, neg_add_cancel, h0] at h
+          exact h.symm }
+    letI M : Module k T :=
+      { smul := sc
+        one_smul := h1
+        mul_smul := hmul
         smul_zero := fun c => by
-          change hmap_scale c base = base
-          rw [← h_scale_zero base, ← h_scale_mul, mul_zero, h_scale_zero]
-        smul_add := h_smul_add
-        add_smul := h_add_smul
-        zero_smul := h_scale_zero }
-    exact ⟨acg, mod, fun _ _ => rfl, fun _ _ => rfl⟩
-  · intro OL EndR Endk _ _ _ red hred α₁ α₂ hcomp
+          change sc c base = base
+          have h := hmul c 0 base
+          rw [mul_zero, h0] at h
+          exact h.symm
+        smul_add := hsa
+        add_smul := has
+        zero_smul := h0 }
+    exact ⟨A, M, fun _ _ => rfl, fun _ _ => rfl⟩
+  · intro OL EndR Endk _ _ _ red hred a b h
     ext x
-    exact hred (congrArg (fun f => f x) hcomp)
+    exact hred (RingHom.congr_fun h x)

@@ -2,28 +2,31 @@ import OMAStatements.S_mo_117099
 import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_117099.main := by
-  constructor
-  · intro A B _ _ _ _ d hd pull push hpp
-    have hd0 : (d : ℚ) ≠ 0 := by exact_mod_cast (show d ≠ 0 by omega)
+  refine ⟨?_, ?_⟩
+  · intro A B _ _ _ _ d hd pull push h
+    have hd' : (d : ℚ) ≠ 0 := by
+      have : d ≠ 0 := by omega
+      exact_mod_cast this
     have hinj : Function.Injective pull := by
-      intro x y hxy
-      have h1 := congrArg push hxy
-      change (push.comp pull) x = (push.comp pull) y at h1
-      rw [hpp] at h1
-      change (d : ℚ) • x = (d : ℚ) • y at h1
-      calc x = (d : ℚ)⁻¹ • ((d : ℚ) • x) := by rw [smul_smul, inv_mul_cancel₀ hd0, one_smul]
-        _ = (d : ℚ)⁻¹ • ((d : ℚ) • y) := by rw [h1]
-        _ = y := by rw [smul_smul, inv_mul_cancel₀ hd0, one_smul]
-    refine ⟨hinj, LinearMap.finrank_le_finrank_of_injective hinj, fun hB a ↦ ?_⟩
-    exact hinj (by rw [hB (pull a), map_zero])
-  · intro D P Q _ _ _ cyc res hsurj hexact
+      rw [injective_iff_map_eq_zero]
+      intro a ha
+      have h1 := LinearMap.congr_fun h a
+      simp only [LinearMap.comp_apply, ha, map_zero, LinearMap.smul_apply,
+        LinearMap.id_apply] at h1
+      exact (smul_eq_zero.mp h1.symm).resolve_left hd'
+    refine ⟨hinj, ?_, ?_⟩
+    · intro _ _
+      exact LinearMap.finrank_le_finrank_of_injective hinj
+    · intro hB a
+      exact hinj ((hB _).trans (hB _).symm)
+  · intro D P Q _ _ _ cyc res hres hex
     constructor
     · intro hQ p
-      have hker : p ∈ res.ker := by change res p = 0; exact hQ (res p)
-      rw [← hexact] at hker
-      exact hker
-    · intro hcyc q
-      obtain ⟨p, rfl⟩ := hsurj q
-      obtain ⟨d, rfl⟩ := hcyc p
-      have hker : cyc d ∈ res.ker := by rw [← hexact]; exact ⟨d, rfl⟩
-      exact hker
+      have hp : p ∈ res.ker := (AddMonoidHom.mem_ker).2 (hQ _)
+      rw [← hex] at hp
+      exact hp
+    · intro hc q
+      obtain ⟨p, rfl⟩ := hres q
+      have hp : p ∈ cyc.range := hc p
+      rw [hex] at hp
+      exact hp

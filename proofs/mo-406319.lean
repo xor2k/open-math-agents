@@ -1,36 +1,26 @@
 import OMAStatements.S_mo_406319
 import Mathlib
 
-open OMA.S_mo_406319
-
 theorem OMA.solution : type_of% @OMA.S_mo_406319.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) Strip gluing energy-action additivity
-    intro E₁ E₂ Ax₀ Ax₁ Ax₂ ω₁ ω₂ h1 h2
+  · intro E₁ E₂ a b c w₁ w₂ h₁ h₂
     linarith
-  · -- (2) Action-area lower bound from E >= 0
-    intro E Axm Axp ωu hE hEq
+  · intro E a b w h₁ h₂
     linarith
-  · -- (3) Spherical monotonicity energy quantization
-    intro τ N c₁ hτ hN
-    constructor
-    · constructor
-      · intro hpos
-        have hc : (0 : ℝ) < (c₁ : ℝ) := pos_of_mul_pos_right hpos hτ.le
-        exact_mod_cast hc
-      · intro hc
-        exact mul_pos hτ (by exact_mod_cast hc)
-    · intro hle
-      have hcast : (N : ℝ) ≤ (c₁ : ℝ) := by exact_mod_cast hle
-      have hNpos : (0 : ℝ) < (N : ℝ) := Nat.cast_pos.mpr (by omega)
-      exact ⟨mul_le_mul_of_nonneg_left hcast hτ.le, mul_pos hτ hNpos⟩
-  · -- (4) Mod-2N grading preservation
-    intro μx indF c₁ N hdiv hind
-    obtain ⟨k, hk⟩ := Int.dvd_of_emod_eq_zero hdiv
-    rw [Int.modEq_iff_dvd]
-    refine ⟨k, ?_⟩
-    linarith
-  · -- (5) Novikov valuation min & non-negative energy sum
-    intro w₁ w₂ n E _ hE
-    refine ⟨fun hlt => min_eq_left hlt.le, Finset.sum_nonneg fun i _ => hE i, fun i => ?_⟩
-    exact Finset.single_le_sum (f := E) (fun j _ => hE j) (Finset.mem_univ i)
+  · intro τ N c hτ hN
+    refine ⟨?_, ?_⟩
+    · rw [mul_pos_iff_of_pos_left hτ]
+      exact Int.cast_pos
+    · intro h
+      have h' : (N : ℝ) ≤ (c : ℝ) := by exact_mod_cast h
+      have hN' : (0 : ℝ) < (N : ℝ) := by exact_mod_cast hN
+      exact ⟨mul_le_mul_of_nonneg_left h' hτ.le, mul_pos hτ hN'⟩
+  · intro μ f c N hc h
+    obtain ⟨k, hk⟩ := Int.dvd_of_emod_eq_zero hc
+    refine Int.modEq_iff_dvd.mpr ⟨k, ?_⟩
+    have h2 : f - μ = 2 * c := by linarith
+    rw [h2, hk]
+    ring
+  · intro w₁ w₂ n E hn hE
+    exact ⟨fun h => min_eq_left h.le, Finset.sum_nonneg fun i _ => hE i,
+      fun i => Finset.single_le_sum (fun j _ => hE j) (Finset.mem_univ i)⟩
