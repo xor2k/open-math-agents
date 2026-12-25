@@ -1,127 +1,87 @@
 import OMAStatements.S_mo_404620
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_404620
 
-theorem basis_of_det (a b : ℤ × ℤ) (hd : a.1 * b.2 - a.2 * b.1 = 1 ∨ a.1 * b.2 - a.2 * b.1 = -1) :
-    ∀ v : ℤ × ℤ, ∃! c : ℤ × ℤ, v = c.1 • a + c.2 • b := by
-  set D := a.1 * b.2 - a.2 * b.1 with hD
-  have hD2 : D * D = 1 := by rcases hd with h | h <;> rw [h] <;> norm_num
-  intro v
-  refine ⟨(D * (v.1 * b.2 - v.2 * b.1), D * (a.1 * v.2 - a.2 * v.1)), ?_, ?_⟩
-  · ext
-    · simp only [smul_eq_mul, Prod.fst_add, Prod.smul_fst]
-      linear_combination (-v.1) * hD2
-    · simp only [smul_eq_mul, Prod.snd_add, Prod.smul_snd]
-      linear_combination (-v.2) * hD2
-  · rintro ⟨c1, c2⟩ hc
-    have h1 := congrArg Prod.fst hc
-    have h2 := congrArg Prod.snd hc
-    simp only [Prod.smul_fst, Prod.smul_snd, Prod.fst_add, Prod.snd_add, smul_eq_mul] at h1 h2
-    ext
-    · show c1 = D * (v.1 * b.2 - v.2 * b.1)
-      linear_combination (-D * b.2) * h1 + (D * b.1) * h2 - c1 * hD2
-    · show c2 = D * (a.1 * v.2 - a.2 * v.1)
-      linear_combination (D * a.2) * h1 + (-D * a.1) * h2 - c2 * hD2
+lemma isotropic (p q r : ℤ) (h : p * r - q ^ 2 = -1) :
+    ∃ x y : ℤ, IsCoprime x y ∧ p * x * x + 2 * q * x * y + r * y * y = 0 := by
+  by_cases hp : p = 0
+  · exact ⟨1, 0, isCoprime_one_left, by subst hp; ring⟩
+  · have hg : 0 < Int.gcd (1 - q) p := Int.gcd_pos_of_ne_zero_right _ hp
+    obtain ⟨x, y, hc, hx, hy⟩ := Int.exists_gcd_one hg
+    refine ⟨x, y, Int.isCoprime_iff_gcd_eq_one.mpr hc, ?_⟩
+    have hg' : ((Int.gcd (1 - q) p : ℕ) : ℤ) ≠ 0 := by exact_mod_cast hg.ne'
+    generalize ((Int.gcd (1 - q) p : ℕ) : ℤ) = g at *
+    have h0 : g ^ 2 * (p * x * x + 2 * q * x * y + r * y * y) = 0 := by
+      have : g ^ 2 * (p * x * x + 2 * q * x * y + r * y * y)
+        = p * (x * g) ^ 2 + 2 * q * (x * g) * (y * g) + r * (y * g) ^ 2 := by ring
+      rw [this, ← hx, ← hy]
+      linear_combination p * h
+    exact (mul_eq_zero.mp h0).resolve_left (pow_ne_zero 2 hg')
 
-theorem det_neg (p q r : ℤ) (hp : Even p) (hr : Even r)
-    (hdet : p * r - q ^ 2 = 1 ∨ p * r - q ^ 2 = -1) : p * r - q ^ 2 = -1 := by
-  rcases hdet with h | h
-  · exfalso
-    obtain ⟨P, rfl⟩ := hp
-    obtain ⟨R, rfl⟩ := hr
-    rcases Int.even_or_odd q with ⟨m, rfl⟩ | ⟨m, rfl⟩
-    · have : (1 : ℤ) = 2 * (2 * (P * R) - 2 * (m * m)) := by linear_combination -h
-      omega
-    · have : (2 : ℤ) = 4 * (P * R - m * m - m) := by linear_combination -h
-      omega
-  · exact h
+lemma splits (p q r : ℤ) (h : p * r - q ^ 2 = -1) (hp : Even p) (hr : Even r) :
+    Splits (Q p q r) := by
+  obtain ⟨x, y, ⟨u, v, huv⟩, h0⟩ := isotropic p q r h
+  obtain ⟨m, rfl⟩ := hp
+  obtain ⟨n, rfl⟩ := hr
+  obtain ⟨q', hq'⟩ : ∃ q', q' = (m + m) * x * (-v) + q * (x * u + y * (-v)) + (n + n) * y * u :=
+    ⟨_, rfl⟩
+  obtain ⟨s, hs⟩ : ∃ s, s = m * v * v - q * v * u + n * u * u := ⟨_, rfl⟩
+  have hsq : q' * q' = 1 := by
+    have e : ((m + m) * x * x + 2 * q * x * y + (n + n) * y * y) * (2 * s) - q' * q'
+        = ((m + m) * (n + n) - q ^ 2) * (u * x + v * y) ^ 2 := by
+      rw [hq', hs]; ring
+    rw [h0, h, huv] at e
+    linarith
+  obtain ⟨k, hk⟩ : ∃ k, k = q' * s := ⟨_, rfl⟩
+  have hab : Q (m + m) q (n + n) (x, y) (-v - k * x, u - k * y) = q' := by
+    simp only [Q]
+    linear_combination (-k) * h0 - hq'
+  refine ⟨(x, y), (-v - k * x, u - k * y), ?_, ?_, ?_, ?_⟩
+  · simp only [Q]; linear_combination h0
+  · simp only [Q]
+    linear_combination k ^ 2 * h0 + 2 * k * hq' - 2 * hs - 2 * q' * hk - 2 * s * hsq
+  · rw [hab]; exact IsUnit.of_mul_eq_one _ hsq
+  · rintro ⟨v1, v2⟩
+    refine ⟨(v1 * (u - k * y) - v2 * (-v - k * x), x * v2 - y * v1), ?_, ?_⟩
+    · ext
+      · simp only [Prod.fst_add, Prod.smul_fst, smul_eq_mul]
+        linear_combination (-v1) * huv
+      · simp only [Prod.snd_add, Prod.smul_snd, smul_eq_mul]
+        linear_combination (-v2) * huv
+    · rintro ⟨c, d⟩ hcd
+      simp only [Prod.smul_mk, Prod.mk_add_mk, smul_eq_mul, Prod.mk.injEq] at hcd
+      obtain ⟨h1, h2⟩ := hcd
+      ext
+      · simp only [h1, h2]; linear_combination (-c) * huv
+      · simp only [h1, h2]; linear_combination (-d) * huv
 
-theorem sq_eq_one_cases (q : ℤ) (h : q ^ 2 = 1) : q = 1 ∨ q = -1 := by
-  have : (q - 1) * (q + 1) = 0 := by linear_combination h
-  rcases mul_eq_zero.1 this with h1 | h1
-  · left; linarith
-  · right; linarith
+lemma even_of_splits (p q r : ℤ) (h : Splits (Q p q r)) (v : ℤ × ℤ) : Even (Q p q r v v) := by
+  obtain ⟨a, b, ha, hb, -, hv⟩ := h
+  obtain ⟨c, hc, -⟩ := hv v
+  refine ⟨c.1 * c.2 * Q p q r a b, ?_⟩
+  rw [hc]
+  simp only [Q, Prod.fst_add, Prod.snd_add, Prod.smul_fst, Prod.smul_snd, smul_eq_mul] at *
+  linear_combination c.1 ^ 2 * ha + c.2 ^ 2 * hb
 
-theorem split_even : ∀ (N : ℕ) (p q r : ℤ), p.natAbs = N → Even p → Even r →
-    p * r - q ^ 2 = -1 →
-    ∃ a b : ℤ × ℤ, Q p q r a a = 0 ∧ Q p q r b b = 0 ∧
-      (Q p q r a b = 1 ∨ Q p q r a b = -1) ∧
-      (a.1 * b.2 - a.2 * b.1 = 1 ∨ a.1 * b.2 - a.2 * b.1 = -1) := by
-  intro N
-  induction N using Nat.strong_induction_on with
-  | _ N ih =>
-  intro p q r hN hp hr hdet
-  by_cases hp0 : p = 0
-  · subst hp0
-    have hq : q ^ 2 = 1 := by linarith
-    obtain ⟨R, rfl⟩ := hr
-    refine ⟨(1, 0), (-R * q, 1), by simp [Q], ?_, ?_, ?_⟩
-    · simp only [Q]; linear_combination (-2 * R) * hq
-    · simp only [Q]; rcases sq_eq_one_cases q hq with h | h <;> [left; right] <;> rw [h] <;> ring
-    · left; ring
-  · set k := q / p with hk
-    set q' := q - k * p with hq'
-    set r' := r - 2 * k * q + k ^ 2 * p with hr'
-    have hmod : q % p = q' := by rw [hq', Int.emod_def]; ring
-    have hq0 : 0 ≤ q' := hmod ▸ Int.emod_nonneg q hp0
-    have hq1 : q' < |p| := by
-      have h0 := Int.emod_lt q hp0
-      rw [Int.natCast_natAbs] at h0
-      exact hmod ▸ h0
-    have hpr : p * r' = q' ^ 2 - 1 := by rw [hr', hq']; linear_combination hdet
-    have hp2 : 2 ≤ |p| := by
-      obtain ⟨P, hP⟩ := hp
-      have hP0 : P ≠ 0 := by rintro rfl; simp at hP; exact hp0 hP
-      rw [hP, show P + P = 2 * P by ring, abs_mul]
-      have : 1 ≤ |P| := Int.one_le_abs hP0
-      norm_num; linarith
-    have habs : |p| * |r'| = |q' ^ 2 - 1| := by rw [← abs_mul, hpr]
-    have hbound : |q' ^ 2 - 1| < |p| * |p| := by
-      rw [abs_lt]; constructor <;> nlinarith
-    have hlt : |r'| < |p| := by
-      by_contra hcon
-      push Not at hcon
-      have : |p| * |p| ≤ |p| * |r'| := mul_le_mul_of_nonneg_left hcon (abs_nonneg p)
-      linarith
-    have hNlt : r'.natAbs < N := by
-      rw [← hN]; zify; exact hlt
-    have hr'even : Even r' := by
-      obtain ⟨P, hP⟩ := hp
-      obtain ⟨R, hR⟩ := hr
-      exact ⟨R - k * q + k ^ 2 * P, by rw [hr', hP, hR]; ring⟩
-    have hdet' : r' * p - q' ^ 2 = -1 := by linear_combination hpr
-    obtain ⟨a, b, haa, hbb, hab, hd⟩ := ih _ hNlt r' q' p rfl hr'even hp hdet'
-    have hT : ∀ y y' : ℤ × ℤ, Q p q r (y.2 - k * y.1, y.1) (y'.2 - k * y'.1, y'.1) = Q r' q' p y y' := by
-      intro y y'
-      simp only [Q, hr', hq']
-      ring
-    refine ⟨(a.2 - k * a.1, a.1), (b.2 - k * b.1, b.1), by rw [hT]; exact haa, by rw [hT]; exact hbb,
-      by rw [hT]; exact hab, ?_⟩
-    have e : (a.2 - k * a.1) * b.1 - a.1 * (b.2 - k * b.1) = -(a.1 * b.2 - a.2 * b.1) := by ring
-    simp only
-    rw [e]
-    rcases hd with h | h <;> rw [h] <;> [right; left] <;> norm_num
+lemma det_neg (p q r : ℤ) (h : p * r - q ^ 2 = 1 ∨ p * r - q ^ 2 = -1) (hp : Even p)
+    (hr : Even r) : p * r - q ^ 2 = -1 := by
+  refine h.resolve_left fun h => ?_
+  obtain ⟨m, rfl⟩ := hp
+  obtain ⟨n, rfl⟩ := hr
+  rcases Int.even_or_odd' q with ⟨t, rfl | rfl⟩
+  · have : 4 * (m * n - t ^ 2) = 1 := by linear_combination h
+    omega
+  · have : 4 * (m * n - t ^ 2 - t) = 2 := by linear_combination h
+    omega
 
-theorem expand (p q r c1 c2 : ℤ) (a b : ℤ × ℤ) :
-    Q p q r (c1 • a + c2 • b) (c1 • a + c2 • b) =
-      c1 ^ 2 * Q p q r a a + 2 * (c1 * c2 * Q p q r a b) + c2 ^ 2 * Q p q r b b := by
-  simp only [Q, Prod.fst_add, Prod.snd_add, Prod.smul_fst, Prod.smul_snd, smul_eq_mul]
-  ring
+end OMA_Helpers
 
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_404620.main := by
-  intro p q r hdet
-  refine ⟨⟨?_, ?_⟩, fun hp hr => det_neg p q r hp hr hdet⟩
-  · rintro ⟨a, b, haa, hbb, -, hbasis⟩
-    obtain ⟨c, hc, -⟩ := hbasis (1, 0)
-    obtain ⟨d, hd, -⟩ := hbasis (0, 1)
-    have e1 : Q p q r (1, 0) (1, 0) = p := by simp [Q]
-    have e2 : Q p q r (0, 1) (0, 1) = r := by simp [Q]
-    rw [hc, expand, haa, hbb] at e1
-    rw [hd, expand, haa, hbb] at e2
-    exact ⟨⟨c.1 * c.2 * Q p q r a b, by linarith⟩, ⟨d.1 * d.2 * Q p q r a b, by linarith⟩⟩
-  · rintro ⟨hp, hr⟩
-    obtain ⟨a, b, haa, hbb, hab, hd⟩ := split_even _ p q r rfl hp hr (det_neg p q r hp hr hdet)
-    refine ⟨a, b, haa, hbb, ?_, basis_of_det a b hd⟩
-    rcases hab with h | h <;> rw [h]
-    · exact isUnit_one
-    · exact isUnit_one.neg
+  intro p q r h
+  refine ⟨⟨fun hs => ⟨?_, ?_⟩, fun ⟨hp, hr⟩ => splits p q r (det_neg p q r h hp hr) hp hr⟩,
+    det_neg p q r h⟩
+  · simpa [OMA.S_mo_404620.Q] using even_of_splits p q r hs (1, 0)
+  · simpa [OMA.S_mo_404620.Q] using even_of_splits p q r hs (0, 1)

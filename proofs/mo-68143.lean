@@ -1,235 +1,214 @@
 import OMAStatements.S_mo_68143
+import Mathlib
 
-open OMA.S_mo_68143 Quaternion
+namespace OMA_Helpers
+open Polynomial
 
-/-- If `-1` is not a square in `K`, an action on the plane writes `-p` as a sum of two squares. -/
-lemma sum_sq_of_acts {p : ℕ} {K : Type} [Field K] (hK : ∀ t : K, t ^ 2 ≠ -1)
-    (h : ActsOnPlane p K) : ∃ a b : K, a ^ 2 + b ^ 2 = -(p : K) := by
+lemma key {K : Type} [Field K] (p : ℕ) (I J : Module.End K (Fin 2 → K)) (hI : I * I = -1)
+    (hJ : J * J = ((-(p:ℤ) : ℤ) : Module.End K (Fin 2 → K))) (hIJ : J * I = -(I * J)) :
+    (∃ c : K, 1 + c ^ 2 = 0) ∨ ∃ x y : K, x ^ 2 + y ^ 2 = -(p : K) := by
+  set v : Fin 2 → K := Pi.single 0 1 with hv
+  have v0 : v 0 = 1 := by simp [hv]
+  have v1 : v 1 = 0 := by simp [hv]
+  have h1 : I (I v) = -v := by
+    have := congrArg (fun f => f v) hI
+    simpa using this
+  have h2 : J (J v) = (-(p:K)) • v := by
+    have := congrArg (fun f => f v) hJ
+    simp only [Module.End.mul_apply] at this
+    rw [this]
+    ext t
+    simp
+  have h3 : J (I v) = -(I (J v)) := by
+    have := congrArg (fun f => f v) hIJ
+    simpa using this
+  by_cases hb : (I v) 1 = 0
+  · left
+    refine ⟨(I v) 0, ?_⟩
+    have e : I v = ((I v) 0) • v := by
+      ext t
+      fin_cases t
+      · simp [v0]
+      · simp [v1, hb]
+    have h4 : I (I v) = ((I v) 0) • ((I v) 0) • v := by
+      conv_lhs => rw [e, map_smul, e]
+      simp [v0]
+    rw [h1] at h4
+    have := congrFun h4 0
+    simp [v0] at this
+    linear_combination -this
+  · right
+    obtain ⟨x, y, e⟩ : ∃ x y : K, J v = x • v + y • I v := by
+      refine ⟨(J v) 0 - (J v) 1 / (I v) 1 * (I v) 0, (J v) 1 / (I v) 1, ?_⟩
+      ext t
+      fin_cases t
+      · simp [v0]
+      · simp [v1, hb]
+    refine ⟨x, y, ?_⟩
+    have h4 : J (J v) = (x ^ 2 + y ^ 2) • v := by
+      rw [e, map_add, map_smul, map_smul, h3, e, map_add, map_smul, map_smul, h1]
+      module
+    rw [h2] at h4
+    have := congrFun h4 0
+    simp [v0] at this
+    exact this.symm
+
+lemma key2 {K : Type} [Field K] (p : ℕ) (h : OMA.S_mo_68143.ActsOnPlane p K) :
+    (∃ c : K, 1 + c ^ 2 = 0) ∨ ∃ x y : K, x ^ 2 + y ^ 2 = -(p : K) := by
   obtain ⟨f⟩ := h
-  set I : Module.End K (Fin 2 → K) := f ⟨0, 1, 0, 0⟩ with hI
-  set F : Module.End K (Fin 2 → K) := f ⟨0, 0, 1, 0⟩ with hF
-  have hII : I * I = -1 := by
-    rw [hI, ← map_mul, ← map_one f, ← map_neg]
+  refine key p (f ⟨0,1,0,0⟩) (f ⟨0,0,1,0⟩) ?_ ?_ ?_
+  · rw [← map_mul, ← map_one f, ← map_neg]
     congr 1
     ext <;> simp
-  have hFF : F * F = -(p : Module.End K (Fin 2 → K)) := by
-    rw [hF, ← map_mul, ← map_natCast f, ← map_neg]
+  · rw [← map_mul, ← map_intCast f]
     congr 1
     ext <;> simp
-  have hFI : F * I = -(I * F) := by
-    rw [hF, hI, ← map_mul, ← map_mul, ← map_neg]
+  · rw [← map_mul, ← map_mul, ← map_neg]
     congr 1
     ext <;> simp
-  have eII : ∀ w, I (I w) = -w := fun w => by
-    have := congrArg (fun g : Module.End K (Fin 2 → K) => g w) hII
-    simpa using this
-  have eFF : ∀ w, F (F w) = -((p : K) • w) := fun w => by
-    have := congrArg (fun g : Module.End K (Fin 2 → K) => g w) hFF
-    simpa [Module.End.natCast_apply, Nat.cast_smul_eq_nsmul] using this
-  have eFI : ∀ w, F (I w) = -(I (F w)) := fun w => by
-    have := congrArg (fun g : Module.End K (Fin 2 → K) => g w) hFI
-    simpa using this
-  let v : Fin 2 → K := fun _ => 1
-  have hv : v ≠ 0 := fun h0 => one_ne_zero (congrFun h0 0)
-  have hli : LinearIndependent K ![v, I v] := by
-    rw [LinearIndependent.pair_iff' hv]
-    intro t ht
-    have h1 : I (I v) = (t ^ 2) • v := by
-      rw [← ht, map_smul, ← ht, smul_smul, pow_two]
-    rw [eII] at h1
-    have h2 : (t ^ 2 + 1) • v = 0 := by
-      rw [add_smul, ← h1, one_smul, neg_add_cancel]
-    rcases smul_eq_zero.1 h2 with h3 | h3
-    · exact hK t (eq_neg_of_add_eq_zero_left h3)
-    · exact hv h3
-  have hspan := hli.span_eq_top_of_card_eq_finrank' (by simp)
-  have hmem : F v ∈ Submodule.span K (Set.range ![v, I v]) := by
-    rw [hspan]; trivial
-  rw [Matrix.range_cons, Matrix.range_cons, Matrix.range_empty, Set.union_empty,
-    Set.singleton_union, Submodule.mem_span_pair] at hmem
-  obtain ⟨a, b, hab⟩ := hmem
-  refine ⟨a, b, ?_⟩
-  have h1 : F (F v) = (a ^ 2 + b ^ 2) • v := by
-    conv_lhs => rw [← hab, map_add, map_smul, map_smul, eFI, ← hab, map_add, map_smul, map_smul, eII]
-    module
-  rw [eFF] at h1
-  have h2 : (a ^ 2 + b ^ 2 + (p : K)) • v = 0 := by
-    rw [add_smul, ← h1, neg_add_cancel]
-  rcases smul_eq_zero.1 h2 with h3 | h3
-  · exact eq_neg_of_add_eq_zero_left h3
-  · exact absurd h3 hv
 
-/-- A solution of `x² + y² = -p` gives an action on the plane. -/
-lemma acts_of_sum_sq {p : ℕ} {K : Type} [Field K] {x y : K} (h : x ^ 2 + y ^ 2 = -(p : K)) :
-    ActsOnPlane p K := by
-  let q : QuaternionAlgebra.Basis (R := ℤ) (Matrix (Fin 2) (Fin 2) K) (-1) 0 (-(p : ℤ)) :=
+lemma mk {K : Type} [Field K] (p : ℕ) (x y : K) (h : x ^ 2 + y ^ 2 = -(p : K)) :
+    OMA.S_mo_68143.ActsOnPlane p K := by
+  let B : QuaternionAlgebra.Basis (Matrix (Fin 2) (Fin 2) K) (-1 : ℤ) 0 (-(p:ℤ)) :=
     { i := !![0, -1; 1, 0]
       j := !![x, y; y, -x]
       k := !![-y, x; x, y]
       i_mul_i := by
-        ext a b
-        fin_cases a <;> fin_cases b <;> simp [Matrix.mul_apply, Fin.sum_univ_two]
+        ext a b; fin_cases a <;> fin_cases b <;> simp
       j_mul_j := by
-        ext a b
-        fin_cases a <;> fin_cases b <;>
-          simp [Matrix.mul_apply, Fin.sum_univ_two, ← h] <;> ring
+        ext a b; fin_cases a <;> fin_cases b <;> simp <;>
+          first | ring1 | linear_combination h
       i_mul_j := by
-        ext a b
-        fin_cases a <;> fin_cases b <;> simp [Matrix.mul_apply, Fin.sum_univ_two]
+        ext a b; fin_cases a <;> fin_cases b <;> simp
       j_mul_i := by
-        ext a b
-        fin_cases a <;> fin_cases b <;> simp [Matrix.mul_apply, Fin.sum_univ_two] }
-  exact ⟨((Matrix.toLinAlgEquiv' : Matrix (Fin 2) (Fin 2) K ≃ₐ[K] _) :
-    Matrix (Fin 2) (Fin 2) K →+* Module.End K (Fin 2 → K)).comp q.liftHom.toRingHom⟩
+        ext a b; fin_cases a <;> fin_cases b <;> simp }
+  exact ⟨(Matrix.toLinAlgEquiv' (R := K) (n := Fin 2)).toRingEquiv.toRingHom.comp
+    (QuaternionAlgebra.lift B).toRingHom⟩
 
-/-- For `p % 4 = 3` a sum `1 + u²` with `u` a `p`-adic integer is a unit. -/
-lemma norm_one_add_sq {p : ℕ} [Fact p.Prime] (hp : p % 4 = 3) (u : ℚ_[p]) (hu : ‖u‖ ≤ 1) :
-    ‖1 + u ^ 2‖ = 1 := by
-  let w : ℤ_[p] := ⟨u, hu⟩
-  have hw : ‖(1 + w ^ 2 : ℤ_[p])‖ = ‖1 + u ^ 2‖ := by
-    rw [PadicInt.norm_def]; push_cast; rfl
-  rw [← hw]
-  refine le_antisymm (PadicInt.norm_le_one _) (not_lt.1 fun hlt => ?_)
-  have hmem : (1 + w ^ 2 : ℤ_[p]) ∈ RingHom.ker (PadicInt.toZMod : ℤ_[p] →+* ZMod p) := by
-    rw [PadicInt.ker_toZMod, IsLocalRing.mem_maximalIdeal]
-    exact PadicInt.mem_nonunits.2 hlt
-  rw [RingHom.mem_ker, map_add, map_pow, map_one] at hmem
-  refine (ZMod.exists_sq_eq_neg_one_iff (p := p)).1 ⟨PadicInt.toZMod w, ?_⟩ hp
-  rw [← pow_two]
-  exact (eq_neg_of_add_eq_zero_right hmem).symm
+lemma unit_sq (p : ℕ) [Fact p.Prime] (hp : p % 4 = 3) (t : ℤ_[p]) : ‖1 + t ^ 2‖ = 1 := by
+  by_contra h
+  have h1 : ‖1 + t ^ 2‖ < 1 := lt_of_le_of_ne (PadicInt.norm_le_one _) h
+  have h2 : (1 + t ^ 2) ∈ RingHom.ker (PadicInt.toZMod (p := p)) := by
+    rw [PadicInt.ker_toZMod, IsLocalRing.mem_maximalIdeal, PadicInt.mem_nonunits]
+    exact h1
+  rw [RingHom.mem_ker, map_add, map_one, map_pow] at h2
+  exact ZMod.mod_four_ne_three_of_sq_eq_neg_one (p := p) (y := PadicInt.toZMod t)
+    (by linear_combination h2) hp
 
-lemma padic_sq_ne {p : ℕ} [Fact p.Prime] (hp : p % 4 = 3) (t : ℚ_[p]) : t ^ 2 ≠ -1 := by
-  intro ht
-  have h1 : ‖t‖ ≤ 1 := by
-    have : ‖t‖ ^ 2 = 1 := by rw [← norm_pow, ht, norm_neg, norm_one]
-    nlinarith [norm_nonneg t]
-  have := norm_one_add_sq hp t h1
-  rw [ht] at this
-  simp at this
+lemma noP (p : ℕ) [Fact p.Prime] (hp : p % 4 = 3) (x y : ℚ_[p]) (hxy : ‖y‖ ≤ ‖x‖) (hx : x ≠ 0) :
+    ‖x ^ 2 + y ^ 2‖ = ‖x‖ ^ 2 := by
+  have ht : ‖y / x‖ ≤ 1 := by
+    rw [norm_div]; exact div_le_one_of_le₀ hxy (norm_nonneg _)
+  obtain ⟨t, ht'⟩ : ∃ t : ℤ_[p], (t : ℚ_[p]) = y / x := ⟨⟨_, ht⟩, rfl⟩
+  have h := unit_sq p hp t
+  rw [PadicInt.norm_def, PadicInt.coe_add, PadicInt.coe_pow, PadicInt.coe_one, ht'] at h
+  have e : x ^ 2 + y ^ 2 = x ^ 2 * (1 + (y / x) ^ 2) := by field_simp
+  rw [e, norm_mul, h, norm_pow, mul_one]
 
-/-- `‖x‖² = 1 / p` is impossible in `ℚ_p`. -/
-lemma padic_norm_sq_ne {p : ℕ} [hp : Fact p.Prime] (x : ℚ_[p]) : ‖x‖ ^ 2 ≠ (p : ℝ)⁻¹ := by
-  intro h
-  have hp1 : (1 : ℝ) < p := by exact_mod_cast hp.out.one_lt
+lemma noP2 (p : ℕ) [Fact p.Prime] (hp : p % 4 = 3) (x y : ℚ_[p]) (hxy : ‖y‖ ≤ ‖x‖)
+    (h : x ^ 2 + y ^ 2 = -(p : ℚ_[p])) : False := by
+  have hp1 : (1:ℝ) < p := by exact_mod_cast (Fact.out : p.Prime).one_lt
   have hx : x ≠ 0 := by
     rintro rfl
-    have : (0 : ℝ) < (p : ℝ)⁻¹ := by positivity
-    simp at h
-    exact absurd h.symm (by simpa using hp.out.ne_zero)
-  rw [Padic.norm_eq_zpow_neg_valuation hx, ← zpow_natCast, ← zpow_mul, ← zpow_neg_one] at h
-  have := zpow_right_injective₀ (by linarith) hp1.ne' h
+    have : y = 0 := by simpa using hxy
+    subst this
+    have : (p : ℚ_[p]) = 0 := by simpa using h.symm
+    exact (Fact.out : p.Prime).ne_zero (by exact_mod_cast this)
+  have h1 := noP p hp x y hxy hx
+  rw [h, norm_neg, Padic.norm_p, Padic.norm_eq_zpow_neg_valuation hx, ← zpow_natCast,
+    ← zpow_mul, ← zpow_neg_one] at h1
+  have := zpow_right_injective₀ (by linarith) hp1.ne' h1
   push_cast at this
   omega
 
-lemma padic_no_sum {p : ℕ} [hp : Fact p.Prime] (hp4 : p % 4 = 3) (x y : ℚ_[p]) :
-    x ^ 2 + y ^ 2 ≠ -(p : ℚ_[p]) := by
-  have key : ∀ x y : ℚ_[p], ‖y‖ ≤ ‖x‖ → x ^ 2 + y ^ 2 ≠ -(p : ℚ_[p]) := by
-    intro x y hxy h
-    have hp0 : (p : ℚ_[p]) ≠ 0 := by exact_mod_cast hp.out.ne_zero
-    have hx : x ≠ 0 := by
-      rintro rfl
-      have hy : y = 0 := by simpa using hxy
-      subst hy
-      apply hp0
-      simpa using h.symm
-    have hxn : 0 < ‖x‖ := norm_pos_iff.2 hx
-    have h1 := norm_one_add_sq hp4 (y / x) (by rw [norm_div]; exact (div_le_one hxn).2 hxy)
-    have h2 : x ^ 2 + y ^ 2 = x ^ 2 * (1 + (y / x) ^ 2) := by field_simp
-    have h3 : ‖x ^ 2 + y ^ 2‖ = ‖x‖ ^ 2 := by rw [h2, norm_mul, h1, mul_one, norm_pow]
-    rw [h, norm_neg, Padic.norm_p] at h3
-    exact padic_norm_sq_ne x h3.symm
-  rcases le_total ‖y‖ ‖x‖ with h | h
-  · exact key x y h
-  · rw [add_comm]; exact key y x h
-
-/-- Hensel's lemma for square roots. -/
-lemma hensel_sq {l : ℕ} [Fact l.Prime] (a c : ℤ_[l]) (h : ‖a ^ 2 - c‖ < ‖2 * a‖ ^ 2) :
-    ∃ z : ℤ_[l], z ^ 2 = c := by
-  have hF : ‖(Polynomial.X ^ 2 - Polynomial.C c : Polynomial ℤ_[l]).aeval a‖ <
-      ‖(Polynomial.X ^ 2 - Polynomial.C c : Polynomial ℤ_[l]).derivative.aeval a‖ ^ 2 := by
-    simpa [one_add_one_eq_two] using h
-  obtain ⟨z, hz, -⟩ := hensels_lemma hF
+lemma hens (l : ℕ) [Fact l.Prime] (u a : ℤ)
+    (h : ‖((a ^ 2 - u : ℤ) : ℤ_[l])‖ < ‖((2 * a : ℤ) : ℤ_[l])‖ ^ 2) :
+    ∃ z : ℚ_[l], z ^ 2 = u := by
+  have e1 : aeval (a : ℤ_[l]) (X * X - C u : ℤ[X]) = ((a ^ 2 - u : ℤ) : ℤ_[l]) := by
+    simp [pow_two]
+  have e2 : aeval (a : ℤ_[l]) (derivative (X * X - C u : ℤ[X])) = ((2 * a : ℤ) : ℤ_[l]) := by
+    simp [two_mul]
+  obtain ⟨z, hz, -⟩ := hensels_lemma (p := l) (F := (X * X - C u : ℤ[X])) (a := (a : ℤ_[l]))
+    (by rw [e1, e2]; exact h)
   refine ⟨z, ?_⟩
-  simpa [sub_eq_zero] using hz
+  have : z ^ 2 = (u : ℤ_[l]) := by simpa [sub_eq_zero, pow_two] using hz
+  exact_mod_cast congrArg (fun w : ℤ_[l] => (w : ℚ_[l])) this
 
-lemma hensel_odd {l : ℕ} [hl : Fact l.Prime] (hl2 : l ≠ 2) (a c : ℤ_[l])
-    (ha : PadicInt.toZMod a ≠ 0) (h : PadicInt.toZMod (a ^ 2 - c) = 0) :
-    ∃ z : ℤ_[l], z ^ 2 = c := by
-  have hmem : ∀ w : ℤ_[l], PadicInt.toZMod w = 0 ↔ ‖w‖ < 1 := fun w => by
-    rw [← RingHom.mem_ker, PadicInt.ker_toZMod, IsLocalRing.mem_maximalIdeal]
-    exact PadicInt.mem_nonunits
-  have h2a : ‖2 * a‖ = 1 := by
-    refine le_antisymm (PadicInt.norm_le_one _) (not_lt.1 fun hlt => ?_)
-    rw [← hmem, map_mul, mul_eq_zero] at hlt
-    rcases hlt with h2 | h2
-    · have h3 : ((2 : ℕ) : ZMod l) = 0 := by
-        rw [← h2]; push_cast; exact (map_ofNat PadicInt.toZMod 2).symm
-      rw [ZMod.natCast_eq_zero_iff] at h3
-      exact hl2 ((Nat.prime_dvd_prime_iff_eq hl.out Nat.prime_two).1 h3)
-    · exact ha h2
-  apply hensel_sq a c
-  rw [h2a, one_pow]
-  exact (hmem _).1 h
-
-lemma two_adic_sq (m : ℤ) (hm : m % 8 = 1) : ∃ z : ℤ_[2], z ^ 2 = (m : ℤ_[2]) := by
-  apply hensel_sq 1
-  have h1 : ‖((1 - m : ℤ) : ℤ_[2])‖ ≤ ((2 : ℕ) : ℝ) ^ (-((3 : ℕ) : ℤ)) := by
-    rw [PadicInt.norm_int_le_pow_iff_dvd]
-    norm_num
-    omega
-  have h2 : ‖(2 : ℤ_[2])‖ = 2⁻¹ := by
+lemma two_case (u : ℤ) (h : (8:ℤ) ∣ 1 - u) : ∃ z : ℚ_[2], z ^ 2 = u := by
+  apply hens 2 u 1
+  have h1 : ‖((1 ^ 2 - u : ℤ) : ℤ_[2])‖ ≤ ((2:ℕ) : ℝ) ^ (-((3:ℕ) : ℤ)) :=
+    PadicInt.norm_int_le_pow_iff_dvd.2 (by simpa using h)
+  have h2 : ‖((2 * 1 : ℤ) : ℤ_[2])‖ = 2⁻¹ := by
     have := PadicInt.norm_p (p := 2)
     simpa using this
-  have h3 : ((1 : ℤ_[2]) ^ 2 - (m : ℤ_[2])) = ((1 - m : ℤ) : ℤ_[2]) := by push_cast; ring
-  rw [h3, mul_one, h2]
+  rw [h2]
   refine lt_of_le_of_lt h1 ?_
   norm_num
 
-lemma ladic_sum {p l : ℕ} [hp : Fact p.Prime] [hl : Fact l.Prime] (hp4 : p % 4 = 3) (hlp : l ≠ p) :
-    ∃ x y : ℤ_[l], x ^ 2 + y ^ 2 = -(p : ℤ_[l]) := by
-  by_cases hl2 : l = 2
-  · subst hl2
-    have h8 : p % 8 = 3 ∨ p % 8 = 7 := by omega
-    rcases h8 with h8 | h8
-    · obtain ⟨z, hz⟩ := two_adic_sq (-(p : ℤ) - 4) (by omega)
-      refine ⟨z, 2, ?_⟩
-      rw [hz]; push_cast; ring
-    · obtain ⟨z, hz⟩ := two_adic_sq (-(p : ℤ)) (by omega)
-      refine ⟨z, 0, ?_⟩
-      rw [hz]; push_cast; ring
-  · obtain ⟨a, b, hab⟩ := ZMod.sq_add_sq l (-(p : ZMod l))
-    have hpl : (p : ZMod l) ≠ 0 := by
-      rw [Ne, ZMod.natCast_eq_zero_iff]
-      exact fun h => hlp ((Nat.prime_dvd_prime_iff_eq hl.out hp.out).1 h)
-    obtain ⟨A, hA⟩ := ZMod.ringHom_surjective (PadicInt.toZMod (p := l)) a
-    obtain ⟨B, hB⟩ := ZMod.ringHom_surjective (PadicInt.toZMod (p := l)) b
-    by_cases ha : a = 0
-    · have hb : b ≠ 0 := by
+lemma odd_case (l : ℕ) [Fact l.Prime] (hl : l ≠ 2) (p : ℕ) (a b : ZMod l) (ha : a ≠ 0)
+    (h : a ^ 2 + b ^ 2 = -(p : ZMod l)) : ∃ x y : ℚ_[l], x ^ 2 + y ^ 2 = -(p : ℚ_[l]) := by
+  obtain ⟨A, rfl⟩ := ZMod.intCast_surjective a
+  obtain ⟨B, rfl⟩ := ZMod.intCast_surjective b
+  obtain ⟨z, hz⟩ := hens l (-p - B ^ 2) A (by
+    have h1 : ‖((A ^ 2 - (-p - B ^ 2) : ℤ) : ℤ_[l])‖ < 1 := by
+      rw [PadicInt.norm_int_lt_one_iff_dvd, ← ZMod.intCast_zmod_eq_zero_iff_dvd]
+      push_cast
+      linear_combination h
+    have h2 : ‖((2 * A : ℤ) : ℤ_[l])‖ = 1 := by
+      by_contra hc
+      have h3 := lt_of_le_of_ne (PadicInt.norm_le_one _) hc
+      rw [PadicInt.norm_int_lt_one_iff_dvd] at h3
+      rcases (Nat.prime_iff_prime_int.1 (Fact.out : l.Prime)).dvd_or_dvd h3 with h4 | h4
+      · have : l ∣ 2 := by exact_mod_cast h4
+        exact hl ((Nat.prime_dvd_prime_iff_eq Fact.out Nat.prime_two).1 this)
+      · exact ha ((ZMod.intCast_zmod_eq_zero_iff_dvd _ _).2 h4)
+    rw [h2]; simpa using h1)
+  refine ⟨z, B, ?_⟩
+  rw [hz]; push_cast; ring
+
+end OMA_Helpers
+
+open OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_68143.main := by
+  intro p _ hp
+  have hp0 : 0 < p := (Fact.out : p.Prime).pos
+  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun l _ hl => ?_⟩
+  · have : (0:ℚ) < p := by exact_mod_cast hp0
+    rcases key2 p h with ⟨c, hc⟩ | ⟨x, y, hc⟩
+    · nlinarith [sq_nonneg c]
+    · nlinarith [sq_nonneg x, sq_nonneg y]
+  · have : (0:ℝ) < p := by exact_mod_cast hp0
+    rcases key2 p h with ⟨c, hc⟩ | ⟨x, y, hc⟩
+    · nlinarith [sq_nonneg c]
+    · nlinarith [sq_nonneg x, sq_nonneg y]
+  · rcases key2 p h with ⟨c, hc⟩ | ⟨x, y, hc⟩
+    · rcases le_total ‖c‖ ‖(1:ℚ_[p])‖ with h1 | h1
+      · have := noP p hp 1 c h1 one_ne_zero
+        rw [one_pow, hc] at this
+        simp at this
+      · have h0 : c ≠ 0 := by rintro rfl; simp at hc
+        have := noP p hp c 1 h1 h0
+        rw [one_pow, add_comm, hc, norm_zero] at this
+        exact h0 (norm_eq_zero.1 ((pow_eq_zero_iff two_ne_zero).1 this.symm))
+    · rcases le_total ‖y‖ ‖x‖ with h1 | h1
+      · exact noP2 p hp x y h1 hc
+      · exact noP2 p hp y x h1 (by rw [add_comm]; exact hc)
+  · suffices h : ∃ x y : ℚ_[l], x ^ 2 + y ^ 2 = -(p : ℚ_[l]) by
+      obtain ⟨x, y, h⟩ := h
+      exact mk p x y h
+    by_cases h2 : l = 2
+    · subst h2
+      by_cases h8 : p % 8 = 7
+      · obtain ⟨z, hz⟩ := two_case (-p) (by omega)
+        exact ⟨z, 0, by rw [hz]; push_cast; ring⟩
+      · obtain ⟨z, hz⟩ := two_case (-p - 4) (by omega)
+        exact ⟨z, 2, by rw [hz]; push_cast; ring⟩
+    · obtain ⟨a, b, hab⟩ := ZMod.sq_add_sq l (-(p : ZMod l))
+      by_cases ha : a = 0
+      · refine odd_case l h2 p b a ?_ (by rw [add_comm]; exact hab)
         rintro rfl
         subst ha
-        apply hpl
-        simpa using hab.symm
-      obtain ⟨z, hz⟩ := hensel_odd hl2 B (-(p : ℤ_[l]) - A ^ 2) (by rwa [hB]) (by
-        simp only [map_sub, map_pow, map_neg, map_natCast, hA, hB]
-        rw [← hab]; ring)
-      exact ⟨A, z, by rw [hz]; ring⟩
-    · obtain ⟨z, hz⟩ := hensel_odd hl2 A (-(p : ℤ_[l]) - B ^ 2) (by rwa [hA]) (by
-        simp only [map_sub, map_pow, map_neg, map_natCast, hA, hB]
-        rw [← hab]; ring)
-      exact ⟨z, B, by rw [hz]; ring⟩
-
-theorem OMA.solution : type_of% @OMA.S_mo_68143.main := by
-  intro p hp hp4
-  have hpos : 0 < p := hp.out.pos
-  refine ⟨fun h => ?_, fun h => ?_, fun h => ?_, fun l hl hlp => ?_⟩
-  · obtain ⟨a, b, hab⟩ := sum_sq_of_acts (fun t ht => by nlinarith [sq_nonneg t]) h
-    have : (0 : ℚ) < p := by exact_mod_cast hpos
-    nlinarith [sq_nonneg a, sq_nonneg b]
-  · obtain ⟨a, b, hab⟩ := sum_sq_of_acts (fun t ht => by nlinarith [sq_nonneg t]) h
-    have : (0 : ℝ) < p := by exact_mod_cast hpos
-    nlinarith [sq_nonneg a, sq_nonneg b]
-  · obtain ⟨a, b, hab⟩ := sum_sq_of_acts (padic_sq_ne hp4) h
-    exact padic_no_sum hp4 a b hab
-  · obtain ⟨x, y, hxy⟩ := ladic_sum hp4 hlp
-    refine acts_of_sum_sq (x := (x : ℚ_[l])) (y := (y : ℚ_[l])) ?_
-    exact_mod_cast congrArg (fun z : ℤ_[l] => (z : ℚ_[l])) hxy
+        have h0 : (p : ZMod l) = 0 := by simpa using hab.symm
+        rw [ZMod.natCast_eq_zero_iff] at h0
+        exact hl ((Nat.prime_dvd_prime_iff_eq Fact.out Fact.out).1 h0)
+      · exact odd_case l h2 p a b ha hab

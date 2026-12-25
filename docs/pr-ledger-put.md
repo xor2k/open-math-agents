@@ -541,6 +541,12 @@ PR); seen closed, it holds nothing (r13).
 in that mode (r11): the site then reads UNKNOWN (acknowledged). Only then re-apply 040 or work on the store; switch
 back to `shadow` afterwards (the next run seeds after a full sweep and catch-up).
 
+**A first catch-up that cannot finish.** The catch-up after a reset's first sweep keeps what it read when it reaches its
+400 requests (`(N of M PRs read)` in the log) and the next run goes on from there. Its listing is not kept: it starts
+over each run, at most 100 PRs a request, so with more than about 40,000 PRs updated since the sweep (a mass comment or
+label run counts) it never gets to the reads, and the log shows the bound without `(N of M PRs read)`. More runs do not
+help then: reset the store as above, for a new sweep and a small first catch-up.
+
 **Incident: a D1 restore (r18b).** Restoring the receiver's D1 database (time travel or an import) is an operator
 incident, never routine: **before** the restore switch `.github/pr-ingest` to `off` (or keep it on `shadow` only if
 no pr-ingest.yml run can start until the end of this procedure) and wait until no run is in flight, and switch the

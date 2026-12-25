@@ -1,117 +1,97 @@
 import OMAStatements.S_mo_378153
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_378153
 
-namespace O269B
+lemma pow_iff {K : Type} [Field K] {z : K} {n : ℕ} (h : IsPrimitiveRoot z n) (hn : 0 < n)
+    (a b : ℕ) : z ^ a = z ^ b ↔ a ≡ b [MOD n] := by
+  have hu : IsUnit z := h.isUnit hn.ne'
+  obtain ⟨w, rfl⟩ := hu
+  have hw : IsPrimitiveRoot w n := IsPrimitiveRoot.coe_units_iff.mp h
+  rw [← Units.val_pow_eq_pow_val, ← Units.val_pow_eq_pow_val, Units.val_inj,
+    pow_eq_pow_iff_modEq, ← hw.eq_orderOf]
 
-theorem powmod {K : Type} [Field K] {z : K} {n : ℕ+} (h : IsPrimitiveRoot z n) (a b : ℕ) :
-    z ^ a = z ^ b ↔ a ≡ b [MOD n] := by
-  rw [(h.isOfFinOrder n.ne_zero).pow_eq_pow_iff_modEq, ← h.eq_orderOf]
+lemma act_mem {K : Type} [Field K] {u : ℕ+ → ℕ} (hu : u ∈ ProfUnit) {ζ : ℕ+ → K}
+    (hz : ζ ∈ RootSystem K) : act u ζ ∈ RootSystem K := by
+  refine ⟨fun n => (hz.1 n).pow_of_coprime _ (hu.1 n), fun m n => ?_⟩
+  change (ζ (m * n) ^ u (m * n)) ^ (m : ℕ) = ζ n ^ u n
+  rw [pow_right_comm, hz.2 m n]
+  exact (pow_iff (hz.1 n) n.pos _ _).2 (hu.2 m n)
 
-theorem act_mem {K : Type} [Field K] (u : ℕ+ → ℕ) (hu : u ∈ ProfUnit) (ζ : ℕ+ → K)
-    (hζ : ζ ∈ RootSystem K) : act u ζ ∈ RootSystem K := by
-  refine ⟨fun n => (hζ.1 n).pow_of_coprime _ (hu.1 n), fun m n => ?_⟩
-  simp only [act]
-  rw [pow_right_comm, hζ.2 m n]
-  exact (powmod (hζ.1 n) _ _).2 (hu.2 m n)
+lemma trans {K : Type} [Field K] {ζ ξ : ℕ+ → K} (hz : ζ ∈ RootSystem K)
+    (hx : ξ ∈ RootSystem K) : ∃ u ∈ ProfUnit, ξ = act u ζ := by
+  have h : ∀ n : ℕ+, ∃ i : ℕ, i < (n : ℕ) ∧ i.Coprime n ∧ ζ n ^ i = ξ n := fun n =>
+    (hz.1 n).isPrimitiveRoot_iff.1 (hx.1 n)
+  choose u h1 h2 h3 using h
+  refine ⟨u, ⟨h2, fun m n => ?_⟩, funext fun n => (h3 n).symm⟩
+  rw [← pow_iff (hz.1 n) n.pos, h3 n, ← hx.2 m n, ← h3 (m * n), pow_right_comm, hz.2 m n]
 
-theorem torsor {K : Type} [Field K] (ζ : ℕ+ → K) (hζ : ζ ∈ RootSystem K) (ξ : ℕ+ → K)
-    (hξ : ξ ∈ RootSystem K) : ∃ u ∈ ProfUnit, ξ = act u ζ := by
-  have ex : ∀ n : ℕ+, ∃ i : ℕ, ζ n ^ i = ξ n := by
+lemma isAlg : Algebra.IsAlgebraic ℚ (AlgebraicClosure ℚ) := by
+  convert AlgebraicClosure.isAlgebraic ℚ
+  · rfl
+  · exact Subsingleton.elim _ _
+
+lemma nonempty : (RootSystem (AlgebraicClosure ℚ)).Nonempty := by
+  haveI := isAlg
+  let φ : AlgebraicClosure ℚ →ₐ[ℚ] ℂ := IsAlgClosed.lift
+  have hφ : Function.Injective φ := φ.toRingHom.injective
+  have h : ∀ n : ℕ+, ∃ z : AlgebraicClosure ℚ,
+      φ z = Complex.exp (2 * Real.pi * Complex.I / ((n : ℕ) : ℂ)) := by
     intro n
-    have : NeZero (n : ℕ) := ⟨n.ne_zero⟩
-    obtain ⟨i, -, hi⟩ := (hζ.1 n).eq_pow_of_pow_eq_one (hξ.1 n).pow_eq_one
-    exact ⟨i, hi⟩
-  choose u hu using ex
-  refine ⟨u, ⟨fun n => ?_, fun m n => ?_⟩, funext fun n => (hu n).symm⟩
-  · have h := hξ.1 n
-    rw [← hu n] at h
-    exact ((hζ.1 n).pow_iff_coprime n.pos _).1 h
-  · have h := hξ.2 m n
-    rw [← hu, ← hu, pow_right_comm, hζ.2 m n] at h
-    exact (powmod (hζ.1 n) _ _).1 h
+    haveI : NeZero (n : ℕ) := ⟨n.pos.ne'⟩
+    obtain ⟨η, hη⟩ := HasEnoughRootsOfUnity.exists_primitiveRoot (AlgebraicClosure ℚ) (n : ℕ)
+    obtain ⟨i, -, hi⟩ := (hη.map_of_injective hφ).eq_pow_of_pow_eq_one
+      (Complex.isPrimitiveRoot_exp n n.pos.ne').pow_eq_one
+    exact ⟨η ^ i, by rw [map_pow, hi]⟩
+  choose ζ hζ using h
+  refine ⟨ζ, fun n => ?_, fun m n => hφ ?_⟩
+  · apply IsPrimitiveRoot.of_map_of_injective (f := φ) _ hφ
+    rw [hζ]
+    exact Complex.isPrimitiveRoot_exp n n.pos.ne'
+  · rw [map_pow, hζ, hζ, ← Complex.exp_nat_mul]
+    congr 1
+    have hm : ((m : ℕ) : ℂ) ≠ 0 := by exact_mod_cast m.pos.ne'
+    have hn : ((n : ℕ) : ℂ) ≠ 0 := by exact_mod_cast n.pos.ne'
+    rw [PNat.mul_coe, Nat.cast_mul]
+    field_simp
 
-theorem map_mem {K : Type} [Field K] (σ : K ≃+* K) (ζ : ℕ+ → K) (hζ : ζ ∈ RootSystem K) :
-    (fun n => σ (ζ n)) ∈ RootSystem K := by
-  refine ⟨fun n => (hζ.1 n).map_of_injective σ.injective, fun m n => ?_⟩
-  simp only
-  rw [← map_pow, hζ.2 m n]
+end OMA_Helpers
 
-/-- the standard root system in C -/
-noncomputable def cz (n : ℕ+) : ℂ := Complex.exp (2 * Real.pi * Complex.I / (n : ℕ))
-
-theorem cz_prim (n : ℕ+) : IsPrimitiveRoot (cz n) n := Complex.isPrimitiveRoot_exp n n.ne_zero
-
-theorem cz_compat (m n : ℕ+) : cz (m * n) ^ (m : ℕ) = cz n := by
-  simp only [cz]
-  rw [← Complex.exp_nat_mul]
-  congr 1
-  have hm : ((m : ℕ) : ℂ) ≠ 0 := by exact_mod_cast m.ne_zero
-  have hn : ((n : ℕ) : ℂ) ≠ 0 := by exact_mod_cast n.ne_zero
-  rw [PNat.mul_coe, Nat.cast_mul]
-  field_simp
-
-theorem cz_mem (n : ℕ+) : cz n ∈ algebraicClosure ℚ ℂ := by
-  rw [mem_algebraicClosure_iff']
-  exact ((cz_prim n).isIntegral n.pos).tower_top
-
-end O269B
-
-open O269B in
+open OMA.S_mo_378153 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_378153.main := by
-  have eA : (DivisionRing.toRatAlgebra : Algebra ℚ (AlgebraicClosure ℚ)) =
-      @AlgebraicClosure.instAlgebra ℚ _ ℚ _ (Algebra.id ℚ) := Subsingleton.elim _ _
-  have iA : IsAlgClosure ℚ (AlgebraicClosure ℚ) := by
-    rw [eA]; infer_instance
-  have iN : Normal ℚ (AlgebraicClosure ℚ) := by
-    rw [eA]; infer_instance
-  have iC : IsAlgClosure ℚ (algebraicClosure ℚ ℂ) := by
-    rw [show (DivisionRing.toRatAlgebra : Algebra ℚ (algebraicClosure ℚ ℂ)) =
-      (algebraicClosure ℚ ℂ).algebra' from Subsingleton.elim _ _]
-    exact algebraicClosure.isAlgClosure ℚ ℂ
-  refine ⟨fun K _ u hu ζ hζ => act_mem u hu ζ hζ, fun K _ ζ hζ ξ hξ => torsor ζ hζ ξ hξ,
-    ?_, ?_, ?_, ?_⟩
-  · intro K _ ζ hζ u _ v _
-    constructor
-    · intro h n
-      exact (powmod (hζ.1 n) _ _).1 (congrFun h n)
-    · intro h
-      funext n
-      exact (powmod (hζ.1 n) _ _).2 (h n)
+  refine ⟨fun K _ u hu ζ hz => act_mem hu hz, fun K _ ζ hz ξ hx => trans hz hx, ?_, ?_,
+    nonempty, ?_⟩
+  · intro K _ ζ hz u _ v _
+    rw [funext_iff]
+    exact forall_congr' fun n => pow_iff (hz.1 n) n.pos _ _
   · intro K _ σ
     by_cases hne : (RootSystem K).Nonempty
-    · obtain ⟨ζ0, h0⟩ := hne
-      obtain ⟨u, hu, hσ⟩ := torsor ζ0 h0 _ (map_mem σ ζ0 h0)
-      refine ⟨u, hu, fun ζ hζ => ?_⟩
-      obtain ⟨a, -, rfl⟩ := torsor ζ0 h0 ζ hζ
+    · obtain ⟨ζ, hz⟩ := hne
+      have hs : (fun n => σ (ζ n)) ∈ RootSystem K :=
+        ⟨fun n => (hz.1 n).map_of_injective σ.injective,
+          fun m n => by simp only [← map_pow, hz.2 m n]⟩
+      obtain ⟨u, hu, h⟩ := trans hz hs
+      refine ⟨u, hu, fun ξ hx => ?_⟩
+      obtain ⟨v, _, rfl⟩ := trans hz hx
       funext n
-      have h1 := congrFun hσ n
-      simp only [act] at h1 ⊢
-      rw [map_pow, h1, ← pow_mul, ← pow_mul, mul_comm]
-    · refine ⟨fun _ => 1, ⟨fun n => Nat.coprime_one_left _, fun m n => rfl⟩, fun ζ hζ => ?_⟩
-      exact absurd ⟨ζ, hζ⟩ hne
-  · let e := IsAlgClosure.equiv ℚ (algebraicClosure ℚ ℂ) (AlgebraicClosure ℚ)
-    refine ⟨fun n => e ⟨cz n, cz_mem n⟩, fun n => ?_, fun m n => ?_⟩
-    · refine IsPrimitiveRoot.map_of_injective ?_ e.injective
-      rw [← IsPrimitiveRoot.coe_submonoidClass_iff]
-      exact cz_prim n
-    · simp only
-      rw [← map_pow]
-      congr 1
-      apply Subtype.ext
-      simp only [SubmonoidClass.coe_pow]
-      exact cz_compat m n
-  · intro ζ hζ u hu N
-    have hN := hζ.1 N
-    have h1 : minpoly ℚ (ζ N ^ u N) = minpoly ℚ (ζ N) := by
-      rw [← Polynomial.cyclotomic_eq_minpoly_rat hN N.pos,
-        ← Polynomial.cyclotomic_eq_minpoly_rat (hN.pow_of_coprime _ (hu.1 N)) N.pos]
-    obtain ⟨σ, hσ⟩ := (Normal.minpoly_eq_iff_mem_orbit (F := ℚ) (AlgebraicClosure ℚ)).1 h1
-    beta_reduce at hσ
-    rw [AlgEquiv.smul_def] at hσ
-    refine ⟨σ.toRingEquiv, fun m n hmn => ?_⟩
-    simp only [AlgEquiv.coe_ringEquiv]
-    have hz : ζ n = ζ N ^ (m : ℕ) := by rw [← hmn, hζ.2 m n]
-    rw [hz, map_pow, hσ, pow_right_comm, ← hz]
-    rw [← hmn]
-    exact (powmod (hζ.1 n) _ _).2 (hu.2 m n)
+      have h' : σ (ζ n) = ζ n ^ u n := congrFun h n
+      change σ (ζ n ^ v n) = (ζ n ^ v n) ^ u n
+      rw [map_pow, h', pow_right_comm]
+    · exact ⟨fun _ => 1, ⟨fun n => Nat.coprime_one_left _, fun _ _ => rfl⟩,
+        fun ζ hz => (hne ⟨ζ, hz⟩).elim⟩
+  · intro ζ hz u hu N
+    have h1 := hz.1 N
+    have h2 := h1.pow_of_coprime _ (hu.1 N)
+    have hc : IsConjRoot ℚ (ζ N ^ u N) (ζ N) := by
+      rw [IsConjRoot, ← Polynomial.cyclotomic_eq_minpoly_rat h1 N.pos,
+        ← Polynomial.cyclotomic_eq_minpoly_rat h2 N.pos]
+    haveI := isAlg
+    haveI : IsAlgClosure ℚ (AlgebraicClosure ℚ) := ⟨inferInstance, inferInstance⟩
+    haveI : Normal ℚ (AlgebraicClosure ℚ) := IsAlgClosure.normal ℚ _
+    obtain ⟨σ, hσ⟩ := isConjRoot_iff_exists_algEquiv.1 hc
+    refine ⟨σ.toRingEquiv, ?_⟩
+    rintro m n rfl
+    change σ (ζ n) = _
+    have hσ' : σ (ζ (m * n)) = ζ (m * n) ^ u (m * n) := hσ
+    rw [← (pow_iff (hz.1 n) n.pos _ _).2 (hu.2 m n), ← hz.2 m n, map_pow, hσ', pow_right_comm]

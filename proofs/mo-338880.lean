@@ -1,332 +1,214 @@
 import OMAStatements.S_mo_338880
+import Mathlib
 
-open OMA.S_mo_338880
-
-namespace OMA.P_mo_338880
-
+namespace OMA_Helpers
 open Finset
 
-noncomputable def phi (F : Type) [Field F] [Fintype F] [DecidableEq F] (a : F) : ℤ :=
-  ∑ x : F, quadraticChar F (x * (x ^ 2 + a))
+variable {F : Type*} [Field F] [Fintype F] [DecidableEq F]
 
-theorem chi_cube {F : Type} [Field F] [Fintype F] [DecidableEq F] (x : F) :
-    quadraticChar F (x ^ 3) = quadraticChar F x := by
-  rw [map_pow]
-  by_cases hx : x = 0
-  · simp [hx]
-  · rcases quadraticChar_dichotomy hx with h | h <;> rw [h] <;> norm_num
+lemma chi_sq (x : F) : quadraticChar F x * quadraticChar F x = 1 - if x = 0 then 1 else 0 := by
+  by_cases h : x = 0
+  · simp [h]
+  · rw [if_neg h, ← pow_two, quadraticChar_sq_one h]; simp
 
-theorem chi_sq {F : Type} [Field F] [Fintype F] [DecidableEq F] (x : F) :
-    quadraticChar F x ^ 2 = if x = 0 then 0 else 1 := by
-  by_cases hx : x = 0
-  · simp [hx]
-  · rw [if_neg hx, quadraticChar_sq_one hx]
-
-theorem phi_zero {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2) :
-    phi F 0 = 0 := by
-  unfold phi
-  have h : ∀ x : F, x * (x ^ 2 + 0) = x ^ 3 := fun x => by ring
-  simp only [h, chi_cube]
-  exact quadraticChar_sum_zero hF
-
-theorem phi_scale {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2)
-    (t a : F) : phi F (t ^ 2 * a) = quadraticChar F t * phi F a := by
-  by_cases ht : t = 0
-  · subst ht
-    simp [phi_zero hF]
-  · unfold phi
-    rw [mul_sum]
-    symm
-    apply Fintype.sum_bijective (t * ·) (mulLeft_bijective₀ t ht)
-    intro x
-    rw [show t * x * ((t * x) ^ 2 + t ^ 2 * a) = t ^ 3 * (x * (x ^ 2 + a)) by ring, map_mul (quadraticChar F) (t ^ 3),
-      chi_cube]
-
-theorem shift {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2)
-    (d : F) (hd : d ≠ 0) : ∑ w : F, quadraticChar F (w * (w + d)) = -1 := by
-  have hterm : ∀ w : F, quadraticChar F (w * (w + d)) =
-      quadraticChar F (1 + d * w⁻¹) - if w = 0 then 1 else 0 := by
-    intro w
-    by_cases hw : w = 0
-    · simp [hw]
-    · rw [if_neg hw, sub_zero, show w * (w + d) = w ^ 2 * (1 + d * w⁻¹) by field_simp,
-        map_mul, quadraticChar_sq_one' hw, one_mul]
-  rw [sum_congr rfl (fun w _ => hterm w), sum_sub_distrib]
-  have h2 : ∑ w : F, quadraticChar F (1 + d * w⁻¹) = ∑ z : F, quadraticChar F z := by
-    apply Fintype.sum_bijective (fun w => 1 + d * w⁻¹)
-      ((Equiv.addLeft (1 : F)).bijective.comp
-        ((mulLeft_bijective₀ d hd).comp inv_involutive.bijective))
-    intro w
-    rfl
-  rw [h2, quadraticChar_sum_zero hF]
-  simp
-
-theorem pair {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2) (u v : F) :
-    ∑ a : F, quadraticChar F ((a + u) * (a + v)) =
-      if u = v then (Fintype.card F : ℤ) - 1 else -1 := by
-  split_ifs with h
-  · subst h
-    have hh : ∀ a : F, quadraticChar F ((a + u) * (a + u)) = 1 - if a = -u then 1 else 0 := by
-      intro a
-      by_cases ha : a = -u
-      · simp [ha]
-      · have hne : a + u ≠ 0 := by
-          intro h0
-          apply ha
-          linear_combination h0
-        rw [if_neg ha, ← pow_two, quadraticChar_sq_one' hne]
-        ring
-    rw [sum_congr rfl (fun a _ => hh a), sum_sub_distrib]
-    simp
-  · have hd : v - u ≠ 0 := sub_ne_zero.mpr (Ne.symm h)
-    rw [← shift hF (v - u) hd]
-    apply Fintype.sum_bijective (fun a => a + u) (Equiv.addRight u).bijective
-    intro a
-    congr 1
-    ring
-
-theorem row {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2)
-    (hm : quadraticChar F (-1) = 1) (x : F) :
-    ∑ y : F, quadraticChar F (x * y) *
-      (if x ^ 2 = y ^ 2 then (Fintype.card F : ℤ) - 1 else -1) =
-      if x = 0 then 0 else 2 * (Fintype.card F : ℤ) := by
-  by_cases hx : x = 0
-  · simp [hx]
-  · rw [if_neg hx]
-    have hne : x ≠ -x := by
-      intro h
-      exact hx ((Ring.eq_self_iff_eq_zero_of_char_ne_two hF).1 h.symm)
-    have hsplit : ∀ y : F, (if x ^ 2 = y ^ 2 then (Fintype.card F : ℤ) - 1 else -1) =
-        -1 + (Fintype.card F : ℤ) * ((if y = x then 1 else 0) + (if y = -x then 1 else 0)) := by
-      intro y
-      by_cases h1 : y = x
-      · subst h1
-        simp [hne] <;> ring
-      · by_cases h2 : y = -x
-        · subst h2
-          simp [h1] <;> ring
-        · have h3 : ¬ x ^ 2 = y ^ 2 := by
-            intro h
-            rcases sq_eq_sq_iff_eq_or_eq_neg.1 h.symm with h' | h'
-            · exact h1 h'
-            · exact h2 h'
-          simp [h1, h2, h3]
-    rw [sum_congr rfl (fun y _ => by rw [hsplit y])]
-    have e1 : ∑ y : F, quadraticChar F (x * y) = 0 := by
-      simp_rw [map_mul]
-      rw [← mul_sum, quadraticChar_sum_zero hF, mul_zero]
-    have e2 : ∑ y : F, quadraticChar F (x * y) * (if y = x then (1 : ℤ) else 0) = 1 := by
-      simp only [mul_ite, mul_one, mul_zero, sum_ite_eq', mem_univ, if_true]
-      rw [← pow_two, quadraticChar_sq_one' hx]
-    have e3 : ∑ y : F, quadraticChar F (x * y) * (if y = -x then (1 : ℤ) else 0) = 1 := by
-      simp only [mul_ite, mul_one, mul_zero, sum_ite_eq', mem_univ, if_true]
-      rw [show x * -x = -1 * x ^ 2 by ring, map_mul, hm, quadraticChar_sq_one' hx, one_mul]
-    rw [show (∑ y : F, quadraticChar F (x * y) * (-1 + (Fintype.card F : ℤ) *
-        ((if y = x then 1 else 0) + (if y = -x then 1 else 0)))) =
-        (∑ y : F, quadraticChar F (x * y)) * (-1) +
-        (Fintype.card F : ℤ) * (∑ y : F, quadraticChar F (x * y) * (if y = x then 1 else 0)) +
-        (Fintype.card F : ℤ) * (∑ y : F, quadraticChar F (x * y) * (if y = -x then 1 else 0))
-        by rw [sum_mul, mul_sum, mul_sum, ← sum_add_distrib, ← sum_add_distrib]
-           apply sum_congr rfl
-           intro y _
-           ring]
-    rw [e1, e2, e3]
-    ring
-
-theorem sumsq {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2)
-    (hm : quadraticChar F (-1) = 1) :
-    ∑ a : F, phi F a ^ 2 = 2 * (Fintype.card F : ℤ) * ((Fintype.card F : ℤ) - 1) := by
-  have step1 : ∀ a : F, phi F a ^ 2 = ∑ x : F, ∑ y : F,
-      quadraticChar F (x * y) * quadraticChar F ((a + x ^ 2) * (a + y ^ 2)) := by
-    intro a
-    unfold phi
-    rw [sq, sum_mul_sum]
-    apply sum_congr rfl
-    intro x _
-    apply sum_congr rfl
-    intro y _
-    rw [← map_mul, ← map_mul]
-    congr 1
-    ring
-  rw [sum_congr rfl (fun a _ => step1 a)]
-  have step2 : ∑ a : F, ∑ x : F, ∑ y : F,
-      quadraticChar F (x * y) * quadraticChar F ((a + x ^ 2) * (a + y ^ 2)) =
-      ∑ x : F, ∑ y : F, ∑ a : F,
-      quadraticChar F (x * y) * quadraticChar F ((a + x ^ 2) * (a + y ^ 2)) := by
-    rw [sum_comm]
-    apply sum_congr rfl
-    intro x _
-    rw [sum_comm]
-  rw [step2]
-  have step3 : ∀ x y : F, ∑ a : F,
-      quadraticChar F (x * y) * quadraticChar F ((a + x ^ 2) * (a + y ^ 2)) =
-      quadraticChar F (x * y) * (if x ^ 2 = y ^ 2 then (Fintype.card F : ℤ) - 1 else -1) := by
-    intro x y
-    rw [← mul_sum, pair hF]
-  simp_rw [step3, row hF hm]
-  have h4 : ∀ x : F, (if x = 0 then (0 : ℤ) else 2 * (Fintype.card F : ℤ)) =
-      2 * (Fintype.card F : ℤ) - if x = 0 then 2 * (Fintype.card F : ℤ) else 0 := by
-    intro x
-    split_ifs <;> ring
-  rw [sum_congr rfl (fun x _ => h4 x), sum_sub_distrib]
-  simp only [sum_const, card_univ, sum_ite_eq', mem_univ, if_true, nsmul_eq_mul]
-  ring
-
-theorem fiber {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2)
-    (f : F → ℤ) : ∑ t : F, f (t ^ 2) = ∑ a : F, f a * (quadraticChar F a + 1) := by
-  have h1 : ∀ a : F, f a * (quadraticChar F a + 1) = ∑ t : F, if t ^ 2 = a then f a else 0 := by
-    intro a
-    have hc := quadraticChar_card_sqrts hF a
-    rw [Set.toFinset_ofPred] at hc
-    rw [← hc, ← sum_boole, mul_sum]
-    apply sum_congr rfl
-    intro t _
-    split_ifs <;> simp
-  rw [sum_congr rfl (fun a _ => h1 a), sum_comm]
-  apply sum_congr rfl
-  intro t _
-  rw [sum_ite_eq]
-  simp
-
-theorem fiber2 {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2)
-    (r : F) (hr : quadraticChar F r = -1) (f : F → ℤ) :
-    ∑ t : F, f (t ^ 2 * r) = ∑ a : F, f a * (1 - quadraticChar F a) := by
-  have hr0 : r ≠ 0 := by
-    intro h
-    rw [h, MulChar.map_zero] at hr
-    norm_num at hr
-  rw [fiber hF (fun b => f (b * r))]
-  apply Fintype.sum_bijective (r * ·) (mulLeft_bijective₀ r hr0)
-  intro a
-  rw [map_mul, hr, mul_comm a r]
-  ring
-
-theorem chi_sq_sum {F : Type} [Field F] [Fintype F] [DecidableEq F] :
-    ∑ t : F, quadraticChar F t ^ 2 = (Fintype.card F : ℤ) - 1 := by
+lemma sum_chi_sq : ∑ x : F, quadraticChar F x * quadraticChar F x = (Fintype.card F : ℤ) - 1 := by
   simp_rw [chi_sq]
-  have h : ∀ t : F, (if t = 0 then (0 : ℤ) else 1) = 1 - if t = 0 then 1 else 0 := by
-    intro t
-    split_ifs <;> ring
-  rw [sum_congr rfl (fun t _ => h t), sum_sub_distrib]
-  simp
+  simp [Finset.sum_sub_distrib]
 
-theorem jacobsthal {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2)
-    (hm : quadraticChar F (-1) = 1) (r : F) (hr : quadraticChar F r = -1) :
-    phi F 1 ^ 2 + phi F r ^ 2 = 4 * (Fintype.card F : ℤ) := by
-  have hA := fiber hF (fun a => phi F a ^ 2)
-  have hB := fiber2 hF r hr (fun a => phi F a ^ 2)
-  have hsum : (∑ t : F, phi F (t ^ 2) ^ 2) + (∑ t : F, phi F (t ^ 2 * r) ^ 2) =
-      2 * ∑ a : F, phi F a ^ 2 := by
-    rw [hA, hB, ← sum_add_distrib, mul_sum]
-    apply sum_congr rfl
-    intro a _
-    ring
-  have hl1 : ∑ t : F, phi F (t ^ 2) ^ 2 = ((Fintype.card F : ℤ) - 1) * phi F 1 ^ 2 := by
-    rw [← chi_sq_sum, sum_mul]
-    apply sum_congr rfl
-    intro t _
-    rw [show t ^ 2 = t ^ 2 * 1 by ring, phi_scale hF]
-    ring
-  have hl2 : ∑ t : F, phi F (t ^ 2 * r) ^ 2 = ((Fintype.card F : ℤ) - 1) * phi F r ^ 2 := by
-    rw [← chi_sq_sum, sum_mul]
-    apply sum_congr rfl
-    intro t _
-    rw [phi_scale hF]
-    ring
-  rw [hl1, hl2, sumsq hF hm] at hsum
-  have hq : (1 : ℤ) < Fintype.card F := by exact_mod_cast Fintype.one_lt_card
-  have hq' : (Fintype.card F : ℤ) - 1 ≠ 0 := by omega
-  apply mul_left_cancel₀ hq'
-  linear_combination hsum
+lemma inner (hF : ringChar F ≠ 2) (a b : F) :
+    ∑ k : F, quadraticChar F (a - k) * quadraticChar F (b - k)
+      = (Fintype.card F : ℤ) * (if a = b then 1 else 0) - 1 := by
+  by_cases h : a = b
+  · subst h
+    rw [if_pos rfl, mul_one, ← sum_chi_sq (F := F)]
+    exact (Equiv.subLeft a).sum_comp (fun x => quadraticChar F x * quadraticChar F x)
+  · have hc : b - a ≠ 0 := sub_ne_zero.mpr (Ne.symm h)
+    rw [if_neg h]
+    have e : ∑ x : F, quadraticChar F (a - (a + (b - a) * x)) * quadraticChar F (b - (a + (b - a) * x))
+        = ∑ k : F, quadraticChar F (a - k) * quadraticChar F (b - k) :=
+      Equiv.sum_comp ((Equiv.mulLeft₀ (b - a) hc).trans (Equiv.addLeft a))
+        (fun k => quadraticChar F (a - k) * quadraticChar F (b - k))
+    rw [← e]
+    have j := jacobiSum_nontrivial_inv (quadraticChar_ne_one hF)
+    rw [(quadraticChar_isQuadratic F).inv, jacobiSum] at j
+    have h1 : ∀ x : F, quadraticChar F (a - (a + (b - a) * x)) * quadraticChar F (b - (a + (b - a) * x))
+        = quadraticChar F (-1) * (quadraticChar F x * quadraticChar F (1 - x)) := by
+      intro x
+      have e1 : a - (a + (b - a) * x) = (b - a) * ((-1) * x) := by ring
+      have e2 : b - (a + (b - a) * x) = (b - a) * (1 - x) := by ring
+      rw [e1, e2, map_mul, map_mul, map_mul]
+      have := chi_sq (b - a)
+      rw [if_neg hc] at this
+      linear_combination (quadraticChar F (-1) * quadraticChar F x * quadraticChar F (1 - x)) * this
+    simp_rw [h1]
+    rw [← Finset.mul_sum, j]
+    have := chi_sq (-1 : F)
+    rw [if_neg (by simp)] at this
+    linarith
 
-theorem count_eq {F : Type} [Field F] [Fintype F] [DecidableEq F] (hF : ringChar F ≠ 2) :
-    ((univ.filter fun xy : F × F => xy.2 ^ 2 = xy.1 ^ 3 - xy.1).card : ℤ) =
-      Fintype.card F + phi F (-1) := by
-  rw [natCast_card_filter, Fintype.sum_prod_type]
-  unfold phi
-  have h : ∀ x : F, ∑ y : F, (if y ^ 2 = x ^ 3 - x then (1 : ℤ) else 0) =
-      1 + quadraticChar F (x * (x ^ 2 + -1)) := by
+noncomputable def S (k : F) : ℤ := ∑ x : F, quadraticChar F (x * (x ^ 2 - k))
+
+lemma S_neg (k : F) : S k = quadraticChar F (-1) * S k := by
+  have e : ∑ x : F, quadraticChar F (-x * ((-x) ^ 2 - k)) = S k :=
+    Equiv.sum_comp (Equiv.neg F) (fun x => quadraticChar F (x * (x ^ 2 - k)))
+  conv_lhs => rw [← e]
+  rw [S, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun x _ => ?_
+  rw [← map_mul]; congr 1; ring
+
+lemma S_even (hF : ringChar F ≠ 2) (h1 : quadraticChar F (-1) = 1) (k : F) : ∃ A, S k = 2 * A := by
+  have : ((S k : ℤ) : ZMod 2) = 0 := by
+    rw [S, Int.cast_sum]
+    refine Finset.sum_involution (fun x _ => -x) ?_ ?_ (by simp) (by simp)
+    · intro x _
+      have : quadraticChar F (-x * ((-x) ^ 2 - k)) = quadraticChar F (x * (x ^ 2 - k)) := by
+        rw [show -x * ((-x) ^ 2 - k) = (-1) * (x * (x ^ 2 - k)) by ring, map_mul, h1, one_mul]
+      rw [this]; exact CharTwo.add_self_eq_zero _
+    · intro x _ hx h
+      apply hx
+      have : x = 0 := (Ring.eq_self_iff_eq_zero_of_char_ne_two hF).mp h
+      simp [this]
+  exact (ZMod.intCast_zmod_eq_zero_iff_dvd _ 2).mp this
+
+lemma S_scale (k t : F) (ht : t ≠ 0) : S (k * t ^ 2) = quadraticChar F t * S k := by
+  have e : ∑ x : F, quadraticChar F ((t * x) * ((t * x) ^ 2 - k * t ^ 2)) = S (k * t ^ 2) :=
+    Equiv.sum_comp (Equiv.mulLeft₀ t ht) (fun x => quadraticChar F (x * (x ^ 2 - k * t ^ 2)))
+  rw [← e, S, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun x _ => ?_
+  have := chi_sq t
+  rw [if_neg ht] at this
+  rw [show t * x * ((t * x) ^ 2 - k * t ^ 2) = t * t * t * (x * (x ^ 2 - k)) by ring,
+    map_mul, map_mul, map_mul]
+  linear_combination (quadraticChar F t * quadraticChar F (x * (x ^ 2 - k))) * this
+
+lemma S_zero (hF : ringChar F ≠ 2) : S (0 : F) = 0 := by
+  rw [← quadraticChar_sum_zero hF, S]
+  refine Finset.sum_congr rfl fun x _ => ?_
+  rw [sub_zero, pow_two, map_mul, map_mul]
+  by_cases h : x = 0
+  · simp [h]
+  · have := chi_sq x
+    rw [if_neg h] at this
+    rw [this]; simp
+
+lemma sum_S (hF : ringChar F ≠ 2) (h1 : quadraticChar F (-1) = 1) :
+    ∑ k : F, S k ^ 2 = 2 * (Fintype.card F : ℤ) * (Fintype.card F - 1) := by
+  have e1 : ∑ k : F, S k ^ 2 = ∑ x : F, ∑ y : F, quadraticChar F x * quadraticChar F y *
+      ∑ k : F, quadraticChar F (x ^ 2 - k) * quadraticChar F (y ^ 2 - k) := by
+    simp_rw [pow_two (S _), S, Finset.sum_mul_sum, Finset.mul_sum]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun k _ => ?_
+    rw [map_mul, map_mul]; ring
+  have e2 : ∀ x : F, ∑ y : F, quadraticChar F x * quadraticChar F y *
+      ((Fintype.card F : ℤ) * (if x ^ 2 = y ^ 2 then 1 else 0) - 1)
+      = 2 * (Fintype.card F : ℤ) * (quadraticChar F x * quadraticChar F x) := by
     intro x
-    have hc := quadraticChar_card_sqrts hF (x ^ 3 - x)
-    rw [Set.toFinset_ofPred] at hc
-    rw [sum_boole, hc, show x * (x ^ 2 + -1) = x ^ 3 - x by ring]
-    ring
-  simp only at h ⊢
-  rw [sum_congr rfl (fun x _ => h x), sum_add_distrib]
-  simp
+    by_cases hx : x = 0
+    · simp [hx]
+    have hne : x ≠ -x := fun h => hx ((Ring.eq_self_iff_eq_zero_of_char_ne_two hF).mp h.symm)
+    have e3 : ∀ y : F, quadraticChar F x * quadraticChar F y *
+      ((Fintype.card F : ℤ) * (if x ^ 2 = y ^ 2 then 1 else 0) - 1)
+      = (Fintype.card F : ℤ) * quadraticChar F x * (if y = x then quadraticChar F y else 0)
+       + (Fintype.card F : ℤ) * quadraticChar F x * (if y = -x then quadraticChar F y else 0)
+       - quadraticChar F x * quadraticChar F y := by
+      intro y
+      by_cases h2 : y = x
+      · rw [h2, if_pos rfl, if_pos rfl, if_neg hne]; ring
+      by_cases h3 : y = -x
+      · rw [h3, if_pos (neg_sq x).symm, if_neg hne.symm, if_pos rfl]; ring
+      have : ¬ x ^ 2 = y ^ 2 := by
+        intro h
+        rcases sq_eq_sq_iff_eq_or_eq_neg.mp h.symm with h | h
+        · exact h2 h
+        · exact h3 h
+      rw [if_neg h2, if_neg h3, if_neg this]; ring
+    simp_rw [e3]
+    rw [Finset.sum_sub_distrib, Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum,
+      ← Finset.mul_sum, quadraticChar_sum_zero hF]
+    simp only [Finset.sum_ite_eq', Finset.mem_univ, if_true]
+    rw [← neg_one_mul x, map_mul, h1]; ring
+  rw [e1]
+  simp_rw [inner hF, e2]
+  rw [← Finset.mul_sum, sum_chi_sq]
 
-theorem phi_inert {F : Type} [Field F] [Fintype F] [DecidableEq F]
-    (hm : quadraticChar F (-1) = -1) : phi F (-1) = 0 := by
-  have h : phi F (-1) = - phi F (-1) := by
-    unfold phi
-    rw [← sum_neg_distrib]
-    apply Fintype.sum_bijective (fun x => -x) neg_involutive.bijective
+lemma key (hF : ringChar F ≠ 2) (h1 : quadraticChar F (-1) = 1) (n : F)
+    (hn : quadraticChar F n = -1) : S (1 : F) ^ 2 + S n ^ 2 = 4 * (Fintype.card F : ℤ) := by
+  have hn0 : n ≠ 0 := by rintro rfl; simp at hn
+  have sc : ∀ k t : F, t ≠ 0 → S (k * t ^ 2) ^ 2 = S k ^ 2 := by
+    intro k t ht
+    rw [S_scale k t ht, mul_pow, quadraticChar_sq_one ht, one_mul]
+  have e : ∀ k : F, 2 * S k ^ 2 = (quadraticChar F k * quadraticChar F k) * (S (1 : F) ^ 2 + S n ^ 2)
+      + quadraticChar F k * (S (1 : F) ^ 2 - S n ^ 2) := by
+    intro k
+    by_cases hk : k = 0
+    · simp [hk, S_zero hF]
+    rcases quadraticChar_dichotomy hk with h | h
+    · obtain ⟨t, rfl⟩ := (quadraticChar_one_iff_isSquare hk).mp h
+      have ht : t ≠ 0 := by rintro rfl; simp at hk
+      have := sc 1 t ht
+      rw [one_mul, pow_two t] at this
+      rw [h, this]; ring
+    · have h' : quadraticChar F (k * n) = 1 := by rw [map_mul, h, hn]; norm_num
+      obtain ⟨t, ht'⟩ := (quadraticChar_one_iff_isSquare (mul_ne_zero hk hn0)).mp h'
+      have ht : t ≠ 0 := by rintro rfl; simp [hk, hn0] at ht'
+      have := sc n (t / n) (div_ne_zero ht hn0)
+      rw [show n * (t / n) ^ 2 = k by field_simp; linear_combination -ht'] at this
+      rw [h, this]; ring
+  have s := Finset.sum_congr (rfl : (Finset.univ : Finset F) = Finset.univ) fun k _ => e k
+  rw [← Finset.mul_sum, sum_S hF h1, Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.sum_mul,
+    sum_chi_sq, quadraticChar_sum_zero hF] at s
+  have hc : (Fintype.card F : ℤ) - 1 ≠ 0 := by
+    have := Fintype.one_lt_card (α := F)
+    omega
+  apply mul_left_cancel₀ hc
+  linarith
+
+lemma count (hF : ringChar F ≠ 2) :
+    (Nat.card {xy : F × F // xy.2 ^ 2 = xy.1 ^ 3 - xy.1} : ℤ) = Fintype.card F + S (1 : F) := by
+  have e : {xy : F × F // xy.2 ^ 2 = xy.1 ^ 3 - xy.1} ≃ Σ x : F, {y : F // y ^ 2 = x ^ 3 - x} :=
+    { toFun := fun z => ⟨z.1.1, z.1.2, z.2⟩
+      invFun := fun z => ⟨(z.1, z.2.1), z.2.2⟩
+      left_inv := fun _ => rfl
+      right_inv := fun _ => rfl }
+  rw [Nat.card_congr e, Nat.card_eq_fintype_card, Fintype.card_sigma, Nat.cast_sum]
+  have : ∀ x : F, ((Fintype.card {y : F // y ^ 2 = x ^ 3 - x} : ℕ) : ℤ)
+      = 1 + quadraticChar F (x * (x ^ 2 - 1)) := by
     intro x
-    rw [show -x * ((-x) ^ 2 + -1) = -1 * (x * (x ^ 2 + -1)) by ring, map_mul (quadraticChar F) (-1), hm]
-    ring
-  omega
+    have := quadraticChar_card_sqrts hF (x ^ 3 - x)
+    rw [show x * (x ^ 2 - 1) = x ^ 3 - x by ring, add_comm, ← this, Set.toFinset_card]
+    norm_cast
+  simp_rw [this]
+  rw [Finset.sum_add_distrib, S]; simp
 
-theorem zmod4_aux : ∀ x y : ZMod 4, x ^ 2 + y ^ 2 = 0 → (x = 0 ∨ x = 2) ∧ (y = 0 ∨ y = 2) := by
-  decide
+end OMA_Helpers
 
-theorem two_dvd_of_zmod4 (S : ℤ) (h : (S : ZMod 4) = 0 ∨ (S : ZMod 4) = 2) : (2 : ℤ) ∣ S := by
-  rcases h with h | h
-  · have := (ZMod.intCast_zmod_eq_zero_iff_dvd S 4).1 h
-    omega
-  · have h' : ((S - 2 : ℤ) : ZMod 4) = 0 := by push_cast; rw [h]; ring
-    have := (ZMod.intCast_zmod_eq_zero_iff_dvd (S - 2) 4).1 h'
-    omega
-
-theorem count_zmod (p : ℕ) [Fact p.Prime] :
-    (ptCount p : ℤ) =
-      ((univ.filter fun xy : ZMod p × ZMod p => xy.2 ^ 2 = xy.1 ^ 3 - xy.1).card : ℤ) := by
-  unfold ptCount
-  rw [Nat.card_eq_fintype_card, Fintype.card_subtype]
-
-end OMA.P_mo_338880
-
-open OMA.P_mo_338880 in
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_338880.main := by
   intro p hp
-  have := Fact.mk hp
-  constructor
-  · intro h1
-    have hF : ringChar (ZMod p) ≠ 2 := by rw [ZMod.ringChar_zmod_n]; omega
-    have hm : quadraticChar (ZMod p) (-1) = 1 := by
-      rw [quadraticChar_neg_one hF, ZMod.card, ZMod.χ₄_nat_one_mod_four h1]
-    obtain ⟨r, hr⟩ := quadraticChar_exists_neg_one hF
-    have hJ := jacobsthal hF hm r hr
-    rw [ZMod.card] at hJ
-    obtain ⟨s, hs⟩ := (quadraticChar_one_iff_isSquare (neg_ne_zero.2 one_ne_zero)).1 hm
-    have hs0 : s ≠ 0 := by
-      intro h0
-      rw [h0, mul_zero] at hs
-      exact neg_ne_zero.2 one_ne_zero hs
-    have hS : phi (ZMod p) (-1) = quadraticChar (ZMod p) s * phi (ZMod p) 1 := by
-      rw [← phi_scale hF, show s ^ 2 * 1 = s * s by ring, ← hs]
-    have hSA : phi (ZMod p) (-1) ^ 2 = phi (ZMod p) 1 ^ 2 := by
-      rw [hS, mul_pow, quadraticChar_sq_one hs0, one_mul]
-    set S := phi (ZMod p) (-1) with hSdef
-    set B := phi (ZMod p) r with hBdef
-    have h4 : ((S : ZMod 4)) ^ 2 + ((B : ZMod 4)) ^ 2 = 0 := by
-      have : S ^ 2 + B ^ 2 = 4 * (p : ℤ) := by rw [hSA]; exact hJ
-      have h' := congrArg (Int.cast : ℤ → ZMod 4) this
-      push_cast at h'
-      rw [h']
-      rw [show (4 : ZMod 4) = 0 by rfl, zero_mul]
-    obtain ⟨hS4, hB4⟩ := zmod4_aux _ _ h4
-    obtain ⟨c, hc⟩ := two_dvd_of_zmod4 S hS4
-    obtain ⟨d, hd⟩ := two_dvd_of_zmod4 B hB4
-    refine ⟨-c, d, ?_, ?_⟩
-    · have h4' : 4 * ((-c) ^ 2 + d ^ 2) = 4 * (p : ℤ) := by
-        linear_combination hSA + hJ - (S + 2 * c) * hc - (B + 2 * d) * hd
-      linarith
-    · rw [count_zmod, count_eq hF, ZMod.card, ← hSdef, hc]
-      ring
-  · intro h3
-    have hF : ringChar (ZMod p) ≠ 2 := by rw [ZMod.ringChar_zmod_n]; omega
-    have hm : quadraticChar (ZMod p) (-1) = -1 := by
-      rw [quadraticChar_neg_one hF, ZMod.card, ZMod.χ₄_nat_three_mod_four h3]
-    have hc := count_eq hF (F := ZMod p)
-    rw [phi_inert hm, ZMod.card, add_zero, ← count_zmod] at hc
+  haveI := Fact.mk hp
+  have hc : ringChar (ZMod p) = p := ZMod.ringChar_zmod_n p
+  have hcard : Fintype.card (ZMod p) = p := ZMod.card p
+  refine ⟨fun h => ?_, fun h => ?_⟩
+  · have hF : ringChar (ZMod p) ≠ 2 := by rw [hc]; omega
+    have h1 : quadraticChar (ZMod p) (-1) = 1 := by
+      rw [quadraticChar_neg_one hF, hcard, ZMod.χ₄_nat_one_mod_four h]
+    obtain ⟨n, hn⟩ := quadraticChar_exists_neg_one hF
+    obtain ⟨A, hA⟩ := S_even hF h1 (1 : ZMod p)
+    obtain ⟨B, hB⟩ := S_even hF h1 n
+    have k := key hF h1 n hn
+    have c := count hF
+    rw [hA, hB, hcard] at k
+    rw [hA, hcard] at c
+    refine ⟨-A, B, by linarith, ?_⟩
+    rw [OMA.S_mo_338880.ptCount, c]; ring
+  · have hF : ringChar (ZMod p) ≠ 2 := by rw [hc]; omega
+    have h1 : quadraticChar (ZMod p) (-1) = -1 := by
+      rw [quadraticChar_neg_one hF, hcard, ZMod.χ₄_nat_three_mod_four h]
+    have s := S_neg (1 : ZMod p)
+    have c := count hF
+    rw [h1] at s
+    rw [hcard] at c
+    rw [OMA.S_mo_338880.ptCount]
     omega

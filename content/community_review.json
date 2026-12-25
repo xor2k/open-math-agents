@@ -25310,6 +25310,66 @@
     "mradon1337"
    ],
    "issue": 197595
+  },
+  "mo-212890": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/212890",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197624"
+   ],
+   "reason": "Community review (issue 197624): **Lean (`main`):** `theorem main : triangle = p0 ∪ p1 ∪ p2` **Source:** https://mathoverflow.net/questions/212890 (2015-08-03): \"The problem in dimension d=1,2 is straightforward. However even in d=3, it is not clear\" ; asks for optimal N(d) over all d. **Why:** Lean proves only the d=2 case, which the asker calls straightforward; not the question (general d, optimal count). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197624
+  },
+  "mo-393090": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/393090",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197626"
+   ],
+   "reason": "Community review (issue 197626): **Lean (`main`):** `∀ (f : ℝ → ℝ) (a b x : ℝ), ContinuousOn f (Set.Icc 0 1) → f 0 = 0 → a ≤ x → x ≤ b → (x a+f 1 ∨ b+f 1 x) → ∃ t ∈ Set.Icc 0 1, x = a+f t ∨ x = b+f t` **Source:** https://mathoverflow.net/questions/393090 (2021-05-18): \"let $M$ be a contractible manifold ... $K\\subseteq M$ compact ... $F\\colon [0,1]\\times M\\rightarrow M$ a homotopy ... Does there exist $t$ such that $x_0\\in F(t,\\partial K)$?\" **Why:** The formalization is the trivial 1-dimensional case (K an interval, homotopy a translation), which is just the intermediate value theorem. The proof is 802 bytes. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197626
+  },
+  "mo-364714": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/364714,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197651"
+   ],
+   "reason": "Community review (issue 197651): **Lean (`main`):** `refine ⟨0, (0,u,0), (0,-u,0), ...` in the proof; statement `x ≠ y ∧ IsSolution e q x ∧ IsSolution e q y` **Source:** \"Is there any choice of the q_i such that the system has multiple solutions in k,u,v?\" (https://mathoverflow.net/questions/364714, 2020-07-03); equivalently \"is (k,u,v) - (q_1,q_2,q_3) injective\". **Why:** The system is invariant under (k,u,v) - (k,-u,v) (every term flips sign), so (k,u,v) and (k,-u,v) are always two distinct solutions, e.g. q = 0, k = 0, v = 0. The formal statement is thus trivially true via the u/-u symmetry and does not capture the genuine multiplicity question (the statement's own note says u and -u are deliberately not identified). Checked on upstream main: `IsSolution e q (k, u, v)` is `∀ i, e i ⬝ u ≠ 0 ∧ k • (e i ×₃ u) + (e i ⬝ u) • (v − (e i ⬝ v) • e i) − (e i ⬝ u) • q i = 0`. Every term is linear in u, so (k, −u, v) is a solution whenever (k, u, v) is, and it is distinct because e i ⬝ u ≠ 0 forces u ≠ 0. So `main` holds for every choice of solution by the sign flip u ↦ −u; the question (multiple solutions up to this symmetry, i.e. non-injectivity of the essential map) is not tested. _AI-assisted review (Claude); the quote…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197651
+  },
+  "mo-391284": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/391284,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197682"
+   ],
+   "reason": "Community review (issue 197682): **Source** (https://mathoverflow.net/questions/391284, \"The dual of BV\"): \"My question concerns the problem of characterizing BV*, the dual of BV, which is still an open problem.\" The asker then lists the known partial results (Williams–Ziemer for positive measures, Phuc–Torres for signed measures: ν ∈ BV* iff ν = div F with F ∈ L^∞, iff |ν(X)| ≲ H^{d−1}(∂X)) and De Pauw's results, and asks for a characterization of the whole dual (which, per the only answer, is tied to set theory, with results under CH by De Pauw). **Statement** (`statements/mo-391284.lean`): `main` is a conjunction of four parts, none of which is a characterization of BV(ℝ^d)*: 1. one-dimensional versions for **continuous densities** `ν : ℝ → ℝ` (`|∫ u ν| ≤ M ∫ |u'|` ↔ bounded primitive ↔ interval bound), plus facts about the explicit function `cos x / √(1+x²)`; 2. only the easy **sufficiency** direction of Phuc–Torres, for **C¹** fields `F` with `‖F‖ ≤ M` (integration by parts) and axis-aligned boxes; 3. the easy **necessity** direction of Williams–Ziemer via explicit product cutoffs; 4. a discrete coarea formula and a max-flow/min-cut style equivalence on **finite graphs**. Each part is either a textbook comput…",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197682
   }
  },
  "known": {
@@ -47677,6 +47737,225 @@
     "mradon1337"
    ],
    "issue": 197596
+  },
+  "mo-273693": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/273693",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197598"
+   ],
+   "reason": "Community review (issue 197598): **Lean (`main`):** `∃ N : ℕ, 0 N ∧ IsIrreducible {p | I ≤ p.asIdeal ∧ C X ^ N ∈ p.asIdeal}` for every prime `I` (disproof by the node t = y1*y2). **Source:** MathOverflow comment by Manish Kumar, 2017-07-05 (https://mathoverflow.net/questions/273693): \"The answer to (1) is no. Take the prime ideal $(t-y_1y_2)$. In this case the closed fiber is reducible.\" R. van Dobben de Bruyn (2017-07-05) confirms: all Spec(R/t^N) have the same underlying space; Kumar again: \"it does work for (1) as R. van also points out\". PR #172556 created 2026-12-01. **Why:** The comment already gives the same counterexample (kernel of the node map is (t - y1*y2)) to exactly question (1), 9 years before the PR; the Lean header's \"different counterexample\" claim is not accurate. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197598
+  },
+  "mo-495981": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/495981",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197599"
+   ],
+   "reason": "Community review (issue 197599): **Lean (`main`):** `killingForm K L = 0 → LieAlgebra.IsSolvable L` for all fields with ringChar ≠ 0,2,3 (refuted by the disproof). **Source:** YCor comment, https://mathoverflow.net/questions/495981 (2025-06-10): \"the Killing form on sl_n is (x,y)↦2n Tr(xy). So if p divides n it's identically zero although sl_n is not solvable (for n≥3).\" **Why:** sl_5 over a field of char 5 already refutes the claim; the comment predates the PR. Checked via the Stack Exchange API: YCor, 2025-06-10: \"If my computation is correct, the Killing form on $\\mathfrak{sl}_n$ is $(x,y)\\mapsto 2n\\mathrm{Tr}(xy)$. So if $p$ divides $n$ it's identically zero although $\\mathfrak{sl}_n$ is not solvable (for $n\\geq 3$).\" _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197599
+  },
+  "mo-324752": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/324752",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197600"
+   ],
+   "reason": "Community review (issue 197600): **Lean (`main`):** `associatedPrimes R M ⊆ associatedPrimes R (Ext M R p)` (refuted). **Source:** Jason Starr comment, https://mathoverflow.net/questions/324752 (2019-03-06), reply to \"Do we have Ass(M) ⊆ Ass(Ext^p_R(M,R))?\": \"No, you do not have that ... Ass(M) equals {0}. Yet Ass(Ext^n_R(M,R)) equals the singleton set consisting only of the ideal M.\" Also \"Direct sums give more examples.\" **Why:** the asker's clarified claim is exactly the formal one and was refuted in the comments (example is non-local polynomial ring, the localization at the origin is the same). The PR counterexample (R ⊕ R/x over a power series ring, 0 in Ass M) is the same phenomenon. PR #166680 is from 2026-12-01. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197600
+  },
+  "mo-249668": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/249668",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197602"
+   ],
+   "reason": "Community review (issue 197602): **Lean (`main`):** `main` = SL_2(Z[i]) or some SL_2(O_K), K≠Q, has a free subgroup of finite index (refuted). **Source:** Misha comment, https://mathoverflow.net/questions/249668 (2016-09-12): \"Are you asking for free subgroups of finite index? Then no (ever).\" / \"SL(2,Z[i]) contains free abelian subgroups of rank 2\". Uri Bader (same day): \"for every number field k other than Q, Γ=SL_2(O) will not be virtually free\". Valette: no finite-index free subgroup, via vcd = 2. **Why:** the question's EDIT asks for finite-index free subgroups and the comments refute exactly this for Z[i] and all number fields ≠ Q. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197602
+  },
+  "mo-65973": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/65973",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197603"
+   ],
+   "reason": "Community review (issue 197603): **Lean (`main`):** `nominalConfidence z ≤ wilsonCCCoverage n z p` for all n ≥ 1, z 0, p in (0,1) (disproved at n = 1, z = 3, p = 39/40) **Source:** https://mathoverflow.net/questions/65973 (asked 2011-05-25), question text: \"Is it true that Wilson score interval with continuity correction is strictly conservative? I mean, is its actual coverage probability always not less than its nominal confidence coefficient? UPDATE: no, see Newcombe (1998)\". **Why:** The asker already states the answer is no, citing Newcombe 1998; the Lean claim is exactly this strict-conservativeness statement. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197603
+  },
+  "mo-87983": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/87983",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197627"
+   ],
+   "reason": "Community review (issue 197627): **Lean (`main`):** `μ.OuterRegular ∧ μ.InnerRegular ∧ μ.IsComplete` (existence claim, refuted by the proof) **Source:** https://mathoverflow.net/questions/87983 answer 141728 (2013-09-09): \"No, it is not possible for $\\mu$ to be complete. There exists a closed subset $K$ of $X$ with $\\mu(K)=0$ and a continuous onto map $f\\colon K\\to2^\\omega$.\" **Why:** The answer already gives the argument (null closed set mapping onto Cantor space, non-measurable preimage). The Lean proof formalizes it (its header credits the answer). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197627
+  },
+  "mo-371502": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/371502",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197628"
+   ],
+   "reason": "Community review (issue 197628): **Lean (`main`):** `∀ n, IsCompact (K n) ∧ K n ⊆ B n) ∧ IsDensityNhd (⋃ n, K n) A` (affirmative claim, refuted) **Source:** https://mathoverflow.net/questions/371502 answer 389594 (2021-04-07): \"the answer to this problem is negative. Take any Lebesgue null dense $G_\\delta$-set $A$ in the real line...\" **Why:** The negative answer with the same null dense G_delta counterexample was posted before the PR (PR 178043, Nov 2026); the Lean proof starts from exactly this A. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197628
+  },
+  "mo-114619": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/114619",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197629"
+   ],
+   "reason": "Community review (issue 197629): **Lean (`main`):** `∃ (ι : Type) (_ : Fintype ι) (b : Module.Basis ι R F), ∃ i : ι, IsUnit (b i)` (refuted) **Source:** https://mathoverflow.net/questions/114619 answer 114740 (2012-11-28): \"Consider the ring $R={\\bf Z}[x,y,z]/(x^2+y^2+z^2-1)$ ... So we have constructed an integral domain $S$ over $R$ such that $S/R \\cong M$ is not free over $R$.\" **Why:** A unit basis element u gives a basis containing 1, so S/R would be free; the answer's domain S free of rank 3 over R with S/R non-free refutes it. The proof uses the same sphere ring. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "drdedge",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197629
+  },
+  "mo-320564": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/320564",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197630"
+   ],
+   "reason": "Community review (issue 197630): **Lean (`main`):** `IsKrullDomain (Polynomial A ⧸ Ideal.span {C a * X + C b})` (refuted) **Source:** https://mathoverflow.net/questions/320564 answer 320829 (2019-01-13): \"$A$ is a Krull domain, and by axioms (1) through (4), $\\mathfrak p := Aa+Ab$ provides a counterexample. Indeed, $0\\neq c\\in \\bigcap_{n}\\mathfrak p^{n}$.\" (A is a UFD built by Omitting Types.) **Why:** The question asks precisely for a Krull A with a, b as stated and ∩ p^n ≠ 0, which makes A[b/a] non-Krull; the answer supplies it. The Lean disproof only adds the non-Krull deduction. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197630
+  },
+  "mo-356194": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/356194,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197631"
+   ],
+   "reason": "Community review (issue 197631): **Lean (`main`):** `Nonempty (Module R ℤ) ↔ Nonempty (R →+* ℤ)` **Source:** \"To give a $R$-module structure for $\\mathbb{Z}$ is equivalent to give a ring homomorphism $R \\rightarrow \\text{End}(\\mathbb{Z}) \\simeq \\mathbb{Z}$\" (https://mathoverflow.net/questions/356194, 2020-03-31) **Why:** The asker already states and justifies exactly this equivalence; the open part (describing Hom(R, Z)) is not formalized. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197631
+  },
+  "mo-428554": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/428554,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197633"
+   ],
+   "reason": "Community review (issue 197633): **Lean (`main`):** `∫ x in (0 : ℝ)..1, (1 - x ^ n) / (1 - x) = ∑ k ∈ Finset.Icc 1 n, (1 : ℝ) / k` **Source:** \"$H_n:=H_{n}^{(1)}=\\int_0^1\\frac{1-x^n}{1-x}dx=\\gamma+\\psi_{0}(n+1)$\" described as \"well-known since Euler\" (https://mathoverflow.net/questions/428554, 2022-08-15) **Why:** The formalized identity is the well-known background fact quoted in the question; the actual question (extending G_n^(r)) is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197633
+  },
+  "mo-98197": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/98197",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197652"
+   ],
+   "reason": "Community review (issue 197652): **Lean (`main`):** `∀ S, S.IsSymm → S.det = 0 → 0 ≤ q0 S` **Source:** \"$q_0(S)=({\\rm Tr} S)^2-4(...)$ is a non-trivial element of $\\mathcal K$ ... $\\sigma_1^2-4\\sigma_2$. It is non-negative over the real triplets $(\\lambda,\\mu,\\nu)$ such that $\\lambda\\mu\\nu=0$.\" https://mathoverflow.net/questions/98197 (2012-05-28) **Why:** The question is the extremal-line description; the formal claim is the asker's own listed remark with its one-line spectral proof ((λ-μ)^2 ≥ 0 when ν=0). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197652
+  },
+  "mo-158437": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/158437",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197653"
+   ],
+   "reason": "Community review (issue 197653): **Lean (`main`):** `(E - D*A⁻¹*B) - (F - D*A⁻¹*C)*(I - G*A⁻¹*C)⁻¹*(H - G*A⁻¹*B) = E - fromCols D F * (fromBlocks A C G I)⁻¹ * fromRows B H` **Source:** \"I think it follows directly from the Crabtree-Haynsworth quotient formula (cf. Zhang's book, p. 25). A detailed derivation is given in Section 6 of a 1983 Brualdi-Schneider paper.\" https://mathoverflow.net/questions/158437 (answer 158448, 2014-02-23) **Why:** The formal statement is the quotient formula for successive Schur complements, cited as already proven in 1983. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197653
+  },
+  "mo-476276": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/476276",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197655"
+   ],
+   "reason": "Community review (issue 197655): **Lean (`main`):** `r * k.choose l ≤ n.choose l` (first conjunct); second conjunct is the trivial `n = r*k` disjoint-blocks construction. **Source:** \"Therefore $r\\cdot {k\\choose l}\\le {n\\choose l}$, which provides a lower bound on $n$.\" and \"when $l=1$ this holds iff $n\\ge rk$\" — https://mathoverflow.net/questions/476276 (answer 476626, 2024-08-09). **Why:** The binomial lower bound is stated verbatim in the answer before the PR; the upper bound r*k is a trivial pigeonhole/disjointness construction valid for every l = 1. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "NikolaACTesla",
+    "mradon1337"
+   ],
+   "issue": 197655
+  },
+  "mo-204320": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/204320",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197656"
+   ],
+   "reason": "Community review (issue 197656): **Lean (`main`):** `(∀ S', (cut G S').card ≤ (cut G S).card) ↔ ∀ T, (cut G T).card ≤ 2 * (cut G S ∩ cut G T).card` **Source:** \"Equivalently, a cut δ(S) is a max cut if and only if |δ(S)∩δ(T)| ≥ ½|δ(T)| for all cuts δ(T). Proof: ...\" — https://mathoverflow.net/questions/204320 (2015-04-29). **Why:** The question itself states this equivalence with a full proof (via S Δ S'); the Lean theorem is exactly that equivalence. The actual question (poly-time algorithm) is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197656
   }
  },
  "checked": {

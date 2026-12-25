@@ -1,112 +1,102 @@
 import OMAStatements.S_mo_116367
-
-open OMA.S_mo_116367
-
-namespace OMA.P116367
+import Mathlib
 
 open CategoryTheory
 
-variable {C : Type 1} [Groupoid.{1} C]
+namespace OMA_Helpers
 
-theorem dich {X : C} (S : Sieve X) : S = ⊤ ∨ S = ⊥ := by
+theorem sieve_cases {C : Type 1} [Groupoid.{1} C] {X : C} (S : Sieve X) : S = ⊤ ∨ S = ⊥ := by
   by_cases h : ∃ (Y : C) (f : Y ⟶ X), S f
   · obtain ⟨Y, f, hf⟩ := h
     left
     rw [← Sieve.id_mem_iff_eq_top]
     have := S.downward_closed hf (Groupoid.inv f)
-    rwa [Groupoid.inv_comp] at this
+    simpa using this
   · right
     ext Y f
     constructor
     · intro hf
-      exact absurd ⟨Y, f, hf⟩ h
+      exact (h ⟨Y, f, hf⟩).elim
     · intro hf
-      exact False.elim hf
+      exact hf.elim
 
-theorem pull_bot {X Y : C} (f : Y ⟶ X) : (⊥ : Sieve X).pullback f = ⊥ := by
-  ext Z g
+theorem mem_iff {C : Type 1} [Groupoid.{1} C] (J : GrothendieckTopology C) (X : C) (S : Sieve X) :
+    S ∈ J X ↔ S = ⊤ ∨ (S = ⊥ ∧ ⊥ ∈ J X) := by
   constructor
   · intro h
-    exact False.elim h
-  · intro h
-    exact False.elim h
-
-theorem p1 (J : GrothendieckTopology C) (X : C) (S : Sieve X) : S ∈ J X ↔ S = ⊤ ∨ (S = ⊥ ∧ ⊥ ∈ J X) := by
-  constructor
-  · intro h
-    rcases dich S with h1 | h1
+    rcases sieve_cases S with h1 | h1
     · exact Or.inl h1
     · exact Or.inr ⟨h1, h1 ▸ h⟩
-  · rintro (rfl | ⟨rfl, h⟩)
-    · exact J.top_mem X
-    · exact h
+  · rintro (h | ⟨h, h'⟩)
+    · rw [h]; exact J.top_mem X
+    · rw [h]; exact h'
 
-theorem p2 (J : GrothendieckTopology C) (X Y : C) (h : Nonempty (X ⟶ Y)) (hX : ⊥ ∈ J X) : ⊥ ∈ J Y := by
+theorem bot_move {C : Type 1} [Groupoid.{1} C] (J : GrothendieckTopology C) (X Y : C)
+    (h : Nonempty (X ⟶ Y)) (hX : ⊥ ∈ J X) : ⊥ ∈ J Y := by
   obtain ⟨f⟩ := h
   have := J.pullback_stable (Groupoid.inv f) hX
-  rwa [pull_bot] at this
+  have e : Sieve.pullback (Groupoid.inv f) (⊥ : Sieve X) = ⊥ := by
+    ext W g
+    exact Iff.rfl
+  rwa [e] at this
 
-def top (Z : Set C) (hZ : ∀ X Y : C, Nonempty (X ⟶ Y) → X ∈ Z → Y ∈ Z) : GrothendieckTopology C where
+def topo {C : Type 1} [Groupoid.{1} C] (Z : Set C)
+    (hZ : ∀ X Y : C, Nonempty (X ⟶ Y) → X ∈ Z → Y ∈ Z) : GrothendieckTopology C where
   sieves X := {S | S = ⊤ ∨ (S = ⊥ ∧ X ∈ Z)}
   top_mem' X := Or.inl rfl
   pullback_stable' := by
-    rintro X Y S f (rfl | ⟨rfl, h⟩)
-    · exact Or.inl Sieve.pullback_top
-    · exact Or.inr ⟨pull_bot f, hZ X Y ⟨Groupoid.inv f⟩ h⟩
+    rintro X Y S f (h | ⟨h, h'⟩)
+    · left; rw [h]; exact Sieve.pullback_top
+    · right
+      refine ⟨?_, hZ X Y ⟨Groupoid.inv f⟩ h'⟩
+      rw [h]
+      ext W g
+      exact Iff.rfl
   transitive' := by
-    rintro X S (rfl | ⟨rfl, h⟩) R hR
-    · have := hR (Y := X) (f := 𝟙 X) trivial
+    rintro X S (h | ⟨h, h'⟩) R hR
+    · have := hR (f := 𝟙 X) (by rw [h]; trivial)
       rwa [Sieve.pullback_id] at this
-    · rcases dich R with h1 | h1
+    · rcases sieve_cases R with h1 | h1
       · exact Or.inl h1
-      · exact Or.inr ⟨h1, h⟩
+      · exact Or.inr ⟨h1, h'⟩
 
-theorem mem_top (Z : Set C) (hZ : ∀ X Y : C, Nonempty (X ⟶ Y) → X ∈ Z → Y ∈ Z) (X : C) (S : Sieve X) :
-    S ∈ (top Z hZ) X ↔ S = ⊤ ∨ (S = ⊥ ∧ X ∈ Z) := Iff.rfl
-
-theorem bot_ne_top (X : C) : (⊥ : Sieve X) ≠ ⊤ := by
-  intro h
-  have h1 : (⊤ : Sieve X) (𝟙 X) := trivial
-  rw [← h] at h1
-  exact h1
-
-theorem p3 (Z : Set C) (hZ : ∀ X Y : C, Nonempty (X ⟶ Y) → X ∈ Z → Y ∈ Z) :
-    ∃! J : GrothendieckTopology C, ∀ X : C, ⊥ ∈ J X ↔ X ∈ Z := by
-  refine ⟨top Z hZ, ?_, ?_⟩
-  · intro X
-    rw [mem_top]
-    constructor
-    · rintro (h | h)
-      · exact absurd h (bot_ne_top X)
-      · exact h.2
-    · intro h
-      exact Or.inr ⟨rfl, h⟩
-  · intro J hJ
-    apply GrothendieckTopology.ext
-    funext X
-    ext S
-    rw [p1 J X S, mem_top, hJ]
-
-theorem p4 (J : GrothendieckTopology C) (P : Cᵒᵖ ⥤ Type 1) :
+theorem sheaf_iff {C : Type 1} [Groupoid.{1} C] (J : GrothendieckTopology C)
+    (P : Cᵒᵖ ⥤ Type 1) :
     Presieve.IsSheaf J P ↔ ∀ X : C, ⊥ ∈ J X → ∃! _s : P.obj (Opposite.op X), True := by
   constructor
   · intro h X hX
-    obtain ⟨t, -, ht⟩ := h ⊥ hX (fun _ _ hf => False.elim hf) (fun _ _ _ _ _ _ _ hf => False.elim hf)
-    exact ⟨t, trivial, fun s _ => ht s (fun _ _ hf => False.elim hf)⟩
+    obtain ⟨t, -, ht⟩ := h ⊥ hX (fun Y f hf => hf.elim) (fun _ _ _ _ _ _ _ h1 => h1.elim)
+    exact ⟨t, trivial, fun y _ => ht y (fun Y f hf => hf.elim)⟩
   · intro h X S hS
-    rcases (p1 J X S).1 hS with rfl | ⟨rfl, hX⟩
-    · exact Presieve.isSheafFor_top_sieve P
-    · obtain ⟨t, -, ht⟩ := h X hX
+    rcases (mem_iff J X S).1 hS with h1 | ⟨h1, h2⟩
+    · rw [h1]; exact Presieve.isSheafFor_top_sieve P
+    · subst h1
       intro x _
-      exact ⟨t, fun _ _ hf => False.elim hf, fun s _ => ht s trivial⟩
+      obtain ⟨t, -, ht⟩ := h X h2
+      exact ⟨t, fun Y f hf => hf.elim, fun y _ => ht y trivial⟩
 
-end OMA.P116367
+end OMA_Helpers
 
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_116367.main := by
   intro C _
-  refine ⟨OMA.P116367.p1, ⟨OMA.P116367.p2, OMA.P116367.p3⟩, OMA.P116367.p4, ?_⟩
-  intro J hJ
-  refine ⟨fun X S hS => ?_, fun P => (OMA.P116367.p4 J P).2 fun X hX => absurd hX (hJ X)⟩
-  rcases (OMA.P116367.p1 J X S).1 hS with h | h
-  · exact h
-  · exact absurd h.2 (hJ X)
+  refine ⟨mem_iff, ⟨bot_move, ?_⟩, sheaf_iff, ?_⟩
+  · intro Z hZ
+    have key : ∀ X : C, ⊥ ∈ (topo Z hZ) X ↔ X ∈ Z := by
+      intro X
+      constructor
+      · rintro (h | ⟨-, h⟩)
+        · have h1 : (⊥ : Sieve X) (𝟙 X) := by rw [h]; trivial
+          exact h1.elim
+        · exact h
+      · intro h
+        exact Or.inr ⟨rfl, h⟩
+    refine ⟨topo Z hZ, key, ?_⟩
+    intro J hJ
+    ext X S
+    rw [mem_iff J, mem_iff (topo Z hZ), hJ, key]
+  · intro J hJ
+    refine ⟨fun X S hS => ?_, fun P => (sheaf_iff J P).2 fun X hX => (hJ X hX).elim⟩
+    rcases (mem_iff J X S).1 hS with h | ⟨-, h⟩
+    · exact h
+    · exact (hJ X h).elim

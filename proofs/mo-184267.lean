@@ -1,202 +1,145 @@
 import OMAStatements.S_mo_184267
+import Mathlib
 
-open OMA.S_mo_184267 MeasureTheory ProbabilityTheory
+open MeasureTheory ProbabilityTheory
 
-lemma o260_int (v : NNReal) (n : ℕ) (t : ℝ) :
-    Integrable (fun x => x ^ n * Real.exp (t * x)) (gaussianReal 0 v) := by
-  have h : t ∈ interior (integrableExpSet id (gaussianReal 0 v)) := by
-    rw [integrableExpSet_id_gaussianReal, interior_univ]
-    trivial
-  simpa using integrable_pow_mul_exp_of_mem_interior_integrableExpSet h n
+namespace OMA_Helpers
 
-lemma o260_intx (v : NNReal) (n : ℕ) : Integrable (fun x : ℝ => x ^ n) (gaussianReal 0 v) := by
-  simpa using o260_int v n 0
+lemma integ (v : NNReal) (s : ℝ) (n : ℕ) :
+    Integrable (fun x : ℝ => x ^ n * Real.exp (s * x)) (gaussianReal 0 v) :=
+  integrable_pow_mul_exp_of_mem_interior_integrableExpSet (X := fun x : ℝ => x)
+    (by simp) n
 
-lemma o260_m0 (v : NNReal) (t : ℝ) :
-    ∫ x, Real.exp (t * x) ∂(gaussianReal 0 v) = Real.exp ((v : ℝ) * t ^ 2 / 2) := by
-  have := congrFun (mgf_id_gaussianReal (μ := 0) (v := v)) t
-  simp only [mgf, id] at this
-  rw [this]
-  simp
+lemma int0 (v : NNReal) (s : ℝ) :
+    ∫ x, Real.exp (s * x) ∂(gaussianReal 0 v) = Real.exp (v * s ^ 2 / 2) := by
+  have h := congrFun (mgf_fun_id_gaussianReal (μ := 0) (v := v)) s
+  simpa [mgf] using h
 
-lemma o260_m1 (v : NNReal) (t : ℝ) :
-    ∫ x, x * Real.exp (t * x) ∂(gaussianReal 0 v) =
-      (v : ℝ) * t * Real.exp ((v : ℝ) * t ^ 2 / 2) := by
-  have h : t ∈ interior (integrableExpSet id (gaussianReal 0 v)) := by
-    rw [integrableExpSet_id_gaussianReal, interior_univ]
-    trivial
-  have hd := deriv_mgf h
-  simp only [id] at hd
-  rw [← hd, mgf_id_gaussianReal]
-  have h1 : HasDerivAt (fun s : ℝ => 0 * s + (v : ℝ) * s ^ 2 / 2) ((v : ℝ) * t) t := by
-    have h := ((hasDerivAt_id t).mul (hasDerivAt_id t)).const_mul ((v : ℝ) / 2)
-    have e : (fun s : ℝ => 0 * s + (v : ℝ) * s ^ 2 / 2) = fun s => (v : ℝ) / 2 * (id s * id s) := by
-      funext s
-      simp only [id]
-      ring
-    rw [e]
-    refine h.congr_deriv ?_
-    simp only [id]
-    ring
-  have hD := h1.exp
-  rw [hD.deriv]
-  simp only [zero_mul, zero_add]
-  ring
+lemma int1 (v : NNReal) (s : ℝ) :
+    ∫ x, x * Real.exp (s * x) ∂(gaussianReal 0 v) = v * s * Real.exp (v * s ^ 2 / 2) := by
+  have h := hasDerivAt_mgf (X := fun x : ℝ => x) (μ := gaussianReal 0 v) (t := s) (by simp)
+  rw [mgf_fun_id_gaussianReal] at h
+  have h2 : HasDerivAt (fun t : ℝ => Real.exp (0 * t + v * t ^ 2 / 2))
+      (v * s * Real.exp (v * s ^ 2 / 2)) s := by
+    have h3 := ((((hasDerivAt_id s).pow 2).const_mul (v : ℝ)).div_const 2).exp
+    convert h3 using 1
+    · ext t; simp
+    · simp; ring
+  exact h.unique h2
 
-lemma o260_m2 (v : NNReal) : ∫ x, x ^ 2 ∂(gaussianReal 0 v) = (v : ℝ) := by
-  have h := variance_id_gaussianReal (μ := 0) (v := v)
-  rw [variance_eq_integral measurable_id.aemeasurable] at h
-  simpa [integral_id_gaussianReal] using h
+lemma int2 (v : NNReal) : ∫ x, x ^ 2 ∂(gaussianReal 0 v) = (v : ℝ) := by
+  have h := variance_fun_id_gaussianReal (μ := 0) (v := v)
+  rw [variance_eq_integral measurable_id'.aemeasurable] at h
+  simpa using h
 
-lemma o260_mx (v : NNReal) : ∫ x, x ∂(gaussianReal 0 v) = 0 := integral_id_gaussianReal
-
-lemma o260_A1 (σ : ℝ) (v : NNReal) :
-    ∫ x, (1 + σ * x) ^ 2 ∂(gaussianReal 0 v) = 1 + σ ^ 2 * (v : ℝ) := by
-  have i1 := o260_intx v 1
-  have i2 := o260_intx v 2
-  simp only [pow_one] at i1
-  have : (fun x : ℝ => (1 + σ * x) ^ 2) = fun x => (1 + (2 * σ) * x) + σ ^ 2 * x ^ 2 := by
+lemma ff (v : NNReal) (σ : ℝ) :
+    Integrable (fun x : ℝ => (1 + σ * x) ^ 2) (gaussianReal 0 v) ∧
+    ∫ x, (1 + σ * x) ^ 2 ∂(gaussianReal 0 v) = 1 + σ ^ 2 * v := by
+  have h1 : Integrable (fun x : ℝ => x) (gaussianReal 0 v) := by simpa using integ v 0 1
+  have h2 : Integrable (fun x : ℝ => x ^ 2) (gaussianReal 0 v) := by simpa using integ v 0 2
+  have e : (fun x : ℝ => (1 + σ * x) ^ 2) = fun x => (1 + 2 * σ * x) + σ ^ 2 * x ^ 2 := by
     ext x; ring
-  have ia : Integrable (fun x : ℝ => 1 + 2 * σ * x) (gaussianReal 0 v) :=
-    (integrable_const 1).add (i1.const_mul (2 * σ))
-  have ib : Integrable (fun x : ℝ => σ ^ 2 * x ^ 2) (gaussianReal 0 v) := i2.const_mul _
-  have ic : Integrable (fun x : ℝ => 2 * σ * x) (gaussianReal 0 v) := i1.const_mul _
-  rw [this, integral_add ia ib, integral_add (integrable_const 1) ic, integral_const,
-    integral_const_mul, integral_const_mul, o260_mx, o260_m2]
+  have h3 : Integrable (fun x : ℝ => 1 + 2 * σ * x) (gaussianReal 0 v) :=
+    (integrable_const _).add (h1.const_mul _)
+  rw [e]
+  refine ⟨h3.add (h2.const_mul _), ?_⟩
+  rw [integral_add h3 (h2.const_mul _), integral_add (integrable_const _) (h1.const_mul _),
+    integral_const_mul, integral_const_mul, int2, integral_id_gaussianReal]
   simp
 
-lemma o260_A2 (σ : ℝ) (v : NNReal) :
-    ∫ x, (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2) ∂(gaussianReal 0 v) =
-      1 + σ ^ 2 * (v : ℝ) := by
-  have i0 := o260_int v 0 σ
-  have i1 := o260_int v 1 σ
-  simp only [pow_zero, one_mul, pow_one] at i0 i1
-  set c := Real.exp (-(σ ^ 2 * (v : ℝ) / 2))
-  have : (fun x : ℝ => (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2)) =
-      fun x => c * Real.exp (σ * x) + (σ * c) * (x * Real.exp (σ * x)) := by
-    ext x
-    rw [sub_eq_add_neg, Real.exp_add]
-    ring
-  rw [this, integral_add (i0.const_mul _) (i1.const_mul _), integral_const_mul,
-    integral_const_mul, o260_m0, o260_m1]
-  have hc : c * Real.exp ((v : ℝ) * σ ^ 2 / 2) = 1 := by
-    rw [← Real.exp_add]
-    simp only [Real.exp_eq_one_iff]
-    ring
-  linear_combination (1 + σ ^ 2 * (v : ℝ)) * hc
+lemma fg (v : NNReal) (σ : ℝ) :
+    Integrable (fun x : ℝ => (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * v / 2)) (gaussianReal 0 v) ∧
+    ∫ x, (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * v / 2) ∂(gaussianReal 0 v) = 1 + σ ^ 2 * v := by
+  have h0 : Integrable (fun x : ℝ => Real.exp (σ * x)) (gaussianReal 0 v) := by
+    simpa using integ v σ 0
+  have h1 : Integrable (fun x : ℝ => x * Real.exp (σ * x)) (gaussianReal 0 v) := by
+    simpa using integ v σ 1
+  have e : (fun x : ℝ => (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * v / 2)) =
+      fun x => Real.exp (-(σ ^ 2 * v / 2)) * (Real.exp (σ * x) + σ * (x * Real.exp (σ * x))) := by
+    ext x; rw [sub_eq_add_neg, Real.exp_add]; ring
+  rw [e]
+  refine ⟨(h0.add (h1.const_mul _)).const_mul _, ?_⟩
+  rw [integral_const_mul, integral_add h0 (h1.const_mul _), integral_const_mul, int0, int1]
+  have : Real.exp (-(σ ^ 2 * v / 2)) * Real.exp (v * σ ^ 2 / 2) = 1 := by
+    rw [← Real.exp_add, ← Real.exp_zero]; congr 1; ring
+  linear_combination (1 + σ ^ 2 * v) * this
 
-lemma o260_A3 (σ : ℝ) (v : NNReal) :
-    ∫ x, Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2) ^ 2 ∂(gaussianReal 0 v) =
-      Real.exp (σ ^ 2 * (v : ℝ)) := by
-  have : (fun x : ℝ => Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2) ^ 2) =
-      fun x => Real.exp (-(σ ^ 2 * (v : ℝ))) * Real.exp ((2 * σ) * x) := by
-    ext x
-    rw [← Real.exp_nat_mul, ← Real.exp_add]
-    congr 1
+lemma gg (v : NNReal) (σ : ℝ) :
+    Integrable (fun x : ℝ => Real.exp (σ * x - σ ^ 2 * v / 2) ^ 2) (gaussianReal 0 v) ∧
+    ∫ x, Real.exp (σ * x - σ ^ 2 * v / 2) ^ 2 ∂(gaussianReal 0 v) = Real.exp (σ ^ 2 * v) := by
+  have h0 : Integrable (fun x : ℝ => Real.exp ((2 * σ) * x)) (gaussianReal 0 v) := by
+    simpa using integ v (2 * σ) 0
+  have e : (fun x : ℝ => Real.exp (σ * x - σ ^ 2 * v / 2) ^ 2) =
+      fun x => Real.exp (-(σ ^ 2 * v)) * Real.exp ((2 * σ) * x) := by
+    ext x; rw [← Real.exp_add, ← Real.exp_nat_mul]; congr 1; push_cast; ring
+  rw [e]
+  refine ⟨h0.const_mul _, ?_⟩
+  rw [integral_const_mul, int0, ← Real.exp_add]; congr 1; ring
+
+lemma bound (a : ℝ) (ha : 0 ≤ a) (N : ℕ) :
+    Real.exp (N * a) - (1 + a) ^ N ≤ N * a ^ 2 * Real.exp (N * a) := by
+  have h1 : 1 + a ≤ Real.exp a := by linarith [Real.add_one_le_exp a]
+  have hp := Real.exp_pos a
+  have h2 : Real.exp a - (1 + a) ≤ a ^ 2 * Real.exp a := by
+    have h3 := Real.add_one_le_exp (-a)
+    have h4 : Real.exp (-a) * Real.exp a = 1 := by rw [← Real.exp_add]; simp
+    have h5 : Real.exp a - 1 ≤ a * Real.exp a := by nlinarith
+    nlinarith
+  induction N with
+  | zero => simp
+  | succ n ih =>
+    have e : Real.exp ((n + 1 : ℕ) * a) = Real.exp (n * a) * Real.exp a := by
+      rw [← Real.exp_add]; congr 1; push_cast; ring
+    have h6 : (1 + a) ^ n ≤ Real.exp (n * a) := by
+      rw [Real.exp_nat_mul]; exact pow_le_pow_left₀ (by linarith) h1 n
+    have h7 : 0 ≤ (1 + a) ^ n := by positivity
+    rw [e, pow_succ]
     push_cast
+    have h8 := mul_le_mul_of_nonneg_right ih hp.le
+    have h9 := mul_le_mul_of_nonneg_left h2 h7
+    have h10 := mul_le_mul_of_nonneg_right h6 (by positivity : 0 ≤ a ^ 2 * Real.exp a)
+    nlinarith
+
+lemma mse (σ : ℝ) (N : ℕ) (v : NNReal) :
+    (∫ ω, (OMA.S_mo_184267.eulerM σ N ω - OMA.S_mo_184267.exactGBM σ v N ω) ^ 2
+        ∂(Measure.pi fun _ : Fin N => gaussianReal 0 v)) =
+      Real.exp (σ ^ 2 * (N * (v : ℝ))) - (1 + σ ^ 2 * (v : ℝ)) ^ N := by
+  have e : (fun ω : Fin N → ℝ =>
+      (OMA.S_mo_184267.eulerM σ N ω - OMA.S_mo_184267.exactGBM σ v N ω) ^ 2) =
+      fun ω => (∏ i, (1 + σ * ω i) ^ 2 -
+        2 * ∏ i, ((1 + σ * ω i) * Real.exp (σ * ω i - σ ^ 2 * v / 2))) +
+        ∏ i, Real.exp (σ * ω i - σ ^ 2 * v / 2) ^ 2 := by
+    ext ω
+    have h : OMA.S_mo_184267.exactGBM σ v N ω = ∏ i, Real.exp (σ * ω i - σ ^ 2 * v / 2) := by
+      rw [← Real.exp_sum, OMA.S_mo_184267.exactGBM, Finset.sum_sub_distrib, ← Finset.mul_sum]
+      congr 1
+      simp
+      ring
+    rw [h, OMA.S_mo_184267.eulerM, Finset.prod_mul_distrib, Finset.prod_pow, Finset.prod_pow]
     ring
-  rw [this, integral_const_mul, o260_m0, ← Real.exp_add]
-  congr 1
+  have i1 := Integrable.fintype_prod (ι := Fin N) (μ := fun _ => gaussianReal 0 v)
+    (f := fun _ x => (1 + σ * x) ^ 2) (fun _ => (ff v σ).1)
+  have i2 := Integrable.fintype_prod (ι := Fin N) (μ := fun _ => gaussianReal 0 v)
+    (f := fun _ x => (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * v / 2)) (fun _ => (fg v σ).1)
+  have i3 := Integrable.fintype_prod (ι := Fin N) (μ := fun _ => gaussianReal 0 v)
+    (f := fun _ x => Real.exp (σ * x - σ ^ 2 * v / 2) ^ 2) (fun _ => (gg v σ).1)
+  have i4 : Integrable (fun ω : Fin N → ℝ => ∏ i, (1 + σ * ω i) ^ 2 -
+      2 * ∏ i, ((1 + σ * ω i) * Real.exp (σ * ω i - σ ^ 2 * v / 2)))
+      (Measure.pi fun _ : Fin N => gaussianReal 0 v) := i1.sub (i2.const_mul 2)
+  rw [e, integral_add i4 i3, integral_sub i1 (i2.const_mul 2),
+    integral_const_mul,
+    integral_fintype_prod_eq_pow (fun x : ℝ => (1 + σ * x) ^ 2),
+    integral_fintype_prod_eq_pow (fun x : ℝ => (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * v / 2)),
+    integral_fintype_prod_eq_pow (fun x : ℝ => Real.exp (σ * x - σ ^ 2 * v / 2) ^ 2),
+    (ff v σ).2, (fg v σ).2, (gg v σ).2, Fintype.card_fin, ← Real.exp_nat_mul,
+    show σ ^ 2 * (N * (v : ℝ)) = N * (σ ^ 2 * v) by ring]
   ring
 
-lemma o260_bound (u : ℝ) (hu : 0 ≤ u) (N : ℕ) :
-    Real.exp (N * u) - (1 + u) ^ N ≤ N * u ^ 2 * Real.exp (N * u) := by
-  have h1 : Real.exp (u - u ^ 2) ≤ 1 + u := by
-    have hpos : 0 < 1 + u := by linarith
-    have hk : u - u ^ 2 ≤ u / (1 + u) := by
-      rw [le_div_iff₀ hpos]
-      nlinarith [sq_nonneg u, mul_nonneg hu (sq_nonneg u)]
-    have ha := Real.add_one_le_exp (-(u / (1 + u)))
-    have hb : -(u / (1 + u)) + 1 = 1 / (1 + u) := by field_simp; ring
-    rw [hb, Real.exp_neg, one_div] at ha
-    have hc : Real.exp (u / (1 + u)) ≤ 1 + u := by
-      have := inv_anti₀ (by positivity) ha
-      simpa using this
-    exact (Real.exp_le_exp.mpr hk).trans hc
-  have h2 : Real.exp (N * (u - u ^ 2)) ≤ (1 + u) ^ N := by
-    rw [Real.exp_nat_mul]
-    exact pow_le_pow_left₀ (Real.exp_pos _).le h1 N
-  have h3 : Real.exp (N * u) * (1 - N * u ^ 2) ≤ Real.exp (N * (u - u ^ 2)) := by
-    have : Real.exp (N * (u - u ^ 2)) = Real.exp (N * u) * Real.exp (-(N * u ^ 2)) := by
-      rw [← Real.exp_add]; ring_nf
-    rw [this]
-    apply mul_le_mul_of_nonneg_left _ (Real.exp_pos _).le
-    have := Real.add_one_le_exp (-(N * u ^ 2))
-    linarith
-  nlinarith [Real.exp_pos (N * u)]
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_184267.main := by
   intro σ N v
-  set μ := Measure.pi fun _ : Fin N => gaussianReal 0 v
-  have hXT : ∀ ω : Fin N → ℝ, exactGBM σ v N ω =
-      ∏ i, Real.exp (σ * ω i - σ ^ 2 * (v : ℝ) / 2) := by
-    intro ω
-    unfold exactGBM
-    rw [← Real.exp_sum, Finset.sum_sub_distrib, Finset.mul_sum, Finset.sum_const,
-      Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-    ring_nf
-  have hsq : ∀ ω : Fin N → ℝ, (eulerM σ N ω - exactGBM σ v N ω) ^ 2 =
-      ∏ i, (1 + σ * ω i) ^ 2 -
-        2 * ∏ i, ((1 + σ * ω i) * Real.exp (σ * ω i - σ ^ 2 * (v : ℝ) / 2)) +
-        ∏ i, Real.exp (σ * ω i - σ ^ 2 * (v : ℝ) / 2) ^ 2 := by
-    intro ω
-    rw [hXT, eulerM, Finset.prod_mul_distrib, Finset.prod_pow, Finset.prod_pow]
-    ring
-  have J1 : Integrable (fun ω : Fin N → ℝ => ∏ i, (1 + σ * ω i) ^ 2) μ :=
-    Integrable.fintype_prod (f := fun _ x => (1 + σ * x) ^ 2) (fun _ => by
-      have i1 := o260_intx v 1
-      have i2 := o260_intx v 2
-      simp only [pow_one] at i1
-      have : (fun x : ℝ => (1 + σ * x) ^ 2) = fun x => (1 + (2 * σ) * x) + σ ^ 2 * x ^ 2 := by
-        ext x; ring
-      rw [this]
-      exact ((integrable_const _).add (i1.const_mul _)).add (i2.const_mul _))
-  have J2 : Integrable (fun ω : Fin N → ℝ =>
-      ∏ i, ((1 + σ * ω i) * Real.exp (σ * ω i - σ ^ 2 * (v : ℝ) / 2))) μ :=
-    Integrable.fintype_prod (f := fun _ x => (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2))
-      (fun _ => by
-        have i0 := o260_int v 0 σ
-        have i1 := o260_int v 1 σ
-        simp only [pow_zero, one_mul, pow_one] at i0 i1
-        have : (fun x : ℝ => (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2)) =
-            fun x => Real.exp (-(σ ^ 2 * (v : ℝ) / 2)) * Real.exp (σ * x) +
-              (σ * Real.exp (-(σ ^ 2 * (v : ℝ) / 2))) * (x * Real.exp (σ * x)) := by
-          ext x
-          rw [sub_eq_add_neg, Real.exp_add]
-          ring
-        rw [this]
-        exact (i0.const_mul _).add (i1.const_mul _))
-  have J3 : Integrable (fun ω : Fin N → ℝ =>
-      ∏ i, Real.exp (σ * ω i - σ ^ 2 * (v : ℝ) / 2) ^ 2) μ :=
-    Integrable.fintype_prod (f := fun _ x => Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2) ^ 2)
-      (fun _ => by
-        have i0 := o260_int v 0 (2 * σ)
-        simp only [pow_zero, one_mul] at i0
-        have : (fun x : ℝ => Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2) ^ 2) =
-            fun x => Real.exp (-(σ ^ 2 * (v : ℝ))) * Real.exp ((2 * σ) * x) := by
-          ext x
-          rw [← Real.exp_nat_mul, ← Real.exp_add]
-          congr 1
-          push_cast
-          ring
-        rw [this]
-        exact i0.const_mul _)
-  have key : (∫ ω, (eulerM σ N ω - exactGBM σ v N ω) ^ 2 ∂μ) =
-      Real.exp (σ ^ 2 * (N * (v : ℝ))) - (1 + σ ^ 2 * (v : ℝ)) ^ N := by
-    simp_rw [hsq]
-    have J2' : Integrable (fun ω : Fin N → ℝ =>
-        2 * ∏ i, ((1 + σ * ω i) * Real.exp (σ * ω i - σ ^ 2 * (v : ℝ) / 2))) μ := J2.const_mul 2
-    have J12 : Integrable (fun ω : Fin N → ℝ => ∏ i, (1 + σ * ω i) ^ 2 -
-        2 * ∏ i, ((1 + σ * ω i) * Real.exp (σ * ω i - σ ^ 2 * (v : ℝ) / 2))) μ := J1.sub J2'
-    rw [integral_add J12 J3, integral_sub J1 J2', integral_const_mul]
-    rw [integral_fintype_prod_eq_prod (f := fun _ x => (1 + σ * x) ^ 2),
-      integral_fintype_prod_eq_prod
-        (f := fun _ x => (1 + σ * x) * Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2)),
-      integral_fintype_prod_eq_prod
-        (f := fun _ x => Real.exp (σ * x - σ ^ 2 * (v : ℝ) / 2) ^ 2)]
-    simp only [o260_A1, o260_A2, o260_A3, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
-    rw [show σ ^ 2 * (N * (v : ℝ)) = N * (σ ^ 2 * v) by ring, Real.exp_nat_mul]
-    ring
-  refine ⟨key, ?_⟩
-  rw [key, show σ ^ 2 * (N * (v : ℝ)) = N * (σ ^ 2 * v) by ring]
-  exact o260_bound _ (by positivity) N
+  have h := OMA_Helpers.mse σ N v
+  refine ⟨h, ?_⟩
+  rw [h, show σ ^ 2 * (N * (v : ℝ)) = N * (σ ^ 2 * v) by ring]
+  exact OMA_Helpers.bound _ (by positivity) N
