@@ -1,83 +1,34 @@
 import OMAStatements.S_mo_392128
 import Mathlib
 
-namespace OMA_H_S
-open OMA.S_mo_392128
-
-lemma weak (n : ℕ) (μ ν φ : Fin n → ℝ) (d w : Fin n → Fin n → ℝ) (h : ∀ i j, |φ i - φ j| ≤ d i j) (hw : ∀ i, discDiv n w i = μ i - ν i) : ∑ i, φ i * (μ i - ν i) ≤ beckCost n d w := by
-  have e : ∑ i, φ i * (μ i - ν i) = ∑ i, ∑ j, w i j * (φ i - φ j) := by
-    simp_rw [← hw, discDiv, Finset.mul_sum, mul_sub, Finset.sum_sub_distrib]
-    congr 1
-    · simp_rw [mul_comm]
-    · rw [Finset.sum_comm]
-      simp_rw [mul_comm]
-  rw [e]
-  unfold beckCost
-  refine Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ => ?_
-  refine (le_abs_self _).trans ?_
-  rw [abs_mul]
-  exact mul_le_mul_of_nonneg_left (h i j) (abs_nonneg _)
-
-lemma tele (n : ℕ) (x : Fin (n+1) → ℝ) (i : Fin (n+1)) :
-    ∑ k : Fin n, (if i.val ≤ k.val then x k.succ - x k.castSucc else 0) = x (Fin.last n) - x i := by
-  let f : ℕ → ℝ := fun m => x ⟨min m n, by omega⟩
-  have h1 : ∀ k : Fin n, (if i.val ≤ k.val then x k.succ - x k.castSucc else 0) = (fun m => if i.val ≤ m then f (m+1) - f m else 0) k.val := by
-    intro k
-    have a : f (k.val+1) = x k.succ :=
-      congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
-    have b : f k.val = x k.castSucc :=
-      congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
-    simp only [a, b]
-  rw [Finset.sum_congr rfl fun k _ => h1 k, Fin.sum_univ_eq_sum_range (fun m => if i.val ≤ m then f (m+1) - f m else 0), ← Finset.sum_filter]
-  have h2 : (Finset.range n).filter (fun m => i.val ≤ m) = Finset.Ico i.val n := by
-    ext m; simp; omega
-  rw [h2, Finset.sum_Ico_sub f (by omega)]
-  have a : f n = x (Fin.last n) :=
-    congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
-  have b : f i.val = x i :=
-    congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
-  rw [a, b]
-
-end OMA_H_S
+lemma mo392128_tele (n : ℕ) (x : Fin (n+1) → ℝ) (i : Fin (n+1)) :
+    ∑ k : Fin n, (if i.1 ≤ k.castSucc.1 then x k.succ - x k.castSucc else 0) = x (Fin.last n) - x i := by
+  let X (m : ℕ) := x (Fin.ofNat _ m)
+  have h : ∀ j, x j = X j := fun j => by simp [X]
+  simp only [h]
+  erw [Fin.sum_univ_eq_sum_range (fun k => if i.1 ≤ k then X (k+1) - X k else 0), ← Finset.sum_filter,
+    ← Finset.sum_Ico_sub X i.le_last]
+  congr 1
+  ext
+  simp
+  omega
 
 open OMA.S_mo_392128 in
 theorem OMA.solution : type_of% @OMA.S_mo_392128.main := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro n μ ν d γ h0 h1 h2
-    refine ⟨fun i => ?_, ?_⟩
-    · simp only [discDiv, Finset.sum_sub_distrib, h1, h2]
-    · unfold beckCost
-      simp_rw [abs_of_nonneg (h0 _ _)]
-  · exact OMA_H_S.weak
-  · intro n μ ν x hx hs
-    have h0 : cumFlux n μ ν ⟨n, Nat.lt_succ_self n⟩ = 0 := by
-      unfold cumFlux
-      rw [Finset.filter_true_of_mem (fun i _ => by simp; omega), Finset.sum_sub_distrib, hs, sub_self]
-    have hsum : ∑ k : Fin n, cumFlux n μ ν k.castSucc * (x k.succ - x k.castSucc) = ∑ i : Fin (n + 1), (ν i - μ i) * x i := by
-      have e : ∀ k : Fin n, cumFlux n μ ν k.castSucc * (x k.succ - x k.castSucc) = ∑ i : Fin (n+1), (μ i - ν i) * (if i.val ≤ k.val then x k.succ - x k.castSucc else 0) := by
-        intro k
-        unfold cumFlux
-        rw [Finset.sum_mul, Finset.sum_filter]
-        refine Finset.sum_congr rfl fun i _ => ?_
-        simp [mul_ite]
-      simp_rw [e]
+  refine ⟨by intros; simp [discDiv, beckCost, abs_of_nonneg, *], ?weak,
+    fun n μ ν x _ _ => ⟨by simp [cumFlux, Fin.is_le, *], ?hsum, fun hp w hw => ?_, fun hp w hw => ?_⟩,
+    fun _ _ _ _ _ _ _ _ _ => by simp [*]; ring⟩
+  · exact fun n μ ν φ d w h hw => Eq.trans_le
+      (by simp_rw [← hw, discDiv, Finset.mul_sum, mul_sub, Finset.sum_sub_distrib, mul_comm (φ _)]; congr 1; exact Finset.sum_comm)
+      (Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ =>
+        ((le_abs_self _).trans_eq (abs_mul _ _)).trans (mul_le_mul_of_nonneg_left (h i j) (abs_nonneg _)))
+  · exact by
+      simp_rw [cumFlux, Finset.sum_mul, Finset.sum_filter, ← mul_ite_zero]
       rw [Finset.sum_comm]
-      simp_rw [← Finset.mul_sum, OMA_H_S.tele]
-      have z : ∑ i, (μ i - ν i) = 0 := by rw [Finset.sum_sub_distrib, hs, sub_self]
-      simp_rw [mul_sub]
-      rw [Finset.sum_sub_distrib, ← Finset.sum_mul, z, zero_mul, zero_sub, ← Finset.sum_neg_distrib]
-      exact Finset.sum_congr rfl fun i _ => by ring
-    refine ⟨h0, hsum, ?_, ?_⟩
-    · intro hp w hw
-      simp_rw [abs_of_nonneg (hp _)]
-      rw [hsum]
-      have := OMA_H_S.weak (n+1) μ ν (fun i => - x i) (fun i j => |x i - x j|) w (fun i j => by
-        rw [neg_sub_neg, abs_sub_comm]) hw
-      exact (Finset.sum_congr rfl fun i _ => by ring).trans_le this
-    · intro hp w hw
-      simp_rw [abs_of_nonpos (hp _), neg_mul]
-      rw [Finset.sum_neg_distrib, hsum, ← Finset.sum_neg_distrib]
-      have := OMA_H_S.weak (n+1) μ ν x (fun i j => |x i - x j|) w (fun i j => le_rfl) hw
-      exact (Finset.sum_congr rfl fun i _ => by ring).trans_le this
-  · intro w₀ w₁ x₀ x₁ x₂ h0 h1 _ _ a b c
-    refine ⟨le_min h0 h1, sub_nonneg.2 (min_le_left _ _), sub_nonneg.2 (min_le_right _ _), ?_, ?_, ?_, ?_⟩ <;> simp only [b, c] <;> ring
+      simp_rw [← Finset.mul_sum, mo392128_tele]
+      simp [mul_sub, sub_mul, ← Finset.sum_mul, *]
+  · simp only [abs_of_nonneg, hp, ?hsum]
+    exact Eq.trans_le (by congr 1; ext; ring)
+      (?weak _ μ ν (fun i => -x i) _ w (fun i j => by rw [neg_sub_neg, abs_sub_comm]) hw)
+  · simp_rw [abs_of_nonpos (hp _), neg_mul, Finset.sum_neg_distrib, ?hsum, ← Finset.sum_neg_distrib]
+    exact Eq.trans_le (by congr 1; ext; ring) (?weak _ μ ν x _ w (fun _ _ => le_rfl) hw)

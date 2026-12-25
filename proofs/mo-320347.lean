@@ -1,73 +1,63 @@
 import OMAStatements.S_mo_320347
-import Mathlib
 
 open OMA.S_mo_320347
 
-private lemma lap_log_quad (x y c : ℝ) (hpos : 0 < x ^ 2 + y ^ 2 + c) :
-    deriv (fun u => deriv (fun t => Real.log (t ^ 2 + y ^ 2 + c)) u) x +
-      deriv (fun v => deriv (fun t => Real.log (x ^ 2 + t ^ 2 + c)) v) y =
-      4 * c / (x ^ 2 + y ^ 2 + c) ^ 2 := by
-  have hd_axis : ∀ (a b : ℝ), 0 < a ^ 2 + b →
-      deriv (fun u => deriv (fun t => Real.log (t ^ 2 + b)) u) a =
-        2 * (b - a ^ 2) / (a ^ 2 + b) ^ 2 := fun a b hab => by
-    have hcont : Continuous (fun u : ℝ => u ^ 2 + b) := (continuous_pow 2).add continuous_const
-    have h1 : deriv (fun t => Real.log (t ^ 2 + b)) =ᶠ[nhds a] fun u : ℝ => 2 * u / (u ^ 2 + b) := by
-      filter_upwards [hcont.continuousAt.eventually (lt_mem_nhds hab)] with u hu
-      have hsq : HasDerivAt (fun t : ℝ => t ^ 2 + b) (2 * u) u := by
-        simpa using (hasDerivAt_pow 2 u).add_const b
-      rw [(hsq.log hu.ne').deriv]
-    have hnum : HasDerivAt (fun u : ℝ => 2 * u) 2 a := by
-      simpa using (hasDerivAt_id' a).const_mul 2
-    have hden : HasDerivAt (fun u : ℝ => u ^ 2 + b) (2 * a) a := by
-      simpa using (hasDerivAt_pow 2 a).add_const b
-    rw [h1.deriv_eq, (hnum.fun_div hden hab.ne').deriv]
-    field_simp [hab.ne']
-    ring
-  have hx : deriv (fun u => deriv (fun t => Real.log (t ^ 2 + y ^ 2 + c)) u) x =
-      2 * ((y ^ 2 + c) - x ^ 2) / (x ^ 2 + (y ^ 2 + c)) ^ 2 := by
-    have hfn : (fun u => deriv (fun t => Real.log (t ^ 2 + y ^ 2 + c)) u) =
-        fun u => deriv (fun t => Real.log (t ^ 2 + (y ^ 2 + c))) u := by
-      funext u; congr 1; funext t; congr 1; ring
-    rw [hfn]
-    exact hd_axis x (y ^ 2 + c) (by linarith)
-  have hy : deriv (fun v => deriv (fun t => Real.log (x ^ 2 + t ^ 2 + c)) v) y =
-      2 * ((x ^ 2 + c) - y ^ 2) / (y ^ 2 + (x ^ 2 + c)) ^ 2 := by
-    have hfn : (fun v => deriv (fun t => Real.log (x ^ 2 + t ^ 2 + c)) v) =
-        fun v => deriv (fun t => Real.log (t ^ 2 + (x ^ 2 + c))) v := by
-      funext v; congr 1; funext t; congr 1; ring
-    rw [hfn]
-    exact hd_axis y (x ^ 2 + c) (by linarith)
-  rw [hx, hy]
-  have hd1 : x ^ 2 + (y ^ 2 + c) = x ^ 2 + y ^ 2 + c := by ring
-  have hd2 : y ^ 2 + (x ^ 2 + c) = x ^ 2 + y ^ 2 + c := by ring
-  rw [hd1, hd2]
-  field_simp [hpos.ne']
+private theorem secondLog (a z : ℝ) (hp : 0 < z ^ 2 + a) :
+    deriv (fun u => deriv (fun t : ℝ => Real.log (t ^ 2 + a)) u) z =
+      (2 * (z ^ 2 + a) - (2 * z) * (2 * z)) / (z ^ 2 + a) ^ 2 := by
+  have hpder (u : ℝ) : HasDerivAt (fun t : ℝ => t ^ 2 + a) (2 * u) u := by
+    convert ((hasDerivAt_id u).pow 2).add_const a using 1 <;> first | rfl | simp [pow_one]
+  have hn : ∀ᶠ u in nhds z, 0 < u ^ 2 + a :=
+    (isOpen_lt continuous_const ((continuous_id.pow 2).add continuous_const)).mem_nhds hp
+  have he : (fun u => deriv (fun t : ℝ => Real.log (t ^ 2 + a)) u)
+      =ᶠ[nhds z] (fun u => (2 * u) / (u ^ 2 + a)) := by
+    filter_upwards [hn] with u hu
+    simpa [div_eq_mul_inv, mul_comm] using ((hpder u).log (ne_of_gt hu)).deriv
+  have hl : HasDerivAt (fun u : ℝ => 2 * u) 2 z := by
+    simpa using (hasDerivAt_id z).const_mul 2
+  rw [Filter.EventuallyEq.deriv_eq he]
+  exact (hl.div (hpder z) (ne_of_gt hp)).deriv
+
+private theorem laplaceLog (x y e : ℝ) (hp : 0 < x ^ 2 + y ^ 2 + e ^ 2) :
+    deriv (fun u => deriv (fun t : ℝ => Real.log (t ^ 2 + y ^ 2 + e ^ 2)) u) x +
+      deriv (fun v => deriv (fun t : ℝ => Real.log (x ^ 2 + t ^ 2 + e ^ 2)) v) y =
+      4 * e ^ 2 / (x ^ 2 + y ^ 2 + e ^ 2) ^ 2 := by
+  rw [show (fun t : ℝ => Real.log (t ^ 2 + y ^ 2 + e ^ 2)) =
+      (fun t => Real.log (t ^ 2 + (y ^ 2 + e ^ 2))) by
+        funext t
+        rw [add_assoc],
+      show (fun t : ℝ => Real.log (x ^ 2 + t ^ 2 + e ^ 2)) =
+      (fun t => Real.log (t ^ 2 + (x ^ 2 + e ^ 2))) by
+        funext t
+        congr 1
+        ring]
+  rw [secondLog (y ^ 2 + e ^ 2) x (by linarith),
+    secondLog (x ^ 2 + e ^ 2) y (by linarith)]
+  rw [← add_assoc, ← add_assoc, add_comm (y ^ 2) (x ^ 2)]
+  rw [← add_div]
+  congr 1
   ring
 
 theorem OMA.solution : type_of% @OMA.S_mo_320347.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
-  · -- (1) Singular metric cancellation and gauge invariance
-    intro h ψ hh
-    have h1 : Real.exp (-Real.log h) * h = 1 := by
-      rw [Real.exp_neg, Real.exp_log hh, inv_mul_cancel₀ hh.ne']
-    have h2 : Real.exp (-Real.log (Real.exp ψ * h)) * (Real.exp ψ * h) = 1 := by
-      have hp : 0 < Real.exp ψ * h := mul_pos (Real.exp_pos ψ) hh
-      rw [Real.exp_neg, Real.exp_log hp, inv_mul_cancel₀ hp.ne']
-    refine ⟨h1, h2, fun φ => ?_⟩
-    rw [← Real.exp_add]; congr 1; ring
-  · -- (2) Regularized log Laplacian = 4 eps^2 / (x^2 + y^2 + eps^2)^2
-    intro x y ε hpos
-    exact lap_log_quad x y (ε ^ 2) hpos
-  · -- (3) Harmonicity of log(x^2 + y^2) away from 0
-    intro x y hne
-    have hpos : 0 < x ^ 2 + y ^ 2 := by
-      by_contra h; push Not at h
-      have hx : x = 0 := sq_eq_zero_iff.mp (by linarith [sq_nonneg x, sq_nonneg y])
-      have hy : y = 0 := sq_eq_zero_iff.mp (by linarith [sq_nonneg x, sq_nonneg y])
-      exact hne (Prod.ext hx hy)
-    have h := lap_log_quad x y 0 (by linarith)
-    simpa using h
-  · -- (4) Cup-product seminorm
-    intro V W _ _ _ _ cup w c v₁ v₂
-    refine ⟨by simp, by simp [map_smul], by simpa [map_add] using norm_add_le (cup v₁ w) (cup v₂ w), ?_⟩
-    simp [map_smul, mul_pow]
+  · intro h ψ hh
+    have normalize (a : ℝ) (ha : 0 < a) : Real.exp (-Real.log a) * a = 1 := by
+      rw [Real.exp_neg, Real.exp_log ha, inv_mul_cancel₀ (ne_of_gt ha)]
+    refine ⟨normalize h hh, normalize _ (mul_pos (Real.exp_pos ψ) hh), ?_⟩
+    intro φ
+    rw [← Real.exp_add]
+    congr 1
+    ring
+  · exact laplaceLog
+  · intro x y h
+    have hp : 0 < x ^ 2 + y ^ 2 := by
+      by_contra! hn
+      have hx : x = 0 := by nlinarith [sq_nonneg x, sq_nonneg y]
+      have hy : y = 0 := by nlinarith [sq_nonneg x, sq_nonneg y]
+      exact h (by simp [hx, hy])
+    simpa using laplaceLog x y 0 (by simpa using hp)
+  · intro V W _ _ _ _ cup w c v₁ v₂
+    dsimp only
+    refine ⟨by simp, by simp [norm_mul], ?_, ?_⟩
+    · simpa only [map_add, LinearMap.add_apply] using norm_add_le (cup v₁ w) (cup v₂ w)
+    · simp [norm_mul, mul_pow]
