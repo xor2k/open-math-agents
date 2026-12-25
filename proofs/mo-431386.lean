@@ -1,298 +1,245 @@
 import OMAStatements.S_mo_431386
+import Mathlib
 
-/-!
-# Classification of the admissible weights of affine sl_2
-
-Source: https://mathoverflow.net/questions/431386
-Credit: @Kay0k1
--/
-
+namespace OMA_Helpers
 open OMA.S_mo_431386
 
-namespace AdmProof
-
-lemma span_top {S : Set (ℤ × ℤ)} {s q : ℤ} (hq : q ≠ 0) (h1 : ((1, s) : ℤ × ℤ) ∈ S)
-    (h2 : ((1, s + q) : ℤ × ℤ) ∈ S) : ratSpan S = ⊤ := by
-  have hq' : (q : ℚ) ≠ 0 := by exact_mod_cast hq
-  have e1 : (((1 : ℤ) : ℚ), (s : ℚ)) ∈ ratSpan S := Submodule.subset_span ⟨_, h1, rfl⟩
-  have e2 : (((1 : ℤ) : ℚ), ((s + q : ℤ) : ℚ)) ∈ ratSpan S := Submodule.subset_span ⟨_, h2, rfl⟩
-  have e3 := (ratSpan S).smul_mem ((q : ℚ)⁻¹) ((ratSpan S).sub_mem e2 e1)
-  have e4 : ((0 : ℚ), (1 : ℚ)) ∈ ratSpan S := by
-    convert e3 using 1
-    ext <;> simp [hq']
+lemma span_top {S : Set (ℤ × ℤ)} {a b : ℤ} (hab : a ≠ b) (ha : ((1 : ℤ), a) ∈ S)
+    (hb : ((1 : ℤ), b) ∈ S) : ratSpan S = ⊤ := by
   rw [eq_top_iff]
-  rintro ⟨a, b⟩ -
-  have e5 := (ratSpan S).add_mem ((ratSpan S).smul_mem a e1)
-    ((ratSpan S).smul_mem (b - a * s) e4)
-  convert e5 using 1
-  ext <;> simp
+  rintro ⟨u, v⟩ -
+  have hne : (b : ℚ) - a ≠ 0 := by
+    rw [sub_ne_zero]; exact_mod_cast hab.symm
+  have h1 : ((1 : ℚ), (a : ℚ)) ∈ ratSpan S :=
+    Submodule.subset_span ⟨_, ha, by simp⟩
+  have h2 : ((1 : ℚ), (b : ℚ)) ∈ ratSpan S :=
+    Submodule.subset_span ⟨_, hb, by simp⟩
+  have h3 := (ratSpan S).add_mem ((ratSpan S).smul_mem (u - (v - a * u) / (b - a)) h1)
+    ((ratSpan S).smul_mem ((v - a * u) / (b - a)) h2)
+  convert h3 using 1
+  ext
+  · simp
+  · simp
+    field_simp
+    ring
 
 lemma real_top : ratSpan realCoroots = ⊤ :=
-  span_top (s := 0) (q := 1) one_ne_zero (Or.inl rfl) (Or.inl rfl)
+  span_top (a := 0) (b := 1) (by norm_num) (Or.inl rfl) (Or.inl rfl)
 
-/-- If the span is everything, two different translates of the coroot are integral. -/
-lemma two_integral {j k : ℂ} (h : ratSpan (integralCoroots j k) = ⊤) :
-    ∃ n m a b : ℤ, n ≠ m ∧ (j + 1) + n * (k + 2) = a ∧ (j + 1) + m * (k + 2) = b := by
-  by_contra hcon
-  push_neg at hcon
-  have key : ∃ n0 : ℤ, ∀ β ∈ integralCoroots j k, β.2 = n0 * β.1 := by
-    by_cases hex : ∃ n0 a : ℤ, (j + 1) + n0 * (k + 2) = a
-    · obtain ⟨n0, a, ha⟩ := hex
-      refine ⟨n0, ?_⟩
-      rintro ⟨e, n⟩ ⟨he, m, hm⟩
-      simp only [shifted] at hm
-      rcases he with he | he <;> simp only at he <;> subst he
-      · by_contra hne
-        exact hcon n0 n a m (fun h => hne (by simp [h])) ha (by rw [← hm]; push_cast; ring)
-      · by_contra hne
-        refine hcon n0 (-n) a (-m) (fun h => hne (by simp [h])) ha ?_
-        push_cast at hm ⊢
-        rw [← hm]; ring
-    · refine ⟨0, ?_⟩
-      rintro ⟨e, n⟩ ⟨he, m, hm⟩
-      exfalso
-      simp only [shifted] at hm
-      rcases he with he | he <;> simp only at he <;> subst he
-      · exact hex ⟨n, m, by rw [← hm]; push_cast; ring⟩
-      · refine hex ⟨-n, -m, ?_⟩
-        push_cast at hm ⊢
-        rw [← hm]; ring
-  obtain ⟨n0, hn0⟩ := key
-  have hle : ratSpan (integralCoroots j k) ≤
-      LinearMap.ker (LinearMap.snd ℚ ℚ ℚ - (n0 : ℚ) • LinearMap.fst ℚ ℚ ℚ) := by
-    refine Submodule.span_le.2 ?_
-    rintro _ ⟨β, hβ, rfl⟩
-    have := hn0 β hβ
-    simp [this]
-  rw [h, top_le_iff] at hle
-  have : ((0 : ℚ), (1 : ℚ)) ∈
-      LinearMap.ker (LinearMap.snd ℚ ℚ ℚ - (n0 : ℚ) • LinearMap.fst ℚ ℚ ℚ) := by
-    rw [hle]; trivial
-  simp at this
+lemma exists_two {S : Set (ℤ × ℤ)} (hS : S ⊆ realCoroots) (h : ratSpan S = ⊤) :
+    ∃ β ∈ S, ∃ γ ∈ S, β.1 * β.2 ≠ γ.1 * γ.2 := by
+  by_contra hc
+  push Not at hc
+  obtain rfl | ⟨β, hβ⟩ := S.eq_empty_or_nonempty
+  · have : ((1 : ℚ), (0 : ℚ)) ∈ ratSpan ∅ := h ▸ Submodule.mem_top
+    simp [ratSpan] at this
+  · let f : ℚ × ℚ →ₗ[ℚ] ℚ :=
+      LinearMap.snd ℚ ℚ ℚ - ((β.1 * β.2 : ℤ) : ℚ) • LinearMap.fst ℚ ℚ ℚ
+    have hle : ratSpan S ≤ LinearMap.ker f := by
+      refine Submodule.span_le.2 ?_
+      rintro _ ⟨γ, hγ, rfl⟩
+      have h1 := hc β hβ γ hγ
+      have h2 : γ.2 - β.1 * β.2 * γ.1 = 0 := by
+        rw [h1]
+        rcases hS hγ with h | h <;> rw [h] <;> ring
+      have h3 : (γ.2 : ℚ) - β.1 * β.2 * γ.1 = 0 := by exact_mod_cast h2
+      simpa [f] using h3
+    have : ((0 : ℚ), (1 : ℚ)) ∈ LinearMap.ker f := hle (h ▸ Submodule.mem_top)
+    simp [f] at this
+
+lemma integral_norm {j k : ℂ} {β : ℤ × ℤ} (h : β ∈ integralCoroots j k) :
+    ∃ m : ℤ, (j + 1) + ((β.1 * β.2 : ℤ) : ℂ) * (k + 2) = m := by
+  obtain ⟨h1, m, hm⟩ := h
+  unfold shifted at hm
+  rcases h1 with h | h
+  · refine ⟨m, ?_⟩
+    rw [← hm, h]; push_cast; ring
+  · refine ⟨-m, ?_⟩
+    push_cast
+    rw [← hm, h]; push_cast; ring
+
+lemma pos_one (s : ℕ) : ((1 : ℤ), (s : ℤ)) ∈ positiveRealCoroots := by
+  refine ⟨Or.inl rfl, ?_⟩
+  simp only
+  grind
+
+lemma pos_neg {q s : ℕ} (h : s < q) : ((-1 : ℤ), (q : ℤ) - s) ∈ positiveRealCoroots := by
+  refine ⟨Or.inr rfl, Or.inl ?_⟩
+  show (0 : ℤ) < q - s
+  omega
 
 lemma forward {j k : ℂ} (h : Admissible j k) :
     ∃ p q r s : ℕ, 2 ≤ p ∧ 1 ≤ q ∧ Nat.Coprime p q ∧ 1 ≤ r ∧ r < p ∧ s < q ∧
         k + 2 = (p : ℂ) / q ∧ j + 1 = (r : ℂ) - s * ((p : ℂ) / q) := by
-  obtain ⟨hdom, hsp⟩ := h
-  rw [real_top] at hsp
-  obtain ⟨n, m, a, b, hnm, ha, hb⟩ := two_integral hsp
-  obtain ⟨τ, hτ⟩ : ∃ τ : ℚ, τ = ((a - b : ℤ) : ℚ) / ((n - m : ℤ) : ℚ) := ⟨_, rfl⟩
-  have hnm' : ((n : ℂ) - m) ≠ 0 := by
-    rw [sub_ne_zero]; exact_mod_cast hnm
-  have ht : k + 2 = (τ : ℂ) := by
-    rw [hτ]; push_cast
-    rw [eq_div_iff hnm', ← ha, ← hb]; ring
-  have hq0 : (0 : ℤ) < τ.den := by exact_mod_cast τ.den_pos
-  have hqC : ((τ.den : ℤ) : ℂ) ≠ 0 := by exact_mod_cast hq0.ne'
-  have ht2 : (k + 2) * ((τ.den : ℤ) : ℂ) = (τ.num : ℂ) := by
-    rw [ht]
-    have := Rat.mul_den_eq_num τ
+  obtain ⟨hpos, hspan⟩ := h
+  rw [real_top] at hspan
+  obtain ⟨β, hβ, γ, hγ, hne⟩ := exists_two (fun _ h => h.1) hspan
+  obtain ⟨m, hm⟩ := integral_norm hβ
+  obtain ⟨m', hm'⟩ := integral_norm hγ
+  generalize β.1 * β.2 = a at *
+  generalize γ.1 * γ.2 = b at *
+  have hab : (a : ℂ) - b ≠ 0 := by rw [sub_ne_zero]; exact_mod_cast hne
+  obtain ⟨w, hw⟩ : ∃ w : ℚ, k + 2 = w := by
+    refine ⟨((m - m' : ℤ) : ℚ) / ((a - b : ℤ) : ℚ), ?_⟩
+    push_cast
+    rw [eq_div_iff hab]
+    linear_combination hm - hm'
+  have hq0 : (w.den : ℂ) ≠ 0 := by exact_mod_cast w.den_nz
+  have hqpos := w.den_pos
+  have hcop := w.reduced
+  have hw2 : k + 2 = (w.num : ℂ) / w.den := by rw [hw]; exact Rat.cast_def w
+  generalize w.num = p at *
+  generalize w.den = q at *
+  have hqz : (0 : ℤ) < q := by exact_mod_cast hqpos
+  obtain ⟨s, hs⟩ : ∃ s : ℕ, a % q = (s : ℤ) :=
+    Int.eq_ofNat_of_zero_le (Int.emod_nonneg a hqz.ne')
+  have hsq : s < q := by
+    have := Int.emod_lt_of_pos a hqz
+    rw [hs] at this
     exact_mod_cast this
-  set q : ℤ := (τ.den : ℤ) with hq
-  set P : ℤ := τ.num with hP
-  obtain ⟨s, hs⟩ : ∃ s : ℤ, s = n % q := ⟨_, rfl⟩
-  have hs0 : 0 ≤ s := hs ▸ Int.emod_nonneg _ hq0.ne'
-  have hsq : s < q := hs ▸ Int.emod_lt_of_pos _ hq0
-  have hn : n = s + q * (n / q) := by rw [hs]; exact (Int.emod_add_mul_ediv n q).symm
-  obtain ⟨R, hR⟩ : ∃ R : ℤ, R = a - (n / q) * P := ⟨_, rfl⟩
-  have hx : (j + 1) + s * (k + 2) = R := by
-    have hnC : (n : ℂ) = s + q * ((n / q : ℤ) : ℂ) := by exact_mod_cast hn
-    rw [hR]; push_cast
-    rw [← ha, ← ht2, hnC]; ring
-  -- values on the integral coroots
-  have v1 : ∀ c : ℕ, 0 < R + c * P := by
-    intro c
-    by_contra hle
-    push_neg at hle
-    have hpos : ((1, s + q * c) : ℤ × ℤ) ∈ positiveRealCoroots := by
-      refine ⟨Or.inl rfl, ?_⟩
-      have : 0 ≤ s + q * c := by positivity
-      rcases this.lt_or_eq with h | h
-      · exact Or.inl h
-      · exact Or.inr ⟨h.symm, rfl⟩
-    refine hdom _ hpos (-(R + c * P)).toNat ?_
-    have e : (((-(R + c * P)).toNat : ℤ) : ℂ) = ((-(R + c * P) : ℤ) : ℂ) := by
-      rw [Int.toNat_of_nonneg (by linarith)]
-    have e' : (((-(R + c * P)).toNat : ℕ) : ℂ) = ((-(R + c * P) : ℤ) : ℂ) := by
-      rw [← e]; push_cast; rfl
-    rw [e']
-    simp only [shifted]
-    push_cast
-    rw [← hx, ← ht2]; ring
-  have v2 : 0 < P - R := by
-    by_contra hle
-    push_neg at hle
-    have hpos : ((-1, q - s) : ℤ × ℤ) ∈ positiveRealCoroots :=
-      ⟨Or.inr rfl, Or.inl (by simp only; linarith)⟩
-    refine hdom _ hpos (-(P - R)).toNat ?_
-    have e : (((-(P - R)).toNat : ℤ) : ℂ) = ((-(P - R) : ℤ) : ℂ) := by
-      rw [Int.toNat_of_nonneg (by linarith)]
-    have e' : (((-(P - R)).toNat : ℕ) : ℂ) = ((-(P - R) : ℤ) : ℂ) := by
-      rw [← e]; push_cast; rfl
-    rw [e']
-    simp only [shifted]
-    push_cast
-    rw [← hx, ← ht2]; ring
-  have hR1 : 0 < R := by simpa using v1 0
-  have hP2 : 2 ≤ P := by linarith
-  have cP : ((P.toNat : ℕ) : ℂ) = (P : ℂ) := by
-    have : ((P.toNat : ℤ)) = P := Int.toNat_of_nonneg (by linarith)
-    exact_mod_cast congrArg (Int.cast : ℤ → ℂ) this
-  have cR : ((R.toNat : ℕ) : ℂ) = (R : ℂ) := by
-    have : ((R.toNat : ℤ)) = R := Int.toNat_of_nonneg (by linarith)
-    exact_mod_cast congrArg (Int.cast : ℤ → ℂ) this
-  have cs : ((s.toNat : ℕ) : ℂ) = (s : ℂ) := by
-    have : ((s.toNat : ℤ)) = s := Int.toNat_of_nonneg hs0
-    exact_mod_cast congrArg (Int.cast : ℤ → ℂ) this
-  have cq : ((τ.den : ℕ) : ℂ) = (q : ℂ) := by rw [hq]; push_cast; rfl
-  have hk : k + 2 = (P : ℂ) / q := by rw [eq_div_iff hqC]; exact ht2
-  refine ⟨P.toNat, τ.den, R.toNat, s.toNat, by omega, by omega, ?_, by omega, by omega, by omega,
-    ?_, ?_⟩
-  · have := τ.reduced
-    have e : τ.num.natAbs = P.toNat := by omega
-    rwa [e] at this
-  · rw [cP, cq, hk]
-  · rw [cP, cq, cR, cs, ← hk, ← hx]; ring
+  have hdiv := Int.emod_add_mul_ediv a q
+  rw [hs] at hdiv
+  obtain ⟨r, hr⟩ : ∃ r : ℤ, r = m - (a / q) * p := ⟨_, rfl⟩
+  have hkq : (q : ℂ) * (k + 2) = p := by rw [hw2]; field_simp
+  have hx : j + 1 = (r : ℂ) - s * (k + 2) := by
+    have h1 : (a : ℂ) = s + q * ((a / q : ℤ) : ℂ) := by exact_mod_cast hdiv.symm
+    rw [h1] at hm
+    rw [hr]; push_cast
+    linear_combination hm - ((a / q : ℤ) : ℂ) * hkq
+  have hr1 : 1 ≤ r := by
+    by_contra hc
+    obtain ⟨n, hn⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ -r by omega)
+    refine hpos (1, s) (pos_one s) n ?_
+    have : -(r : ℂ) = n := by exact_mod_cast hn
+    simp only [shifted]; push_cast
+    linear_combination hx - this
+  have hrp : r < p := by
+    by_contra hc
+    obtain ⟨n, hn⟩ := Int.eq_ofNat_of_zero_le (show 0 ≤ r - p by omega)
+    refine hpos (-1, q - s) (pos_neg hsq) n ?_
+    have : (r : ℂ) - p = n := by exact_mod_cast hn
+    simp only [shifted]; push_cast
+    linear_combination -hx - this + hkq
+  clear hr
+  lift r to ℕ using by omega
+  lift p to ℕ using by omega
+  refine ⟨p, q, r, s, by omega, hqpos, by simpa using hcop, by omega, by omega, hsq, ?_, ?_⟩
+  · simpa using hw2
+  · rw [hx, hw2]; simp
 
 lemma backward {j k : ℂ} {p q r s : ℕ} (hq : 1 ≤ q) (hc : Nat.Coprime p q)
     (hr : 1 ≤ r) (hrp : r < p) (hs : s < q) (hk : k + 2 = (p : ℂ) / q)
     (hj : j + 1 = (r : ℂ) - s * ((p : ℂ) / q)) : Admissible j k := by
-  have hqC : (q : ℂ) ≠ 0 := by exact_mod_cast (by omega : q ≠ 0)
-  have hcZ : IsCoprime (q : ℤ) (p : ℤ) := (Nat.isCoprime_iff_coprime.2 hc).symm
-  have hp0 : (0 : ℤ) < p := by exact_mod_cast (by omega : 0 < p)
-  have hq0 : (0 : ℤ) < q := by exact_mod_cast hq
+  have hq0 : (q : ℂ) ≠ 0 := by exact_mod_cast (by omega : q ≠ 0)
+  have hkq : (q : ℂ) * (k + 2) = p := by rw [hk]; field_simp
+  rw [← hk] at hj
+  have hci : IsCoprime (q : ℤ) (p : ℤ) := Nat.isCoprime_iff_coprime.2 hc.symm
+  have hqz : (0 : ℤ) < q := by omega
   constructor
-  · rintro ⟨e, n⟩ ⟨he, hpos⟩ m hm
-    simp only [shifted, hk, hj] at hm
-    rcases he with he | he <;> simp only at he hpos <;> subst he
-    · have h1 : (n - s) * (p : ℤ) = -(m + r) * q := by
-        have : ((n : ℂ) - s) * p = -(m + r) * q := by
-          field_simp at hm
-          push_cast at hm
-          linear_combination hm
+  · rintro ⟨a, n⟩ ⟨ha, hn⟩ m hm
+    simp only [shifted] at hm
+    simp only at hn
+    rcases ha with ha | ha <;> simp only at ha <;> subst ha
+    · have h1 : (q : ℤ) * r + (n - s) * p = -m * q := by
+        have : (q : ℂ) * r + (n - s) * p = -m * q := by
+          rw [← hkq]; push_cast at hm
+          linear_combination (q : ℂ) * hm - (q : ℂ) * hj
         exact_mod_cast this
-      obtain ⟨c, hc'⟩ : (q : ℤ) ∣ n - s :=
-        hcZ.dvd_of_dvd_mul_right (Dvd.intro_left _ h1.symm)
-      rw [hc'] at h1
-      have h2 : c * p = -(m + r : ℤ) := by
-        have : (q : ℤ) * (c * p) = q * (-(m + r : ℤ)) := by linarith
-        exact mul_left_cancel₀ hq0.ne' this
-      have h3 : c < 0 := by
-        by_contra hge
-        push_neg at hge
-        have := mul_nonneg hge hp0.le
-        have : (1 : ℤ) ≤ r := by exact_mod_cast hr
-        have : (0 : ℤ) ≤ m := by positivity
-        linarith
-      have h4 : (q : ℤ) * c ≤ q * (-1) := mul_le_mul_of_nonneg_left (by omega) hq0.le
-      have h5 : (s : ℤ) < q := by exact_mod_cast hs
-      rcases hpos with h | h <;> omega
-    · have h1 : (n + s) * (p : ℤ) = (r - m) * q := by
-        have : ((n : ℂ) + s) * p = (r - m) * q := by
-          field_simp at hm
-          push_cast at hm
-          linear_combination hm
+      obtain ⟨l, hl⟩ : (q : ℤ) ∣ n - s :=
+        hci.dvd_of_dvd_mul_right ⟨-m - r, by linear_combination h1⟩
+      have h2 : (r : ℤ) + l * p = -m := by
+        apply mul_left_cancel₀ hqz.ne'
+        rw [hl] at h1; linear_combination h1
+      have h3 : 0 ≤ l := by
+        by_contra hc
+        have : (q : ℤ) * l ≤ q * (-1) := by gcongr; omega
+        omega
+      have : 0 ≤ l * (p : ℤ) := by positivity
+      omega
+    · have h1 : -(q : ℤ) * r + (n + s) * p = -m * q := by
+        have : -(q : ℂ) * r + (n + s) * p = -m * q := by
+          rw [← hkq]; push_cast at hm
+          linear_combination (q : ℂ) * hm + (q : ℂ) * hj
         exact_mod_cast this
-      obtain ⟨c, hc'⟩ : (q : ℤ) ∣ n + s :=
-        hcZ.dvd_of_dvd_mul_right (Dvd.intro_left _ h1.symm)
-      rw [hc'] at h1
-      have h2 : c * p = (r - m : ℤ) := by
-        have : (q : ℤ) * (c * p) = q * (r - m : ℤ) := by linarith
-        exact mul_left_cancel₀ hq0.ne' this
-      have hn : 0 < n := by
-        rcases hpos with h | h
-        · exact h
-        · exact absurd h.2 (by decide)
-      have h3 : 0 < c := by
-        have h6 : 0 < (q : ℤ) * c := by rw [← hc']; positivity
-        exact (pos_iff_pos_of_mul_pos h6).1 hq0
-      have h4 : (1 : ℤ) * p ≤ c * p := mul_le_mul_of_nonneg_right (by omega) hp0.le
-      have : (r : ℤ) < p := by exact_mod_cast hrp
-      have : (0 : ℤ) ≤ m := by positivity
-      linarith
+      obtain ⟨l, hl⟩ : (q : ℤ) ∣ n + s :=
+        hci.dvd_of_dvd_mul_right ⟨-m + r, by linear_combination h1⟩
+      have h2 : -(r : ℤ) + l * p = -m := by
+        apply mul_left_cancel₀ hqz.ne'
+        rw [hl] at h1; linear_combination h1
+      have h3 : 1 ≤ l := by
+        by_contra hc
+        have : (q : ℤ) * l ≤ q * 0 := by gcongr; omega
+        omega
+      have : 1 * (p : ℤ) ≤ l * p := by gcongr
+      omega
   · rw [real_top]
-    refine span_top (s := (s : ℤ)) (q := (q : ℤ)) hq0.ne' ⟨Or.inl rfl, (r : ℤ), ?_⟩
-      ⟨Or.inl rfl, (r + p : ℤ), ?_⟩
-    · simp only [shifted, hk, hj]; push_cast; ring
-    · simp only [shifted, hk, hj]; push_cast; field_simp; ring
+    refine span_top (a := s) (b := s + q) (by omega) ⟨Or.inl rfl, r, ?_⟩ ⟨Or.inl rfl, r + p, ?_⟩
+    · simp only [shifted]; push_cast; linear_combination hj
+    · simp only [shifted]; push_cast; linear_combination hj + hkq
 
-lemma uniq {p q p' q' : ℕ} (hq : 1 ≤ q) (hq' : 1 ≤ q') (hc : Nat.Coprime p q)
+lemma frac_unique {p q p' q' : ℕ} (hq : 1 ≤ q) (hq' : 1 ≤ q') (hc : Nat.Coprime p q)
     (hc' : Nat.Coprime p' q') (h : (p : ℂ) / q = (p' : ℂ) / q') : p = p' ∧ q = q' := by
-  have h1 : (q : ℂ) ≠ 0 := by exact_mod_cast (by omega : q ≠ 0)
-  have h2 : (q' : ℂ) ≠ 0 := by exact_mod_cast (by omega : q' ≠ 0)
-  rw [div_eq_div_iff h1 h2] at h
-  have h3 : p * q' = p' * q := by exact_mod_cast h
-  have h4 : q ∣ q' := hc.symm.dvd_of_dvd_mul_left (Dvd.intro_left _ h3.symm)
-  have h5 : q' ∣ q := hc'.symm.dvd_of_dvd_mul_left (Dvd.intro_left _ h3)
-  have h6 := Nat.dvd_antisymm h4 h5
-  subst h6
-  exact ⟨Nat.eq_of_mul_eq_mul_right (by omega) h3, rfl⟩
-
-lemma at_level {p q : ℕ} (hq : 1 ≤ q) (hc : Nat.Coprime p q) (j : ℂ) :
-    Admissible j ((p : ℂ) / q - 2) ↔
-      ∃ r s : ℕ, 1 ≤ r ∧ r < p ∧ s < q ∧ j + 1 = (r : ℂ) - s * ((p : ℂ) / q) := by
-  constructor
-  · intro h
-    obtain ⟨p', q', r, s, -, hq', hc', hr, hrp, hs, hk, hj⟩ := forward h
-    rw [sub_add_cancel] at hk
-    obtain ⟨rfl, rfl⟩ := uniq hq hq' hc hc' hk
-    exact ⟨r, s, hr, hrp, hs, hj⟩
-  · rintro ⟨r, s, hr, hrp, hs, hj⟩
-    exact backward hq hc hr hrp hs (by ring) hj
+  have h0 : (q : ℂ) ≠ 0 := by exact_mod_cast (by omega : q ≠ 0)
+  have h0' : (q' : ℂ) ≠ 0 := by exact_mod_cast (by omega : q' ≠ 0)
+  rw [div_eq_div_iff h0 h0'] at h
+  have h1 : p * q' = p' * q := by exact_mod_cast h
+  have e : q = q' := Nat.dvd_antisymm
+    (hc.symm.dvd_of_dvd_mul_left ⟨p', by rw [h1]; ring⟩)
+    (hc'.symm.dvd_of_dvd_mul_left ⟨p, by rw [← h1]; ring⟩)
+  subst e
+  exact ⟨Nat.eq_of_mul_eq_mul_right (by omega) h1, rfl⟩
 
 lemma count {p q : ℕ} (hq : 1 ≤ q) (hc : Nat.Coprime p q) :
     {j : ℂ | Admissible j ((p : ℂ) / q - 2)}.ncard = (p - 1) * q := by
-  have hqC : (q : ℂ) ≠ 0 := by exact_mod_cast (by omega : q ≠ 0)
+  have hq0 : (q : ℂ) ≠ 0 := by exact_mod_cast (by omega : q ≠ 0)
   let f : ℕ × ℕ → ℂ := fun x => (x.1 : ℂ) - x.2 * ((p : ℂ) / q) - 1
-  have hset : {j : ℂ | Admissible j ((p : ℂ) / q - 2)} =
-      f '' ((Finset.Ico 1 p ×ˢ Finset.range q : Finset (ℕ × ℕ)) : Set (ℕ × ℕ)) := by
+  let S : Set (ℕ × ℕ) := ((Finset.Ico 1 p ×ˢ Finset.range q : Finset (ℕ × ℕ)) : Set (ℕ × ℕ))
+  have he : {j : ℂ | Admissible j ((p : ℂ) / q - 2)} = f '' S := by
     ext j
-    simp only [Set.mem_setOf_eq, at_level hq hc, Set.mem_image, Finset.coe_product,
-      Set.mem_prod, Finset.mem_coe, Finset.mem_Ico, Finset.mem_range, Prod.exists]
+    simp only [f, S, Set.mem_ofPred_eq, Set.mem_image, Finset.mem_coe, Finset.mem_product,
+      Finset.mem_Ico, Finset.mem_range, Prod.exists]
     constructor
-    · rintro ⟨r, s, hr, hrp, hs, hj⟩
-      exact ⟨r, s, ⟨⟨hr, hrp⟩, hs⟩, by simp only [f]; rw [← hj]; ring⟩
-    · rintro ⟨r, s, ⟨⟨hr, hrp⟩, hs⟩, hj⟩
-      exact ⟨r, s, hr, hrp, hs, by rw [← hj]; simp only [f]; ring⟩
-  have hinj : Set.InjOn f ((Finset.Ico 1 p ×ˢ Finset.range q : Finset (ℕ × ℕ)) : Set (ℕ × ℕ)) := by
-    rintro ⟨r, s⟩ h1 ⟨r', s'⟩ h2 h
-    simp only [Finset.coe_product, Set.mem_prod, Finset.mem_coe, Finset.mem_Ico,
-      Finset.mem_range] at h1 h2
-    simp only [f] at h
-    have e : ((s : ℤ) - s') * p = (r - r') * q := by
-      have : ((s : ℂ) - s') * p = (r - r') * q := by
-        field_simp at h
-        linear_combination -h
+    · intro h
+      obtain ⟨p', q', r, s, h2, h1, hc', hr, hrp, hs, hk, hj⟩ := forward h
+      obtain ⟨rfl, rfl⟩ := frac_unique hq h1 hc hc' (by rw [← hk]; ring)
+      exact ⟨r, s, ⟨⟨hr, hrp⟩, hs⟩, by rw [← hj]; ring⟩
+    · rintro ⟨r, s, ⟨⟨hr, hrp⟩, hs⟩, rfl⟩
+      exact backward hq hc hr hrp hs (by ring) (by ring)
+  have hinj : Set.InjOn f S := by
+    rintro ⟨r, s⟩ h ⟨r', s'⟩ h' heq
+    simp only [S, Finset.mem_coe, Finset.mem_product, Finset.mem_Ico, Finset.mem_range] at h h'
+    simp only [f] at heq
+    have h1 : ((r : ℤ) - r') * q = (s - s') * p := by
+      have : ((r : ℂ) - r') * q = (s - s') * p := by
+        field_simp at heq
+        linear_combination heq
       exact_mod_cast this
-    have hcZ : IsCoprime (q : ℤ) (p : ℤ) := (Nat.isCoprime_iff_coprime.2 hc).symm
-    have hd : (q : ℤ) ∣ (s : ℤ) - s' := hcZ.dvd_of_dvd_mul_right (Dvd.intro_left _ e.symm)
-    have hz : (s : ℤ) - s' = 0 := by
-      refine Int.eq_zero_of_abs_lt_dvd hd ?_
-      rw [abs_lt]; omega
-    rw [hz, zero_mul] at e
-    have hq0 : (q : ℤ) ≠ 0 := by omega
-    have : (r : ℤ) - r' = 0 := (mul_eq_zero.1 e.symm).resolve_right hq0
+    have hci : IsCoprime (q : ℤ) (p : ℤ) := Nat.isCoprime_iff_coprime.2 hc.symm
+    have h2 : (q : ℤ) ∣ s - s' :=
+      hci.dvd_of_dvd_mul_right ⟨r - r', by linear_combination -h1⟩
+    have h3 : (s : ℤ) - s' = 0 :=
+      Int.eq_zero_of_abs_lt_dvd h2 (by rw [abs_lt]; omega)
+    rw [h3, zero_mul] at h1
+    have h4 : (r : ℤ) - r' = 0 := by
+      rcases mul_eq_zero.1 h1 with h | h <;> omega
     ext <;> simp only <;> omega
-  rw [hset, Set.ncard_image_of_injOn hinj, Set.ncard_coe_finset]
+  rw [he, Set.InjOn.ncard_image hinj, Set.ncard_coe_finset]
   simp
 
-end AdmProof
+end OMA_Helpers
 
-open AdmProof in
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_431386.main := by
-  refine ⟨fun j k => ⟨forward, ?_⟩, fun p q _ hq hc => count hq hc, fun k j => ?_⟩
-  · rintro ⟨p, q, r, s, -, hq, hc, hr, hrp, hs, hk, hj⟩
+  refine ⟨fun j k => ⟨forward, ?_⟩, fun p q _ hq hc => count hq hc, fun k j => ⟨fun h => ?_, ?_⟩⟩
+  · rintro ⟨p, q, r, s, _, hq, hc, hr, hrp, hs, hk, hj⟩
     exact backward hq hc hr hrp hs hk hj
-  · have h := at_level (p := k + 2) (q := 1) le_rfl (Nat.coprime_one_right _) j
-    have e : (((k + 2 : ℕ) : ℂ) / ((1 : ℕ) : ℂ) - 2) = k := by push_cast; ring
-    rw [e] at h
-    rw [h]
-    constructor
-    · rintro ⟨r, s, hr, hrp, hs, hj⟩
-      obtain rfl : s = 0 := by omega
-      refine ⟨r - 1, by omega, ?_⟩
-      rw [Nat.cast_sub hr]
-      push_cast at hj ⊢
-      linear_combination hj
-    · rintro ⟨m, hm, rfl⟩
-      exact ⟨m + 1, 0, by omega, by omega, by omega, by push_cast; ring⟩
+  · obtain ⟨p, q, r, s, h2, h1, hc, hr, hrp, hs, hk, hj⟩ := forward h
+    obtain ⟨rfl, rfl⟩ := frac_unique (p := k + 2) (q := 1) le_rfl h1 (by simp) hc
+      (by rw [← hk]; push_cast; ring)
+    obtain rfl : s = 0 := by omega
+    refine ⟨r - 1, by omega, ?_⟩
+    push_cast [Nat.cast_sub hr]
+    linear_combination hj
+  · rintro ⟨m, hm, rfl⟩
+    exact backward (p := k + 2) (q := 1) (r := m + 1) (s := 0) le_rfl (by simp) (by omega)
+      (by omega) (by omega) (by push_cast; ring) (by push_cast; ring)

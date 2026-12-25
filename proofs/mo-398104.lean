@@ -1,406 +1,208 @@
 import OMAStatements.S_mo_398104
+import Mathlib
 
-open OMA.S_mo_398104
-open Ordinal Order
+namespace OMA_Helpers
+open OMA.S_mo_398104 Ordinal Order
 
-namespace OMA.P398104
+theorem close {ι : Type} [Countable ι] (S : ι → Set Ordinal.{0}) (β : Ordinal.{0}) (hβ : β < ω₁) :
+    ∃ δ, β < δ ∧ δ < ω₁ ∧ IsSuccLimit δ ∧
+      ∀ i, (∀ γ < ω₁, ∃ α, γ < α ∧ α < ω₁ ∧ α ∈ S i) → ∀ γ < δ, ∃ α, γ < α ∧ α < δ ∧ α ∈ S i := by
+  have hl : IsSuccLimit (ω₁ : Ordinal.{0}) := Cardinal.isSuccLimit_omega 1
+  have key : ∀ b : Set.Iio (ω₁ : Ordinal.{0}), ∃ b' : Set.Iio (ω₁ : Ordinal.{0}), b.1 < b'.1 ∧
+      ∀ i, (∀ γ < ω₁, ∃ α, γ < α ∧ α < ω₁ ∧ α ∈ S i) → ∃ α, b.1 < α ∧ α < b'.1 ∧ α ∈ S i := by
+    rintro ⟨b, hb⟩
+    have h1 : ∀ i, ∃ a, a < ω₁ ∧
+        ((∀ γ < ω₁, ∃ α, γ < α ∧ α < ω₁ ∧ α ∈ S i) → b < a ∧ a ∈ S i) := by
+      intro i
+      by_cases h : ∀ γ < ω₁, ∃ α, γ < α ∧ α < ω₁ ∧ α ∈ S i
+      · obtain ⟨α, h1, h2, h3⟩ := h b hb
+        exact ⟨α, h2, fun _ => ⟨h1, h3⟩⟩
+      · exact ⟨b, hb, fun h' => absurd h' h⟩
+    choose a ha ha' using h1
+    refine ⟨⟨max (succ b) (succ (⨆ i, a i)), max_lt (hl.succ_lt hb)
+      (hl.succ_lt (iSup_lt_omega_one ha))⟩, lt_max_of_lt_left (lt_succ b), fun i hi => ?_⟩
+    exact ⟨a i, (ha' i hi).1, lt_max_of_lt_right (lt_succ_iff.2 (Ordinal.le_iSup a i)),
+      (ha' i hi).2⟩
+  choose f hf hf' using key
+  let u : ℕ → Set.Iio (ω₁ : Ordinal.{0}) := fun n => f^[n] ⟨β, hβ⟩
+  have hu : ∀ n, u (n + 1) = f (u n) := fun n => Function.iterate_succ_apply' f n _
+  have hlt : ∀ n, (u n).1 < ⨆ n, (u n).1 := fun n =>
+    lt_of_lt_of_le (by rw [hu]; exact hf _) (Ordinal.le_iSup (fun n => (u n).1) (n + 1))
+  refine ⟨⨆ n, (u n).1, hlt 0, iSup_lt_omega_one fun n => (u n).2, ?_, ?_⟩
+  · rw [Ordinal.isSuccLimit_iff, isSuccPrelimit_iff_succ_lt]
+    refine ⟨(lt_of_le_of_lt zero_le (hlt 0)).ne', fun c hc => ?_⟩
+    obtain ⟨n, hn⟩ := Ordinal.lt_iSup_iff.1 hc
+    exact lt_of_le_of_lt (succ_le_of_lt hn) (hlt n)
+  · intro i hi γ hγ
+    obtain ⟨n, hn⟩ := Ordinal.lt_iSup_iff.1 hγ
+    obtain ⟨α, h1, h2, h3⟩ := hf' (u n) i hi
+    refine ⟨α, hn.trans h1, ?_, h3⟩
+    rw [← hu] at h2
+    exact h2.trans (hlt _)
 
-section core
+theorem stab {ι : Type} [Countable ι] (S : ι → Set Ordinal.{0}) :
+    ∃ β < (ω₁ : Ordinal.{0}), ∀ i, (∀ γ < ω₁, ∃ α, γ < α ∧ α < ω₁ ∧ α ∈ S i) ∨
+      ∀ α, β < α → α < ω₁ → α ∉ S i := by
+  have h : ∀ i, ∃ b < (ω₁ : Ordinal.{0}), (∀ γ < ω₁, ∃ α, γ < α ∧ α < ω₁ ∧ α ∈ S i) ∨
+      ∀ α, b < α → α < ω₁ → α ∉ S i := by
+    intro i
+    by_cases h : ∀ γ < ω₁, ∃ α, γ < α ∧ α < ω₁ ∧ α ∈ S i
+    · exact ⟨0, (Cardinal.isSuccLimit_omega 1).bot_lt, Or.inl h⟩
+    · push Not at h
+      obtain ⟨g, hg, h⟩ := h
+      exact ⟨g, hg, Or.inr h⟩
+  choose b hb hb' using h
+  refine ⟨⨆ i, b i, iSup_lt_omega_one hb, fun i => (hb' i).imp id fun h α h1 => ?_⟩
+  exact h α (lt_of_le_of_lt (Ordinal.le_iSup b i) h1)
 
-variable {K J : Type} [Countable J] (F : K → K) (bit : J → K → Bool) (c : Ordinal.{0} → K)
+variable {n : ℕ} {P : Program n} {x : ℕ → Bool}
 
-theorem add_one_lt' {a l : Ordinal.{0}} (hl : IsSuccLimit l) (ha : a < l) : a + 1 < l := by
-  rw [Ordinal.add_one_eq_succ]
-  exact hl.succ_lt ha
-
-/-- A limsup over the times below a + η only depends on the times a + α with α below η. -/
-theorem tail_iff (a : Ordinal.{0}) {η : Ordinal.{0}} (hη : IsSuccLimit η) (p : Ordinal.{0} → Prop) :
-    (∀ β < a + η, ∃ α, β < α ∧ α < a + η ∧ p α) ↔ (∀ β < η, ∃ α, β < α ∧ α < η ∧ p (a + α)) := by
-  constructor
-  · intro h β hβ
-    obtain ⟨α, h1, h2, h3⟩ := h (a + β) ((add_lt_add_iff_left a).2 hβ)
-    have ha : a ≤ α := le_trans le_self_add h1.le
-    have e := Ordinal.add_sub_cancel_of_le ha
-    refine ⟨α - a, ?_, ?_, ?_⟩
-    · rw [← add_lt_add_iff_left a, e]
-      exact h1
-    · rw [← add_lt_add_iff_left a, e]
-      exact h2
-    · rw [e]
-      exact h3
-  · intro h β hβ
-    have hβ' : β - a < η := by
-      by_cases hab : a ≤ β
-      · exact (Ordinal.sub_lt_of_le hab).2 hβ
-      · have h0 : β - a = 0 := Ordinal.sub_eq_zero_iff_le.2 (not_le.1 hab).le
-        rw [h0]
-        exact hη.bot_lt
-    obtain ⟨α, h1, h2, h3⟩ := h (β - a) hβ'
-    exact ⟨a + α, lt_of_le_of_lt (Ordinal.le_add_sub β a) ((add_lt_add_iff_left a).2 h1),
-      (add_lt_add_iff_left a).2 h2, h3⟩
-
-/-- Equal configurations have equal futures. -/
-theorem tail_det (hS : ∀ α, c (α + 1) = F (c α))
-    (hL : ∀ l, IsSuccLimit l → ∀ j,
-      (bit j (c l) = true ↔ ∀ β < l, ∃ α, β < α ∧ α < l ∧ bit j (c α) = true))
-    (hE : ∀ l l', IsSuccLimit l → IsSuccLimit l' → (∀ j, bit j (c l) = bit j (c l')) → c l = c l')
-    (a b : Ordinal.{0}) (hab : c a = c b) (η : Ordinal.{0}) : c (a + η) = c (b + η) := by
-  induction η using Ordinal.limitRecOn with
-  | zero =>
-    rw [add_zero, add_zero]
-    exact hab
-  | add_one o ih => rw [← add_assoc, ← add_assoc, hS, hS, ih]
-  | limit o ho ih =>
-    apply hE _ _ (isSuccLimit_add a ho) (isSuccLimit_add b ho)
-    intro j
-    have h1 : (bit j (c (a + o)) = true) ↔
-        ∀ β < o, ∃ α, β < α ∧ α < o ∧ bit j (c (a + α)) = true :=
-      (hL _ (isSuccLimit_add a ho) j).trans (tail_iff a ho _)
-    have h2 : (bit j (c (b + o)) = true) ↔
-        ∀ β < o, ∃ α, β < α ∧ α < o ∧ bit j (c (b + α)) = true :=
-      (hL _ (isSuccLimit_add b ho) j).trans (tail_iff b ho _)
-    apply Bool.eq_iff_iff.2
-    rw [h1, h2]
-    constructor
-    · intro H β hβ
-      obtain ⟨α, x1, x2, x3⟩ := H β hβ
-      exact ⟨α, x1, x2, by rw [← ih α x2]; exact x3⟩
-    · intro H β hβ
-      obtain ⟨α, x1, x2, x3⟩ := H β hβ
-      exact ⟨α, x1, x2, by rw [ih α x2]; exact x3⟩
-
-/-- The configuration at the first uncountable time already occurs at a countable limit time,
-as late as we wish. -/
-theorem reflect
-    (hL : ∀ l, IsSuccLimit l → ∀ j,
-      (bit j (c l) = true ↔ ∀ β < l, ∃ α, β < α ∧ α < l ∧ bit j (c α) = true))
-    (hE : ∀ l l', IsSuccLimit l → IsSuccLimit l' → (∀ j, bit j (c l) = bit j (c l')) → c l = c l')
-    (γ₀ : Ordinal.{0}) (hγ₀ : γ₀ < ω₁) :
-    ∃ δ : Ordinal.{0}, γ₀ < δ ∧ δ < ω₁ ∧ IsSuccLimit δ ∧ c δ = c ω₁ ∧
-      ∀ j, bit j (c ω₁) = false → ∀ α, δ ≤ α → α < ω₁ → bit j (c α) = false := by
-  have hW : IsSuccLimit (ω₁ : Ordinal.{0}) := Cardinal.isSuccLimit_omega 1
-  have key : ∀ (j : J) (γ : Ordinal.{0}), ∃ w : Ordinal.{0}, w < ω₁ ∧
-      (bit j (c ω₁) = true → γ < ω₁ → γ < w ∧ bit j (c w) = true) ∧
-      (bit j (c ω₁) = false → ∀ α, w < α → α < ω₁ → bit j (c α) = false) := by
-    intro j γ
-    by_cases hb : bit j (c ω₁) = true
-    · by_cases hγ : γ < ω₁
-      · obtain ⟨α, h1, h2, h3⟩ := (hL _ hW j).1 hb γ hγ
-        exact ⟨α, h2, fun _ _ => ⟨h1, h3⟩, fun h => by rw [hb] at h; exact Bool.noConfusion h⟩
-      · exact ⟨0, hW.bot_lt, fun _ h => absurd h hγ,
-          fun h => by rw [hb] at h; exact Bool.noConfusion h⟩
-    · have hn : ¬ (∀ β < ω₁, ∃ α, β < α ∧ α < ω₁ ∧ bit j (c α) = true) :=
-        fun H => hb ((hL _ hW j).2 H)
-      push_neg at hn
-      obtain ⟨β, hβ, hβ2⟩ := hn
-      refine ⟨β, hβ, fun h => absurd h hb, fun _ α h1 h2 => ?_⟩
-      have h3 := hβ2 α h1 h2
-      simpa using h3
-  choose w hw1 hw2 hw3 using key
-  obtain ⟨h, hdef⟩ : ∃ h : Ordinal.{0} → Ordinal.{0},
-      ∀ γ, h γ = max (γ + 1) (⨆ j : J, (w j γ + 1)) := ⟨_, fun γ => rfl⟩
-  have hh : ∀ γ, γ < ω₁ → h γ < ω₁ := by
-    intro γ hγ
-    rw [hdef]
-    exact max_lt (add_one_lt' hW hγ)
-      (Ordinal.iSup_lt_omega_one fun j => add_one_lt' hW (hw1 j γ))
-  have hgt : ∀ γ, γ < h γ := by
-    intro γ
-    rw [hdef]
-    exact lt_of_lt_of_le (Order.lt_add_one_iff.2 le_rfl) (le_max_left _ _)
-  have hwlt : ∀ j γ, w j γ < h γ := by
-    intro j γ
-    rw [hdef]
-    exact lt_of_lt_of_le (Order.lt_add_one_iff.2 le_rfl)
-      (le_trans (Ordinal.le_iSup (fun j => w j γ + 1) j) (le_max_right _ _))
-  obtain ⟨f, f0, fs⟩ : ∃ f : ℕ → Ordinal.{0}, f 0 = γ₀ ∧ ∀ k, f (k + 1) = h (f k) :=
-    ⟨fun k => Nat.rec γ₀ (fun _ y => h y) k, rfl, fun k => rfl⟩
-  have hf : ∀ k, f k < ω₁ := by
-    intro k
-    induction k with
-    | zero =>
-      rw [f0]
-      exact hγ₀
-    | succ k ih =>
-      rw [fs]
-      exact hh _ ih
-  have hmono : ∀ k, f k < f (k + 1) := fun k => by
-    rw [fs]
-    exact hgt _
-  have hwf : ∀ j k, w j (f k) < f (k + 1) := fun j k => by
-    rw [fs]
-    exact hwlt j (f k)
-  have hle : ∀ k, f k ≤ ⨆ k, f k := Ordinal.le_iSup f
-  have hlt : ∀ a, a < ⨆ k, f k → ∃ k, a < f k := fun a ha => Ordinal.lt_iSup_iff.1 ha
-  have hδ1 : (⨆ k, f k) < ω₁ := Ordinal.iSup_lt_omega_one hf
-  have hδlim : IsSuccLimit (⨆ k, f k) := by
-    refine Ordinal.isSuccLimit_iff.2 ⟨?_, Order.isSuccPrelimit_of_succ_lt fun a ha => ?_⟩
-    · exact (lt_of_le_of_lt zero_le (lt_of_lt_of_le (hmono 0) (hle (0 + 1)))).ne'
-    · obtain ⟨k, hk⟩ := hlt a ha
-      exact lt_of_le_of_lt (Order.succ_le_of_lt hk) (lt_of_lt_of_le (hmono k) (hle (k + 1)))
-  have hwδ : ∀ j, w j (f 0) < ⨆ k, f k := fun j => lt_of_lt_of_le (hwf j 0) (hle (0 + 1))
-  have hbits : ∀ j, bit j (c (⨆ k, f k)) = bit j (c ω₁) := by
-    intro j
-    by_cases hb : bit j (c ω₁) = true
-    · rw [hb]
-      refine (hL _ hδlim j).2 fun β hβ => ?_
-      obtain ⟨k, hk⟩ := hlt β hβ
-      obtain ⟨g1, g2⟩ := hw2 j (f k) hb (hf k)
-      exact ⟨w j (f k), lt_trans hk g1, lt_of_lt_of_le (hwf j k) (hle (k + 1)), g2⟩
-    · have hb' : bit j (c ω₁) = false := by simpa using hb
-      rw [hb']
-      by_contra hne
-      have ht : bit j (c (⨆ k, f k)) = true := by simpa using hne
-      obtain ⟨α, y1, y2, y3⟩ := (hL _ hδlim j).1 ht (w j (f 0)) (hwδ j)
-      have h4 := hw3 j (f 0) hb' α y1 (lt_trans y2 hδ1)
-      rw [h4] at y3
-      exact Bool.noConfusion y3
-  refine ⟨⨆ k, f k, ?_, hδ1, hδlim, hE _ _ hδlim hW hbits, ?_⟩
-  · have h5 := lt_of_lt_of_le (hmono 0) (hle (0 + 1))
-    rw [f0] at h5
-    exact h5
-  · intro j hb α h1 h2
-    exact hw3 j (f 0) hb α (lt_of_lt_of_le (hwδ j) h1) h2
-
-/-- A loop: if the configurations at the limit time δ and at the later time δ' agree, and no cell that
-is 0 at time δ becomes 1 between them, then the run returns to this configuration forever. -/
-theorem periodic (hS : ∀ α, c (α + 1) = F (c α))
-    (hL : ∀ l, IsSuccLimit l → ∀ j,
-      (bit j (c l) = true ↔ ∀ β < l, ∃ α, β < α ∧ α < l ∧ bit j (c α) = true))
-    (hE : ∀ l l', IsSuccLimit l → IsSuccLimit l' → (∀ j, bit j (c l) = bit j (c l')) → c l = c l')
-    (δ δ' : Ordinal.{0}) (hδδ' : δ < δ') (hc : c δ = c δ') (hδlim : IsSuccLimit δ)
-    (hpres : ∀ j, bit j (c δ) = false → ∀ α, δ ≤ α → α < δ' → bit j (c α) = false) :
-    ∀ ξ : Ordinal.{0}, c (δ + (δ' - δ) * ξ) = c δ ∧
-      ∀ α, δ ≤ α → α < δ + (δ' - δ) * ξ → ∀ j, bit j (c δ) = false → bit j (c α) = false := by
-  have hρ : δ + (δ' - δ) = δ' := Ordinal.add_sub_cancel_of_le hδδ'.le
-  have hρpos : 0 < δ' - δ := by
-    rw [pos_iff_ne_zero]
-    exact Ordinal.sub_ne_zero_iff_lt.2 hδδ'
-  intro ξ
-  induction ξ using Ordinal.limitRecOn with
-  | zero =>
-    rw [mul_zero, add_zero]
-    exact ⟨rfl, fun α h1 h2 => absurd h1 (not_le.2 h2)⟩
-  | add_one o ih =>
-    rw [mul_add_one, ← add_assoc]
-    refine ⟨?_, ?_⟩
-    · rw [tail_det F bit c hS hL hE _ _ ih.1 (δ' - δ), hρ]
-      exact hc.symm
-    · intro α h1 h2 j hj
-      by_cases hα : α < δ + (δ' - δ) * o
-      · exact ih.2 α h1 hα j hj
-      · have e1 := Ordinal.add_sub_cancel_of_le (not_lt.1 hα)
-        have e2 : α - (δ + (δ' - δ) * o) < δ' - δ := (Ordinal.sub_lt_of_le (not_lt.1 hα)).2 h2
-        have e3 : c α = c (δ + (α - (δ + (δ' - δ) * o))) := by
-          rw [← tail_det F bit c hS hL hE _ _ ih.1 (α - (δ + (δ' - δ) * o)), e1]
-        rw [e3]
-        exact hpres j hj _ le_self_add (lt_of_lt_of_eq ((add_lt_add_iff_left δ).2 e2) hρ)
-  | limit o ho ih =>
-    have hρo : IsSuccLimit ((δ' - δ) * o) := isSuccLimit_mul_right hρpos ho
-    have hlim : IsSuccLimit (δ + (δ' - δ) * o) := isSuccLimit_add δ hρo
-    have hbelow : ∀ β, β < δ + (δ' - δ) * o → ∃ ζ, ζ < o ∧ β < δ + (δ' - δ) * ζ := by
-      intro β hβ
-      obtain ⟨d, hd, hβd⟩ := (lt_add_iff_of_isSuccLimit hρo).1 hβ
-      obtain ⟨ζ, hζ, hdζ⟩ := (lt_mul_iff_of_isSuccLimit ho).1 hd
-      exact ⟨ζ, hζ, lt_trans hβd ((add_lt_add_iff_left δ).2 hdζ)⟩
-    have hsecond : ∀ α, δ ≤ α → α < δ + (δ' - δ) * o →
-        ∀ j, bit j (c δ) = false → bit j (c α) = false := by
-      intro α h1 h2 j hj
-      obtain ⟨ζ, hζ, hαζ⟩ := hbelow α h2
-      exact (ih ζ hζ).2 α h1 hαζ j hj
-    refine ⟨hE _ _ hlim hδlim fun j => ?_, hsecond⟩
-    by_cases hb : bit j (c δ) = true
-    · rw [hb]
-      refine (hL _ hlim j).2 fun β hβ => ?_
-      obtain ⟨ζ, hζ, hβζ⟩ := hbelow β hβ
-      refine ⟨δ + (δ' - δ) * ζ, hβζ,
-        (add_lt_add_iff_left δ).2 ((isNormal_mul_right hρpos).strictMono hζ), ?_⟩
-      rw [(ih ζ hζ).1]
-      exact hb
-    · have hb' : bit j (c δ) = false := by simpa using hb
-      rw [hb']
-      by_contra hne
-      have ht : bit j (c (δ + (δ' - δ) * o)) = true := by simpa using hne
-      have h0 : (0 : Ordinal.{0}) < (δ' - δ) * o := hρo.bot_lt
-      have hδlt : δ < δ + (δ' - δ) * o := by
-        have h6 := (add_lt_add_iff_left δ).2 h0
-        rwa [add_zero] at h6
-      obtain ⟨α, y1, y2, y3⟩ := (hL _ hlim j).1 ht δ hδlt
-      have h7 := hsecond α y1.le y2 j hb'
-      rw [h7] at y3
-      exact Bool.noConfusion y3
-
-/-- Every run repeats from a countable time on, with a countable period. -/
-theorem repeats (hS : ∀ α, c (α + 1) = F (c α))
-    (hL : ∀ l, IsSuccLimit l → ∀ j,
-      (bit j (c l) = true ↔ ∀ β < l, ∃ α, β < α ∧ α < l ∧ bit j (c α) = true))
-    (hE : ∀ l l', IsSuccLimit l → IsSuccLimit l' → (∀ j, bit j (c l) = bit j (c l')) → c l = c l') :
-    ∃ δ ρ : Ordinal.{0}, δ < ω₁ ∧ ρ < ω₁ ∧ 0 < ρ ∧ ∀ ξ η, c (δ + ρ * ξ + η) = c (δ + η) := by
-  have hW : IsSuccLimit (ω₁ : Ordinal.{0}) := Cardinal.isSuccLimit_omega 1
-  have hW0 : (0 : Ordinal.{0}) < ω₁ := hW.bot_lt
-  obtain ⟨δ, -, hδ1, hδlim, hcδ, hpδ⟩ := reflect bit c hL hE 0 hW0
-  obtain ⟨δ', hδδ', hδ'1, -, hcδ', -⟩ := reflect bit c hL hE δ hδ1
-  have hc : c δ = c δ' := hcδ.trans hcδ'.symm
-  have hpres : ∀ j, bit j (c δ) = false → ∀ α, δ ≤ α → α < δ' → bit j (c α) = false := by
-    intro j hj α h1 h2
-    exact hpδ j (by rw [← hcδ]; exact hj) α h1 (lt_trans h2 hδ'1)
-  have hper := periodic F bit c hS hL hE δ δ' hδδ' hc hδlim hpres
-  refine ⟨δ, δ' - δ, hδ1, lt_of_le_of_lt (Ordinal.sub_le_self _ _) hδ'1, ?_, fun ξ η => ?_⟩
-  · rw [pos_iff_ne_zero]
-    exact Ordinal.sub_ne_zero_iff_lt.2 hδδ'
-  · exact tail_det F bit c hS hL hE _ _ (hper ξ).1 η
-
-/-- Anything observed on the configurations that is eventually constant is constant from a countable
-time on. -/
-theorem settle {V : Type} (obs : K → V) (v : V) (hS : ∀ α, c (α + 1) = F (c α))
-    (hL : ∀ l, IsSuccLimit l → ∀ j,
-      (bit j (c l) = true ↔ ∀ β < l, ∃ α, β < α ∧ α < l ∧ bit j (c α) = true))
-    (hE : ∀ l l', IsSuccLimit l → IsSuccLimit l' → (∀ j, bit j (c l) = bit j (c l')) → c l = c l')
-    (h : ∃ γ, ∀ α, γ ≤ α → obs (c α) = v) : ∃ γ, γ < ω₁ ∧ ∀ α, γ ≤ α → obs (c α) = v := by
-  obtain ⟨δ, ρ, hδ, -, hρ, hrep⟩ := repeats F bit c hS hL hE
-  obtain ⟨γ, hγ⟩ := h
-  refine ⟨δ, hδ, fun α hα => ?_⟩
-  have e := Ordinal.add_sub_cancel_of_le hα
-  have e3 : c α = c (δ + ρ * (γ + 1) + (α - δ)) := by
-    rw [hrep (γ + 1) (α - δ), e]
-  rw [e3]
-  apply hγ
-  calc γ ≤ γ + 1 := le_self_add
-    _ ≤ ρ * (γ + 1) := Ordinal.le_mul_right _ hρ
-    _ ≤ δ + ρ * (γ + 1) := le_add_self
-    _ ≤ δ + ρ * (γ + 1) + (α - δ) := le_self_add
-
-end core
-
-section ittm
-
-variable {n : ℕ} (P : Program n) (x : ℕ → Bool)
-
-/-- The cell with index j.2 of the tape j.1. -/
-def bitOf (j : Fin 3 × ℕ) (cf : Cfg n) : Bool := cf.2.2 j.1 j.2
-
-theorem run_hS {c : Ordinal.{0} → Cfg n} (h : IsRun P x c) : ∀ α, c (α + 1) = step P (c α) := by
-  obtain ⟨-, hS, -⟩ := h
-  exact hS
-
-theorem run_hL {c : Ordinal.{0} → Cfg n} (h : IsRun P x c) : ∀ l, IsSuccLimit l → ∀ j : Fin 3 × ℕ,
-    (bitOf j (c l) = true ↔ ∀ β < l, ∃ α, β < α ∧ α < l ∧ bitOf j (c α) = true) := by
-  obtain ⟨-, -, hL⟩ := h
-  intro l hl j
-  exact (hL l hl).2.2 j.1 j.2
-
-theorem run_hE {c : Ordinal.{0} → Cfg n} (h : IsRun P x c) : ∀ l l', IsSuccLimit l → IsSuccLimit l' →
-    (∀ j : Fin 3 × ℕ, bitOf j (c l) = bitOf j (c l')) → c l = c l' := by
-  obtain ⟨-, -, hL⟩ := h
-  intro l l' hl hl' hb
-  obtain ⟨a1, a2, -⟩ := hL l hl
-  obtain ⟨b1, b2, -⟩ := hL l' hl'
-  refine Prod.ext (a1.trans b1.symm) (Prod.ext (a2.trans b2.symm) ?_)
-  funext k i
-  exact hb (k, i)
-
-/-- The truth value of a proposition. -/
-noncomputable def toBool (p : Prop) : Bool := @decide p (Classical.propDecidable p)
-
-theorem toBool_iff (p : Prop) : toBool p = true ↔ p := by
-  unfold toBool
-  exact @decide_eq_true_iff p (Classical.propDecidable p)
-
-/-- The run, by recursion on the ordinals. -/
-noncomputable def run : Ordinal.{0} → Cfg n := fun α =>
-  Ordinal.limitRecOn (motive := fun _ => Cfg n) α (init n x) (fun _ cf => step P cf)
-    (fun l _ ih => (1, 0, fun k i =>
-      toBool (∀ β, β < l → ∃ α, ∃ hα : α < l, β < α ∧ (ih α hα).2.2 k i = true)))
-
-theorem run_limit (l : Ordinal.{0}) (hl : IsSuccLimit l) :
-    run P x l = (1, 0, fun k i =>
-      toBool (∀ β, β < l → ∃ α, ∃ _hα : α < l, β < α ∧ (run P x α).2.2 k i = true)) :=
-  Ordinal.limitRecOn_limit l _ _ _ hl
-
-theorem run_isRun : IsRun P x (run P x) := by
-  refine ⟨?_, ?_, ?_⟩
-  · exact Ordinal.limitRecOn_zero _ _ _
-  · intro α
-    exact Ordinal.limitRecOn_add_one α _ _ _
-  · intro l hl
-    rw [run_limit P x l hl]
-    refine ⟨rfl, rfl, fun k i => ?_⟩
-    refine (toBool_iff _).trans ?_
-    constructor
-    · intro H β hβ
-      obtain ⟨α, hα, h1, h2⟩ := H β hβ
-      exact ⟨α, h1, hα, h2⟩
-    · intro H β hβ
-      obtain ⟨α, h1, hα, h2⟩ := H β hβ
-      exact ⟨α, hα, h1, h2⟩
-
-theorem run_unique {c c' : Ordinal.{0} → Cfg n} (h : IsRun P x c) (h' : IsRun P x c') :
-    ∀ α, c α = c' α := by
-  obtain ⟨h0, hS, hL⟩ := h
-  obtain ⟨h0', hS', hL'⟩ := h'
-  intro α
-  induction α using Ordinal.limitRecOn with
-  | zero => rw [h0, h0']
-  | add_one o ih => rw [hS, hS', ih]
-  | limit o ho ih =>
-    obtain ⟨a1, a2, a3⟩ := hL o ho
-    obtain ⟨b1, b2, b3⟩ := hL' o ho
+theorem run_unique {c d : Ordinal.{0} → Cfg n} (hc : IsRun P x c) (hd : IsRun P x d) : c = d := by
+  funext t
+  induction t using Ordinal.limitRecOn with
+  | zero => exact hc.1.trans hd.1.symm
+  | add_one t ih => rw [hc.2.1, hd.2.1, ih]
+  | limit t ht ih =>
+    obtain ⟨a1, a2, a3⟩ := hc.2.2 t ht
+    obtain ⟨b1, b2, b3⟩ := hd.2.2 t ht
     refine Prod.ext (a1.trans b1.symm) (Prod.ext (a2.trans b2.symm) ?_)
     funext k i
-    apply Bool.eq_iff_iff.2
-    rw [a3 k i, b3 k i]
-    constructor
-    · intro H β hβ
-      obtain ⟨α, y1, y2, y3⟩ := H β hβ
-      exact ⟨α, y1, y2, by rw [← ih α y2]; exact y3⟩
-    · intro H β hβ
-      obtain ⟨α, y1, y2, y3⟩ := H β hβ
-      exact ⟨α, y1, y2, by rw [ih α y2]; exact y3⟩
+    rw [Bool.eq_iff_iff, a3, b3]
+    refine forall_congr' fun s => forall_congr' fun hs => exists_congr fun u =>
+      and_congr_right fun _ => and_congr_right fun hu => ?_
+    rw [ih u hu]
 
-end ittm
+open Classical in
+noncomputable def run (P : Program n) (x : ℕ → Bool) (o : Ordinal.{0}) : Cfg n :=
+  Ordinal.limitRecOn (motive := fun _ => Cfg n) o (init n x) (fun _ c => step P c)
+    (fun l _ f => (1, 0, fun k i =>
+      decide (∀ β < l, ∃ α, ∃ h : α < l, β < α ∧ (f α h).2.2 k i = true)))
 
-theorem part1 (n : ℕ) (P : Program n) (x : ℕ → Bool) : ∃! c : Ordinal.{0} → Cfg n, IsRun P x c :=
-  ⟨run P x, run_isRun P x, fun _ h => funext fun α => run_unique P x h (run_isRun P x) α⟩
+theorem run_isRun (P : Program n) (x : ℕ → Bool) : IsRun P x (run P x) := by
+  refine ⟨?_, ?_, ?_⟩
+  · exact Ordinal.limitRecOn_zero ..
+  · intro t
+    exact Ordinal.limitRecOn_add_one (motive := fun _ => Cfg n) ..
+  · intro l hl
+    have h : run P x l = _ := Ordinal.limitRecOn_limit (motive := fun _ => Cfg n) _ _ _ _ hl
+    rw [h]
+    refine ⟨rfl, rfl, fun k i => ?_⟩
+    simp only [decide_eq_true_eq]
+    refine forall_congr' fun s => forall_congr' fun hs => exists_congr fun u => ?_
+    exact ⟨fun ⟨a, b, c⟩ => ⟨b, a, c⟩, fun ⟨a, b, c⟩ => ⟨b, a, c⟩⟩
 
-theorem part2 (n : ℕ) (P : Program n) (x : ℕ → Bool) (c : Ordinal.{0} → Cfg n) (h : IsRun P x c) :
-    ∃ δ ρ : Ordinal.{0}, δ < ω₁ ∧ ρ < ω₁ ∧ 0 < ρ ∧ ∀ ξ η, c (δ + ρ * ξ + η) = c (δ + η) :=
-  repeats (step P) bitOf c (run_hS P x h) (run_hL P x h) (run_hE P x h)
-
-theorem part3 (n : ℕ) (P : Program n) (x : ℕ → Bool) (c : Ordinal.{0} → Cfg n) (h : IsRun P x c)
-    (t : ℕ → Bool) (ht : ∃ γ, ∀ α, γ ≤ α → (c α).2.2 2 = t) :
-    ∃ γ, γ < ω₁ ∧ ∀ α, γ ≤ α → (c α).2.2 2 = t :=
-  settle (step P) bitOf c (fun cf : Cfg n => cf.2.2 2) t (run_hS P x h) (run_hL P x h)
-    (run_hE P x h) ht
-
-theorem part4 (A : Set (ℕ → Bool)) : EventuallySemiDecidable A ↔
-    ∃ (n : ℕ) (P : Program n), ∀ x, x ∈ A ↔
-      ∃ c, IsRun P x c ∧ ∃ γ, γ < ω₁ ∧ ∀ α, γ ≤ α → (c α).2.2 2 = oneTape := by
+theorem cell_add {c : Ordinal.{0} → Cfg n} (hc : IsRun P x c) (a l : Ordinal.{0})
+    (hl : IsSuccLimit l) (k : Fin 3) (i : ℕ) :
+    (c (a + l)).2.2 k i = true ↔ ∀ β < l, ∃ α, β < α ∧ α < l ∧ (c (a + α)).2.2 k i = true := by
+  rw [(hc.2.2 _ (isSuccLimit_add a hl)).2.2]
   constructor
-  · rintro ⟨n, P, h⟩
-    refine ⟨n, P, fun x => (h x).trans ⟨?_, ?_⟩⟩
-    · rintro ⟨c, hc, hconv⟩
-      exact ⟨c, hc, part3 n P x c hc oneTape hconv⟩
-    · rintro ⟨c, hc, γ, -, hγ⟩
-      exact ⟨c, hc, γ, hγ⟩
-  · rintro ⟨n, P, h⟩
-    refine ⟨n, P, fun x => (h x).trans ⟨?_, ?_⟩⟩
-    · rintro ⟨c, hc, γ, -, hγ⟩
-      exact ⟨c, hc, γ, hγ⟩
-    · rintro ⟨c, hc, hconv⟩
-      exact ⟨c, hc, part3 n P x c hc oneTape hconv⟩
+  · intro h β hβ
+    obtain ⟨α, h1, h2, h3⟩ := h (a + β) (by gcongr)
+    have e : a + (α - a) = α := Ordinal.add_sub_cancel_of_le (le_self_add.trans h1.le)
+    rw [← e] at h1 h2 h3
+    exact ⟨α - a, lt_of_add_lt_add_left h1, lt_of_add_lt_add_left h2, h3⟩
+  · intro h β hβ
+    obtain ⟨d, hd, hd'⟩ := (lt_add_iff_of_isSuccLimit hl).1 hβ
+    obtain ⟨α, h1, h2, h3⟩ := h d hd
+    exact ⟨a + α, hd'.trans (by gcongr), by gcongr, h3⟩
 
-theorem part5 : {A : Set (ℕ → Bool) | EventuallySemiDecidable A}.Countable := by
-  refine Set.Countable.mono ?_ (Set.countable_range
-    (fun p : (Σ n : ℕ, Program n) => {x : ℕ → Bool |
-      ∃ c, IsRun p.2 x c ∧ ∃ γ, ∀ α, γ ≤ α → (c α).2.2 2 = oneTape}))
+theorem shift {c : Ordinal.{0} → Cfg n} (hc : IsRun P x c) {a b : Ordinal.{0}} (h : c a = c b)
+    (t : Ordinal.{0}) : c (a + t) = c (b + t) := by
+  induction t using Ordinal.limitRecOn with
+  | zero => simpa using h
+  | add_one t ih => rw [← add_assoc, ← add_assoc, hc.2.1, hc.2.1, ih]
+  | limit t ht ih =>
+    obtain ⟨a1, a2, -⟩ := hc.2.2 _ (isSuccLimit_add a ht)
+    obtain ⟨b1, b2, -⟩ := hc.2.2 _ (isSuccLimit_add b ht)
+    refine Prod.ext (a1.trans b1.symm) (Prod.ext (a2.trans b2.symm) ?_)
+    funext k i
+    rw [Bool.eq_iff_iff, cell_add hc a t ht, cell_add hc b t ht]
+    refine forall_congr' fun s => forall_congr' fun hs => exists_congr fun u =>
+      and_congr_right fun _ => and_congr_right fun hu => ?_
+    rw [ih u hu]
+
+theorem periodic {c : Ordinal.{0} → Cfg n} (hc : IsRun P x c) :
+    ∃ δ ρ : Ordinal.{0}, δ < ω₁ ∧ ρ < ω₁ ∧ 0 < ρ ∧ ∀ ξ η, c (δ + ρ * ξ + η) = c (δ + η) := by
+  let S : Fin 3 × ℕ → Set Ordinal.{0} := fun p => {α | (c α).2.2 p.1 p.2 = true}
+  obtain ⟨β, hβ, hS⟩ := stab S
+  obtain ⟨δ, h1, h2, h3, h4⟩ := close S β hβ
+  obtain ⟨δ', h1', h2', h3', h4'⟩ := close S δ h2
+  have e : δ + (δ' - δ) = δ' := Ordinal.add_sub_cancel_of_le h1'.le
+  have hρ : 0 < δ' - δ := by
+    rw [pos_iff_ne_zero]
+    intro h
+    rw [h, add_zero] at e
+    exact h1'.ne e
+  have hρ' : δ' - δ ≤ δ' := Ordinal.sub_le_self _ _
+  generalize δ' - δ = ρ at e hρ hρ'
+  have dich : ∀ k i, ((c δ).2.2 k i = true ∧ (c δ').2.2 k i = true) ∨
+      ∀ α, δ ≤ α → α ≤ δ' → (c α).2.2 k i ≠ true := by
+    intro k i
+    rcases hS (k, i) with h | h
+    · exact Or.inl ⟨((hc.2.2 δ h3).2.2 k i).2 (h4 (k, i) h),
+        ((hc.2.2 δ' h3').2.2 k i).2 (h4' (k, i) h)⟩
+    · exact Or.inr fun α ha hb => h α (h1.trans_le ha) (hb.trans_lt h2')
+  have hdd : c (δ + ρ) = c δ := by
+    rw [e]
+    obtain ⟨a1, a2, -⟩ := hc.2.2 _ h3
+    obtain ⟨b1, b2, -⟩ := hc.2.2 _ h3'
+    refine Prod.ext (b1.trans a1.symm) (Prod.ext (b2.trans a2.symm) ?_)
+    funext k i
+    rw [Bool.eq_iff_iff]
+    rcases dich k i with h | h
+    · exact iff_of_true h.2 h.1
+    · exact iff_of_false (h _ h1'.le le_rfl) (h _ le_rfl h1'.le)
+  refine ⟨δ, ρ, h2, hρ'.trans_lt h2', hρ, fun ξ => ?_⟩
+  suffices H : c (δ + ρ * ξ) = c δ from fun η => shift hc H η
+  induction ξ using Ordinal.limitRecOn with
+  | zero => simp
+  | add_one t ih => rw [mul_add_one, ← add_assoc, shift hc ih, hdd]
+  | limit t ht ih =>
+    have hm : IsSuccLimit (ρ * t) := isSuccLimit_mul_right hρ ht
+    obtain ⟨a1, a2, -⟩ := hc.2.2 _ h3
+    obtain ⟨b1, b2, -⟩ := hc.2.2 _ (isSuccLimit_add δ hm)
+    refine Prod.ext (b1.trans a1.symm) (Prod.ext (b2.trans a2.symm) ?_)
+    funext k i
+    rw [Bool.eq_iff_iff, cell_add hc _ _ hm]
+    rcases dich k i with h | h
+    · refine iff_of_true (fun γ hγ => ?_) h.1
+      obtain ⟨d, hd, hd'⟩ := (lt_mul_iff_of_isSuccLimit ht).1 hγ
+      refine ⟨ρ * d, hd', mul_lt_mul_of_pos_left hd hρ, ?_⟩
+      rw [ih d hd]
+      exact h.1
+    · refine iff_of_false (fun H => ?_) (h _ le_rfl h1'.le)
+      obtain ⟨α, -, ha, hv⟩ := H 0 hm.bot_lt
+      obtain ⟨d, hd, hd'⟩ := (lt_mul_iff_of_isSuccLimit ht).1 ha
+      have hq : α / ρ < t := lt_of_le_of_lt
+        ((Ordinal.lt_mul_iff_div_lt hρ.ne').1 hd').le hd
+      rw [← Ordinal.div_add_mod α ρ, ← add_assoc, shift hc (ih _ hq)] at hv
+      refine h _ le_self_add ?_ hv
+      rw [← e]
+      have := Ordinal.mod_lt α hρ.ne'
+      gcongr
+
+theorem const {c : Ordinal.{0} → Cfg n} (hc : IsRun P x c) (t : ℕ → Bool)
+    (h : ∃ γ, ∀ α, γ ≤ α → (c α).2.2 2 = t) :
+    ∃ γ, γ < ω₁ ∧ ∀ α, γ ≤ α → (c α).2.2 2 = t := by
+  obtain ⟨γ, h⟩ := h
+  obtain ⟨δ, ρ, h1, -, h3, h4⟩ := periodic hc
+  refine ⟨δ, h1, fun α ha => ?_⟩
+  rw [← Ordinal.add_sub_cancel_of_le ha, ← h4 γ]
+  exact h _ ((Ordinal.le_mul_right γ h3).trans (le_add_self.trans le_self_add))
+
+theorem countable_sets : {A : Set (ℕ → Bool) | EventuallySemiDecidable A}.Countable := by
+  apply (Set.countable_range (fun p : Σ n, Program n =>
+    {x | ∃ c, IsRun p.2 x c ∧ ∃ γ, ∀ α, γ ≤ α → (c α).2.2 2 = oneTape})).mono
   rintro A ⟨n, P, h⟩
   exact ⟨⟨n, P⟩, Set.ext fun x => (h x).symm⟩
 
-theorem part6 : {x : ℕ → Bool | EventuallySemiDecidable {x}}.Countable :=
-  part5.preimage Set.singleton_injective
+end OMA_Helpers
 
-end OMA.P398104
-
-theorem OMA.solution : type_of% @OMA.S_mo_398104.main :=
-  ⟨OMA.P398104.part1, OMA.P398104.part2, OMA.P398104.part3, OMA.P398104.part4,
-    OMA.P398104.part5, OMA.P398104.part6⟩
+open OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_398104.main := by
+  refine ⟨fun n P x => ⟨run P x, run_isRun P x, fun d hd => run_unique hd (run_isRun P x)⟩,
+    fun n P x c hc => periodic hc, fun n P x c hc => const hc, fun A => ?_, countable_sets,
+    countable_sets.preimage Set.singleton_injective⟩
+  refine exists_congr fun n => exists_congr fun P => forall_congr' fun x =>
+    iff_congr Iff.rfl (exists_congr fun c => and_congr_right fun hc => ?_)
+  exact ⟨const hc _, fun ⟨γ, _, h⟩ => ⟨γ, h⟩⟩

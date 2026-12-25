@@ -1,91 +1,75 @@
 import OMAStatements.S_mo_297936
+import Mathlib
 
-open OMA.S_mo_297936
 open scoped TensorProduct
 
-namespace OMA.P297936
+namespace OMA_Helpers
 
-variable {W O : Type} [CommRing W] [CommRing O] [IsDomain O] [Algebra W O]
-
-theorem map_span_pow (p : W) (ϖ u : O) (e : ℕ) (hu : IsUnit u) (h : algebraMap W O p = u * ϖ ^ e)
-    (a : ℕ) :
-    (Ideal.span {p ^ a}).map (algebraMap W O) = Ideal.span {ϖ ^ (e * a)} := by
-  rw [Ideal.map_span, Set.image_singleton, map_pow, h, mul_pow, ← pow_mul,
-    Ideal.span_singleton_mul_left_unit (hu.pow a)]
-
-theorem cyc (p : W) (ϖ u : O) (e : ℕ) (hu : IsUnit u) (h : algebraMap W O p = u * ϖ ^ e) (a : ℕ) :
+theorem one {W O : Type} [CommRing W] [CommRing O] [Algebra W O] (p : W) (ϖ u : O) (e : ℕ)
+    (hu : IsUnit u) (h : algebraMap W O p = u * ϖ ^ e) (a : ℕ) :
     Nonempty ((O ⊗[W] (W ⧸ Ideal.span {p ^ a})) ≃ₗ[O] (O ⧸ Ideal.span {ϖ ^ (e * a)})) := by
-  have E := (Algebra.TensorProduct.quotIdealMapEquivTensorQuot O (Ideal.span {p ^ a})).toLinearEquiv
-  rw [map_span_pow p ϖ u e hu h a] at E
-  exact ⟨E.symm⟩
+  have hI : (Ideal.span {p ^ a}).map (algebraMap W O) = Ideal.span {ϖ ^ (e * a)} := by
+    rw [Ideal.map_span, Set.image_singleton, map_pow, h, mul_pow, ← pow_mul]
+    exact Ideal.span_singleton_mul_left_unit (hu.pow a) _
+  exact ⟨((Algebra.TensorProduct.quotIdealMapEquivTensorQuot O
+    (Ideal.span {p ^ a})).symm.toLinearEquiv).trans (Submodule.quotEquivOfEq _ _ hI)⟩
 
-theorem sum (p : W) (ϖ u : O) (e : ℕ) (hu : IsUnit u) (h : algebraMap W O p = u * ϖ ^ e)
-    (ι : Type) [Fintype ι] (a : ι → ℕ) :
+theorem two {W O : Type} [CommRing W] [CommRing O] [Algebra W O] (p : W) (ϖ u : O) (e : ℕ)
+    (hu : IsUnit u) (h : algebraMap W O p = u * ϖ ^ e) (ι : Type) [Fintype ι] (a : ι → ℕ) :
     Nonempty ((O ⊗[W] (∀ i, W ⧸ Ideal.span {p ^ a i})) ≃ₗ[O]
       (∀ i, O ⧸ Ideal.span {ϖ ^ (e * a i)})) := by
   classical
   exact ⟨(TensorProduct.piRight W O O (fun i => W ⧸ Ideal.span {p ^ a i})).trans
-    (LinearEquiv.piCongrRight fun i => (cyc p ϖ u e hu h (a i)).some)⟩
+    (LinearEquiv.piCongrRight fun i => (one p ϖ u e hu h (a i)).some)⟩
 
-theorem dvd_of_equiv (ϖ : O) (h0 : ϖ ≠ 0) (hϖ : ¬ IsUnit ϖ) (e : ℕ) (ι : Type) [Fintype ι]
-    (a : ι → ℕ) (m : ℕ)
-    (F : (O ⧸ Ideal.span {ϖ ^ m}) ≃ₗ[O] (∀ i, O ⧸ Ideal.span {ϖ ^ (e * a i)})) : e ∣ m := by
-  classical
-  have hann : Module.annihilator O (∀ i, O ⧸ Ideal.span {ϖ ^ (e * a i)}) = Ideal.span {ϖ ^ m} := by
-    rw [← F.annihilator_eq, Ideal.annihilator_quotient]
-  have hle : ∀ i, e * a i ≤ m := by
+theorem three {O : Type} [CommRing O] [IsDomain O] (ϖ : O) (e : ℕ)
+    (h0 : ϖ ≠ 0) (h1 : ¬ IsUnit ϖ) (ι : Type) [Fintype ι] (a : ι → ℕ) (m : ℕ)
+    (f : (O ⧸ Ideal.span {ϖ ^ m}) ≃ₗ[O] (∀ i, O ⧸ Ideal.span {ϖ ^ (e * a i)})) : e ∣ m := by
+  have kill : ∀ n k : ℕ, n ≤ k → ∀ x : O ⧸ Ideal.span {ϖ ^ n}, ϖ ^ k • x = 0 := by
+    intro n k hnk x
+    obtain ⟨y, rfl⟩ := Ideal.Quotient.mk_surjective x
+    change Ideal.Quotient.mk _ (ϖ ^ k * y) = 0
+    rw [Ideal.Quotient.eq_zero_iff_mem, Ideal.mem_span_singleton]
+    exact (pow_dvd_pow ϖ hnk).mul_right y
+  have le : ∀ n k : ℕ, ϖ ^ k • (Ideal.Quotient.mk (Ideal.span {ϖ ^ n}) 1) = 0 → n ≤ k := by
+    intro n k h
+    change Ideal.Quotient.mk _ (ϖ ^ k * 1) = 0 at h
+    rw [Ideal.Quotient.eq_zero_iff_mem, Ideal.mem_span_singleton, mul_one] at h
+    exact (pow_dvd_pow_iff h0 h1).1 h
+  have lower : ∀ i, e * a i ≤ m := by
     intro i
-    have h1 : ϖ ^ m ∈ Module.annihilator O (∀ i, O ⧸ Ideal.span {ϖ ^ (e * a i)}) := by
-      rw [hann]
-      exact Ideal.subset_span rfl
-    have h2 : ϖ ^ m ∈ Module.annihilator O (O ⧸ Ideal.span {ϖ ^ (e * a i)}) := by
-      rw [Module.mem_annihilator]
-      intro x
-      have h3 := congrFun (Module.mem_annihilator.1 h1 (Pi.single i x)) i
-      simpa using h3
-    rw [Ideal.annihilator_quotient, Ideal.mem_span_singleton] at h2
-    exact (pow_dvd_pow_iff h0 hϖ).1 h2
+    apply le
+    have h : ϖ ^ m • (fun i => Ideal.Quotient.mk (Ideal.span {ϖ ^ (e * a i)}) 1) = 0 := by
+      apply f.symm.injective
+      rw [map_smul, map_zero]
+      exact kill m m le_rfl _
+    exact congrFun h i
+  have upper : m ≤ e * Finset.univ.sup a := by
+    apply le
+    apply f.injective
+    rw [map_smul, map_zero]
+    funext i
+    exact kill _ _ (Nat.mul_le_mul_left e (Finset.le_sup (Finset.mem_univ i))) _
   rcases isEmpty_or_nonempty ι with hι | hι
-  · have h1 : (1 : O) ∈ Module.annihilator O (∀ i, O ⧸ Ideal.span {ϖ ^ (e * a i)}) := by
-      rw [Module.mem_annihilator]
-      intro f
-      funext i
-      exact isEmptyElim i
-    rw [hann, Ideal.mem_span_singleton] at h1
-    have h2 : IsUnit (ϖ ^ m) := isUnit_of_dvd_one h1
-    rcases Nat.eq_zero_or_pos m with hm | hm
-    · rw [hm]
-      exact dvd_zero e
-    · exact absurd ((isUnit_pow_iff hm.ne').1 h2) hϖ
-  · obtain ⟨i0, -, hi0⟩ := Finset.exists_max_image Finset.univ a Finset.univ_nonempty
-    have h1 : ϖ ^ (e * a i0) ∈ Module.annihilator O (∀ i, O ⧸ Ideal.span {ϖ ^ (e * a i)}) := by
-      rw [Module.mem_annihilator]
-      intro f
-      funext i
-      have h4 : ϖ ^ (e * a i0) ∈ Module.annihilator O (O ⧸ Ideal.span {ϖ ^ (e * a i)}) := by
-        rw [Ideal.annihilator_quotient, Ideal.mem_span_singleton]
-        exact pow_dvd_pow ϖ (Nat.mul_le_mul_left e (hi0 i (Finset.mem_univ i)))
-      exact Module.mem_annihilator.1 h4 (f i)
-    rw [hann, Ideal.mem_span_singleton] at h1
-    have h5 : m ≤ e * a i0 := (pow_dvd_pow_iff h0 hϖ).1 h1
-    exact ⟨a i0, le_antisymm h5 (hle i0)⟩
+  · have : m = 0 := by simpa using upper
+    simp [this]
+  · obtain ⟨i, -, hi⟩ := Finset.exists_mem_eq_sup Finset.univ Finset.univ_nonempty a
+    rw [hi] at upper
+    exact ⟨a i, le_antisymm upper (lower i)⟩
 
-end OMA.P297936
-
-open OMA.P297936
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_297936.main := by
-  intro W O _ _ _ _ p ϖ u e hu h h0 hϖ
+  intro W O _ _ _ _ p ϖ u e hu h h0 h1
   have key : ∀ (ι : Type) [Fintype ι] (a : ι → ℕ) (m : ℕ),
-      Nonempty ((O ⧸ Ideal.span {ϖ ^ m}) ≃ₗ[O] (O ⊗[W] (∀ i, W ⧸ Ideal.span {p ^ a i}))) → e ∣ m := by
-    intro ι _ a m hG
-    obtain ⟨G⟩ := hG
-    obtain ⟨S⟩ := sum p ϖ u e hu h ι a
-    exact dvd_of_equiv ϖ h0 hϖ e ι a m (G.trans S)
-  refine ⟨fun a => cyc p ϖ u e hu h a, fun ι _ a => sum p ϖ u e hu h ι a, key, ?_⟩
+      Nonempty ((O ⧸ Ideal.span {ϖ ^ m}) ≃ₗ[O]
+        (O ⊗[W] (∀ i, W ⧸ Ideal.span {p ^ a i}))) → e ∣ m := by
+    rintro ι _ a m ⟨f⟩
+    exact OMA_Helpers.three ϖ e h0 h1 ι a m
+      (f.trans (OMA_Helpers.two p ϖ u e hu h ι a).some)
+  refine ⟨OMA_Helpers.one p ϖ u e hu h, fun ι _ a => OMA_Helpers.two p ϖ u e hu h ι a, key, ?_⟩
   intro q hq he ι _ a
-  refine ⟨fun G => ?_⟩
-  have h1 : e ∣ q := key ι a q ⟨G⟩
-  rw [he] at h1
-  have h2 : q ^ 2 ≤ q := Nat.le_of_dvd (by omega) h1
+  refine ⟨fun f => ?_⟩
+  have h2 := Nat.le_of_dvd (by omega) (key ι a q ⟨f⟩)
+  rw [he] at h2
   nlinarith

@@ -456,6 +456,10 @@ html, body { overflow-x: clip; }
   .mobile-menu-group .sciences { padding: 4px 8px 6px; }
   .nav .mobile-menu .menu a { min-height: 44px; white-space: normal; }
   .nav .mobile-menu .sciences a { font-size: .93rem; }
+  /* An open menu no longer covers the whole screen on a phone: a tap beside it, to close it, also followed the link under the
+     finger (measured 25 Dec 2026: "Menu" open on the home page, a tap under it opened another page). This layer under the header
+     is the summary's own, so the tap closes the menu and nothing else. Nothing is drawn. */
+  .nav .drop[open] > summary::before { content: ""; position: fixed; left: 0; right: 0; top: 60px; height: calc(100vh - 60px); height: calc(100dvh - 60px); z-index: 30; cursor: default; }
 }
 /* room for every word from 761 px, in the longest language */
 @media (min-width: 761px) and (max-width: 920px) { .top .brand b { display: none; } }
@@ -1762,4 +1766,20 @@ main.pt { display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: 0 40p
   .profile > a[href^="/track"] { display: inline-block; padding-block: 10px 14px; }
   .profile-clock { display: flex; align-items: center; gap: 8px; min-height: 44px; }
   .profile-clock input { width: 20px; height: 20px; margin: 0; }
+
+  /* Third pass (25 Dec 2026, measured at 360, 375, 390 and 412 px). The globe is as tall as "Menu" beside it. */
+  .top .lang-menu > summary { min-height: 44px; }
+  /* What the second pass missed: four texts under 12 px, and the certificate field of /verify under 16 px (its size is set inline). */
+  .usecases .kick, .usecases .card .src, .supporter, .pt-figs dt { font-size: .75rem; }
+  main textarea.input { font-size: 1rem !important; }
+  /* /live/queue: the charts are drawn 460 wide, so their 11 px figures came out at 7 px on a phone. 14 of their units is 9 to 11 px
+     (larger, the four dates of the axis touch); the widest figure of the left axis then needs the frame's own margin. */
+  .q-chart svg { overflow: visible; }
+  .q-chart text { font-size: 14px; }
+  /* The bars of a profile: a name too long for the line is written whole, on two lines (in French "Problème ouvert, énoncé en cours d…"). */
+  .hbar .hl { white-space: normal; }
+  /* Home page, "Solved by source": the table is wider than a phone and scrolls in its own box, and its first column, the only one
+     that may wrap, was left 14 px: one letter a line, a row 450 px tall. Now it is as wide as its words (a row: 41 to 86 px). */
+  .srcstats table.t :is(th, td):first-child { min-width: 10rem; overflow-wrap: normal; }
+  .srcstats table.t th { white-space: nowrap; }
 }

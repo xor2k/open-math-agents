@@ -25,6 +25,15 @@ test("zoom is never blocked", () => {
   assert.doesNotMatch(css, /touch-action:\s*none/);
 });
 
+test("a tap beside an open menu closes it and nothing else: a layer of the summary's own covers the page under the header", () => {
+  const at = css.indexOf(".nav .drop[open] > summary::before {"), rule = css.slice(at, css.indexOf("}", at));
+  assert.ok(at > 0);
+  for (const part of ['content: ""', "position: fixed", "left: 0; right: 0; top: 60px", "height: calc(100dvh - 60px)", "z-index: 30"]) assert.ok(rule.includes(part), part);
+  assert.ok(css.slice(css.lastIndexOf("@media", at), at).startsWith("@media (max-width: 760px) {")); // where the lists are fixed to the screen
+  assert.match(css, /\.top \.wrap \{[^}]*height: 60px/); // the header it starts under
+  assert.match(css, /\.drop \.menu \{[^}]*z-index: 40/); // the list stays above the layer
+});
+
 const src = read("lib/render.ts");
 const markLong = await import("data:text/javascript," + encodeURIComponent(stripTypeScriptTypes(src.slice(src.indexOf("const LONG"), src.indexOf(": html;", src.indexOf("const LONG")) + 7)))).then((m) => m.markLong);
 const tex = (s) => katex.renderToString(s, { output: "html", throwOnError: false });
