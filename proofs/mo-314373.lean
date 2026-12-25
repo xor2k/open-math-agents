@@ -1,89 +1,71 @@
 import OMAStatements.S_mo_314373
 import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_314373
 
+lemma hd (k : ℤ) (t : ℝ) : HasDerivAt (u1Loop k) (u1Loop k t * ((k : ℂ) * Complex.I)) t := by
+  have h1 : HasDerivAt (fun s : ℝ => (k : ℝ) * s) (k : ℝ) t := by
+    simpa using (hasDerivAt_id t).const_mul (k : ℝ)
+  have h2 := (h1.ofReal_comp.mul_const Complex.I).cexp
+  rw [Complex.ofReal_intCast] at h2
+  exact h2
+
+lemma ne0 (k : ℤ) (t : ℝ) : u1Loop k t ≠ 0 := Complex.exp_ne_zero _
+
+lemma nrm (k : ℤ) (t : ℝ) : ‖u1Loop k t‖ = 1 := Complex.norm_exp_ofReal_mul_I _
+
+lemma bps {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℝ E] (J : E →ₗ[ℝ] E)
+    (h : ∀ u v : E, inner ℝ (J u) (J v) = inner ℝ u v) (hJ : ∀ u : E, J (J u) = -u) (x y : E) :
+    |inner ℝ x (J y)| ≤ (‖x‖ ^ 2 + ‖y‖ ^ 2) / 2 ∧
+    (inner ℝ x (J y) = (‖x‖ ^ 2 + ‖y‖ ^ 2) / 2 ↔ y = -J x) ∧
+    (inner ℝ x (J y) = -((‖x‖ ^ 2 + ‖y‖ ^ 2) / 2) ↔ y = J x) := by
+  have hn : ‖J y‖ ^ 2 = ‖y‖ ^ 2 := by
+    rw [← real_inner_self_eq_norm_sq, ← real_inner_self_eq_norm_sq, h]
+  have h1 := norm_sub_sq_real x (J y)
+  have h2 := norm_add_sq_real x (J y)
+  rw [hn] at h1 h2
+  have p1 := sq_nonneg ‖x - J y‖
+  have p2 := sq_nonneg ‖x + J y‖
+  refine ⟨abs_le.mpr ⟨by linarith, by linarith⟩, ⟨fun e => ?_, fun e => ?_⟩,
+    ⟨fun e => ?_, fun e => ?_⟩⟩
+  · have h0 : ‖x - J y‖ ^ 2 = 0 := by linarith
+    have h3 : x = J y := sub_eq_zero.mp (norm_eq_zero.mp (pow_eq_zero_iff two_ne_zero |>.mp h0))
+    rw [h3, hJ, neg_neg]
+  · have h3 : x - J y = 0 := by rw [e, map_neg, hJ]; simp
+    rw [h3, norm_zero] at h1
+    linarith
+  · have h0 : ‖x + J y‖ ^ 2 = 0 := by linarith
+    have h3 : x = -J y :=
+      eq_neg_of_add_eq_zero_left (norm_eq_zero.mp (pow_eq_zero_iff two_ne_zero |>.mp h0))
+    rw [h3, map_neg, hJ, neg_neg]
+  · have h3 : x + J y = 0 := by rw [e, hJ]; simp
+    rw [h3, norm_zero] at h2
+    linarith
+
+end OMA_Helpers
+
+open OMA_Helpers OMA.S_mo_314373 in
 theorem OMA.solution : type_of% @OMA.S_mo_314373.main := by
-  refine ⟨?_, ?_, ?_⟩
-  · -- (1) 2D sigma-model Bogomolny BPS bound and (anti-)holomorphic equality
-    intro E _ _ J hiso hJ2 ux uy
-    have hnormJ : ∀ u : E, ‖J u‖ = ‖u‖ := fun u => by
-      have hsq : ‖J u‖ ^ 2 = ‖u‖ ^ 2 := by
-        rw [← real_inner_self_eq_norm_sq, ← real_inner_self_eq_norm_sq, hiso]
-      nlinarith [norm_nonneg (J u), norm_nonneg u]
-    have hskew : inner ℝ ux (J uy) = -inner ℝ (J ux) uy := by
-      have := hiso ux (J uy)
-      rw [hJ2 uy, inner_neg_right] at this
-      linarith
-    have hsub : ‖uy + J ux‖ ^ 2 = ‖ux‖ ^ 2 + ‖uy‖ ^ 2 - 2 * inner ℝ ux (J uy) := by
-      rw [norm_add_sq_real, hnormJ ux]
-      have : inner ℝ uy (J ux) = inner ℝ (J ux) uy := real_inner_comm (J ux) uy
-      linarith
-    have hadd : ‖uy - J ux‖ ^ 2 = ‖ux‖ ^ 2 + ‖uy‖ ^ 2 + 2 * inner ℝ ux (J uy) := by
-      rw [norm_sub_sq_real, hnormJ ux]
-      have : inner ℝ uy (J ux) = inner ℝ (J ux) uy := real_inner_comm (J ux) uy
-      linarith
-    refine ⟨abs_le.mpr ⟨by linarith [sq_nonneg ‖uy - J ux‖], by linarith [sq_nonneg ‖uy + J ux‖]⟩,
-      ?_, ?_⟩
-    · constructor
-      · intro heq
-        have h0 : ‖uy + J ux‖ ^ 2 = 0 := by linarith
-        exact eq_neg_of_add_eq_zero_left (norm_eq_zero.mp (sq_eq_zero_iff.mp h0))
-      · intro heq; rw [heq, map_neg, hJ2 ux, neg_neg, real_inner_self_eq_norm_sq, norm_neg, hnormJ ux]; ring
-    · constructor
-      · intro heq
-        have h0 : ‖uy - J ux‖ ^ 2 = 0 := by linarith
-        exact sub_eq_zero.mp (norm_eq_zero.mp (sq_eq_zero_iff.mp h0))
-      · intro heq; rw [heq, hJ2 ux, inner_neg_right, real_inner_self_eq_norm_sq, hnormJ ux]; ring
-  · -- (2) U(1) loop-group periodicity, multiplication, energy, and winding number
-    intro k m t
-    have hderiv : ∀ s : ℝ, HasDerivAt (u1Loop k) (((k : ℝ) : ℂ) * Complex.I * u1Loop k s) s := fun s => by
-      unfold u1Loop
-      have hl : HasDerivAt (fun u : ℝ => ((k : ℝ) * u : ℝ)) (k : ℝ) s :=
-        ((hasDerivAt_id' s).const_mul (k : ℝ)).congr_deriv (mul_one _)
-      have hlc : HasDerivAt (fun u : ℝ => (((k : ℝ) * u : ℝ) : ℂ)) (((k : ℝ) : ℂ)) s :=
-        Complex.ofRealCLM.hasFDerivAt.comp_hasDerivAt s hl
-      have harg : HasDerivAt (fun u : ℝ => (((k : ℝ) * u : ℝ) : ℂ) * Complex.I)
-          (((k : ℝ) : ℂ) * Complex.I) s :=
-        hlc.mul_const Complex.I
-      have h := (Complex.hasDerivAt_exp _).scomp s harg
-      refine h.congr_deriv ?_
-      change (((k : ℝ) : ℂ) * Complex.I) • Complex.exp _ = _
-      rw [smul_eq_mul]
-    have hnorm_u1 : ∀ s : ℝ, ‖u1Loop k s‖ = 1 := fun s => by
-      unfold u1Loop
-      rw [Complex.norm_exp]
-      have hre : ((((k : ℝ) * s : ℝ) : ℂ) * Complex.I).re = 0 := by
-        rw [Complex.mul_re, Complex.ofReal_re, Complex.ofReal_im, Complex.I_re, Complex.I_im]; ring
-      rw [hre, Real.exp_zero]
-    have hper : u1Loop k (t + 2 * Real.pi) = u1Loop k t := by
-      unfold u1Loop
-      have harg : ((((k : ℝ) * (t + 2 * Real.pi) : ℝ) : ℂ) * Complex.I) =
-          ((((k : ℝ) * t : ℝ) : ℂ) * Complex.I) + (k : ℂ) * (2 * ↑Real.pi * Complex.I) := by
-        push_cast; ring
-      rw [harg, Complex.exp_add, Complex.exp_int_mul_two_pi_mul_I, mul_one]
-    have hmul : u1Loop k t * u1Loop m t = u1Loop (k + m) t := by
-      unfold u1Loop
-      rw [← Complex.exp_add]
-      congr 1; push_cast; ring
-    have henergy : (∫ s in (0 : ℝ)..(2 * Real.pi), ‖deriv (u1Loop k) s‖ ^ 2) / (2 * Real.pi) =
-        (k : ℝ) ^ 2 := by
-      have hcongr : ∀ s : ℝ, ‖deriv (u1Loop k) s‖ ^ 2 = (k : ℝ) ^ 2 := fun s => by
-        rw [(hderiv s).deriv, norm_mul, norm_mul, hnorm_u1 s, Complex.norm_I,
-            Complex.norm_real, Real.norm_eq_abs, mul_one, mul_one, sq_abs]
-      simp_rw [hcongr]
-      rw [intervalIntegral.integral_const, sub_zero, smul_eq_mul]
-      have hpi : (2 : ℝ) * Real.pi ≠ 0 := by positivity
-      field_simp [hpi]
-    have hwinding : (∫ s in (0 : ℝ)..(2 * Real.pi), deriv (u1Loop k) s / u1Loop k s) =
-        (2 * Real.pi : ℝ) * Complex.I * (k : ℂ) := by
-      have hcongr : ∀ s : ℝ, deriv (u1Loop k) s / u1Loop k s = ((k : ℝ) : ℂ) * Complex.I := fun s => by
-        have hne : u1Loop k s ≠ 0 := Complex.exp_ne_zero _
-        rw [(hderiv s).deriv, mul_div_cancel_right₀ _ hne]
-      simp_rw [hcongr]
-      rw [intervalIntegral.integral_const, sub_zero, Complex.real_smul]
-      push_cast; ring
-    exact ⟨hper, hmul, henergy, hwinding⟩
-  · -- (3) SU(n) / CP^n dimension counts
-    intro n hn
-    exact ⟨Nat.sub_add_cancel (by nlinarith : 1 ≤ n ^ 2), by decide, by decide, by omega⟩
+  refine ⟨fun E _ _ J h hJ x y => bps J h hJ x y, fun k m t => ⟨?_, ?_, ?_, ?_⟩, fun n hn => ?_⟩
+  · unfold u1Loop
+    rw [Complex.exp_eq_exp_iff_exists_int]
+    exact ⟨k, by push_cast; ring⟩
+  · unfold u1Loop
+    rw [← Complex.exp_add]
+    congr 1
+    push_cast
+    ring
+  · have e : ∀ s : ℝ, ‖deriv (u1Loop k) s‖ ^ 2 = (k : ℝ) ^ 2 := by
+      intro s
+      rw [(hd k s).deriv, norm_mul, nrm, norm_mul, Complex.norm_I, Complex.norm_intCast]
+      simp
+    simp only [e, intervalIntegral.integral_const, smul_eq_mul, sub_zero]
+    field_simp
+  · have e : ∀ s : ℝ, deriv (u1Loop k) s / u1Loop k s = (k : ℂ) * Complex.I := by
+      intro s
+      rw [(hd k s).deriv, mul_div_cancel_left₀ _ (ne0 k s)]
+    simp only [e, intervalIntegral.integral_const, sub_zero, Complex.real_smul]
+    ring
+  · have : 1 ≤ n ^ 2 := Nat.one_le_pow _ _ hn
+    exact ⟨by omega, by norm_num, by norm_num, by ring⟩

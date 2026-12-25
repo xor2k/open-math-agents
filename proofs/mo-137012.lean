@@ -1,53 +1,65 @@
 import OMAStatements.S_mo_137012
 import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_137012
 
+universe u
+
+theorem antisymm {k : Type u} [CommRing k] {L : Type u} [AddCommGroup L] [Module k L]
+    {β : L →ₗ[k] L →ₗ[k] L} (h : IsLieBracket β) (x y : L) : β x y = -β y x := by
+  have h1 := h.1 (x + y)
+  simp only [map_add, LinearMap.add_apply, h.1 x, h.1 y, zero_add, add_zero] at h1
+  first
+    | exact eq_neg_of_add_eq_zero_left h1
+    | exact eq_neg_of_add_eq_zero_right h1
+
+theorem leib {k : Type u} [CommRing k] {L : Type u} [AddCommGroup L] [Module k L]
+    {β : L →ₗ[k] L →ₗ[k] L} (h : IsLieBracket β) (x y z : L) :
+    β x (β y z) = β (β x y) z + β y (β x z) := by
+  have h1 := h.2 x y z
+  rw [antisymm h z x, antisymm h z (β x y), map_neg] at h1
+  rw [← sub_eq_zero, ← h1]
+  abel
+
+end OMA_Helpers
+
+open OMA.S_mo_137012 in
 theorem OMA.solution : type_of% @OMA.S_mo_137012.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
-  · intro k _ L _ _ β ⟨halt, hjac⟩
-    have hanti : IsAntisymm β := by
-      intro x y
-      have h := halt (x + y)
-      simp only [map_add, LinearMap.add_apply, halt x, halt y, zero_add, add_zero] at h
-      exact eq_neg_of_add_eq_zero_right h
-    have hderiv : ∀ x : L, IsBracketDeriv β (β x) := by
-      intro x y z
-      have h := hjac x y z
-      have h1 : β y (β z x) = -β y (β x z) := by rw [hanti z x, map_neg]
-      have h2 : β z (β x y) = -β (β x y) z := hanti z (β x y)
-      rw [h1, h2] at h
-      exact eq_of_sub_eq_zero (by
-        rw [show β x (β y z) - (β (β x y) z + β y (β x z)) =
-          β x (β y z) + -β y (β x z) + -β (β x y) z by abel, h])
-    refine ⟨hanti, ?_, hderiv, ?_⟩
+  · intro k _ L _ _ β h
+    refine ⟨OMA_Helpers.antisymm h, ?_, ?_, ?_⟩
     · intro x y
-      rw [hanti (β x y) x, hanti y x, map_neg]
+      rw [OMA_Helpers.antisymm h (β x y) x, OMA_Helpers.antisymm h x y, map_neg, neg_neg]
+    · intro x y z
+      exact OMA_Helpers.leib h x y z
     · intro x y
       ext z
-      change β (β x y) z = β x (β y z) - β y (β x z)
-      have h := hjac x y z
-      have h1 : β z (β x y) = -β (β x y) z := hanti z (β x y)
-      have h2 : β y (β z x) = -β y (β x z) := by rw [hanti z x, map_neg]
-      rw [h1, h2] at h
-      exact eq_of_sub_eq_zero (by
-        rw [show β (β x y) z - (β x (β y z) - β y (β x z)) =
-          -(β x (β y z) + -β y (β x z) + -β (β x y) z) by abel, h, neg_zero])
-  · intro k _ V W _ _ _ _ u₁ u₂ v₁ v₂ f
-    ext x; rfl
+      simp only [LinearMap.sub_apply, LinearMap.comp_apply]
+      rw [OMA_Helpers.leib h x y z]
+      abel
+  · intros
+    rfl
   · intro k _ σ
-    refine ⟨fun i => MvPolynomial.aeval_X _ i, fun i => MvPolynomial.aeval_X _ i, ?_, ?_, ?_, ?_⟩
-    · apply MvPolynomial.algHom_ext; intro i
-      simp only [AlgHom.comp_apply, polyComul, polyTwist, MvPolynomial.aeval_X, map_add, add_comm]
-    · apply MvPolynomial.algHom_ext; intro i
-      simp only [AlgHom.comp_apply, AlgHom.id_apply, polyComul, polyCounitL, MvPolynomial.aeval_X, map_add, add_zero]
-    · apply MvPolynomial.algHom_ext; intro i
-      simp only [AlgHom.comp_apply, AlgHom.id_apply, polyComul, polyCounitR, MvPolynomial.aeval_X, map_add, zero_add]
-    · apply MvPolynomial.algHom_ext; intro i
-      simp only [AlgHom.comp_apply, polyComul, polyCoassocL, polyCoassocR, MvPolynomial.aeval_X, map_add, add_assoc]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro i
+      simp [polyComul]
+    · intro i
+      simp [polyCounit]
+    · apply MvPolynomial.algHom_ext
+      intro i
+      simp [polyComul, polyTwist, add_comm]
+    · apply MvPolynomial.algHom_ext
+      intro i
+      simp [polyComul, polyCounitL]
+    · apply MvPolynomial.algHom_ext
+      intro i
+      simp [polyComul, polyCounitR]
+    · apply MvPolynomial.algHom_ext
+      intro i
+      simp [polyComul, polyCoassocL, polyCoassocR, add_assoc]
   · intro k _ L _ _ β _ d₁ d₂ h₁ h₂ x y
-    change d₁ (d₂ (β x y)) - d₂ (d₁ (β x y)) =
-      β (d₁ (d₂ x) - d₂ (d₁ x)) y + β x (d₁ (d₂ y) - d₂ (d₁ y))
-    rw [h₂ x y, h₁ x y, map_add, map_add, h₁ (d₂ x) y, h₁ x (d₂ y), h₂ (d₁ x) y, h₂ x (d₁ y)]
-    simp only [map_sub, LinearMap.sub_apply]
+    have e₁ := fun a b => h₁ a b
+    have e₂ := fun a b => h₂ a b
+    simp only [LinearMap.sub_apply, LinearMap.comp_apply, e₁, e₂, map_add, map_sub]
     abel

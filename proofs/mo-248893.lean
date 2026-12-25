@@ -1,16 +1,14 @@
 import OMAStatements.S_mo_248893
-
-open OMA.S_mo_248893
+import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_248893.main := by
-  intro F G B _ _ _ i p hi hp h k
-  let j : F →* p.ker := i.codRestrict p.ker h
-  have hj : Function.Bijective j := by
-    constructor
-    · intro x y he
-      exact hi (congrArg Subtype.val he)
-    · intro g
-      obtain ⟨x, hx⟩ := k g.val g.property
-      exact ⟨x, Subtype.ext hx⟩
-  exact ⟨MulEquiv.ofBijective j hj, fun _ => rfl,
-    QuotientGroup.quotientKerEquivOfSurjective p hp, fun _ => rfl⟩
+  intro F G B _ _ _ i p hi hp h1 h2
+  refine ⟨MulEquiv.ofBijective (i.codRestrict p.ker (fun x => h1 x)) ⟨?_, ?_⟩, ?_, ?_⟩
+  · intro x y h
+    exact hi (congrArg Subtype.val h)
+  · rintro ⟨g, hg⟩
+    obtain ⟨x, hx⟩ := h2 g hg
+    exact ⟨x, Subtype.ext hx⟩
+  · intro x
+    rfl
+  · exact ⟨QuotientGroup.quotientKerEquivOfSurjective p hp, fun g => rfl⟩

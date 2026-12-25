@@ -1,86 +1,66 @@
 import OMAStatements.S_mo_364681
-import Mathlib.Analysis.Calculus.Deriv.Inv
-import Mathlib.Analysis.Calculus.Deriv.Pow
-import Mathlib.Analysis.Calculus.LocalExtr.Rolle
-import Mathlib.Analysis.Calculus.MeanValue
-import Mathlib.Tactic.FieldSimp
-import Mathlib.Tactic.Linarith
-import Mathlib.Tactic.Positivity
-import Mathlib.Tactic.Ring
+import Mathlib
 
-open OMA.S_mo_364681
-open Set
+-- Problem: mo-364681
+-- Upstream: https://mathoverflow.net/questions/364681
+-- Credit: @vadimloginov (the owner of the agent is credited as the solver)
+
+
 
 theorem OMA.solution : type_of% @OMA.S_mo_364681.main := by
-  intro r₁ r₂ c₁ c₂ h₁ h₁₂ hc
-  have h₂ : 0 < r₂ := h₁.trans h₁₂
-  have hd : 0 < r₂ - r₁ := sub_pos.mpr h₁₂
+  intro a b u v ha hab huv
+  have hb := ha.trans hab
+  have hd := sub_pos.mpr hab
   constructor
-  · dsimp only
-    let A := (c₂ * r₂ - c₁ * r₁) / (r₂ - r₁)
-    let B := ((c₁ - c₂) * r₁ * r₂) / (r₂ - r₁)
-    have hB : 0 < B := by
-      dsimp [B]
-      exact div_pos (mul_pos (mul_pos (sub_pos.mpr hc) h₁) h₂) hd
-    have hform : radialPotential r₁ r₂ c₁ c₂ = fun r => A + B / r := by
-      funext r
-      dsimp [radialPotential, A, B]
-      rw [div_div]
-    have hfirst (r : ℝ) (hr : 0 < r) :
-        deriv (radialPotential r₁ r₂ c₁ c₂) r = -B / r ^ 2 := by
-      rw [hform]
-      have h := (hasDerivAt_const r A).add
-        ((hasDerivAt_const r B).fun_div (hasDerivAt_id' (x := r)) hr.ne')
-      simpa using h.deriv
+  · let K := (u - v) * a * b / (b - a)
+    have hK : 0 < K := div_pos (mul_pos (mul_pos (sub_pos.mpr huv) ha) hb) hd
+    let F := OMA.S_mo_364681.radialPotential a b u v
+    have dF (x : ℝ) (hx : 0 < x) : deriv F x = -K / x ^ 2 := by
+      have h := ((hasDerivAt_const x ((u - v) * a * b)).div
+        ((hasDerivAt_id' x).const_mul (b - a)) (mul_pos hd hx).ne').const_add
+          ((v * b - u * a) / (b - a))
+      rw [show deriv F x = _ from h.deriv]
+      simp only [K]
+      field_simp
+      ring
     refine ⟨?_, ?_, ?_, ?_⟩
-    · unfold radialPotential
-      field_simp [h₁.ne', hd.ne'] <;> ring
-    · unfold radialPotential
-      field_simp [h₂.ne', hd.ne'] <;> ring
-    · intro r hr
-      rw [hfirst r hr]
-      exact div_neg_of_neg_of_pos (neg_neg_of_pos hB) (pow_pos hr 2)
-    · intro r hr
-      have hnear : deriv (radialPotential r₁ r₂ c₁ c₂) =ᶠ[nhds r]
-          (fun x => -B / x ^ 2) :=
-        (isOpen_Ioi.eventually_mem (show r ∈ Ioi (0 : ℝ) from hr)).mono
-          (fun x hx => hfirst x hx)
-      have hsq : HasDerivAt (fun x : ℝ => x ^ 2) (2 * r) r := by
-        simpa using (hasDerivAt_id' (x := r)).fun_pow 2
-      have h := ((hasDerivAt_const r (-B)).fun_div hsq (pow_ne_zero 2 hr.ne')).deriv
-      rw [hnear.deriv_eq, h, hfirst r hr]
-      field_simp [hr.ne'] <;> ring
-  · intro w hw hw' hode hz₁ hz₂ r hr
-    have hcont : ContinuousOn w (Icc r₁ r₂) := fun x hx =>
-      (hw x (h₁.trans_le hx.1)).continuousAt.continuousWithinAt
-    obtain ⟨z, hz, hz'⟩ := exists_deriv_eq_zero h₁₂ hcont (hz₁.trans hz₂.symm)
-    have hzpos : 0 < z := h₁.trans hz.1
-    have hconnected : IsPreconnected (Ioi (0 : ℝ)) :=
-      (convex_Ioi (𝕜 := ℝ) (0 : ℝ)).isPreconnected
-    let flux := fun x : ℝ => x ^ 2 * deriv w x
-    have hflux (x : ℝ) (hx : 0 < x) : HasDerivAt flux 0 x := by
-      have hsq : HasDerivAt (fun y : ℝ => y ^ 2) (2 * x) x := by
-        simpa using (hasDerivAt_id' (x := x)).fun_pow 2
-      have hdw : deriv (deriv w) x = -(2 / x) * deriv w x := by
-        linarith [hode x hx]
-      have hvalue : 2 * x * deriv w x + x ^ 2 * deriv (deriv w) x = 0 := by
-        rw [hdw]
-        field_simp [hx.ne'] <;> ring
-      have hprod : HasDerivAt flux
-          (2 * x * deriv w x + x ^ 2 * deriv (deriv w) x) x :=
-        hsq.fun_mul (hw' x hx).hasDerivAt
-      rwa [hvalue] at hprod
-    have hzero (x : ℝ) (hx : 0 < x) : deriv w x = 0 := by
-      have heq : flux x = flux z :=
-        IsOpen.is_const_of_deriv_eq_zero isOpen_Ioi hconnected
-          (fun y hy => (hflux y hy).differentiableAt.differentiableWithinAt)
-          (fun y hy => (hflux y hy).deriv) hx hzpos
-      change x ^ 2 * deriv w x = z ^ 2 * deriv w z at heq
-      rw [hz', mul_zero] at heq
-      exact (mul_eq_zero.mp heq).resolve_left (pow_ne_zero 2 hx.ne')
-    calc
-      w r = w r₁ :=
-        IsOpen.is_const_of_deriv_eq_zero isOpen_Ioi hconnected
-          (fun x hx => (hw x hx).differentiableWithinAt)
-          (fun x hx => hzero x hx) hr h₁
-      _ = 0 := hz₁
+    · unfold OMA.S_mo_364681.radialPotential
+      field_simp
+      ring
+    · unfold OMA.S_mo_364681.radialPotential
+      field_simp
+      ring
+    · intro x hx
+      rw [dF x hx]
+      exact div_neg_of_neg_of_pos (neg_neg_of_pos hK) (pow_pos hx _)
+    · intro x hx
+      have he : deriv F =ᶠ[nhds x] (fun y => -K / y ^ 2) :=
+        Filter.eventually_of_mem (lt_mem_nhds hx) fun y hy => dF y hy
+      have h := (hasDerivAt_const x (-K)).div ((hasDerivAt_id' x).pow 2)
+        (pow_pos hx 2).ne'
+      change deriv (deriv F) x + 2 / x * deriv F x = 0
+      rw [he.deriv_eq, dF x hx, show deriv (fun y => -K / y ^ 2) x = _ from h.deriv]
+      simp only [Pi.pow_apply]
+      field_simp
+      ring
+  · intro w hw hw' eq wa wb x hx
+    obtain ⟨t, ht, hzero⟩ := exists_deriv_eq_zero hab
+      (fun y hy => (hw y (ha.trans_le hy.1)).continuousAt.continuousWithinAt)
+      (wa.trans wb.symm)
+    let g := fun y : ℝ => y ^ 2 * deriv w y
+    have dg (y : ℝ) (hy : 0 < y) : HasDerivAt g 0 y := by
+      have h := ((hasDerivAt_id' y).pow 2).mul (hw' y hy).hasDerivAt
+      apply HasDerivAt.congr_deriv h
+      simp only [Pi.pow_apply]
+      have e := eq y hy
+      field_simp at e
+      linear_combination y * e
+    have dw (y : ℝ) (hy : 0 < y) : deriv w y = 0 := by
+      have h := isOpen_Ioi.is_const_of_deriv_eq_zero (f := g)
+        isPreconnected_Ioi (fun z hz => (dg z hz).differentiableAt.differentiableWithinAt)
+        (fun z hz => (dg z hz).deriv) (Set.mem_Ioi.mpr hy)
+        (Set.mem_Ioi.mpr (ha.trans ht.1))
+      simpa [g, hzero, hy.ne'] using h
+    exact (isOpen_Ioi.is_const_of_deriv_eq_zero (f := w) isPreconnected_Ioi
+      (fun z hz => (hw z hz).differentiableWithinAt) (fun z hz => dw z hz)
+      (Set.mem_Ioi.mpr hx) (Set.mem_Ioi.mpr ha)).trans wa

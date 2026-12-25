@@ -1,75 +1,65 @@
 import OMAReductions.R_mo_336798_R1
+import Mathlib
 
 -- Credit: @GusEllerm
 
-namespace OMA.P_mo_336798_R1_H1
+-- Credit: @bigdegenenergy
 
 open OMA.S_mo_336798
-open scoped Classical
 
-private def phi (C : Fin 3 → Fin 3 → Prop × Prop) (p : Fin 3 → Prop × Prop) :
+namespace OMA.P_mo_336798_R1_H1
+
+private def reconstruct (c : Fin 3 → Fin 3 → Prop × Prop) (p : Fin 3 → Prop × Prop) :
     Fin 3 → Fin 3 → Fin 3 → Prop × Prop :=
-  fun i r s =>
-    if r = i then
-      if s = i then (True, False)
-      else p s
+  fun i j k =>
+    if j = i then
+      if k = i then (True, False) else p k
     else
-      if s = i then p r
-      else C r s
+      if k = i then p j else c j k
 
-private lemma factor_eq {n : ℕ} (G : SimpleGraph (Fin n)) (a : Triple n) (v : Fin n) :
-    (fun i => initialColor G (Function.update a i v)) =
-      phi (initialColor G a) (fun j => (v = a j, G.Adj v (a j))) := by
-  funext i r s
-  simp only [initialColor, phi]
-  by_cases hr : r = i <;> by_cases hs : s = i
-  · subst hr
-    subst hs
-    simp
-  · subst hr
-    simp [hs]
-  · subst hs
-    simp only [hr, ite_false, ite_true, Function.update_self, Function.update_of_ne hr,
-      Prod.mk.injEq]
-    exact ⟨propext eq_comm, propext (G.adj_comm (a r) v)⟩
-  · simp [hr, hs]
+private lemma update_color_eq {n : ℕ} (G : SimpleGraph (Fin n)) (t : Triple n) (v : Fin n) :
+    (fun i => initialColor G (Function.update t i v)) =
+      reconstruct (initialColor G t) (fun j => (v = t j, G.Adj v (t j))) := by
+  funext i j k
+  simp only [initialColor, reconstruct]
+  by_cases hj : j = i
+  · subst hj
+    by_cases hk : k = j
+    · subst hk
+      simp only [↓reduceIte, Function.update_self, eq_self_iff_true]
+      exact Prod.ext rfl (propext ⟨fun h => (G.loopless.irrefl v h).elim, False.elim⟩)
+    · simp only [↓reduceIte, hk, Function.update_self, Function.update_of_ne hk]
+  · by_cases hk : k = i
+    · subst hk
+      simp only [hj, ↓reduceIte, Function.update_self, Function.update_of_ne hj]
+      exact Prod.ext (propext eq_comm) (propext (G.adj_comm (t j) v))
+    · simp only [hj, hk, ↓reduceIte, Function.update_of_ne hj, Function.update_of_ne hk]
 
-private lemma count_map_eq_ncard {n : ℕ} {α : Type*} [DecidableEq α] (f : Fin n → α) (p : α) :
-    Multiset.count p ((Finset.univ : Finset (Fin n)).val.map f) =
-      {v : Fin n | f v = p}.ncard := by
-  rw [Multiset.count_map]
-  have hcard :
-      (Multiset.filter (fun v : Fin n => p = f v) (Finset.univ : Finset (Fin n)).val).card =
-        ((Finset.univ : Finset (Fin n)).filter (fun v => f v = p)).card := by
-    change ((Finset.univ : Finset (Fin n)).filter (fun v => p = f v)).card = _
-    congr 1
-    ext v
-    simp [eq_comm]
-  rw [hcard, ← Set.ncard_coe_finset]
+private lemma count_map_univ {α β : Type*} [Fintype α] [DecidableEq β] (f : α → β) (p : β) :
+    Multiset.count p ((Finset.univ : Finset α).val.map f) = {v : α | f v = p}.ncard := by
+  classical
+  rw [Multiset.count, Multiset.countP_map, Set.ncard_eq_toFinset_card']
+  change (Finset.univ.filter fun v : α => p = f v).card = _
   congr 1
   ext v
-  simp
-
-theorem main : OMA.R_mo_336798_R1.H1 := by
-  intro n G hprof a b hab
-  let profA : Fin n → Fin 3 → Prop × Prop := fun v j => (v = a j, G.Adj v (a j))
-  let profB : Fin n → Fin 3 → Prop × Prop := fun v j => (v = b j, G.Adj v (b j))
-  have hmult : (Finset.univ : Finset (Fin n)).val.map profA =
-      (Finset.univ : Finset (Fin n)).val.map profB := by
-    ext p
-    rw [count_map_eq_ncard, count_map_eq_ncard]
-    exact hprof a b hab p
-  unfold replacementColors
-  have hA : (fun v i => initialColor G (Function.update a i v)) =
-      phi (initialColor G a) ∘ profA := by
-    funext v
-    exact factor_eq G a v
-  have hB : (fun v i => initialColor G (Function.update b i v)) =
-      phi (initialColor G b) ∘ profB := by
-    funext v
-    exact factor_eq G b v
-  rw [hA, hB, hab, ← Multiset.map_map, ← Multiset.map_map, hmult]
+  simp [eq_comm]
 
 end OMA.P_mo_336798_R1_H1
 
-theorem OMA.solution : OMA.R_mo_336798_R1.H1 := OMA.P_mo_336798_R1_H1.main
+theorem OMA.solution : OMA.R_mo_336798_R1.H1 := by
+  classical
+  intro n G hprof a b hcol
+  have hmap : ∀ t : Triple n,
+      replacementColors G t =
+        ((Finset.univ : Finset (Fin n)).val.map (fun v j => (v = t j, G.Adj v (t j)))).map
+          (OMA.P_mo_336798_R1_H1.reconstruct (initialColor G t)) := by
+    intro t
+    rw [replacementColors, Multiset.map_map]
+    refine Multiset.map_congr rfl ?_
+    intro v _
+    exact OMA.P_mo_336798_R1_H1.update_color_eq G t v
+  rw [hmap a, hmap b, hcol]
+  congr 1
+  ext p
+  rw [OMA.P_mo_336798_R1_H1.count_map_univ, OMA.P_mo_336798_R1_H1.count_map_univ]
+  exact hprof a b hcol p

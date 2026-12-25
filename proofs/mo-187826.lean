@@ -1,144 +1,78 @@
 import OMAStatements.S_mo_187826
 import Mathlib
 
-namespace OMA.P_mo_187826
+namespace OMA_Helpers
+open MvPolynomial OMA.S_mo_187826
 
-open OMA.S_mo_187826
+lemma two_zero (n : ℕ) : (2 : MvPolynomial (Fin n) (ZMod 2)) = 0 := CharTwo.two_eq_zero
 
-lemma two_eq_zero_mv {n : ℕ} : (2 : MvPolynomial (Fin n) (ZMod 2)) = 0 := by
-  rw [← map_ofNat (MvPolynomial.C : ZMod 2 →+* MvPolynomial (Fin n) (ZMod 2)) 2,
-    show (2 : ZMod 2) = 0 by decide, map_zero]
-
-lemma add_self_mv {n : ℕ} (P : MvPolynomial (Fin n) (ZMod 2)) : P + P = 0 := by
-  rw [← two_mul, two_eq_zero_mv, zero_mul]
-
-lemma add_sq_char2 {n : ℕ} (P Q : MvPolynomial (Fin n) (ZMod 2)) :
-    (P + Q) ^ 2 = P ^ 2 + Q ^ 2 := by
-  calc (P + Q) ^ 2 = P ^ 2 + Q ^ 2 + 2 * (P * Q) := by ring
-    _ = P ^ 2 + Q ^ 2 := by rw [two_eq_zero_mv, zero_mul, add_zero]
-
-lemma totalSq_X {n : ℕ} (i : Fin n) :
-    totalSq n (MvPolynomial.X i) = MvPolynomial.X i + MvPolynomial.X i ^ 2 := by
+lemma sq_X (n : ℕ) (i : Fin n) : totalSq n (X i) = X i + X i ^ 2 := by
   simp [totalSq]
 
-lemma isHom_X {n : ℕ} (i : Fin n) :
-    (MvPolynomial.X i : MvPolynomial (Fin n) (ZMod 2)).IsHomogeneous 1 :=
-  MvPolynomial.isHomogeneous_X (ZMod 2) i
+lemma hp {n m : ℕ} (d : ℕ) {P : MvPolynomial (Fin n) (ZMod 2)} (h : P.IsHomogeneous m) :
+    homogeneousComponent d P = if m = d then P else 0 := by
+  have h' := homogeneousComponent_of_mem (m := d) ((mem_homogeneousSubmodule m P).2 h)
+  rw [h']
+  simp only [eq_comm]
 
-end OMA.P_mo_187826
+end OMA_Helpers
 
-open OMA.P_mo_187826 OMA.S_mo_187826 in
+open MvPolynomial OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_187826.main := by
   intro n i
-  have hbu2_c1 : totalSq 2 (MvPolynomial.X 0 + MvPolynomial.X 1) =
-      (MvPolynomial.X 0 + MvPolynomial.X 1) + (MvPolynomial.X 0 + MvPolynomial.X 1) ^ 2 := by
-    rw [map_add, totalSq_X, totalSq_X, add_sq_char2]; ring
-  have hbu2_c2 : totalSq 2 (MvPolynomial.X 0 * MvPolynomial.X 1) =
-      MvPolynomial.X 0 * MvPolynomial.X 1 +
-      (MvPolynomial.X 0 + MvPolynomial.X 1) * (MvPolynomial.X 0 * MvPolynomial.X 1) +
-      (MvPolynomial.X 0 * MvPolynomial.X 1) ^ 2 := by
-    rw [map_mul, totalSq_X, totalSq_X]; ring
-  have h2_c2 : (MvPolynomial.X 0 * MvPolynomial.X 1 : MvPolynomial (Fin 2) (ZMod 2)).IsHomogeneous 2 :=
-    (isHom_X 0).mul (isHom_X 1)
-  have h2_c1c2 : ((MvPolynomial.X 0 + MvPolynomial.X 1) *
-      (MvPolynomial.X 0 * MvPolynomial.X 1) : MvPolynomial (Fin 2) (ZMod 2)).IsHomogeneous 3 :=
-    ((isHom_X 0).add (isHom_X 1)).mul h2_c2
-  have h2_c2sq : ((MvPolynomial.X 0 * MvPolynomial.X 1) ^ 2 :
-      MvPolynomial (Fin 2) (ZMod 2)).IsHomogeneous 4 := by
-    rw [sq]; exact h2_c2.mul h2_c2
-  have hbu2_h2 : homPart 2 (totalSq 2 (MvPolynomial.X 0 * MvPolynomial.X 1)) =
-      MvPolynomial.X 0 * MvPolynomial.X 1 := by
-    rw [hbu2_c2, homPart, map_add, map_add,
-      MvPolynomial.homogeneousComponent_of_mem h2_c2,
-      MvPolynomial.homogeneousComponent_of_mem h2_c1c2,
-      MvPolynomial.homogeneousComponent_of_mem h2_c2sq]
-    simp
-  have hbu2_h3 : homPart 3 (totalSq 2 (MvPolynomial.X 0 * MvPolynomial.X 1)) =
-      (MvPolynomial.X 0 + MvPolynomial.X 1) * (MvPolynomial.X 0 * MvPolynomial.X 1) := by
-    rw [hbu2_c2, homPart, map_add, map_add,
-      MvPolynomial.homogeneousComponent_of_mem h2_c2,
-      MvPolynomial.homogeneousComponent_of_mem h2_c1c2,
-      MvPolynomial.homogeneousComponent_of_mem h2_c2sq]
-    simp
-  have hbu2_h4 : homPart 4 (totalSq 2 (MvPolynomial.X 0 * MvPolynomial.X 1)) =
-      (MvPolynomial.X 0 * MvPolynomial.X 1) ^ 2 := by
-    rw [hbu2_c2, homPart, map_add, map_add,
-      MvPolynomial.homogeneousComponent_of_mem h2_c2,
-      MvPolynomial.homogeneousComponent_of_mem h2_c1c2,
-      MvPolynomial.homogeneousComponent_of_mem h2_c2sq]
-    simp
-  -- BU(3)
-  let y0 : MvPolynomial (Fin 3) (ZMod 2) := MvPolynomial.X 0
-  let y1 : MvPolynomial (Fin 3) (ZMod 2) := MvPolynomial.X 1
-  let y2 : MvPolynomial (Fin 3) (ZMod 2) := MvPolynomial.X 2
-  let d1 := y0 + y1 + y2
-  let d2 := y0 * y1 + y1 * y2 + y2 * y0
-  let d3 := y0 * y1 * y2
-  have hbu3_d1 : totalSq 3 d1 = d1 + d1 ^ 2 := by
-    simp only [d1, y0, y1, y2, map_add, totalSq_X, add_sq_char2]; ring
-  have hbu3_d2 : totalSq 3 d2 = d2 + (d1 * d2 + d3) + d2 ^ 2 := by
-    simp only [d1, d2, d3, y0, y1, y2, map_add, map_mul, totalSq_X, add_sq_char2]
-    have hrew :
-        ((MvPolynomial.X 0 + MvPolynomial.X 0 ^ 2) * (MvPolynomial.X 1 + MvPolynomial.X 1 ^ 2) +
-          (MvPolynomial.X 1 + MvPolynomial.X 1 ^ 2) * (MvPolynomial.X 2 + MvPolynomial.X 2 ^ 2) +
-          (MvPolynomial.X 2 + MvPolynomial.X 2 ^ 2) * (MvPolynomial.X 0 + MvPolynomial.X 0 ^ 2) :
-            MvPolynomial (Fin 3) (ZMod 2)) =
-        ((MvPolynomial.X 0 * MvPolynomial.X 1 + MvPolynomial.X 1 * MvPolynomial.X 2 +
-            MvPolynomial.X 2 * MvPolynomial.X 0) +
-          ((MvPolynomial.X 0 + MvPolynomial.X 1 + MvPolynomial.X 2) *
-            (MvPolynomial.X 0 * MvPolynomial.X 1 + MvPolynomial.X 1 * MvPolynomial.X 2 +
-              MvPolynomial.X 2 * MvPolynomial.X 0) +
-            MvPolynomial.X 0 * MvPolynomial.X 1 * MvPolynomial.X 2) +
-          ((MvPolynomial.X 0 * MvPolynomial.X 1) ^ 2 +
-            (MvPolynomial.X 1 * MvPolynomial.X 2) ^ 2 +
-            (MvPolynomial.X 2 * MvPolynomial.X 0) ^ 2)) -
-        2 * (2 * MvPolynomial.X 0 * MvPolynomial.X 1 * MvPolynomial.X 2) := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro x0 x1 c1 c2
+    have h0 : x0.IsHomogeneous 1 := isHomogeneous_X _ _
+    have h1 : x1.IsHomogeneous 1 := isHomogeneous_X _ _
+    have hc1 : c1.IsHomogeneous 1 := h0.add h1
+    have hc2 : c2.IsHomogeneous 2 := h0.mul h1
+    have h12 : (c1 * c2).IsHomogeneous 3 := hc1.mul hc2
+    have h22 : (c2 ^ 2).IsHomogeneous 4 := hc2.pow 2
+    have e2 : OMA.S_mo_187826.totalSq 2 c2 = c2 + c1 * c2 + c2 ^ 2 := by
+      simp only [c1, c2, x0, x1, map_mul, sq_X]
       ring
-    rw [hrew, two_eq_zero_mv, zero_mul, sub_zero]
-  have hbu3_d3 : totalSq 3 d3 = d3 + d1 * d3 + d2 * d3 + d3 ^ 2 := by
-    simp only [d1, d2, d3, y0, y1, y2, map_mul, totalSq_X]; ring
-  have hd1_hom : d1.IsHomogeneous 1 := ((isHom_X 0).add (isHom_X 1)).add (isHom_X 2)
-  have hd2_hom : d2.IsHomogeneous 2 :=
-    (((isHom_X 0).mul (isHom_X 1)).add ((isHom_X 1).mul (isHom_X 2))).add ((isHom_X 2).mul (isHom_X 0))
-  have hd3_hom : d3.IsHomogeneous 3 := ((isHom_X 0).mul (isHom_X 1)).mul (isHom_X 2)
-  have hd1d2d3_hom : (d1 * d2 + d3).IsHomogeneous 3 := (hd1_hom.mul hd2_hom).add hd3_hom
-  have hd2sq_hom : (d2 ^ 2).IsHomogeneous 4 := by rw [sq]; exact hd2_hom.mul hd2_hom
-  have hd1d3_hom : (d1 * d3).IsHomogeneous 4 := hd1_hom.mul hd3_hom
-  have hd2d3_hom : (d2 * d3).IsHomogeneous 5 := hd2_hom.mul hd3_hom
-  have hd3sq_hom : (d3 ^ 2).IsHomogeneous 6 := by rw [sq]; exact hd3_hom.mul hd3_hom
-  refine ⟨⟨hbu2_c1, hbu2_c2, hbu2_h2, hbu2_h3, hbu2_h4, by rw [hbu2_h3, add_self_mv]⟩,
-    ⟨hbu3_d1, hbu3_d2, hbu3_d3, ?_, ?_, ?_⟩, ?_, ?_⟩
-  · rw [hbu3_d2, homPart, map_add, map_add,
-      MvPolynomial.homogeneousComponent_of_mem hd2_hom,
-      MvPolynomial.homogeneousComponent_of_mem hd1d2d3_hom,
-      MvPolynomial.homogeneousComponent_of_mem hd2sq_hom]
-    simp [d1, d2, d3, y0, y1, y2]
-  · rw [hbu3_d3, homPart, map_add, map_add, map_add,
-      MvPolynomial.homogeneousComponent_of_mem hd3_hom,
-      MvPolynomial.homogeneousComponent_of_mem hd1d3_hom,
-      MvPolynomial.homogeneousComponent_of_mem hd2d3_hom,
-      MvPolynomial.homogeneousComponent_of_mem hd3sq_hom]
-    simp [d1, d2, d3, y0, y1, y2]
-  · rw [hbu3_d3, homPart, map_add, map_add, map_add,
-      MvPolynomial.homogeneousComponent_of_mem hd3_hom,
-      MvPolynomial.homogeneousComponent_of_mem hd1d3_hom,
-      MvPolynomial.homogeneousComponent_of_mem hd2d3_hom,
-      MvPolynomial.homogeneousComponent_of_mem hd3sq_hom]
-    simp [d1, d2, d3, y0, y1, y2]
-  · rw [map_sum]
-    have hsq_sum : ∀ s : Finset (Fin n),
-        (∑ j ∈ s, (MvPolynomial.X j : MvPolynomial (Fin n) (ZMod 2))) ^ 2 =
-        ∑ j ∈ s, (MvPolynomial.X j : MvPolynomial (Fin n) (ZMod 2)) ^ 2 := fun s => by
-      classical
-      induction s using Finset.induction_on with
-      | empty => simp
-      | @insert a t ha ih =>
-        rw [Finset.sum_insert ha, add_sq_char2, ih, Finset.sum_insert ha]
-    simp_rw [totalSq_X]
-    rw [Finset.sum_add_distrib, ← hsq_sum]
-  · rw [totalSq_X, map_add, map_pow, totalSq_X, add_sq_char2]
-    calc (MvPolynomial.X i + MvPolynomial.X i ^ 2) +
-          (MvPolynomial.X i ^ 2 + (MvPolynomial.X i ^ 2) ^ 2)
-        = MvPolynomial.X i + (MvPolynomial.X i ^ 2 + MvPolynomial.X i ^ 2) +
-          MvPolynomial.X i ^ 4 := by ring
-      _ = MvPolynomial.X i + MvPolynomial.X i ^ 4 := by rw [add_self_mv, add_zero]
+    have e3 : OMA.S_mo_187826.homPart 3 (OMA.S_mo_187826.totalSq 2 c2) = c1 * c2 := by
+      rw [e2, OMA.S_mo_187826.homPart, map_add, map_add, hp 3 hc2, hp 3 h12, hp 3 h22]
+      simp
+    refine ⟨?_, e2, ?_, e3, ?_, ?_⟩
+    · simp only [c1, x0, x1, map_add, sq_X]
+      linear_combination (-(X 0 * X 1)) * two_zero 2
+    · rw [e2, OMA.S_mo_187826.homPart, map_add, map_add, hp 2 hc2, hp 2 h12, hp 2 h22]
+      simp
+    · rw [e2, OMA.S_mo_187826.homPart, map_add, map_add, hp 4 hc2, hp 4 h12, hp 4 h22]
+      simp
+    · rw [e3]
+      linear_combination (c1 * c2) * two_zero 2
+  · intro y0 y1 y2 d1 d2 d3
+    have h0 : y0.IsHomogeneous 1 := isHomogeneous_X _ _
+    have h1 : y1.IsHomogeneous 1 := isHomogeneous_X _ _
+    have h2 : y2.IsHomogeneous 1 := isHomogeneous_X _ _
+    have hd1 : d1.IsHomogeneous 1 := (h0.add h1).add h2
+    have hd2 : d2.IsHomogeneous 2 := ((h0.mul h1).add (h1.mul h2)).add (h2.mul h0)
+    have hd3 : d3.IsHomogeneous 3 := (h0.mul h1).mul h2
+    have h12 : (d1 * d2 + d3).IsHomogeneous 3 := (hd1.mul hd2).add hd3
+    have h22 : (d2 ^ 2).IsHomogeneous 4 := hd2.pow 2
+    have h13 : (d1 * d3).IsHomogeneous 4 := hd1.mul hd3
+    have h23 : (d2 * d3).IsHomogeneous 5 := hd2.mul hd3
+    have h33 : (d3 ^ 2).IsHomogeneous 6 := hd3.pow 2
+    have e2 : OMA.S_mo_187826.totalSq 3 d2 = d2 + (d1 * d2 + d3) + d2 ^ 2 := by
+      simp only [d1, d2, d3, y0, y1, y2, map_mul, map_add, sq_X]
+      linear_combination (-(X 0 * X 1 * X 2) * (2 + X 0 + X 1 + X 2)) * two_zero 3
+    have e3 : OMA.S_mo_187826.totalSq 3 d3 = d3 + d1 * d3 + d2 * d3 + d3 ^ 2 := by
+      simp only [d1, d2, d3, y0, y1, y2, map_mul, sq_X]
+      ring
+    refine ⟨?_, e2, e3, ?_, ?_, ?_⟩
+    · simp only [d1, y0, y1, y2, map_add, sq_X]
+      linear_combination (-(X 0 * X 1 + X 1 * X 2 + X 2 * X 0)) * two_zero 3
+    · rw [e2, OMA.S_mo_187826.homPart, map_add, map_add, hp 3 hd2, hp 3 h12, hp 3 h22]
+      simp
+    · rw [e3, OMA.S_mo_187826.homPart, map_add, map_add, map_add, hp 4 hd3, hp 4 h13,
+        hp 4 h23, hp 4 h33]
+      simp
+    · rw [e3, OMA.S_mo_187826.homPart, map_add, map_add, map_add, hp 5 hd3, hp 5 h13,
+        hp 5 h23, hp 5 h33]
+      simp
+  · rw [map_sum, CharTwo.sum_sq, ← Finset.sum_add_distrib]
+    exact Finset.sum_congr rfl fun j _ => sq_X n j
+  · rw [sq_X, map_add, map_pow, sq_X]
+    linear_combination (X i ^ 2 + X i ^ 3) * two_zero n

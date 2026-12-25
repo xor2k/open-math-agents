@@ -3,24 +3,19 @@ import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_381694.main := by
   intro X J _ div p₀ p₁ n
-  have hcol : ∀ p p' : X, n • (div p - div p₀) = n • (div p' - div p₀) ↔ n • (div p - div p') = 0 :=
-    fun p p' ↦ by
-      rw [← sub_eq_zero, ← nsmul_sub]
-      have : div p - div p₀ - (div p' - div p₀) = div p - div p' := by abel
-      rw [this]
-  have hshift : ∀ p : X, n • (div p - div p₁) = n • (div p - div p₀) + n • (div p₀ - div p₁) :=
-    fun p ↦ by
-      rw [← nsmul_add]
-      have : div p - div p₀ + (div p₀ - div p₁) = div p - div p₁ := by abel
-      rw [this]
-  refine ⟨hcol, hshift, ?_, fun H w hw i j ↦ ?_⟩
+  have key : ∀ q p p' : X, n • (div p - div q) = n • (div p' - div q) ↔
+      n • (div p - div p') = 0 := by
+    intro q p p'
+    rw [← sub_eq_zero, ← nsmul_sub, sub_sub_sub_cancel_right]
+  refine ⟨key p₀, ?_, ?_, ?_⟩
+  · intro p
+    rw [← nsmul_add, sub_add_sub_cancel]
   · constructor
-    · intro hinj p p' h
-      dsimp only at h
-      rw [hshift p, hshift p', add_right_cancel_iff] at h
-      exact hinj h
-    · intro hinj p p' h
-      exact hinj (show n • (div p - div p₁) = n • (div p' - div p₁) by dsimp only at h; rw [hshift p, hshift p', h])
-  · have hi : 2 • (div (w i) - div p₀) = H - 2 • div p₀ := by rw [nsmul_sub, hw i]
-    have hj : 2 • (div (w j) - div p₀) = H - 2 • div p₀ := by rw [nsmul_sub, hw j]
-    exact ⟨hi, hi.trans hj.symm⟩
+    · intro h a b hab
+      exact h ((key p₀ a b).2 ((key p₁ a b).1 hab))
+    · intro h a b hab
+      exact h ((key p₁ a b).2 ((key p₀ a b).1 hab))
+  · intro H w hw i j
+    refine ⟨?_, ?_⟩
+    · rw [nsmul_sub, hw i]
+    · rw [nsmul_sub, nsmul_sub, hw i, hw j]
