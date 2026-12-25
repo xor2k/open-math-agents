@@ -1,82 +1,48 @@
 import OMAStatements.S_mo_446061
 
-open OMA.S_mo_446061
-
 theorem OMA.solution : type_of% @OMA.S_mo_446061.main := by
-  intro R D T _ _ _ _ _ d br i p h hskew hjac hleib hdi hpd hpi hret hph
-  dsimp only
-  have hbr_closed : ∀ x y : T, d (br (i x) (i y)) = 0 := by
-    intro x y
-    rw [hleib, hdi, hdi, map_zero, LinearMap.zero_apply, map_zero, add_zero]
-  have hdU2 : ∀ x y : T, d (h (br (i x) (i y))) = i (p (br (i x) (i y))) - br (i x) (i y) := by
-    intro x y
-    have := hret (br (i x) (i y))
-    rw [hbr_closed, map_zero, add_zero] at this
-    exact this.symm
-  have hjac_lam2 : ∀ x y z : T,
-      p (br (i (p (br (i x) (i y)))) (i z)) +
-      p (br (i (p (br (i y) (i z)))) (i x)) +
-      p (br (i (p (br (i z) (i x)))) (i y)) = 0 := by
+  intro R D T _ _ _ _ _ d br i p h hskew hjac hder hdi hpd hpi hip hph
+  intro lam2 U2 lam3 A U3
+  have hda : ∀ x y : T, d (br (i x) (i y)) = 0 := by
+    intro x y; simp [hder, hdi]
+  have hdh : ∀ a : D, d a = 0 → d (h a) = i (p a) - a := by
+    intro a ha; rw [hip, ha, map_zero, add_zero]
+  have hdb : ∀ (u : D), d u = 0 → ∀ z : T, d (br u (i z)) = 0 := by
+    intro u hu z; rw [hder, hu, hdi, map_zero, map_zero, LinearMap.zero_apply, add_zero]
+  have hdl : ∀ (u : D) (z : T), br (d u) (i z) = d (br u (i z)) := by
+    intro u z; rw [hder, hdi, map_zero, add_zero]
+  have K1 : ∀ x y z : T, p (br (i (p (br (i x) (i y)))) (i z)) = p (br (br (i x) (i y)) (i z)) := by
     intro x y z
-    have hstep : ∀ u v w : T,
-        p (br (i (p (br (i u) (i v)))) (i w)) = p (br (br (i u) (i v)) (i w)) := by
-      intro u v w
-      have hsub : i (p (br (i u) (i v))) - br (i u) (i v) = d (h (br (i u) (i v))) :=
-        (hdU2 u v).symm
-      have hdbr : d (br (h (br (i u) (i v))) (i w)) =
-          br (d (h (br (i u) (i v)))) (i w) := by
-        rw [hleib, hdi, map_zero, add_zero]
-      have hz : p (br (d (h (br (i u) (i v)))) (i w)) = 0 := by
-        rw [← hdbr, hpd]
-      rw [← hsub, map_sub, LinearMap.sub_apply, map_sub] at hz
-      exact sub_eq_zero.mp hz
-    rw [hstep x y z, hstep y z x, hstep z x y, ← map_add, ← map_add,
-        hjac (i x) (i y) (i z), map_zero]
-  have hsingle : ∀ u v w : T,
-      d (br (h (br (i u) (i v))) (i w) + h (br (i (p (br (i u) (i v)))) (i w))) =
-      i (p (br (i (p (br (i u) (i v)))) (i w))) - br (br (i u) (i v)) (i w) := by
-    intro u v w
-    rw [map_add, hleib, hdi, map_zero, add_zero, hdU2 u v, hdU2 (p (br (i u) (i v))) w,
-        map_sub, LinearMap.sub_apply]
+    have e : i (p (br (i x) (i y))) = br (i x) (i y) + d (h (br (i x) (i y))) := by
+      rw [hdh _ (hda x y)]; abel
+    rw [e, map_add, LinearMap.add_apply, map_add, hdl, hpd, add_zero]
+  have J2 : ∀ x y z : T, lam2 (lam2 x y) z + lam2 (lam2 y z) x + lam2 (lam2 z x) y = 0 := by
+    intro x y z
+    simp only [lam2]
+    rw [K1, K1, K1, ← map_add, ← map_add, hjac, map_zero]
+  have P4 : ∀ x y z : T, d (A x y z) = 0 := by
+    intro x y z
+    simp only [A, U2, lam2]
+    simp only [map_add]
+    rw [← hdl, ← hdl, ← hdl, hdh _ (hda x y), hdh _ (hda y z), hdh _ (hda z x),
+      hdh _ (hdb _ (hdi _) _), hdh _ (hdb _ (hdi _) _), hdh _ (hdb _ (hdi _) _), K1, K1, K1]
+    have hJ := hjac (i x) (i y) (i z)
+    have hJ2 := congrArg (fun a => i (p a)) hJ
+    simp only [map_add, map_zero] at hJ2
+    simp only [map_sub, LinearMap.sub_apply]
+    rw [← sub_eq_zero.mpr hJ2, ← sub_eq_zero.mpr hJ]
     abel
-  have hdA : ∀ x y z : T,
-      d ((br (h (br (i x) (i y))) (i z) + h (br (i (p (br (i x) (i y)))) (i z))) +
-         (br (h (br (i y) (i z))) (i x) + h (br (i (p (br (i y) (i z)))) (i x))) +
-         (br (h (br (i z) (i x))) (i y) + h (br (i (p (br (i z) (i x)))) (i y)))) = 0 := by
+  have P5 : ∀ x y z : T, p (A x y z) = lam3 x y z := by
     intro x y z
-    rw [map_add, map_add, hsingle x y z, hsingle y z x, hsingle z x y]
-    have hJ1 : br (br (i x) (i y)) (i z) + br (br (i y) (i z)) (i x) + br (br (i z) (i x)) (i y) = 0 :=
-      hjac (i x) (i y) (i z)
-    have hJ2 : i (p (br (i (p (br (i x) (i y)))) (i z))) +
-               i (p (br (i (p (br (i y) (i z)))) (i x))) +
-               i (p (br (i (p (br (i z) (i x)))) (i y))) = 0 := by
-      rw [← map_add, ← map_add, hjac_lam2 x y z, map_zero]
-    calc
-      (i (p (br (i (p (br (i x) (i y)))) (i z))) - br (br (i x) (i y)) (i z)) +
-        (i (p (br (i (p (br (i y) (i z)))) (i x))) - br (br (i y) (i z)) (i x)) +
-        (i (p (br (i (p (br (i z) (i x)))) (i y))) - br (br (i z) (i x)) (i y))
-          = (i (p (br (i (p (br (i x) (i y)))) (i z))) +
-             i (p (br (i (p (br (i y) (i z)))) (i x))) +
-             i (p (br (i (p (br (i z) (i x)))) (i y)))) -
-            (br (br (i x) (i y)) (i z) + br (br (i y) (i z)) (i x) + br (br (i z) (i x)) (i y)) := by
-              abel
-      _ = 0 := by rw [hJ1, hJ2, sub_self]
-  have hpA : ∀ x y z : T,
-      p ((br (h (br (i x) (i y))) (i z) + h (br (i (p (br (i x) (i y)))) (i z))) +
-         (br (h (br (i y) (i z))) (i x) + h (br (i (p (br (i y) (i z)))) (i x))) +
-         (br (h (br (i z) (i x))) (i y) + h (br (i (p (br (i z) (i x)))) (i y)))) =
-      p (br (h (br (i x) (i y))) (i z) +
-         br (h (br (i y) (i z))) (i x) +
-         br (h (br (i z) (i x))) (i y)) := by
-    intro x y z
-    simp [map_add, hph]
-  refine ⟨?_, hjac_lam2, hdU2, hdA, hpA, ?_⟩
+    simp only [A, lam3, U2, map_add, hph, add_zero]
+  refine ⟨?_, J2, ?_, P4, P5, ?_⟩
   · intro x y
-    rw [hskew (i x) (i y), map_neg]
+    simp only [lam2]
+    rw [hskew, map_neg]
+  · intro x y
+    simp only [U2, lam2]
+    rw [hdh _ (hda x y)]
   · intro x y z
-    have hretA := hret
-      ((br (h (br (i x) (i y))) (i z) + h (br (i (p (br (i x) (i y)))) (i z))) +
-       (br (h (br (i y) (i z))) (i x) + h (br (i (p (br (i y) (i z)))) (i x))) +
-       (br (h (br (i z) (i x))) (i y) + h (br (i (p (br (i z) (i x)))) (i y))))
-    rw [hdA x y z, map_zero, add_zero, hpA x y z] at hretA
-    exact eq_of_sub_eq_zero (by rw [← hretA]; abel)
+    simp only [U3]
+    rw [hdh _ (P4 x y z), P5]
+    abel

@@ -25224,6 +25224,20 @@
     "mradon1337"
    ],
    "issue": 197032
+  },
+  "mo-472517": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/472517",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197245"
+   ],
+   "reason": "Community review (issue 197245): `statements/mo-472517.lean` on main: [code] Appended to that file unchanged, this closes within 50k heartbeats: [code] So `main` is a finite computation and is not an open problem. The source asks a different (general) question; the file states only a special case, an example or a known fact. Source: https://mathoverflow.net/questions/472517 Found by an automated sweep of all unsolved statements with `first | (intros; rfl) | decide | omega | simp | aesop` on `main` and on `¬ main` (details: #192370); each hit was re-checked on its own file and on the current main.",
+   "reporter": "jakobbb",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197245
   }
  },
  "known": {
@@ -46898,6 +46912,20 @@
     "mradon1337"
    ],
    "issue": 196969
+  },
+  "mo-317047": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/197289"
+   ],
+   "reason": "Community review (issue 197289): The question asks whether, for $d\\ge1$ and $1\\beta\\le2$, the class $\\mathcal H^\\beta$ of $C^1$ functions with $(\\beta-1)$-Hölder gradient equals the class $\\tilde{\\mathcal H}^\\beta$ of $C^1$ functions whose first-order Taylor remainder is $O(\\|y-x\\|^\\beta)$. `statements/mo-317047.lean` asserts exactly this equality: [code] The equivalence is Theorem 4.1 of Berger–Absil–Jungers–Nesterov, \"On the Quality of First-Order Approximation of Functions with Hölder Continuous Gradient\", arXiv:2001.07946 (2020). The abstract states the result: \"Hölder continuity of the gradient is not only a sufficient condition, but also a necessary condition for the existence of a global upper bound on the error of the first-order Taylor approximation\", and Theorem 4.1 proves $\\nu$-approximability iff the gradient is $\\nu$-Hölder, with $\\nu=\\beta-1$. The paper predates PR #91528 and covers all $d$ and all $\\beta\\in(1,2]$.",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197289
   }
  },
  "checked": {

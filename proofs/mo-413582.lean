@@ -1,130 +1,109 @@
 import OMAStatements.S_mo_413582
+import Mathlib
 
-namespace OMA.S_mo_413582.Sol1
+namespace OMA_Helpers
 
-theorem line_eq {K V : Type} [Field K] [AddCommGroup V] [Module K V] (v : V) (hv : v ≠ 0)
+open OMA.S_mo_413582
+
+theorem mem_mk {K V : Type} [Field K] [AddCommGroup V] [Module K V] (v : V) (hv : v ≠ 0) :
+    v ∈ (Projectivization.mk K v hv).submodule := by
+  rw [Projectivization.submodule_mk]
+  exact Submodule.mem_span_singleton_self v
+
+theorem eq_mk {K V : Type} [Field K] [AddCommGroup V] [Module K V] (v : V) (hv : v ≠ 0)
     (L : Projectivization K V) (h : v ∈ L.submodule) : L = Projectivization.mk K v hv := by
-  induction L with
+  induction L using Projectivization.ind with
   | h w hw =>
     rw [Projectivization.submodule_mk, Submodule.mem_span_singleton] at h
-    obtain ⟨a, ha⟩ := h
-    exact ((Projectivization.mk_eq_mk_iff' K v w hv hw).2 ⟨a, ha⟩).symm
+    exact ((Projectivization.mk_eq_mk_iff' K v w hv hw).2 h).symm
 
-theorem part1 (K V : Type) [Field K] [AddCommGroup V] [Module K V] (v : V) (hv : v ≠ 0) :
-    ∃! L : Projectivization K V, v ∈ L.submodule :=
-  ⟨Projectivization.mk K v hv, by simp [Submodule.mem_span_singleton_self],
-    fun L h => line_eq v hv L h⟩
-
-theorem part2 (K V : Type) [Field K] [AddCommGroup V] [Module K V] (g : V →ₗ[K] V) :
-    ((∀ p : Taut K V, g p.1.2 ∈ p.1.1.submodule) ↔ ∃ a : K, g = a • LinearMap.id) ∧
-      ((∀ p : Taut K V, g p.1.2 = p.1.2) ↔ g = LinearMap.id) := by
+theorem scalar_iff {K V : Type} [Field K] [AddCommGroup V] [Module K V] (g : V →ₗ[K] V) :
+    (∀ p : Taut K V, g p.1.2 ∈ p.1.1.submodule) ↔ ∃ a : K, g = a • LinearMap.id := by
   constructor
-  · constructor
-    · intro h
-      obtain ⟨a, ha⟩ := LinearMap.exists_eq_smul_id_of_forall_notLinearIndependent (f := g)
-        (fun v => by
-          by_cases hv : v = 0
-          · subst hv; simp only [LinearIndependent.pair_iff]; push_neg; exact ⟨0, 1, by simp⟩
-          · have := h ⟨(Projectivization.mk K v hv, v), by simp [Submodule.mem_span_singleton_self]⟩
-            simp only [Projectivization.submodule_mk, Submodule.mem_span_singleton] at this
-            obtain ⟨a, ha⟩ := this
-            rw [LinearIndependent.pair_iff]
-            push_neg
-            exact ⟨a, -1, by simp [ha], by simp⟩)
-      exact ⟨a, by rw [ha]; rfl⟩
-    · rintro ⟨a, rfl⟩ p
-      simpa using p.1.1.submodule.smul_mem a p.2
-  · constructor
-    · intro h
-      ext v
-      by_cases hv : v = 0
-      · subst hv; simp
-      · exact h ⟨(Projectivization.mk K v hv, v), by simp [Submodule.mem_span_singleton_self]⟩
-    · rintro rfl p; rfl
-
-
-theorem taut_zero (V : Type) [AddCommGroup V] [Module ℂ V]
-    (h : {h : Taut ℂ V → ℝ // ∀ (p q : Taut ℂ V) (c : ℂ), q.1.1 = p.1.1 → q.1.2 = c • p.1.2 →
-              h q = ‖c‖ ^ 2 * h p}) (p : Taut ℂ V) (hp : p.1.2 = 0) : h.1 p = 0 := by
-  have := h.2 p p 0 rfl (by simp [hp])
-  simpa using this
-
-noncomputable def fwd (V : Type) [AddCommGroup V] [Module ℂ V]
-    (h : {h : Taut ℂ V → ℝ // ∀ (p q : Taut ℂ V) (c : ℂ), q.1.1 = p.1.1 → q.1.2 = c • p.1.2 →
-              h q = ‖c‖ ^ 2 * h p}) : V → ℝ := by
-  classical
-  exact fun v => if hv : v = 0 then 0 else
-    h.1 ⟨(Projectivization.mk ℂ v hv, v), by simp [Submodule.mem_span_singleton_self]⟩
-
-theorem fwd_eq (V : Type) [AddCommGroup V] [Module ℂ V]
-    (h : {h : Taut ℂ V → ℝ // ∀ (p q : Taut ℂ V) (c : ℂ), q.1.1 = p.1.1 → q.1.2 = c • p.1.2 →
-              h q = ‖c‖ ^ 2 * h p}) (p : Taut ℂ V) : fwd V h p.1.2 = h.1 p := by
-  unfold fwd
-  split_ifs with hv
-  · exact (taut_zero V h p hv).symm
-  · have e : p.1.1 = Projectivization.mk ℂ p.1.2 hv := line_eq _ hv _ p.2
-    exact congrArg h.1 (Subtype.ext (Prod.ext e.symm rfl))
-
-theorem part3 (V : Type) [AddCommGroup V] [Module ℂ V] :
-      ∃ e : {h : Taut ℂ V → ℝ // ∀ (p q : Taut ℂ V) (c : ℂ), q.1.1 = p.1.1 → q.1.2 = c • p.1.2 →
-              h q = ‖c‖ ^ 2 * h p} ≃
-            {F : V → ℝ // ∀ (c : ℂ) (v : V), F (c • v) = ‖c‖ ^ 2 * F v},
-        ∀ h (p : Taut ℂ V), (e h).1 p.1.2 = h.1 p := by
-  classical
-  refine ⟨{ toFun := fun h => ⟨fwd V h, ?_⟩
-            invFun := fun F => ⟨fun p => F.1 p.1.2, ?_⟩
-            left_inv := ?_
-            right_inv := ?_ }, ?_⟩
-  · intro c v
-    by_cases hv : v = 0
-    · subst hv
-      have := taut_zero V h
-      simp [fwd]
-    by_cases hc : c = 0
-    · subst hc; simp [fwd]
-    have hcv : c • v ≠ 0 := smul_ne_zero hc hv
-    have m2 : c • v ∈ (Projectivization.mk ℂ v hv).submodule := by
-      rw [Projectivization.submodule_mk]
-      exact Submodule.smul_mem _ _ (Submodule.mem_span_singleton_self v)
-    have m1 : v ∈ (Projectivization.mk ℂ v hv).submodule := by
-      rw [Projectivization.submodule_mk]
-      exact Submodule.mem_span_singleton_self v
-    have h1 := fwd_eq V h ⟨(Projectivization.mk ℂ v hv, c • v), m2⟩
-    have h2 := fwd_eq V h ⟨(Projectivization.mk ℂ v hv, v), m1⟩
-    have key := h.2 ⟨(Projectivization.mk ℂ v hv, v), m1⟩ ⟨(Projectivization.mk ℂ v hv, c • v), m2⟩
-      c rfl rfl
-    exact h1.trans (key.trans (by rw [← h2]))
-  · intro p q c _ hq
-    simp only [hq, F.2]
   · intro h
-    apply Subtype.ext
-    funext p
-    exact fwd_eq V h p
-  · intro F
-    apply Subtype.ext
-    funext v
-    simp only [fwd]
-    split_ifs with hv
-    · subst hv; simpa using (F.2 0 0).symm
-    · rfl
-  · intro h p
-    exact fwd_eq V h p
+    refine LinearMap.exists_eq_smul_id_of_forall_notLinearIndependent (f := g) fun v => ?_
+    rw [LinearIndependent.pair_iff]
+    intro hli
+    by_cases hv : v = 0
+    · exact one_ne_zero (hli 1 0 (by simp [hv])).1
+    · have h1 := h ⟨(Projectivization.mk K v hv, v), mem_mk v hv⟩
+      rw [Projectivization.submodule_mk, Submodule.mem_span_singleton] at h1
+      obtain ⟨a, ha⟩ := h1
+      have h2 := (hli a (-1) (by rw [ha]; simp)).2
+      exact one_ne_zero (neg_eq_zero.1 h2)
+  · rintro ⟨a, rfl⟩ p
+    exact p.1.1.submodule.smul_mem a p.2
 
-theorem part4 (A : Type) [CommRing A] [Nontrivial A] (f : Polynomial A) (hf : f.Monic) :
-      ∃ b : Module.Basis (Fin f.natDegree) A (AdjoinRoot f),
-        (∀ i, b i = AdjoinRoot.root f ^ (i : ℕ)) ∧
-        (Algebra.leftMulMatrix b (AdjoinRoot.root f)).charpoly = f := by
+theorem id_iff {K V : Type} [Field K] [AddCommGroup V] [Module K V] (g : V →ₗ[K] V) :
+    (∀ p : Taut K V, g p.1.2 = p.1.2) ↔ g = LinearMap.id := by
+  constructor
+  · intro h
+    ext v
+    by_cases hv : v = 0
+    · simp [hv]
+    · exact h ⟨(Projectivization.mk K v hv, v), mem_mk v hv⟩
+  · rintro rfl p
+    rfl
+
+section
+variable {V : Type} [AddCommGroup V] [Module ℂ V]
+
+open Classical in
+noncomputable def down (h : Taut ℂ V → ℝ) (v : V) : ℝ :=
+  if hv : v = 0 then 0 else h ⟨(Projectivization.mk ℂ v hv, v), mem_mk v hv⟩
+
+theorem down_eq (h : Taut ℂ V → ℝ)
+    (H : ∀ (p q : Taut ℂ V) (c : ℂ), q.1.1 = p.1.1 → q.1.2 = c • p.1.2 →
+      h q = ‖c‖ ^ 2 * h p) (p : Taut ℂ V) : down h p.1.2 = h p := by
+  obtain ⟨⟨L, v⟩, hp⟩ := p
+  by_cases hv : v = 0
+  · have := H ⟨(L, v), hp⟩ ⟨(L, v), hp⟩ 0 rfl (by simp [hv])
+    rw [this]
+    simp [down, hv]
+  · obtain rfl := eq_mk v hv L hp
+    simp [down, hv]
+
+theorem down_smul (h : Taut ℂ V → ℝ)
+    (H : ∀ (p q : Taut ℂ V) (c : ℂ), q.1.1 = p.1.1 → q.1.2 = c • p.1.2 →
+      h q = ‖c‖ ^ 2 * h p) (c : ℂ) (v : V) : down h (c • v) = ‖c‖ ^ 2 * down h v := by
+  by_cases hv : v = 0
+  · simp [down, hv]
+  · have h1 := down_eq h H ⟨(Projectivization.mk ℂ v hv, v), mem_mk v hv⟩
+    have h2 := down_eq h H ⟨(Projectivization.mk ℂ v hv, c • v),
+      Submodule.smul_mem _ c (mem_mk v hv)⟩
+    dsimp only at h1 h2
+    rw [h1, h2]
+    exact H _ _ c rfl rfl
+
+end
+
+theorem basis_part (A : Type) [CommRing A] [Nontrivial A] (f : Polynomial A) (hf : f.Monic) :
+    ∃ b : Module.Basis (Fin f.natDegree) A (AdjoinRoot f),
+      (∀ i, b i = AdjoinRoot.root f ^ (i : ℕ)) ∧
+      (Algebra.leftMulMatrix b (AdjoinRoot.root f)).charpoly = f := by
   refine ⟨(AdjoinRoot.powerBasis' hf).basis, fun i => (AdjoinRoot.powerBasis' hf).basis_eq_pow i, ?_⟩
-  set b : Module.Basis (Fin f.natDegree) A (AdjoinRoot f) := (AdjoinRoot.powerBasis' hf).basis
-  apply Polynomial.eq_of_monic_of_dvd_of_natDegree_le hf (Matrix.charpoly_monic _)
+  generalize (AdjoinRoot.powerBasis' hf).basis = b
+  change Module.Basis (Fin f.natDegree) A (AdjoinRoot f) at b
+  change (Algebra.leftMulMatrix b (AdjoinRoot.root f)).charpoly = f
+  refine Polynomial.eq_of_monic_of_dvd_of_natDegree_le hf (Matrix.charpoly_monic _) ?_ ?_
   · rw [← AdjoinRoot.mk_eq_zero, ← AdjoinRoot.aeval_eq]
     apply Algebra.leftMulMatrix_injective b
-    rw [← Polynomial.aeval_algHom_apply, map_zero]
-    exact Matrix.aeval_self_charpoly _
+    rw [← Polynomial.aeval_algHom_apply, Matrix.aeval_self_charpoly, map_zero]
   · rw [Matrix.charpoly_natDegree_eq_dim, Fintype.card_fin]
 
-end OMA.S_mo_413582.Sol1
+end OMA_Helpers
 
-open OMA.S_mo_413582.Sol1 in
-theorem OMA.solution : type_of% @OMA.S_mo_413582.main :=
-  ⟨part1, part2, part3, part4⟩
+open OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_413582.main := by
+  refine ⟨fun K V _ _ _ v hv => ⟨Projectivization.mk K v hv, mem_mk v hv, fun L hL => eq_mk v hv L hL⟩,
+    fun K V _ _ _ g => ⟨scalar_iff g, id_iff g⟩, fun V _ _ => ?_, fun A _ _ f hf => basis_part A f hf⟩
+  refine ⟨⟨fun h => ⟨down h.1, down_smul h.1 h.2⟩,
+    fun F => ⟨fun p => F.1 p.1.2, fun p q c _ h2 => by dsimp only; rw [h2, F.2]⟩,
+    fun h => ?_, fun F => ?_⟩, fun h p => down_eq h.1 h.2 p⟩
+  · exact Subtype.ext (funext fun p => down_eq h.1 h.2 p)
+  · refine Subtype.ext (funext fun v => ?_)
+    by_cases hv : v = 0
+    · have h0 : F.1 0 = 0 := by simpa using F.2 0 0
+      subst hv
+      simp [down, h0]
+    · simp [down, hv]

@@ -1,147 +1,94 @@
 import OMAStatements.S_mo_485102
 
-open OMA.S_mo_485102
+namespace OMA.S_mo_485102.Sol7
 open Polynomial
 
-private lemma belyiConst_ne_zero {a b : ℕ} (ha : 0 < a) (hb : 0 < b) :
-    belyiConst a b ≠ 0 := by
+lemma kne (a b : ℕ) (ha : 2 ≤ a) (hb : 2 ≤ b) : belyiConst a b ≠ 0 := by
   unfold belyiConst
-  have hab : (a + b : ℚ) ≠ 0 := by positivity
-  have ha' : (a : ℚ) ≠ 0 := by positivity
-  have hb' : (b : ℚ) ≠ 0 := by positivity
+  have h1 : (a : ℚ) ≠ 0 := by exact_mod_cast (by omega : a ≠ 0)
+  have h2 : (b : ℚ) ≠ 0 := by exact_mod_cast (by omega : b ≠ 0)
+  have h3 : (a + b : ℚ) ≠ 0 := by exact_mod_cast (by omega : a + b ≠ 0)
   positivity
 
-private lemma belyiConst_cast_ne_zero {a b : ℕ} (ha : 0 < a) (hb : 0 < b) :
-    (belyiConst a b : ℂ) ≠ 0 := by
-  exact_mod_cast belyiConst_ne_zero ha hb
-
-private lemma aeval_belyiPoly (a b : ℕ) (z : ℂ) :
+lemma ev (a b : ℕ) (z : ℂ) :
     aeval z (belyiPoly a b) = (belyiConst a b : ℂ) * z ^ a * (1 - z) ^ b := by
-  simp [belyiPoly, map_mul, map_pow, map_sub]
+  simp [belyiPoly]
 
-private lemma aeval_derivative_belyiPoly {a b : ℕ} (ha : 0 < a) (hb : 0 < b) (z : ℂ) :
+lemma evd (a b : ℕ) (ha : 2 ≤ a) (hb : 2 ≤ b) (z : ℂ) :
     aeval z (derivative (belyiPoly a b)) =
-      (belyiConst a b : ℂ) * z ^ (a - 1) * (1 - z) ^ (b - 1) *
-        ((a : ℂ) - (a + b : ℂ) * z) := by
-  have hd : derivative (belyiPoly a b) =
-      C (belyiConst a b) *
-        (C (a : ℚ) * X ^ (a - 1) * (1 - X) ^ b -
-         C (b : ℚ) * X ^ a * (1 - X) ^ (b - 1)) := by
-    unfold belyiPoly
-    simp only [derivative_mul, derivative_C, zero_mul, zero_add,
-      derivative_pow, derivative_X, mul_one, derivative_sub, derivative_one,
-      zero_sub, C_eq_natCast]
-    ring
-  rw [hd]
-  simp only [map_mul, map_sub, map_pow, aeval_C, aeval_X, aeval_one, eq_ratCast]
-  have hza : z ^ a = z ^ (a - 1) * z := by
-    rw [← pow_succ, Nat.sub_add_cancel ha]
-  have h1zb : (1 - z) ^ b = (1 - z) ^ (b - 1) * (1 - z) := by
-    rw [← pow_succ, Nat.sub_add_cancel hb]
-  rw [hza, h1zb]
-  push_cast
+      (belyiConst a b : ℂ) * z ^ (a - 1) * (1 - z) ^ (b - 1) * ((a : ℂ) - (a + b : ℂ) * z) := by
+  obtain ⟨a', rfl⟩ : ∃ a', a = a' + 1 := ⟨a - 1, by omega⟩
+  obtain ⟨b', rfl⟩ : ∃ b', b = b' + 1 := ⟨b - 1, by omega⟩
+  simp [belyiPoly, derivative_mul, derivative_pow]
   ring
 
+lemma crit (a b : ℕ) (ha : 2 ≤ a) (hb : 2 ≤ b) (z : ℂ) :
+    aeval z (derivative (belyiPoly a b)) = 0 ↔ z = 0 ∨ z = 1 ∨ z = (a : ℂ) / (a + b) := by
+  rw [evd a b ha hb]
+  have hk : (belyiConst a b : ℂ) ≠ 0 := by exact_mod_cast kne a b ha hb
+  have hab : (a + b : ℂ) ≠ 0 := by exact_mod_cast (by omega : a + b ≠ 0)
+  simp only [mul_eq_zero, pow_eq_zero_iff', hk, false_or]
+  constructor
+  · rintro ((⟨h, _⟩ | ⟨h, _⟩) | h)
+    · exact Or.inl h
+    · exact Or.inr (Or.inl (by linear_combination -h))
+    · exact Or.inr (Or.inr (by rw [eq_div_iff hab]; linear_combination -h))
+  · rintro (h | h | h)
+    · exact Or.inl (Or.inl ⟨h, by omega⟩)
+    · exact Or.inl (Or.inr ⟨by rw [h]; ring, by omega⟩)
+    · right; rw [h]; field_simp; ring
+
+lemma valhalf (a b : ℕ) (ha : 2 ≤ a) (hb : 2 ≤ b) :
+    aeval ((a : ℂ) / (a + b)) (belyiPoly a b) = 1 := by
+  rw [ev]
+  have h1 : (a : ℂ) ≠ 0 := by exact_mod_cast (by omega : a ≠ 0)
+  have h2 : (b : ℂ) ≠ 0 := by exact_mod_cast (by omega : b ≠ 0)
+  have hab : (a + b : ℂ) ≠ 0 := by exact_mod_cast (by omega : a + b ≠ 0)
+  have : (1 : ℂ) - a / (a + b) = b / (a + b) := by field_simp; ring
+  rw [this, belyiConst]
+  push_cast
+  rw [div_pow, div_pow, pow_add]
+  field_simp
+
+lemma cv (a b : ℕ) (ha : 2 ≤ a) (hb : 2 ≤ b) (z : ℂ)
+    (h : aeval z (derivative (belyiPoly a b)) = 0) :
+    aeval z (belyiPoly a b) = 0 ∨ aeval z (belyiPoly a b) = 1 := by
+  rcases (crit a b ha hb z).1 h with h | h | h
+  · left; rw [ev, h]; simp; omega
+  · left; rw [ev, h]; simp; omega
+  · right; rw [h]; exact valhalf a b ha hb
+
+lemma ndeg (a b : ℕ) (ha : 2 ≤ a) (hb : 2 ≤ b) : (belyiPoly a b).natDegree = a + b := by
+  unfold belyiPoly
+  rw [mul_assoc, natDegree_C_mul (kne a b ha hb)]
+  have h1 : (1 - X : ℚ[X]) ≠ 0 := by
+    intro h; have := congrArg (eval 0) h; simp at this
+  rw [natDegree_mul (pow_ne_zero _ X_ne_zero) (pow_ne_zero _ h1), natDegree_pow, natDegree_pow,
+    natDegree_X]
+  have : (1 - X : ℚ[X]).natDegree = 1 := by
+    rw [sub_eq_add_neg, add_comm, ← C_1, natDegree_add_C, natDegree_neg, natDegree_X]
+  rw [this]; ring
+
+end OMA.S_mo_485102.Sol7
+
+open Polynomial OMA.S_mo_485102 OMA.S_mo_485102.Sol7 in
 theorem OMA.solution : type_of% @OMA.S_mo_485102.main := by
-  intro a b ha2 hb2
-  have ha : 0 < a := by omega
-  have hb : 0 < b := by omega
-  have hc_q : belyiConst a b ≠ 0 := belyiConst_ne_zero ha hb
-  have hc_c : (belyiConst a b : ℂ) ≠ 0 := belyiConst_cast_ne_zero ha hb
-  have hab_c : (a + b : ℂ) ≠ 0 := by
-    have : 0 < a + b := by omega
-    exact_mod_cast this.ne'
-  have ha_c : (a : ℂ) ≠ 0 := by exact_mod_cast ha.ne'
-  have hb_c : (b : ℂ) ≠ 0 := by exact_mod_cast hb.ne'
-  have h0 : aeval (0 : ℂ) (belyiPoly a b) = 0 := by
-    rw [aeval_belyiPoly, zero_pow ha.ne']; ring
-  have h1 : aeval (1 : ℂ) (belyiPoly a b) = 0 := by
-    rw [aeval_belyiPoly, sub_self, zero_pow hb.ne']; ring
-  have hmid : aeval ((a : ℂ) / (a + b)) (belyiPoly a b) = 1 := by
-    rw [aeval_belyiPoly]
-    have hsub : (1 : ℂ) - (a : ℂ) / (a + b) = (b : ℂ) / (a + b) := by
-      field_simp [hab_c]
-      ring
-    rw [hsub]
-    unfold belyiConst
-    push_cast
-    rw [div_pow, div_pow, pow_add]
-    field_simp [hab_c, ha_c, hb_c]
-  have hderiv : ∀ z : ℂ,
-      aeval z (derivative (belyiPoly a b)) =
-        (belyiConst a b : ℂ) * z ^ (a - 1) * (1 - z) ^ (b - 1) *
-          ((a : ℂ) - (a + b : ℂ) * z) :=
-    aeval_derivative_belyiPoly ha hb
-  have hcrit_iff : ∀ z : ℂ,
-      aeval z (derivative (belyiPoly a b)) = 0 ↔
-        z = 0 ∨ z = 1 ∨ z = (a : ℂ) / (a + b) := by
-    intro z
-    rw [hderiv z]
-    constructor
-    · intro h
-      have h' : z ^ (a - 1) = 0 ∨ (1 - z) ^ (b - 1) = 0 ∨ (a : ℂ) - (a + b : ℂ) * z = 0 := by
-        rcases mul_eq_zero.mp h with h1 | h2
-        · rcases mul_eq_zero.mp h1 with h11 | h12
-          · rcases mul_eq_zero.mp h11 with h111 | h112
-            · exact (hc_c h111).elim
-            · exact Or.inl h112
-          · exact Or.inr (Or.inl h12)
-        · exact Or.inr (Or.inr h2)
-      rcases h' with hza | h1zb | hlin
-      · exact Or.inl (eq_zero_of_pow_eq_zero hza)
-      · exact Or.inr (Or.inl (sub_eq_zero.mp (eq_zero_of_pow_eq_zero h1zb)).symm)
-      · right; right
-        have hz : (a + b : ℂ) * z = (a : ℂ) := by linear_combination -hlin
-        exact (eq_div_iff hab_c).mpr (by simpa [mul_comm] using hz)
-    · rintro (rfl | rfl | rfl)
-      · rw [zero_pow (by omega)]; ring
-      · rw [sub_self, zero_pow (by omega)]; ring
-      · field_simp [hab_c]; ring
-  have hdeg : (belyiPoly a b).natDegree = a + b := by
-    unfold belyiPoly
-    have h1 : (C (belyiConst a b) * X ^ a : Polynomial ℚ).natDegree = a := by
-      rw [natDegree_C_mul_X_pow a (belyiConst a b) hc_q]
-    have h2 : ((1 - X : Polynomial ℚ) ^ b).natDegree = b := by
-      rw [natDegree_pow]
-      have : (1 - X : Polynomial ℚ).natDegree = 1 := by
-        rw [sub_eq_add_neg, add_comm]
-        compute_degree!
-      simp [this]
-    have hn1 : C (belyiConst a b) * X ^ a ≠ 0 :=
-      mul_ne_zero (C_ne_zero.mpr hc_q) (pow_ne_zero a X_ne_zero)
-    have hn2 : (1 - X : Polynomial ℚ) ^ b ≠ 0 := by
-      apply pow_ne_zero
-      intro h0'
-      have := congr_arg (eval 0) h0'
-      simp at this
-    rw [natDegree_mul hn1 hn2, h1, h2]
-  have hcrit_val : ∀ z : ℂ,
-      aeval z (derivative (belyiPoly a b)) = 0 →
-        aeval z (belyiPoly a b) = 0 ∨ aeval z (belyiPoly a b) = 1 := by
-    intro z hz
-    rcases (hcrit_iff z).mp hz with rfl | rfl | rfl
-    · exact Or.inl h0
-    · exact Or.inl h1
-    · exact Or.inr hmid
-  refine ⟨hdeg, h0, h1, hmid, hderiv, hcrit_iff, hcrit_val, ?_⟩
-  intro g hg w hw
-  rw [derivative_comp, eval_mul] at hw
-  rw [eval_comp]
-  have hmap_eval : ∀ x : ℂ,
-      eval x (Polynomial.map (algebraMap ℚ ℂ) (belyiPoly a b)) = aeval x (belyiPoly a b) := by
-    intro x
-    rw [aeval_def, eval₂_eq_eval_map]
-  have hmap_deval : ∀ x : ℂ,
-      eval x (derivative (Polynomial.map (algebraMap ℚ ℂ) (belyiPoly a b))) =
-        aeval x (derivative (belyiPoly a b)) := by
-    intro x
-    rw [derivative_map, aeval_def, eval₂_eq_eval_map]
-  rcases mul_eq_zero.mp hw with hdg | hcomp
-  · rw [hmap_eval]
-    rcases hg w hdg with h0' | h1' | hm'
-    · exact Or.inl (by rw [h0', h0])
-    · exact Or.inl (by rw [h1', h1])
-    · exact Or.inr (by rw [hm', hmid])
-  · rw [eval_comp, hmap_deval] at hcomp
-    rw [hmap_eval]
-    exact hcrit_val (eval w g) hcomp
+  intro a b ha hb
+  have hmap : ∀ z : ℂ, eval z (map (algebraMap ℚ ℂ) (belyiPoly a b)) = aeval z (belyiPoly a b) := by
+    intro z; rw [eval_map_algebraMap]
+  have hmapd : ∀ z : ℂ, eval z (derivative (map (algebraMap ℚ ℂ) (belyiPoly a b))) =
+      aeval z (derivative (belyiPoly a b)) := by
+    intro z; rw [derivative_map, eval_map_algebraMap]
+  refine ⟨ndeg a b ha hb, ?_, ?_, valhalf a b ha hb, evd a b ha hb, crit a b ha hb, cv a b ha hb, ?_⟩
+  · rw [ev]; simp; omega
+  · rw [ev]; simp; omega
+  · intro g hg w hw
+    rw [derivative_comp, eval_mul, eval_comp, mul_eq_zero] at hw
+    rw [eval_comp, hmap]
+    rcases hw with h | h
+    · rcases hg w h with h' | h' | h'
+      · left; rw [h', ev]; simp; omega
+      · left; rw [h', ev]; simp; omega
+      · right; rw [h']; exact valhalf a b ha hb
+    · rw [hmapd] at h
+      exact cv a b ha hb _ h
