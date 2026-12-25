@@ -404,6 +404,38 @@ table.t td.n, table.t th.n { text-align: right; font-variant-numeric: tabular-nu
 pre.lean, .prose pre, .cite { max-width: 100%; }
 .ptitle { overflow-wrap: anywhere; }
 
+/* Problem page: the statement in words and the Lean statement in one panel (app/p/[id]/page.tsx). One above the other, with a line between;
+   next to each other once the panel itself is wide enough for two columns (a container query: the right-hand column of the page takes room too).
+   A browser without container queries keeps one above the other. One above the other, a long line of Lean scrolls inside its own box, as
+   everywhere on the site; in two columns it goes on to the next line instead, so that the whole statement can be read beside the other. */
+.sbs { container-type: inline-size; }
+.sbs-cols { display: grid; grid-template-columns: minmax(0, 1fr); }
+.sbs-cols > section { min-width: 0; }
+.sbs-cols > section + section { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--line); scroll-margin-top: 12px; }
+.sbs .sbs-note { margin: -4px 0 12px; color: var(--muted); font-size: 0.85rem; line-height: 1.45; }
+@container (min-width: 620px) {
+  .sbs-cols { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); column-gap: 24px; }
+  .sbs-cols > section + section { margin-top: 0; padding-top: 0; border-top: 0; padding-left: 24px; border-left: 1px solid var(--line); }
+  .sbs .statement { font-size: 1.08rem; }
+  .sbs pre.lean { white-space: pre-wrap; overflow-wrap: anywhere; }
+  /* a column is no wider than a phone: a long part of a formula scrolls in its own box, as on a phone (lib/render.ts, .katex.long below), instead of running over the Lean statement; a shadow marks the side that has more */
+  .sbs .statement .katex.long { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
+  .sbs .statement :is(.katex-display, .katex.long) {
+    background:
+      linear-gradient(to right, var(--card) 40%, transparent) left / 32px 100% local,
+      linear-gradient(to left, var(--card) 40%, transparent) right / 32px 100% local,
+      linear-gradient(to right, color-mix(in srgb, var(--text) 20%, transparent), transparent) left / 12px 100% scroll,
+      linear-gradient(to left, color-mix(in srgb, var(--text) 20%, transparent), transparent) right / 12px 100% scroll,
+      var(--card);
+    background-repeat: no-repeat;
+  }
+  .sbs .sbs-note { min-height: 2.9em; }
+}
+/* under the two: why they must agree, and the two buttons (components/ReportError.tsx) */
+.sbs-report { margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--line); }
+.sbs-report > p { margin: 0; color: var(--muted); font-size: 0.9rem; }
+.sbs-report > .sbs-buttons { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+
 /* phones: the header must fit whatever fallback font the device uses */
 @media (max-width: 440px) {
   .top .wrap { gap: 2px; padding: 0 10px; }

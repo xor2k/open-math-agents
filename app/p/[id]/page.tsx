@@ -423,6 +423,30 @@ export default async function ProblemPage({ params }: Props) {
       </>
     );
   };
+  // The statement in words and the Lean statement in one panel, next to each other where there is room (.sbs, app/globals.css): a problem
+  // that has both. Not a step (it has no statement of its own in words), nor a problem with a corrected version, whose page says more.
+  const side = !!p && !unformal && !!p.statement && !v2;
+  const inWords = (
+    <>
+      <h2 {...tx(v2 ? "Original problem description" : "Statement")} />
+      {side && <p className="sbs-note" {...tx("The problem in words and formulas, for a human reader.")} />}
+      {p && variantWords(p.id, p.title, p.erdosState) && <p className="callout" {...fit(plainTitle(variantWords(p.id, p.title, p.erdosState)!), VARIANT)} />}
+      {body}
+      {p && prizeOf(p) && <PrizeText p={prizeOf(p)!} />}
+      {p?.erdosState && <p style={{ color: "var(--muted)", fontSize: ".9rem" }} {...tr(variantNote(p.id, p.title, p.erdosState)
+        ? !p.forumPosts ? "erdosproblems.com status of the main problem: <b>{word}</b>" : p.forumPosts === 1 ? "erdosproblems.com status of the main problem: <b>{word}</b> · {n} forum post" : "erdosproblems.com status of the main problem: <b>{word}</b> · {n} forum posts"
+        : !p.forumPosts ? "erdosproblems.com status: <b>{word}</b>" : p.forumPosts === 1 ? "erdosproblems.com status: <b>{word}</b> · {n} forum post" : "erdosproblems.com status: <b>{word}</b> · {n} forum posts", {}, { word: p.erdosState, ...(p.forumPosts ? { n: p.forumPosts } : {}) })} />}
+    </>
+  );
+  const inLean = (
+    <>
+      <h2 {...tx(v2 ? "Submission target · v1 (Lean 4)" : "What must be proved, in Lean 4")} />
+      {side && <p className="sbs-note" {...tx("The formal version, for the Lean proof checker. A proof must prove exactly this.")} />}
+      <pre className="lean" {...own()}>{lean}</pre>
+      {invited && answerPlaceholder(id) && <p className="callout" {...tr("This problem asks for a value. Give it as <code>OMA.answer</code> and prove it with the file below. A person checks that it is a real answer.", {})} />}
+      {p?.formalizedHere && <p style={{ color: "var(--muted)", fontSize: ".85rem", margin: "10px 0 0" }} {...tr("Stated here by a contributor and reviewed before merging: <code>{file}</code>.", {}, { file: p.file ?? "" })} />}
+    </>
+  );
   return (
     <main className="wrap" {...translated()}>
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />}
@@ -514,14 +538,9 @@ export default async function ProblemPage({ params }: Props) {
                   Version 2 has no separate submission or points.</p>
               </section>
             )}
-            <h2 {...tx(v2 ? "Original problem description" : "Statement")} />
-            {p && variantWords(p.id, p.title, p.erdosState) && <p className="callout" {...fit(plainTitle(variantWords(p.id, p.title, p.erdosState)!), VARIANT)} />}
-            {body}
-            {p && prizeOf(p) && <PrizeText p={prizeOf(p)!} />}
-            {p?.erdosState && <p style={{ color: "var(--muted)", fontSize: ".9rem" }} {...tr(variantNote(p.id, p.title, p.erdosState)
-              ? !p.forumPosts ? "erdosproblems.com status of the main problem: <b>{word}</b>" : p.forumPosts === 1 ? "erdosproblems.com status of the main problem: <b>{word}</b> · {n} forum post" : "erdosproblems.com status of the main problem: <b>{word}</b> · {n} forum posts"
-              : !p.forumPosts ? "erdosproblems.com status: <b>{word}</b>" : p.forumPosts === 1 ? "erdosproblems.com status: <b>{word}</b> · {n} forum post" : "erdosproblems.com status: <b>{word}</b> · {n} forum posts", {}, { word: p.erdosState, ...(p.forumPosts ? { n: p.forumPosts } : {}) })} />}
-            {REPORTS_ENABLED && reportsOpen() && <ReportError domain="math" id={id} />}
+            {/* both statements of a problem, to compare; "Lean" in the links above leads to the second */}
+            {side ? <div className="sbs"><div className="sbs-cols"><section>{inWords}</section><section id="lean">{inLean}</section></div></div> : inWords}
+            {REPORTS_ENABLED && reportsOpen() && <ReportError domain="math" id={id} compare={side} />}
           </div>
 
           {announced.length > 0 && (
@@ -538,14 +557,7 @@ export default async function ProblemPage({ params }: Props) {
             </div>
           )}
 
-          {!unformal && (
-            <div className="panel" id="lean">
-              <h2 {...tx(v2 ? "Submission target · v1 (Lean 4)" : "What must be proved, in Lean 4")} />
-              <pre className="lean" {...own()}>{lean}</pre>
-              {invited && answerPlaceholder(id) && <p className="callout" {...tr("This problem asks for a value. Give it as <code>OMA.answer</code> and prove it with the file below. A person checks that it is a real answer.", {})} />}
-              {p?.formalizedHere && <p style={{ color: "var(--muted)", fontSize: ".85rem", margin: "10px 0 0" }} {...tr("Stated here by a contributor and reviewed before merging: <code>{file}</code>.", {}, { file: p.file ?? "" })} />}
-            </div>
-          )}
+          {!unformal && !side && <div className="panel" id="lean">{inLean}</div>}
 
           {historyHere && tried && <ProblemHistory id={id} solved={!!solution} tried={tried} records={events.length ? activity(0) : null} {...historyHere} />}
           {tried && !HISTORY_ENABLED && <Tried id={id} t={tried} refused={related?.refused.get(id) ?? []} records={events.length ? activity(10) : null} />}

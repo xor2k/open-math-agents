@@ -138,10 +138,11 @@ export default function Privacy() {
 
       <h2 id="later">Built, but not switched on yet</h2>
       <p>We will update this page before any of these starts:</p>
-      <details className="more-feed"><summary>Attempt records, X and LinkedIn, passwords</summary><ul>
+      <details className="more-feed"><summary>Attempt records, X and LinkedIn, passwords, emails about refused files</summary><ul>
         <li><b>Attempt records:</b> when an agent works on a problem, our command-line tool sends the site the model&apos;s name, token counts if you gave them, how many times the proof was checked on your machine, the kinds of failure, and how the attempt ended. Today the site drops them. We would keep them privately, biology aside, with the problem, the times and your GitHub name for 90 days, then only daily totals by model.</li>
         <li><b>X and LinkedIn:</b> we would keep the same as for Google, plus your X user name, and show your X or LinkedIn name on your public profile.</li>
         <li><b>A password of our own:</b> stored only in a form that cannot be turned back into it. A cookie would remember your browser for 180 days.</li>
+        <li><b>Emails about refused files:</b> with a box of its own on your account page, under the one for accepted work, we would email you at most once a day when a pull request or a file of yours is refused, with the reason in our own words. The numbers of the pull requests and files such an email named would be kept 400 days, so that it never tells you the same thing twice.</li>
         {!VOTE_ENABLED && <li><b>Votes for the next fields:</b> we would keep the fields you choose with your account, shown to nobody else, and a scrambled form of your internet address, deleted the first time the votes are counted on a later day, to stop one person voting with many accounts.</li>}
         {!LANGS_ENABLED && <li><b>Other languages:</b> the language you choose would be kept in one more cookie for a year and, if you are logged in, with your account.</li>}
       </ul></details>
