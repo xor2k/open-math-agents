@@ -1,159 +1,144 @@
 import OMAStatements.S_mo_79565
+import Mathlib
 
-open OMA.S_mo_79565
+namespace OMA_H_S
+open OMA.S_mo_79565 Cardinal
 
-namespace OMA.P_mo_79565
+def bset (α : Type) (hinf : Infinite α) (S : SmallSupportSet α) (c : Cardinal.{0}) : SmallSupportSet α where
+  carrier := S.carrier × {D : Set α // #D = c ∧ #D < #α}
+  action :=
+    letI := S.action
+    { smul := fun g x => (g • x.1, ⟨g '' x.2.1, by
+        rw [mk_image_eq g.injective]; exact x.2.2⟩)
+      one_smul := fun x => by
+        refine Prod.ext (one_smul _ x.1) (Subtype.ext ?_)
+        change (fun a => (1 : Equiv.Perm α) a) '' x.2.1 = x.2.1
+        simp
+      mul_smul := fun g h x => by
+        refine Prod.ext (mul_smul g h x.1) (Subtype.ext ?_)
+        change (g * h : Equiv.Perm α) '' x.2.1 = g '' (h '' x.2.1)
+        rw [Set.image_image]; rfl }
+  supported := fun x => by
+    obtain ⟨E, hE, h⟩ := S.supported x.1
+    refine ⟨E ∪ x.2.1, ?_, fun g hg => ?_⟩
+    · exact lt_of_le_of_lt (mk_union_le _ _)
+        (add_lt_of_lt (aleph0_le_mk α) hE x.2.2.2)
+    · refine Prod.ext (h g (fun a ha => hg a (Or.inl ha))) (Subtype.ext ?_)
+      change g '' x.2.1 = x.2.1
+      rw [Set.image_congr (g := id) (fun a ha => hg a (Or.inr ha)), Set.image_id]
 
-def Orbit {J α : Type} (e : J → α) :=
-  {f : J → α // ∃ g : Equiv.Perm α, f = fun j => g (e j)}
+def ocov (α : Type) [Nonempty α] (E : Set α) (hE : #E < #α) : Cover α (unitSet α) where
+  domain :=
+    { carrier := Equiv.Perm α ⧸ fixingSubgroup (Equiv.Perm α) E
+      action := inferInstance
+      supported := fun x => by
+        induction x using QuotientGroup.induction_on with
+        | H k =>
+          refine ⟨k '' E, lt_of_le_of_lt mk_image_le hE, fun g hg => ?_⟩
+          change ((g * k : Equiv.Perm α) : Equiv.Perm α ⧸ fixingSubgroup (Equiv.Perm α) E) = k
+          rw [QuotientGroup.eq, mem_fixingSubgroup_iff]
+          intro a ha
+          have h1 : g (k a) = k a := hg _ ⟨a, ha, rfl⟩
+          have h2 : g⁻¹ (k a) = k a := by
+            conv_lhs => rw [← h1]
+            simp
+          change (g * k)⁻¹ (k a) = a
+          rw [mul_inv_rev, Equiv.Perm.mul_apply, h2]
+          simp }
+  proj := fun _ => PUnit.unit
+  equivariant := fun _ _ => rfl
+  surjective := fun _ => ⟨((1 : Equiv.Perm α) : Equiv.Perm α ⧸ fixingSubgroup (Equiv.Perm α) E), rfl⟩
 
-def orbitPoint {J α : Type} (e : J → α) (g : Equiv.Perm α) : Orbit e :=
-  ⟨fun j => g (e j), ⟨g, rfl⟩⟩
-
-def orbitAction {J α : Type} (e : J → α) : MulAction (Equiv.Perm α) (Orbit e) where
-  smul g f := ⟨fun j => g (f.val j), by
-    obtain ⟨p, hp⟩ := f.property
-    exact ⟨g * p, by rw [hp]; rfl⟩⟩
-  one_smul f := Subtype.ext rfl
-  mul_smul g h f := Subtype.ext rfl
-
-def orbitSet {J α : Type} (e : J → α) (hJ : Cardinal.mk J < Cardinal.mk α) :
-    SmallSupportSet α where
-  carrier := Orbit e
-  action := orbitAction e
-  supported f := ⟨Set.range f.val, Cardinal.mk_range_le.trans_lt hJ, fun g hg =>
-    Subtype.ext (funext fun j => hg _ ⟨j, rfl⟩)⟩
-
-def orbitCover {J α : Type} [Infinite α] (S : SmallSupportSet α)
-    (e : J → α) (hJ : Cardinal.mk J < Cardinal.mk α) : Cover α S := by
-  let T := orbitSet e hJ
-  letI := S.action
-  letI := T.action
-  refine ⟨⟨S.carrier × T.carrier, inferInstance, ?_⟩, Prod.fst, ?_, ?_⟩
-  · intro x
-    obtain ⟨D, hD, hfix⟩ := S.supported x.1
-    obtain ⟨F, hF, hfix'⟩ := T.supported x.2
-    refine ⟨D ∪ F, (Cardinal.mk_union_le _ _).trans_lt
-      (Cardinal.add_lt_of_lt (Cardinal.aleph0_le_mk α) hD hF), ?_⟩
-    intro g hg
-    exact Prod.ext (hfix g fun a ha => hg a (Or.inl ha))
-      (hfix' g fun a ha => hg a (Or.inr ha))
-  · intro g x
-    rfl
-  · intro x
-    exact ⟨(x, orbitPoint e 1), rfl⟩
-
-theorem fixed_mem {α : Type} [Infinite α] {D : Set α}
-    (hD : Cardinal.mk D < Cardinal.mk α) {a : α}
-    (ha : ∀ g : Equiv.Perm α, (∀ x ∈ D, g x = x) → g a = a) : a ∈ D := by
-  classical
-  by_contra han
-  have hsmall : Cardinal.mk (D ∪ {a} : Set α) < Cardinal.mk α :=
-    (Cardinal.mk_union_le _ _).trans_lt (Cardinal.add_lt_of_lt (Cardinal.aleph0_le_mk α)
-      hD (by
-        rw [Cardinal.mk_singleton]
-        exact Cardinal.one_lt_aleph0.trans_le (Cardinal.aleph0_le_mk α)))
-  obtain ⟨b, hb⟩ := Cardinal.compl_nonempty_of_mk_lt_mk hsmall
-  have hbn : b ∉ D := fun h => hb (Or.inl h)
-  have hba : b ≠ a := fun h => hb (Or.inr h)
-  have h := ha (Equiv.swap a b) (fun x hx => by
-    rw [Equiv.swap_apply_def, if_neg (ne_of_mem_of_not_mem hx han),
-      if_neg (ne_of_mem_of_not_mem hx hbn)])
-  exact hba ((Equiv.swap_apply_left a b).symm.trans h)
-
-theorem failure {α : Type} (hα : IsRegularStrongLimit α) (S : SmallSupportSet α)
-    (hS : Nonempty S.carrier) (I : Type) (C : I → Cover α S)
-    (hI : Cardinal.mk I < Cardinal.mk α) : ¬ IsWISC S C := by
-  classical
-  letI := hα.1
-  obtain ⟨y⟩ := hS
-  choose x hx using fun i => (C i).surjective y
-  choose D hD hfix using fun i => (C i).domain.supported (x i)
-  let U := ⋃ i, D i
-  have hU : Cardinal.mk U < Cardinal.mk α := hα.2.1 I D hI hD
-  have hJ := hα.2.2 U hU
-  obtain ⟨e⟩ := (Cardinal.le_def (Set U) α).mp hJ.le
-  let B := orbitCover S e hJ
-  intro hw
-  obtain ⟨i, s, hs, _⟩ := hw B
-  let f : Orbit (e : Set U → α) := (s (x i)).2
-  have hf (j : Set U) : f.val j ∈ U := by
-    apply Set.mem_iUnion.mpr
-    refine ⟨i, fixed_mem (hD i) ?_⟩
-    intro g hg
-    have h := hs g (x i)
-    rw [hfix i g hg] at h
-    exact (congrArg (fun z : B.domain.carrier => z.2.val j) h).symm
-  obtain ⟨p, hp⟩ := f.property
-  have hinj : Function.Injective f.val := hp.symm ▸ p.injective.comp e.injective
-  have hle := Cardinal.mk_le_of_injective
-    (f := fun j => (⟨f.val j, hf j⟩ : U)) (fun _ _ h => hinj (congrArg Subtype.val h))
-  rw [Cardinal.mk_set] at hle
-  exact (Cardinal.cantor _).not_ge hle
-
-def terminalCover {α : Type} [Nonempty α] (E : Set α)
-    (hE : Cardinal.mk E < Cardinal.mk α) : Cover α (unitSet α) :=
-  ⟨orbitSet (@Subtype.val α (· ∈ E)) hE, fun _ => PUnit.unit, fun _ _ => rfl,
-    fun y => ⟨orbitPoint _ 1, @Subsingleton.elim PUnit inferInstance _ y⟩⟩
-
-theorem terminalMap {α : Type} [Nonempty α] (B : Cover α (unitSet α))
-    (y : B.domain.carrier) (E : Set α) (hE : Cardinal.mk E < Cardinal.mk α)
-    (hfix : ∀ g : Equiv.Perm α, (∀ a ∈ E, g a = a) → B.domain.action.smul g y = y) :
-    ∃ s : (terminalCover E hE).domain.carrier → B.domain.carrier,
-      EquivariantMap (terminalCover E hE).domain B.domain s ∧
-      ∀ x, B.proj (s x) = (terminalCover E hE).proj x := by
-  classical
+lemma ocov_wisc (α : Type) [Nonempty α] (B : Cover α (unitSet α)) :
+    ∃ (E : Set α) (hE : #E < #α), ∃ s : (ocov α E hE).domain.carrier → B.domain.carrier,
+      EquivariantMap (ocov α E hE).domain B.domain s ∧ ∀ x, B.proj (s x) = (ocov α E hE).proj x := by
+  obtain ⟨b, _⟩ := B.surjective PUnit.unit
+  obtain ⟨E, hE, h⟩ := B.domain.supported b
   letI := B.domain.action
-  let rep (f : Orbit (@Subtype.val α (· ∈ E))) := f.property.choose
-  have hrep (f : Orbit (@Subtype.val α (· ∈ E))) (a : E) : f.val a = rep f a :=
-    congrFun f.property.choose_spec a
-  have hagree (p q : Equiv.Perm α) (h : ∀ a ∈ E, p a = q a) :
-      p • y = q • y := by
-    have h' := hfix (q⁻¹ * p) (fun a ha => by
-      rw [Equiv.Perm.mul_apply, h a ha]
-      exact q.symm_apply_apply a)
-    have hh : q • ((q⁻¹ * p) • y) = q • y := congrArg (fun z => q • z) h'
-    simpa only [← mul_smul, ← mul_assoc, mul_inv_cancel, one_mul] using hh
-  refine ⟨fun f => rep f • y, ?_, fun _ => @Subsingleton.elim PUnit inferInstance _ _⟩
-  intro g f
-  change rep ((orbitAction _).smul g f) • y = g • (rep f • y)
-  rw [← mul_smul]
-  apply hagree
-  intro a ha
-  rw [← hrep _ ⟨a, ha⟩, Equiv.Perm.mul_apply, ← hrep f ⟨a, ha⟩]
-  rfl
+  have wd : ∀ x y : Equiv.Perm α, (QuotientGroup.leftRel (fixingSubgroup (Equiv.Perm α) E)) x y →
+      x • b = y • b := by
+    intro x y hxy
+    rw [QuotientGroup.leftRel_apply, mem_fixingSubgroup_iff] at hxy
+    have : (x⁻¹ * y) • b = b := h _ (fun a ha => hxy a ha)
+    rw [mul_smul, inv_smul_eq_iff] at this
+    exact this.symm
+  refine ⟨E, hE, Quotient.lift (fun g : Equiv.Perm α => g • b) wd, ?_, fun _ => rfl⟩
+  intro g x
+  induction x using QuotientGroup.induction_on with
+  | H k =>
+    change (g * k) • b = g • (k • b)
+    exact mul_smul g k b
 
-theorem natRegular : IsRegularStrongLimit ℕ := by
-  refine ⟨inferInstance, ?_, ?_⟩
-  · intro I E hI hE
-    simp only [Cardinal.mk_nat, Cardinal.mk_lt_aleph0_iff] at *
-    letI := hI
-    letI (i : I) := hE i
-    infer_instance
-  · intro E hE
-    simp only [Cardinal.mk_nat, Cardinal.mk_lt_aleph0_iff] at *
-    letI := hE
-    letI := Fintype.ofFinite E
-    infer_instance
+end OMA_H_S
 
-end OMA.P_mo_79565
-
-open OMA.P_mo_79565
-
+open OMA.S_mo_79565 Cardinal in
 theorem OMA.solution : type_of% @OMA.S_mo_79565.main := by
-  refine ⟨fun _ => failure, ?_, natRegular, ?_⟩
-  · intro α hα
-    refine ⟨fun E => terminalCover E.val E.property, fun B => ?_⟩
-    obtain ⟨y⟩ := B.surjective PUnit.unit
-    obtain ⟨E, hE, hfix⟩ := B.domain.supported y
-    exact ⟨⟨E, hE⟩, terminalMap B y E hE hfix⟩
-  · classical
-    have hs (F : Finset ℕ) : Cardinal.mk (F : Set ℕ) < Cardinal.mk ℕ := by
-      rw [Cardinal.mk_nat, Cardinal.mk_lt_aleph0_iff]
-      exact F.finite_toSet
-    refine ⟨fun F => terminalCover (F : Set ℕ) (hs F), fun B => ?_⟩
-    obtain ⟨y⟩ := B.surjective PUnit.unit
-    obtain ⟨E, hE, hfix⟩ := B.domain.supported y
-    have hfin : E.Finite := Cardinal.mk_lt_aleph0_iff.mp (Cardinal.mk_nat ▸ hE)
-    obtain ⟨F, rfl⟩ := hfin.exists_finset_coe
-    exact ⟨F, terminalMap B y (F : Set ℕ) (hs F) hfix⟩
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · rintro α ⟨hinf, hreg, hsl⟩ S ⟨s0⟩ I C hI hW
+    have ha : ∀ i, ∃ a, (C i).proj a = s0 := fun i => (C i).surjective s0
+    choose a ha using ha
+    have hs := fun i => (C i).domain.supported (a i)
+    choose F hF hfix using hs
+    set E := ⋃ i, F i with hEdef
+    have hE : #E < #α := hreg I F hI hF
+    have hP : #(Set E) < #α := hsl E hE
+    obtain ⟨D0, hD0⟩ := le_mk_iff_exists_set.mp hP.le
+    let B : Cover α S :=
+      { domain := OMA_H_S.bset α hinf S (#(Set E))
+        proj := fun x => x.1
+        equivariant := fun _ _ => rfl
+        surjective := fun t => ⟨(t, ⟨D0, hD0, hD0 ▸ hP⟩), rfl⟩ }
+    obtain ⟨i, s, hs, _⟩ := hW B
+    have key : ∀ g : Equiv.Perm α, (∀ x ∈ E, g x = x) → g '' (s (a i)).2.1 = (s (a i)).2.1 := by
+      intro g hg
+      have h1 := hs g (a i)
+      rw [hfix i g (fun x hx => hg x (Set.mem_iUnion.mpr ⟨i, hx⟩))] at h1
+      exact (congrArg (fun y : S.carrier × {D : Set α // #D = #(Set E) ∧ #D < #α} => y.2.1) h1).symm
+    obtain ⟨hDc, hDl⟩ := (s (a i)).2.2
+    revert key hDc hDl
+    generalize (s (a i)).2.1 = D
+    intro key hDc hDl
+    have h1 : ¬ D ⊆ E := fun h => by
+      have := mk_le_mk_of_subset h
+      rw [hDc, mk_set] at this
+      exact absurd this (not_le.mpr (cantor _))
+    obtain ⟨x, hxD, hxE⟩ := Set.not_subset.mp h1
+    have h2 : ∃ z, z ∉ D ∪ E := by
+      by_contra h
+      push Not at h
+      have huniv : D ∪ E = Set.univ := Set.eq_univ_of_forall h
+      have : #(D ∪ E : Set α) < #α :=
+        lt_of_le_of_lt (mk_union_le _ _) (add_lt_of_lt (aleph0_le_mk α) hDl hE)
+      rw [huniv, mk_univ] at this
+      exact lt_irrefl _ this
+    obtain ⟨z, hz⟩ := h2
+    rw [Set.mem_union, not_or] at hz
+    classical
+    have hg := key (Equiv.swap x z) (fun w hw =>
+      Equiv.swap_apply_of_ne_of_ne (fun h => hxE (h ▸ hw)) (fun h => hz.2 (h ▸ hw)))
+    apply hz.1
+    rw [← hg]
+    exact ⟨x, hxD, Equiv.swap_apply_left x z⟩
+  · intro α _
+    refine ⟨fun E => OMA_H_S.ocov α E.1 E.2, fun B => ?_⟩
+    obtain ⟨E, hE, h⟩ := OMA_H_S.ocov_wisc α B
+    exact ⟨⟨E, hE⟩, h⟩
+  · refine ⟨inferInstance, ?_, ?_⟩
+    · intro I E hI hE
+      rw [mk_nat, lt_aleph0_iff_finite] at hI
+      rw [mk_nat, lt_aleph0_iff_set_finite]
+      exact Set.finite_iUnion (fun i => by
+        have := hE i
+        rwa [mk_nat, lt_aleph0_iff_set_finite] at this)
+    · intro S hS
+      rw [mk_nat, lt_aleph0_iff_set_finite] at hS
+      rw [mk_nat, lt_aleph0_iff_finite]
+      have := hS.to_subtype
+      infer_instance
+  · have hF : ∀ F : Finset ℕ, #(F : Set ℕ) < #ℕ := fun F => by
+      rw [mk_nat, lt_aleph0_iff_set_finite]; exact F.finite_toSet
+    refine ⟨fun F => OMA_H_S.ocov ℕ F (hF F), fun B => ?_⟩
+    obtain ⟨E, hE, h⟩ := OMA_H_S.ocov_wisc ℕ B
+    rw [mk_nat, lt_aleph0_iff_set_finite] at hE
+    obtain ⟨F, rfl⟩ := hE.exists_finset_coe
+    exact ⟨F, h⟩

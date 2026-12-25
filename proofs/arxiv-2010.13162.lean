@@ -1,336 +1,298 @@
 import OMAStatements.S_arxiv_2010_13162
+import Mathlib
 
-open OMA.S_arxiv_2010_13162
+namespace OMA_Helpers
+open OMA.S_arxiv_2010_13162 Equiv.Perm
 
-namespace OMA.P_arxiv_2010_13162
+lemma rel_iff {α : Type*} (σ : Equiv.Perm α) (x y : α) :
+    (MulAction.orbitRel (Subgroup.zpowers σ) α) x y ↔ σ.SameCycle x y := by
+  rw [MulAction.orbitRel_apply, MulAction.mem_orbit_iff]
+  constructor
+  · rintro ⟨⟨g, i, rfl⟩, h⟩
+    exact SameCycle.symm ⟨i, h⟩
+  · intro h
+    obtain ⟨i, h⟩ := h.symm
+    exact ⟨⟨σ ^ i, i, rfl⟩, h⟩
 
-open Equiv Equiv.Perm
+lemma push {α β : Type*} (σ : Equiv.Perm α) (τ : Equiv.Perm β) (f : α → β)
+    (hf : ∀ x, τ.SameCycle (f x) (f (σ x))) {x y : α} (h : σ.SameCycle x y) :
+    τ.SameCycle (f x) (f y) := by
+  obtain ⟨i, rfl⟩ := h
+  induction i using Int.induction_on with
+  | zero => exact SameCycle.refl _ _
+  | succ i ih =>
+    have := hf ((σ ^ (i : ℤ)) x)
+    rw [← Equiv.Perm.mul_apply, ← zpow_one_add, add_comm] at this
+    exact ih.trans this
+  | pred i ih =>
+    have := hf ((σ ^ (-(i : ℤ) - 1)) x)
+    rw [← Equiv.Perm.mul_apply, ← zpow_one_add, add_sub_cancel] at this
+    exact ih.trans this.symm
 
-theorem writhe_append {n} (u v : BraidWord n) :
-    writhe (u ++ v) = writhe u + writhe v := by simp [writhe]
+lemma card_eq {α β : Type*} (σ : Equiv.Perm α) (τ : Equiv.Perm β) (f : α → β) (r : β → α)
+    (hf : ∀ x, τ.SameCycle (f x) (f (σ x))) (hr : ∀ x, σ.SameCycle (r x) (r (τ x)))
+    (h1 : ∀ x, σ.SameCycle (r (f x)) x) (h2 : ∀ y, τ.SameCycle (f (r y)) y) :
+    Nat.card (Quotient (MulAction.orbitRel (Subgroup.zpowers σ) α)) =
+    Nat.card (Quotient (MulAction.orbitRel (Subgroup.zpowers τ) β)) := by
+  refine Nat.card_congr ⟨Quotient.map f ?_, Quotient.map r ?_, ?_, ?_⟩
+  · intro x y h
+    exact (rel_iff _ _ _).2 (push σ τ f hf ((rel_iff _ _ _).1 h))
+  · intro x y h
+    exact (rel_iff _ _ _).2 (push τ σ r hr ((rel_iff _ _ _).1 h))
+  · intro q
+    induction q using Quotient.inductionOn with
+    | h x => exact Quotient.sound ((rel_iff _ _ _).2 (h1 x))
+  · intro q
+    induction q using Quotient.inductionOn with
+    | h x => exact Quotient.sound ((rel_iff _ _ _).2 (h2 x))
 
-theorem writhe_bound {n} (w : BraidWord n) :
-    writhe w ≤ (w.length : ℤ) ∧ (writhe w = (w.length : ℤ) ↔ isPositive w) := by
+lemma perm_append (n : ℕ) (a b : BraidWord n) :
+    braidPerm n (a ++ b) = braidPerm n a * braidPerm n b := by
+  induction a with
+  | nil => simp [braidPerm]
+  | cons e a ih =>
+    change adjSwap e.1 * braidPerm n (a ++ b) = adjSwap e.1 * braidPerm n a * braidPerm n b
+    rw [ih, mul_assoc]
+
+lemma adj_val {n : ℕ} (i : Fin (n - 1)) (y : Fin n) :
+    (adjSwap i y).val = if y.val = i.val then i.val + 1 else
+      if y.val = i.val + 1 then i.val else y.val := by
+  unfold adjSwap
+  rw [Equiv.swap_apply_def]
+  simp only [Fin.ext_iff]
+  split_ifs <;> rfl
+
+lemma lift_perm (n : ℕ) (w : BraidWord n) (x : Fin (n + 1)) :
+    (∀ h : x.val < n, (braidPerm (n + 1) (liftWord n w) x).val = (braidPerm n w ⟨x, h⟩).val) ∧
+    (x.val = n → (braidPerm (n + 1) (liftWord n w) x).val = n) := by
+  induction w with
+  | nil => exact ⟨fun _ => rfl, fun h => h⟩
+  | cons e w ih =>
+    have key : (braidPerm (n + 1) (liftWord n (e :: w)) x) =
+      adjSwap (n := n + 1) ⟨e.1.1, by omega⟩ (braidPerm (n + 1) (liftWord n w) x) := rfl
+    rw [key, adj_val]
+    constructor
+    · intro h
+      have k2 : braidPerm n (e :: w) ⟨x, h⟩ = adjSwap e.1 (braidPerm n w ⟨x, h⟩) := rfl
+      rw [k2, adj_val, ih.1 h]
+    · intro h
+      rw [ih.2 h]
+      have := e.1.2
+      dsimp only
+      split_ifs <;> omega
+
+lemma stab (n : ℕ) (hn : 1 ≤ n) (w : BraidWord n) (b : Bool) :
+    numComponents (n + 1) ((⟨n - 1, by omega⟩, b) :: liftWord n w) = numComponents n w := by
+  have hτ : ∀ x, (braidPerm (n + 1) ((⟨n - 1, by omega⟩, b) :: liftWord n w) x) =
+    adjSwap (n := n + 1) ⟨n - 1, by omega⟩ (braidPerm (n + 1) (liftWord n w) x) := fun _ => rfl
+  unfold numComponents
+  generalize braidPerm (n + 1) ((⟨n - 1, by omega⟩, b) :: liftWord n w) = τ at *
+  have v1 : ∀ x : Fin n, (τ x.castSucc).val =
+      if (braidPerm n w x).val = n - 1 then n else (braidPerm n w x).val := by
+    intro x
+    rw [hτ, adj_val, (lift_perm n w x.castSucc).1 x.2]
+    have := (braidPerm n w x).2
+    simp only [Fin.val_castSucc, Fin.eta]
+    split_ifs <;> omega
+  have v2 : τ (Fin.last n) = Fin.castSucc ⟨n - 1, by omega⟩ := by
+    apply Fin.ext
+    rw [hτ, adj_val, (lift_perm n w (Fin.last n)).2 rfl]
+    simp only [Fin.val_castSucc]
+    split_ifs <;> omega
+  generalize braidPerm n w = σ at *
+  have c : ∀ x, (σ x = ⟨n - 1, by omega⟩ ∧ τ x.castSucc = Fin.last n) ∨
+      τ x.castSucc = (σ x).castSucc := by
+    intro x
+    have := v1 x
+    split_ifs at this with h
+    · exact Or.inl ⟨Fin.ext h, Fin.ext this⟩
+    · exact Or.inr (Fin.ext this)
+  symm
+  refine card_eq σ τ Fin.castSucc (Fin.lastCases ⟨n - 1, by omega⟩ id) ?_ ?_ ?_ ?_
+  · intro x
+    rcases c x with ⟨h, h'⟩ | h
+    · refine ⟨2, ?_⟩
+      rw [h, ← v2, ← h']
+      rfl
+    · exact ⟨1, by simpa using h⟩
+  · intro x
+    induction x using Fin.lastCases with
+    | last =>
+      rw [v2, Fin.lastCases_last, Fin.lastCases_castSucc]
+      exact SameCycle.refl _ _
+    | cast x =>
+      rcases c x with ⟨h, h'⟩ | h
+      · rw [h']
+        exact ⟨1, by simpa using h⟩
+      · rw [h]
+        exact ⟨1, by simp⟩
+  · intro x; simp [SameCycle.refl]
+  · intro x
+    induction x using Fin.lastCases with
+    | last => exact SameCycle.symm ⟨1, by simpa using v2⟩
+    | cast x => simp [SameCycle.refl]
+
+lemma step_aux (k : ℕ) (L : BraidWord (k + 1)) : ∀ s l : ℕ,
+    L.map (fun e => e.1.val) = List.range' s l → s + l = k → ∀ x : Fin (k + 1),
+    (braidPerm (k + 1) L x).val =
+      if x.val < s then x.val else if x.val = k then s else x.val + 1 := by
+  induction L with
+  | nil =>
+    intro s l h hs x
+    have : l = 0 := by simpa using (congrArg List.length h).symm
+    have := x.2
+    change x.val = _
+    split_ifs <;> omega
+  | cons e L ih =>
+    intro s l h hs x
+    cases l with
+    | zero => simp at h
+    | succ l =>
+      rw [List.range'_succ, List.map_cons, List.cons.injEq] at h
+      have key : braidPerm (k + 1) (e :: L) x = adjSwap e.1 (braidPerm (k + 1) L x) := rfl
+      rw [key, adj_val, ih (s + 1) l h.2 (by omega) x, h.1]
+      have := x.2
+      split_ifs <;> omega
+
+lemma step_perm (k : ℕ) (x : Fin (k + 1)) :
+    braidPerm (k + 1) (torusStep (k + 1)) x = x + 1 := by
+  apply Fin.ext
+  rw [step_aux k _ 0 k ?_ (by omega) x, Fin.val_add_one]
+  · simp [Fin.ext_iff]
+  · unfold torusStep
+    rw [List.map_map, ← List.range_eq_range']
+    exact List.map_coe_finRange_eq_range
+
+lemma torus_succ (p q : ℕ) : torusBraid p (q + 1) = torusStep p ++ torusBraid p q := by
+  simp [torusBraid, List.replicate_succ]
+
+lemma torus_perm (k q : ℕ) (x : ZMod (k + 1)) :
+    (braidPerm (k + 1) (torusBraid (k + 1) q) x : ZMod (k + 1)) = x + (q : ZMod (k + 1)) := by
+  induction q with
+  | zero => rw [Nat.cast_zero, add_zero]; rfl
+  | succ q ih =>
+    rw [torus_succ, perm_append]
+    refine (step_perm k _).trans ?_
+    refine (congrArg (fun y : ZMod (k + 1) => y + 1) ih).trans ?_
+    push_cast
+    exact add_assoc x _ _
+
+lemma card_rot (p q : ℕ) (hp : p ≠ 0) (σ : Equiv.Perm (ZMod p)) (h : ∀ x, σ x = x + q) :
+    Nat.card (Quotient (MulAction.orbitRel (Subgroup.zpowers σ) (ZMod p))) = Nat.gcd p q := by
+  have hz : ∀ (i : ℤ) x, (σ ^ i) x = x + i • (q : ZMod p) := by
+    intro i
+    induction i using Int.induction_on with
+    | zero => simp
+    | succ i ih =>
+      intro x
+      rw [zpow_add_one, Equiv.Perm.mul_apply, ih, h, add_zsmul, one_zsmul]; abel
+    | pred i ih =>
+      intro x
+      have h' : σ⁻¹ x = x - q := by rw [Equiv.Perm.inv_eq_iff_eq, h]; abel
+      rw [zpow_sub_one, Equiv.Perm.mul_apply, ih, h', sub_zsmul, one_zsmul]; abel
+  have e : Nat.card (Quotient (MulAction.orbitRel (Subgroup.zpowers σ) (ZMod p))) =
+      (AddSubgroup.zmultiples (q : ZMod p)).index := by
+    refine Nat.card_congr (Quotient.congr (Equiv.refl _) ?_)
+    intro x y
+    refine (rel_iff σ x y).trans (Iff.trans ?_ QuotientAddGroup.leftRel_apply.symm)
+    rw [AddSubgroup.mem_zmultiples_iff]
+    refine exists_congr fun i => ?_
+    rw [hz, Equiv.refl_apply, Equiv.refl_apply, eq_neg_add_iff_add_eq]
+  rw [e]
+  have h1 := (AddSubgroup.zmultiples (q : ZMod p)).card_mul_index
+  rw [Nat.card_zmultiples, ZMod.addOrderOf_coe q hp, Nat.card_zmod] at h1
+  have h2 := Nat.div_mul_cancel (Nat.gcd_dvd_left p q)
+  have h3 : 0 < p / p.gcd q := Nat.pos_of_ne_zero (by intro h0; rw [h0] at h2; omega)
+  exact Nat.eq_of_mul_eq_mul_left h3 (h1.trans h2.symm)
+
+lemma writhe_append {n : ℕ} (a b : BraidWord n) : writhe (a ++ b) = writhe a + writhe b := by
+  simp [writhe]
+
+lemma writhe_le {n : ℕ} (w : BraidWord n) :
+    writhe w ≤ w.length ∧ (writhe w = w.length ↔ isPositive w) := by
   induction w with
   | nil => simp [writhe, isPositive]
   | cons e w ih =>
-    have he : writhe (e :: w) = (if e.2 then 1 else -1) + writhe w := rfl
-    rw [he, List.length_cons, Nat.cast_succ]
-    have hp : isPositive (e :: w) ↔ e.2 = true ∧ isPositive w := by
-      simp [isPositive, or_imp, forall_and]
-    rw [hp, ← ih.2]
-    cases h : e.2 <;> simp [h] <;> omega
+    have h : writhe (e :: w) = (if e.2 then (1 : ℤ) else -1) + writhe w := by simp [writhe]
+    have h' : isPositive (e :: w) ↔ e.2 = true ∧ isPositive w := by simp [isPositive]
+    rw [h, h', ← ih.2, List.length_cons]
+    push_cast
+    have := ih.1
+    cases e.2
+    · simp; constructor <;> omega
+    · simp; constructor <;> omega
 
-theorem perm_append {n} (u v : BraidWord n) :
-    braidPerm n (u ++ v) = braidPerm n u * braidPerm n v := by
-  induction u with
-  | nil => simp [braidPerm]
-  | cons e u ih =>
-    change adjSwap e.1 * braidPerm n (u ++ v) =
-      (adjSwap e.1 * braidPerm n u) * braidPerm n v
-    rw [ih, mul_assoc]
+lemma torus_pos (p q : ℕ) : isPositive (torusBraid p q) := by
+  intro e he
+  simp only [torusBraid, torusStep, List.mem_flatten, List.mem_replicate] at he
+  obtain ⟨l, ⟨_, rfl⟩, he⟩ := he
+  obtain ⟨i, _, rfl⟩ := List.mem_map.1 he
+  rfl
 
-theorem orbit_setoid {α : Type} (σ : Perm α) :
-    MulAction.orbitRel (Subgroup.zpowers σ) α = SameCycle.setoid σ := by
-  ext x y
-  change (∃ g : Subgroup.zpowers σ, (g.val : Perm α) y = x) ↔ σ.SameCycle x y
-  rw [sameCycle_comm]
-  constructor
-  · rintro ⟨⟨g, ⟨k, rfl⟩⟩, h⟩
-    exact ⟨k, h⟩
-  · rintro ⟨k, h⟩
-    exact ⟨⟨σ ^ k, ⟨k, rfl⟩⟩, h⟩
+lemma torus_len (p q : ℕ) : (torusBraid p q).length = q * (p - 1) := by
+  simp [torusBraid, torusStep]
 
-theorem components_comm {n} (u v : BraidWord n) :
-    numComponents n (u ++ v) = numComponents n (v ++ u) := by
-  classical
-  unfold numComponents
-  rw [perm_append, perm_append, orbit_setoid, orbit_setoid]
-  let a := braidPerm n u
-  let b := braidPerm n v
-  change Nat.card (Quotient (SameCycle.setoid (a * b))) =
-    Nat.card (Quotient (SameCycle.setoid (b * a)))
-  refine Nat.card_congr (Quotient.congr b fun x y => ?_)
-  change (a * b).SameCycle x y ↔ (b * a).SameCycle (b x) (b y)
-  have h : b * (a * b) * b⁻¹ = b * a := by simp [mul_assoc]
-  rw [← h, sameCycle_conj]
-  simp
+end OMA_Helpers
 
-theorem lift_apply {n} (w : BraidWord n) (x : Fin n) :
-    braidPerm (n + 1) (liftWord n w) x.castSucc = (braidPerm n w x).castSucc := by
-  induction w with
-  | nil => rfl
-  | cons e w ih =>
-    change adjSwap (n := n + 1) ⟨e.1.val, by have := e.1.isLt; omega⟩
-        (braidPerm (n + 1) (liftWord n w) x.castSucc) =
-      (adjSwap e.1 (braidPerm n w x)).castSucc
-    rw [ih]
-    symm
-    exact Fin.castSucc_injective _ |>.map_swap _ _ _
-
-theorem lift_last {n} (w : BraidWord n) :
-    braidPerm (n + 1) (liftWord n w) (Fin.last n) = Fin.last n := by
-  induction w with
-  | nil => rfl
-  | cons e w ih =>
-    change adjSwap (n := n + 1) ⟨e.1.val, by have := e.1.isLt; omega⟩
-      (braidPerm (n + 1) (liftWord n w) (Fin.last n)) = Fin.last n
-    rw [ih]
-    apply swap_apply_of_ne_of_ne <;> intro h <;>
-      have hh := congrArg Fin.val h <;> have := e.1.isLt <;> simp at hh <;> omega
-
-theorem map_cycles {α β : Type} [Finite α] (σ : Perm α) (f : α → β)
-    (h : ∀ x, f (σ x) = f x) {x y} (hxy : σ.SameCycle x y) : f x = f y := by
-  obtain ⟨k, hk⟩ := hxy.exists_nat_pow_eq
-  rw [← hk]
-  clear hk hxy y
-  induction k with
-  | zero => rfl
-  | succ k ih => simpa only [pow_succ', mul_apply, h] using ih
-
-theorem components_stab {n} (hn : 1 ≤ n) (w : BraidWord n) (s : Bool) :
-    numComponents (n + 1) ((⟨n - 1, by omega⟩, s) :: liftWord n w) =
-    numComponents n w := by
-  classical
-  let a : Fin n := ⟨n - 1, by omega⟩
-  let σ := braidPerm n w
-  let τ := swap a.castSucc (Fin.last n) * braidPerm (n + 1) (liftWord n w)
-  have hs : adjSwap (n := n+1) ⟨n-1, by omega⟩ = swap a.castSucc (Fin.last n) := by
-    unfold adjSwap
-    congr 1
-    apply Fin.ext
-    change n - 1 + 1 = n
-    omega
-  unfold numComponents
-  change Nat.card (Quotient (MulAction.orbitRel
-    (Subgroup.zpowers (adjSwap (n := n+1) ⟨n-1, by omega⟩ * braidPerm (n+1) (liftWord n w)))
-    (Fin (n+1)))) = Nat.card (Quotient (MulAction.orbitRel (Subgroup.zpowers σ) (Fin n)))
-  rw [hs, orbit_setoid, orbit_setoid]
-  change Nat.card (Quotient (SameCycle.setoid τ)) = Nat.card (Quotient (SameCycle.setoid σ))
-  let g : Fin (n + 1) → Fin n := Fin.lastCases a id
-  have ht : τ (Fin.last n) = a.castSucc := by
-    simp [τ, mul_apply, lift_last]
-  have hstep (x : Fin n) : τ x.castSucc =
-      if σ x = a then Fin.last n else (σ x).castSucc := by
-    simp only [τ, mul_apply, lift_apply, σ]
-    split_ifs with h
-    · rw [h, swap_apply_left]
-    · exact swap_apply_of_ne_of_ne (fun he => h (Fin.castSucc_injective _ he))
-        (Fin.castSucc_lt_last _).ne
-  let A := SameCycle.setoid σ
-  let B := SameCycle.setoid τ
-  let f₁ : Quotient B → Quotient A := Quotient.lift (fun x => Quotient.mk A (g x))
-    (fun x y h => map_cycles τ (fun u => Quotient.mk A (g u)) (fun z => by
-      refine Fin.lastCases ?_ (fun t => ?_) z
-      · simp [ht, g]
-      · rw [hstep]
-        split_ifs with h
-        · simp only [g, Fin.lastCases_last, Fin.lastCases_castSucc, id_eq]
-          apply Quotient.sound
-          change σ.SameCycle a t
-          rw [← h]
-          exact ((SameCycle.rfl (f := σ) (x := t)).apply_right).symm
-        · simp only [g, Fin.lastCases_castSucc, id_eq]
-          apply Quotient.sound
-          exact ((SameCycle.rfl (f := σ) (x := t)).apply_right).symm) h)
-  let f₂ : Quotient A → Quotient B := Quotient.lift (fun x => Quotient.mk B x.castSucc)
-    (fun x y h => map_cycles σ (fun u => Quotient.mk B u.castSucc) (fun z => by
-      have hz : τ.SameCycle z.castSucc (τ z.castSucc) := SameCycle.rfl.apply_right
-      rw [hstep] at hz
-      apply Quotient.sound
-      split_ifs at hz with he
-      · rw [he, ← ht]
-        exact hz.apply_right.symm
-      · exact hz.symm) h)
-  refine Nat.card_congr ⟨f₁, f₂, ?_, ?_⟩
-  · intro q
-    induction q using Quotient.inductionOn with
-    | h z =>
-      refine Fin.lastCases ?_ (fun t => ?_) z
-      · change Quotient.mk B (g (Fin.last n)).castSucc = Quotient.mk B (Fin.last n)
-        apply Quotient.sound
-        change τ.SameCycle (g (Fin.last n)).castSucc (Fin.last n)
-        rw [show g (Fin.last n) = a by simp [g], ← ht]
-        exact SameCycle.rfl.apply_left
-      · change Quotient.mk B (g t.castSucc).castSucc = Quotient.mk B t.castSucc
-        simp [g]
-  · intro q
-    induction q using Quotient.inductionOn with
-    | h z =>
-      change Quotient.mk A (g z.castSucc) = Quotient.mk A z
-      simp [g]
-
-theorem cycleRange_step {n k : ℕ} (hk : k + 1 < n) :
-    Fin.cycleRange (⟨k, by omega⟩ : Fin n) *
-        swap (⟨k, by omega⟩ : Fin n) ⟨k+1, hk⟩ =
-      Fin.cycleRange (⟨k+1, hk⟩ : Fin n) := by
-  let i : Fin n := ⟨k, by omega⟩
-  let j : Fin n := ⟨k+1, hk⟩
-  haveI : NeZero n := ⟨by omega⟩
-  have hij : i < j := by exact Nat.lt_succ_self k
-  apply Equiv.ext
-  intro x
-  change Fin.cycleRange i (swap i j x) = Fin.cycleRange j x
-  by_cases hxi : x = i
-  · subst x
-    rw [swap_apply_left, Fin.cycleRange_of_gt hij, Fin.cycleRange_of_lt hij]
-    apply Fin.ext
-    rw [Fin.val_add_one_of_lt' hk]
-  by_cases hxj : x = j
-  · subst x
-    simp
-  rw [swap_apply_of_ne_of_ne hxi hxj]
-  by_cases hx : x < i
-  · rw [Fin.cycleRange_of_lt hx, Fin.cycleRange_of_lt (hx.trans hij)]
-  · have hx' : j < x := by
-      simp only [Fin.lt_def, i, j] at hx ⊢
-      have h1 : x.val ≠ k := fun he => hxi (Fin.ext he)
-      have h2 : x.val ≠ k + 1 := fun he => hxj (Fin.ext he)
-      omega
-    rw [Fin.cycleRange_of_gt (hij.trans hx'), Fin.cycleRange_of_gt hx']
-
-theorem prefix_perm {n k : ℕ} (hk : k < n) (hb : k ≤ n - 1) :
-    braidPerm n ((List.finRange k).map (fun i => (⟨i.val, by have := i.isLt; omega⟩, true))) =
-      Fin.cycleRange (⟨k, hk⟩ : Fin n) := by
-  induction k with
-  | zero => simp [braidPerm]
-  | succ k ih =>
-    rw [List.finRange_succ_last, List.map_append, perm_append]
-    rw [List.map_map]
-    change braidPerm n ((List.finRange k).map (fun i => (⟨i.val, by have := i.isLt; omega⟩, true))) *
-        (swap (⟨k, by omega⟩ : Fin n) ⟨k+1,hk⟩ * 1) = _
-    rw [ih (by omega) (by omega), mul_one, cycleRange_step]
-
-theorem torus_rotate {p : ℕ} (hp : 1 ≤ p) :
-    braidPerm p (torusStep p) = finRotate p := by
-  obtain ⟨n, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (by omega : p ≠ 0)
-  rw [← Fin.cycleRange_last n]
-  exact prefix_perm (n := n+1) (k := n) (Nat.lt_succ_self n) (by omega)
-
-theorem torus_power {p q : ℕ} (hp : 1 ≤ p) :
-    braidPerm p (torusBraid p q) = finRotate p ^ q := by
-  induction q with
-  | zero => rfl
-  | succ q ih =>
-    change braidPerm p (torusStep p ++ torusBraid p q) = _
-    rw [perm_append, ih, torus_rotate hp, pow_succ']
-
-theorem rotate_pow {p : ℕ} [NeZero p] (k : ℕ) (x : Fin p) :
-    (finRotate p ^ k) x = x + Fin.ofNat p k := by
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    rw [pow_succ', mul_apply, finRotate_apply, ih, add_assoc]
-    congr 1
-    change Fin.ofNat p k + Fin.ofNat p 1 = Fin.ofNat p (k+1)
-    apply Fin.ext
-    simp [Fin.add_def]
-
-theorem rotate_order {p : ℕ} [NeZero p] : orderOf (finRotate p) = p := by
-  refine (orderOf_eq_iff (NeZero.pos p)).2 ⟨?_, ?_⟩
-  · ext x
-    simp [rotate_pow]
-  · intro m hmp hm he
-    have h := congrArg (fun f : Perm (Fin p) => (f 0).val) he
-    simp [rotate_pow, Nat.mod_eq_of_lt hmp] at h
-    omega
-
-theorem torus_components {p q : ℕ} (hp : 1 ≤ p) :
-    numComponents p (torusBraid p q) = Nat.gcd p q := by
-  classical
-  haveI : NeZero p := ⟨by omega⟩
-  unfold numComponents
-  rw [torus_power hp]
-  let σ := finRotate p ^ q
-  let G := Subgroup.zpowers σ
-  let Q := MulAction.orbitRel.Quotient G (Fin p)
-  have free (x : Fin p) (g h : G) (he : g • x = h • x) : g = h := by
-    obtain ⟨i, hi⟩ := mem_powers_iff_mem_zpowers.mpr g.prop
-    obtain ⟨j, hj⟩ := mem_powers_iff_mem_zpowers.mpr h.prop
-    change σ ^ i = (g : Perm (Fin p)) at hi
-    change σ ^ j = (h : Perm (Fin p)) at hj
-    rw [show σ = finRotate p ^ q by rfl, ← pow_mul] at hi hj
-    change (g : Perm (Fin p)) x = (h : Perm (Fin p)) x at he
-    rw [← hi, ← hj, rotate_pow, rotate_pow, add_right_inj] at he
-    apply Subtype.ext
-    rw [← hi, ← hj]
-    apply Equiv.ext
-    intro y
-    rw [rotate_pow, rotate_pow, he]
-  let e (o : Q) : G ≃ o.orbit := by
-    let f : G → o.orbit := fun g => ⟨g • o.out, by
-      rw [MulAction.orbitRel.Quotient.orbit_eq_orbit_out o Quotient.out_eq']
-      exact MulAction.mem_orbit _ _⟩
-    refine Equiv.ofBijective f ⟨fun g h he => free _ g h (congrArg Subtype.val he), ?_⟩
-    intro x
-    have hx : x.val ∈ MulAction.orbit G o.out :=
-      (MulAction.orbitRel.Quotient.orbit_eq_orbit_out o Quotient.out_eq') ▸ x.prop
-    obtain ⟨g, hg⟩ := hx
-    exact ⟨g, Subtype.ext hg⟩
-  have hc := Nat.card_congr ((MulAction.selfEquivSigmaOrbits' G (Fin p)).trans
-    ((Equiv.sigmaCongrRight fun o => (e o).symm).trans (Equiv.sigmaEquivProd Q G)))
-  rw [Nat.card_fin, Nat.card_prod] at hc
-  change Nat.card Q = Nat.gcd p q
-  have hg : Nat.card G = p / Nat.gcd p q := by
-    rw [Nat.card_eq_fintype_card, Fintype.card_zpowers, orderOf_pow, rotate_order]
-  have hG : 0 < Nat.card G := by rw [Nat.card_zpowers]; exact orderOf_pos σ
-  apply Nat.eq_of_mul_eq_mul_right hG
-  rw [← hc, hg, Nat.mul_div_cancel' (Nat.gcd_dvd_left p q)]
-
-end OMA.P_arxiv_2010_13162
-
-open OMA.P_arxiv_2010_13162
-
+open OMA.S_arxiv_2010_13162 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2010_13162.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
   · intro n w
-    have h := writhe_bound w
+    have h := writhe_le w
+    rw [← h.2]
     unfold selfLinking canonicalSeifertChi
-    exact ⟨by omega, (show writhe w - (n : ℤ) = -((n : ℤ) - w.length) ↔
-      writhe w = (w.length : ℤ) by omega).trans h.2⟩
-  · intro n hn w
-    have hl : writhe (liftWord n w) = writhe w := by simp [liftWord, writhe, List.map_map, Function.comp_def]
-    refine ⟨?_, ?_, ?_, components_stab hn w true, components_stab hn w false⟩
-    · unfold selfLinking posStabilize
-      change 1 + writhe (liftWord n w) - (↑(n+1) : ℤ) = _
-      omega
-    · unfold selfLinking negStabilize
-      change -1 + writhe (liftWord n w) - (↑(n+1) : ℤ) = _
-      omega
-    · simp [canonicalSeifertChi, posStabilize, liftWord]
-  · intro n u v
-    exact ⟨by simp [selfLinking, writhe_append, add_comm], components_comm u v⟩
-  · intro n m hn hm u v
-    have h : writhe (braidConnectSum n m hn hm u v) = writhe u + writhe v := by
-      simp [braidConnectSum, writhe_append, writhe, List.map_map, Function.comp_def]
     constructor
-    · unfold selfLinking
-      rw [h]
-      omega
-    · simp only [canonicalSeifertChi, braidConnectSum, List.length_append, List.length_map]
-      omega
+    · linarith [h.1]
+    · constructor <;> intro <;> linarith
+  · intro n hn w
+    have hl : writhe (liftWord n w) = writhe w := by
+      simp [writhe, liftWord, Function.comp_def]
+    have hp : writhe (posStabilize n hn w) = 1 + writhe (liftWord n w) := by
+      simp [writhe, posStabilize]
+    have hm : writhe (negStabilize n hn w) = -1 + writhe (liftWord n w) := by
+      simp [writhe, negStabilize]
+    refine ⟨?_, ?_, ?_, stab n hn w true, stab n hn w false⟩
+    · unfold selfLinking; rw [hp, hl]; push_cast; ring
+    · unfold selfLinking; rw [hm, hl]; push_cast; ring
+    · simp [canonicalSeifertChi, posStabilize, liftWord]
+  · intro n a b
+    constructor
+    · unfold selfLinking; rw [writhe_append, writhe_append, add_comm (writhe a)]
+    · unfold numComponents
+      rw [perm_append, perm_append]
+      generalize braidPerm n a = s
+      generalize braidPerm n b = t
+      refine card_eq _ _ t t.symm ?_ ?_ ?_ ?_
+      · intro x; exact ⟨1, by simp⟩
+      · intro x; exact ⟨1, by simp⟩
+      · intro x; exact ⟨0, by simp⟩
+      · intro x; exact ⟨0, by simp⟩
+  · intro n m hn hm a b
+    have hc : ((n + m - 1 : ℕ) : ℤ) = n + m - 1 := by omega
+    constructor
+    · unfold selfLinking braidConnectSum
+      rw [writhe_append, hc]
+      simp only [writhe, List.map_map, Function.comp_def]
+      ring
+    · unfold canonicalSeifertChi braidConnectSum
+      rw [hc, List.length_append, List.length_map, List.length_map]
+      push_cast; ring
   · intro p q hp
-    have hpos : isPositive (torusBraid p q) := by
-      intro e he
-      simp only [torusBraid, List.mem_flatten, List.mem_replicate] at he
-      obtain ⟨_, ⟨_, rfl⟩, he⟩ := he
-      obtain ⟨i, _, rfl⟩ := List.mem_map.mp he
-      rfl
-    have hlen : (torusBraid p q).length = q * (p - 1) := by
-      simp [torusBraid, torusStep]
-    have hw := (writhe_bound (torusBraid p q)).2.mpr hpos
-    have hc : ((torusBraid p q).length : ℤ) = q * ((p : ℤ) - 1) := by
-      rw [hlen, Nat.cast_mul, Nat.cast_sub hp, Nat.cast_one]
-    have hsl : selfLinking p (torusBraid p q) = (p : ℤ) * q - p - q := by
-      rw [selfLinking, hw, hc]
-      ring
-    have hchi : canonicalSeifertChi p (torusBraid p q) = (p : ℤ) + q - p * q := by
-      rw [canonicalSeifertChi, hc]
-      ring
-    refine ⟨hpos, hsl, hchi, torus_components hp, ?_, ?_⟩
-    · rw [hsl, hchi]
-      omega
+    obtain ⟨k, rfl⟩ : ∃ k, p = k + 1 := ⟨p - 1, by omega⟩
+    have hw := (writhe_le _).2.2 (torus_pos (k + 1) q)
+    rw [torus_len] at hw
+    have hs : selfLinking (k + 1) (torusBraid (k + 1) q) = ((k + 1 : ℕ) : ℤ) * q - (k + 1 : ℕ) - q := by
+      unfold selfLinking; rw [hw]; push_cast [Nat.add_sub_cancel]; ring
+    have hχ : canonicalSeifertChi (k + 1) (torusBraid (k + 1) q) =
+        ((k + 1 : ℕ) : ℤ) + q - (k + 1 : ℕ) * q := by
+      unfold canonicalSeifertChi; rw [torus_len]; push_cast [Nat.add_sub_cancel]; ring
+    refine ⟨torus_pos _ _, hs, hχ, card_rot (k + 1) q (by omega) _ (torus_perm k q), ?_, ?_⟩
+    · intro χ h
+      rw [hs] at h; rw [hχ]; linarith
     · intro g hq h
-      rw [hsl] at h
-      zify [hp, hq]
+      rw [hs] at h
+      obtain ⟨j, rfl⟩ : ∃ j, q = j + 1 := ⟨q - 1, by omega⟩
+      simp only [Nat.add_sub_cancel]
+      push_cast at h
+      zify
       nlinarith

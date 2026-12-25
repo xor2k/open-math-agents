@@ -1,210 +1,153 @@
 import OMAStatements.S_arxiv_2104_07119
-
+import Mathlib
+namespace OMA_H_O
 open OMA.S_arxiv_2104_07119
 
-namespace OMA.P_arxiv_2104_07119
-
-lemma d_nonneg (a b : ℝ) : 0 ≤ lorentzianDist1D a b :=
-  Real.log_nonneg (by have := abs_nonneg (a - b); linarith)
-
-lemma d_pos {a b : ℝ} (h : a ≠ b) : 0 < lorentzianDist1D a b :=
-  Real.log_pos (by have := abs_pos.mpr (sub_ne_zero.mpr h); linarith)
-
-lemma d_symm (a b : ℝ) : lorentzianDist1D a b = lorentzianDist1D b a := by
-  unfold lorentzianDist1D
-  rw [abs_sub_comm]
-
-lemma d_triangle (a b c : ℝ) : lorentzianDist1D a c ≤
-    lorentzianDist1D a b + lorentzianDist1D b c := by
-  unfold lorentzianDist1D
+lemma lpos (t : ℝ) : 0 ≤ Real.log (1 + |t|) := Real.log_nonneg (by linarith [abs_nonneg t])
+lemma lz (t : ℝ) (h : Real.log (1 + |t|) = 0) : t = 0 := by
+  by_contra hn
+  have := Real.log_pos (show 1 < 1 + |t| by linarith [abs_pos.2 hn])
+  linarith
+lemma ltri (s t : ℝ) : Real.log (1 + |s + t|) ≤ Real.log (1 + |s|) + Real.log (1 + |t|) := by
   rw [← Real.log_mul (by positivity) (by positivity)]
-  apply Real.log_le_log (by positivity)
-  nlinarith [abs_sub_le a b c, mul_nonneg (abs_nonneg (a - b)) (abs_nonneg (b - c))]
+  exact Real.log_le_log (by positivity) (by nlinarith [abs_add_le s t, abs_nonneg s, abs_nonneg t, mul_nonneg (abs_nonneg s) (abs_nonneg t)])
 
-lemma ordered {a b c : ℝ} (ab : a < b) (bc : b < c) :
-    lorentzianDist1D a c < lorentzianDist1D a b + lorentzianDist1D b c := by
+lemma strict (x y z : ℝ) (h : x < y) (h' : y < z) :
+    lorentzianDist1D x z < lorentzianDist1D x y + lorentzianDist1D y z := by
   unfold lorentzianDist1D
-  rw [← Real.log_mul (by positivity) (by positivity)]
-  apply Real.log_lt_log (by positivity)
-  rw [abs_of_neg (sub_neg.mpr ab), abs_of_neg (sub_neg.mpr bc),
-    abs_of_neg (sub_neg.mpr (ab.trans bc))]
-  nlinarith [mul_pos (sub_pos.mpr ab) (sub_pos.mpr bc)]
+  rw [← Real.log_mul (by positivity) (by positivity), abs_of_neg (by linarith), abs_of_neg (by linarith), abs_of_neg (by linarith)]
+  exact Real.log_lt_log (by linarith) (by nlinarith [mul_pos (sub_pos.2 h) (sub_pos.2 h')])
 
-lemma metric_part (m : ℕ) (x y z : Fin m → ℝ) :
-    0 ≤ lorentzianDist x y ∧ (lorentzianDist x y = 0 ↔ x = y) ∧
-    lorentzianDist x y = lorentzianDist y x ∧
-    lorentzianDist x z ≤ lorentzianDist x y + lorentzianDist y z := by
-  change 0 ≤ ∑ k, lorentzianDist1D (x k) (y k) ∧ _
-  refine ⟨Finset.sum_nonneg fun k _ => d_nonneg (x k) (y k), ?_, ?_, ?_⟩
-  · change (∑ k, lorentzianDist1D (x k) (y k)) = 0 ↔ x = y
-    rw [Finset.sum_eq_zero_iff_of_nonneg (fun k _ => d_nonneg (x k) (y k))]
-    constructor
-    · intro h
-      funext k
-      by_contra hne
-      exact (d_pos hne).ne' (h k (Finset.mem_univ k))
-    · rintro rfl k _
-      simp [lorentzianDist1D]
-  · change (∑ k, lorentzianDist1D (x k) (y k)) = ∑ k, lorentzianDist1D (y k) (x k)
-    exact Finset.sum_congr rfl fun k _ => d_symm _ _
-  · change (∑ k, lorentzianDist1D (x k) (z k)) ≤
-      (∑ k, lorentzianDist1D (x k) (y k)) + ∑ k, lorentzianDist1D (y k) (z k)
-    rw [← Finset.sum_add_distrib]
-    exact Finset.sum_le_sum fun k _ => d_triangle _ _ _
+lemma ang (N p : ℕ) [NeZero N] (i k : ZMod N) :
+    ∃ m : ℤ, modeAngle N p (i - k) = modeAngle N p i - modeAngle N p k + m * (2 * Real.pi) := by
+  have h : (((i - k).val : ℤ) : ZMod N) = (((i.val : ℤ) - (k.val : ℤ) : ℤ) : ZMod N) := by
+    push_cast; simp
+  obtain ⟨m, hm⟩ := (ZMod.intCast_eq_intCast_iff_dvd_sub _ _ N).1 h.symm
+  have hm' : ((i - k).val : ℝ) = i.val - k.val + N * m := by
+    have : (((i - k).val : ℤ) : ℝ) = (((i.val : ℤ) - k.val + N * m : ℤ) : ℝ) := by congr 1; linarith
+    push_cast at this; exact this
+  have hN : (N:ℝ) ≠ 0 := Nat.cast_ne_zero.2 (NeZero.ne N)
+  refine ⟨p * m, ?_⟩
+  unfold modeAngle
+  rw [hm']; push_cast; field_simp
 
-lemma euclid_part (N : ℕ) (hN : 0 < N) (x : Fin N → ℝ) (i j : Fin N) :
-    classicalMDS (fun a b => (x a - x b) ^ 2) i j =
-      (x i - sampleMean x) * (x j - sampleMean x) := by
-  let s := ∑ k, x k
-  let q := ∑ k, x k ^ 2
-  have row (a : Fin N) :
-      (∑ k, (x a - x k) ^ 2) = (N : ℝ) * x a ^ 2 - 2 * x a * s + q := by
-    simp [s, q, sub_sq, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
-  have col : (∑ k, (x k - x j) ^ 2) = (N : ℝ) * x j ^ 2 - 2 * x j * s + q := by
-    convert row j using 1
-    exact Finset.sum_congr rfl fun k _ => by ring
-  have total : (∑ a, ∑ k, (x a - x k) ^ 2) = (N : ℝ) * q - 2 * s * s + (N : ℝ) * q := by
-    simp_rw [row, Finset.sum_add_distrib, Finset.sum_sub_distrib, mul_assoc, ← Finset.mul_sum,
-      ← Finset.sum_mul]
-    simp [s, q, mul_assoc]
-  unfold classicalMDS sampleMean
-  rw [row, col, total, Fintype.card_fin]
-  change _ = (x i - s / N) * (x j - s / N)
-  have h : (N : ℝ) ≠ 0 := by exact_mod_cast hN.ne'
-  field_simp
-  ring
+lemma csub (N p : ℕ) [NeZero N] (i k : ZMod N) : cosMode N p (i - k) = cosMode N p i * cosMode N p k + sinMode N p i * sinMode N p k := by
+  obtain ⟨m, hm⟩ := ang N p i k
+  unfold cosMode sinMode
+  rw [hm, Real.cos_add_int_mul_two_pi, Real.cos_sub]
+lemma ssub (N p : ℕ) [NeZero N] (i k : ZMod N) : sinMode N p (i - k) = sinMode N p i * cosMode N p k - cosMode N p i * sinMode N p k := by
+  obtain ⟨m, hm⟩ := ang N p i k
+  unfold cosMode sinMode
+  rw [hm, Real.sin_add_int_mul_two_pi, Real.sin_sub]
 
-lemma recover_dist {ι : Type*} [Fintype ι] (D : ι → ι → ℝ)
-    (diag : ∀ i, D i i = 0) (symm : ∀ i j, D j i = D i j)
-    (c : ℝ) (u : ι → ℝ) (h : ∀ i j, classicalMDS D i j = c * u i * u j) (i j : ι) :
-    D i j = c * (u i - u j) ^ 2 := by
-  linarith only [show D i j = classicalMDS D i i + classicalMDS D j j -
-      classicalMDS D i j - classicalMDS D j i by
-        unfold classicalMDS
-        rw [diag, diag, symm j i]
-        ring,
-    show classicalMDS D i i + classicalMDS D j j -
-      classicalMDS D i j - classicalMDS D j i = c * (u i - u j) ^ 2 by
-        simp_rw [h]
-        ring]
-
-lemma rank_part (x : Fin 3 → ℝ) (h01 : x 0 < x 1) (h12 : x 1 < x 2) :
-    ¬ ∃ (c : ℝ) (u : Fin 3 → ℝ), ∀ i j : Fin 3,
-      classicalMDS (fun a b => (lorentzianDist1D (x a) (x b)) ^ 2) i j = c * u i * u j := by
-  rintro ⟨c, u, h⟩
-  let d := lorentzianDist1D (x 0) (x 2)
-  let a := lorentzianDist1D (x 0) (x 1)
-  let b := lorentzianDist1D (x 1) (x 2)
-  have dist := recover_dist (fun i j => lorentzianDist1D (x i) (x j) ^ 2)
-    (fun i => by simp [lorentzianDist1D]) (fun i j => by rw [d_symm (x j) (x i)]) c u h
-  have hd : d ^ 2 = c * (u 0 - u 2) ^ 2 := dist 0 2
-  have ha : a ^ 2 = c * (u 0 - u 1) ^ 2 := dist 0 1
-  have hb : b ^ 2 = c * (u 1 - u 2) ^ 2 := dist 1 2
-  have heq : ((d - a - b) * (d + a + b)) * ((d - a + b) * (d + a - b)) = 0 := by
-    calc
-      _ = (d ^ 2 - a ^ 2 - b ^ 2) ^ 2 - 4 * a ^ 2 * b ^ 2 := by ring
-      _ = 0 := by rw [hd, ha, hb]; ring
-  have hda : a < d := by
-    unfold a d lorentzianDist1D
-    rw [abs_of_neg (sub_neg.mpr h01), abs_of_neg (sub_neg.mpr (h01.trans h12))]
-    exact Real.log_lt_log (by linarith) (by linarith)
-  have hdb : b < d := by
-    unfold b d lorentzianDist1D
-    rw [abs_of_neg (sub_neg.mpr h12), abs_of_neg (sub_neg.mpr (h01.trans h12))]
-    exact Real.log_lt_log (by linarith) (by linarith)
-  have ha0 : 0 ≤ a := d_nonneg _ _
-  have hb0 : 0 ≤ b := d_nonneg _ _
-  have hs : d < a + b := ordered h01 h12
-  rcases mul_eq_zero.mp heq with hzero | hzero <;>
-    rcases mul_eq_zero.mp hzero with hzero | hzero <;> linarith
-
-lemma mode_exp (N p : ℕ) [NeZero N] (k : ZMod N) :
-    ZMod.stdAddChar.mulShift (p : ZMod N) k =
-      Complex.exp ((modeAngle N p k : ℂ) * Complex.I) := by
-  rw [AddChar.mulShift_apply]
-  have hc : (p : ZMod N) * k = ((p * k.val : ℤ) : ZMod N) := by
-    push_cast
-    rw [ZMod.natCast_zmod_val]
-  rw [hc, ZMod.stdAddChar_coe]
-  congr 1
-  push_cast [modeAngle]
-  ring
-
-lemma shift {N : ℕ} [NeZero N] {β : Type*} [AddCommMonoid β]
-    (g : ZMod N → β) (a : ZMod N) : (∑ k, g (a + k)) = ∑ k, g k :=
-  Fintype.sum_bijective _ (AddGroup.addLeft_bijective a) _ _ fun _ => rfl
-
-lemma circulant_part (N : ℕ) [NeZero N] (f : ZMod N → ℝ)
-    (even : ∀ k, f (-k) = f k) (p : ℕ) (hp : 1 ≤ p) (hpN : p < N) (i : ZMod N) :
-    (∑ j, classicalMDS (fun a b => f (a - b)) i j * cosMode N p j) =
-      circulantMDSEigenvalue N p f * cosMode N p i ∧
-    (∑ j, classicalMDS (fun a b => f (a - b)) i j * sinMode N p j) =
-      circulantMDSEigenvalue N p f * sinMode N p i := by
-  let χ : AddChar (ZMod N) ℂ := ZMod.stdAddChar.mulShift (p : ZMod N)
-  have hre (k : ZMod N) : (χ k).re = cosMode N p k := by
-    rw [mode_exp N p k, Complex.exp_ofReal_mul_I_re, cosMode]
-  have him (k : ZMod N) : (χ k).im = sinMode N p k := by
-    rw [mode_exp N p k, Complex.exp_ofReal_mul_I_im, sinMode]
-  have hz : ∑ k, χ k = 0 := by
-    apply AddChar.sum_eq_zero_of_ne_one
-    apply ZMod.isPrimitive_stdAddChar N
-    rw [ne_eq, ZMod.natCast_eq_zero_iff]
-    exact fun h => (Nat.not_le_of_lt hpN) (Nat.le_of_dvd (by omega) h)
-  have diff (a : ZMod N) : (∑ k, f (a - k)) = ∑ k, f k := by
-    simpa [even] using (shift (fun k => f (a - k)) a).symm
-  have col (a : ZMod N) : (∑ k, f (k - a)) = ∑ k, f k := by
-    simpa using (shift (fun k => f (k - a)) a).symm
-  let s := ∑ k, f k
-  have cent (j : ZMod N) : classicalMDS (fun a b => f (a - b)) i j =
-      -(1 / 2 : ℝ) * (f (i - j) - s / N) := by
-    unfold classicalMDS
-    simp_rw [diff, col]
-    simp only [ZMod.card, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    have hn : (N : ℝ) ≠ 0 := by exact_mod_cast NeZero.ne N
-    change (-1 / 2 : ℝ) * (f (i - j) - s / N - s / N + (N * s) / (N : ℝ)^2) = _
-    field_simp
-    <;> ring
-  let w := ∑ k, (f k : ℂ) * χ k
-  have wi : w.im = 0 := by
-    have negχ (k : ZMod N) : (χ (-k)).im = -(χ k).im := by
-      change (ZMod.stdAddChar ((p : ZMod N) * -k)).im = _
-      rw [mul_neg]
-      rw [AddChar.map_neg_eq_inv, ZMod.stdAddChar_apply, ← Circle.coe_inv,
-        Circle.coe_inv_eq_conj, Complex.conj_im]
-      rfl
-    change (∑ k, (f k : ℂ) * χ k).im = 0
-    change Complex.imAddGroupHom (∑ k, (f k : ℂ) * χ k) = 0
-    rw [map_sum]
-    have he : (∑ k, Complex.imAddGroupHom ((f (-k) : ℂ) * χ (-k))) =
-        ∑ k, Complex.imAddGroupHom ((f k : ℂ) * χ k) :=
-      Fintype.sum_bijective _ (Equiv.neg (ZMod N)).bijective _ _ fun _ => rfl
-    simp only [Complex.coe_imAddGroupHom, Complex.mul_im, Complex.ofReal_re,
-      Complex.ofReal_im, zero_mul, add_zero, even, negχ, mul_neg, Finset.sum_neg_distrib] at he ⊢
+lemma sums (N p : ℕ) [NeZero N] (hp : 1 ≤ p) (hpN : p < N) :
+    ∑ j, cosMode N p j = 0 ∧ ∑ j, sinMode N p j = 0 := by
+  have e1 : ∑ j, cosMode N p (j - 1) = ∑ j, cosMode N p j := (Equiv.subRight (1 : ZMod N)).sum_comp (cosMode N p)
+  have e2 : ∑ j, sinMode N p (j - 1) = ∑ j, sinMode N p j := (Equiv.subRight (1 : ZMod N)).sum_comp (sinMode N p)
+  simp only [csub, ssub, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.sum_mul] at e1 e2
+  have hc : cosMode N p 1 < 1 := by
+    refine lt_of_le_of_ne (Real.cos_le_one _) fun h => ?_
+    have hN : (0:ℝ) < N := by exact_mod_cast (by omega : 0 < N)
+    have hp' : (0:ℝ) < p := by exact_mod_cast hp
+    have hpN' : (p:ℝ) < N := by exact_mod_cast hpN
+    have a : modeAngle N p 1 = 2 * Real.pi * (p / N) := by
+      unfold modeAngle; rw [ZMod.val_one'' (by omega)]; push_cast; ring
+    have l1 : (p:ℝ)/N < 1 := (div_lt_one hN).2 hpN'
+    have l0 : 0 < (p:ℝ)/N := div_pos hp' hN
+    have := (Real.cos_eq_one_iff_of_lt_of_lt (x := modeAngle N p 1) (by rw [a]; nlinarith [Real.pi_pos]) (by rw [a]; nlinarith [Real.pi_pos])).1 h
+    rw [a] at this
+    have : 0 < 2 * Real.pi * (p / N) := by positivity
     linarith
-  have wr : w.re = ∑ k, f k * Real.cos (modeAngle N p k) := by
-    change Complex.reAddGroupHom (∑ k, (f k : ℂ) * χ k) = _
-    simp [map_sum, Complex.mul_re, hre, cosMode]
-  have conv : (∑ j, (f (i - j) : ℂ) * χ j) = w * χ i := by
-    rw [← shift (fun j => (f (i - j) : ℂ) * χ j) i]
-    simp only [sub_add_cancel_left, even, χ.map_add_eq_mul]
-    rw [Finset.sum_mul]
-    exact Finset.sum_congr rfl fun _ _ => by ring
-  have eqn : (∑ j, (classicalMDS (fun a b => f (a - b)) i j : ℂ) * χ j) =
-      ((-(1 / 2 : ℝ) : ℂ) * w) * χ i := by
-    simp_rw [cent, Complex.ofReal_mul, Complex.ofReal_sub, mul_assoc, ← Finset.mul_sum,
-      sub_mul, Finset.sum_sub_distrib]
-    rw [conv, ← Finset.mul_sum, hz, mul_zero, sub_zero, Complex.ofReal_neg]
+  generalize cosMode N p 1 = c at *
+  generalize sinMode N p 1 = s at *
+  generalize ∑ j, cosMode N p j = C at *
+  generalize ∑ j, sinMode N p j = S at *
+  have q : 0 < (1-c)^2 + s^2 := by nlinarith [sq_nonneg s, mul_pos (sub_pos.2 hc) (sub_pos.2 hc)]
   constructor
-  · have h := congrArg Complex.reAddGroupHom eqn
-    simpa [map_sum, Complex.mul_re, Complex.mul_im, wi, wr, hre, circulantMDSEigenvalue,
-      ← Finset.mul_sum, mul_assoc] using h
-  · have h := congrArg Complex.imAddGroupHom eqn
-    simpa [map_sum, Complex.mul_re, Complex.mul_im, wi, wr, him, circulantMDSEigenvalue,
-      ← Finset.mul_sum, mul_assoc] using h
+  · have : ((1-c)^2+s^2) * C = 0 := by linear_combination (-(1-c)) * e1 - s * e2
+    exact (mul_eq_zero.1 this).resolve_left q.ne'
+  · have : ((1-c)^2+s^2) * S = 0 := by linear_combination s * e1 - (1-c) * e2
+    exact (mul_eq_zero.1 this).resolve_left q.ne'
 
-end OMA.P_arxiv_2104_07119
-
-open OMA.P_arxiv_2104_07119
-
+lemma eig (N p : ℕ) [NeZero N] (f : ZMod N → ℝ) (g : ZMod N → ℝ) (hg : ∑ j, g j = 0) (i : ZMod N)
+    (h : ∑ k, f k * g (i - k) = (∑ k, f k * cosMode N p k) * g i) :
+    ∑ j, classicalMDS (fun a b => f (a - b)) i j * g j = circulantMDSEigenvalue N p f * g i := by
+  have r : ∀ j, ∑ k, f (k - j) = ∑ k, f k := fun j => (Equiv.subRight j).sum_comp f
+  have h' : ∑ j, f (i - j) * g j = ∑ k, f k * g (i - k) := by
+    rw [← (Equiv.subLeft i).sum_comp (fun k => f k * g (i - k))]
+    simp
+  unfold classicalMDS
+  simp only [r]
+  generalize (∑ k, ∑ l, f (k - l)) / (Fintype.card (ZMod N) : ℝ)^2 = T
+  generalize (∑ k, f (i - k)) / (Fintype.card (ZMod N) : ℝ) = U
+  generalize (∑ k, f k) / (Fintype.card (ZMod N) : ℝ) = V
+  have e : ∀ j, (-1/2:ℝ) * (f (i-j) - U - V + T) * g j = (-1/2) * (f (i-j) * g j) + (-1/2) * (T - U - V) * g j := fun j => by ring
+  simp only [e]
+  rw [Finset.sum_add_distrib, ← Finset.mul_sum, ← Finset.mul_sum, hg, h', h]
+  unfold circulantMDSEigenvalue cosMode; ring
+end OMA_H_O
+open OMA_H_O OMA.S_arxiv_2104_07119 in
 theorem OMA.solution : type_of% @OMA.S_arxiv_2104_07119.main := by
-  exact ⟨metric_part, fun _ _ _ => ordered, euclid_part, rank_part, circulant_part⟩
+  refine ⟨?_, strict, ?_, ?_, ?_⟩
+  · intro m x y z
+    unfold lorentzianDist
+    refine ⟨Finset.sum_nonneg fun k _ => lpos _, ⟨fun h => ?_, fun h => by simp [h]⟩, ?_, ?_⟩
+    · funext k
+      exact sub_eq_zero.1 (lz _ ((Finset.sum_eq_zero_iff_of_nonneg fun k _ => lpos _).1 h k (Finset.mem_univ k)))
+    · simp only [abs_sub_comm]
+    · rw [← Finset.sum_add_distrib]
+      refine Finset.sum_le_sum fun k _ => ?_
+      have := ltri (x k - y k) (y k - z k)
+      rwa [sub_add_sub_cancel] at this
+  · intro N hN x i j
+    have hn : (N:ℝ) ≠ 0 := by positivity
+    unfold classicalMDS sampleMean
+    simp only [sub_sq, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum, ← Finset.sum_mul, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+    field_simp
+    ring
+  · rintro x h h' ⟨c, u, H⟩
+    have t := strict _ _ _ h h'
+    have p0 : 0 < lorentzianDist1D (x 0) (x 1) := Real.log_pos (by linarith [abs_pos.2 (sub_ne_zero.2 h.ne)])
+    have q0 : 0 < lorentzianDist1D (x 1) (x 2) := Real.log_pos (by linarith [abs_pos.2 (sub_ne_zero.2 h'.ne)])
+    have pr : lorentzianDist1D (x 0) (x 1) < lorentzianDist1D (x 0) (x 2) := by
+      unfold lorentzianDist1D
+      rw [abs_of_neg (by linarith), abs_of_neg (by linarith)]
+      exact Real.log_lt_log (by linarith) (by linarith)
+    have qr : lorentzianDist1D (x 1) (x 2) < lorentzianDist1D (x 0) (x 2) := by
+      unfold lorentzianDist1D
+      rw [abs_of_neg (by linarith), abs_of_neg (by linarith)]
+      exact Real.log_lt_log (by linarith) (by linarith)
+    have s : ∀ a b, lorentzianDist1D a b = lorentzianDist1D b a := fun a b => by simp only [lorentzianDist1D, abs_sub_comm]
+    have z : ∀ a, lorentzianDist1D a a = 0 := fun a => by simp [lorentzianDist1D]
+    have H0 := H 0 0
+    have H1 := H 1 1
+    have H2 := H 0 1
+    simp only [classicalMDS, Fin.sum_univ_three, Fintype.card_fin, z, s (x 1) (x 0), s (x 2) (x 0), s (x 2) (x 1)] at H0 H1 H2
+    generalize lorentzianDist1D (x 0) (x 1) = p at *
+    generalize lorentzianDist1D (x 1) (x 2) = q at *
+    generalize lorentzianDist1D (x 0) (x 2) = r at *
+    have K : (p+q+r)*(p+q-r)*(p-q+r)*(-p+q+r) = 0 := by
+      have m : (c*u 0*u 0)*(c*u 1*u 1) - (c*u 0*u 1)^2 = 0 := by ring
+      rw [← H0, ← H1, ← H2] at m
+      push_cast at m
+      linear_combination 36 * m
+    have : 0 < (p+q+r)*(p+q-r)*(p-q+r)*(-p+q+r) :=
+      mul_pos (mul_pos (mul_pos (by linarith) (by linarith)) (by linarith)) (by linarith)
+    linarith
+  · intro N _ f hf p hp hpN i
+    have hs : ∑ k, f k * sinMode N p k = 0 := by
+      have e := Equiv.sum_comp (Equiv.neg (ZMod N)) (fun k => f k * sinMode N p k)
+      have o : ∀ k, sinMode N p (-k) = - sinMode N p k := fun k => by
+        rw [← zero_sub, ssub]; simp [sinMode, cosMode, modeAngle]
+      simp only [Equiv.neg_apply, hf, o, mul_neg, Finset.sum_neg_distrib] at e
+      linarith
+    obtain ⟨s1, s2⟩ := sums N p hp hpN
+    constructor
+    · apply eig N p f _ s1
+      have e : ∀ k, f k * cosMode N p (i-k) = (f k * cosMode N p k) * cosMode N p i + (f k * sinMode N p k) * sinMode N p i := fun k => by rw [csub]; ring
+      simp only [e]
+      rw [Finset.sum_add_distrib, ← Finset.sum_mul, ← Finset.sum_mul, hs]; ring
+    · apply eig N p f _ s2
+      have e : ∀ k, f k * sinMode N p (i-k) = (f k * cosMode N p k) * sinMode N p i - (f k * sinMode N p k) * cosMode N p i := fun k => by rw [ssub]; ring
+      simp only [e]
+      rw [Finset.sum_sub_distrib, ← Finset.sum_mul, ← Finset.sum_mul, hs]; ring
