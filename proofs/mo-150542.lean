@@ -1,77 +1,67 @@
 import OMAStatements.S_mo_150542
-import Mathlib.Tactic.FieldSimp
+import Mathlib.Algebra.Field.Basic
 import Mathlib.Tactic.Ring
+import Mathlib.Tactic.FieldSimp
+
+open OMA.S_mo_150542
 
 theorem OMA.solution : type_of% @OMA.S_mo_150542.main := by
-  open OMA.S_mo_150542 in
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro R _ r
-    simp only [icoT, icoH, icoF]; ring
+    unfold icoT icoH icoF
+    ring
   · intro K _ r hF
-    simp only [icoJ]
-    have hF5 : icoF r ^ 5 ≠ 0 := pow_ne_zero 5 hF
-    field_simp
-    simp only [icoT, icoH, icoF]; ring
+    rw [icoJ, sub_div' (pow_ne_zero 5 hF)]
+    congr 1
+    unfold icoT icoH icoF
+    ring
   · intro K _ r hr
-    refine ⟨?_, ?_⟩
-    · field_simp; ring
+    constructor
+    · rw [inv_neg, inv_inv]
+      ring
     · intro hF
-      have hF' : icoF (-r⁻¹) = icoF r / r ^ 12 := by
-        simp only [icoF]
-        field_simp
-        ring
-      have hH' : icoH (-r⁻¹) = icoH r / r ^ 20 := by
-        simp only [icoH]
-        field_simp
-        ring
-      have hFne : icoF (-r⁻¹) ≠ 0 := by
-        rw [hF']
-        exact div_ne_zero hF (pow_ne_zero 12 hr)
-      refine ⟨hFne, ?_⟩
-      simp only [icoJ, hF', hH']
-      have hF5 : icoF r ^ 5 ≠ 0 := pow_ne_zero 5 hF
+      have hf : icoF (-r⁻¹) = icoF r / r ^ 12 := by
+        unfold icoF
+        field_simp <;> ring
+      have hh : icoH (-r⁻¹) = icoH r / r ^ 20 := by
+        unfold icoH
+        field_simp <;> ring
+      rw [hf]
+      refine ⟨div_ne_zero hF (pow_ne_zero 12 hr), ?_⟩
+      unfold icoJ
+      rw [hf, hh]
       field_simp
   · intro R _ r
-    simp only [octH, octT, octF]; ring
-  · intro K _ r hF
-    refine ⟨?_, ?_⟩
-    · simp only [octJ]
-      have hF4 : octF r ^ 4 ≠ 0 := pow_ne_zero 4 hF
-      field_simp
-      simp only [octH, octT, octF]; ring
-    · intro hr
-      have hF' : octF r⁻¹ = -octF r / r ^ 6 := by
-        simp only [octF]
-        field_simp
-        ring
-      have hH' : octH r⁻¹ = octH r / r ^ 8 := by
-        simp only [octH]
-        field_simp
-        ring
-      have hFne : octF r⁻¹ ≠ 0 := by
-        rw [hF']
-        exact div_ne_zero (neg_ne_zero.mpr hF) (pow_ne_zero 6 hr)
-      refine ⟨hFne, ?_⟩
-      simp only [octJ, hF', hH']
-      have hF4 : octF r ^ 4 ≠ 0 := pow_ne_zero 4 hF
-      field_simp
-  · intro R _ lam
+    unfold octH octT octF
     ring
-  · intro K _ lam h0 h1
-    have hsub : lam - 1 ≠ 0 := sub_ne_zero.mpr h1
-    have hsub' : 1 - lam ≠ 0 := sub_ne_zero.mpr h1.symm
+  · intro K _ r hF
+    constructor
+    · rw [octJ, div_sub' (pow_ne_zero 4 hF)]
+      congr 1
+      unfold octH octT octF
+      ring
+    · intro hr
+      have hf : octF r⁻¹ = -(octF r / r ^ 6) := by
+        unfold octF
+        field_simp <;> ring
+      have hh : octH r⁻¹ = octH r / r ^ 8 := by
+        unfold octH
+        field_simp <;> ring
+      rw [hf]
+      refine ⟨neg_ne_zero.mpr (div_ne_zero hF (pow_ne_zero 6 hr)), ?_⟩
+      unfold octJ
+      rw [hf, hh]
+      field_simp
+  · intro R _ x
+    ring
+  · intro K _ x h0 h1
+    have hd := mul_ne_zero (pow_ne_zero 2 h0) (pow_ne_zero 2 (sub_ne_zero.mpr h1))
+    unfold lamJ
     refine ⟨?_, ?_, ?_⟩
-    · simp only [lamJ]
-      field_simp
+    · rw [div_sub' hd]
+      congr 1
       ring
-    · simp only [lamJ]
-      rw [show (1 - lam) - 1 = -lam by ring]
-      field_simp
-      ring
-    · simp only [lamJ]
-      have hinv : lam⁻¹ - 1 ≠ 0 := by
-        intro h
-        have : lam⁻¹ = 1 := sub_eq_zero.mp h
-        exact h1 (inv_eq_one.mp this)
-      field_simp
-      ring
+    · congr 1 <;> ring
+    · have hi : x⁻¹ - 1 ≠ 0 := sub_ne_zero.mpr (inv_ne_one.mpr h1)
+      rw [div_eq_div_iff (mul_ne_zero (pow_ne_zero 2 (inv_ne_zero h0)) (pow_ne_zero 2 hi)) hd]
+      field_simp <;> ring

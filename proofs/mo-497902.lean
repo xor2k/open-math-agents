@@ -1,369 +1,401 @@
 import OMAStatements.S_mo_497902
 import Mathlib
 
-open OMA.S_mo_497902
+namespace OMA.S_mo_497902
 
-namespace OMA497902
+universe u
 
-lemma main_proof (G : Type u) [Group G] [Fintype G] [DecidableEq G]
-    (H K : Subgroup G) [Fintype H] [Fintype K]
+
+open Finset
+
+section Lemmas
+
+variable {G : Type u} [Group G]
+
+/-- Extension by zero of a function on `H`. -/
+def ext0 (H : Subgroup G) [DecidablePred (· ∈ H)] (χ : ClassFun H) (g : G) : ℂ :=
+  if hg : g ∈ H then χ.1 ⟨g, hg⟩ else 0
+
+lemma ind_apply [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    (χ : ClassFun H) (g : G) :
+    (ind H χ).1 g = (Fintype.card H : ℂ)⁻¹ * ∑ x : G, ext0 H χ (x⁻¹ * g * x) := rfl
+
+lemma ext0_of_not_mem (H : Subgroup G) [DecidablePred (· ∈ H)] (χ : ClassFun H) {g : G}
+    (hg : g ∉ H) : ext0 H χ g = 0 := dif_neg hg
+
+lemma ext0_coe (H : Subgroup G) [DecidablePred (· ∈ H)] (χ : ClassFun H) (h : H) :
+    ext0 H χ h.1 = χ.1 h := dif_pos h.2
+
+lemma ext0_conj (H : Subgroup G) [DecidablePred (· ∈ H)] (χ : ClassFun H) (g h : G)
+    (hh : h ∈ H) : ext0 H χ (h⁻¹ * g * h) = ext0 H χ g := by
+  by_cases hg : g ∈ H
+  · have hm : h⁻¹ * g * h ∈ H := H.mul_mem (H.mul_mem (H.inv_mem hh) hg) hh
+    rw [ext0, dif_pos hm, ext0, dif_pos hg]
+    have := χ.2 ⟨h⁻¹ * g * h, hm⟩ ⟨h, hh⟩
+    rw [← this]
+    exact congrArg χ.1 (Subtype.ext (by simp [mul_assoc]))
+  · have hm : h⁻¹ * g * h ∉ H := by
+      intro hm
+      apply hg
+      have := H.mul_mem (H.mul_mem hh hm) (H.inv_mem hh)
+      simpa [mul_assoc] using this
+    rw [ext0, dif_neg hm, ext0, dif_neg hg]
+
+lemma sum_subgroup [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    (φ : G → ℂ) : ∑ h : H, φ h = ∑ g : G, if g ∈ H then φ g else 0 := by
+  rw [← Finset.sum_filter]
+  exact (Finset.sum_subtype _ (by simp) φ).symm
+
+lemma sum_ext0_mul [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    (χ : ClassFun H) (c : G → ℂ) :
+    ∑ g : G, ext0 H χ g * c g = ∑ h : H, χ.1 h * c h := by
+  have : (∑ h : H, χ.1 h * c h) = ∑ h : H, (fun g => ext0 H χ g * c g) h.1 := by
+    refine Finset.sum_congr rfl fun h _ => ?_
+    simp only [ext0_coe]
+  rw [this, sum_subgroup H (fun g => ext0 H χ g * c g)]
+  refine Finset.sum_congr rfl fun g _ => ?_
+  split_ifs with hg
+  · rfl
+  · rw [ext0_of_not_mem H χ hg, zero_mul]
+
+lemma card_ne_zero' (G : Type*) [Group G] [Fintype G] : (Fintype.card G : ℂ) ≠ 0 :=
+  Nat.cast_ne_zero.mpr Fintype.card_ne_zero
+
+theorem part_add [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    (χ₁ χ₂ : ClassFun H) : ind H (addCF χ₁ χ₂) = addCF (ind H χ₁) (ind H χ₂) := by
+  apply Subtype.ext; funext g
+  show (Fintype.card H : ℂ)⁻¹ * ∑ x : G, ext0 H (addCF χ₁ χ₂) (x⁻¹ * g * x) =
+    (Fintype.card H : ℂ)⁻¹ * ∑ x : G, ext0 H χ₁ (x⁻¹ * g * x) +
+      (Fintype.card H : ℂ)⁻¹ * ∑ x : G, ext0 H χ₂ (x⁻¹ * g * x)
+  rw [← mul_add, ← Finset.sum_add_distrib]
+  congr 1; refine Finset.sum_congr rfl fun x _ => ?_
+  unfold ext0; split_ifs <;> simp [addCF]
+
+theorem part_smul [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    (c : ℂ) (χ : ClassFun H) : ind H (smulCF c χ) = smulCF c (ind H χ) := by
+  apply Subtype.ext; funext g
+  show (Fintype.card H : ℂ)⁻¹ * ∑ x : G, ext0 H (smulCF c χ) (x⁻¹ * g * x) =
+    c * ((Fintype.card H : ℂ)⁻¹ * ∑ x : G, ext0 H χ (x⁻¹ * g * x))
+  rw [Finset.mul_sum, Finset.mul_sum, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun x _ => ?_
+  unfold ext0; split_ifs
+  · simp only [smulCF]; ring
+  · simp
+
+theorem part_frob [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    (χ : ClassFun H) (ψ : ClassFun G) : charInner (ind H χ) ψ = charInner χ (res H ψ) := by
+  unfold charInner
+  simp only [ind_apply]
+  have key : ∀ x : G, ∑ g : G, ext0 H χ (x⁻¹ * g * x) * star (ψ.1 g) =
+      ∑ g : G, ext0 H χ g * star (ψ.1 g) := by
+    intro x
+    rw [← Equiv.sum_comp (MulAut.conj x).toEquiv
+      (fun g => ext0 H χ (x⁻¹ * g * x) * star (ψ.1 g))]
+    refine Finset.sum_congr rfl fun g _ => ?_
+    simp only [MulEquiv.toEquiv_eq_coe, EquivLike.coe_coe, MulAut.conj_apply]
+    rw [ψ.2 g x]
+    congr 2
+    group
+  calc (Fintype.card G : ℂ)⁻¹ * ∑ g : G, ((Fintype.card H : ℂ)⁻¹ *
+          ∑ x : G, ext0 H χ (x⁻¹ * g * x)) * star (ψ.1 g)
+      = (Fintype.card G : ℂ)⁻¹ * (Fintype.card H : ℂ)⁻¹ *
+          ∑ x : G, ∑ g : G, ext0 H χ (x⁻¹ * g * x) * star (ψ.1 g) := by
+        simp only [Finset.mul_sum, Finset.sum_mul]
+        rw [Finset.sum_comm]
+        exact Finset.sum_congr rfl fun x _ => Finset.sum_congr rfl fun g _ => by ring
+    _ = (Fintype.card G : ℂ)⁻¹ * (Fintype.card H : ℂ)⁻¹ *
+          ∑ x : G, ∑ g : G, ext0 H χ g * star (ψ.1 g) := by
+        simp only [key]
+    _ = (Fintype.card H : ℂ)⁻¹ * ∑ h : H, χ.1 h * star ((res H ψ).1 h) := by
+        rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, sum_ext0_mul H χ (fun g => star (ψ.1 g))]
+        have := card_ne_zero' G
+        field_simp
+        rfl
+
+theorem part_proj [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    (χ : ClassFun H) (ψ : ClassFun G) : ind H (mulCF χ (res H ψ)) = mulCF (ind H χ) ψ := by
+  apply Subtype.ext; funext g
+  show (Fintype.card H : ℂ)⁻¹ * ∑ x : G, ext0 H (mulCF χ (res H ψ)) (x⁻¹ * g * x) =
+    ((Fintype.card H : ℂ)⁻¹ * ∑ x : G, ext0 H χ (x⁻¹ * g * x)) * ψ.1 g
+  rw [mul_assoc, Finset.sum_mul]
+  congr 1; refine Finset.sum_congr rfl fun x _ => ?_
+  have hψ : ψ.1 (x⁻¹ * g * x) = ψ.1 g := by
+    have := ψ.2 g x⁻¹
+    rwa [inv_inv] at this
+  unfold ext0; split_ifs
+  · simp only [mulCF, res]; rw [hψ]
+  · simp
+
+end Lemmas
+
+section Lemmas2
+
+variable {G : Type u} [Group G]
+
+lemma ext0_one (H : Subgroup G) [DecidablePred (· ∈ H)] (g : G) :
+    ext0 H (oneCF H) g = if g ∈ H then 1 else 0 := by
+  unfold ext0; split_ifs <;> rfl
+
+lemma sum_fiber_mk [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)] (y : G) :
+    ∑ x : G, (if x⁻¹ * y ∈ H then (1:ℂ) else 0) = Fintype.card H := by
+  rw [← Equiv.sum_comp ((Equiv.inv G).trans (Equiv.mulLeft y))
+    (fun x => if x⁻¹ * y ∈ H then (1:ℂ) else 0)]
+  simp only [Equiv.trans_apply, Equiv.inv_apply, Equiv.coe_mulLeft, mul_inv_rev, inv_inv,
+    mul_assoc, inv_mul_cancel, mul_one]
+  rw [← sum_subgroup H (fun _ => (1:ℂ))]
+  simp
+
+lemma sum_mk_eq [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    [Fintype (G ⧸ H)] [DecidableEq (G ⧸ H)] (F : G ⧸ H → ℂ) :
+    ∑ x : G, F (x : G ⧸ H) = (Fintype.card H : ℂ) * ∑ q : G ⧸ H, F q := by
+  have h1 : ∀ x : G, F (x : G ⧸ H) = ∑ q : G ⧸ H, if (x : G ⧸ H) = q then F q else 0 := by
+    intro x; rw [Finset.sum_ite_eq]; simp
+  simp only [h1]
+  rw [Finset.sum_comm, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun q _ => ?_
+  obtain ⟨y, rfl⟩ := QuotientGroup.mk_surjective q
+  have h2 : ∀ x : G, (if (x : G ⧸ H) = (y : G ⧸ H) then F y else 0) =
+      F y * (if x⁻¹ * y ∈ H then 1 else 0) := by
+    intro x
+    by_cases hx : x⁻¹ * y ∈ H
+    · rw [if_pos (QuotientGroup.eq.mpr hx), if_pos hx, mul_one]
+    · rw [if_neg (fun h => hx (QuotientGroup.eq.mp h)), if_neg hx, mul_zero]
+  simp only [h2]
+  rw [← Finset.mul_sum, sum_fiber_mk, mul_comm]
+
+theorem part_perm [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)]
+    [Fintype (G ⧸ H)] [DecidableEq (G ⧸ H)] (g : G) :
+    (ind H (oneCF H)).1 g = ((Finset.univ.filter fun q : G ⧸ H => g • q = q).card : ℂ) := by
+  rw [ind_apply]
+  have h1 : ∀ x : G, ext0 H (oneCF H) (x⁻¹ * g * x) =
+      (fun q : G ⧸ H => if g • q = q then (1:ℂ) else 0) (x : G ⧸ H) := by
+    intro x
+    simp only [ext0_one]
+    have hiff : (g • (x : G ⧸ H) = (x : G ⧸ H)) ↔ x⁻¹ * g * x ∈ H := by
+      rw [MulAction.Quotient.smul_mk, smul_eq_mul, QuotientGroup.eq, ← H.inv_mem_iff]
+      have e : ((g * x)⁻¹ * x)⁻¹ = x⁻¹ * g * x := by group
+      rw [e]
+    by_cases hx : x⁻¹ * g * x ∈ H
+    · rw [if_pos hx, if_pos (hiff.mpr hx)]
+    · rw [if_neg hx, if_neg (fun h => hx (hiff.mp h))]
+  simp only [h1]
+  rw [sum_mk_eq H (fun q => if g • q = q then (1:ℂ) else 0), ← mul_assoc, inv_mul_cancel₀ (card_ne_zero' H), one_mul]
+  rw [Finset.sum_boole]
+
+theorem part_index [Fintype G] (H : Subgroup G) [Fintype H] [DecidablePred (· ∈ H)] :
+    (ind H (oneCF H)).1 1 = (H.index : ℂ) := by
+  rw [ind_apply]
+  have : ∀ x : G, ext0 H (oneCF H) (x⁻¹ * 1 * x) = 1 := by
+    intro x; rw [ext0_one, if_pos (by simp [H.one_mem])]
+  simp only [this]
+  rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
+  have h := Subgroup.card_mul_index H
+  rw [Nat.card_eq_fintype_card, Nat.card_eq_fintype_card] at h
+  rw [← h]; push_cast
+  have := card_ne_zero' H
+  field_simp
+
+theorem part_trans [Fintype G] (H K : Subgroup G) [Fintype H] [Fintype K]
     [DecidablePred (· ∈ H)] [DecidablePred (· ∈ K)]
-    [Fintype (G ⧸ H)] [DecidableEq (G ⧸ H)] :
-    (∀ (χ₁ χ₂ : ClassFun H), ind H (addCF χ₁ χ₂) = addCF (ind H χ₁) (ind H χ₂)) ∧
-    (∀ (c : ℂ) (χ : ClassFun H), ind H (smulCF c χ) = smulCF c (ind H χ)) ∧
-    (∀ (χ : ClassFun H) (ψ : ClassFun G), charInner (ind H χ) ψ = charInner χ (res H ψ)) ∧
-    (∀ (χ : ClassFun H) (ψ : ClassFun G), ind H (mulCF χ (res H ψ)) = mulCF (ind H χ) ψ) ∧
-    (∀ (g : G), (ind H (oneCF H)).1 g =
-      ((Finset.univ.filter fun q : G ⧸ H => g • q = q).card : ℂ)) ∧
-    ((ind H (oneCF H)).1 1 = (H.index : ℂ)) ∧
-    (∀ (hle : H ≤ K) [Fintype (H.subgroupOf K)] [DecidablePred (· ∈ H.subgroupOf K)] (χ : ClassFun H),
-      ind K (ind (H.subgroupOf K) (toSubgroupOf H K χ)) = ind H χ) ∧
-    (∀ (χ : ClassFun H) (k : K) (R : Finset G),
-      (∀ g : G, ∃! r ∈ R, ∃ a ∈ K, ∃ b ∈ H, g = a * r * b) →
-      ∀ (instF : ∀ s : G, Fintype (mackeySub K H s))
-        (instD : ∀ s : G, DecidablePred (· ∈ mackeySub K H s)),
-        (res K (ind H χ)).1 k =
-          ∑ s ∈ R, (@ind K _ _ (mackeySub K H s) (instF s) (instD s) (conjCF K H s χ)).1 k) := by
-  have hGne : (Fintype.card G : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-  have hHne : (Fintype.card H : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-  have hKne : (Fintype.card K : ℂ) ≠ 0 := Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · -- additivity
-    intro χ₁ χ₂; apply Subtype.ext; funext g
-    change (Fintype.card H : ℂ)⁻¹ * _ = (Fintype.card H : ℂ)⁻¹ * _ + (Fintype.card H : ℂ)⁻¹ * _
-    rw [← mul_add, ← Finset.sum_add_distrib]
-    congr 1; apply Finset.sum_congr rfl; intro x _
-    by_cases hx : x⁻¹ * g * x ∈ H <;> simp [hx, addCF]
-  · -- scalar multiplication
-    intro c χ; apply Subtype.ext; funext g
-    change (Fintype.card H : ℂ)⁻¹ * ∑ x : G, (if hx : x⁻¹ * g * x ∈ H then c * χ.1 ⟨x⁻¹ * g * x, hx⟩ else 0) =
-      c * ((Fintype.card H : ℂ)⁻¹ * ∑ x : G, if hx : x⁻¹ * g * x ∈ H then χ.1 ⟨x⁻¹ * g * x, hx⟩ else 0)
-    rw [← mul_assoc, mul_comm c, mul_assoc]
-    congr 1
-    rw [Finset.mul_sum]
-    apply Finset.sum_congr rfl; intro x _
-    by_cases hx : x⁻¹ * g * x ∈ H <;> simp [hx]
-  · -- Frobenius reciprocity
-    intro χ ψ
-    unfold charInner ind res
-    dsimp only
-    calc (Fintype.card G : ℂ)⁻¹ * ∑ g : G, ((Fintype.card H : ℂ)⁻¹ *
-            ∑ x : G, if hx : x⁻¹ * g * x ∈ H then χ.1 ⟨x⁻¹ * g * x, hx⟩ else 0) * star (ψ.1 g)
-        = (Fintype.card G : ℂ)⁻¹ * (Fintype.card H : ℂ)⁻¹ *
-            ∑ x : G, ∑ g : G, (if hx : x⁻¹ * g * x ∈ H then χ.1 ⟨x⁻¹ * g * x, hx⟩ else 0) * star (ψ.1 g) := by
-          rw [mul_assoc]; congr 1
-          have : ∑ g : G, (Fintype.card H : ℂ)⁻¹ *
-              (∑ x : G, if hx : x⁻¹ * g * x ∈ H then χ.1 ⟨x⁻¹ * g * x, hx⟩ else 0) * star (ψ.1 g) =
-              (Fintype.card H : ℂ)⁻¹ * ∑ g : G, ∑ x : G,
-                (if hx : x⁻¹ * g * x ∈ H then χ.1 ⟨x⁻¹ * g * x, hx⟩ else 0) * star (ψ.1 g) := by
-            rw [Finset.mul_sum]
-            apply Finset.sum_congr rfl; intro g _
-            rw [mul_assoc, Finset.sum_mul]
-          rw [this, Finset.sum_comm]
-      _ = (Fintype.card G : ℂ)⁻¹ * (Fintype.card H : ℂ)⁻¹ *
-            ∑ _x : G, ∑ h : H, χ.1 h * star (ψ.1 h.1) := by
-          congr 1; apply Finset.sum_congr rfl; intro x _
-          let e : G ≃ G :=
-            { toFun := fun g => x⁻¹ * g * x
-              invFun := fun y => x * y * x⁻¹
-              left_inv := fun g => by group
-              right_inv := fun y => by group }
-          have hsub : ∑ g : G, (if hx : x⁻¹ * g * x ∈ H then χ.1 ⟨x⁻¹ * g * x, hx⟩ else 0) * star (ψ.1 g) =
-              ∑ y : G, (if hy : y ∈ H then χ.1 ⟨y, hy⟩ * star (ψ.1 y) else 0) := by
-            refine Fintype.sum_equiv e _ _ fun g => ?_
-            have hψ : ψ.1 g = ψ.1 (x⁻¹ * g * x) := by
-              have h := ψ.2 (x⁻¹ * g * x) x
-              rw [show x * (x⁻¹ * g * x) * x⁻¹ = g by group] at h
-              exact h
-            by_cases hy : x⁻¹ * g * x ∈ H <;> simp [e, hy, hψ]
-          rw [hsub]
-          have hsplit : ∑ y : G, (if hy : y ∈ H then χ.1 ⟨y, hy⟩ * star (ψ.1 y) else 0) =
-              ∑ y ∈ Finset.univ.filter (fun y : G => y ∈ H),
-                (if hy : y ∈ H then χ.1 ⟨y, hy⟩ * star (ψ.1 y) else 0) := by
-            symm; apply Finset.sum_subset (Finset.filter_subset _ _)
-            intro y _ hnot
-            rw [Finset.mem_filter] at hnot
-            exact dif_neg (fun hy => hnot ⟨Finset.mem_univ _, hy⟩)
-          rw [hsplit]
-          refine Finset.sum_bij (fun y hy => ⟨y, (Finset.mem_filter.mp hy).2⟩)
-            (fun _ _ => Finset.mem_univ _)
-            (fun _ _ _ _ h => congrArg Subtype.val h)
-            (fun h _ => ⟨h.1, Finset.mem_filter.mpr ⟨Finset.mem_univ _, h.2⟩, rfl⟩)
-            (fun y hy => by rw [dif_pos (Finset.mem_filter.mp hy).2])
-      _ = (Fintype.card H : ℂ)⁻¹ * ∑ h : H, χ.1 h * star (ψ.1 h.1) := by
-          rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-          field_simp [hGne, hHne]
-  · -- projection formula
-    intro χ ψ; apply Subtype.ext; funext g
-    change (Fintype.card H : ℂ)⁻¹ * ∑ x : G,
-        (if hx : x⁻¹ * g * x ∈ H then χ.1 ⟨x⁻¹ * g * x, hx⟩ * ψ.1 (x⁻¹ * g * x) else 0) =
-      ((Fintype.card H : ℂ)⁻¹ * ∑ x : G,
-        if hx : x⁻¹ * g * x ∈ H then χ.1 ⟨x⁻¹ * g * x, hx⟩ else 0) * ψ.1 g
-    rw [mul_assoc, Finset.sum_mul]
-    congr 1; apply Finset.sum_congr rfl; intro x _
-    have hψ : ψ.1 (x⁻¹ * g * x) = ψ.1 g := by
-      have := ψ.2 g x⁻¹; simpa [mul_assoc] using this
-    by_cases hx : x⁻¹ * g * x ∈ H <;> simp [hx, hψ]
-  · -- permutation character
-    intro g
-    change (Fintype.card H : ℂ)⁻¹ * ∑ x : G, (if x⁻¹ * g * x ∈ H then (1 : ℂ) else 0) = _
-    rw [← Finset.sum_filter, Finset.sum_const, nsmul_eq_mul, mul_one]
-    have hcard : (Finset.univ.filter fun x : G => x⁻¹ * g * x ∈ H).card =
-        (Finset.univ.filter fun q : G ⧸ H => g • q = q).card * Fintype.card H := by
-      let S := Finset.univ.filter fun x : G => x⁻¹ * g * x ∈ H
-      let T := Finset.univ.filter fun q : G ⧸ H => g • q = q
-      have hfib : ∀ q ∈ T, (S.filter fun x => (QuotientGroup.mk x : G ⧸ H) = q).card = Fintype.card H := by
-        intro q hq
-        induction q using QuotientGroup.induction_on with | H x₀ =>
-        have hx₀ : x₀⁻¹ * g * x₀ ∈ H := by
-          have := (Finset.mem_filter.mp hq).2
-          have hrel : (QuotientGroup.mk (g * x₀) : G ⧸ H) = QuotientGroup.mk x₀ := this
-          rw [QuotientGroup.eq] at hrel
-          have : (g * x₀)⁻¹ * x₀ ∈ H := hrel
-          simpa [mul_assoc] using H.inv_mem this
-        refine Finset.card_bij (fun x hx => ⟨x₀⁻¹ * x, ?_⟩) ?_ ?_ ?_
-        · have heq : (QuotientGroup.mk x : G ⧸ H) = QuotientGroup.mk x₀ := (Finset.mem_filter.mp hx).2
-          exact QuotientGroup.eq.mp heq.symm
-        · intro _ _; exact Finset.mem_univ _
-        · intro x₁ _ x₂ _ h
-          have : x₀⁻¹ * x₁ = x₀⁻¹ * x₂ := congrArg Subtype.val h
-          exact mul_left_cancel this
-        · intro h _
-          refine ⟨x₀ * h.1, Finset.mem_filter.mpr ⟨Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩, ?_⟩, ?_⟩
-          · have : (x₀ * h.1)⁻¹ * g * (x₀ * h.1) = h.1⁻¹ * (x₀⁻¹ * g * x₀) * h.1 := by group
-            rw [this]; exact H.mul_mem (H.mul_mem (H.inv_mem h.2) hx₀) h.2
-          · exact QuotientGroup.eq.mpr (by rw [show (x₀ * h.1)⁻¹ * x₀ = h.1⁻¹ by group]; exact H.inv_mem h.2)
-          · apply Subtype.ext; change x₀⁻¹ * (x₀ * h.1) = h.1; group
-      have hmap : ∀ x ∈ S, (QuotientGroup.mk x : G ⧸ H) ∈ T := by
-        intro x hx
-        refine Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩
-        change (QuotientGroup.mk (g * x) : G ⧸ H) = QuotientGroup.mk x
-        rw [QuotientGroup.eq]
-        have hmem := (Finset.mem_filter.mp hx).2
-        have : (g * x)⁻¹ * x = (x⁻¹ * g * x)⁻¹ := by group
-        rw [this]; exact H.inv_mem hmem
-      calc S.card = ∑ q ∈ T, (S.filter fun x => (QuotientGroup.mk x : G ⧸ H) = q).card := by
-            rw [Finset.card_eq_sum_card_fiberwise hmap]
-        _ = ∑ _q ∈ T, Fintype.card H := Finset.sum_congr rfl hfib
-        _ = T.card * Fintype.card H := by rw [Finset.sum_const, smul_eq_mul]
-    rw [hcard, Nat.cast_mul]
-    field_simp [hHne]
-  · -- (ind H 1) 1 = H.index
-    change (Fintype.card H : ℂ)⁻¹ * ∑ x : G, (if x⁻¹ * 1 * x ∈ H then (1 : ℂ) else 0) = (H.index : ℂ)
-    have hsimp : ∀ x : G, x⁻¹ * 1 * x ∈ H := fun x => by simp
-    rw [Finset.sum_congr rfl fun x _ => if_pos (hsimp x),
-      Finset.sum_const, Finset.card_univ, nsmul_eq_mul, mul_one]
-    have hlag : H.index * Fintype.card H = Fintype.card G := by
-      have := Subgroup.card_mul_index H
-      rw [Nat.card_eq_fintype_card, Nat.card_eq_fintype_card] at this
-      linarith
-    rw [← hlag, Nat.cast_mul]
-    field_simp [hHne]
-  · -- transitivity: ind K (ind (H.subgroupOf K) χ) = ind H χ
-    intro hle instFH instDH χ
-    apply Subtype.ext; funext g
-    change (Fintype.card K : ℂ)⁻¹ * ∑ x : G,
-        (if hx : x⁻¹ * g * x ∈ K then
-          (Fintype.card (H.subgroupOf K) : ℂ)⁻¹ * ∑ y : K,
-            (if hy : y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y ∈ H.subgroupOf K then
-              χ.1 ⟨(y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y).1, by exact hy⟩ else 0)
-         else 0) =
-      (Fintype.card H : ℂ)⁻¹ * ∑ z : G,
-        if hz : z⁻¹ * g * z ∈ H then χ.1 ⟨z⁻¹ * g * z, hz⟩ else 0
-    have hcard_eq : Fintype.card (H.subgroupOf K) = Fintype.card H :=
-      Fintype.card_congr
-        { toFun := fun y => ⟨y.1.1, y.2⟩
-          invFun := fun h => ⟨⟨h.1, hle h.2⟩, h.2⟩
-          left_inv := fun _ => rfl
-          right_inv := fun _ => rfl }
-    rw [hcard_eq]
-    calc (Fintype.card K : ℂ)⁻¹ * ∑ x : G,
-            (if hx : x⁻¹ * g * x ∈ K then
-              (Fintype.card H : ℂ)⁻¹ * ∑ y : K,
-                (if hy : y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y ∈ H.subgroupOf K then
-                  χ.1 ⟨(y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y).1, by exact hy⟩ else 0)
-             else 0)
-        = (Fintype.card K : ℂ)⁻¹ * (Fintype.card H : ℂ)⁻¹ *
-            ∑ x : G, ∑ y : K,
-              if hxy : (x * y.1)⁻¹ * g * (x * y.1) ∈ H then χ.1 ⟨(x * y.1)⁻¹ * g * (x * y.1), hxy⟩ else 0 := by
-          rw [mul_assoc]; congr 1
-          rw [Finset.mul_sum]; apply Finset.sum_congr rfl; intro x _
-          by_cases hx : x⁻¹ * g * x ∈ K
-          · simp only [dif_pos hx]; congr 1
-            apply Finset.sum_congr rfl; intro y _
-            have hconj : (y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y).1 = (x * y.1)⁻¹ * g * (x * y.1) := by
-              change y.1⁻¹ * (x⁻¹ * g * x) * y.1 = _; group
-            by_cases hy : (x * y.1)⁻¹ * g * (x * y.1) ∈ H
-            · have hy' : y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y ∈ H.subgroupOf K := by
-                change (y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y).1 ∈ H; rwa [hconj]
-              rw [dif_pos hy', dif_pos hy]
-              congr 1; exact congrArg (fun z : H => χ.1 z) (Subtype.ext hconj)
-            · have hy' : y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y ∉ H.subgroupOf K := by
-                change (y⁻¹ * ⟨x⁻¹ * g * x, hx⟩ * y).1 ∉ H; rwa [hconj]
-              rw [dif_neg hy', dif_neg hy]
-          · simp only [dif_neg hx]
-            symm; rw [mul_eq_zero]; right
-            apply Finset.sum_eq_zero; intro y _
-            have hnot : (x * y.1)⁻¹ * g * (x * y.1) ∉ H := by
-              intro hmem
-              apply hx
-              have : x⁻¹ * g * x = y.1 * ((x * y.1)⁻¹ * g * (x * y.1)) * y.1⁻¹ := by group
-              rw [this]; exact K.mul_mem (K.mul_mem y.2 (hle hmem)) (K.inv_mem y.2)
-            rw [dif_neg hnot]
-      _ = (Fintype.card K : ℂ)⁻¹ * (Fintype.card H : ℂ)⁻¹ *
-            ∑ _y : K, ∑ z : G, if hz : z⁻¹ * g * z ∈ H then χ.1 ⟨z⁻¹ * g * z, hz⟩ else 0 := by
-          congr 1
-          rw [Finset.sum_comm]; apply Finset.sum_congr rfl; intro y _
-          exact Fintype.sum_equiv (Equiv.mulRight y.1) _ _ fun _ => rfl
-      _ = (Fintype.card H : ℂ)⁻¹ * ∑ z : G, if hz : z⁻¹ * g * z ∈ H then χ.1 ⟨z⁻¹ * g * z, hz⟩ else 0 := by
-          rw [Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-          field_simp [hKne, hHne]
-  · -- Mackey double-coset formula
-    intro χ k R hR instF instD
-    -- Each g ∈ G decomposes uniquely as a * s * b? No, g ranges over G, rewrite ∑_{g ∈ G} as ∑_{s ∈ R} ∑_{g ∈ KsH}!
-    change (Fintype.card H : ℂ)⁻¹ * ∑ x : G,
-        (if hx : x⁻¹ * k.1 * x ∈ H then χ.1 ⟨x⁻¹ * k.1 * x, hx⟩ else 0) =
-      ∑ s ∈ R, (Fintype.card (mackeySub K H s) : ℂ)⁻¹ * ∑ y : K,
-        if hy : y⁻¹ * k * y ∈ mackeySub K H s then (conjCF K H s χ).1 ⟨y⁻¹ * k * y, hy⟩ else 0
-    have hpart : ∑ x : G, (if hx : x⁻¹ * k.1 * x ∈ H then χ.1 ⟨x⁻¹ * k.1 * x, hx⟩ else 0) =
-        ∑ s ∈ R, ∑ x ∈ Finset.univ.filter (fun x : G => ∃ a ∈ K, ∃ b ∈ H, x = a * s * b),
-          if hx : x⁻¹ * k.1 * x ∈ H then χ.1 ⟨x⁻¹ * k.1 * x, hx⟩ else 0 := by
-      have hdisj : (R : Set G).PairwiseDisjoint
-          (fun s => Finset.univ.filter (fun x : G => ∃ a ∈ K, ∃ b ∈ H, x = a * s * b)) := by
-        intro s₁ hs₁ s₂ hs₂ hne
-        change Disjoint _ _
-        rw [Finset.disjoint_left]
-        intro x hx₁ hx₂
-        have h1 := (Finset.mem_filter.mp hx₁).2
-        have h2 := (Finset.mem_filter.mp hx₂).2
-        obtain ⟨_, _, huniq⟩ := hR x
-        exact hne ((huniq s₁ ⟨hs₁, h1⟩).trans (huniq s₂ ⟨hs₂, h2⟩).symm)
-      rw [← Finset.sum_biUnion hdisj]
-      congr 1; ext x; constructor
-      · intro _
-        obtain ⟨s, ⟨hs, hrep⟩, _⟩ := hR x
-        exact Finset.mem_biUnion.mpr ⟨s, hs, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hrep⟩⟩
-      · intro _; exact Finset.mem_univ _
-    rw [hpart, Finset.mul_sum]
-    apply Finset.sum_congr rfl; intro s _
-    -- Compare the sum over the double coset K * s * H with the sum over K × H divided by |K ∩ s H s⁻¹|!
-    classical
-    let D := Finset.univ.filter (fun x : G => ∃ a ∈ K, ∃ b ∈ H, x = a * s * b)
-    let f : G → ℂ := fun x => if hx : x⁻¹ * k.1 * x ∈ H then χ.1 ⟨x⁻¹ * k.1 * x, hx⟩ else 0
-    have hmul_sum : (Fintype.card (mackeySub K H s) : ℂ) * ∑ x ∈ D, f x =
-        ∑ y : K, ∑ h : H, f (y.1 * s * h.1) := by
-      rw [← Fintype.sum_prod_type']
-      have hmap : ∀ p : K × H, p.1.1 * s * p.2.1 ∈ D := fun ⟨y, h⟩ =>
-        Finset.mem_filter.mpr ⟨Finset.mem_univ _, y.1, y.2, h.1, h.2, rfl⟩
-      rw [← Finset.sum_fiberwise_of_maps_to (fun p _ => hmap p), Finset.mul_sum]
-      apply Finset.sum_congr rfl; intro x hx
-      rw [Finset.sum_congr rfl (fun p hp => by rw [(Finset.mem_filter.mp hp).2]),
-        Finset.sum_const, nsmul_eq_mul]
+    (hle : H ≤ K) [Fintype (H.subgroupOf K)] [DecidablePred (· ∈ H.subgroupOf K)]
+    (χ : ClassFun H) :
+    ind K (ind (H.subgroupOf K) (toSubgroupOf H K χ)) = ind H χ := by
+  have hcard : Fintype.card (H.subgroupOf K) = Fintype.card H :=
+    Fintype.card_congr (Subgroup.subgroupOfEquivOfLe hle).toEquiv
+  have T0 : ∀ z : K, ext0 (H.subgroupOf K) (toSubgroupOf H K χ) z = ext0 H χ z.1 := by
+    intro z
+    by_cases hz : (z : G) ∈ H
+    · have hz' : z ∈ H.subgroupOf K := hz
+      rw [ext0, dif_pos hz', ext0, dif_pos hz]; rfl
+    · have hz' : z ∉ H.subgroupOf K := hz
+      rw [ext0, dif_neg hz', ext0, dif_neg hz]
+  have T1 : ∀ y : G, ext0 K (ind (H.subgroupOf K) (toSubgroupOf H K χ)) y =
+      (Fintype.card H : ℂ)⁻¹ * ∑ k : K, ext0 H χ ((k:G)⁻¹ * y * k) := by
+    intro y
+    by_cases hy : y ∈ K
+    · rw [ext0, dif_pos hy, ind_apply, hcard]
       congr 1
-      obtain ⟨a₀, ha₀, b₀, hb₀, rfl⟩ := (Finset.mem_filter.mp hx).2
-      have hcard : (Finset.univ.filter fun p : K × H => p.1.1 * s * p.2.1 = a₀ * s * b₀).card =
-          Fintype.card (mackeySub K H s) := by
-        refine Finset.card_bij (fun p hp => ⟨⟨a₀⁻¹ * p.1.1, K.mul_mem (K.inv_mem ha₀) p.1.2⟩, ?_⟩)
-          ?_ ?_ ?_
-        · have heq := (Finset.mem_filter.mp hp).2
-          have hmem : s⁻¹ * (a₀⁻¹ * p.1.1) * s ∈ H := by
-            have : s⁻¹ * (a₀⁻¹ * p.1.1) * s = b₀ * p.2.1⁻¹ := by
-              have h1 : p.1.1 * s = a₀ * s * b₀ * p.2.1⁻¹ := by
-                have := congrArg (· * p.2.1⁻¹) heq; simpa [mul_assoc] using this
-              calc s⁻¹ * (a₀⁻¹ * p.1.1) * s = s⁻¹ * a₀⁻¹ * (p.1.1 * s) := by group
-                _ = s⁻¹ * a₀⁻¹ * (a₀ * s * b₀ * p.2.1⁻¹) := by rw [h1]
-                _ = b₀ * p.2.1⁻¹ := by group
-            rw [this]; exact H.mul_mem hb₀ (H.inv_mem p.2.2)
-          refine ⟨s⁻¹ * (a₀⁻¹ * p.1.1) * s, hmem, ?_⟩
-          change s * (s⁻¹ * (a₀⁻¹ * p.1.1) * s) * s⁻¹ = a₀⁻¹ * p.1.1; group
-        · intro _ _; exact Finset.mem_univ _
-        · intro p₁ hp₁ p₂ hp₂ hEq
-          have h1 : a₀⁻¹ * p₁.1.1 = a₀⁻¹ * p₂.1.1 := congrArg (fun t => t.1.1) hEq
-          have ha_eq : p₁.1 = p₂.1 := Subtype.ext (mul_left_cancel h1)
-          have hb_eq : p₁.2 = p₂.2 := Subtype.ext (by
-            have e1 := (Finset.mem_filter.mp hp₁).2
-            have e2 := (Finset.mem_filter.mp hp₂).2
-            rw [ha_eq] at e1
-            exact mul_left_cancel (e1.trans e2.symm))
-          exact Prod.ext ha_eq hb_eq
-        · intro z _
-          obtain ⟨h, hh, hEq⟩ := z.2
-          have hEq' : s * h * s⁻¹ = z.1.1 := hEq
-          refine ⟨(⟨a₀ * z.1.1, K.mul_mem ha₀ z.1.2⟩, ⟨h⁻¹ * b₀, H.mul_mem (H.inv_mem hh) hb₀⟩),
-            Finset.mem_filter.mpr ⟨Finset.mem_univ _, ?_⟩, ?_⟩
-          · change a₀ * z.1.1 * s * (h⁻¹ * b₀) = a₀ * s * b₀
-            rw [← hEq']; group
-          · apply Subtype.ext; apply Subtype.ext
-            change a₀⁻¹ * (a₀ * z.1.1) = z.1.1; group
-      exact congrArg (Nat.cast (R := ℂ)) hcard.symm
-    have hinner : ∑ y : K, ∑ h : H, f (y.1 * s * h.1) =
-        (Fintype.card H : ℂ) * ∑ y : K,
-          if hy : y⁻¹ * k * y ∈ mackeySub K H s then (conjCF K H s χ).1 ⟨y⁻¹ * k * y, hy⟩ else 0 := by
-      rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl; intro y _
-      have hterm : ∀ h : H, f (y.1 * s * h.1) =
-          if hy : y⁻¹ * k * y ∈ mackeySub K H s then (conjCF K H s χ).1 ⟨y⁻¹ * k * y, hy⟩ else 0 := by
-        intro h
-        have hconj : (y.1 * s * h.1)⁻¹ * k.1 * (y.1 * s * h.1) =
-            h.1⁻¹ * (s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s) * h.1 := by group
-        have hiff : (y.1 * s * h.1)⁻¹ * k.1 * (y.1 * s * h.1) ∈ H ↔ y⁻¹ * k * y ∈ mackeySub K H s := by
-          constructor
-          · intro hmem
-            have hbase : s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s ∈ H := by
-              rw [hconj] at hmem
-              have : s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s =
-                  h.1 * (h.1⁻¹ * (s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s) * h.1) * h.1⁻¹ := by group
-              rw [this]; exact H.mul_mem (H.mul_mem h.2 hmem) (H.inv_mem h.2)
-            refine ⟨s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s, hbase, ?_⟩
-            change s * (s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s) * s⁻¹ = y.1⁻¹ * k.1 * y.1; group
-          · rintro ⟨w, hw, hwEq⟩
-            have hbase : s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s = w := by
-              have : y.1⁻¹ * k.1 * y.1 = s * w * s⁻¹ := hwEq.symm
-              rw [this]; group
-            rw [hconj, hbase]; exact H.mul_mem (H.mul_mem (H.inv_mem h.2) hw) h.2
-        by_cases hy : y⁻¹ * k * y ∈ mackeySub K H s
-        · have hx : (y.1 * s * h.1)⁻¹ * k.1 * (y.1 * s * h.1) ∈ H := hiff.mpr hy
-          simp only [f, dif_pos hx, dif_pos hy]
-          have hbase : s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s ∈ H := by
-            obtain ⟨w, hw, hwEq⟩ := hy
-            have : s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s = w := by
-              have : y.1⁻¹ * k.1 * y.1 = s * w * s⁻¹ := hwEq.symm
-              rw [this]; group
-            rwa [this]
-          have hχeq := χ.2 ⟨s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s, hbase⟩ h⁻¹
-          have hval : ⟨(y.1 * s * h.1)⁻¹ * k.1 * (y.1 * s * h.1), hx⟩ =
-              h⁻¹ * ⟨s⁻¹ * (y.1⁻¹ * k.1 * y.1) * s, hbase⟩ * h⁻¹⁻¹ :=
-            Subtype.ext (by change _ = h.1⁻¹ * _ * h.1⁻¹⁻¹; simpa using hconj)
-          rw [hval, hχeq]; rfl
-        · have hx : (y.1 * s * h.1)⁻¹ * k.1 * (y.1 * s * h.1) ∉ H := fun hm => hy (hiff.mp hm)
-          simp only [f, dif_neg hx, dif_neg hy]
-      rw [Finset.sum_congr rfl fun h _ => hterm h, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
-    have hMne : (Fintype.card (mackeySub K H s) : ℂ) ≠ 0 := by
-      let : Fintype (mackeySub K H s) := instF s
-      exact Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-    have heq_sum : (Fintype.card (mackeySub K H s) : ℂ) * ∑ x ∈ D, f x =
-        (Fintype.card H : ℂ) * ∑ y : K,
-          if hy : y⁻¹ * k * y ∈ mackeySub K H s then (conjCF K H s χ).1 ⟨y⁻¹ * k * y, hy⟩ else 0 :=
-      hmul_sum.trans hinner
-    have hcard_eq_inst : @Fintype.card (mackeySub K H s) (instF s) = Fintype.card (mackeySub K H s) := by
-      exact congrArg (fun inst => @Fintype.card (mackeySub K H s) inst) (Subsingleton.elim _ _)
-    rw [hcard_eq_inst]
-    have hfin : (Fintype.card H : ℂ)⁻¹ * ∑ x ∈ D, f x =
-        (Fintype.card (mackeySub K H s) : ℂ)⁻¹ * ∑ y : K,
-          if hy : y⁻¹ * k * y ∈ mackeySub K H s then (conjCF K H s χ).1 ⟨y⁻¹ * k * y, hy⟩ else 0 := by
-      have h1 : (Fintype.card (mackeySub K H s) : ℂ) * ((Fintype.card H : ℂ) *
-          ((Fintype.card H : ℂ)⁻¹ * ∑ x ∈ D, f x)) =
-          (Fintype.card (mackeySub K H s) : ℂ) * ((Fintype.card H : ℂ) *
-            ((Fintype.card (mackeySub K H s) : ℂ)⁻¹ * ∑ y : K,
-              if hy : y⁻¹ * k * y ∈ mackeySub K H s then (conjCF K H s χ).1 ⟨y⁻¹ * k * y, hy⟩ else 0)) := by
-        calc _ = (Fintype.card (mackeySub K H s) : ℂ) * ∑ x ∈ D, f x := by field_simp [hHne]
-          _ = (Fintype.card H : ℂ) * ∑ y : K,
-                if hy : y⁻¹ * k * y ∈ mackeySub K H s then (conjCF K H s χ).1 ⟨y⁻¹ * k * y, hy⟩ else 0 := heq_sum
-          _ = _ := by field_simp [hMne]
-      exact mul_left_cancel₀ hHne (mul_left_cancel₀ hMne h1)
-    exact hfin
+      refine Finset.sum_congr rfl fun k _ => ?_
+      rw [T0]; rfl
+    · rw [ext0_of_not_mem K _ hy]
+      symm
+      apply mul_eq_zero_of_right
+      apply Finset.sum_eq_zero
+      intro k _
+      apply ext0_of_not_mem
+      intro hm
+      apply hy
+      have := K.mul_mem (K.mul_mem k.2 (hle hm)) (K.inv_mem k.2)
+      simpa [mul_assoc] using this
+  apply Subtype.ext; funext g
+  show (ind K _).1 g = (ind H χ).1 g
+  rw [ind_apply, ind_apply]
+  simp only [T1]
+  have T2 : ∀ k : K, ∑ x : G, ext0 H χ ((k:G)⁻¹ * (x⁻¹ * g * x) * k) =
+      ∑ x : G, ext0 H χ (x⁻¹ * g * x) := by
+    intro k
+    rw [← Equiv.sum_comp (Equiv.mulRight (k:G)⁻¹)
+      (fun x => ext0 H χ ((k:G)⁻¹ * (x⁻¹ * g * x) * k))]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    simp only [Equiv.coe_mulRight]
+    congr 1; group
+  rw [← Finset.mul_sum, Finset.sum_comm]
+  simp only [T2, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+  have := card_ne_zero' K
+  field_simp
 
-end OMA497902
+lemma mem_conjSub (s : G) (H : Subgroup G) (g : G) : g ∈ conjSub s H ↔ s⁻¹ * g * s ∈ H := by
+  simp only [conjSub, Subgroup.mem_map]
+  constructor
+  · rintro ⟨h, hh, rfl⟩
+    simpa [MulAut.conj_apply, mul_assoc] using hh
+  · intro hg
+    refine ⟨s⁻¹ * g * s, hg, ?_⟩
+    simp [MulAut.conj_apply, mul_assoc]
 
-theorem OMA.solution : type_of% @OMA.S_mo_497902.main :=
-  OMA497902.main_proof
+lemma ext0_conjCF (K H : Subgroup G) [DecidablePred (· ∈ H)] (s : G)
+    [DecidablePred (· ∈ mackeySub K H s)] (χ : ClassFun H) (z : K) :
+    ext0 (mackeySub K H s) (conjCF K H s χ) z = ext0 H χ (s⁻¹ * z.1 * s) := by
+  by_cases hz : z ∈ mackeySub K H s
+  · have hz' : s⁻¹ * z.1 * s ∈ H := (mem_conjSub s H z.1).mp hz
+    rw [ext0, dif_pos hz, ext0, dif_pos hz']; rfl
+  · have hz' : s⁻¹ * z.1 * s ∉ H := fun h => hz ((mem_conjSub s H z.1).mpr h)
+    rw [ext0, dif_neg hz, ext0, dif_neg hz']
+
+lemma mackey_count [Fintype G] (K H : Subgroup G) [Fintype H] [Fintype K]
+    [DecidablePred (· ∈ H)] (s : G) [Fintype (mackeySub K H s)]
+    [DecidablePred (· ∈ mackeySub K H s)] [∀ x, Decidable (∃ a ∈ K, ∃ b ∈ H, x = a * s * b)]
+    (f : G → ℂ) (hf : ∀ x h, h ∈ H → f (x * h) = f x) :
+    (Fintype.card (mackeySub K H s) : ℂ) *
+        (∑ x : G, if (∃ a ∈ K, ∃ b ∈ H, x = a * s * b) then f x else 0)
+      = (Fintype.card H : ℂ) * ∑ y : K, f (y.1 * s) := by
+  have B1 : ∑ y : K, ∑ h : H, f (y.1 * s * h.1) =
+      (Fintype.card H : ℂ) * ∑ y : K, f (y.1 * s) := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun y _ => ?_
+    simp only [hf _ _ (Subtype.prop _)]
+    simp
+  have B2 : ∀ y : K, ∑ h : H, f (y.1 * s * h.1) =
+      ∑ x : G, if (y.1 * s)⁻¹ * x ∈ H then f x else 0 := by
+    intro y
+    rw [sum_subgroup H (fun h => f (y.1 * s * h))]
+    rw [← Equiv.sum_comp (Equiv.mulLeft (y.1 * s))
+      (fun x => if (y.1 * s)⁻¹ * x ∈ H then f x else 0)]
+    refine Finset.sum_congr rfl fun z _ => ?_
+    simp only [Equiv.coe_mulLeft, inv_mul_cancel_left]
+  have B3 : ∀ x : G, ∑ y : K, (if (y.1 * s)⁻¹ * x ∈ H then (1:ℂ) else 0) =
+      if (∃ a ∈ K, ∃ b ∈ H, x = a * s * b) then (Fintype.card (mackeySub K H s) : ℂ) else 0 := by
+    intro x
+    split_ifs with hP
+    · obtain ⟨a, ha, b, hb, rfl⟩ := hP
+      have hiff : ∀ y : K, (y.1 * s)⁻¹ * (a * s * b) ∈ H ↔
+          (⟨a, ha⟩ : K)⁻¹ * y ∈ mackeySub K H s := by
+        intro y
+        rw [show ((⟨a, ha⟩ : K)⁻¹ * y ∈ mackeySub K H s) ↔ ((a⁻¹ * y.1) ∈ conjSub s H) from
+          Iff.rfl, mem_conjSub]
+        constructor
+        · intro h
+          have := H.inv_mem (H.mul_mem h (H.inv_mem hb))
+          convert this using 1; group
+        · intro h
+          have := H.mul_mem (H.inv_mem h) hb
+          convert this using 1; group
+      have hite : ∀ y : K, (if (y.1 * s)⁻¹ * (a * s * b) ∈ H then (1:ℂ) else 0) =
+          if (⟨a, ha⟩ : K)⁻¹ * y ∈ mackeySub K H s then (1:ℂ) else 0 := by
+        intro y
+        by_cases hy : (⟨a, ha⟩ : K)⁻¹ * y ∈ mackeySub K H s
+        · rw [if_pos hy, if_pos ((hiff y).mpr hy)]
+        · rw [if_neg hy, if_neg (fun h => hy ((hiff y).mp h))]
+      simp only [hite]
+      rw [← Equiv.sum_comp (Equiv.mulLeft (⟨a, ha⟩ : K))
+        (fun y => if (⟨a, ha⟩ : K)⁻¹ * y ∈ mackeySub K H s then (1:ℂ) else 0)]
+      simp only [Equiv.coe_mulLeft, inv_mul_cancel_left]
+      rw [← sum_subgroup (mackeySub K H s) (fun _ => (1:ℂ))]
+      simp
+    · apply Finset.sum_eq_zero
+      intro y _
+      rw [if_neg]
+      intro hm
+      exact hP ⟨y.1, y.2, _, hm, by group⟩
+  have hA : (Fintype.card (mackeySub K H s) : ℂ) *
+      (∑ x : G, if (∃ a ∈ K, ∃ b ∈ H, x = a * s * b) then f x else 0) =
+      ∑ x : G, (∑ y : K, (if (y.1 * s)⁻¹ * x ∈ H then (1:ℂ) else 0)) * f x := by
+    rw [Finset.mul_sum]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    rw [B3 x]; split_ifs <;> simp
+  rw [hA, ← B1]
+  simp only [B2, Finset.sum_mul]
+  rw [Finset.sum_comm]
+  refine Finset.sum_congr rfl fun y _ => Finset.sum_congr rfl fun x _ => ?_
+  split_ifs <;> simp
+
+theorem part_mackey [Fintype G] (H K : Subgroup G) [Fintype H] [Fintype K]
+    [DecidablePred (· ∈ H)] [DecidablePred (· ∈ K)]
+    (χ : ClassFun H) (k : K) (R : Finset G)
+    (hR : ∀ g : G, ∃! r ∈ R, ∃ a ∈ K, ∃ b ∈ H, g = a * r * b)
+    (instF : ∀ s : G, Fintype (mackeySub K H s))
+    (instD : ∀ s : G, DecidablePred (· ∈ mackeySub K H s)) :
+    (res K (ind H χ)).1 k =
+      ∑ s ∈ R, (@ind K _ _ (mackeySub K H s) (instF s) (instD s) (conjCF K H s χ)).1 k := by
+  classical
+  set f : G → ℂ := fun x => ext0 H χ (x⁻¹ * k.1 * x) with hf_def
+  have hf : ∀ x h, h ∈ H → f (x * h) = f x := by
+    intro x h hh
+    simp only [hf_def]
+    rw [← ext0_conj H χ (x⁻¹ * k.1 * x) h hh]
+    congr 1; group
+  have hpart : ∀ x : G,
+      ∑ s ∈ R, (if (∃ a ∈ K, ∃ b ∈ H, x = a * s * b) then (1:ℂ) else 0) = 1 := by
+    intro x
+    obtain ⟨r, ⟨hr, hp⟩, huniq⟩ := hR x
+    rw [Finset.sum_eq_single_of_mem r hr]
+    · rw [if_pos hp]
+    · intro s hs hne
+      rw [if_neg]
+      intro hps
+      exact hne (huniq s ⟨hs, hps⟩)
+  have lhs : (res K (ind H χ)).1 k = (Fintype.card H : ℂ)⁻¹ * ∑ x : G, f x := rfl
+  have rhs : ∀ s : G, (@ind K _ _ (mackeySub K H s) (instF s) (instD s) (conjCF K H s χ)).1 k =
+      (@Fintype.card (mackeySub K H s) (instF s) : ℂ)⁻¹ * ∑ y : K, f (y.1 * s) := by
+    intro s
+    show (@Fintype.card (mackeySub K H s) (instF s) : ℂ)⁻¹ *
+      ∑ y : K, @ext0 K _ (mackeySub K H s) (instD s) (conjCF K H s χ) (y⁻¹ * k * y) = _
+    congr 1
+    refine Finset.sum_congr rfl fun y _ => ?_
+    rw [@ext0_conjCF G _ K H _ s (instD s) χ]
+    simp only [hf_def]
+    congr 1
+    push_cast
+    group
+  rw [lhs]
+  simp only [rhs]
+  have hsplit : ∑ x : G, f x =
+      ∑ s ∈ R, ∑ x : G, (if (∃ a ∈ K, ∃ b ∈ H, x = a * s * b) then f x else 0) := by
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun x _ => ?_
+    calc f x = (∑ s ∈ R, (if (∃ a ∈ K, ∃ b ∈ H, x = a * s * b) then (1:ℂ) else 0)) * f x := by
+          rw [hpart x, one_mul]
+      _ = _ := by
+          rw [Finset.sum_mul]
+          refine Finset.sum_congr rfl fun s _ => ?_
+          split_ifs <;> simp
+  rw [hsplit, Finset.mul_sum]
+  refine Finset.sum_congr rfl fun s _ => ?_
+  have hc := @mackey_count G _ _ K H _ _ _ s (instF s) (instD s) _ f hf
+  have h1 := card_ne_zero' H
+  have h2 : (@Fintype.card (mackeySub K H s) (instF s) : ℂ) ≠ 0 :=
+    @card_ne_zero' _ _ (instF s)
+  field_simp
+  linear_combination hc
+
+end Lemmas2
+
+theorem main_proof : ∀ (G : Type u) [Group G] [Fintype G] [DecidableEq G] (H K : Subgroup G) [Fintype H] [Fintype K] [DecidablePred (· ∈ H)] [DecidablePred (· ∈ K)] [Fintype (G ⧸ H)] [DecidableEq (G ⧸ H)], (∀ (χ₁ χ₂ : ClassFun H), ind H (addCF χ₁ χ₂) = addCF (ind H χ₁) (ind H χ₂)) ∧ (∀ (c : ℂ) (χ : ClassFun H), ind H (smulCF c χ) = smulCF c (ind H χ)) ∧ (∀ (χ : ClassFun H) (ψ : ClassFun G), charInner (ind H χ) ψ = charInner χ (res H ψ)) ∧ (∀ (χ : ClassFun H) (ψ : ClassFun G), ind H (mulCF χ (res H ψ)) = mulCF (ind H χ) ψ) ∧ (∀ (g : G), (ind H (oneCF H)).1 g = ((Finset.univ.filter fun q : G ⧸ H => g • q = q).card : ℂ)) ∧ ((ind H (oneCF H)).1 1 = (H.index : ℂ)) ∧ (∀ (hle : H ≤ K) [Fintype (H.subgroupOf K)] [DecidablePred (· ∈ H.subgroupOf K)] (χ : ClassFun H), ind K (ind (H.subgroupOf K) (toSubgroupOf H K χ)) = ind H χ) ∧ (∀ (χ : ClassFun H) (k : K) (R : Finset G), (∀ g : G, ∃! r ∈ R, ∃ a ∈ K, ∃ b ∈ H, g = a * r * b) → ∀ (instF : ∀ s : G, Fintype (mackeySub K H s)) (instD : ∀ s : G, DecidablePred (· ∈ mackeySub K H s)), (res K (ind H χ)).1 k = ∑ s ∈ R, (@ind K _ _ (mackeySub K H s) (instF s) (instD s) (conjCF K H s χ)).1 k) := by
+  intro G _ _ _ H K _ _ _ _ _ _
+  exact ⟨part_add H, part_smul H, part_frob H, part_proj H, part_perm H, part_index H,
+    fun hle _ _ χ => part_trans H K hle χ,
+    fun χ k R hR instF instD => part_mackey H K χ k R hR instF instD⟩
+
+end OMA.S_mo_497902
+
+theorem OMA.solution : type_of% @OMA.S_mo_497902.main := @OMA.S_mo_497902.main_proof

@@ -1,55 +1,53 @@
 import OMAStatements.S_mo_325459
-import Mathlib
-
-namespace OMA.P_mo_325459
 
 open OMA.S_mo_325459
+open Finset
 
-end OMA.P_mo_325459
+private theorem chern_zero (n d : ℕ) : chernHyp n d 0 = 1 := by
+  simp [chernHyp]
 
-open OMA.P_mo_325459 OMA.S_mo_325459 in
+private theorem chern_succ (n d k : ℕ) :
+    chernHyp n d (k + 1) =
+      (Nat.choose (n + 2) (k + 1) : ℤ) + chernHyp n d k * (-(d : ℤ)) := by
+  unfold chernHyp
+  rw [sum_range_succ', sum_mul]
+  simp only [Nat.sub_zero, pow_zero, mul_one, Nat.add_sub_add_right]
+  rw [add_comm]
+  congr 1
+  apply sum_congr rfl
+  intro j hj
+  rw [pow_succ, mul_assoc]
+
+private theorem convolution (n d k : ℕ) :
+    ∑ i ∈ range (k + 1), chernHyp n d i *
+      (if k - i = 0 then (1 : ℤ) else if k - i = 1 then d else 0) =
+      (Nat.choose (n + 2) k : ℤ) := by
+  cases k with
+  | zero => simp [chern_zero]
+  | succ k =>
+    rw [sum_range_succ, sum_range_succ]
+    have earlier :
+        ∑ i ∈ range k, chernHyp n d i *
+          (if k + 1 - i = 0 then (1 : ℤ) else if k + 1 - i = 1 then d else 0) = 0 := by
+      apply sum_eq_zero
+      intro i hi
+      have h := mem_range.mp hi
+      have h0 : k + 1 - i ≠ 0 := by omega
+      have h1 : k + 1 - i ≠ 1 := by omega
+      simp [h0, h1]
+    change _ + _ + _ = (Nat.choose (n + 2) (k + 1) : ℤ)
+    rw [earlier]
+    have h : k + 1 - k = 1 := by omega
+    simp [h, chern_succ]
+
 theorem OMA.solution : type_of% @OMA.S_mo_325459.main := by
-  refine ⟨?_, ?_, by decide, by decide, by decide, by decide, by decide, ?_, by decide⟩
-  · intro n d k
-    cases k with
-    | zero => simp [chernHyp]
-    | succ m =>
-      rw [Finset.sum_range_succ]
-      simp only [Nat.sub_self, ↓reduceIte, mul_one]
-      have hrest : (∑ i ∈ Finset.range (m + 1),
-          chernHyp n d i * (if m + 1 - i = 0 then (1 : ℤ) else if m + 1 - i = 1 then d else 0)) =
-          chernHyp n d m * (d : ℤ) := by
-        rw [Finset.sum_eq_single m]
-        · simp
-        · intro i hi hne
-          rw [Finset.mem_range] at hi
-          have h1 : m + 1 - i ≠ 0 := by omega
-          have h2 : m + 1 - i ≠ 1 := by omega
-          simp [h1, h2]
-        · intro h; exact (h (Finset.mem_range.mpr (Nat.lt_succ_self m))).elim
-      rw [hrest]
-      have h1 : chernHyp n d (m + 1) = (Nat.choose (n + 2) (m + 1) : ℤ) +
-          ∑ k ∈ Finset.range (m + 1), (Nat.choose (n + 2) (m - k) : ℤ) * (-d : ℤ) ^ (k + 1) := by
-        rw [chernHyp, Finset.sum_range_succ']
-        simp only [pow_zero, mul_one, Nat.sub_zero, add_comm]
-        congr 1; apply Finset.sum_congr rfl; intro k _
-        rw [show m + 1 - (k + 1) = m - k by omega]
-      have h2 : chernHyp n d m * (d : ℤ) =
-          ∑ k ∈ Finset.range (m + 1), (Nat.choose (n + 2) (m - k) : ℤ) * (-d : ℤ) ^ k * (d : ℤ) := by
-        rw [chernHyp, Finset.sum_mul]
-      rw [h1, h2]
-      have hcancel : (∑ k ∈ Finset.range (m + 1), (Nat.choose (n + 2) (m - k) : ℤ) * (-d : ℤ) ^ (k + 1)) +
-          (∑ k ∈ Finset.range (m + 1), (Nat.choose (n + 2) (m - k) : ℤ) * (-d : ℤ) ^ k * (d : ℤ)) = 0 := by
-        rw [← Finset.sum_add_distrib]
-        apply Finset.sum_eq_zero; intro k _; rw [pow_succ]; ring
-      linarith [hcancel]
+  refine ⟨convolution, ?_, ?_⟩
   · intro n d
-    refine ⟨by simp [chernHyp], ?_, ?_⟩
-    · simp [chernHyp, Finset.sum_range_succ]; ring
-    · simp [chernHyp, Finset.sum_range_succ]; omega
-  · intro d
-    refine ⟨⟨?_, ?_⟩, ?_, ?_⟩
-    · simp [eulerHyp, chernHyp, Finset.sum_range_succ]; try (left; trivial)
-    · intro hd; simp [eulerHyp, chernHyp, Finset.sum_range_succ]; ring
-    · simp only [eulerHyp, chernHyp, Finset.sum_range_succ, Finset.sum_range_zero]; norm_num [Nat.choose]; left; ring
-    · simp only [eulerHyp, chernHyp, Finset.sum_range_succ, Finset.sum_range_zero]; norm_num [Nat.choose]; ring
+    have h : chernHyp n d 1 = (n : ℤ) + 2 - d := by
+      rw [show (1 : ℕ) = 0 + 1 by rfl, chern_succ, chern_zero]
+      simp [sub_eq_add_neg]
+    exact ⟨chern_zero n d, h, by rw [h]; omega⟩
+  · norm_num [eulerHyp, chernHyp, Finset.sum_range_succ, Nat.choose]
+    intro d
+    refine ⟨⟨by ring_nf <;> simp, fun _ => by ring_nf <;> simp⟩,
+      by ring_nf <;> simp, by ring_nf <;> simp⟩

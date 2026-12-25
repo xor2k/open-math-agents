@@ -1,34 +1,43 @@
 import OMAStatements.S_mo_184583
-import Mathlib
+
+open OMA.S_mo_184583
 
 theorem OMA.solution : type_of% @OMA.S_mo_184583.main := by
   intro R _ t
-  have hunit : IsUnit (algebraMap R (Localization (Submonoid.powers t)) t) :=
-    IsLocalization.map_units (Localization (Submonoid.powers t)) (⟨t, ⟨1, pow_one t⟩⟩ : Submonoid.powers t)
-  refine ⟨hunit, ?_, ?_, ?_⟩
+  let M := Submonoid.powers t
+  let L := Localization M
+  change IsUnit (algebraMap R L t) ∧ _
+  have ht : t ∈ M := ⟨1, pow_one t⟩
+  refine ⟨IsLocalization.map_units L ⟨t, ht⟩, ?_, ?_, ?_⟩
   · intro S _ f hf
-    have hmap : ∀ y : Submonoid.powers t, IsUnit (f y) := by
-      rintro ⟨_, ⟨n, rfl⟩⟩
-      rw [map_pow]
+    have hu (m : M) : IsUnit (f m) := by
+      obtain ⟨n, hn⟩ := m.property
+      rw [← hn, map_pow]
       exact hf.pow n
-    refine ⟨IsLocalization.lift hmap, ?_, ?_⟩
-    · ext r; exact IsLocalization.lift_eq hmap r
+    refine ⟨IsLocalization.lift (S := L) hu, ?_, ?_⟩
+    · ext x
+      exact IsLocalization.lift_eq hu x
     · intro g hg
-      refine IsLocalization.ringHom_ext (Submonoid.powers t) ?_
-      rw [hg]; ext r; exact (IsLocalization.lift_eq hmap r).symm
+      apply IsLocalization.ringHom_ext M
+      rw [hg]
+      ext x
+      exact (IsLocalization.lift_eq hu x).symm
   · intro x y
-    rw [IsLocalization.eq_iff_exists (Submonoid.powers t)]
+    rw [IsLocalization.eq_iff_exists M]
     constructor
-    · rintro ⟨⟨_, ⟨n, rfl⟩⟩, h⟩; exact ⟨n, h⟩
-    · rintro ⟨n, h⟩; exact ⟨⟨t ^ n, ⟨n, rfl⟩⟩, h⟩
-  · intro hcan x y hxy
-    rw [IsLocalization.eq_iff_exists (Submonoid.powers t)] at hxy
-    obtain ⟨⟨_, ⟨n, rfl⟩⟩, h⟩ := hxy
-    induction n with
-    | zero => simpa using h
-    | succ k ih =>
-      have h' : t * (t ^ k * x) = t * (t ^ k * y) := by
-        calc t * (t ^ k * x) = t ^ (k + 1) * x := by rw [pow_succ', mul_assoc]
-          _ = t ^ (k + 1) * y := h
-          _ = t * (t ^ k * y) := by rw [pow_succ', mul_assoc]
-      exact ih (hcan _ _ h')
+    · rintro ⟨m, hm⟩
+      obtain ⟨n, hn⟩ := m.property
+      exact ⟨n, by simpa only [hn] using hm⟩
+    · rintro ⟨n, hn⟩
+      exact ⟨⟨t ^ n, ⟨n, rfl⟩⟩, hn⟩
+  · intro cancel x y h
+    obtain ⟨m, hm⟩ := (IsLocalization.eq_iff_exists M L).mp h
+    obtain ⟨n, hn⟩ := m.property
+    have aux (k : ℕ) : t ^ k * x = t ^ k * y → x = y := by
+      induction k with
+      | zero => simpa
+      | succ k ih =>
+        simp only [pow_succ', mul_assoc]
+        intro he
+        exact ih (cancel _ _ he)
+    exact aux n (by simpa only [hn] using hm)

@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_256772
-import Mathlib.NumberTheory.SumFourSquares
 
 theorem OMA.solution : type_of% @OMA.S_mo_256772.main := by
   refine ⟨?_, ?_, ?_⟩

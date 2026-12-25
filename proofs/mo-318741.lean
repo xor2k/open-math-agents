@@ -1,61 +1,42 @@
 import OMAStatements.S_mo_318741
-import Mathlib
 
-open OMA.S_mo_318741 Polynomial
-
-private lemma coeff_eq_zero_of_mem_span_X_pow (n : ℕ) {p : Polynomial ℤ}
-    (hp : p ∈ Ideal.span {Polynomial.X ^ (n + 1)}) (k : ℕ) (hk : k ≤ n) :
-    p.coeff k = 0 := by
-  rw [Ideal.mem_span_singleton] at hp
-  obtain ⟨q, rfl⟩ := hp
-  rw [coeff_X_pow_mul']
-  rw [if_neg (by omega)]
-
-private lemma hClass_pow (n k : ℕ) :
-    (hClass n) ^ k = Ideal.Quotient.mk (Ideal.span {Polynomial.X ^ (n + 1)}) (X ^ k) := by
-  simp [hClass, ← map_pow]
+open OMA.S_mo_318741
 
 theorem OMA.solution : type_of% @OMA.S_mo_318741.main := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro n
-    refine ⟨?_, ?_⟩
-    · rw [hClass_pow, Ideal.Quotient.eq_zero_iff_mem]
-      exact Ideal.subset_span (Set.mem_singleton _)
-    · intro k a b hk hab
-      have hsub : (a - b) • (hClass n) ^ k = 0 := by
-        rw [sub_smul, hab, sub_self]
-      rw [hClass_pow, show (a - b) • Ideal.Quotient.mk (Ideal.span {(X : Polynomial ℤ) ^ (n + 1)}) (X ^ k) =
-          Ideal.Quotient.mk (Ideal.span {(X : Polynomial ℤ) ^ (n + 1)}) (C (a - b) * X ^ k) by
-        rw [zsmul_eq_mul, ← map_intCast (Ideal.Quotient.mk (Ideal.span {(X : Polynomial ℤ) ^ (n + 1)})), ← map_mul]
-        exact congrArg (Ideal.Quotient.mk _) (by rw [show C (a - b) = ((a - b : ℤ) : Polynomial ℤ) from map_intCast C (a - b)])] at hsub
-      rw [Ideal.Quotient.eq_zero_iff_mem] at hsub
-      have hc := coeff_eq_zero_of_mem_span_X_pow n hsub k hk
-      rw [coeff_C_mul, coeff_X_pow_self, mul_one] at hc
-      omega
-  · intro heq
-    have hsub : (hClass 3) ^ 2 - (hClass 3) ^ 1 = 0 := sub_eq_zero.mpr heq
-    rw [hClass_pow, hClass_pow, ← map_sub, Ideal.Quotient.eq_zero_iff_mem] at hsub
-    have hc := coeff_eq_zero_of_mem_span_X_pow 3 hsub 2 (by omega)
-    simp [coeff_sub, coeff_X_pow, coeff_X] at hc
+  have coeff_eq (n k : ℕ) (hk : k ≤ n) (p q : Polynomial ℤ)
+      (he : Ideal.Quotient.mk (Ideal.span {(Polynomial.X : Polynomial ℤ) ^ (n + 1)}) p =
+        Ideal.Quotient.mk (Ideal.span {(Polynomial.X : Polynomial ℤ) ^ (n + 1)}) q) :
+      p.coeff k = q.coeff k := by
+    have hm : p - q ∈ Ideal.span {(Polynomial.X : Polynomial ℤ) ^ (n + 1)} :=
+      Ideal.Quotient.eq.mp he
+    have hd := Ideal.mem_span_singleton.mp hm
+    have hz := (Polynomial.X_pow_dvd_iff.mp hd) k (by omega)
+    exact sub_eq_zero.mp (by simpa only [Polynomial.coeff_sub] using hz)
+  have hn (n : ℕ) : hClass n ^ (n + 1) = 0 := by
+    rw [hClass, ← map_pow, Ideal.Quotient.eq_zero_iff_mem]
+    exact Ideal.subset_span (Set.mem_singleton _)
+  refine ⟨fun n => ⟨hn n, ?_⟩, ?_, ?_, ?_⟩
+  · intro k a b hk he
+    simp only [hClass, ← map_pow, ← map_zsmul] at he
+    simpa using coeff_eq n k hk _ _ he
+  · intro he
+    change hClass 3 ^ 2 = hClass 3 ^ 1 at he
+    simp only [hClass, ← map_pow] at he
+    have hc := coeff_eq 3 2 (by decide) _ _ he
+    norm_num [Polynomial.coeff_X_pow, Polynomial.coeff_X] at hc
   · intro n d1 d2 deg1 deg2 hd1 hd2
-    have hprod : fundClass n d1 deg1 * fundClass n d2 deg2 =
-        ((deg1 * deg2 : ℕ) : ℤ) • (hClass n) ^ ((n - d1) + (n - d2)) := by
-      unfold fundClass
-      rw [smul_mul_smul_comm, ← pow_add]
-      push_cast
-      rfl
-    refine ⟨fun hle => ?_, fun hlt => ?_⟩
-    · rw [hprod]
-      unfold fundClass
-      congr 2; omega
-    · rw [hprod]
-      have hge : n + 1 ≤ (n - d1) + (n - d2) := by omega
-      have hzero : (hClass n) ^ ((n - d1) + (n - d2)) = 0 := by
-        rw [show (n - d1) + (n - d2) = (n + 1) + (((n - d1) + (n - d2)) - (n + 1)) by omega,
-            pow_add, hClass_pow n (n + 1),
-            Ideal.Quotient.eq_zero_iff_mem.mpr (Ideal.subset_span (Set.mem_singleton _)),
-            zero_mul]
-      rw [hzero, smul_zero]
+    have hp : fundClass n d1 deg1 * fundClass n d2 deg2 =
+        ((deg1 : ℤ) * (deg2 : ℤ)) • hClass n ^ ((n - d1) + (n - d2)) := by
+      simp only [fundClass, smul_mul_assoc, mul_smul_comm, smul_smul, ← pow_add]
+      rw [mul_comm (deg2 : ℤ) (deg1 : ℤ)]
+    constructor
+    · intro h
+      rw [hp, fundClass, Nat.cast_mul]
+      congr 2
+      omega
+    · intro h
+      have hsum : (n - d1) + (n - d2) = (n + 1) + ((n - d1) + (n - d2) - (n + 1)) := by
+        omega
+      rw [hp, hsum, pow_add (hClass n) (n + 1), hn n, zero_mul, smul_zero]
   · intro n d deg hd
-    unfold fundClass
-    rw [smul_mul_assoc, ← pow_add, show n - d + d = n by omega]
+    rw [fundClass, smul_mul_assoc, ← pow_add, Nat.sub_add_cancel hd]

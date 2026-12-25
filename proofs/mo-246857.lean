@@ -1,175 +1,132 @@
 import OMAStatements.S_mo_246857
-import Mathlib
 
 open OMA.S_mo_246857 Polynomial
 
-private lemma chowPow_X_C (a : ℚ) :
-    ∀ n : ℕ, chowPow (X, C a) n =
-      (X ^ n, if n = 0 then 0 else C ((n : ℚ) * a) * X ^ (n - 1))
-  | 0 => by simp [chowPow]
-  | 1 => by simp [chowPow, chowMul]
-  | n + 2 => by
-      rw [chowPow, chowPow_X_C a (n + 1)]
-      apply Prod.ext
-      · simp [chowMul, pow_succ]
-      · simp only [chowMul, Nat.succ_ne_zero, ite_false, show n + 2 - 1 = n + 1 by omega,
-          show n + 1 - 1 = n by omega, Nat.cast_add, Nat.cast_one]
-        rw [show (X : Polynomial ℚ) ^ (n + 1) * C a = C a * X ^ (n + 1) by ring,
-            show C (((n : ℚ) + 1) * a) * X ^ n * X = C (((n : ℚ) + 1) * a) * X ^ (n + 1) by ring,
-            ← add_mul, ← map_add]
-        congr 2; ring
+private theorem power_pair (r : ℕ) (d : ℚ) (n : ℕ) :
+    chowPow (lambdaF r d) (n + 1) =
+      (X ^ (n + 1), C (((n + 1 : ℕ) : ℚ) * -(d / (r : ℚ))) * X ^ n) := by
+  induction n with
+  | zero => simp [chowPow, chowMul, lambdaF]
+  | succ n ih =>
+    rw [chowPow, ih]
+    simp only [lambdaF, chowMul, Prod.mk.injEq]
+    constructor
+    · exact (pow_succ X (n + 1)).symm
+    · rw [mul_assoc, ← pow_succ, mul_comm (X ^ (n + 1)) (C _),
+        ← add_mul, ← map_add]
+      congr 2
+      push_cast
+      ring
 
-private lemma poly_eval_bound {P : Polynomial ℚ} {k : ℕ} (hdeg : P.natDegree ≤ k) :
-    ∃ B : ℚ, 0 ≤ B ∧ ∀ m : ℕ, 1 ≤ m → |P.eval (m : ℚ)| ≤ B * (m : ℚ) ^ k := by
-  refine ⟨∑ i ∈ Finset.range (k + 1), |P.coeff i|,
-    Finset.sum_nonneg fun i _ => abs_nonneg _, fun m hm => ?_⟩
-  have hsum : P.eval (m : ℚ) = ∑ i ∈ Finset.range (k + 1), P.coeff i * (m : ℚ) ^ i := by
-    rw [eval_eq_sum_range' (Nat.lt_succ_of_le hdeg)]
-  rw [hsum, Finset.sum_mul]
-  calc |∑ i ∈ Finset.range (k + 1), P.coeff i * (m : ℚ) ^ i|
-      ≤ ∑ i ∈ Finset.range (k + 1), |P.coeff i * (m : ℚ) ^ i| := Finset.abs_sum_le_sum_abs _ _
-    _ ≤ ∑ i ∈ Finset.range (k + 1), |P.coeff i| * (m : ℚ) ^ k := by
-        apply Finset.sum_le_sum
-        intro i hi
-        rw [Finset.mem_range] at hi
-        rw [abs_mul, abs_of_nonneg (show (0 : ℚ) ≤ (m : ℚ) ^ i by positivity)]
-        exact mul_le_mul_of_nonneg_left
-          (pow_le_pow_right₀ (by exact_mod_cast hm) (by omega)) (abs_nonneg _)
+private theorem top_pair (r : ℕ) (d a : ℚ) :
+    topDeg r d (X ^ r, C a * X ^ (r - 1)) = d + a := by
+  simp [topDeg, coeff_C_mul_X_pow]
+
+private theorem intersections (r s : ℕ) (dF dE : ℚ)
+    (hr : 2 ≤ r) (hs : 1 ≤ s) (hsr : s < r) :
+    topDeg r dF (chowPow (lambdaF r dF) r) = 0 ∧
+    topDeg r dF (chowMul (subClass r s (dF - dE)) (X ^ s, 0)) = dE ∧
+    topDeg r dF (chowMul (subClass r s (dF - dE)) (chowPow (lambdaF r dF) s)) =
+      (s : ℚ) * (dE / (s : ℚ) - dF / (r : ℚ)) := by
+  have hr0 : (r : ℚ) ≠ 0 := by exact_mod_cast (show r ≠ 0 by omega)
+  have hs0 : (s : ℚ) ≠ 0 := by exact_mod_cast (show s ≠ 0 by omega)
+  have hpow (n : ℕ) (hn : 1 ≤ n) :
+      chowPow (lambdaF r dF) n = (X ^ n, C ((n : ℚ) * -(dF / (r : ℚ))) * X ^ (n - 1)) := by
+    obtain ⟨k, rfl⟩ := Nat.exists_eq_succ_of_ne_zero (show n ≠ 0 by omega)
+    exact power_pair r dF k
+  have h1 : r - s + s = r := by omega
+  have h2 : r - s - 1 + s = r - 1 := by omega
+  have h3 : r - s + (s - 1) = r - 1 := by omega
+  refine ⟨?_, ?_, ?_⟩
+  · rw [hpow r (by omega), top_pair]
+    field_simp
+    <;> ring
+  · simp only [subClass, chowMul, mul_zero, zero_add, mul_assoc, ← pow_add, h1, h2]
+    rw [top_pair]
+    ring
+  · rw [hpow s hs]
+    simp only [subClass, chowMul, mul_assoc, ← pow_add, h1, h2]
+    rw [← mul_assoc (X ^ (r - s)), mul_comm (X ^ (r - s)) (C _),
+      mul_assoc, ← pow_add, h3, ← add_mul, ← map_add, top_pair]
+    field_simp
+    <;> ring
+
+private theorem hilb_eventual (d : ℕ) (muE muF c : ℚ) (LE LF : Polynomial ℚ)
+    (hd : 1 ≤ d) (hzero : d = 1 → LE = 0 ∧ LF = 0)
+    (hdeg : 2 ≤ d → LE.natDegree ≤ d - 2 ∧ LF.natDegree ≤ d - 2)
+    (hlt : muE < muF) :
+    ∃ N : ℕ, ∀ m : ℕ, N ≤ m →
+      (redHilb d muE c LE).eval (m : ℚ) < (redHilb d muF c LF).eval (m : ℚ) := by
+  have hfac : (0 : ℚ) < (Nat.factorial (d - 1) : ℚ) := by
+    exact_mod_cast Nat.factorial_pos (d - 1)
+  let a := (muF + c) / (Nat.factorial (d - 1) : ℚ) -
+    (muE + c) / (Nat.factorial (d - 1) : ℚ)
+  have ha : 0 < a := sub_pos.mpr (div_lt_div_of_pos_right (by linarith) hfac)
+  have heval (x : ℚ) :
+      (redHilb d muF c LF).eval x - (redHilb d muE c LE).eval x =
+        a * x ^ (d - 1) + (LF - LE).eval x := by
+    simp [redHilb, a]
+    ring
+  by_cases hd1 : d = 1
+  · obtain ⟨hE, hF⟩ := hzero hd1
+    refine ⟨0, fun m _ => sub_pos.mp ?_⟩
+    change 0 < (redHilb d muF c LF).eval (m : ℚ) - (redHilb d muE c LE).eval (m : ℚ)
+    rw [heval]
+    simpa [hd1, hE, hF] using ha
+  have hd2 : 2 ≤ d := by omega
+  obtain ⟨hE, hF⟩ := hdeg hd2
+  let p : Polynomial ℚ := C a * X ^ (d - 1) + (LF - LE)
+  have ht : (LF - LE).natDegree < d - 1 :=
+    lt_of_le_of_lt (natDegree_sub_le _ _) (max_lt (by omega) (by omega))
+  have hp : p.natDegree = d - 1 := by
+    rw [show p = _ from rfl, natDegree_add_eq_left_of_natDegree_lt]
+    · simp [ha.ne']
+    · simpa [ha.ne'] using ht
+  have hl : 0 < p.leadingCoeff := by
+    rw [leadingCoeff, hp]
+    simpa [p, coeff_eq_zero_of_natDegree_lt ht, coeff_C_mul_X_pow] using ha
+  let q := p.map (Rat.castHom ℝ)
+  have hqd : 0 < q.degree := by
+    apply natDegree_pos_iff_degree_pos.mp
+    rw [show q = p.map (Rat.castHom ℝ) from rfl, natDegree_map, hp]
+    omega
+  have hql : 0 ≤ q.leadingCoeff := by
+    rw [show q = p.map (Rat.castHom ℝ) from rfl, leadingCoeff_map]
+    change (0 : ℝ) ≤ (↑p.leadingCoeff : ℝ)
+    exact_mod_cast hl.le
+  obtain ⟨x, hx⟩ := Filter.eventually_atTop.mp
+    ((q.tendsto_atTop_of_leadingCoeff_nonneg hqd hql).eventually_gt_atTop 0)
+  obtain ⟨N, hN⟩ := exists_nat_gt x
+  refine ⟨N, fun m hm => sub_pos.mp ?_⟩
+  have hNm : (N : ℝ) ≤ (m : ℝ) := by exact_mod_cast hm
+  have hcast : Rat.castHom ℝ (m : ℚ) = (m : ℝ) := by simp
+  have hval := hx (m : ℝ) (hN.le.trans hNm)
+  rw [show q = p.map (Rat.castHom ℝ) from rfl, ← hcast, eval_map_apply] at hval
+  change (0 : ℝ) < (↑(p.eval (m : ℚ)) : ℝ) at hval
+  have hpval : 0 < p.eval (m : ℚ) := by exact_mod_cast hval
+  change 0 < (redHilb d muF c LF).eval (m : ℚ) - (redHilb d muE c LE).eval (m : ℚ)
+  rw [heval]
+  simpa [p] using hpval
 
 theorem OMA.solution : type_of% @OMA.S_mo_246857.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro r s dF dE hr hs hsr
-    have hrQ : (r : ℚ) ≠ 0 := by exact_mod_cast (show r ≠ 0 by omega)
-    have hsQ : (0 : ℚ) < (s : ℚ) := by exact_mod_cast hs
-    have hlam : chowPow (lambdaF r dF) r =
-        (X ^ r, C ((r : ℚ) * (-(dF / (r : ℚ)))) * X ^ (r - 1)) := by
-      unfold lambdaF
-      rw [chowPow_X_C, if_neg (by omega)]
-    have htop_lam : topDeg r dF (chowPow (lambdaF r dF) r) = 0 := by
-      unfold topDeg
-      rw [hlam]
-      simp only [coeff_X_pow_self, mul_one, coeff_C_mul]
-      field_simp [hrQ]
-      ring
-    have htop_dE : topDeg r dF (chowMul (subClass r s (dF - dE)) (X ^ s, 0)) = dE := by
-      unfold topDeg chowMul subClass
-      simp only [mul_zero, zero_add, ← pow_add, show r - s + s = r by omega,
-        show r - s - 1 + s = r - 1 by omega, mul_assoc, coeff_X_pow_self, coeff_C_mul]
-      ring
-    have hlam_s : chowPow (lambdaF r dF) s =
-        (X ^ s, C ((s : ℚ) * (-(dF / (r : ℚ)))) * X ^ (s - 1)) := by
-      unfold lambdaF
-      rw [chowPow_X_C, if_neg (by omega)]
-    have htop_slope : topDeg r dF (chowMul (subClass r s (dF - dE)) (chowPow (lambdaF r dF) s)) =
-        (s : ℚ) * (dE / (s : ℚ) - dF / (r : ℚ)) := by
-      unfold topDeg chowMul subClass
-      rw [hlam_s]
-      simp only [← pow_add, show r - s + s = r by omega, coeff_X_pow_self, mul_one]
-      have heq1 : X ^ (r - s) * (C ((s : ℚ) * (-(dF / (r : ℚ)))) * X ^ (s - 1)) =
-          C ((s : ℚ) * (-(dF / (r : ℚ)))) * X ^ (r - 1) := by
-        rw [show X ^ (r - s) * (C ((s : ℚ) * (-(dF / (r : ℚ)))) * X ^ (s - 1)) =
-          C ((s : ℚ) * (-(dF / (r : ℚ)))) * (X ^ (r - s) * X ^ (s - 1)) by ring, ← pow_add]
-        congr 2; omega
-      have heq2 : C (-(dF - dE)) * X ^ (r - s - 1) * X ^ s =
-          C (-(dF - dE)) * X ^ (r - 1) := by
-        rw [mul_assoc, ← pow_add]; congr 2; omega
-      rw [heq1, heq2, coeff_add, coeff_C_mul, coeff_C_mul, coeff_X_pow_self, mul_one, mul_one]
-      field_simp [hsQ.ne', hrQ]
-      ring
-    refine ⟨htop_lam, htop_dE, htop_slope, ?_, ?_⟩
-    · rw [htop_slope]
-      constructor <;> intro h <;> nlinarith
-    · rw [htop_slope]
-      constructor <;> intro h <;> nlinarith
+    dsimp only
+    obtain ⟨h0, h1, h2⟩ := intersections r s dF dE hr hs hsr
+    have hs' : (0 : ℚ) < (s : ℚ) := by exact_mod_cast (show 0 < s by omega)
+    refine ⟨h0, h1, h2, ?_, ?_⟩
+    · rw [h2, ← mul_zero (s : ℚ), mul_lt_mul_iff_right₀ hs', sub_neg]
+    · rw [h2, ← mul_zero (s : ℚ), mul_le_mul_iff_right₀ hs', sub_nonpos]
   · intro dF dE
-    unfold topDeg chowMul subClass
-    simp only [show 2 - 1 = 1 by omega, show 1 - 1 = 0 by omega, pow_one, pow_zero, mul_one]
-    have h1 : (X * C (-(dF - dE)) + C (-(dF - dE)) * X : Polynomial ℚ) =
-        C (-2 * (dF - dE)) * X := by
-      simp only [map_mul, map_neg, map_ofNat]; ring
-    rw [show (X * X : Polynomial ℚ) = X ^ 2 by ring, h1, coeff_X_pow_self, coeff_C_mul, coeff_X_one]
+    simp [subClass, chowMul, topDeg, ← pow_two, coeff_C_mul_X, mul_comm X (C _)]
     ring
-  · intro d muE muF c LE LF hd h1 h2
-    have hdiff : ∀ m : ℕ, (redHilb d muF c LF).eval (m : ℚ) - (redHilb d muE c LE).eval (m : ℚ) =
-        ((muF - muE) / (Nat.factorial (d - 1) : ℚ)) * (m : ℚ) ^ (d - 1) +
-        (LF - LE).eval (m : ℚ) := by
-      intro m
-      unfold redHilb
-      simp only [eval_add, eval_mul, eval_C, eval_pow, eval_X, eval_sub]
-      ring
-    have hfac_pos : (0 : ℚ) < (Nat.factorial (d - 1) : ℚ) := by
-      exact_mod_cast Nat.factorial_pos (d - 1)
-    have hpos_ev : ∀ a : ℚ, 0 < a →
-        ∃ N : ℕ, ∀ m : ℕ, N ≤ m → 0 < a * (m : ℚ) ^ (d - 1) + (LF - LE).eval (m : ℚ) := by
-      intro a ha
-      by_cases hd1 : d = 1
-      · subst hd1
-        obtain ⟨hE0, hF0⟩ := h1 rfl
-        refine ⟨0, fun m _ => by simp [hE0, hF0, ha]⟩
-      · have hd2 : 2 ≤ d := by omega
-        obtain ⟨hLE, hLF⟩ := h2 hd2
-        have hdeg : (LF - LE).natDegree ≤ d - 2 := le_trans (natDegree_sub_le LF LE) (max_le hLF hLE)
-        obtain ⟨B, hB0, hB⟩ := poly_eval_bound hdeg
-        obtain ⟨N, hN⟩ := exists_nat_gt (B / a + 1)
-        refine ⟨max N 1, fun m hm => ?_⟩
-        have hm1 : 1 ≤ m := le_trans (le_max_right _ _) hm
-        have hmN : (N : ℚ) ≤ (m : ℚ) := by exact_mod_cast le_trans (le_max_left _ _) hm
-        have hm_gt : B / a < (m : ℚ) := by linarith
-        have ham : B < a * (m : ℚ) := by
-          have := (div_lt_iff₀ ha).mp hm_gt
-          linarith
-        have hbd := hB m hm1
-        have hneg : -(B * (m : ℚ) ^ (d - 2)) ≤ (LF - LE).eval (m : ℚ) := by
-          linarith [neg_abs_le ((LF - LE).eval (m : ℚ))]
-        have hpow : (m : ℚ) ^ (d - 1) = (m : ℚ) * (m : ℚ) ^ (d - 2) := by
-          rw [← pow_succ']; congr 1; omega
-        have hp_pos : (0 : ℚ) < (m : ℚ) ^ (d - 2) := by positivity
-        rw [hpow]
-        nlinarith
-    refine ⟨fun hlt => ?_, fun ⟨N, hN⟩ => ?_⟩
-    · have ha : 0 < (muF - muE) / (Nat.factorial (d - 1) : ℚ) :=
-        div_pos (sub_pos.mpr hlt) hfac_pos
-      obtain ⟨N, hN⟩ := hpos_ev _ ha
-      exact ⟨N, fun m hm => by linarith [hdiff m, hN m hm]⟩
-    · by_contra hgt
-      push Not at hgt
-      have hneg_ev : ∃ M : ℕ, ∀ m : ℕ, M ≤ m →
-          0 < ((muE - muF) / (Nat.factorial (d - 1) : ℚ)) * (m : ℚ) ^ (d - 1) +
-            (LE - LF).eval (m : ℚ) := by
-        have ha : 0 < (muE - muF) / (Nat.factorial (d - 1) : ℚ) :=
-          div_pos (sub_pos.mpr hgt) hfac_pos
-        by_cases hd1 : d = 1
-        · subst hd1
-          obtain ⟨hE0, hF0⟩ := h1 rfl
-          exact ⟨0, fun m _ => by simp only [hE0, hF0, sub_self, eval_zero, add_zero, Nat.sub_self, pow_zero, mul_one]; exact ha⟩
-        · obtain ⟨hLE, hLF⟩ := h2 (by omega)
-          have hdeg : (LE - LF).natDegree ≤ d - 2 := le_trans (natDegree_sub_le LE LF) (max_le hLE hLF)
-          obtain ⟨B, hB0, hB⟩ := poly_eval_bound hdeg
-          obtain ⟨M, hM⟩ := exists_nat_gt (B / ((muE - muF) / (Nat.factorial (d - 1) : ℚ)) + 1)
-          refine ⟨max M 1, fun m hm => ?_⟩
-          have hm1 : 1 ≤ m := le_trans (le_max_right _ _) hm
-          have hmM : (M : ℚ) ≤ (m : ℚ) := by exact_mod_cast le_trans (le_max_left _ _) hm
-          have hm_gt : B / ((muE - muF) / (Nat.factorial (d - 1) : ℚ)) < (m : ℚ) := by linarith
-          have ham : B < ((muE - muF) / (Nat.factorial (d - 1) : ℚ)) * (m : ℚ) := by
-            have := (div_lt_iff₀ ha).mp hm_gt; linarith
-          have hbd := hB m hm1
-          have hneg : -(B * (m : ℚ) ^ (d - 2)) ≤ (LE - LF).eval (m : ℚ) := by
-            linarith [neg_abs_le ((LE - LF).eval (m : ℚ))]
-          have hpow : (m : ℚ) ^ (d - 1) = (m : ℚ) * (m : ℚ) ^ (d - 2) := by
-            rw [← pow_succ']; congr 1; omega
-          have hp_pos : (0 : ℚ) < (m : ℚ) ^ (d - 2) := by positivity
-          rw [hpow]; nlinarith
-      obtain ⟨M, hM⟩ := hneg_ev
-      have h1 := hN (max N M) (le_max_left _ _)
-      have h2 := hM (max N M) (le_max_right _ _)
-      have h3 := hdiff (max N M)
-      rw [eval_sub] at h2 h3
-      have hneg : (muF - muE) / (Nat.factorial (d - 1) : ℚ) =
-          -((muE - muF) / (Nat.factorial (d - 1) : ℚ)) := by ring
-      rw [hneg] at h3
-      linarith
-  · intro mu c chiE chiF hlt
+  · intro d muE muF c LE LF hd hz ht
+    refine ⟨hilb_eventual d muE muF c LE LF hd hz ht, ?_⟩
+    rintro ⟨N, hN⟩
+    by_contra! hlt
+    obtain ⟨M, hM⟩ := hilb_eventual d muF muE c LF LE hd
+      (fun h => (hz h).symm) (fun h => (ht h).symm) hlt
+    exact (not_lt_of_ge (hN (max N M) (le_max_left _ _))) (hM _ (le_max_right _ _))
+  · intro mu c chiE chiF h
     refine ⟨0, fun m _ => ?_⟩
-    unfold redHilb
-    simp only [eval_add, eval_mul, eval_C, eval_pow, eval_X]
-    linarith
+    simpa [redHilb] using h

@@ -1,128 +1,115 @@
 import OMAStatements.S_mo_304639
-import Mathlib
-
-namespace OMA.P_mo_304639
 
 open OMA.S_mo_304639
 
-lemma dehn_val (v : ℤ × ℤ) (i j : Fin 2) : dehn v i j =
-    match i.val, j.val with
-    | 0, 0 => 1 - v.1 * v.2 | 0, 1 => v.1 ^ 2 | 1, 0 => -(v.2 ^ 2) | _, _ => 1 + v.1 * v.2 := by
-  fin_cases i <;> fin_cases j <;> rfl
+private theorem twist_formula (v x : ℤ × ℤ) :
+    act2 (dehn v) x = (x.1 + symp v x * v.1, x.2 + symp v x * v.2) := by
+  apply Prod.ext <;> simp [act2, dehn, symp] <;> ring
 
-lemma dehn_equiv (g : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ) (hg : g.det = 1) :
-    dehn (act2 g v) * g = g * dehn v := by
-  rw [Matrix.det_fin_two] at hg
-  apply Matrix.ext; intro i j
-  simp only [Matrix.mul_apply, Fin.sum_univ_two, dehn_val, act2]
+private theorem twist_det (v : ℤ × ℤ) : (dehn v).det = 1 := by
+  rw [Matrix.det_fin_two]
+  simp [dehn]
+  ring
+
+private theorem twist_equiv (g : Matrix (Fin 2) (Fin 2) ℤ) (v : ℤ × ℤ)
+    (h : g.det = 1) : dehn (act2 g v) * g = g * dehn v := by
+  simp only [Matrix.det_fin_two] at h
+  ext i j
+  simp only [Matrix.mul_apply, Fin.sum_univ_two]
+  fin_cases i <;> fin_cases j <;> simp [dehn, act2]
+  · linear_combination -(g 0 0 * v.1 + g 0 1 * v.2) * v.2 * h
+  · linear_combination (g 0 0 * v.1 + g 0 1 * v.2) * v.1 * h
+  · linear_combination -(g 1 0 * v.1 + g 1 1 * v.2) * v.2 * h
+  · linear_combination (g 1 0 * v.1 + g 1 1 * v.2) * v.1 * h
+
+private theorem twist_prim (u v : ℤ × ℤ) (h : isPrim v) :
+    isPrim (act2 (dehn u) v) := by
+  let w := act2 (dehn u) v
+  change Int.gcd w.1 w.2 = 1
+  have hs : symp u w = symp u v := by
+    dsimp [w]
+    rw [twist_formula]
+    simp [symp]
+    ring
+  have h₁ : v.1 = w.1 - symp u w * u.1 := by
+    rw [hs]
+    dsimp [w]
+    rw [twist_formula]
+    simp
+  have h₂ : v.2 = w.2 - symp u w * u.2 := by
+    rw [hs]
+    dsimp [w]
+    rw [twist_formula]
+    simp
+  have d₁ := Int.gcd_dvd_left w.1 w.2
+  have d₂ := Int.gcd_dvd_right w.1 w.2
+  have ds : (Int.gcd w.1 w.2 : ℤ) ∣ symp u w :=
+    dvd_sub (dvd_mul_of_dvd_right d₂ _) (dvd_mul_of_dvd_right d₁ _)
+  have hd := Int.dvd_gcd (h₁ ▸ dvd_sub d₁ (dvd_mul_of_dvd_left ds u.1))
+    (h₂ ▸ dvd_sub d₂ (dvd_mul_of_dvd_left ds u.2))
+  unfold isPrim at h
+  rw [h] at hd
+  exact Nat.dvd_one.mp (by exact_mod_cast hd)
+
+private theorem twist_braid (u v w : ℤ × ℤ) :
+    sigma1 (sigma2 (sigma1 (u, v, w))) = sigma2 (sigma1 (sigma2 (u, v, w))) := by
+  simp only [sigma1, sigma2, hurwitz, twist_formula, symp]
+  congr 2 <;> ring
+
+private theorem twists_cube :
+    (dehn e1 * dehn e2) ^ 3 = -(1 : Matrix (Fin 2) (Fin 2) ℤ) := by
+  ext i j
   fin_cases i <;> fin_cases j <;>
-    (simp only [Fin.zero_eta, Fin.mk_one, Fin.isValue, Fin.val_zero, Fin.val_one];
-     first
-     | linear_combination (-(g 0 0 * v.1 + g 0 1 * v.2) * v.2) * hg
-     | linear_combination ((g 0 0 * v.1 + g 0 1 * v.2) * v.1) * hg
-     | linear_combination (-(g 1 0 * v.1 + g 1 1 * v.2) * v.2) * hg
-     | linear_combination ((g 1 0 * v.1 + g 1 1 * v.2) * v.1) * hg)
+    (simp only [pow_succ, pow_zero, one_mul, Matrix.mul_apply, Fin.sum_univ_two, Matrix.neg_apply];
+     norm_num [dehn, e1, e2, Matrix.one_apply])
 
-lemma act2_mul (M N : Matrix (Fin 2) (Fin 2) ℤ) (x : ℤ × ℤ) :
-    act2 (M * N) x = act2 M (act2 N x) := by
-  apply Prod.ext <;>
-    (simp only [act2, Matrix.mul_apply, Fin.sum_univ_two]; ring)
+private theorem twists_six : (dehn e1 * dehn e2) ^ 6 = 1 := by
+  change (dehn e1 * dehn e2) ^ (3 * 2) = 1
+  rw [pow_mul, twists_cube]
+  simp
 
-lemma gcd_of_sl2 (M : Matrix (Fin 2) (Fin 2) ℤ) (hM : M.det = 1) (v : ℤ × ℤ) :
-    Int.gcd (act2 M v).1 (act2 M v).2 = Int.gcd v.1 v.2 := by
-  have hdvd : ∀ (N : Matrix (Fin 2) (Fin 2) ℤ) (w : ℤ × ℤ),
-      (Int.gcd w.1 w.2 : ℤ) ∣ (Int.gcd (act2 N w).1 (act2 N w).2 : ℤ) := fun N w => by
-    have h1 : (Int.gcd w.1 w.2 : ℤ) ∣ w.1 := Int.gcd_dvd_left w.1 w.2
-    have h2 : (Int.gcd w.1 w.2 : ℤ) ∣ w.2 := Int.gcd_dvd_right w.1 w.2
-    exact Int.natCast_dvd_natCast.mpr (Int.dvd_gcd (dvd_add (dvd_mul_of_dvd_right h1 _) (dvd_mul_of_dvd_right h2 _))
-                      (dvd_add (dvd_mul_of_dvd_right h1 _) (dvd_mul_of_dvd_right h2 _)))
-  let Minv : Matrix (Fin 2) (Fin 2) ℤ := ![![M 1 1, -M 0 1], ![-M 1 0, M 0 0]]
-  have hinv : Minv * M = 1 := by
-    rw [Matrix.det_fin_two] at hM
-    have hm : ∀ i j : Fin 2, Minv i j = match i.val, j.val with
-        | 0, 0 => M 1 1 | 0, 1 => -M 0 1 | 1, 0 => -M 1 0 | _, _ => M 0 0 := fun i j => by
-      fin_cases i <;> fin_cases j <;> rfl
-    apply Matrix.ext; intro i j
-    simp only [Matrix.mul_apply, Matrix.one_apply, Fin.sum_univ_two, hm]
-    fin_cases i <;> fin_cases j <;>
-      (simp only [Fin.zero_eta, Fin.mk_one, Fin.isValue, Fin.val_zero, Fin.val_one, ↓reduceIte,
-         zero_ne_one, one_ne_zero];
-       first | exact (by linarith) | ring)
-  have hback : act2 Minv (act2 M v) = v := by
-    rw [← act2_mul, hinv]; apply Prod.ext <;> simp [act2]
-  have hd1 := hdvd M v
-  have hd2 := hdvd Minv (act2 M v)
-  rw [hback] at hd2
-  exact Nat.dvd_antisymm (Int.natCast_dvd_natCast.mp hd2) (Int.natCast_dvd_natCast.mp hd1)
+private theorem twists_twelve : (dehn e1 * dehn e2) ^ 12 = 1 := by
+  change (dehn e1 * dehn e2) ^ (6 * 2) = 1
+  rw [pow_mul, twists_six]
+  simp
 
-end OMA.P_mo_304639
+private theorem cycles_prod (n : ℕ) :
+    monoProd (List.replicate n [e1, e2]).flatten = (dehn e1 * dehn e2) ^ n := by
+  induction n with
+  | zero => simp [monoProd]
+  | succ n ih =>
+    simpa [List.replicate_succ, monoProd, pow_succ', mul_assoc] using
+      congrArg (fun M => dehn e1 * (dehn e2 * M)) ih
 
-open OMA.P_mo_304639 OMA.S_mo_304639 in
 theorem OMA.solution : type_of% @OMA.S_mo_304639.main := by
-  have hdet : ∀ v : ℤ × ℤ, (dehn v).det = 1 := fun v => by
-    rw [Matrix.det_fin_two]; simp only [dehn_val, Fin.isValue, Fin.val_zero, Fin.val_one]; ring
-  have heq : ∀ u v : ℤ × ℤ, dehn (hurwitz u v).1 * dehn (hurwitz u v).2 = dehn u * dehn v := by
-    intro u v
-    simp only [hurwitz]
-    have h1 := dehn_equiv (dehn u) v (hdet u)
-    have h2 : dehn (act2 (dehn u) v) * dehn u = dehn u * dehn v := h1
-    exact h2
-  refine ⟨?_, ?_, dehn_equiv, heq, ?_, ?_, ?_, ?_, ?_⟩
+  refine ⟨?_, ?_, twist_equiv, ?_, twist_prim, ?_,
+    ⟨twists_cube, twists_six, twists_twelve⟩, ?_, ?_⟩
   · intro v
-    refine ⟨hdet v,
-      by simp [dehn, Matrix.trace, Matrix.diag, Fin.sum_univ_two],
-      by apply Matrix.ext; intro i j
-         simp only [Matrix.mul_apply, Matrix.sub_apply, Matrix.one_apply, Matrix.zero_apply,
-           Fin.sum_univ_two, dehn_val]
-         fin_cases i <;> fin_cases j <;>
-           (simp only [Fin.zero_eta, Fin.mk_one, Fin.isValue, Fin.val_zero, Fin.val_one, ↓reduceIte,
-              zero_ne_one, one_ne_zero]; ring),
-      by apply Prod.ext <;> (simp [dehn, act2]; ring)⟩
+    refine ⟨twist_det v, ?_, ?_, ?_⟩
+    · simp [Matrix.trace, Matrix.diag, Fin.sum_univ_two, dehn] <;> ring
+    · ext i j
+      fin_cases i <;> fin_cases j <;>
+        (simp only [Matrix.mul_apply, Fin.sum_univ_two, Matrix.sub_apply, Matrix.zero_apply];
+         simp [Matrix.one_apply, dehn] <;> ring)
+    · rw [twist_formula]
+      simp [symp, mul_comm v.1 v.2]
   · intro v x y
-    exact ⟨by apply Prod.ext <;> (simp only [dehn_val, act2, symp, Fin.isValue, Fin.val_zero, Fin.val_one]; ring),
-           by simp only [dehn_val, act2, symp, Fin.isValue, Fin.val_zero, Fin.val_one]; ring⟩
-  · intro u v hv
-    simp only [hurwitz, isPrim] at hv ⊢
-    rw [gcd_of_sl2 (dehn u) (hdet u) v, hv]
+    refine ⟨twist_formula v x, ?_⟩
+    simp only [twist_formula, symp]
+    ring
+  · intro u v
+    exact twist_equiv (dehn u) v (twist_det u)
   · rintro ⟨u, v, w⟩
-    simp only [sigma1, sigma2, hurwitz]
-    have hbraid : act2 (dehn (act2 (dehn u) v)) (act2 (dehn u) w) = act2 (dehn u) (act2 (dehn v) w) := by
-      rw [← act2_mul, dehn_equiv (dehn u) v (hdet u), act2_mul]
-    rw [hbraid]
-  · have h3 : (dehn e1 * dehn e2) ^ 3 = -(1 : Matrix (Fin 2) (Fin 2) ℤ) := by
-      apply Matrix.ext; intro i j
-      fin_cases i <;> fin_cases j <;> decide
-    have h6 : (dehn e1 * dehn e2) ^ 6 = 1 := by
-      rw [show (6 : ℕ) = 3 * 2 by rfl, pow_mul, h3]; simp
-    have h12 : (dehn e1 * dehn e2) ^ 12 = 1 := by
-      rw [show (12 : ℕ) = 6 * 2 by rfl, pow_mul, h6]; simp
-    exact ⟨h3, h6, h12⟩
-  · refine ⟨by decide, ?_, ?_⟩
-    · intro v hv
-      have hmem : v = e1 ∨ v = e2 := by
-        simp only [k3Cycles, List.mem_flatten, List.mem_replicate] at hv
-        rcases hv with ⟨l, ⟨_, rfl⟩, hl⟩
-        simpa using hl
-      rcases hmem with rfl | rfl <;> simp [isPrim, e1, e2]
-    · have hpair : ∀ (l : List (ℤ × ℤ)),
-          monoProd ([e1, e2] ++ l) = (dehn e1 * dehn e2) * monoProd l := fun l => by
-        simp [monoProd, Matrix.mul_assoc]
-      have hrep : ∀ n : ℕ, monoProd (List.replicate n [e1, e2]).flatten = (dehn e1 * dehn e2) ^ n := by
-        intro n; induction n with
-        | zero => simp [monoProd]
-        | succ k ih =>
-          rw [List.replicate_succ, List.flatten_cons, hpair, ih, pow_succ']
-      rw [k3Cycles, hrep 12]
-      have h3 : (dehn e1 * dehn e2) ^ 3 = -(1 : Matrix (Fin 2) (Fin 2) ℤ) := by
-        apply Matrix.ext; intro i j; fin_cases i <;> fin_cases j <;> decide
-      rw [show (12 : ℕ) = 3 * 4 by rfl, pow_mul, h3, show (4 : ℕ) = 2 * 2 by rfl, pow_mul,
-        neg_one_sq, one_pow]
+    exact twist_braid u v w
+  · refine ⟨by rfl, ?_, (cycles_prod 12).trans twists_twelve⟩
+    intro v hv
+    have hm : v = e1 ∨ v = e2 := by
+      simpa [k3Cycles, or_assoc, or_left_comm, or_comm] using hv
+    rcases hm with rfl | rfl <;> rfl
   · intro u v x
-    simp only [hurwitz]
+    simp only [hurwitz, twist_formula]
     constructor
     · rintro ⟨a, b, rfl⟩
-      refine ⟨b, a - b * symp u v, ?_⟩
-      apply Prod.ext <;> (simp only [dehn_val, act2, symp, Fin.isValue, Fin.val_zero, Fin.val_one]; ring)
+      exact ⟨b, a - b * symp u v, by apply Prod.ext <;> dsimp <;> ring⟩
     · rintro ⟨c, d, rfl⟩
-      refine ⟨d + c * symp u v, c, ?_⟩
-      apply Prod.ext <;> (simp only [dehn_val, act2, symp, Fin.isValue, Fin.val_zero, Fin.val_one]; ring)
+      exact ⟨c * symp u v + d, c, by apply Prod.ext <;> dsimp <;> ring⟩
