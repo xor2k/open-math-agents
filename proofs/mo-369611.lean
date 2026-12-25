@@ -1,61 +1,62 @@
 import OMAStatements.S_mo_369611
-import Mathlib
 
 open OMA.S_mo_369611
 
 theorem OMA.solution : type_of% @OMA.S_mo_369611.main := by
   intro k _
   refine ⟨?_, ?_, ?_⟩
-  · intro HYn HDn HZn1 HYn1 _ _ _ _ _ _ _ _ iStar delta fStar hex1 hex2
-    have hiff : Function.Surjective iStar ↔ delta = 0 := by
+  · intro HYn HDn HZn1 HYn1 _ _ _ _ _ _ _ _ iStar delta fStar hi hf
+    have hs : Function.Surjective iStar ↔ delta = 0 := by
       constructor
-      · intro hsurj
-        ext x
-        obtain ⟨y, rfl⟩ := hsurj x
-        have hmem : iStar y ∈ delta.ker := by
-          rw [← hex1]
-          exact LinearMap.mem_range_self iStar y
-        exact hmem
-      · intro hd x
-        have hmem : x ∈ iStar.range := by
-          rw [hex1, hd, LinearMap.ker_zero]
-          trivial
-        exact hmem
-    have hinj : Function.Injective fStar → Function.Surjective iStar := by
-      intro hf
-      rw [hiff]
-      ext x
-      have hmem : delta x ∈ fStar.ker := by
-        rw [← hex2]
-        exact LinearMap.mem_range_self delta x
-      exact hf (by simpa [LinearMap.mem_ker] using hmem)
-    exact ⟨hiff, hinj, fun hsub => hinj fun a b _ => Subsingleton.elim a b⟩
-  · intro H _ _ r d hd hsurj c n hn
-    have hdim : ∀ m, d m = d 0 + m := by
-      intro m
-      induction m with
+      · intro h
+        ext y
+        obtain ⟨x, hx⟩ := h y
+        have hy : y ∈ iStar.range := ⟨x, hx⟩
+        rw [hi] at hy
+        simpa only [LinearMap.zero_apply] using LinearMap.mem_ker.mp hy
+      · intro h y
+        have hy : y ∈ delta.ker := LinearMap.mem_ker.mpr (by simp [h])
+        rw [← hi] at hy
+        exact hy
+    refine ⟨hs, ?_, ?_⟩
+    · intro h
+      apply hs.mpr
+      ext y
+      have hy : delta y ∈ delta.range := ⟨y, rfl⟩
+      rw [hf] at hy
+      have hz := h ((LinearMap.mem_ker.mp hy).trans fStar.map_zero.symm)
+      simpa only [LinearMap.zero_apply] using hz
+    · intro h
+      apply hs.mpr
+      ext y
+      exact h.elim _ _
+  · intro H _ _ r d hd hr
+    have dim_eq (i : ℕ) : d i = d 0 + i := by
+      induction i with
       | zero => simp
-      | succ m ih => rw [hd m, ih]; omega
-    have haux : ∀ m, d 0 + m ≤ n → Function.Surjective (chainMap H r n m) := by
-      intro m hm
-      induction m with
-      | zero => exact Function.surjective_id
-      | succ m ih =>
-        have hr : Function.Surjective (r m n) := hsurj m n (by rw [hdim (m + 1)]; omega)
-        exact (ih (by omega)).comp hr
-    exact haux (c + 1) (by omega)
-  · let g : (Fin 2 → k) →ₗ[k] (Fin 2 → k) := 0
-    let f : (Fin 2 → k) →ₗ[k] (Fin 1 → k) :=
-      { toFun := fun v _ => v 0
+      | succ i ih => rw [hd i, ih, Nat.add_assoc]
+    have chain (i n : ℕ) (hn : d i ≤ n) :
+        Function.Surjective (chainMap H r n i) := by
+      induction i with
+      | zero => exact fun x => ⟨x, rfl⟩
+      | succ i ih =>
+        have hi : d i ≤ n := by
+          rw [hd i] at hn
+          omega
+        exact (ih hi).comp (hr i n hn)
+    intro c n hn
+    apply chain
+    rw [dim_eq (c + 1)]
+    omega
+  · let f : (Fin 2 → k) →ₗ[k] (Fin 1 → k) :=
+      { toFun := fun x _ => x 0
         map_add' := fun _ _ => rfl
         map_smul' := fun _ _ => rfl }
-    refine ⟨g, f, ?_, ?_⟩
-    · intro w
-      refine ⟨fun _ => w 0, ?_⟩
-      funext i
-      rw [Fin.eq_zero i]
-      rfl
-    · intro hsurj
-      obtain ⟨v, hv⟩ := hsurj (fun _ => (1 : k))
-      have h0 := congrFun hv 0
-      simp [g, f] at h0
+    refine ⟨0, f, ?_, ?_⟩
+    · intro y
+      exact ⟨fun _ => y 0, funext fun j => congrArg y (Subsingleton.elim 0 j)⟩
+    · intro h
+      obtain ⟨x, hx⟩ := h (fun _ => 1)
+      have hz : (0 : k) = 1 := by
+        simpa [f] using congrFun hx (0 : Fin 1)
+      exact zero_ne_one hz

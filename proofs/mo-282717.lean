@@ -1,47 +1,52 @@
 import OMAStatements.S_mo_282717
-import Mathlib
+
+open OMA.S_mo_282717
 
 theorem OMA.solution : type_of% @OMA.S_mo_282717.main := by
   constructor
-  · intro F _ n d₁ d₂ P Q hPQ hQP
-    have hdiag : Matrix.diagonal d₁ * Matrix.diagonal d₂ =
+  · intro F _ n d₁ d₂ P Q _ hQP
+    have hcomm : Matrix.diagonal d₁ * Matrix.diagonal d₂ =
         Matrix.diagonal d₂ * Matrix.diagonal d₁ := by
-      simp only [Matrix.diagonal_mul_diagonal]
-      congr 1; funext i; ring
-    calc (P * Matrix.diagonal d₁ * Q) * (P * Matrix.diagonal d₂ * Q)
-        = P * Matrix.diagonal d₁ * (Q * P) * Matrix.diagonal d₂ * Q := by simp only [Matrix.mul_assoc]
-      _ = P * (Matrix.diagonal d₁ * Matrix.diagonal d₂) * Q := by rw [hQP, Matrix.mul_one]; simp only [Matrix.mul_assoc]
-      _ = P * (Matrix.diagonal d₂ * Matrix.diagonal d₁) * Q := by rw [hdiag]
-      _ = P * Matrix.diagonal d₂ * (Q * P) * Matrix.diagonal d₁ * Q := by rw [hQP, Matrix.mul_one]; simp only [Matrix.mul_assoc]
-      _ = (P * Matrix.diagonal d₂ * Q) * (P * Matrix.diagonal d₁ * Q) := by simp only [Matrix.mul_assoc]
-  · intro F _ d hns
-    dsimp only
-    have hmul : ∀ a₁ b₁ a₂ b₂ : F,
-        (!![a₁, b₁ * d; b₁, a₁] : Matrix (Fin 2) (Fin 2) F) * !![a₂, b₂ * d; b₂, a₂] =
-          !![a₁ * a₂ + d * b₁ * b₂, (a₁ * b₂ + a₂ * b₁) * d; a₁ * b₂ + a₂ * b₁, a₁ * a₂ + d * b₁ * b₂] := by
-      intro a₁ b₁ a₂ b₂
-      ext i j; fin_cases i <;> fin_cases j <;>
-        simp only [Fin.zero_eta, Fin.mk_one, Fin.isValue, Matrix.mul_apply, Fin.sum_univ_two,
-          Matrix.of_apply, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons] <;> ring
-    refine ⟨hmul, fun a₁ b₁ a₂ b₂ ↦ ?_, fun a b ↦ ?_, fun a b hab ↦ ?_⟩
-    · rw [hmul, hmul]
-      ext i j; fin_cases i <;> fin_cases j <;>
-        simp only [Fin.zero_eta, Fin.mk_one, Fin.isValue, Matrix.of_apply,
-          Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons] <;> ring
-    · rw [Matrix.det_fin_two]; simp; ring
-    · have hne : a ^ 2 - d * b ^ 2 ≠ 0 := by
-        intro h0
-        rcases hab with ha | hb
-        · have hb0 : b ≠ 0 := fun hb0 ↦ ha (by
-            rw [hb0] at h0; simpa using h0)
-          apply hns (a / b)
-          field_simp [hb0]; linear_combination h0
-        · apply hns (a / b)
-          field_simp [hb]; linear_combination h0
-      refine ⟨hne, ?_⟩
+      rw [Matrix.diagonal_mul_diagonal, Matrix.diagonal_mul_diagonal]
+      congr 1
+      funext i
+      exact mul_comm _ _
+    simp only [mul_assoc, ← mul_assoc Q P, hQP, one_mul]
+    rw [← mul_assoc (Matrix.diagonal d₁), ← mul_assoc (Matrix.diagonal d₂)
+      (Matrix.diagonal d₁), hcomm]
+  · intro F _ d hd
+    dsimp
+    let M : F → F → Matrix (Fin 2) (Fin 2) F := fun a b ↦ !![a, b * d; b, a]
+    have hmul (a b c e : F) :
+        M a b * M c e = M (a * c + d * b * e) (a * e + c * b) := by
+      ext i j
+      fin_cases i <;> fin_cases j <;> simp [M, Matrix.mul_apply, Fin.sum_univ_two] <;> ring <;> simp
+    refine ⟨hmul, ?_, ?_, ?_⟩
+    · intro a b c e
+      change M a b * M c e = M c e * M a b
+      rw [hmul, hmul]
+      congr 1 <;> ring <;> simp
+    · intro a b
+      rw [Matrix.det_fin_two]
+      simp
+      ring
+    · intro a b hab
+      let s := a ^ 2 - d * b ^ 2
+      have hs : s ≠ 0 := by
+        intro hz
+        have hsq : a ^ 2 = d * b ^ 2 := sub_eq_zero.mp hz
+        by_cases hb : b = 0
+        · have ha : a = 0 := by
+            by_contra ha
+            exact pow_ne_zero 2 ha (by simpa [hb] using hsq)
+          exact hab.elim (fun h => h ha) (fun h => h hb)
+        · apply hd (a / b)
+          rw [div_pow, div_eq_iff (pow_ne_zero _ hb), hsq]
+      refine ⟨hs, ?_⟩
+      change M a b * (s⁻¹ • M a (-b)) = 1
       rw [Matrix.mul_smul, hmul]
-      ext i j; fin_cases i <;> fin_cases j <;>
-        simp only [Fin.zero_eta, Fin.mk_one, Fin.isValue, Matrix.smul_apply, Matrix.of_apply,
-          Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.head_cons, Matrix.one_apply,
-          smul_eq_mul, ↓reduceIte, show (0 : Fin 2) ≠ 1 by decide,
-          show (1 : Fin 2) ≠ 0 by decide] <;> field_simp [hne] <;> ring
+      have h₁ : a * a + d * b * -b = s := by dsimp [s]; ring
+      have h₂ : a * -b + a * b = 0 := by ring
+      rw [h₁, h₂]
+      ext i j
+      fin_cases i <;> fin_cases j <;> simp [M, hs, Matrix.one_apply]

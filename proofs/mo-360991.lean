@@ -12,85 +12,71 @@ the general Mirzakhani asymptotic and its ergodic-theoretic proof on M_(g,n)
 are not formalized.
 -/
 
-open OMA.S_mo_360991
+-- Shorter proof by KoaOkano.
+open Finset
+
+private def pairBox (n : ℕ) := Ioc 0 n ×ˢ Ioc 0 n
+
+private theorem size (n : ℕ) : (pairBox n).card = n^2 := by
+  simp [pairBox, pow_two]
+
+private def loss (n s : ℕ) := ∑ d ∈ Ico 2 (s+1), (n/d)^2
+
+-- A telescoping upper bound, with denominators cleared.
+private theorem estimate (n s : ℕ) (hs : 2 ≤ s) :
+    4*s*loss n s + 4*n^2 ≤ 3*s*n^2 := by
+  induction s, hs using Nat.le_induction with
+  | base =>
+    have h := Nat.pow_le_pow_left (show 2*(n/2) ≤ n from Nat.mul_div_le n 2) 2
+    have e : loss n 2 = (n/2)^2 := by simp [loss]
+    rw [e]
+    nlinarith
+  | succ s hs ih =>
+    have e : loss n (s+1) = loss n s + (n/(s+1))^2 := by
+      unfold loss
+      rw [sum_Ico_succ_top (by omega : 2 ≤ s+1)]
+    have h := Nat.pow_le_pow_left (Nat.mul_div_le n (s+1)) 2
+    have aux : 4*loss n s + 4*(s+1)*(n/(s+1))^2 ≤ 3*n^2 := by
+      apply Nat.le_of_mul_le_mul_left _ (by omega : 0 < s)
+      nlinarith [mul_nonneg (show 0 ≤ s+1 by omega) (Nat.zero_le ((n/(s+1))^2))]
+    rw [e]
+    nlinarith
 
 theorem OMA.solution : type_of% @OMA.S_mo_360991.main := by
   intro n
-  classical
-  set S := Finset.Ioc 0 n ×ˢ Finset.Ioc 0 n with hS
-  have hScard : S.card = n ^ 2 := by simp [hS, sq]
-  have hbasel : ∀ m : ℕ, ∑ d ∈ Finset.Icc 2 (m + 2), (1 : ℝ) / (d : ℝ) ^ 2 ≤ 3 / 4 - 1 / ((m : ℝ) + 2) := by
-    intro m
-    induction m with
-    | zero => norm_num
-    | succ m ih =>
-      rw [show m + 1 + 2 = (m + 2) + 1 from rfl, Finset.sum_Icc_succ_top (by omega)]
-      have hpos : (0 : ℝ) < (m : ℝ) + 2 := by positivity
-      have hstep : (1 : ℝ) / (((m + 2 + 1 : ℕ) : ℝ)) ^ 2 ≤ 1 / ((m : ℝ) + 2) - 1 / (((m + 1 : ℕ) : ℝ) + 2) := by
-        push_cast
-        rw [div_sub_div _ _ (by positivity) (by positivity), div_le_div_iff₀ (by positivity) (by positivity)]
-        nlinarith
-      linarith
-  have hsum : ∑ d ∈ Finset.Icc 2 n, ((n / d : ℕ) : ℝ) ^ 2 ≤ 3 / 4 * (n : ℝ) ^ 2 := by
-    rcases Nat.lt_or_ge n 2 with h | h
-    · rw [Finset.Icc_eq_empty (by omega)]; simp
-    · obtain ⟨m, rfl⟩ : ∃ m, n = m + 2 := ⟨n - 2, by omega⟩
-      calc ∑ d ∈ Finset.Icc 2 (m + 2), (((m + 2) / d : ℕ) : ℝ) ^ 2
-          ≤ ∑ d ∈ Finset.Icc 2 (m + 2), ((m + 2 : ℕ) : ℝ) ^ 2 * (1 / (d : ℝ) ^ 2) := by
-            apply Finset.sum_le_sum
-            intro d hd
-            have h1 : (((m + 2) / d : ℕ) : ℝ) ≤ ((m + 2 : ℕ) : ℝ) / (d : ℝ) := Nat.cast_div_le
-            have h2 : (0 : ℝ) ≤ (((m + 2) / d : ℕ) : ℝ) := Nat.cast_nonneg _
-            calc (((m + 2) / d : ℕ) : ℝ) ^ 2 ≤ (((m + 2 : ℕ) : ℝ) / (d : ℝ)) ^ 2 := by
-                  exact pow_le_pow_left₀ h2 h1 2
-              _ = ((m + 2 : ℕ) : ℝ) ^ 2 * (1 / (d : ℝ) ^ 2) := by rw [div_pow]; ring
-        _ = ((m + 2 : ℕ) : ℝ) ^ 2 * ∑ d ∈ Finset.Icc 2 (m + 2), (1 : ℝ) / (d : ℝ) ^ 2 := by
-            rw [Finset.mul_sum]
-        _ ≤ ((m + 2 : ℕ) : ℝ) ^ 2 * (3 / 4) := by
-            apply mul_le_mul_of_nonneg_left _ (by positivity)
-            have := hbasel m
-            have hp : (0 : ℝ) < 1 / ((m : ℝ) + 2) := by positivity
-            linarith
-        _ = 3 / 4 * ((m + 2 : ℕ) : ℝ) ^ 2 := by ring
-  have hsub : S.filter (fun x : ℕ × ℕ => ¬ Nat.Coprime x.1 x.2) ⊆
-      (Finset.Icc 2 n).biUnion (fun d => S.filter (fun x : ℕ × ℕ => d ∣ x.1 ∧ d ∣ x.2)) := by
-    intro x hx
-    rw [Finset.mem_filter] at hx
-    obtain ⟨hxS, hnc⟩ := hx
-    rw [hS, Finset.mem_product, Finset.mem_Ioc, Finset.mem_Ioc] at hxS
-    rw [Finset.mem_biUnion]
-    refine ⟨Nat.gcd x.1 x.2, ?_, ?_⟩
-    · rw [Finset.mem_Icc]
-      have hg1 : Nat.gcd x.1 x.2 ≠ 1 := hnc
-      have hg0 : 0 < Nat.gcd x.1 x.2 := Nat.gcd_pos_of_pos_left _ hxS.1.1
-      have hgle : Nat.gcd x.1 x.2 ≤ x.1 := Nat.gcd_le_left _ hxS.1.1
-      omega
-    · rw [Finset.mem_filter]
-      exact ⟨by rw [hS, Finset.mem_product, Finset.mem_Ioc, Finset.mem_Ioc]; exact hxS,
-        Nat.gcd_dvd_left _ _, Nat.gcd_dvd_right _ _⟩
-  have hcardd : ∀ d : ℕ, (S.filter (fun x : ℕ × ℕ => d ∣ x.1 ∧ d ∣ x.2)).card = (n / d) ^ 2 := by
-    intro d
-    rw [hS, Finset.filter_product (fun a : ℕ => d ∣ a) (fun a : ℕ => d ∣ a), Finset.card_product,
-      Nat.Ioc_filter_dvd_card_eq_div, sq]
-  have hnon : ((S.filter (fun x : ℕ × ℕ => ¬ Nat.Coprime x.1 x.2)).card : ℝ) ≤ 3 / 4 * (n : ℝ) ^ 2 := by
-    have h1 := (Finset.card_le_card hsub).trans Finset.card_biUnion_le
-    simp only [hcardd] at h1
-    have h2 : ((S.filter (fun x : ℕ × ℕ => ¬ Nat.Coprime x.1 x.2)).card : ℝ) ≤
-        ((∑ d ∈ Finset.Icc 2 n, (n / d) ^ 2 : ℕ) : ℝ) := by exact_mod_cast h1
-    push_cast at h2
-    linarith
-  have hsplit : (S.filter (fun x : ℕ × ℕ => Nat.Coprime x.1 x.2)).card +
-      (S.filter (fun x : ℕ × ℕ => ¬ Nat.Coprime x.1 x.2)).card = S.card := by
-    simp only [Finset.card_filter]
-    rw [← Finset.sum_add_distrib, Finset.card_eq_sum_ones]
-    apply Finset.sum_congr rfl
-    intro x _
-    by_cases h : Nat.Coprime x.1 x.2 <;> simp [h]
-  have hpc : primCount n = (S.filter (fun x : ℕ × ℕ => Nat.Coprime x.1 x.2)).card := rfl
-  rw [hScard] at hsplit
-  constructor
-  · have h3 : ((primCount n : ℕ) : ℝ) + ((S.filter (fun x : ℕ × ℕ => ¬ Nat.Coprime x.1 x.2)).card : ℝ)
-        = (n : ℝ) ^ 2 := by rw [hpc]; exact_mod_cast hsplit
-    have h4 : ((n ^ 2 : ℕ) : ℝ) ≤ ((4 * primCount n : ℕ) : ℝ) := by push_cast; linarith
-    exact_mod_cast h4
-  · rw [hpc]; omega
+  let good (p : ℕ × ℕ) := p.1.Coprime p.2
+  change n^2 ≤ 4 * ((pairBox n).filter good).card ∧ ((pairBox n).filter good).card ≤ n^2
+  refine ⟨?_, (card_filter_le _ _).trans_eq (size n)⟩
+  let scaled (d : ℕ) := (pairBox (n/d)).image (fun z => (d*z.1,d*z.2))
+  have chunk (a d : ℕ) (ha : a ∈ Ioc 0 n) (hd : 0 < d) (h : d ∣ a) :
+      a/d ∈ Ioc 0 (n/d) := by
+    obtain ⟨pos,le⟩ := mem_Ioc.mp ha
+    exact mem_Ioc.mpr ⟨Nat.div_pos (Nat.le_of_dvd pos h) hd, Nat.div_le_div_right le⟩
+  have sub : ((pairBox n).filter (fun p => ¬good p)) ⊆ (Ico 2 (n+1)).biUnion scaled := by
+    rintro ⟨a,b⟩ h
+    obtain ⟨h₁,h₂⟩ := mem_filter.mp h
+    obtain ⟨ha,hb⟩ := mem_product.mp h₁
+    have pos : 0 < a.gcd b := Nat.gcd_pos_of_pos_left b (mem_Ioc.mp ha).1
+    have da := Nat.gcd_dvd_left a b
+    have db := Nat.gcd_dvd_right a b
+    have le : a.gcd b ≤ n := (Nat.le_of_dvd (mem_Ioc.mp ha).1 da).trans (mem_Ioc.mp ha).2
+    change ¬ a.gcd b = 1 at h₂
+    refine mem_biUnion.mpr ⟨a.gcd b,mem_Ico.mpr ⟨by omega,by omega⟩,?_⟩
+    exact mem_image.mpr ⟨(a/(a.gcd b),b/(a.gcd b)),
+      mem_product.mpr ⟨chunk _ _ ha pos da,chunk _ _ hb pos db⟩,
+      Prod.ext (Nat.mul_div_cancel' da) (Nat.mul_div_cancel' db)⟩
+  have small : ((pairBox n).filter (fun p => ¬good p)).card ≤ loss n n := by
+    refine (card_le_card sub).trans (card_biUnion_le.trans (sum_le_sum ?_))
+    intro i _
+    exact card_image_le.trans_eq (size _)
+  have cnt := card_filter_add_card_filter_not (s := pairBox n) good
+  rw [size] at cnt
+  have aux : 4*loss n n ≤ 3*n^2 := by
+    by_cases h : 2 ≤ n
+    · apply Nat.le_of_mul_le_mul_left _ (by omega : 0 < n)
+      nlinarith [estimate n n h]
+    · have e : loss n n = 0 := by
+        unfold loss
+        rw [Ico_eq_empty_of_le (by omega : n+1 ≤ 2),sum_empty]
+      simp [e]
+  omega

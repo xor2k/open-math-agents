@@ -1,71 +1,76 @@
 import OMAStatements.S_mo_177854
-import Mathlib
-
-open OMA.S_mo_177854
 
 theorem OMA.solution : type_of% @OMA.S_mo_177854.main := by
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) stereoInv lands on S^n \ {N} and is right inverse to stereoFwd
-    intro n p
-    dsimp only
+  · intro n p
+    dsimp only [OMA.S_mo_177854.stereoInv, OMA.S_mo_177854.stereoFwd]
     set s : ℝ := ∑ i : Fin n, p i ^ 2
-    have hs_nn : 0 ≤ s := Finset.sum_nonneg fun i _ => sq_nonneg _
-    have hd_pos : 0 < 1 + s := by linarith
-    have hsphere : (∑ i : Fin n, (2 * p i / (1 + s)) ^ 2) + ((s - 1) / (1 + s)) ^ 2 = 1 := by
-      have hsum : (∑ i : Fin n, (2 * p i / (1 + s)) ^ 2) = 4 * s / (1 + s) ^ 2 := by
-        calc ∑ i : Fin n, (2 * p i / (1 + s)) ^ 2
-            = ∑ i : Fin n, (4 / (1 + s) ^ 2) * p i ^ 2 := Finset.sum_congr rfl fun i _ => by
-                field_simp [hd_pos.ne']; ring
-          _ = (4 / (1 + s) ^ 2) * s := (Finset.mul_sum _ _ _).symm
-          _ = 4 * s / (1 + s) ^ 2 := by ring
-      rw [hsum]; field_simp [hd_pos.ne']; ring
-    have hlt1 : (stereoInv p).2 < 1 := by
-      unfold stereoInv; dsimp only
-      rw [div_lt_one hd_pos]; linarith
-    have hfwd : stereoFwd (stereoInv p).1 (stereoInv p).2 = p := funext fun i => by
-      unfold stereoFwd stereoInv; dsimp only
-      have h1mz : 1 - (s - 1) / (1 + s) = 2 / (1 + s) := by field_simp [hd_pos.ne']; ring
-      rw [h1mz]; dsimp only [s]; field_simp [hd_pos.ne']
-    exact ⟨hsphere, hlt1, hfwd⟩
-  · -- (2) stereoInv 0 = (0, -1)
-    intro n; unfold stereoInv; simp; rfl
-  · -- (3) stereoInv is left inverse to stereoFwd on S^n \ {N}
-    intro n x z hsph hz1
-    have h1mz : 1 - z ≠ 0 := sub_ne_zero.mpr hz1.symm
-    have hsx : ∑ i : Fin n, x i ^ 2 = 1 - z ^ 2 := by linarith
-    have hsum : ∑ i : Fin n, (stereoFwd x z i) ^ 2 = (1 + z) / (1 - z) := by
-      calc ∑ i : Fin n, (x i / (1 - z)) ^ 2
-          = ∑ i : Fin n, (1 / (1 - z) ^ 2) * x i ^ 2 := Finset.sum_congr rfl fun i _ => by
-              field_simp [h1mz]
-        _ = (1 / (1 - z) ^ 2) * (1 - z ^ 2) := by rw [← Finset.mul_sum, hsx]
-        _ = (1 + z) / (1 - z) := by field_simp [h1mz]; ring
-    have h1ps : 1 + (1 + z) / (1 - z) = 2 / (1 - z) := by field_simp [h1mz]; ring
-    unfold stereoInv; dsimp only
-    rw [hsum, h1ps]
-    apply Prod.ext
-    · funext i; unfold stereoFwd; field_simp [h1mz]
-    · field_simp [h1mz]; ring
-  · -- (4) Radial Thom-Pontryagin cutoff min 1 (r / eps)
-    intro ε r hε
-    dsimp only
-    refine ⟨fun hr => ⟨le_min zero_le_one (div_nonneg hr hε.le), min_le_left _ _⟩,
-      by rw [zero_div, min_eq_right zero_le_one],
-      fun hge => min_eq_left ((one_le_div hε).mpr hge),
-      fun hlt => lt_of_le_of_lt (min_le_right _ _) ((div_lt_one hε).mpr hlt)⟩
-  · -- (5) Normal framing splitting from right inverse L o R = id
-    intro V W _ _ _ _ _ _ L R hLR
-    have hker : ∀ v : V, v - R (L v) ∈ LinearMap.ker L := fun v => by
-      rw [LinearMap.mem_ker, map_sub, hLR, sub_self]
-    have hinf : LinearMap.ker L ⊓ LinearMap.range R = ⊥ := by
-      rw [Submodule.eq_bot_iff]
-      rintro v ⟨hv1, w, rfl⟩
-      have hw0 : L (R w) = 0 := hv1
-      rw [hLR] at hw0
-      rw [hw0, map_zero]
-    have hsurj : Function.Surjective L := fun w => ⟨R w, hLR w⟩
-    have hrg : LinearMap.range L = ⊤ := LinearMap.range_eq_top.mpr hsurj
-    have hdim : Module.finrank ℝ (LinearMap.ker L) + Module.finrank ℝ W = Module.finrank ℝ V := by
-      have hrn := LinearMap.finrank_range_add_finrank_ker L
-      rw [hrg, finrank_top] at hrn
+    have hs : 0 ≤ s := Finset.sum_nonneg fun i _ => sq_nonneg (p i)
+    have h1s : 0 < 1 + s := by linarith
+    refine ⟨?_, ?_, ?_⟩
+    · have hsum : ∑ i : Fin n, (2 * p i / (1 + s)) ^ 2 = 4 * s / (1 + s) ^ 2 := by
+        calc
+          ∑ i : Fin n, (2 * p i / (1 + s)) ^ 2
+              = ∑ i : Fin n, 4 * p i ^ 2 / (1 + s) ^ 2 := by
+                  refine Finset.sum_congr rfl fun i _ => ?_
+                  rw [div_pow]
+                  ring
+          _ = (∑ i : Fin n, 4 * p i ^ 2) / (1 + s) ^ 2 := by
+                  rw [Finset.sum_div]
+          _ = 4 * s / (1 + s) ^ 2 := by
+                  rw [← Finset.mul_sum]
+      rw [hsum]
+      field_simp [h1s.ne']
+      ring
+    · rw [div_lt_one h1s]
+      linarith
+    · funext i
+      dsimp only [OMA.S_mo_177854.stereoFwd]
+      field_simp [h1s.ne']
+      ring
+  · intro n
+    simp [OMA.S_mo_177854.stereoInv]
+    rfl
+  · intro n x z hsum hz
+    dsimp only [OMA.S_mo_177854.stereoInv, OMA.S_mo_177854.stereoFwd]
+    have h1z : 1 - z ≠ 0 := sub_ne_zero.mpr hz.symm
+    have hs : ∑ i : Fin n, (x i / (1 - z)) ^ 2 = (1 + z) / (1 - z) := by
+      have hx : ∑ i : Fin n, x i ^ 2 = 1 - z ^ 2 := by linarith
+      calc
+        ∑ i : Fin n, (x i / (1 - z)) ^ 2
+            = ∑ i : Fin n, x i ^ 2 / (1 - z) ^ 2 := by
+                congr 1; ext i; rw [div_pow]
+        _ = (∑ i : Fin n, x i ^ 2) / (1 - z) ^ 2 := by
+                rw [Finset.sum_div]
+        _ = (1 - z ^ 2) / (1 - z) ^ 2 := by rw [hx]
+        _ = (1 + z) / (1 - z) := by
+                field_simp [h1z]
+                ring
+    rw [hs]
+    refine Prod.ext ?_ ?_
+    · funext i
+      field_simp [h1z]
+      ring
+    · field_simp [h1z]
+      ring
+  · intro ε r hε
+    refine ⟨fun hr => ⟨le_min (by norm_num) (div_nonneg hr hε.le), min_le_left _ _⟩,
+      by simp,
+      fun h => min_eq_left ((one_le_div hε).mpr h),
+      fun h => min_lt_of_right_lt ((div_lt_one hε).mpr h)⟩
+  · intro V W _ _ _ _ _ _ L R hLR
+    refine ⟨?_, ?_, ?_⟩
+    · intro v
+      simp [LinearMap.mem_ker, hLR]
+    · ext v
+      simp only [Submodule.mem_inf, LinearMap.mem_ker, LinearMap.mem_range, Submodule.mem_bot]
+      constructor
+      · rintro ⟨hv, w, rfl⟩
+        rw [hLR] at hv
+        simp [hv]
+      · rintro rfl
+        exact ⟨map_zero L, 0, map_zero R⟩
+    · have hsurj : Function.Surjective L := fun w => ⟨R w, hLR w⟩
+      have h := LinearMap.finrank_range_add_finrank_ker L
+      rw [LinearMap.range_eq_top.mpr hsurj, finrank_top] at h
       omega
-    exact ⟨hker, hinf, hdim⟩

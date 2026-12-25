@@ -1,93 +1,64 @@
 import OMAStatements.S_mo_483237
-import Mathlib
 
 open OMA.S_mo_483237
+open Set Function Topology
 
 theorem OMA.solution : type_of% @OMA.S_mo_483237.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
-  · intro U Xbar Xtil _ _ _ j f hj hf ⟨g, hgcont, hfg, hgf⟩
-    let jtil0 : U → Xtil := fun u => (g ⟨j u, ⟨u, rfl⟩⟩).1
-    have hfcomp : f ∘ jtil0 = j := funext fun u => hfg ⟨j u, ⟨u, rfl⟩⟩
-    have hrange0 : Set.range jtil0 = f ⁻¹' Set.range j := by
+  · intro U Xbar Xtil _ _ _ j f hj hf hg
+    obtain ⟨g, hgc, hright, hleft⟩ := hg
+    let e : (f ⁻¹' range j) ≃ₜ range j :=
+      { toFun := fun x => ⟨f x.1, x.2⟩
+        invFun := g
+        left_inv := hleft
+        right_inv := fun y => Subtype.ext (hright y)
+        continuous_toFun := (hf.comp continuous_subtype_val).subtype_mk _
+        continuous_invFun := hgc }
+    let l : U → Xtil := fun x => (g ⟨j x, mem_range_self x⟩).1
+    have hl₁ : f ∘ l = j := funext fun x => hright ⟨j x, mem_range_self x⟩
+    have hl₂ : range l = f ⁻¹' range j := by
       ext x
       constructor
-      · rintro ⟨u, rfl⟩
-        exact (g ⟨j u, ⟨u, rfl⟩⟩).2
+      · rintro ⟨a, rfl⟩
+        exact (g ⟨j a, mem_range_self a⟩).2
       · intro hx
-        have ⟨u, hu⟩ := hx
-        refine ⟨u, ?_⟩
-        have heq : (⟨j u, ⟨u, rfl⟩⟩ : Set.range j) = ⟨f x, hx⟩ := Subtype.ext hu
-        change (g ⟨j u, ⟨u, rfl⟩⟩).1 = x
-        rw [heq]
-        exact congrArg Subtype.val (hgf ⟨x, hx⟩)
-    refine ⟨⟨jtil0, ⟨hfcomp, hrange0⟩, ?_⟩, ?_⟩
-    · intro jtil' ⟨hf', _⟩
-      funext u
-      have hmem : jtil' u ∈ f ⁻¹' Set.range j := by
-        change f (jtil' u) ∈ Set.range j
-        have : f (jtil' u) = j u := congrFun hf' u
-        rw [this]
-        exact ⟨u, rfl⟩
-      have heq : (⟨f (jtil' u), hmem⟩ : Set.range j) = ⟨j u, ⟨u, rfl⟩⟩ :=
-        Subtype.ext (congrFun hf' u)
-      have := congrArg Subtype.val (hgf ⟨jtil' u, hmem⟩)
-      rw [heq] at this
-      exact this.symm
-    · intro jtil' hf' hrange'
-      have heq_j : jtil' = jtil0 := by
-        funext u
-        have hmem : jtil' u ∈ f ⁻¹' Set.range j := by
-          change f (jtil' u) ∈ Set.range j
-          have : f (jtil' u) = j u := congrFun hf' u
-          rw [this]
-          exact ⟨u, rfl⟩
-        have heq : (⟨f (jtil' u), hmem⟩ : Set.range j) = ⟨j u, ⟨u, rfl⟩⟩ :=
-          Subtype.ext (congrFun hf' u)
-        have := congrArg Subtype.val (hgf ⟨jtil' u, hmem⟩)
-        rw [heq] at this
-        exact this.symm
-      subst heq_j
-      have hjcont : Continuous jtil0 :=
-        continuous_subtype_val.comp (hgcont.comp (hj.continuous.subtype_mk fun u => ⟨u, rfl⟩))
-      have hinj : Function.Injective jtil0 := fun u v huv => by
-        apply hj.injective
-        have := congrArg f huv
-        simpa [jtil0, hfg] using this
-      have hopen : IsOpenMap jtil0 := by
-        intro s hs
-        have hjs : IsOpen (j '' s) := hj.isOpenMap s hs
-        have heq_im : jtil0 '' s = f ⁻¹' (j '' s) := by
-          ext x
-          constructor
-          · rintro ⟨u, hu, rfl⟩
-            change f (jtil0 u) ∈ j '' s
-            rw [hfg]
-            exact ⟨u, hu, rfl⟩
-          · intro hx
-            obtain ⟨u, hu, hju⟩ := hx
-            have hxpre : x ∈ f ⁻¹' Set.range j := ⟨u, hju⟩
-            refine ⟨u, hu, ?_⟩
-            have heq : (⟨j u, ⟨u, rfl⟩⟩ : Set.range j) = ⟨f x, hxpre⟩ := Subtype.ext hju
-            change (g ⟨j u, ⟨u, rfl⟩⟩).1 = x
-            rw [heq]
-            exact congrArg Subtype.val (hgf ⟨x, hxpre⟩)
-        rw [heq_im]
-        exact hjs.preimage hf
-      have hoe : Topology.IsOpenEmbedding jtil0 :=
-        Topology.IsOpenEmbedding.of_continuous_injective_isOpenMap hjcont hinj hopen
-      have hcomp_eq : (Set.range jtil0)ᶜ = f ⁻¹' (Set.range j)ᶜ := by
-        rw [hrange0]; rfl
-      refine ⟨hoe, hoe.isOpen_range.isClosed_compl, hcomp_eq, fun hdense => ?_⟩
-      exact hdense.interior_compl
-  · intro Xbar Xtil _ _ f hcomp hf hsurj
-    refine ⟨?_⟩
-    have : f '' Set.univ = Set.univ := Set.image_univ_of_surjective hsurj
-    rw [← this]
-    exact hcomp.isCompact_univ.image hf
+        have hmem := hx
+        change f x ∈ range j at hmem
+        obtain ⟨a, ha⟩ := hmem
+        refine ⟨a, ?_⟩
+        change (g ⟨j a, mem_range_self a⟩).1 = x
+        have he : (⟨j a, mem_range_self a⟩ : range j) = ⟨f x, hx⟩ :=
+          Subtype.ext ha
+        simpa only [he] using congrArg Subtype.val (hleft ⟨x, hx⟩)
+    have unique (k : U → Xtil) (hk : f ∘ k = j) : k = l := by
+      funext a
+      have ha : f (k a) = j a := congrFun hk a
+      have hm : f (k a) ∈ range j := ⟨a, ha.symm⟩
+      have he : (⟨f (k a), hm⟩ : range j) = ⟨j a, mem_range_self a⟩ :=
+        Subtype.ext ha
+      exact (congrArg Subtype.val (hleft ⟨k a, hm⟩)).symm.trans
+        (congrArg (fun y => (g y).1) he)
+    refine ⟨⟨l, ⟨hl₁, hl₂⟩, fun k hk => unique k hk.1⟩, ?_⟩
+    intro k hk _
+    rw [unique k hk]
+    have hopen : IsOpen (f ⁻¹' range j) := hj.isOpen_range.preimage hf
+    have hsub : IsOpenEmbedding (Subtype.val : (f ⁻¹' range j) → Xtil) :=
+      hopen.isOpenEmbedding_subtypeVal
+    have hjr : IsOpenEmbedding (fun a : U => (⟨j a, mem_range_self a⟩ : range j)) := by
+      exact IsOpenEmbedding.of_comp _ hj.isOpen_range.isOpenEmbedding_subtypeVal hj
+    have hl : IsOpenEmbedding l := hsub.comp (e.symm.isOpenEmbedding.comp hjr)
+    refine ⟨hl, hl.isOpen_range.isClosed_compl, ?_, ?_⟩
+    · rw [hl₂]
+      rfl
+    · intro hd
+      rw [interior_compl, hd.closure_eq]
+      simp
+  · intro Xbar Xtil _ _ f hc hf hs
+    letI := hc
+    exact Function.Surjective.compactSpace hf hs
   · intro X m D
-    exact Set.compl_iUnion D
-  · intro X chi D1 D2 hinc hemp
-    have htot := hinc (D1 ∪ D2) (D1 ∪ D2)ᶜ
-    rw [Set.union_compl_self, Set.inter_compl_self, hemp, add_zero] at htot
-    have h12 := hinc D1 D2
-    linarith
+    exact compl_iUnion D
+  · intro X chi D1 D2 h hzero
+    have hsplit := h (D1 ∪ D2) (D1 ∪ D2)ᶜ
+    rw [union_compl_self, inter_compl_self, hzero] at hsplit
+    linarith [h D1 D2]

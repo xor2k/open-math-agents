@@ -1,114 +1,56 @@
 import OMAStatements.S_mo_75849
-import Mathlib
 
 open OMA.S_mo_75849
 
 theorem OMA.solution : type_of% @OMA.S_mo_75849.main := by
-  intro V _ _ I m Γ hsym hdisj hneg
-  have hsum_zero : ∀ (H : V) (c : Fin m → ℝ),
-      (∀ i : Fin m, c i ≠ 0 → I H (Γ i) = 0) → I H (∑ i : Fin m, c i • Γ i) = 0 := by
-    intro H c hc
-    rw [map_sum]
-    refine Finset.sum_eq_zero fun i _ => ?_
-    rw [map_smul, smul_eq_mul]
-    by_cases hci : c i = 0
-    · simp [hci]
-    · simp [hc i hci]
-  have hhalf : ∀ (H1 H2 : V) (a b : Fin m → ℝ),
-      H1 + ∑ i : Fin m, a i • Γ i = H2 + ∑ i : Fin m, b i • Γ i →
-      (∀ i : Fin m, 0 ≤ a i) → (∀ i : Fin m, 0 ≤ b i) →
-      (∀ i : Fin m, 0 ≤ I H2 (Γ i)) →
-      (∀ i : Fin m, a i ≠ 0 → I H1 (Γ i) = 0) →
-      ∀ i : Fin m, a i ≤ b i := by
-    intro H1 H2 a b heq ha hb hH2 hH1
-    let p : Fin m → ℝ := fun i => max (a i - b i) 0
-    let q : Fin m → ℝ := fun i => max (b i - a i) 0
-    let P : V := ∑ i : Fin m, p i • Γ i
-    let Q : V := ∑ i : Fin m, q i • Γ i
-    have hPQ : P - Q = H2 - H1 := by
-      have h1 : (∑ i : Fin m, a i • Γ i) - ∑ i : Fin m, b i • Γ i = H2 - H1 := by
-        have := congrArg (fun x => x - H1 - ∑ i : Fin m, b i • Γ i) heq
-        abel_nf at this ⊢
-        exact this
-      rw [← h1]
-      rw [← Finset.sum_sub_distrib, ← Finset.sum_sub_distrib]
-      refine Finset.sum_congr rfl fun i _ => ?_
-      rw [← sub_smul, ← sub_smul]
-      congr 1
-      simp only [p, q]
-      by_cases h : b i ≤ a i
-      · rw [max_eq_left (by linarith), max_eq_right (by linarith)]; ring
-      · rw [max_eq_right (by linarith), max_eq_left (by linarith)]; ring
-    have hP_eq : P = (H2 - H1) + Q := by
-      rw [← hPQ]; abel
-    have hH1P : I H1 P = 0 := by
-      apply hsum_zero
-      intro i hpi
-      apply hH1 i
-      have hpos : 0 < a i - b i := by
-        by_contra hle
-        push Not at hle
-        exact hpi (max_eq_right hle)
-      linarith [hb i]
-    have hH2P : 0 ≤ I H2 P := by
-      rw [show P = ∑ i : Fin m, p i • Γ i from rfl, map_sum]
-      refine Finset.sum_nonneg fun i _ => ?_
-      rw [map_smul, smul_eq_mul]
-      exact mul_nonneg (le_max_right _ _) (hH2 i)
-    have hQP : 0 ≤ I Q P := by
-      have hQexp : I Q P = ∑ i : Fin m, q i * I (Γ i) P := by
-        have h1 : I Q = ∑ i : Fin m, q i • I (Γ i) := by
-          change I (∑ i : Fin m, q i • Γ i) = _
-          rw [map_sum]
-          exact Finset.sum_congr rfl fun i _ => map_smul I (q i) (Γ i)
-        rw [h1, LinearMap.sum_apply]
-        exact Finset.sum_congr rfl fun i _ => by rw [LinearMap.smul_apply, smul_eq_mul]
-      rw [hQexp]
-      refine Finset.sum_nonneg fun i _ => ?_
-      by_cases hqi : q i = 0
-      · simp [hqi]
-      · have hpi : p i = 0 := by
-          have hpos : 0 < b i - a i := by
-            by_contra hle; push Not at hle; exact hqi (max_eq_right hle)
-          exact max_eq_right (by linarith)
-        change 0 ≤ q i * I (Γ i) (∑ j : Fin m, p j • Γ j)
-        rw [map_sum]
-        refine mul_nonneg (le_max_right _ _) (Finset.sum_nonneg fun j _ => ?_)
-        rw [map_smul, smul_eq_mul]
-        by_cases hij : i = j
-        · subst hij; simp [hpi]
-        · exact mul_nonneg (le_max_right _ _) (hdisj i j hij)
-    have hPP : 0 ≤ I P P := by
-      calc 0 ≤ I H2 P - I H1 P + I Q P := by linarith
-        _ = I ((H2 - H1) + Q) P := by simp [map_add, map_sub]
-        _ = I P P := by rw [← hP_eq]
-    have hp0 : p = 0 := hneg p hPP
-    intro i
-    have hpi : max (a i - b i) 0 = 0 := congrFun hp0 i
-    linarith [le_max_left (a i - b i) 0]
+  intro V _ _ I m Γ hsym _ hneg
+  let N : (Fin m → ℝ) → V := fun c => ∑ i, c i • Γ i
+  have hpair (H : V) (c : Fin m → ℝ) :
+      I H (N c) = ∑ i, c i * I H (Γ i) := by
+    simp [N, map_sum, map_smul, smul_eq_mul]
+  have horth (H : V) (c : Fin m → ℝ)
+      (h : ∀ i, c i ≠ 0 → I H (Γ i) = 0) : I H (N c) = 0 := by
+    rw [hpair]
+    apply Finset.sum_eq_zero
+    intro i _
+    by_cases hi : c i = 0
+    · simp [hi]
+    · simp [h i hi]
+  have hnonneg (H : V) (c : Fin m → ℝ) (hc : ∀ i, 0 ≤ c i)
+      (hH : ∀ i, 0 ≤ I H (Γ i)) : 0 ≤ I H (N c) := by
+    rw [hpair]
+    exact Finset.sum_nonneg fun i _ => mul_nonneg (hc i) (hH i)
   constructor
-  · intro H1 H2 a b heq ha hb hH1 hH2 ho1 ho2
-    have hab : a = b := funext fun i =>
-      le_antisymm (hhalf H1 H2 a b heq ha hb hH2 ho1 i)
-        (hhalf H2 H1 b a heq.symm hb ha hH1 ho2 i)
-    subst hab
-    exact ⟨rfl, add_right_cancel heq⟩
-  · intro H a ho
-    have hHN : I H (∑ i : Fin m, a i • Γ i) = 0 := hsum_zero H a ho
-    have hNH : I (∑ i : Fin m, a i • Γ i) H = 0 := (hsym _ _).trans hHN
-    have hNN : I (∑ i : Fin m, a i • Γ i) (∑ i : Fin m, a i • Γ i) ≤ 0 := by
-      by_contra hpos
-      push Not at hpos
-      have ha0 : a = 0 := hneg a hpos.le
-      rw [ha0] at hpos
-      simp at hpos
-    have hexp : I (H + ∑ i : Fin m, a i • Γ i) (H + ∑ i : Fin m, a i • Γ i) =
-        I H H + I (∑ i : Fin m, a i • Γ i) (∑ i : Fin m, a i • Γ i) := by
-      have h1 : I (H + ∑ i : Fin m, a i • Γ i) H = I H H + I (∑ i : Fin m, a i • Γ i) H := by
-        rw [map_add, LinearMap.add_apply]
-      have h2 : I (H + ∑ i : Fin m, a i • Γ i) (∑ i : Fin m, a i • Γ i) =
-          I H (∑ i : Fin m, a i • Γ i) + I (∑ i : Fin m, a i • Γ i) (∑ i : Fin m, a i • Γ i) := by
-        rw [map_add, LinearMap.add_apply]
-      rw [map_add, h1, h2, hHN, hNH]
-      ring
-    exact ⟨hexp, by linarith⟩
+  · intro H1 H2 a b hD ha hb h1 h2 hoa hob
+    change H1 + N a = H2 + N b at hD
+    have hd : N (a - b) = N a - N b := by
+      simp [N, sub_smul, Finset.sum_sub_distrib]
+    have he : N a - N b = H2 - H1 := by
+      calc
+        N a - N b = (H1 + N a) - (H1 + N b) := by abel
+        _ = H2 - H1 := by rw [hD]; abel
+    have hq : 0 ≤ I (N (a - b)) (N (a - b)) := by
+      calc
+        0 ≤ I H2 (N a) + I H1 (N b) :=
+          add_nonneg (hnonneg H2 a ha h2) (hnonneg H1 b hb h1)
+        _ = I (H2 - H1) (N a - N b) := by
+          simp [map_sub, LinearMap.sub_apply, horth H1 a hoa, horth H2 b hob]
+        _ = I (N (a - b)) (N (a - b)) :=
+          congrArg₂ (fun x y => I x y) (hd.trans he).symm hd.symm
+    have hab : a = b := sub_eq_zero.mp (hneg (a - b) hq)
+    exact ⟨hab, add_right_cancel (hab ▸ hD)⟩
+  · intro H a ha
+    change I (H + N a) (H + N a) = I H H + I (N a) (N a) ∧
+      I (H + N a) (H + N a) ≤ I H H
+    have hz := horth H a ha
+    have hz' : I (N a) H = 0 := (hsym _ _).trans hz
+    have he : I (H + N a) (H + N a) = I H H + I (N a) (N a) := by
+      simp [map_add, LinearMap.add_apply, hz, hz']
+    refine ⟨he, ?_⟩
+    have hn : I (N a) (N a) ≤ 0 := by
+      by_contra! h
+      have hzero := hneg a h.le
+      have hN : N a = 0 := by simp [hzero, N]
+      simpa [hN] using h
+    rw [he]
+    linarith
