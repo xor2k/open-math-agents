@@ -1,656 +1,414 @@
+-- Credit: @bigdegenenergy
 import OMAReductions.R_mo_396784_R1_H3_R1
 import Mathlib
 
--- Credit: @bigdegenenergy
+-- Proof of mo-396784.R1.H3.R1.H1
+-- Credit: @longvvy
 
-namespace OMA.P_mo_396784_R1_H3_R1_H1
-open OMA.S_mo_396784 OMA.R_mo_396784_R1 OMA.R_mo_396784_R1_H3_R1 Set Cardinal
-open scoped Classical
+/-!
+Proof of `mo-396784.R1.H3.R1.H1`: Solovay's normal ideal theorem for atomless,
+countably dense, `κ`-complete ideals on a weakly inaccessible cardinal `κ ≤ continuum`.
 
-private lemma union_mem_of_iUnion {α : Type} {I : Set (Set α)}
-    (hiUnion : ∀ f : ℕ → Set α, (∀ n, f n ∈ I) → (⋃ n, f n) ∈ I)
+1. Transport `J` along a bijection `κ.out ≃ α := κ.ord.ToType` to an ideal `I` on `α`.
+   Atomlessness and `κ`-completeness imply `∅ ∈ I` and every singleton `{x} ∈ I`.
+2. Find an `I`-positive set `S ∉ I` and a function `f : α → α` that is `I`-incompressible on `S`
+   (`∀ δ, {x ∈ S | f x = δ} ∈ I`, and every regressive `h < f` on any `I`-positive `T ⊆ S`
+   is constant on an `I`-positive subset). Otherwise, countable density patches local pressing
+   functions into a global `I`-almost-everywhere strictly decreasing sequence `f_0 > f_1 > ⋯`,
+   contradicting well-foundedness of `α = κ.ord.ToType` at any point in `⋂ k, U_k`.
+3. Define the pushforward ideal `K := { X | S ∩ f ⁻¹' X ∈ I }`. It is immediately proper,
+   downward-closed, `κ`-complete, and normal (Fodor property).
+4. Atomlessness of `K` follows from `κ ≤ continuum = |ℕ → Bool|`: splitting an atom along
+   each coordinate produces a countable intersection of size at most `1`, contradicting `{y} ∈ K`.
+5. Countable density of `K` follows from the countable chain condition inherited from `I`:
+   for each `n : ℕ` with `B n ∩ S ∉ I`, a Zorn-maximal pairwise `K`-disjoint family `ℳ_n` of
+   `K`-positive sets whose preimages are `I`-disjoint from `B n ∩ S` is countable, so setting
+   `C n := (⋃ Y ∈ ℳ_n, Y)ᶜ` yields a countable dense family for `K`.
+-/
+
+private lemma empty_mem_of_comp {α : Type} {κ : Cardinal.{0}} {I : Set (Set α)}
+    (hκ : Cardinal.aleph0 < κ)
+    (hcomp : ∀ (ι : Type), Cardinal.mk ι < κ → ∀ f : ι → Set α, (∀ i, f i ∈ I) → (⋃ i, f i) ∈ I) :
+    (∅ : Set α) ∈ I := by
+  have h0 : Cardinal.mk PEmpty.{1} < κ := by
+    rw [Cardinal.mk_eq_zero]
+    exact lt_trans Cardinal.aleph0_pos hκ
+  simpa using hcomp PEmpty.{1} h0 (fun i => PEmpty.elim i) (fun i => PEmpty.elim i)
+
+private lemma union_mem_of_comp {α : Type} {κ : Cardinal.{0}} {I : Set (Set α)}
+    (hκ : Cardinal.aleph0 < κ)
+    (hcomp : ∀ (ι : Type), Cardinal.mk ι < κ → ∀ f : ι → Set α, (∀ i, f i ∈ I) → (⋃ i, f i) ∈ I)
     {s t : Set α} (hs : s ∈ I) (ht : t ∈ I) : s ∪ t ∈ I := by
-  have h : s ∪ t = ⋃ n : ℕ, if n = 0 then s else t := by
+  have h2 : Cardinal.mk Bool < κ := by
+    have : Cardinal.mk Bool < Cardinal.aleph0 := Cardinal.mk_lt_aleph0
+    exact lt_trans this hκ
+  have hu := hcomp Bool h2 (fun b => if b then s else t) (fun b => by cases b <;> assumption)
+  have heq : (⋃ b : Bool, if b then s else t) = s ∪ t := by
     ext x
-    simp only [mem_union, mem_iUnion]
-    constructor
-    · rintro (hx | hx)
-      · exact ⟨0, by simpa using hx⟩
-      · exact ⟨1, by simpa using hx⟩
-    · rintro ⟨n, hn⟩
-      by_cases h0 : n = 0
-      · left; simpa [h0] using hn
-      · right; simpa [h0] using hn
-  rw [h]
-  exact hiUnion _ fun n => by split_ifs <;> assumption
+    simp [or_comm]
+  rwa [heq] at hu
 
-private lemma countable_iUnion_mem {α ι : Type} [Countable ι] {I : Set (Set α)}
-    (hempty : ∅ ∈ I)
-    (hiUnion : ∀ f : ℕ → Set α, (∀ n, f n ∈ I) → (⋃ n, f n) ∈ I)
-    (f : ι → Set α) (hf : ∀ i, f i ∈ I) : (⋃ i, f i) ∈ I := by
-  by_cases hne : Nonempty ι
-  · obtain ⟨e, he⟩ := exists_surjective_nat ι
-    have h : (⋃ i, f i) = ⋃ n : ℕ, f (e n) := by
-      ext x
-      simp only [mem_iUnion]
-      constructor
-      · rintro ⟨i, hi⟩
-        obtain ⟨n, rfl⟩ := he i
-        exact ⟨n, hi⟩
-      · rintro ⟨n, hn⟩
-        exact ⟨e n, hn⟩
-    rw [h]
-    exact hiUnion _ fun n => hf (e n)
-  · have : IsEmpty ι := not_nonempty_iff.mp hne
-    simpa [iUnion_of_empty] using hempty
+private lemma iUnion_nat_mem_of_comp {α : Type} {κ : Cardinal.{0}} {I : Set (Set α)}
+    (hκ : Cardinal.aleph0 < κ)
+    (hcomp : ∀ (ι : Type), Cardinal.mk ι < κ → ∀ f : ι → Set α, (∀ i, f i ∈ I) → (⋃ i, f i) ∈ I)
+    (f : ℕ → Set α) (hf : ∀ n, f n ∈ I) : (⋃ n, f n) ∈ I := by
+  have hnat : Cardinal.mk ℕ < κ := by simpa [Cardinal.mk_nat] using hκ
+  exact hcomp ℕ hnat f hf
 
-private lemma countable_biUnion_mem {α β : Type} {I : Set (Set α)}
-    (hempty : ∅ ∈ I)
-    (hiUnion : ∀ f : ℕ → Set α, (∀ n, f n ∈ I) → (⋃ n, f n) ∈ I)
-    {s : Set β} (hs : s.Countable) (f : β → Set α) (hf : ∀ b ∈ s, f b ∈ I) :
-    (⋃ b ∈ s, f b) ∈ I := by
-  have : Countable s := hs.to_subtype
-  have h : (⋃ b ∈ s, f b) = ⋃ b : s, f b.1 := by
-    ext x; simp
-  rw [h]
-  exact countable_iUnion_mem hempty hiUnion (fun b : s => f b.1) (fun b => hf b.1 b.2)
+private lemma singleton_mem_of_atomless {α : Type} {κ : Cardinal.{0}} {I : Set (Set α)}
+    (hκ : Cardinal.aleph0 < κ)
+    (hcomp : ∀ (ι : Type), Cardinal.mk ι < κ → ∀ f : ι → Set α, (∀ i, f i ∈ I) → (⋃ i, f i) ∈ I)
+    (hatom : ∀ s : Set α, s ∉ I → ∃ t ⊆ s, t ∉ I ∧ s \ t ∉ I) (x : α) :
+    ({x} : Set α) ∈ I := by
+  by_contra hx
+  obtain ⟨t, hts, ht, hst⟩ := hatom {x} hx
+  have hempty : (∅ : Set α) ∈ I := empty_mem_of_comp hκ hcomp
+  rcases Set.subset_singleton_iff_eq.mp hts with rfl | rfl
+  · exact ht hempty
+  · simp [hempty] at hst
 
-private lemma mk_Iio_ord_toType_lt {κ : Cardinal.{0}} (y : κ.ord.ToType) :
-    Cardinal.mk (Set.Iio y) < κ := by
-  have h1 : (Cardinal.mk κ.ord.ToType).ord = Ordinal.type (fun a b : κ.ord.ToType => a < b) := by
-    rw [Cardinal.mk_ord_toType, Ordinal.type_toType]
-  simpa [Cardinal.mk_ord_toType] using Cardinal.mk_Iio_lt y h1
-
-private lemma card_cantor : Cardinal.mk CantorSpace = Cardinal.continuum := by
-  change Cardinal.mk (ℕ → Bool) = Cardinal.continuum
-  simp [Cardinal.two_power_aleph0]
-
-private lemma ideal_ccc_of_dense {α : Type} {I : Set (Set α)}
-    (hmono : ∀ s t : Set α, s ⊆ t → t ∈ I → s ∈ I)
-    (hI_union : ∀ s t : Set α, s ∈ I → t ∈ I → s ∪ t ∈ I)
-    {A : ℕ → Set α} (hA_not : ∀ n, A n ∉ I)
-    (hA_dense : ∀ s : Set α, s ∉ I → ∃ n, A n \ s ∈ I)
-    (𝒜 : Set (Set α)) (hdisj : 𝒜.PairwiseDisjoint id)
-    (hpos : ∀ S ∈ 𝒜, S ∉ I) : 𝒜.Countable := by
-  have hex : ∀ S : 𝒜, ∃ n : ℕ, A n \ S.1 ∈ I := fun S => hA_dense S.1 (hpos S.1 S.2)
-  choose φ hφ using hex
-  have hinj : Function.Injective φ := by
-    intro S₁ S₂ hEq
-    by_contra hne
-    have hdisjS : Disjoint S₁.1 S₂.1 := hdisj S₁.2 S₂.2 (Subtype.coe_ne_coe.mpr hne)
-    have hsub : A (φ S₁) ⊆ (A (φ S₁) \ S₁.1) ∪ (A (φ S₁) \ S₂.1) := by
-      intro x hx
-      by_cases hx1 : x ∈ S₁.1
-      · right; exact ⟨hx, Set.disjoint_left.mp hdisjS hx1⟩
-      · left; exact ⟨hx, hx1⟩
-    have h2 := hφ S₂
-    rw [← hEq] at h2
-    exact hA_not (φ S₁) (hmono _ _ hsub (hI_union _ _ (hφ S₁) h2))
-  exact Set.countable_coe_iff.mp (Function.Injective.countable hinj)
-
-private lemma pullback_ccc {α β : Type} {I : Set (Set β)} {D : α → Set β}
-    (hmono : ∀ s t : Set β, s ⊆ t → t ∈ I → s ∈ I)
-    (hI_union : ∀ s t : Set β, s ∈ I → t ∈ I → s ∪ t ∈ I)
-    {A : ℕ → Set β} (hA_not : ∀ n, A n ∉ I)
-    (hA_dense : ∀ s : Set β, s ∉ I → ∃ n, A n \ s ∈ I)
-    (hD_disj : Pairwise (Function.onFun Disjoint D))
-    (𝒜 : Set (Set α)) (hdisj : 𝒜.PairwiseDisjoint id)
-    (hpos : ∀ S ∈ 𝒜, (⋃ o ∈ S, D o) ∉ I) : 𝒜.Countable := by
-  have hex : ∀ S : 𝒜, ∃ n : ℕ, A n \ (⋃ o ∈ S.1, D o) ∈ I := fun S =>
-    hA_dense _ (hpos S.1 S.2)
-  choose φ hφ using hex
-  have hinj : Function.Injective φ := by
-    intro S₁ S₂ hEq
-    by_contra hne
-    have hdisjS : Disjoint S₁.1 S₂.1 := hdisj S₁.2 S₂.2 (Subtype.coe_ne_coe.mpr hne)
-    have hdisjU : Disjoint (⋃ o ∈ S₁.1, D o) (⋃ o ∈ S₂.1, D o) := by
-      rw [Set.disjoint_left]
-      intro x hx1 hx2
-      simp only [mem_iUnion] at hx1 hx2
-      obtain ⟨o₁, ho₁, hxD1⟩ := hx1
-      obtain ⟨o₂, ho₂, hxD2⟩ := hx2
-      have ho_ne : o₁ ≠ o₂ := fun heq => by
-        subst heq
-        exact Set.disjoint_left.mp hdisjS ho₁ ho₂
-      exact Set.disjoint_left.mp (hD_disj ho_ne) hxD1 hxD2
-    have hsub : A (φ S₁) ⊆ (A (φ S₁) \ ⋃ o ∈ S₁.1, D o) ∪ (A (φ S₁) \ ⋃ o ∈ S₂.1, D o) := by
-      intro x hx
-      by_cases hx1 : x ∈ ⋃ o ∈ S₁.1, D o
-      · right; exact ⟨hx, Set.disjoint_left.mp hdisjU hx1⟩
-      · left; exact ⟨hx, hx1⟩
-    have h2 := hφ S₂
-    rw [← hEq] at h2
-    exact hA_not (φ S₁) (hmono _ _ hsub (hI_union _ _ (hφ S₁) h2))
-  exact Set.countable_coe_iff.mp (Function.Injective.countable hinj)
-
-private lemma pullback_dense {α β : Type} {I : Set (Set β)} {D : α → Set β}
-    (hmono : ∀ s t : Set β, s ⊆ t → t ∈ I → s ∈ I)
-    (hI_empty : ∅ ∈ I)
-    (hiUnion : ∀ f : ℕ → Set β, (∀ n, f n ∈ I) → (⋃ n, f n) ∈ I)
-    {A : ℕ → Set β} (hA_not : ∀ n, A n ∉ I)
-    (hA_dense : ∀ s : Set β, s ∉ I → ∃ n, A n \ s ∈ I)
-    (hD_disj : Pairwise (Function.onFun Disjoint D))
-    (hD_not : (⋃ o, D o) ∉ I) :
-    let K : Set (Set α) := {S | (⋃ o ∈ S, D o) ∈ I}
-    ∃ B : ℕ → Set α, (∀ n, B n ∉ K) ∧ ∀ S : Set α, S ∉ K → ∃ n, B n \ S ∈ K := by
-  intro K
-  have hI_union : ∀ s t : Set β, s ∈ I → t ∈ I → s ∪ t ∈ I := fun s t hs ht =>
-    union_mem_of_iUnion hiUnion hs ht
-  have hK_univ : Set.univ ∉ K := by
-    intro h
-    apply hD_not
-    simpa [K] using h
-  have hK_empty : (∅ : Set α) ∈ K := by
-    show (⋃ o ∈ (∅ : Set α), D o) ∈ I
-    simpa using hI_empty
-  have hK_ccc : ∀ 𝒜 : Set (Set α), 𝒜.PairwiseDisjoint id → (∀ S ∈ 𝒜, S ∉ K) → 𝒜.Countable :=
-    fun 𝒜 hdisj hpos => pullback_ccc hmono hI_union hA_not hA_dense hD_disj 𝒜 hdisj hpos
-  have hexC : ∀ n : ℕ, ∃ C : Set α,
-      ((⋃ o ∈ Cᶜ, D o) ∩ A n ∈ I) ∧
-      (∀ R : Set α, R ⊆ C → (⋃ o ∈ R, D o) ∩ A n ∈ I → R ∈ K) := by
+theorem OMA.solution : OMA.R_mo_396784_R1_H3_R1.H1 := by
+  classical
+  intro κ J hgt hreg hlim hle huniv hmono hcomp hatom ⟨A, hA_pos, hA_dense⟩
+  let α : Type := κ.ord.ToType
+  have hmk_α : Cardinal.mk α = κ := by
+    have h1 : (Ordinal.type ((· < ·) : α → α → Prop)).card = Cardinal.mk α :=
+      Ordinal.card_type (· < ·)
+    have h2 : Ordinal.type ((· < ·) : α → α → Prop) = κ.ord := Ordinal.type_toType κ.ord
+    rw [h2, Cardinal.card_ord] at h1
+    exact h1.symm
+  have he_nonempty : Nonempty (κ.out ≃ α) :=
+    Cardinal.eq.mp (by rw [Cardinal.mk_out, hmk_α])
+  let e : κ.out ≃ α := Classical.choice he_nonempty
+  let I : Set (Set α) := { s | e ⁻¹' s ∈ J }
+  have hI_univ : Set.univ ∉ I := by simpa [I] using huniv
+  have hI_mono : ∀ s t : Set α, s ⊆ t → t ∈ I → s ∈ I :=
+    fun s t hst ht => hmono _ _ (Set.preimage_mono hst) ht
+  have hI_comp : ∀ (ι : Type), Cardinal.mk ι < κ →
+      ∀ f : ι → Set α, (∀ i, f i ∈ I) → (⋃ i, f i) ∈ I := by
+    intro ι hι f hf
+    change e ⁻¹' (⋃ i, f i) ∈ J
+    rw [Set.preimage_iUnion]
+    exact hcomp ι hι (fun i => e ⁻¹' f i) hf
+  have hI_atom : ∀ s : Set α, s ∉ I → ∃ t ⊆ s, t ∉ I ∧ s \ t ∉ I := by
+    intro s hs
+    obtain ⟨u, hus, hu, hsu⟩ := hatom (e ⁻¹' s) hs
+    refine ⟨e '' u, ?_, ?_, ?_⟩
+    · rintro _ ⟨y, hy, rfl⟩; exact hus hy
+    · simpa [I, Set.preimage_image_eq _ e.injective] using hu
+    · have hpre : e ⁻¹' (s \ e '' u) = (e ⁻¹' s) \ u := by
+        ext y; simp [Set.mem_image, e.injective.eq_iff]
+      simpa [I, hpre] using hsu
+  let B : ℕ → Set α := fun n => e '' A n
+  have hB_pos : ∀ n, B n ∉ I := by
     intro n
-    let Pfam : Set (Set (Set α)) :=
-      {𝒜 | 𝒜.PairwiseDisjoint id ∧ ∀ T ∈ 𝒜, T ∉ K ∧ (⋃ o ∈ T, D o) ∩ A n ∈ I}
-    have hzorn : ∃ 𝒜, Maximal (fun x => x ∈ Pfam) 𝒜 := by
-      refine zorn_subset Pfam ?_
-      intro c hc hchain
-      refine ⟨⋃₀ c, ⟨?_, ?_⟩, fun 𝒜 h𝒜 => subset_sUnion_of_mem h𝒜⟩
-      · intro T₁ hT₁ T₂ hT₂ hne
-        obtain ⟨𝒜₁, h𝒜₁, hT₁'⟩ := hT₁
-        obtain ⟨𝒜₂, h𝒜₂, hT₂'⟩ := hT₂
-        rcases hchain.total h𝒜₁ h𝒜₂ with h12 | h21
-        · exact (hc h𝒜₂).1 (h12 hT₁') hT₂' hne
-        · exact (hc h𝒜₁).1 hT₁' (h21 hT₂') hne
-      · intro T hT
-        obtain ⟨𝒜, h𝒜, hT'⟩ := hT
-        exact (hc h𝒜).2 T hT'
-    obtain ⟨𝒜, h𝒜max⟩ := hzorn
-    have h𝒜 : 𝒜 ∈ Pfam := h𝒜max.prop
-    have h𝒜cnt : 𝒜.Countable := hK_ccc 𝒜 h𝒜.1 fun T hT => (h𝒜.2 T hT).1
-    let Tstar : Set α := ⋃₀ 𝒜
-    refine ⟨Tstarᶜ, ?_, ?_⟩
-    · rw [compl_compl]
-      have heq : (⋃ o ∈ Tstar, D o) ∩ A n = ⋃ T ∈ 𝒜, ((⋃ o ∈ T, D o) ∩ A n) := by
-        ext x
-        simp only [mem_inter_iff, mem_iUnion, mem_sUnion, Tstar]
-        constructor
-        · rintro ⟨⟨o, ⟨T, hT, hoT⟩, hxD⟩, hxA⟩
-          exact ⟨T, hT, ⟨o, hoT, hxD⟩, hxA⟩
-        · rintro ⟨T, hT, ⟨o, hoT, hxD⟩, hxA⟩
-          exact ⟨⟨o, ⟨T, hT, hoT⟩, hxD⟩, hxA⟩
-      rw [heq]
-      exact countable_biUnion_mem hI_empty hiUnion h𝒜cnt _ fun T hT => (h𝒜.2 T hT).2
-    · intro R hRsub hRI
-      by_contra hRnot
-      have hRdisj : ∀ T ∈ 𝒜, Disjoint R T := by
-        intro T hT
-        rw [Set.disjoint_left]
-        intro o hoR hoT
-        exact hRsub hoR (mem_sUnion.mpr ⟨T, hT, hoT⟩)
-      have hRnotmem : R ∉ 𝒜 := by
-        intro hRmem
-        have hne : R.Nonempty := by
-          by_contra hemp
-          rw [Set.not_nonempty_iff_eq_empty.mp hemp] at hRnot
-          exact hRnot hK_empty
-        obtain ⟨o, ho⟩ := hne
-        exact Set.disjoint_left.mp (hRdisj R hRmem) ho ho
-      have hmemP : insert R 𝒜 ∈ Pfam := by
-        refine ⟨?_, ?_⟩
-        · intro T₁ hT₁ T₂ hT₂ hne
-          rcases mem_insert_iff.mp hT₁ with rfl | h1 <;>
-          rcases mem_insert_iff.mp hT₂ with rfl | h2
-          · exact absurd rfl hne
-          · exact hRdisj T₂ h2
-          · exact (hRdisj T₁ h1).symm
-          · exact h𝒜.1 h1 h2 hne
-        · intro T hT
-          rcases mem_insert_iff.mp hT with rfl | hT'
-          · exact ⟨hRnot, hRI⟩
-          · exact h𝒜.2 T hT'
-      have heq : 𝒜 = insert R 𝒜 := h𝒜max.eq_of_le hmemP (subset_insert R 𝒜)
-      exact hRnotmem (heq.symm ▸ mem_insert R 𝒜)
-  choose C hC1 hC2 using hexC
-  let B : ℕ → Set α := fun n => if C n ∈ K then Set.univ else C n
-  refine ⟨B, ?_, ?_⟩
-  · intro n
-    dsimp only [B]
-    split_ifs with h
-    · exact hK_univ
-    · exact h
-  · intro S hS
-    obtain ⟨n, hn⟩ := hA_dense _ hS
-    have hCnS : C n \ S ∈ K := by
-      apply hC2 n (C n \ S) sdiff_subset
-      refine hmono _ _ ?_ hn
-      intro x ⟨hxU, hxA⟩
-      refine ⟨hxA, ?_⟩
-      intro hxS
-      simp only [mem_iUnion] at hxU hxS
-      obtain ⟨o₁, ⟨_, ho₁S⟩, hxD1⟩ := hxU
-      obtain ⟨o₂, ho₂S, hxD2⟩ := hxS
-      have hne : o₁ ≠ o₂ := fun heq => ho₁S (heq ▸ ho₂S)
-      exact Set.disjoint_left.mp (hD_disj hne) hxD1 hxD2
-    have hCn_not : C n ∉ K := by
-      intro hCnK
-      have hsub : A n ⊆ (A n \ ⋃ o ∈ S, D o) ∪ ((⋃ o ∈ (C n)ᶜ, D o) ∩ A n) ∪
-          (⋃ o ∈ C n, D o) := by
-        intro x hxA
-        by_cases hxS : x ∈ ⋃ o ∈ S, D o
-        · simp only [mem_iUnion] at hxS
-          obtain ⟨o, _, hxDo⟩ := hxS
-          by_cases hoC : o ∈ C n
-          · exact Or.inr (mem_iUnion.mpr ⟨o, mem_iUnion.mpr ⟨hoC, hxDo⟩⟩)
-          · exact Or.inl (Or.inr ⟨mem_iUnion.mpr ⟨o, mem_iUnion.mpr ⟨hoC, hxDo⟩⟩, hxA⟩)
-        · exact Or.inl (Or.inl ⟨hxA, hxS⟩)
-      exact hA_not n (hmono _ _ hsub (hI_union _ _ (hI_union _ _ hn (hC1 n)) hCnK))
+    simpa [I, B, Set.preimage_image_eq _ e.injective] using hA_pos n
+  have hB_dense : ∀ s : Set α, s ∉ I → ∃ n, B n \ s ∈ I := by
+    intro s hs
+    obtain ⟨n, hn⟩ := hA_dense (e ⁻¹' s) hs
     refine ⟨n, ?_⟩
-    dsimp only [B]
-    rw [if_neg hCn_not]
-    exact hCnS
-
-private lemma ideal_atomless_of_emb {α : Type} {K : Set (Set α)}
-    (hmono : ∀ s t : Set α, s ⊆ t → t ∈ K → s ∈ K)
-    (hempty : ∅ ∈ K)
-    (hsingle : ∀ a : α, ({a} : Set α) ∈ K)
-    (hiUnion : ∀ f : ℕ → Set α, (∀ n, f n ∈ K) → (⋃ n, f n) ∈ K)
-    (emb : α ↪ CantorSpace) :
-    ∀ S : Set α, S ∉ K → ∃ T ⊆ S, T ∉ K ∧ S \ T ∉ K := by
-  have hunion : ∀ s t : Set α, s ∈ K → t ∈ K → s ∪ t ∈ K := fun s t hs ht =>
-    union_mem_of_iUnion hiUnion hs ht
-  intro S hS
-  by_contra hnot
-  push Not at hnot
-  have hdec : ∀ T ⊆ S, T ∈ K ∨ S \ T ∈ K := by
-    intro T hT
-    by_cases hT' : T ∈ K
-    · exact Or.inl hT'
-    · exact Or.inr (hnot T hT hT')
-  have hbit : ∀ n : ℕ, ∃ b : Bool, {o ∈ S | emb o n ≠ b} ∈ K := by
-    intro n
-    rcases hdec {o ∈ S | emb o n = true} (fun o ho => ho.1) with h0 | h1
-    · refine ⟨false, hmono _ _ ?_ h0⟩
-      intro o ⟨hoS, hne⟩
-      refine ⟨hoS, ?_⟩
-      cases h : emb o n <;> simp_all
-    · refine ⟨true, hmono _ _ ?_ h1⟩
-      intro o ⟨hoS, hne⟩
-      exact ⟨hoS, fun h => hne h.2⟩
-  choose b hb using hbit
-  have hdiff : {o ∈ S | emb o ≠ b} ∈ K := by
-    have hsub : {o ∈ S | emb o ≠ b} ⊆ ⋃ n : ℕ, {o ∈ S | emb o n ≠ b n} := by
-      intro o ⟨hoS, hne⟩
-      have : ∃ n, emb o n ≠ b n := by
-        by_contra hall
-        push Not at hall
-        exact hne (funext hall)
-      obtain ⟨n, hn⟩ := this
-      exact mem_iUnion.mpr ⟨n, hoS, hn⟩
-    exact hmono _ _ hsub (hiUnion _ hb)
-  have heqS : {o ∈ S | emb o = b} ∈ K := by
-    by_cases hne : ({o ∈ S | emb o = b}).Nonempty
-    · obtain ⟨o0, ho0⟩ := hne
-      have hsub : {o ∈ S | emb o = b} ⊆ {o0} := by
-        intro o ho
-        exact emb.injective (ho.2.trans ho0.2.symm)
-      exact hmono _ _ hsub (hsingle o0)
-    · rw [Set.not_nonempty_iff_eq_empty.mp hne]
-      exact hempty
-  have hSunion : S = {o ∈ S | emb o ≠ b} ∪ {o ∈ S | emb o = b} := by
-    ext o; simp only [mem_union, mem_ofPred_eq]; tauto
-  rw [hSunion] at hS
-  exact hS (hunion _ _ hdiff heqS)
-
-private lemma exists_gt_in_ord {κ : Cardinal.{0}} (hκ_gt : Cardinal.aleph0 < κ)
-    (γ : κ.ord.ToType) : ∃ δ : κ.ord.ToType, γ < δ := by
-  by_contra hnot
-  push Not at hnot
-  let S : Set κ.ord.ToType := Set.Iio γ ∪ {γ}
-  have heq : (Set.univ : Set κ.ord.ToType) = S := by
-    ext x
-    simp only [mem_univ, mem_union, mem_Iio, mem_singleton_iff, true_iff, S]
-    exact lt_or_eq_of_le (hnot x)
-  have hlt : Cardinal.mk S < κ := by
-    calc Cardinal.mk S
-        ≤ Cardinal.mk (Set.Iio γ) + Cardinal.mk ({γ} : Set κ.ord.ToType) := Cardinal.mk_union_le _ _
-      _ = Cardinal.mk (Set.Iio γ) + 1 := by simp
-      _ < κ := Cardinal.add_lt_of_lt hκ_gt.le (mk_Iio_ord_toType_lt γ)
-          (lt_trans Cardinal.one_lt_aleph0 hκ_gt)
-  rw [← heq, Cardinal.mk_univ, Cardinal.mk_ord_toType] at hlt
-  exact lt_irrefl κ hlt
-
-private lemma solovay_normal {κ : Cardinal.{0}}
-    (hκ_gt : Cardinal.aleph0 < κ)
-    (hκ_le_cont : κ ≤ Cardinal.continuum)
-    {J : Set (Set κ.ord.ToType)}
-    (huniv : Set.univ ∉ J)
-    (hmono : ∀ s t : Set κ.ord.ToType, s ⊆ t → t ∈ J → s ∈ J)
-    (hcomp : ∀ (ι : Type), Cardinal.mk ι < κ →
-      ∀ f : ι → Set κ.ord.ToType, (∀ i, f i ∈ J) → (⋃ i, f i) ∈ J)
-    (hatom : ∀ s : Set κ.ord.ToType, s ∉ J → ∃ t ⊆ s, t ∉ J ∧ s \ t ∉ J)
-    (A : ℕ → Set κ.ord.ToType) (hA_not : ∀ n, A n ∉ J)
-    (hA_dense : ∀ s : Set κ.ord.ToType, s ∉ J → ∃ n, A n \ s ∈ J) :
-    ∃ K : Set (Set κ.ord.ToType),
-      Set.univ ∉ K ∧
-      (∀ s t : Set κ.ord.ToType, s ⊆ t → t ∈ K → s ∈ K) ∧
-      (∀ (ι : Type), Cardinal.mk ι < κ →
-        ∀ f : ι → Set κ.ord.ToType, (∀ i, f i ∈ K) → (⋃ i, f i) ∈ K) ∧
-      (∀ s : Set κ.ord.ToType, s ∉ K →
-        ∀ f : κ.ord.ToType → κ.ord.ToType, (∀ x ∈ s, f x < x) →
-          ∃ δ : κ.ord.ToType, {x ∈ s | f x = δ} ∉ K) ∧
-      (∀ s : Set κ.ord.ToType, s ∉ K → ∃ t ⊆ s, t ∉ K ∧ s \ t ∉ K) ∧
-      (∃ B : ℕ → Set κ.ord.ToType, (∀ n, B n ∉ K) ∧
-        ∀ s : Set κ.ord.ToType, s ∉ K → ∃ n, B n \ s ∈ K) := by
-  have hiUnion : ∀ f : ℕ → Set κ.ord.ToType, (∀ n, f n ∈ J) → (⋃ n, f n) ∈ J :=
-    fun f hf => hcomp ℕ (by simpa using hκ_gt) f hf
-  have hJ_empty : (∅ : Set κ.ord.ToType) ∈ J := by
-    obtain ⟨n, hn⟩ := hA_dense Set.univ huniv
-    simpa using hn
-  have hJ_union : ∀ s t : Set κ.ord.ToType, s ∈ J → t ∈ J → s ∪ t ∈ J := fun s t hs ht =>
-    union_mem_of_iUnion hiUnion hs ht
-  have hJ_single : ∀ x : κ.ord.ToType, ({x} : Set κ.ord.ToType) ∈ J := by
-    intro x
-    by_contra hx
-    obtain ⟨t, htsub, htnot, hdiffnot⟩ := hatom {x} hx
-    by_cases hxt : x ∈ t
-    · have hsub : {x} \ t = ∅ := by
-        ext y; simp only [mem_sdiff, mem_singleton_iff, mem_empty_iff_false, iff_false, not_and,
-          not_not]
-        rintro rfl; exact hxt
-      rw [hsub] at hdiffnot
-      exact hdiffnot hJ_empty
-    · have hteq : t = ∅ := by
-        ext y; simp only [mem_empty_iff_false, iff_false]
-        intro hyt
-        have hyx : y = x := htsub hyt
-        subst hyx; exact hxt hyt
-      rw [hteq] at htnot
-      exact htnot hJ_empty
-  have hJ_ccc : ∀ 𝒜 : Set (Set κ.ord.ToType),
-      𝒜.PairwiseDisjoint id → (∀ S ∈ 𝒜, S ∉ J) → 𝒜.Countable :=
-    fun 𝒜 hdisj hpos => ideal_ccc_of_dense hmono hJ_union hA_not hA_dense 𝒜 hdisj hpos
-  let Unb : Set (κ.ord.ToType → κ.ord.ToType) :=
-    {f | ∀ γ : κ.ord.ToType, {x | f x < γ} ∈ J}
-  have hid_unb : (id : κ.ord.ToType → κ.ord.ToType) ∈ Unb := by
-    intro γ
-    have heq : {x : κ.ord.ToType | x < γ} = ⋃ y : Set.Iio γ, ({y.1} : Set κ.ord.ToType) := by
-      ext x; simp
-    dsimp only [id]
-    rw [heq]
-    exact hcomp (Set.Iio γ) (mk_Iio_ord_toType_lt γ) (fun y => {y.1}) (fun y => hJ_single y.1)
-  have hex_min : ∃ f0 ∈ Unb, ∀ g ∈ Unb, {x | f0 x ≤ g x} ∉ J := by
-    by_contra hnot
-    push Not at hnot
-    have hstep : ∀ f : Unb, ∃ g : Unb, {x | f.1 x ≤ g.1 x} ∈ J := by
-      rintro ⟨f, hf⟩
-      obtain ⟨g, hg, hlt⟩ := hnot f hf
-      exact ⟨⟨g, hg⟩, hlt⟩
-    choose step hstep using hstep
-    let seq : ℕ → Unb := Nat.rec ⟨id, hid_unb⟩ (fun _ cur => step cur)
-    have hE : (⋃ n : ℕ, {x | (seq n).1 x ≤ (seq (n + 1)).1 x}) ∈ J :=
-      hiUnion _ fun n => hstep (seq n)
-    have hex_x : ∃ x : κ.ord.ToType, x ∉ ⋃ n : ℕ, {x | (seq n).1 x ≤ (seq (n + 1)).1 x} := by
-      by_contra hall
-      push Not at hall
-      have heq : (⋃ n : ℕ, {x | (seq n).1 x ≤ (seq (n + 1)).1 x}) = Set.univ :=
-        Set.eq_univ_of_forall hall
-      rw [heq] at hE
-      exact huniv hE
-    obtain ⟨x, hx⟩ := hex_x
-    have hdec : ∀ n : ℕ, (seq (n + 1)).1 x < (seq n).1 x := by
-      intro n
-      have hnotle : ¬ (seq n).1 x ≤ (seq (n + 1)).1 x := fun hle =>
-        hx (mem_iUnion.mpr ⟨n, hle⟩)
-      exact lt_of_not_ge hnotle
-    have hwf : WellFounded (fun a b : κ.ord.ToType => a < b) := IsWellFounded.wf
-    let vals : Set κ.ord.ToType := Set.range fun n : ℕ => (seq n).1 x
-    have hne : vals.Nonempty := ⟨(seq 0).1 x, 0, rfl⟩
-    obtain ⟨n, hn⟩ := hwf.min_mem vals hne
-    have hmem_succ : (seq (n + 1)).1 x ∈ vals := ⟨n + 1, rfl⟩
-    have hlt_min : (seq (n + 1)).1 x < hwf.min vals hne := hn ▸ hdec n
-    exact hwf.not_lt_min vals hmem_succ hlt_min
-  obtain ⟨f0, hf0_unb, hf0_min⟩ := hex_min
-  have hex_A0 : ∃ A0 : Set κ.ord.ToType, A0 ∉ J ∧
-      ∀ B ⊆ A0, B ∉ J → ∀ h : κ.ord.ToType → κ.ord.ToType,
-        (∀ x ∈ B, h x < f0 x) → ∃ γ : κ.ord.ToType, {x ∈ B | h x < γ} ∉ J := by
-    by_contra hnot
-    push Not at hnot
-    let Pfam : Set (Set (Set κ.ord.ToType)) :=
-      {𝒜 | 𝒜.PairwiseDisjoint id ∧
-        ∀ B ∈ 𝒜, B ∉ J ∧ ∃ h : κ.ord.ToType → κ.ord.ToType,
-          (∀ x ∈ B, h x < f0 x) ∧ ∀ γ : κ.ord.ToType, {x ∈ B | h x < γ} ∈ J}
-    have hzorn : ∃ 𝒜, Maximal (fun x => x ∈ Pfam) 𝒜 := by
-      refine zorn_subset Pfam ?_
-      intro c hc hchain
-      refine ⟨⋃₀ c, ⟨?_, ?_⟩, fun 𝒜 h𝒜 => subset_sUnion_of_mem h𝒜⟩
-      · intro T₁ hT₁ T₂ hT₂ hne
-        obtain ⟨𝒜₁, h𝒜₁, hT₁'⟩ := hT₁
-        obtain ⟨𝒜₂, h𝒜₂, hT₂'⟩ := hT₂
-        rcases hchain.total h𝒜₁ h𝒜₂ with h12 | h21
-        · exact (hc h𝒜₂).1 (h12 hT₁') hT₂' hne
-        · exact (hc h𝒜₁).1 hT₁' (h21 hT₂') hne
-      · intro T hT
-        obtain ⟨𝒜, h𝒜, hT'⟩ := hT
-        exact (hc h𝒜).2 T hT'
-    obtain ⟨𝒜, h𝒜max⟩ := hzorn
-    have h𝒜 : 𝒜 ∈ Pfam := h𝒜max.prop
-    have h𝒜cnt : 𝒜.Countable := hJ_ccc 𝒜 h𝒜.1 fun B hB => (h𝒜.2 B hB).1
-    let U : Set κ.ord.ToType := ⋃₀ 𝒜
-    have hUc_in : Uᶜ ∈ J := by
-      by_contra hUc_not
-      obtain ⟨B, hBsub, hBnot, h, hlt, hbd⟩ := hnot Uᶜ hUc_not
-      have hBdisj : ∀ T ∈ 𝒜, Disjoint B T := by
-        intro T hT
-        rw [Set.disjoint_left]
-        intro x hxB hxT
-        exact hBsub hxB (mem_sUnion.mpr ⟨T, hT, hxT⟩)
-      have hBnotmem : B ∉ 𝒜 := by
-        intro hBmem
-        have hne : B.Nonempty := by
-          by_contra hemp
-          rw [Set.not_nonempty_iff_eq_empty.mp hemp] at hBnot
-          exact hBnot hJ_empty
-        obtain ⟨x, hx⟩ := hne
-        exact Set.disjoint_left.mp (hBdisj B hBmem) hx hx
-      have hmemP : insert B 𝒜 ∈ Pfam := by
-        refine ⟨?_, ?_⟩
-        · intro T₁ hT₁ T₂ hT₂ hne
-          rcases mem_insert_iff.mp hT₁ with rfl | h1 <;>
-          rcases mem_insert_iff.mp hT₂ with rfl | h2
-          · exact absurd rfl hne
-          · exact hBdisj T₂ h2
-          · exact (hBdisj T₁ h1).symm
-          · exact h𝒜.1 h1 h2 hne
-        · intro T hT
-          rcases mem_insert_iff.mp hT with rfl | hT'
-          · exact ⟨hBnot, h, hlt, hbd⟩
-          · exact h𝒜.2 T hT'
-      have heq : 𝒜 = insert B 𝒜 := h𝒜max.eq_of_le hmemP (subset_insert B 𝒜)
-      exact hBnotmem (heq.symm ▸ mem_insert B 𝒜)
-    choose hB hB_lt hB_bd using fun B : 𝒜 => (h𝒜.2 B.1 B.2).2
-    let g : κ.ord.ToType → κ.ord.ToType := fun x =>
-      if hx : ∃ B : 𝒜, x ∈ B.1 then hB (Classical.choose hx) x else f0 x
-    have hg_unb : g ∈ Unb := by
-      intro γ
-      have hsub : {x | g x < γ} ⊆ Uᶜ ∪ ⋃ B ∈ 𝒜, {x ∈ B | ∀ hB' : B ∈ 𝒜, hB ⟨B, hB'⟩ x < γ} := by
-        intro x hx
-        by_cases hxU : x ∈ U
-        · right
-          obtain ⟨B, hBmem, hxB⟩ := hxU
-          have hex : ∃ B' : 𝒜, x ∈ B'.1 := ⟨⟨B, hBmem⟩, hxB⟩
-          have hch_mem : x ∈ (Classical.choose hex).1 := Classical.choose_spec hex
-          have hch_eq : Classical.choose hex = ⟨B, hBmem⟩ := by
-            by_contra hne
-            have hdisj := h𝒜.1 (Classical.choose hex).2 hBmem (Subtype.coe_ne_coe.mpr hne)
-            exact Set.disjoint_left.mp hdisj hch_mem hxB
-          have hgx : g x = hB ⟨B, hBmem⟩ x := by
-            dsimp only [g]
-            rw [dif_pos hex, hch_eq]
-          have hx' : g x < γ := hx
-          rw [hgx] at hx'
-          exact mem_iUnion.mpr ⟨B, mem_iUnion.mpr ⟨hBmem, hxB, fun _ => hx'⟩⟩
-        · exact Or.inl hxU
-      refine hmono _ _ hsub (hJ_union _ _ hUc_in ?_)
-      refine countable_biUnion_mem hJ_empty hiUnion h𝒜cnt _ fun B hBmem => ?_
-      refine hmono _ _ ?_ (hB_bd ⟨B, hBmem⟩ γ)
-      intro x ⟨hxB, hlt⟩
-      exact ⟨hxB, hlt hBmem⟩
-    have hg_lt : {x | f0 x ≤ g x} ∈ J := by
-      refine hmono _ _ ?_ hUc_in
-      intro x hle hxU
-      obtain ⟨B, hBmem, hxB⟩ := hxU
-      have hex : ∃ B' : 𝒜, x ∈ B'.1 := ⟨⟨B, hBmem⟩, hxB⟩
-      have hch_mem : x ∈ (Classical.choose hex).1 := Classical.choose_spec hex
-      have hgx : g x = hB (Classical.choose hex) x := by
-        dsimp only [g]; rw [dif_pos hex]
-      have hle' : f0 x ≤ g x := hle
-      rw [hgx] at hle'
-      exact not_lt_of_ge hle' (hB_lt (Classical.choose hex) x hch_mem)
-    exact hf0_min g hg_unb hg_lt
-  obtain ⟨A0, hA0_not, hA0_min⟩ := hex_A0
-  let D' : κ.ord.ToType → Set κ.ord.ToType := fun α => A0 ∩ f0 ⁻¹' {α}
-  have hD'_disj : Pairwise (Function.onFun Disjoint D') := by
-    intro α₁ α₂ hne
-    rw [Function.onFun, Set.disjoint_left]
-    rintro x ⟨_, h1⟩ ⟨_, h2⟩
-    exact hne (h1.symm.trans h2)
-  have hD'_union : (⋃ α, D' α) = A0 := by
-    ext x
-    simp only [mem_iUnion, D', mem_inter_iff, mem_preimage, mem_singleton_iff]
-    constructor
-    · rintro ⟨_, hxA0, _⟩; exact hxA0
-    · intro hxA0; exact ⟨f0 x, hxA0, rfl⟩
-  let K : Set (Set κ.ord.ToType) := {S | (⋃ α ∈ S, D' α) ∈ J}
-  have hK_iff : ∀ S : Set κ.ord.ToType, S ∈ K ↔ A0 ∩ f0 ⁻¹' S ∈ J := by
-    intro S
-    have heq : (⋃ α ∈ S, D' α) = A0 ∩ f0 ⁻¹' S := by
-      ext x
-      simp only [mem_iUnion, D', mem_inter_iff, mem_preimage, mem_singleton_iff]
-      constructor
-      · rintro ⟨α, hαS, hxA0, hfx⟩
-        exact ⟨hxA0, hfx.symm ▸ hαS⟩
-      · rintro ⟨hxA0, hfxS⟩
-        exact ⟨f0 x, hfxS, hxA0, rfl⟩
-    show (⋃ α ∈ S, D' α) ∈ J ↔ A0 ∩ f0 ⁻¹' S ∈ J
-    rw [heq]
-  have hK_univ : Set.univ ∉ K := by
-    rw [hK_iff]
-    simpa using hA0_not
-  have hK_mono : ∀ s t : Set κ.ord.ToType, s ⊆ t → t ∈ K → s ∈ K := by
-    intro s t hst ht
-    rw [hK_iff] at ht ⊢
-    exact hmono _ _ (inter_subset_inter_right A0 (preimage_mono hst)) ht
+    have hpre : e ⁻¹' (B n \ s) = A n \ (e ⁻¹' s) := by
+      ext y; simp [B, Set.mem_image, e.injective.eq_iff]
+    simpa [I, hpre] using hn
+  have hI_empty : (∅ : Set α) ∈ I := empty_mem_of_comp hgt hI_comp
+  have hI_sing : ∀ x : α, ({x} : Set α) ∈ I := singleton_mem_of_atomless hgt hI_comp hI_atom
+  have hI_union : ∀ {s t : Set α}, s ∈ I → t ∈ I → s ∪ t ∈ I :=
+    fun hs ht => union_mem_of_comp hgt hI_comp hs ht
+  -- Step 1: Existence of an I-incompressible function (S, f)
+  let Unbounded (S : Set α) (f : α → α) : Prop := ∀ δ : α, { x ∈ S | f x = δ } ∈ I
+  let Incomp (S : Set α) (f : α → α) : Prop :=
+    S ∉ I ∧ Unbounded S f ∧
+    ∀ T ⊆ S, T ∉ I → ∀ h : α → α, (∀ x ∈ T, h x < f x) → ∃ δ : α, { x ∈ T | h x = δ } ∉ I
+  have hex_incomp : ∃ S f, Incomp S f := by
+    by_contra hno
+    push Not at hno
+    have hstep : ∀ f : α → α, Unbounded Set.univ f →
+        ∃ (g : α → α) (U : Set α), Uᶜ ∈ I ∧ (∀ x ∈ U, g x < f x) ∧ Unbounded Set.univ g := by
+      intro f hf_unb
+      have hloc : ∀ n : ℕ, ∃ (T : Set α) (h : α → α),
+          T ⊆ B n ∧ T ∉ I ∧ (∀ x ∈ T, h x < f x) ∧ Unbounded T h := by
+        intro n
+        have hfB : Unbounded (B n) f := fun δ =>
+          hI_mono { x ∈ B n | f x = δ } { x ∈ Set.univ | f x = δ }
+            (fun x hx => ⟨Set.mem_univ x, hx.2⟩) (hf_unb δ)
+        have hnot : ¬ Incomp (B n) f := hno (B n) f
+        unfold Incomp at hnot
+        push Not at hnot
+        obtain ⟨T, hTB, hTpos, h, hlt, hunb⟩ := hnot (hB_pos n) hfB
+        exact ⟨T, h, hTB, hTpos, hlt, hunb⟩
+      choose T h hTB hTpos hlt hunb using hloc
+      let U : Set α := ⋃ n, T n
+      have hUc : Uᶜ ∈ I := by
+        by_contra hUc_pos
+        obtain ⟨n, hn⟩ := hB_dense Uᶜ hUc_pos
+        have hsub : T n ⊆ B n \ Uᶜ := by
+          intro x hx
+          exact ⟨hTB n hx, fun hnot => hnot (Set.mem_iUnion.mpr ⟨n, hx⟩)⟩
+        exact hTpos n (hI_mono _ _ hsub hn)
+      let g : α → α := fun x =>
+        if hx : x ∈ U then h (Nat.find (Set.mem_iUnion.mp hx)) x else f x
+      refine ⟨g, U, hUc, ?_, ?_⟩
+      · intro x hx
+        simp only [g, dif_pos hx]
+        exact hlt _ x (Nat.find_spec (Set.mem_iUnion.mp hx))
+      · intro δ
+        have hsub : { x ∈ Set.univ | g x = δ } ⊆ Uᶜ ∪ ⋃ n, { x ∈ T n | h n x = δ } := by
+          intro x hx
+          by_cases hxU : x ∈ U
+          · right
+            refine Set.mem_iUnion.mpr ⟨Nat.find (Set.mem_iUnion.mp hxU), ?_⟩
+            refine ⟨Nat.find_spec (Set.mem_iUnion.mp hxU), ?_⟩
+            have hgx : g x = δ := hx.2
+            simpa only [g, dif_pos hxU] using hgx
+          · exact Or.inl hxU
+        refine hI_mono _ _ hsub (hI_union hUc (iUnion_nat_mem_of_comp hgt hI_comp _ ?_))
+        intro n
+        exact hunb n δ
+    have hid_unb : Unbounded Set.univ (id : α → α) := by
+      intro δ
+      have hsub : { x ∈ (Set.univ : Set α) | id x = δ } ⊆ ({δ} : Set α) := by
+        intro x hx; exact hx.2
+      exact hI_mono _ _ hsub (hI_sing δ)
+    let state := { f : α → α // Unbounded Set.univ f }
+    let nextState : state → state × Set α := fun s =>
+      let h := hstep s.1 s.2
+      (⟨Classical.choose h, (Classical.choose_spec (Classical.choose_spec h)).2.2⟩,
+       Classical.choose (Classical.choose_spec h))
+    let seq : ℕ → state := fun k => Nat.rec ⟨id, hid_unb⟩ (fun _ s => (nextState s).1) k
+    let U : ℕ → Set α := fun k => (nextState (seq k)).2
+    have hUc : ∀ k, (U k)ᶜ ∈ I := fun k =>
+      (Classical.choose_spec (Classical.choose_spec (hstep (seq k).1 (seq k).2))).1
+    have hdec : ∀ k, ∀ x ∈ U k, (seq (k + 1)).1 x < (seq k).1 x := fun k =>
+      (Classical.choose_spec (Classical.choose_spec (hstep (seq k).1 (seq k).2))).2.1
+    have hcompl_in : (⋂ k, U k)ᶜ ∈ I := by
+      rw [Set.compl_iInter]
+      exact iUnion_nat_mem_of_comp hgt hI_comp (fun k => (U k)ᶜ) hUc
+    have hne : (⋂ k, U k).Nonempty := by
+      by_contra hem
+      rw [Set.not_nonempty_iff_eq_empty] at hem
+      have : (⋂ k, U k)ᶜ = Set.univ := by rw [hem, Set.compl_empty]
+      rw [this] at hcompl_in
+      exact hI_univ hcompl_in
+    obtain ⟨x, hx⟩ := hne
+    have hxU : ∀ k, x ∈ U k := Set.mem_iInter.mp hx
+    let vals : Set α := Set.range (fun k => (seq k).1 x)
+    have hvals_ne : vals.Nonempty := ⟨(seq 0).1 x, 0, rfl⟩
+    let m : α := WellFounded.min wellFounded_lt vals hvals_ne
+    have hm_mem : m ∈ vals := WellFounded.min_mem wellFounded_lt vals hvals_ne
+    obtain ⟨k, hk⟩ := hm_mem
+    have hlt_m : (seq (k + 1)).1 x < m := by
+      rw [← hk]
+      exact hdec k x (hxU k)
+    exact WellFounded.not_lt_min wellFounded_lt vals (x := (seq (k + 1)).1 x) ⟨k + 1, rfl⟩ hlt_m
+  -- Step 2: Pushforward ideal K = f_*(I ↾ S)
+  obtain ⟨S, f, hS_pos, hf_unb, hf_incomp⟩ := hex_incomp
+  let K : Set (Set α) := { X | S ∩ f ⁻¹' X ∈ I }
+  have hK_univ : Set.univ ∉ K := by simpa [K] using hS_pos
+  have hK_mono : ∀ s t : Set α, s ⊆ t → t ∈ K → s ∈ K := fun s t hst ht =>
+    hI_mono _ _ (Set.inter_subset_inter_right S (Set.preimage_mono hst)) ht
   have hK_comp : ∀ (ι : Type), Cardinal.mk ι < κ →
-      ∀ f : ι → Set κ.ord.ToType, (∀ i, f i ∈ K) → (⋃ i, f i) ∈ K := by
-    intro ι hι f hf
-    rw [hK_iff]
-    have heq : A0 ∩ f0 ⁻¹' (⋃ i, f i) = ⋃ i, (A0 ∩ f0 ⁻¹' (f i)) := by
-      ext x; simp
-    rw [heq]
-    exact hcomp ι hι _ fun i => (hK_iff (f i)).mp (hf i)
-  have hK_empty : (∅ : Set κ.ord.ToType) ∈ K := by
-    rw [hK_iff]; simpa using hJ_empty
-  have hK_single : ∀ γ : κ.ord.ToType, ({γ} : Set κ.ord.ToType) ∈ K := by
-    intro γ
-    rw [hK_iff]
-    obtain ⟨δ, hγδ⟩ := exists_gt_in_ord hκ_gt γ
-    refine hmono _ _ ?_ (hf0_unb δ)
-    intro x ⟨_, hfx⟩
-    change f0 x < δ
-    have hfx' : f0 x = γ := hfx
-    rw [hfx']
-    exact hγδ
-  have hK_normal : ∀ s : Set κ.ord.ToType, s ∉ K →
-      ∀ r : κ.ord.ToType → κ.ord.ToType, (∀ x ∈ s, r x < x) →
-        ∃ δ : κ.ord.ToType, {x ∈ s | r x = δ} ∉ K := by
-    intro s hs r hr
-    let B : Set κ.ord.ToType := A0 ∩ f0 ⁻¹' s
-    have hB_sub : B ⊆ A0 := inter_subset_left
-    have hB_not : B ∉ J := fun h => hs ((hK_iff s).mpr h)
-    have hlt : ∀ x ∈ B, r (f0 x) < f0 x := fun x hx => hr (f0 x) hx.2
-    obtain ⟨γ, hγ⟩ := hA0_min B hB_sub hB_not (fun x => r (f0 x)) hlt
-    have hex_δ : ∃ δ : Set.Iio γ, {x ∈ B | r (f0 x) = δ.1} ∉ J := by
-      by_contra hall
-      push Not at hall
-      have heq : {x ∈ B | r (f0 x) < γ} = ⋃ δ : Set.Iio γ, {x ∈ B | r (f0 x) = δ.1} := by
-        ext x
-        simp only [mem_ofPred_eq, mem_iUnion, Subtype.exists, mem_Iio]
-        constructor
-        · rintro ⟨hxB, hlt⟩; exact ⟨r (f0 x), hlt, hxB, rfl⟩
-        · rintro ⟨δ, hδγ, hxB, heq⟩; exact ⟨hxB, heq ▸ hδγ⟩
-      rw [heq] at hγ
-      exact hγ (hcomp (Set.Iio γ) (mk_Iio_ord_toType_lt γ) _ hall)
-    obtain ⟨⟨δ, _⟩, hδ⟩ := hex_δ
+      ∀ g : ι → Set α, (∀ i, g i ∈ K) → (⋃ i, g i) ∈ K := by
+    intro ι hι g hg
+    change S ∩ f ⁻¹' (⋃ i, g i) ∈ I
+    rw [Set.preimage_iUnion, Set.inter_iUnion]
+    exact hI_comp ι hι (fun i => S ∩ f ⁻¹' g i) hg
+  have hK_empty : (∅ : Set α) ∈ K := empty_mem_of_comp hgt hK_comp
+  have hK_union : ∀ {s t : Set α}, s ∈ K → t ∈ K → s ∪ t ∈ K :=
+    fun hs ht => union_mem_of_comp hgt hK_comp hs ht
+  have hK_sing : ∀ y : α, ({y} : Set α) ∈ K := fun y => hf_unb y
+  -- Step 3: Normality (Fodor property)
+  have hK_normal : ∀ X : Set α, X ∉ K →
+      ∀ r : α → α, (∀ y ∈ X, r y < y) → ∃ δ : α, { y ∈ X | r y = δ } ∉ K := by
+    intro X hX r hr
+    let T : Set α := S ∩ f ⁻¹' X
+    have hT_sub : T ⊆ S := Set.inter_subset_left
+    have hT_pos : T ∉ I := hX
+    have hrf : ∀ x ∈ T, r (f x) < f x := fun x hx => hr (f x) hx.2
+    obtain ⟨δ, hδ⟩ := hf_incomp T hT_sub hT_pos (fun x => r (f x)) hrf
     refine ⟨δ, ?_⟩
-    rw [hK_iff]
-    have heq : A0 ∩ f0 ⁻¹' {x ∈ s | r x = δ} = {x ∈ B | r (f0 x) = δ} := by
-      ext x; simp only [mem_inter_iff, mem_preimage, mem_ofPred_eq, B]; tauto
-    rw [heq]
-    exact hδ
-  have hinj_ex : Nonempty (κ.ord.ToType ↪ CantorSpace) :=
-    (Cardinal.le_def κ.ord.ToType CantorSpace).mp
-      (by rw [Cardinal.mk_ord_toType, card_cantor]; exact hκ_le_cont)
-  obtain ⟨emb⟩ := hinj_ex
-  have hK_atom : ∀ s : Set κ.ord.ToType, s ∉ K → ∃ t ⊆ s, t ∉ K ∧ s \ t ∉ K :=
-    ideal_atomless_of_emb hK_mono hK_empty hK_single
-      (fun f hf => hK_comp ℕ (by simpa using hκ_gt) f hf) emb
-  have hK_dense : ∃ B : ℕ → Set κ.ord.ToType, (∀ n, B n ∉ K) ∧
-      ∀ s : Set κ.ord.ToType, s ∉ K → ∃ n, B n \ s ∈ K :=
-    pullback_dense hmono hJ_empty hiUnion hA_not hA_dense hD'_disj (hD'_union.symm ▸ hA0_not)
-  exact ⟨K, hK_univ, hK_mono, hK_comp, hK_normal, hK_atom, hK_dense⟩
-
-theorem main : OMA.R_mo_396784_R1_H3_R1.H1 := by
-  intro κ J hgt _ _ hle huniv hmono hcomp hatom hdense
-  obtain ⟨A, hA_not, hA_dense⟩ := hdense
-  have heq : Nonempty (κ.out ≃ κ.ord.ToType) :=
-    Cardinal.eq.mp (by rw [Cardinal.mk_out, Cardinal.mk_ord_toType])
-  obtain ⟨e⟩ := heq
-  let J' : Set (Set κ.ord.ToType) := {S | e.symm '' S ∈ J}
-  have hJ'_univ : Set.univ ∉ J' := by
-    show e.symm '' Set.univ ∉ J
-    rw [Set.image_univ, e.symm.range_eq_univ]
-    exact huniv
-  have hJ'_mono : ∀ s t : Set κ.ord.ToType, s ⊆ t → t ∈ J' → s ∈ J' :=
-    fun s t hst ht => hmono _ _ (Set.image_mono hst) ht
-  have hJ'_comp : ∀ (ι : Type), Cardinal.mk ι < κ →
-      ∀ f : ι → Set κ.ord.ToType, (∀ i, f i ∈ J') → (⋃ i, f i) ∈ J' := by
-    intro ι hι f hf
-    show e.symm '' (⋃ i, f i) ∈ J
-    rw [Set.image_iUnion]
-    exact hcomp ι hι (fun i => e.symm '' f i) hf
-  have hJ'_atom : ∀ s : Set κ.ord.ToType, s ∉ J' → ∃ t ⊆ s, t ∉ J' ∧ s \ t ∉ J' := by
-    intro s hs
-    obtain ⟨t', ht'sub, ht'not, hdiffnot⟩ := hatom (e.symm '' s) hs
-    refine ⟨e '' t', ?_, ?_, ?_⟩
-    · rintro x ⟨y, hyt', rfl⟩
-      obtain ⟨z, hzs, hzy⟩ := ht'sub hyt'
-      have : z = e y := by simpa using congrArg e hzy
-      exact this ▸ hzs
-    · show e.symm '' (e '' t') ∉ J
-      rwa [Set.image_image, show (fun x => e.symm (e x)) = id from funext e.symm_apply_apply,
-        Set.image_id]
-    · show e.symm '' (s \ e '' t') ∉ J
-      have heq' : e.symm '' (s \ e '' t') = (e.symm '' s) \ t' := by
-        rw [Set.image_sdiff e.symm.injective, Set.image_image,
-          show (fun x => e.symm (e x)) = id from funext e.symm_apply_apply, Set.image_id]
-      rwa [heq']
-  have hA'_not : ∀ n, e '' A n ∉ J' := by
+    have heq : S ∩ f ⁻¹' { y ∈ X | r y = δ } = { x ∈ T | r (f x) = δ } := by
+      ext x
+      simp only [Set.mem_inter_iff, Set.mem_preimage, Set.mem_ofPred_eq, T]
+      tauto
+    change S ∩ f ⁻¹' { y ∈ X | r y = δ } ∉ I
+    rwa [heq]
+  -- Step 4: Atomlessness using κ ≤ continuum = |ℕ → Bool|
+  have hK_atom : ∀ X : Set α, X ∉ K → ∃ Y ⊆ X, Y ∉ K ∧ X \ Y ∉ K := by
+    intro X hX
+    by_contra hat
+    push Not at hat
+    have hmk_bool_nat : Cardinal.mk (ℕ → Bool) = Cardinal.continuum := by
+      rw [Cardinal.mk_arrow, Cardinal.mk_bool, Cardinal.mk_nat, Cardinal.lift_id, Cardinal.lift_id,
+        Cardinal.two_power_aleph0]
+    have hinj_ne : Nonempty (α ↪ (ℕ → Bool)) := by
+      rw [← Cardinal.le_def, hmk_α, hmk_bool_nat]
+      exact hle
+    let ι : α ↪ (ℕ → Bool) := Classical.choice hinj_ne
+    have hbit : ∀ n : ℕ, ∃ b : Bool, X \ { y ∈ X | ι y n = b } ∈ K := by
+      intro n
+      let X0 : Set α := { y ∈ X | ι y n = false }
+      have hX0_sub : X0 ⊆ X := fun y hy => hy.1
+      by_cases h0 : X0 ∈ K
+      · refine ⟨true, ?_⟩
+        have heq : X \ { y ∈ X | ι y n = true } = X0 := by
+          ext y
+          simp only [Set.mem_sdiff, Set.mem_ofPred_eq, X0]
+          cases hyn : ι y n <;> simp
+        rwa [heq]
+      · exact ⟨false, hat X0 hX0_sub h0⟩
+    choose b hb using hbit
+    let Z : Set α := ⋂ n : ℕ, { y ∈ X | ι y n = b n }
+    have hXZ : X \ Z ∈ K := by
+      have heq : X \ Z = ⋃ n : ℕ, (X \ { y ∈ X | ι y n = b n }) := by
+        ext y
+        simp only [Z, Set.mem_sdiff, Set.mem_iInter, Set.mem_iUnion, Set.mem_ofPred_eq]
+        constructor
+        · rintro ⟨hyX, hnot⟩
+          push Not at hnot
+          obtain ⟨n, hn⟩ := hnot
+          exact ⟨n, hyX, fun h => hn h.1 h.2⟩
+        · rintro ⟨n, hyX, hnot⟩
+          exact ⟨hyX, fun hall => hnot (hall n)⟩
+      rw [heq]
+      exact iUnion_nat_mem_of_comp hgt hK_comp _ hb
+    have hZ_sub : Z.Subsingleton := by
+      intro y₁ hy₁ y₂ hy₂
+      apply ι.injective
+      funext n
+      have h1 : ι y₁ n = b n := (Set.mem_iInter.mp hy₁ n).2
+      have h2 : ι y₂ n = b n := (Set.mem_iInter.mp hy₂ n).2
+      rw [h1, h2]
+    have hZ_in : Z ∈ K := by
+      rcases hZ_sub.eq_empty_or_singleton with hZ0 | ⟨y, hZy⟩
+      · rw [hZ0]; exact hK_empty
+      · rw [hZy]; exact hK_sing y
+    have hX_sub : X ⊆ Z ∪ (X \ Z) := fun y hy => by
+      by_cases hyZ : y ∈ Z
+      · exact Or.inl hyZ
+      · exact Or.inr ⟨hy, hyZ⟩
+    exact hX (hK_mono _ _ hX_sub (hK_union hZ_in hXZ))
+  -- Step 5: Countable density of K via c.c.c. + Zorn maximal antichain
+  have hK_ccc : ∀ ℳ : Set (Set α), (∀ Y ∈ ℳ, Y ∉ K) →
+      (∀ Y ∈ ℳ, ∀ Z ∈ ℳ, Y ≠ Z → Y ∩ Z ∈ K) → Cardinal.mk ℳ < κ := by
+    intro ℳ hMpos hMdisj
+    have hpick : ∀ Y : ℳ, ∃ m : ℕ, B m \ (S ∩ f ⁻¹' Y.1) ∈ I := fun Y =>
+      hB_dense (S ∩ f ⁻¹' Y.1) (hMpos Y.1 Y.2)
+    choose m hm using hpick
+    have hm_inj : Function.Injective m := by
+      intro Y Z hYZ
+      by_contra hne
+      have hne' : Y.1 ≠ Z.1 := fun h => hne (Subtype.ext h)
+      have hdisj : S ∩ f ⁻¹' (Y.1 ∩ Z.1) ∈ I := hMdisj Y.1 Y.2 Z.1 Z.2 hne'
+      have hBm_sub : B (m Y) ⊆
+          (B (m Y) \ (S ∩ f ⁻¹' Y.1)) ∪ (B (m Z) \ (S ∩ f ⁻¹' Z.1)) ∪ (S ∩ f ⁻¹' (Y.1 ∩ Z.1)) := by
+        intro x hx
+        by_cases hxY : x ∈ S ∩ f ⁻¹' Y.1
+        · by_cases hxZ : x ∈ S ∩ f ⁻¹' Z.1
+          · exact Or.inr ⟨hxY.1, hxY.2, hxZ.2⟩
+          · exact Or.inl (Or.inr ⟨hYZ ▸ hx, hxZ⟩)
+        · exact Or.inl (Or.inl ⟨hx, hxY⟩)
+      exact hB_pos (m Y) (hI_mono _ _ hBm_sub (hI_union (hI_union (hm Y) (hm Z)) hdisj))
+    have hle_nat : Cardinal.mk ℳ ≤ Cardinal.aleph0 := by
+      simpa [Cardinal.mk_nat] using Cardinal.mk_le_of_injective hm_inj
+    exact lt_of_le_of_lt hle_nat hgt
+  have hK_dense_exists : ∀ n : ℕ, ∃ C : Set α, C ∉ K ∧
+      (B n ∩ S ∉ I → ∀ X : Set α, (B n ∩ S) \ f ⁻¹' X ∈ I → C \ X ∈ K) := by
     intro n
-    show e.symm '' (e '' A n) ∉ J
-    rw [Set.image_image, show (fun x => e.symm (e x)) = id from funext e.symm_apply_apply,
-      Set.image_id]
-    exact hA_not n
-  have hA'_dense : ∀ s : Set κ.ord.ToType, s ∉ J' → ∃ n, (e '' A n) \ s ∈ J' := by
-    intro s hs
-    obtain ⟨n, hn⟩ := hA_dense (e.symm '' s) hs
-    refine ⟨n, ?_⟩
-    show e.symm '' (e '' A n \ s) ∈ J
-    have heq' : e.symm '' (e '' A n \ s) = A n \ e.symm '' s := by
-      rw [Set.image_sdiff e.symm.injective, Set.image_image,
-        show (fun x => e.symm (e x)) = id from funext e.symm_apply_apply, Set.image_id]
-    rwa [heq']
-  exact solovay_normal hgt hle hJ'_univ hJ'_mono hJ'_comp hJ'_atom (fun n => e '' A n) hA'_not hA'_dense
-
-end OMA.P_mo_396784_R1_H3_R1_H1
-
-theorem OMA.solution : OMA.R_mo_396784_R1_H3_R1.H1 := OMA.P_mo_396784_R1_H3_R1_H1.main
+    by_cases hBnS : B n ∩ S ∈ I
+    · exact ⟨Set.univ, hK_univ, fun h => (h hBnS).elim⟩
+    · let Fn : Set (Set α) := { Y | Y ∉ K ∧ f ⁻¹' Y ∩ (B n ∩ S) ∈ I }
+      let Adm : Set (Set (Set α)) :=
+        { ℳ | ℳ ⊆ Fn ∧ ∀ Y ∈ ℳ, ∀ Z ∈ ℳ, Y ≠ Z → Y ∩ Z ∈ K }
+      have hAdm_chain : ∀ c ⊆ Adm, IsChain (· ⊆ ·) c → c.Nonempty →
+          ∃ ub ∈ Adm, ∀ M ∈ c, M ⊆ ub := by
+        intro c hc hchain _
+        refine ⟨⋃₀ c, ⟨?_, ?_⟩, fun M hM => Set.subset_sUnion_of_mem hM⟩
+        · rintro Y ⟨M, hMc, hYM⟩
+          exact (hc hMc).1 hYM
+        · rintro Y ⟨M₁, hM₁, hY₁⟩ Z ⟨M₂, hM₂, hZ₂⟩ hne
+          rcases hchain.total hM₁ hM₂ with h12 | h21
+          · exact (hc hM₂).2 Y (h12 hY₁) Z hZ₂ hne
+          · exact (hc hM₁).2 Y hY₁ Z (h21 hZ₂) hne
+      have hAdm_empty : (∅ : Set (Set α)) ∈ Adm := ⟨Set.empty_subset _, by simp⟩
+      obtain ⟨ℳ, _, hM_max⟩ := zorn_subset_nonempty Adm hAdm_chain ∅ hAdm_empty
+      have hM_adm : ℳ ∈ Adm := hM_max.prop
+      have hM_lt : Cardinal.mk ℳ < κ :=
+        hK_ccc ℳ (fun Y hY => (hM_adm.1 hY).1) hM_adm.2
+      let U : Set α := ⋃ Y : ℳ, Y.1
+      have hU_disj : f ⁻¹' U ∩ (B n ∩ S) ∈ I := by
+        have heq : f ⁻¹' U ∩ (B n ∩ S) = ⋃ Y : ℳ, (f ⁻¹' Y.1 ∩ (B n ∩ S)) := by
+          ext x
+          simp only [U, Set.mem_inter_iff, Set.mem_preimage, Set.mem_iUnion]
+          constructor
+          · rintro ⟨⟨Y, hY⟩, hx⟩; exact ⟨Y, hY, hx⟩
+          · rintro ⟨Y, hY, hx⟩; exact ⟨⟨Y, hY⟩, hx⟩
+        rw [heq]
+        exact hI_comp ℳ hM_lt (fun Y => f ⁻¹' Y.1 ∩ (B n ∩ S)) (fun Y => (hM_adm.1 Y.2).2)
+      let C : Set α := Uᶜ
+      have hC_pos : C ∉ K := by
+        intro hCK
+        have hsub : B n ∩ S ⊆ (S ∩ f ⁻¹' C) ∪ (f ⁻¹' U ∩ (B n ∩ S)) := by
+          intro x hx
+          by_cases hfx : f x ∈ U
+          · exact Or.inr ⟨hfx, hx⟩
+          · exact Or.inl ⟨hx.2, hfx⟩
+        exact hBnS (hI_mono _ _ hsub (hI_union hCK hU_disj))
+      refine ⟨C, hC_pos, fun _ X hX => ?_⟩
+      by_contra hCX_pos
+      let Y₀ : Set α := C \ X
+      have hY₀_Fn : Y₀ ∈ Fn := by
+        refine ⟨hCX_pos, ?_⟩
+        have hsub : f ⁻¹' Y₀ ∩ (B n ∩ S) ⊆ (B n ∩ S) \ f ⁻¹' X := by
+          intro x hx
+          exact ⟨hx.2, hx.1.2⟩
+        exact hI_mono _ _ hsub hX
+      have hY₀_notMem : Y₀ ∉ ℳ := by
+        intro hmem
+        have hsub : Y₀ ⊆ U := fun y hy => Set.mem_iUnion.mpr ⟨⟨Y₀, hmem⟩, hy⟩
+        have hY0_eq : Y₀ = ∅ := by
+          ext y
+          simp only [Set.mem_empty_iff_false, iff_false]
+          intro hy
+          exact hy.1 (hsub hy)
+        change Y₀ ∉ K at hCX_pos
+        rw [hY0_eq] at hCX_pos
+        exact hCX_pos hK_empty
+      have hM'_adm : insert Y₀ ℳ ∈ Adm := by
+        refine ⟨Set.insert_subset hY₀_Fn hM_adm.1, ?_⟩
+        intro Y hY Z hZ hne
+        have hdisj_Y₀ : ∀ W ∈ ℳ, Y₀ ∩ W ∈ K := by
+          intro W hW
+          have hem : Y₀ ∩ W = ∅ := by
+            ext y
+            simp only [Set.mem_inter_iff, Set.mem_empty_iff_false, iff_false]
+            rintro ⟨hyY₀, hyW⟩
+            exact hyY₀.1 (Set.mem_iUnion.mpr ⟨⟨W, hW⟩, hyW⟩)
+          rw [hem]
+          exact hK_empty
+        rcases Set.mem_insert_iff.mp hY with rfl | hYM
+        · rcases Set.mem_insert_iff.mp hZ with rfl | hZM
+          · exact (hne rfl).elim
+          · exact hdisj_Y₀ Z hZM
+        · rcases Set.mem_insert_iff.mp hZ with rfl | hZM
+          · rw [Set.inter_comm]; exact hdisj_Y₀ Y hYM
+          · exact hM_adm.2 Y hYM Z hZM hne
+      have hsub_eq : insert Y₀ ℳ ⊆ ℳ := hM_max.le_of_ge hM'_adm (Set.subset_insert Y₀ ℳ)
+      exact hY₀_notMem (hsub_eq (Set.mem_insert Y₀ ℳ))
+  choose C hC_pos hC_dense using hK_dense_exists
+  refine ⟨K, hK_univ, hK_mono, hK_comp, hK_normal, hK_atom, C, hC_pos, ?_⟩
+  intro X hX
+  obtain ⟨n, hn⟩ := hB_dense (S ∩ f ⁻¹' X) hX
+  have hBnS_pos : B n ∩ S ∉ I := by
+    intro hBnS
+    have hsub : B n ⊆ (B n \ (S ∩ f ⁻¹' X)) ∪ (B n ∩ S) := by
+      intro x hx
+      by_cases hxS : x ∈ S
+      · exact Or.inr ⟨hx, hxS⟩
+      · exact Or.inl ⟨hx, fun h => hxS h.1⟩
+    exact hB_pos n (hI_mono _ _ hsub (hI_union hn hBnS))
+  have hdiff : (B n ∩ S) \ f ⁻¹' X ∈ I := by
+    have hsub : (B n ∩ S) \ f ⁻¹' X ⊆ B n \ (S ∩ f ⁻¹' X) := by
+      intro x hx
+      exact ⟨hx.1.1, fun h => hx.2 h.2⟩
+    exact hI_mono _ _ hsub hn
+  exact ⟨n, hC_dense n hBnS_pos X hdiff⟩

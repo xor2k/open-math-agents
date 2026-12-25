@@ -3,123 +3,72 @@ import Mathlib
 
 -- Credit: @longvvy
 
+-- Credit: @bigdegenenergy
+
 namespace OMA.P_mo_485683_R1_H1
 
 open OMA.S_mo_485683
 
-private lemma inv_mem_vonNeumann {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [CompleteSpace E] (N : VonNeumannAlgebra E)
-    (x : N.toStarSubalgebra) (u : (E →L[ℂ] E)ˣ) (hu : (u : E →L[ℂ] E) = (x : E →L[ℂ] E)) :
-    ((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E) ∈ N := by
-  change ((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E) ∈ N.carrier
-  rw [← N.centralizer_centralizer']
-  intro z hz
-  have hcomm : z * (u : E →L[ℂ] E) = (u : E →L[ℂ] E) * z := by
-    rw [hu]
-    exact (hz (x : E →L[ℂ] E) x.2).symm
-  calc
-    z * (u⁻¹ : (E →L[ℂ] E)ˣ) = ((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E) * ((u : E →L[ℂ] E) * z) * (u⁻¹ : (E →L[ℂ] E)ˣ) := by
-      simp
-    _ = ((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E) * (z * (u : E →L[ℂ] E)) * (u⁻¹ : (E →L[ℂ] E)ˣ) := by
-      rw [hcomm]
-    _ = ((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E) * z := by
-      simp [mul_assoc]
+private lemma isClosed_centralizer {A : Type*} [TopologicalSpace A] [T2Space A]
+    [Mul A] [ContinuousMul A] (S : Set A) : IsClosed (Set.centralizer S) := by
+  have h : Set.centralizer S = ⋂ y ∈ S, {x : A | y * x = x * y} := by
+    ext x
+    simp [Set.mem_centralizer_iff]
+  rw [h]
+  exact isClosed_biInter fun y _ =>
+    isClosed_eq (continuous_const.mul continuous_id) (continuous_id.mul continuous_const)
 
-private lemma isUnit_coe_iff {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [CompleteSpace E] (N : VonNeumannAlgebra E) (x : N.toStarSubalgebra) :
-    IsUnit (x : E →L[ℂ] E) ↔ IsUnit x := by
-  constructor
-  · rintro ⟨u, hu⟩
-    have hinv : ((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E) ∈ N.toStarSubalgebra :=
-      inv_mem_vonNeumann N x u hu
-    refine ⟨⟨x, ⟨((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E), hinv⟩, ?_, ?_⟩, rfl⟩
-    · apply Subtype.ext
-      change (x : E →L[ℂ] E) * ((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E) = 1
-      rw [← hu]
-      exact u.mul_inv
-    · apply Subtype.ext
-      change ((u⁻¹ : (E →L[ℂ] E)ˣ) : E →L[ℂ] E) * (x : E →L[ℂ] E) = 1
-      rw [← hu]
-      exact u.inv_mul
-  · rintro ⟨u, rfl⟩
-    exact (u.map N.toStarSubalgebra.subtype.toMonoidHom).isUnit
+private lemma isClosed_vna {H : Type*} [NormedAddCommGroup H] [InnerProductSpace ℂ H]
+    [CompleteSpace H] (N : VonNeumannAlgebra H) :
+    IsClosed (N.toStarSubalgebra : Set (H →L[ℂ] H)) := by
+  have h : (N.toStarSubalgebra : Set (H →L[ℂ] H)) =
+      Set.centralizer (Set.centralizer (N : Set (H →L[ℂ] H))) := by
+    simp [N.centralizer_centralizer]
+  rw [h]
+  exact isClosed_centralizer _
 
-private lemma spectrum_coe_eq {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [CompleteSpace E] (N : VonNeumannAlgebra E) (x : N.toStarSubalgebra) :
-    spectrum ℂ (x : E →L[ℂ] E) = spectrum ℂ x := by
-  ext c
-  simp only [spectrum.mem_iff, Algebra.algebraMap_eq_smul_one]
-  have hcoe : (c • (1 : E →L[ℂ] E) - (x : E →L[ℂ] E)) =
-      ((c • (1 : N.toStarSubalgebra) - x : N.toStarSubalgebra) : E →L[ℂ] E) := by
-    simp
-  rw [hcoe, isUnit_coe_iff]
-
-private lemma spectrum_aut_coe_eq {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [CompleteSpace E] (N : VonNeumannAlgebra E)
-    (a : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) (x : N.toStarSubalgebra) :
-    spectrum ℂ (a x : E →L[ℂ] E) = spectrum ℂ (x : E →L[ℂ] E) := by
-  rw [spectrum_coe_eq, spectrum_coe_eq]
-  exact AlgEquiv.spectrum_eq a.toAlgEquiv x
-
-private lemma isSelfAdjoint_aut_coe {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [CompleteSpace E] (N : VonNeumannAlgebra E)
-    (a : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) {x : N.toStarSubalgebra}
-    (hx : IsSelfAdjoint (x : E →L[ℂ] E)) :
-    IsSelfAdjoint (a x : E →L[ℂ] E) := by
-  have hx' : IsSelfAdjoint x := by
-    apply Subtype.ext
-    exact hx
-  have ha' : IsSelfAdjoint (a x) := hx'.map a
-  exact congrArg Subtype.val ha'
-
-private lemma aut_pos_and_norm {E : Type*} [NormedAddCommGroup E] [InnerProductSpace ℂ E]
-    [CompleteSpace E] (N : VonNeumannAlgebra E)
-    (a : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) (T : N.toStarSubalgebra) :
-    ((T : E →L[ℂ] E).IsPositive → (a T : E →L[ℂ] E).IsPositive) ∧
-    ‖(a T : E →L[ℂ] E)‖ ≤ ‖(T : E →L[ℂ] E)‖ := by
+theorem main : OMA.R_mo_485683_R1.H1 := by
+  intro G N a T
+  have : IsClosed (N.toStarSubalgebra : Set (Op G ℕ)) := isClosed_vna N
+  let : CStarAlgebra N.toStarSubalgebra := StarSubalgebra.cstarAlgebra N.toStarSubalgebra
   constructor
   · intro hT
-    have hnonneg : (0 : E →L[ℂ] E) ≤ (T : E →L[ℂ] E) :=
-      (ContinuousLinearMap.nonneg_iff_isPositive (T : E →L[ℂ] E)).mpr hT
-    have hsa_T : IsSelfAdjoint (T : E →L[ℂ] E) := hT.isSelfAdjoint
-    have hsa_aT : IsSelfAdjoint (a T : E →L[ℂ] E) := isSelfAdjoint_aut_coe N a hsa_T
-    have hspec_eq : spectrum ℂ (a T : E →L[ℂ] E) = spectrum ℂ (T : E →L[ℂ] E) :=
-      spectrum_aut_coe_eq N a T
-    have hspec_aT : ∀ z ∈ spectrum ℝ (a T : E →L[ℂ] E), 0 ≤ z := by
-      intro z hz
-      have hzC : (z : ℂ) ∈ spectrum ℂ (a T : E →L[ℂ] E) := by
-        simpa using spectrum.algebraMap_mem ℂ hz
-      rw [hspec_eq] at hzC
-      have hzR : z ∈ spectrum ℝ (T : E →L[ℂ] E) :=
-        (spectrum.algebraMap_mem_iff (R := ℝ) (S := ℂ) (a := (T : E →L[ℂ] E))).mp hzC
-      exact spectrum_nonneg_of_nonneg hnonneg hzR
-    have ha_nonneg : (0 : E →L[ℂ] E) ≤ (a T : E →L[ℂ] E) :=
-      (StarOrderedRing.nonneg_iff_spectrum_nonneg (R := ℝ) (a := (a T : E →L[ℂ] E)) hsa_aT).mpr
-        hspec_aT
-    exact (ContinuousLinearMap.nonneg_iff_isPositive (a T : E →L[ℂ] E)).mp ha_nonneg
-  · have hstar_eq : (a (star T * T) : E →L[ℂ] E) = star (a T : E →L[ℂ] E) * (a T : E →L[ℂ] E) := by
-      have h1 : a (star T * T) = a (star T) * a T := map_mul a (star T) T
-      have h2 : a (star T) = star (a T) := map_star a T
-      rw [h1, h2]
-      rfl
-    have hsa1 : IsSelfAdjoint (star (a T : E →L[ℂ] E) * (a T : E →L[ℂ] E)) := .star_mul_self _
-    have hsa2 : IsSelfAdjoint (star (T : E →L[ℂ] E) * (T : E →L[ℂ] E)) := .star_mul_self _
-    have hsr : spectralRadius ℂ (star (a T : E →L[ℂ] E) * (a T : E →L[ℂ] E)) =
-        spectralRadius ℂ (star (T : E →L[ℂ] E) * (T : E →L[ℂ] E)) := by
-      simp only [spectralRadius, ← hstar_eq]
-      rw [spectrum_aut_coe_eq]
-      rfl
-    rw [hsa1.spectralRadius_eq_nnnorm, hsa2.spectralRadius_eq_nnnorm] at hsr
-    have hnn : ‖star (a T : E →L[ℂ] E) * (a T : E →L[ℂ] E)‖₊ =
-        ‖star (T : E →L[ℂ] E) * (T : E →L[ℂ] E)‖₊ :=
-      ENNReal.coe_inj.mp hsr
-    have hn : ‖star (a T : E →L[ℂ] E) * (a T : E →L[ℂ] E)‖ =
-        ‖star (T : E →L[ℂ] E) * (T : E →L[ℂ] E)‖ :=
-      congrArg NNReal.toReal hnn
-    rw [CStarRing.norm_star_mul_self, CStarRing.norm_star_mul_self] at hn
-    nlinarith [norm_nonneg (a T : E →L[ℂ] E), norm_nonneg (T : E →L[ℂ] E)]
+    have hT_sa_op : IsSelfAdjoint (T : Op G ℕ) := hT.isSelfAdjoint
+    have hT_sa : IsSelfAdjoint T := Subtype.ext hT_sa_op
+    have haT_sa : IsSelfAdjoint (a T) := hT_sa.map a
+    have hspec_T : spectrum ℝ (T : Op G ℕ) = spectrum ℝ T :=
+      hT_sa.map_spectrum_real N.toStarSubalgebra.subtype Subtype.coe_injective
+    have hspec_map : spectrum ℝ (a T) = spectrum ℝ T :=
+      hT_sa.map_spectrum_real a a.injective
+    have hrest_T : ∀ x ∈ spectrum ℝ (T : Op G ℕ), 0 ≤ x :=
+      SpectrumRestricts.nnreal_iff.mp hT.spectrumRestricts
+    have hrest_aT : ∀ x ∈ spectrum ℝ (a T), 0 ≤ x := by
+      intro x hx
+      rw [hspec_map, ← hspec_T] at hx
+      exact hrest_T x hx
+    let X : N.toStarSubalgebra := cfc (fun x : ℝ => Real.sqrt x) (a T)
+    have hX_sa : IsSelfAdjoint X := cfc_predicate (fun x : ℝ => Real.sqrt x) (a T)
+    have hX_sq : X * X = a T := by
+      change cfc (fun x : ℝ => Real.sqrt x) (a T) *
+        cfc (fun x : ℝ => Real.sqrt x) (a T) = a T
+      rw [← cfc_mul (R := ℝ) (fun x : ℝ => Real.sqrt x) (fun x : ℝ => Real.sqrt x) (a T)]
+      nth_rw 2 [← cfc_id ℝ (a T)]
+      exact cfc_congr fun x hx => Real.mul_self_sqrt (hrest_aT x hx)
+    have hX_sa_op : IsSelfAdjoint (X : Op G ℕ) := by
+      simpa using hX_sa.map N.toStarSubalgebra.subtype
+    have hX_sq_op : (X : Op G ℕ) * (X : Op G ℕ) = (a T : Op G ℕ) := by
+      simpa using congrArg Subtype.val hX_sq
+    have hpos_sq : (star (X : Op G ℕ) * (X : Op G ℕ)).IsPositive := by
+      have hconj :=
+        ContinuousLinearMap.IsPositive.adjoint_conj ContinuousLinearMap.isPositive_one (X : Op G ℕ)
+      have heq : ContinuousLinearMap.adjoint (X : Op G ℕ) ∘SL (1 : Op G ℕ) ∘SL (X : Op G ℕ) =
+          star (X : Op G ℕ) * (X : Op G ℕ) := by
+        ext v
+        rfl
+      rwa [heq] at hconj
+    rwa [hX_sa_op.star_eq, hX_sq_op] at hpos_sq
+  · exact (StarAlgEquiv.norm_map a T).le
 
 end OMA.P_mo_485683_R1_H1
 
-theorem OMA.solution : OMA.R_mo_485683_R1.H1 :=
-  fun _ N a T => OMA.P_mo_485683_R1_H1.aut_pos_and_norm N a T
+theorem OMA.solution : OMA.R_mo_485683_R1.H1 := OMA.P_mo_485683_R1_H1.main

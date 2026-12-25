@@ -3,477 +3,472 @@ import Mathlib
 
 -- Credit: @longvvy
 
+-- Credit: @bigdegenenergy
+
 namespace OMA.P_mo_485683_R1_H2
 
-open OMA.S_mo_485683 Filter Topology
+open OMA.S_mo_485683
 open scoped ENNReal InnerProductSpace
 
-private def powAut {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
+private noncomputable def powAut {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
     (e : A ≃⋆ₐ[ℂ] A) : ℕ → (A ≃⋆ₐ[ℂ] A)
   | 0 => StarAlgEquiv.refl ℂ A
   | n + 1 => (powAut e n).trans e
 
-private lemma powAut_zero {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
+private lemma powAut_zero {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
     (e : A ≃⋆ₐ[ℂ] A) (x : A) : powAut e 0 x = x := rfl
 
-private lemma powAut_succ {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
+private lemma powAut_succ {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
     (e : A ≃⋆ₐ[ℂ] A) (n : ℕ) (x : A) : powAut e (n + 1) x = e (powAut e n x) := rfl
 
-private lemma powAut_one {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
+private lemma powAut_one {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
     (e : A ≃⋆ₐ[ℂ] A) (x : A) : powAut e 1 x = e x := rfl
 
-private lemma powAut_add {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
+private lemma powAut_add {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
     (e : A ≃⋆ₐ[ℂ] A) (m n : ℕ) (x : A) :
-    powAut e (m + n) x = powAut e m (powAut e n x) := by
-  induction m with
-  | zero => simp [powAut_zero]
-  | succ m ih =>
-    rw [Nat.succ_add, powAut_succ, powAut_succ, ih]
-
-private lemma powAut_mul {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    (e : A ≃⋆ₐ[ℂ] A) (m n : ℕ) (x : A) :
-    powAut (powAut e n) m x = powAut e (m * n) x := by
-  induction m with
-  | zero => simp [powAut_zero]
-  | succ m ih =>
-    rw [Nat.succ_mul, powAut_succ, ih, add_comm (m * n) n, powAut_add]
-
-private lemma powAut_comp_of_comm {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    (e f : A ≃⋆ₐ[ℂ] A) (hcomm : ∀ x, e (f x) = f (e x)) (m : ℕ) (x : A) :
-    powAut (f.trans e) m x = powAut e m (powAut f m x) := by
-  have hcomm_pow : ∀ k y, f (powAut e k y) = powAut e k (f y) := by
-    intro k
-    induction k with
-    | zero => intro y; rfl
-    | succ k ih => intro y; simp only [powAut_succ, ← hcomm, ih]
-  induction m with
+    powAut e (m + n) x = powAut e n (powAut e m x) := by
+  induction n with
   | zero => rfl
-  | succ m ih =>
-    simp only [powAut_succ, StarAlgEquiv.trans_apply]
-    rw [ih, hcomm_pow]
+  | succ n ih =>
+    rw [← Nat.add_assoc, powAut_succ, powAut_succ, ih]
 
-private lemma powAut_local_eq {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    {δ : ℝ} (_hδ : 0 < δ) (b : ℝ → (A ≃⋆ₐ[ℂ] A))
-    (hb0 : ∀ x, b 0 x = x)
-    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ x, b (s + t) x = b s (b t x))
-    (u : ℝ) (k : ℕ) (hk : (k : ℝ) * |u| < δ) (x : A) :
-    powAut (b u) k x = b ((k : ℝ) * u) x := by
+private lemma powAut_mul {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    (e : A ≃⋆ₐ[ℂ] A) (m n : ℕ) (x : A) :
+    powAut (powAut e m) n x = powAut e (m * n) x := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [powAut_succ, ih, Nat.mul_succ, powAut_add]
+
+private lemma powAut_congr {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    (e₁ e₂ : A ≃⋆ₐ[ℂ] A) (h : ∀ x, e₁ x = e₂ x) (n : ℕ) (x : A) :
+    powAut e₁ n x = powAut e₂ n x := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [powAut_succ, powAut_succ, ih, h]
+
+private lemma powAut_comm {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    (e₁ e₂ : A ≃⋆ₐ[ℂ] A) (hcomm : ∀ x, e₁ (e₂ x) = e₂ (e₁ x)) (n : ℕ) (x : A) :
+    powAut e₁ n (e₂ x) = e₂ (powAut e₁ n x) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [powAut_succ, powAut_succ, ih, hcomm]
+
+private lemma powAut_trans_of_comm {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    (e₁ e₂ : A ≃⋆ₐ[ℂ] A) (hcomm : ∀ x, e₁ (e₂ x) = e₂ (e₁ x)) (n : ℕ) (x : A) :
+    powAut (e₂.trans e₁) n x = powAut e₁ n (powAut e₂ n x) := by
+  induction n with
+  | zero => rfl
+  | succ n ih =>
+    rw [powAut_succ, ih]
+    change e₁ (e₂ (powAut e₁ n (powAut e₂ n x))) = _
+    rw [← powAut_comm e₁ e₂ hcomm n (powAut e₂ n x), ← powAut_succ, ← powAut_succ]
+
+private lemma powAut_b_eq {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    {δ : ℝ} {b : ℝ → (A ≃⋆ₐ[ℂ] A)}
+    (hb0 : ∀ T, b 0 T = T)
+    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ T, b (s + t) T = b s (b t T))
+    {u : ℝ} {k : ℕ} (hk : (k : ℝ) * |u| < δ) (T : A) :
+    powAut (b u) k T = b ((k : ℝ) * u) T := by
   induction k with
-  | zero => simp [powAut_zero, hb0]
+  | zero =>
+    simpa [powAut_zero] using (hb0 T).symm
   | succ k ih =>
-    have hku : (k : ℝ) * |u| < δ := by
-      have : ((k : ℝ) + 1) * |u| < δ := by exact_mod_cast hk
-      nlinarith [abs_nonneg u]
+    have h1 : (k : ℝ) * |u| < δ := by
+      have hle : (k : ℝ) * |u| ≤ ((k + 1 : ℕ) : ℝ) * |u| := by
+        push_cast
+        nlinarith [abs_nonneg u]
+      exact lt_of_le_of_lt hle hk
     have hu : |u| < δ := by
-      have : ((k : ℝ) + 1) * |u| < δ := by exact_mod_cast hk
-      have hk0 : (0 : ℝ) ≤ (k : ℝ) := Nat.cast_nonneg k
-      nlinarith [abs_nonneg u]
-    have hku_abs : |(k : ℝ) * u| < δ := by
-      rw [abs_mul, abs_of_nonneg (Nat.cast_nonneg k)]
-      exact hku
-    have hsum_abs : |u + (k : ℝ) * u| < δ := by
-      have heq : u + (k : ℝ) * u = ((k + 1 : ℕ) : ℝ) * u := by push_cast; ring
-      rw [heq, abs_mul, abs_of_nonneg (Nat.cast_nonneg (k + 1))]
+      have hle : |u| ≤ ((k + 1 : ℕ) : ℝ) * |u| := by
+        have hk1 : (1 : ℝ) ≤ ((k + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos k
+        nlinarith [abs_nonneg u]
+      exact lt_of_le_of_lt hle hk
+    have hku : |(k : ℝ) * u| < δ := by
+      rwa [abs_mul, abs_of_nonneg (Nat.cast_nonneg k)]
+    have hsum_eq : u + (k : ℝ) * u = ((k + 1 : ℕ) : ℝ) * u := by
+      push_cast
+      ring
+    have hsum : |u + (k : ℝ) * u| < δ := by
+      rw [hsum_eq, abs_mul, abs_of_nonneg (Nat.cast_nonneg (k + 1))]
       exact hk
-    rw [powAut_succ, ih hku]
-    have heq : ((k + 1 : ℕ) : ℝ) * u = u + (k : ℝ) * u := by push_cast; ring
-    rw [heq, hbadd u ((k : ℝ) * u) hu hku_abs hsum_abs]
+    rw [powAut_succ, ih h1, ← hbadd u ((k : ℝ) * u) hu hku hsum T, hsum_eq]
 
-private noncomputable def extendSteps (δ t : ℝ) : ℕ :=
-  Nat.floor (|t| / (δ / 2)) + 1
-
-private noncomputable def extendAut {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    (δ : ℝ) (b : ℝ → (A ≃⋆ₐ[ℂ] A)) (t : ℝ) : A ≃⋆ₐ[ℂ] A :=
-  powAut (b (t / (extendSteps δ t : ℝ))) (extendSteps δ t)
-
-private lemma extendSteps_pos (δ t : ℝ) : 0 < extendSteps δ t := Nat.succ_pos _
-
-private lemma extendSteps_div_lt {δ : ℝ} (hδ : 0 < δ) (t : ℝ) :
-    |t / (extendSteps δ t : ℝ)| < δ := by
-  have hpos : (0 : ℝ) < (extendSteps δ t : ℝ) := Nat.cast_pos.mpr (extendSteps_pos δ t)
-  rw [abs_div, abs_of_pos hpos, div_lt_iff₀ hpos]
-  have hfl : |t| / (δ / 2) < (extendSteps δ t : ℝ) := by
-    simpa [extendSteps] using Nat.lt_floor_add_one (|t| / (δ / 2))
-  have hmul : |t| < (extendSteps δ t : ℝ) * (δ / 2) := (div_lt_iff₀ (by linarith)).mp hfl
-  nlinarith
-
-private lemma extendAut_eq_pow {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    {δ : ℝ} (hδ : 0 < δ) (b : ℝ → (A ≃⋆ₐ[ℂ] A))
-    (hb0 : ∀ x, b 0 x = x)
-    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ x, b (s + t) x = b s (b t x))
-    (t : ℝ) (m : ℕ) (hm : 0 < m) (htm : |t / (m : ℝ)| < δ) (x : A) :
-    powAut (b (t / (m : ℝ))) m x = extendAut δ b t x := by
-  set n := extendSteps δ t
-  have hn : 0 < n := extendSteps_pos δ t
-  have htn : |t / (n : ℝ)| < δ := extendSteps_div_lt hδ t
-  have hmpos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
-  have hnpos : (0 : ℝ) < n := Nat.cast_pos.mpr hn
-  have hmn_n : (n : ℝ) * |t / ((m * n : ℕ) : ℝ)| < δ := by
-    have heq : (n : ℝ) * |t / ((m * n : ℕ) : ℝ)| = |t / (m : ℝ)| := by
-      rw [Nat.cast_mul, abs_div, abs_div, abs_of_pos (mul_pos hmpos hnpos), abs_of_pos hmpos]
-      field_simp [hmpos.ne', hnpos.ne']
-    rwa [heq]
-  have hmn_m : (m : ℝ) * |t / ((m * n : ℕ) : ℝ)| < δ := by
-    have heq : (m : ℝ) * |t / ((m * n : ℕ) : ℝ)| = |t / (n : ℝ)| := by
-      rw [Nat.cast_mul, abs_div, abs_div, abs_of_pos (mul_pos hmpos hnpos), abs_of_pos hnpos]
-      field_simp [hmpos.ne', hnpos.ne']
-    rwa [heq]
-  have h1 : b (t / (m : ℝ)) = powAut (b (t / ((m * n : ℕ) : ℝ))) n := by
-    ext X
-    rw [powAut_local_eq hδ b hb0 hbadd _ n hmn_n]
-    congr 1
-    rw [Nat.cast_mul]
-    field_simp [hmpos.ne', hnpos.ne']
-  have h2 : b (t / (n : ℝ)) = powAut (b (t / ((m * n : ℕ) : ℝ))) m := by
-    ext X
-    rw [powAut_local_eq hδ b hb0 hbadd _ m hmn_m]
-    congr 1
-    rw [Nat.cast_mul]
-    field_simp [hmpos.ne', hnpos.ne']
-  change powAut (b (t / (m : ℝ))) m x = powAut (b (t / (n : ℝ))) n x
-  rw [h1, h2, powAut_mul, powAut_mul, Nat.mul_comm]
-
-private lemma extendAut_local {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    {δ : ℝ} (hδ : 0 < δ) (b : ℝ → (A ≃⋆ₐ[ℂ] A))
-    (hb0 : ∀ x, b 0 x = x)
-    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ x, b (s + t) x = b s (b t x))
-    (t : ℝ) (ht : |t| < δ) (x : A) :
-    extendAut δ b t x = b t x := by
-  have h := extendAut_eq_pow hδ b hb0 hbadd t 1 (by decide) (by simpa using ht) x
-  simpa [powAut_one] using h.symm
-
-private lemma extendAut_zero {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    {δ : ℝ} (hδ : 0 < δ) (b : ℝ → (A ≃⋆ₐ[ℂ] A))
-    (hb0 : ∀ x, b 0 x = x)
-    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ x, b (s + t) x = b s (b t x))
-    (x : A) :
-    extendAut δ b 0 x = x := by
-  rw [extendAut_local hδ b hb0 hbadd 0 (by simpa using hδ) x, hb0 x]
-
-private lemma extendAut_add {A : Type*} [Ring A] [StarRing A] [Algebra ℂ A]
-    {δ : ℝ} (hδ : 0 < δ) (b : ℝ → (A ≃⋆ₐ[ℂ] A))
-    (hb0 : ∀ x, b 0 x = x)
-    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ x, b (s + t) x = b s (b t x))
-    (s t : ℝ) (x : A) :
-    extendAut δ b (s + t) x = extendAut δ b s (extendAut δ b t x) := by
-  let m : ℕ := Nat.floor ((|s| + |t|) / (δ / 2)) + 1
-  have hm : 0 < m := Nat.succ_pos _
-  have hmpos : (0 : ℝ) < m := Nat.cast_pos.mpr hm
-  have hfl : (|s| + |t|) / (δ / 2) < (m : ℝ) := by
-    simpa [m] using Nat.lt_floor_add_one ((|s| + |t|) / (δ / 2))
-  have hsum_lt : |s| + |t| < (m : ℝ) * (δ / 2) := (div_lt_iff₀ (by linarith)).mp hfl
-  have hs_lt : |s / (m : ℝ)| < δ / 2 := by
-    rw [abs_div, abs_of_pos hmpos, div_lt_iff₀ hmpos]
-    nlinarith [abs_nonneg t]
-  have ht_lt : |t / (m : ℝ)| < δ / 2 := by
-    rw [abs_div, abs_of_pos hmpos, div_lt_iff₀ hmpos]
-    nlinarith [abs_nonneg s]
-  have hst_lt : |(s + t) / (m : ℝ)| < δ := by
-    rw [add_div]
-    calc
-      |s / (m : ℝ) + t / (m : ℝ)| ≤ |s / (m : ℝ)| + |t / (m : ℝ)| := abs_add_le _ _
-      _ < δ / 2 + δ / 2 := by linarith
-      _ = δ := by ring
-  have hstep_eq : b ((s + t) / (m : ℝ)) = (b (t / (m : ℝ))).trans (b (s / (m : ℝ))) := by
-    ext X
-    simp only [StarAlgEquiv.trans_apply]
-    rw [add_div, hbadd (s / (m : ℝ)) (t / (m : ℝ)) (by linarith) (by linarith) (by rwa [← add_div])]
-  have hcomm : ∀ X, b (s / (m : ℝ)) (b (t / (m : ℝ)) X) = b (t / (m : ℝ)) (b (s / (m : ℝ)) X) := by
+private lemma powAut_b_indep {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    {δ : ℝ} {b : ℝ → (A ≃⋆ₐ[ℂ] A)}
+    (hb0 : ∀ T, b 0 T = T)
+    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ T, b (s + t) T = b s (b t T))
+    {t : ℝ} {m n : ℕ} (hm : 0 < m) (hn : 0 < n)
+    (htm : |t| < (m : ℝ) * δ) (htn : |t| < (n : ℝ) * δ) (T : A) :
+    powAut (b (t / (m : ℝ))) m T = powAut (b (t / (n : ℝ))) n T := by
+  have hm0 : (m : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hm)
+  have hn0 : (n : ℝ) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.ne_of_gt hn)
+  have hmpos : (0 : ℝ) < (m : ℝ) := Nat.cast_pos.mpr hm
+  have hnpos : (0 : ℝ) < (n : ℝ) := Nat.cast_pos.mpr hn
+  let u : ℝ := t / ((m : ℝ) * (n : ℝ))
+  have hnu : (n : ℝ) * |u| < δ := by
+    have hEq : (n : ℝ) * |u| = |t| / (m : ℝ) := by
+      simp only [u, abs_div, abs_mul, abs_of_pos hmpos, abs_of_pos hnpos]
+      field_simp [hm0, hn0]
+    rw [hEq, div_lt_iff₀ hmpos]
+    simpa [mul_comm] using htm
+  have hmu : (m : ℝ) * |u| < δ := by
+    have hEq : (m : ℝ) * |u| = |t| / (n : ℝ) := by
+      simp only [u, abs_div, abs_mul, abs_of_pos hmpos, abs_of_pos hnpos]
+      field_simp [hm0, hn0]
+    rw [hEq, div_lt_iff₀ hnpos]
+    simpa [mul_comm] using htn
+  have hbm : ∀ X, b (t / (m : ℝ)) X = powAut (b u) n X := by
     intro X
-    rw [← hbadd (s / (m : ℝ)) (t / (m : ℝ)) (by linarith) (by linarith) (by rwa [← add_div]),
-      add_comm (s / (m : ℝ)),
-      hbadd (t / (m : ℝ)) (s / (m : ℝ)) (by linarith) (by linarith)
-        (by rw [add_comm, ← add_div]; exact hst_lt)]
-  rw [← extendAut_eq_pow hδ b hb0 hbadd (s + t) m hm hst_lt x,
-    ← extendAut_eq_pow hδ b hb0 hbadd s m hm (by linarith),
-    ← extendAut_eq_pow hδ b hb0 hbadd t m hm (by linarith),
-    hstep_eq, powAut_comp_of_comm _ _ hcomm m x]
+    have hEq : (n : ℝ) * u = t / (m : ℝ) := by
+      simp only [u]
+      field_simp [hm0, hn0]
+    rw [powAut_b_eq hb0 hbadd hnu X, hEq]
+  have hbn : ∀ X, b (t / (n : ℝ)) X = powAut (b u) m X := by
+    intro X
+    have hEq : (m : ℝ) * u = t / (n : ℝ) := by
+      simp only [u]
+      field_simp [hm0, hn0]
+    rw [powAut_b_eq hb0 hbadd hmu X, hEq]
+  rw [powAut_congr _ _ hbm m T, powAut_mul, Nat.mul_comm, ← powAut_mul,
+    ← powAut_congr _ _ hbn n T]
 
-private lemma powAut_scalesTrace {G : Type} [Group G] (N : VonNeumannAlgebra (H G ℕ))
-    (hpos : ∀ (e : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) (T : N.toStarSubalgebra),
-      (T : Op G ℕ).IsPositive → (e T : Op G ℕ).IsPositive)
-    (e : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) {r : ℝ} (hr : 0 ≤ r)
-    (hscale : ScalesTrace e r) (m : ℕ) :
-    ScalesTrace (powAut e m) (r ^ m) := by
-  induction m with
+private noncomputable def chooseN (δ t : ℝ) : ℕ :=
+  Nat.floor (|t| / δ) + 1
+
+private lemma abs_lt_chooseN_mul {δ : ℝ} (hδ : 0 < δ) (t : ℝ) :
+    |t| < (chooseN δ t : ℝ) * δ := by
+  have hlt : |t| / δ < (chooseN δ t : ℝ) := by
+    simp only [chooseN, Nat.cast_add, Nat.cast_one]
+    exact Nat.lt_floor_add_one (|t| / δ)
+  exact (div_lt_iff₀ hδ).mp hlt
+
+private noncomputable def extendAut {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    (δ : ℝ) (b : ℝ → (A ≃⋆ₐ[ℂ] A)) (t : ℝ) : A ≃⋆ₐ[ℂ] A :=
+  powAut (b (t / (chooseN δ t : ℝ))) (chooseN δ t)
+
+private lemma extendAut_indep {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    {δ : ℝ} (hδ : 0 < δ) {b : ℝ → (A ≃⋆ₐ[ℂ] A)}
+    (hb0 : ∀ T, b 0 T = T)
+    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ T, b (s + t) T = b s (b t T))
+    (t : ℝ) (m : ℕ) (hm : 0 < m) (htm : |t| < (m : ℝ) * δ) (T : A) :
+    extendAut δ b t T = powAut (b (t / (m : ℝ))) m T :=
+  powAut_b_indep hb0 hbadd (Nat.succ_pos _) hm (abs_lt_chooseN_mul hδ t) htm T
+
+private lemma extendAut_eq_b {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    {δ : ℝ} (hδ : 0 < δ) {b : ℝ → (A ≃⋆ₐ[ℂ] A)}
+    (hb0 : ∀ T, b 0 T = T)
+    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ T, b (s + t) T = b s (b t T))
+    (t : ℝ) (ht : |t| < δ) (T : A) :
+    extendAut δ b t T = b t T := by
+  have ht1 : |t| < ((1 : ℕ) : ℝ) * δ := by simpa using ht
+  simpa [powAut_one] using extendAut_indep hδ hb0 hbadd t 1 Nat.one_pos ht1 T
+
+private lemma extendAut_add {A : Type*} [Semiring A] [Algebra ℂ A] [Star A]
+    {δ : ℝ} (hδ : 0 < δ) {b : ℝ → (A ≃⋆ₐ[ℂ] A)}
+    (hb0 : ∀ T, b 0 T = T)
+    (hbadd : ∀ s t, |s| < δ → |t| < δ → |s + t| < δ → ∀ T, b (s + t) T = b s (b t T))
+    (s t : ℝ) (T : A) :
+    extendAut δ b (s + t) T = extendAut δ b s (extendAut δ b t T) := by
+  let m : ℕ := Nat.floor ((|s| + |t|) / δ) + 1
+  have hm : 0 < m := Nat.succ_pos _
+  have hmpos : (0 : ℝ) < (m : ℝ) := Nat.cast_pos.mpr hm
+  have hm_bound : |s| + |t| < (m : ℝ) * δ := by
+    have hlt : (|s| + |t|) / δ < (m : ℝ) := by
+      simp only [m, Nat.cast_add, Nat.cast_one]
+      exact Nat.lt_floor_add_one _
+    exact (div_lt_iff₀ hδ).mp hlt
+  have hs_lt : |s| < (m : ℝ) * δ :=
+    lt_of_le_of_lt (le_add_of_nonneg_right (abs_nonneg t)) hm_bound
+  have ht_lt : |t| < (m : ℝ) * δ :=
+    lt_of_le_of_lt (le_add_of_nonneg_left (abs_nonneg s)) hm_bound
+  have hst_lt : |s + t| < (m : ℝ) * δ :=
+    lt_of_le_of_lt (abs_add_le s t) hm_bound
+  have hsm : |s / (m : ℝ)| < δ := by
+    rw [abs_div, abs_of_pos hmpos, div_lt_iff₀ hmpos]
+    simpa [mul_comm] using hs_lt
+  have htm : |t / (m : ℝ)| < δ := by
+    rw [abs_div, abs_of_pos hmpos, div_lt_iff₀ hmpos]
+    simpa [mul_comm] using ht_lt
+  have hstm : |s / (m : ℝ) + t / (m : ℝ)| < δ := by
+    rw [← add_div, abs_div, abs_of_pos hmpos, div_lt_iff₀ hmpos]
+    simpa [mul_comm] using hst_lt
+  have htsm : |t / (m : ℝ) + s / (m : ℝ)| < δ := by
+    simpa [add_comm] using hstm
+  have hcomm : ∀ X, b (s / (m : ℝ)) (b (t / (m : ℝ)) X) =
+      b (t / (m : ℝ)) (b (s / (m : ℝ)) X) := by
+    intro X
+    rw [← hbadd (s / (m : ℝ)) (t / (m : ℝ)) hsm htm hstm X, add_comm,
+      hbadd (t / (m : ℝ)) (s / (m : ℝ)) htm hsm htsm X]
+  have hcomp : ∀ X, b ((s + t) / (m : ℝ)) X =
+      ((b (t / (m : ℝ))).trans (b (s / (m : ℝ)))) X := by
+    intro X
+    rw [add_div]
+    exact hbadd (s / (m : ℝ)) (t / (m : ℝ)) hsm htm hstm X
+  rw [extendAut_indep hδ hb0 hbadd (s + t) m hm hst_lt T,
+    extendAut_indep hδ hb0 hbadd s m hm hs_lt,
+    extendAut_indep hδ hb0 hbadd t m hm ht_lt,
+    powAut_congr _ _ hcomp m T,
+    powAut_trans_of_comm _ _ hcomm m T]
+
+private lemma starAlgEquiv_star_mul_self {R : Type*} [Ring R] [StarRing R] [Algebra ℂ R]
+    [StarModule ℂ R] (S : StarSubalgebra ℂ R) (e : S ≃⋆ₐ[ℂ] S) (x : S) :
+    star (e x : R) * (e x : R) = (e (star x * x) : R) := by
+  have h : e (star x * x) = star (e x) * e x := by
+    rw [map_mul, map_star]
+  simpa using congrArg Subtype.val h.symm
+
+private lemma scalesTrace_powAut {G : Type} [Group G] (N : VonNeumannAlgebra (H G ℕ))
+    (hpos : ∀ (a : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) (T : N.toStarSubalgebra),
+      (T : Op G ℕ).IsPositive → (a T : Op G ℕ).IsPositive)
+    (α : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) {r : ℝ} (hr : 0 ≤ r)
+    (hα : ScalesTrace α r) (k : ℕ) :
+    ScalesTrace (powAut α k) (r ^ k) := by
+  induction k with
   | zero =>
     intro T _
     simp [powAut_zero]
-  | succ m ih =>
+  | succ k ih =>
     intro T hT
-    rw [powAut_succ]
-    have hpos_m : (powAut e m T : Op G ℕ).IsPositive := hpos (powAut e m) T hT
-    rw [hscale (powAut e m T) hpos_m, ih T hT, pow_succ', ENNReal.ofReal_mul hr, mul_assoc]
+    have hTk : (powAut α k T : Op G ℕ).IsPositive := hpos (powAut α k) T hT
+    rw [powAut_succ, hα (powAut α k T) hTk, ih T hT, ← mul_assoc,
+      ← ENNReal.ofReal_mul hr, pow_succ']
 
-private lemma lp_approx_basis {G : Type} (ξ : H G ℕ) {ε : ℝ} (hε : 0 < ε) :
-    ∃ F : Finset (G × ℕ),
-      ‖ξ - ∑ v ∈ F, (ξ v) • basisVector v‖ < ε := by
+private lemma exists_finset_approx {G : Type} (ξ : H G ℕ) {r : ℝ} (hr : 0 < r) :
+    ∃ s : Finset (G × ℕ), ‖ξ - ∑ v ∈ s, ξ v • basisVector v‖ < r := by
   classical
-  have hsum : Summable (fun v : G × ℕ => ‖ξ v‖ ^ 2) := by
-    have h := lp.memℓp ξ
-    rw [memℓp_gen_iff (by norm_num : (0 : ℝ) < (2 : ENNReal).toReal)] at h
-    simpa [Real.rpow_two] using h
-  have htsum : Tendsto (fun s : Finset (G × ℕ) => ∑ v ∈ s, ‖ξ v‖ ^ 2) atTop
-      (nhds (∑' v : G × ℕ, ‖ξ v‖ ^ 2)) := hsum.hasSum
-  rw [Metric.tendsto_atTop] at htsum
-  obtain ⟨F₀, hF₀⟩ := htsum (ε ^ 2) (sq_pos_of_pos hε)
-  refine ⟨F₀, ?_⟩
-  let η : H G ℕ := ξ - ∑ v ∈ F₀, (ξ v) • basisVector v
-  have hη_apply : ∀ v : G × ℕ, η v = if v ∈ F₀ then 0 else ξ v := by
+  have hsingle : ∀ v : G × ℕ,
+      lp.single (E := fun _ : G × ℕ => ℂ) (2 : ℝ≥0∞) v (ξ v) = ξ v • basisVector v := by
     intro v
-    simp only [η, lp.coeFn_sub, Pi.sub_apply]
-    have hfin : (∑ w ∈ F₀, (ξ w) • basisVector w) v = if v ∈ F₀ then ξ v else 0 := by
-      have h1 : ∀ (s : Finset (G × ℕ)),
-          (∑ w ∈ s, (ξ w) • basisVector w) v = ∑ w ∈ s, ((ξ w) • basisVector w) v := by
-        intro s
-        induction s using Finset.induction_on with
-        | empty => simp
-        | insert a s ha ih =>
-          rw [Finset.sum_insert ha, Finset.sum_insert ha, lp.coeFn_add, Pi.add_apply, ih]
-      rw [h1]
-      have hterm : ∀ w : G × ℕ, ((ξ w) • basisVector w) v = if w = v then ξ w else 0 := by
-        intro w
-        simp only [lp.coeFn_smul, Pi.smul_apply, smul_eq_mul, basisVector]
-        by_cases hwv : w = v
-        · subst hwv; simp [lp.single_apply]
-        · simp [lp.single_apply, Ne.symm hwv, hwv]
-      simp_rw [hterm]
-      simp [Finset.sum_ite_eq']
-    rw [hfin]
-    split_ifs <;> simp
-  have hnorm_sq : ‖η‖ ^ 2 = ∑' v : G × ℕ, ‖η v‖ ^ 2 := by
-    have h := lp.norm_rpow_eq_tsum (by norm_num : (0 : ℝ) < (2 : ENNReal).toReal) η
-    simpa [Real.rpow_two] using h
-  have hsum_η : Summable (fun v : G × ℕ => ‖η v‖ ^ 2) := by
-    refine Summable.of_nonneg_of_le (fun _ => sq_nonneg _) (fun v => ?_) hsum
-    rw [hη_apply v]
-    split_ifs
-    · simp
-    · exact le_rfl
-  have hsplit : (∑' v : G × ℕ, ‖ξ v‖ ^ 2) =
-      (∑ v ∈ F₀, ‖ξ v‖ ^ 2) + (∑' v : G × ℕ, ‖η v‖ ^ 2) := by
-    have hadd : ∀ v : G × ℕ,
-        ‖ξ v‖ ^ 2 = (if v ∈ F₀ then ‖ξ v‖ ^ 2 else 0) + ‖η v‖ ^ 2 := by
-      intro v
-      rw [hη_apply v]
-      split_ifs <;> simp
-    have hsum_fin : Summable (fun v : G × ℕ => if v ∈ F₀ then ‖ξ v‖ ^ 2 else 0) :=
-      summable_of_ne_finset_zero (s := F₀) (fun v hv => if_neg hv)
-    have htsum_fin : (∑' v : G × ℕ, if v ∈ F₀ then ‖ξ v‖ ^ 2 else 0) = ∑ v ∈ F₀, ‖ξ v‖ ^ 2 :=
-      tsum_eq_sum (s := F₀) (fun v hv => if_neg hv) |> fun h => by
-        rw [h]; exact Finset.sum_congr rfl fun v hv => if_pos hv
-    rw [← htsum_fin, ← hsum_fin.tsum_add hsum_η]
-    exact tsum_congr hadd
-  have hdist := hF₀ F₀ le_rfl
-  rw [Real.dist_eq, abs_of_nonpos] at hdist
-  · have hlt : ‖η‖ ^ 2 < ε ^ 2 := by linarith
-    nlinarith [norm_nonneg η]
-  · have hnn : 0 ≤ ∑' v : G × ℕ, ‖η v‖ ^ 2 := tsum_nonneg (fun _ => sq_nonneg _)
-    linarith
+    ext x
+    simp only [basisVector, lp.coeFn_smul, Pi.smul_apply, smul_eq_mul, lp.single_apply]
+    by_cases h : x = v <;> simp [h]
+  have hsum : HasSum (fun v : G × ℕ => ξ v • basisVector v) ξ := by
+    simpa only [hsingle] using
+      lp.hasSum_single (E := fun _ : G × ℕ => ℂ) ENNReal.ofNat_ne_top ξ
+  rw [HasSum, Metric.tendsto_nhds] at hsum
+  obtain ⟨s, hs⟩ := (hsum r hr).exists
+  refine ⟨s, ?_⟩
+  simpa only [dist_eq_norm, norm_sub_rev] using hs
 
-private lemma wot_tendsto_zero {G : Type} (N : VonNeumannAlgebra (H G ℕ))
-    (a : ℝ → (N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra))
-    (hnorm : ∀ t (T : N.toStarSubalgebra), ‖(a t T : Op G ℕ)‖ ≤ ‖(T : Op G ℕ)‖)
-    (hbasis : ∀ (T : N.toStarSubalgebra) (v w : G × ℕ),
-      Tendsto (fun t => ⟪basisVector v, (a t T : Op G ℕ) (basisVector w)⟫_ℂ)
-        (nhds 0) (nhds ⟪basisVector v, (T : Op G ℕ) (basisVector w)⟫_ℂ))
-    (T : N.toStarSubalgebra) (η ξ : H G ℕ) :
-    Tendsto (fun t => ⟪η, (a t T : Op G ℕ) ξ⟫_ℂ)
-      (nhds 0) (nhds ⟪η, (T : Op G ℕ) ξ⟫_ℂ) := by
+private lemma hilbert_sot_identity {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℂ E] [CompleteSpace E]
+    (A B : E →L[ℂ] E) (ξ : E) :
+    ‖A ξ - B ξ‖ ^ 2 =
+      (⟪ξ, (star A * A) ξ⟫_ℂ).re + (⟪ξ, (star B * B) ξ⟫_ℂ).re -
+        2 * (⟪B ξ, A ξ⟫_ℂ).re := by
+  have h1 : ‖A ξ - B ξ‖ ^ 2 = (⟪A ξ - B ξ, A ξ - B ξ⟫_ℂ).re := by
+    rw [inner_self_eq_norm_sq_to_K]
+    norm_cast
+  rw [h1, inner_sub_left, inner_sub_right, inner_sub_right]
+  simp only [Complex.sub_re]
+  have hAA : ⟪A ξ, A ξ⟫_ℂ = ⟪ξ, (star A * A) ξ⟫_ℂ := by
+    have hmul : (star A * A) ξ = ContinuousLinearMap.adjoint A (A ξ) := rfl
+    rw [hmul, ContinuousLinearMap.adjoint_inner_right]
+  have hBB : ⟪B ξ, B ξ⟫_ℂ = ⟪ξ, (star B * B) ξ⟫_ℂ := by
+    have hmul : (star B * B) ξ = ContinuousLinearMap.adjoint B (B ξ) := rfl
+    rw [hmul, ContinuousLinearMap.adjoint_inner_right]
+  have hAB : (⟪A ξ, B ξ⟫_ℂ).re = (⟪B ξ, A ξ⟫_ℂ).re := by
+    rw [← inner_conj_symm (B ξ) (A ξ)]
+    exact Complex.conj_re _
+  rw [hAA, hBB, hAB]
+  ring
+
+private lemma wot_basis_to_all {G : Type} (F : ℝ → Op G ℕ) (T₀ : Op G ℕ)
+    (hbound : ∀ t : ℝ, ‖F t‖ ≤ ‖T₀‖)
+    (hwot_basis : ∀ v w : G × ℕ,
+      Filter.Tendsto
+        (fun t => ⟪basisVector v, F t (basisVector w)⟫_ℂ)
+        (nhds 0)
+        (nhds ⟪basisVector v, T₀ (basisVector w)⟫_ℂ))
+    (ξ η : H G ℕ) :
+    Filter.Tendsto
+      (fun t => ⟪η, F t ξ⟫_ℂ)
+      (nhds 0)
+      (nhds ⟪η, T₀ ξ⟫_ℂ) := by
+  have hwot_finset : ∀ (s₁ s₂ : Finset (G × ℕ)) (c₁ c₂ : G × ℕ → ℂ),
+      Filter.Tendsto
+        (fun t => ⟪∑ v ∈ s₁, c₁ v • basisVector v,
+          F t (∑ w ∈ s₂, c₂ w • basisVector w)⟫_ℂ)
+        (nhds 0)
+        (nhds ⟪∑ v ∈ s₁, c₁ v • basisVector v,
+          T₀ (∑ w ∈ s₂, c₂ w • basisVector w)⟫_ℂ) := by
+    intro s₁ s₂ c₁ c₂
+    have hfun : ∀ (S : Op G ℕ),
+        ⟪∑ v ∈ s₁, c₁ v • basisVector v, S (∑ w ∈ s₂, c₂ w • basisVector w)⟫_ℂ =
+          ∑ w ∈ s₂, c₂ w *
+            ∑ v ∈ s₁, starRingEnd ℂ (c₁ v) * ⟪basisVector v, S (basisVector w)⟫_ℂ := by
+      intro S
+      simp only [map_sum, map_smul, inner_sum, inner_smul_right, sum_inner, inner_smul_left]
+    simp only [hfun]
+    refine tendsto_finsetSum s₂ fun w _ => ?_
+    exact (tendsto_finsetSum s₁ fun v _ =>
+      (hwot_basis v w).const_mul (starRingEnd ℂ (c₁ v))).const_mul (c₂ w)
   rw [Metric.tendsto_nhds]
   intro ε hε
-  let M : ℝ := ‖(T : Op G ℕ)‖ + 1
+  let M : ℝ := 2 * ‖T₀‖ + 1
   have hMpos : 0 < M := by positivity
-  have hδ₁ : 0 < ε / (6 * M * (‖ξ‖ + 1)) := by positivity
-  obtain ⟨F₁, hF₁⟩ := lp_approx_basis η hδ₁
-  let η₀ : H G ℕ := ∑ v ∈ F₁, (η v) • basisVector v
-  have hδ₂ : 0 < ε / (6 * M * (‖η₀‖ + 1)) := by positivity
-  obtain ⟨F₂, hF₂⟩ := lp_approx_basis ξ hδ₂
-  let ξ₀ : H G ℕ := ∑ w ∈ F₂, (ξ w) • basisVector w
-  have hfin : Tendsto (fun t => ⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ)
-      (nhds 0) (nhds ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ) := by
-    have hrew : ∀ (S : Op G ℕ),
-        ⟪η₀, S ξ₀⟫_ℂ = ∑ v ∈ F₁, ∑ w ∈ F₂,
-          (starRingEnd ℂ (η v) * ξ w) * ⟪basisVector v, S (basisVector w)⟫_ℂ := by
-      intro S
-      simp only [η₀, ξ₀, map_sum, sum_inner, inner_sum, map_smul, inner_smul_left,
-        inner_smul_right, Finset.mul_sum]
-      rw [Finset.sum_comm]
-      refine Finset.sum_congr rfl fun v _ => Finset.sum_congr rfl fun w _ => ?_
-      ring
-    simp_rw [hrew]
-    refine tendsto_finsetSum _ fun v _ => tendsto_finsetSum _ fun w _ => ?_
-    exact (hbasis T v w).const_mul _
-  rw [Metric.tendsto_nhds] at hfin
-  filter_upwards [hfin (ε / 3) (by linarith)] with t ht
-  have hbound : ∀ (S : Op G ℕ), ‖S‖ ≤ ‖(T : Op G ℕ)‖ →
-      ‖⟪η, S ξ⟫_ℂ - ⟪η₀, S ξ₀⟫_ℂ‖ < ε / 3 := by
-    intro S hS
-    have hsplit : ⟪η, S ξ⟫_ℂ - ⟪η₀, S ξ₀⟫_ℂ =
-        ⟪η - η₀, S ξ⟫_ℂ + ⟪η₀, S (ξ - ξ₀)⟫_ℂ := by
-      rw [inner_sub_left, map_sub, inner_sub_right]
-      ring
-    rw [hsplit]
-    have h1 : ‖⟪η - η₀, S ξ⟫_ℂ‖ ≤ ‖η - η₀‖ * (‖S‖ * ‖ξ‖) :=
-      (norm_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_left (S.le_opNorm ξ) (norm_nonneg _))
-    have h2 : ‖⟪η₀, S (ξ - ξ₀)⟫_ℂ‖ ≤ ‖η₀‖ * (‖S‖ * ‖ξ - ξ₀‖) :=
-      (norm_inner_le_norm _ _).trans (mul_le_mul_of_nonneg_left (S.le_opNorm _) (norm_nonneg _))
-    have h1' : ‖η - η₀‖ * (‖S‖ * ‖ξ‖) < ε / 6 := by
-      have hS' : ‖S‖ ≤ M := hS.trans (by linarith)
-      have hprod : ‖S‖ * ‖ξ‖ < M * (‖ξ‖ + 1) := by nlinarith [norm_nonneg S, norm_nonneg ξ]
-      have hmul : ‖η - η₀‖ * (‖S‖ * ‖ξ‖) < (ε / (6 * M * (‖ξ‖ + 1))) * (M * (‖ξ‖ + 1)) := by
-        have hnn : 0 ≤ ‖S‖ * ‖ξ‖ := by positivity
-        nlinarith [norm_nonneg (η - η₀)]
-      have hcalc : (ε / (6 * M * (‖ξ‖ + 1))) * (M * (‖ξ‖ + 1)) = ε / 6 := by
-        field_simp [hMpos.ne', (by positivity : (0 : ℝ) < ‖ξ‖ + 1).ne']
-      linarith
-    have h2' : ‖η₀‖ * (‖S‖ * ‖ξ - ξ₀‖) < ε / 6 := by
-      have hS' : ‖S‖ ≤ M := hS.trans (by linarith)
-      have hprod : ‖η₀‖ * ‖S‖ < M * (‖η₀‖ + 1) := by nlinarith [norm_nonneg S, norm_nonneg η₀]
-      have hmul : ‖η₀‖ * (‖S‖ * ‖ξ - ξ₀‖) < (M * (‖η₀‖ + 1)) * (ε / (6 * M * (‖η₀‖ + 1))) := by
-        have hnn : 0 ≤ ‖η₀‖ * ‖S‖ := by positivity
-        nlinarith [norm_nonneg (ξ - ξ₀)]
-      have hcalc : (M * (‖η₀‖ + 1)) * (ε / (6 * M * (‖η₀‖ + 1))) = ε / 6 := by
-        field_simp [hMpos.ne', (by positivity : (0 : ℝ) < ‖η₀‖ + 1).ne']
-      linarith
-    calc
-      ‖⟪η - η₀, S ξ⟫_ℂ + ⟪η₀, S (ξ - ξ₀)⟫_ℂ‖
-        ≤ ‖⟪η - η₀, S ξ⟫_ℂ‖ + ‖⟪η₀, S (ξ - ξ₀)⟫_ℂ‖ := norm_add_le _ _
-      _ < ε / 6 + ε / 6 := by linarith
-      _ = ε / 3 := by ring
-  have hA := hbound (a t T : Op G ℕ) (hnorm t T)
-  have hB := hbound (T : Op G ℕ) le_rfl
+  have hD_le : ∀ t : ℝ, ‖F t - T₀‖ ≤ M := by
+    intro t
+    have h1 : ‖F t - T₀‖ ≤ ‖F t‖ + ‖T₀‖ := norm_sub_le (F t) T₀
+    have h2 : ‖F t‖ ≤ ‖T₀‖ := hbound t
+    linarith [h1, h2]
+  have hr1 : 0 < ε / (3 * M * (‖ξ‖ + 1)) := by positivity
+  obtain ⟨s₁, hs₁⟩ := exists_finset_approx η hr1
+  let η₀ : H G ℕ := ∑ v ∈ s₁, η v • basisVector v
+  have hr2 : 0 < ε / (3 * M * (‖η₀‖ + 1)) := by positivity
+  obtain ⟨s₂, hs₂⟩ := exists_finset_approx ξ hr2
+  let ξ₀ : H G ℕ := ∑ w ∈ s₂, ξ w • basisVector w
+  have hfin := Metric.tendsto_nhds.mp (hwot_finset s₁ s₂ (fun v => η v) (fun w => ξ w))
+    (ε / 3) (by positivity)
+  filter_upwards [hfin] with t ht
   rw [dist_eq_norm] at ht ⊢
-  have htri : ⟪η, (a t T : Op G ℕ) ξ⟫_ℂ - ⟪η, (T : Op G ℕ) ξ⟫_ℂ =
-      (⟪η, (a t T : Op G ℕ) ξ⟫_ℂ - ⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ) +
-      (⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ - ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ) -
-      (⟪η, (T : Op G ℕ) ξ⟫_ℂ - ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ) := by ring
-  rw [htri]
-  calc
-    ‖(⟪η, (a t T : Op G ℕ) ξ⟫_ℂ - ⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ) +
-        (⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ - ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ) -
-        (⟪η, (T : Op G ℕ) ξ⟫_ℂ - ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ)‖
-      ≤ ‖(⟪η, (a t T : Op G ℕ) ξ⟫_ℂ - ⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ) +
-          (⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ - ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ)‖ +
-        ‖⟪η, (T : Op G ℕ) ξ⟫_ℂ - ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ‖ := norm_sub_le _ _
-    _ ≤ ‖⟪η, (a t T : Op G ℕ) ξ⟫_ℂ - ⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ‖ +
-        ‖⟪η₀, (a t T : Op G ℕ) ξ₀⟫_ℂ - ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ‖ +
-        ‖⟪η, (T : Op G ℕ) ξ⟫_ℂ - ⟪η₀, (T : Op G ℕ) ξ₀⟫_ℂ‖ := by
-          gcongr; exact norm_add_le _ _
+  let D : Op G ℕ := F t - T₀
+  have hsplit : ⟪η, F t ξ⟫_ℂ - ⟪η, T₀ ξ⟫_ℂ =
+      ⟪η - η₀, D ξ⟫_ℂ + ⟪η₀, D (ξ - ξ₀)⟫_ℂ + (⟪η₀, F t ξ₀⟫_ℂ - ⟪η₀, T₀ ξ₀⟫_ℂ) := by
+    simp only [D, sub_apply, inner_sub_left, inner_sub_right, map_sub]
+    ring
+  rw [hsplit]
+  have hterm1 : ‖⟪η - η₀, D ξ⟫_ℂ‖ < ε / 3 := by
+    calc ‖⟪η - η₀, D ξ⟫_ℂ‖
+        ≤ ‖η - η₀‖ * ‖D ξ‖ := norm_inner_le_norm _ _
+      _ ≤ ‖η - η₀‖ * (‖D‖ * ‖ξ‖) := by
+          gcongr
+          exact D.le_opNorm ξ
+      _ ≤ ‖η - η₀‖ * (M * (‖ξ‖ + 1)) := by
+          have h1' : ‖D‖ * ‖ξ‖ ≤ M * (‖ξ‖ + 1) := by
+            nlinarith [hD_le t, norm_nonneg D, norm_nonneg ξ]
+          exact mul_le_mul_of_nonneg_left h1' (norm_nonneg _)
+      _ < (ε / (3 * M * (‖ξ‖ + 1))) * (M * (‖ξ‖ + 1)) := by
+          exact mul_lt_mul_of_pos_right hs₁ (by positivity)
+      _ = ε / 3 := by
+          have hden : M * (‖ξ‖ + 1) ≠ 0 := by positivity
+          field_simp [hden]
+  have hterm2 : ‖⟪η₀, D (ξ - ξ₀)⟫_ℂ‖ < ε / 3 := by
+    calc ‖⟪η₀, D (ξ - ξ₀)⟫_ℂ‖
+        ≤ ‖η₀‖ * ‖D (ξ - ξ₀)‖ := norm_inner_le_norm _ _
+      _ ≤ ‖η₀‖ * (‖D‖ * ‖ξ - ξ₀‖) := by
+          gcongr
+          exact D.le_opNorm (ξ - ξ₀)
+      _ ≤ (‖η₀‖ + 1) * (M * ‖ξ - ξ₀‖) := by
+          have h1' : ‖D‖ * ‖ξ - ξ₀‖ ≤ M * ‖ξ - ξ₀‖ :=
+            mul_le_mul_of_nonneg_right (hD_le t) (norm_nonneg _)
+          have h2' : ‖η₀‖ * (‖D‖ * ‖ξ - ξ₀‖) ≤ ‖η₀‖ * (M * ‖ξ - ξ₀‖) :=
+            mul_le_mul_of_nonneg_left h1' (norm_nonneg _)
+          nlinarith [norm_nonneg (ξ - ξ₀), hMpos]
+      _ < (‖η₀‖ + 1) * (M * (ε / (3 * M * (‖η₀‖ + 1)))) := by
+          have h3' : M * ‖ξ - ξ₀‖ < M * (ε / (3 * M * (‖η₀‖ + 1))) :=
+            mul_lt_mul_of_pos_left hs₂ hMpos
+          exact mul_lt_mul_of_pos_left h3' (by positivity)
+      _ = ε / 3 := by
+          have hden : M * (‖η₀‖ + 1) ≠ 0 := by positivity
+          field_simp [hden]
+  calc ‖⟪η - η₀, D ξ⟫_ℂ + ⟪η₀, D (ξ - ξ₀)⟫_ℂ + (⟪η₀, F t ξ₀⟫_ℂ - ⟪η₀, T₀ ξ₀⟫_ℂ)‖
+      ≤ ‖⟪η - η₀, D ξ⟫_ℂ + ⟪η₀, D (ξ - ξ₀)⟫_ℂ‖ + ‖⟪η₀, F t ξ₀⟫_ℂ - ⟪η₀, T₀ ξ₀⟫_ℂ‖ :=
+        norm_add_le _ _
+    _ ≤ ‖⟪η - η₀, D ξ⟫_ℂ‖ + ‖⟪η₀, D (ξ - ξ₀)⟫_ℂ‖ + ‖⟪η₀, F t ξ₀⟫_ℂ - ⟪η₀, T₀ ξ₀⟫_ℂ‖ := by
+        linarith [norm_add_le ⟪η - η₀, D ξ⟫_ℂ ⟪η₀, D (ξ - ξ₀)⟫_ℂ]
     _ < ε / 3 + ε / 3 + ε / 3 := by linarith
     _ = ε := by ring
 
-private lemma sot_continuousAt_zero_gen {E : Type*} [NormedAddCommGroup E]
-    [InnerProductSpace ℂ E] [CompleteSpace E] (N : VonNeumannAlgebra E)
-    (a : ℝ → (N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra))
-    (hwot : ∀ (T : N.toStarSubalgebra) (η ξ : E),
-      Tendsto (fun t => ⟪η, (a t T : E →L[ℂ] E) ξ⟫_ℂ)
-        (nhds 0) (nhds ⟪η, (T : E →L[ℂ] E) ξ⟫_ℂ))
-    (T : N.toStarSubalgebra) (ξ : E) :
-    Tendsto (fun t => (a t T : E →L[ℂ] E) ξ) (nhds 0) (nhds ((T : E →L[ℂ] E) ξ)) := by
-  have h1 := hwot (star T * T) ξ ξ
-  have h2 := hwot T ((T : E →L[ℂ] E) ξ) ξ
-  have hsq : ∀ t : ℝ,
-      ‖(a t T : E →L[ℂ] E) ξ - (T : E →L[ℂ] E) ξ‖ ^ 2 =
-        (⟪ξ, (a t (star T * T) : E →L[ℂ] E) ξ⟫_ℂ).re -
-        2 * (⟪(T : E →L[ℂ] E) ξ, (a t T : E →L[ℂ] E) ξ⟫_ℂ).re +
-        ‖(T : E →L[ℂ] E) ξ‖ ^ 2 := by
-    intro t
-    have hsub := norm_sub_sq (𝕜 := ℂ) ((a t T : E →L[ℂ] E) ξ) ((T : E →L[ℂ] E) ξ)
-    have hsymm : (⟪(a t T : E →L[ℂ] E) ξ, (T : E →L[ℂ] E) ξ⟫_ℂ).re =
-        (⟪(T : E →L[ℂ] E) ξ, (a t T : E →L[ℂ] E) ξ⟫_ℂ).re := by
-      have h := congrArg Complex.re (inner_conj_symm ((T : E →L[ℂ] E) ξ) ((a t T : E →L[ℂ] E) ξ))
-      rw [Complex.conj_re] at h
-      exact h
-    have hnorm_at : ‖(a t T : E →L[ℂ] E) ξ‖ ^ 2 =
-        (⟪ξ, (a t (star T * T) : E →L[ℂ] E) ξ⟫_ℂ).re := by
-      have hself : ‖(a t T : E →L[ℂ] E) ξ‖ ^ 2 =
-          (⟪(a t T : E →L[ℂ] E) ξ, (a t T : E →L[ℂ] E) ξ⟫_ℂ).re := by
-        simpa [RCLike.re_to_complex] using (inner_self_eq_norm_sq (𝕜 := ℂ) ((a t T : E →L[ℂ] E) ξ)).symm
-      rw [hself]
-      congr 1
-      have hadj : ⟪(a t T : E →L[ℂ] E) ξ, (a t T : E →L[ℂ] E) ξ⟫_ℂ =
-          ⟪ξ, (ContinuousLinearMap.adjoint (a t T : E →L[ℂ] E)) ((a t T : E →L[ℂ] E) ξ)⟫_ℂ := by
-        rw [ContinuousLinearMap.adjoint_inner_right]
-      rw [hadj]
-      congr 1
-      have hmul : (a t (star T * T) : E →L[ℂ] E) =
-          ContinuousLinearMap.adjoint (a t T : E →L[ℂ] E) * (a t T : E →L[ℂ] E) := by
-        have hm1 : a t (star T * T) = a t (star T) * a t T := map_mul (a t) (star T) T
-        have hm2 : a t (star T) = star (a t T) := map_star (a t) T
-        rw [hm1, hm2]
-        rfl
-      rw [hmul]
-      rfl
-    simp only [RCLike.re_to_complex] at hsub
-    rw [hnorm_at, hsymm] at hsub
-    linarith
-  have hlim_sq : Tendsto (fun t => ‖(a t T : E →L[ℂ] E) ξ - (T : E →L[ℂ] E) ξ‖ ^ 2) (nhds 0) (nhds 0) := by
-    simp_rw [hsq]
-    have h1r : Tendsto (fun t => (⟪ξ, (a t (star T * T) : E →L[ℂ] E) ξ⟫_ℂ).re)
-        (nhds 0) (nhds (⟪ξ, ((star T * T : N.toStarSubalgebra) : E →L[ℂ] E) ξ⟫_ℂ).re) :=
-      (Complex.continuous_re.continuousAt.tendsto).comp h1
-    have h2r : Tendsto (fun t => (⟪(T : E →L[ℂ] E) ξ, (a t T : E →L[ℂ] E) ξ⟫_ℂ).re)
-        (nhds 0) (nhds (⟪(T : E →L[ℂ] E) ξ, (T : E →L[ℂ] E) ξ⟫_ℂ).re) :=
-      (Complex.continuous_re.continuousAt.tendsto).comp h2
-    have hval1 : (⟪ξ, ((star T * T : N.toStarSubalgebra) : E →L[ℂ] E) ξ⟫_ℂ).re = ‖(T : E →L[ℂ] E) ξ‖ ^ 2 := by
-      have hmul : ((star T * T : N.toStarSubalgebra) : E →L[ℂ] E) ξ =
-          ContinuousLinearMap.adjoint (T : E →L[ℂ] E) ((T : E →L[ℂ] E) ξ) := rfl
-      rw [hmul, ContinuousLinearMap.adjoint_inner_right]
-      simpa [RCLike.re_to_complex] using (inner_self_eq_norm_sq (𝕜 := ℂ) ((T : E →L[ℂ] E) ξ))
-    have hval2 : (⟪(T : E →L[ℂ] E) ξ, (T : E →L[ℂ] E) ξ⟫_ℂ).re = ‖(T : E →L[ℂ] E) ξ‖ ^ 2 := by
-      simpa [RCLike.re_to_complex] using (inner_self_eq_norm_sq (𝕜 := ℂ) ((T : E →L[ℂ] E) ξ))
-    rw [hval1] at h1r
-    rw [hval2] at h2r
-    have hcomb := (h1r.sub (h2r.const_mul 2)).add (tendsto_const_nhds (x := ‖(T : E →L[ℂ] E) ξ‖ ^ 2))
-    have hzero : ‖(T : E →L[ℂ] E) ξ‖ ^ 2 - 2 * ‖(T : E →L[ℂ] E) ξ‖ ^ 2 + ‖(T : E →L[ℂ] E) ξ‖ ^ 2 = 0 := by ring
-    rwa [hzero] at hcomb
-  rw [tendsto_iff_norm_sub_tendsto_zero]
-  have hsqrt := (Real.continuous_sqrt.continuousAt.tendsto).comp hlim_sq
-  have heq : ((fun x : ℝ => Real.sqrt x) ∘ fun t => ‖(a t T : E →L[ℂ] E) ξ - (T : E →L[ℂ] E) ξ‖ ^ 2) =
-      fun t => ‖(a t T : E →L[ℂ] E) ξ - (T : E →L[ℂ] E) ξ‖ := by
-    ext t
-    simp [Real.sqrt_sq (norm_nonneg _)]
-  rw [heq] at hsqrt
-  simpa using hsqrt
+private lemma wot_zero_to_sot_tendsto {E : Type*} [NormedAddCommGroup E]
+    [InnerProductSpace ℂ E] [CompleteSpace E]
+    (A A2 : ℝ → (E →L[ℂ] E)) (B : E →L[ℂ] E) (ξ : E)
+    (hstar : ∀ h : ℝ, star (A h) * A h = A2 h)
+    (ht1 : Filter.Tendsto (fun h : ℝ => ⟪ξ, A2 h ξ⟫_ℂ) (nhds 0) (nhds ⟪ξ, (star B * B) ξ⟫_ℂ))
+    (ht2 : Filter.Tendsto (fun h : ℝ => ⟪B ξ, A h ξ⟫_ℂ) (nhds 0) (nhds ⟪B ξ, B ξ⟫_ℂ)) :
+    Filter.Tendsto (fun h : ℝ => A h ξ) (nhds 0) (nhds (B ξ)) := by
+  have hr1 : Filter.Tendsto (fun h : ℝ => (⟪ξ, A2 h ξ⟫_ℂ).re) (nhds 0)
+      (nhds (⟪ξ, (star B * B) ξ⟫_ℂ).re) :=
+    Complex.continuous_re.continuousAt.tendsto.comp ht1
+  have hr2 : Filter.Tendsto (fun h : ℝ => (⟪B ξ, A h ξ⟫_ℂ).re) (nhds 0)
+      (nhds (⟪B ξ, B ξ⟫_ℂ).re) :=
+    Complex.continuous_re.continuousAt.tendsto.comp ht2
+  have hsq : Filter.Tendsto (fun h : ℝ => ‖A h ξ - B ξ‖ ^ 2) (nhds 0) (nhds 0) := by
+    have hcomb := (hr1.add (tendsto_const_nhds (x := (⟪ξ, (star B * B) ξ⟫_ℂ).re))).sub
+      (hr2.const_mul 2)
+    have hzero : (⟪ξ, (star B * B) ξ⟫_ℂ).re + (⟪ξ, (star B * B) ξ⟫_ℂ).re -
+        2 * (⟪B ξ, B ξ⟫_ℂ).re = 0 := by
+      have hBB : ⟪B ξ, B ξ⟫_ℂ = ⟪ξ, (star B * B) ξ⟫_ℂ := by
+        have hmul : (star B * B) ξ = ContinuousLinearMap.adjoint B (B ξ) := rfl
+        rw [hmul, ContinuousLinearMap.adjoint_inner_right]
+      rw [hBB]
+      ring
+    rw [hzero] at hcomb
+    refine hcomb.congr fun h => ?_
+    rw [hilbert_sot_identity (A h) B ξ, hstar h]
+  have hnorm : Filter.Tendsto (fun h : ℝ => ‖A h ξ - B ξ‖) (nhds 0) (nhds 0) := by
+    have hsqrt := Real.continuous_sqrt.continuousAt.tendsto.comp hsq
+    rw [Real.sqrt_zero] at hsqrt
+    refine hsqrt.congr fun h => ?_
+    exact Real.sqrt_sq (norm_nonneg _)
+  exact tendsto_iff_norm_sub_tendsto_zero.mpr hnorm
 
-private lemma main_h2 : OMA.R_mo_485683_R1.H2 := by
-  intro G _ N hposnorm δ hδ b hb0 hbadd hbscale hbwot
-  let a : ℝ → (N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) := extendAut δ b
-  have ha0 : ∀ T, a 0 T = T := extendAut_zero hδ b hb0 hbadd
-  have ha_add : ∀ s t T, a (s + t) T = a s (a t T) := extendAut_add hδ b hb0 hbadd
-  have ha_scale : ∀ t, ScalesTrace (a t) (Real.exp t) := by
-    intro t
-    have hsc := powAut_scalesTrace N (fun e X => (hposnorm e X).1)
-      (b (t / (extendSteps δ t : ℝ))) (Real.exp_pos _).le
-      (hbscale (t / (extendSteps δ t : ℝ)) (extendSteps_div_lt hδ t)) (extendSteps δ t)
-    have hexp : Real.exp (t / (extendSteps δ t : ℝ)) ^ (extendSteps δ t) = Real.exp t := by
-      rw [← Real.exp_nat_mul]
-      congr 1
-      have hpos : (extendSteps δ t : ℝ) ≠ 0 := (Nat.cast_pos.mpr (extendSteps_pos δ t)).ne'
-      field_simp [hpos]
-    rwa [hexp] at hsc
-  have ha_wot : ∀ (T : N.toStarSubalgebra) (v w : G × ℕ),
-      Filter.Tendsto (fun t => ⟪basisVector v, (a t T : Op G ℕ) (basisVector w)⟫_ℂ)
-        (nhds 0) (nhds ⟪basisVector v, (T : Op G ℕ) (basisVector w)⟫_ℂ) := by
-    intro T v w
-    refine Filter.Tendsto.congr' ?_ (hbwot T v w)
-    filter_upwards [Metric.ball_mem_nhds (0 : ℝ) hδ] with t ht
-    rw [Metric.mem_ball, Real.dist_eq, sub_zero] at ht
-    rw [extendAut_local hδ b hb0 hbadd t ht T]
-  refine ⟨a, ha0, ha_add, ha_scale, fun T ξ => ?_⟩
-  rw [continuous_iff_continuousAt]
-  intro t₀
-  have h0 := sot_continuousAt_zero_gen N a
-    (fun X η' ξ' => wot_tendsto_zero N a (fun t Y => (hposnorm (a t) Y).2) ha_wot X η' ξ') (a t₀ T) ξ
-  have hshift : Filter.Tendsto (fun t : ℝ => t - t₀) (nhds t₀) (nhds 0) := by
-    simpa using ((continuous_sub_right t₀).continuousAt (x := t₀)).tendsto
-  have hcomp := h0.comp hshift
-  refine hcomp.congr fun t => ?_
-  simp only [Function.comp_def]
-  have heq : (t - t₀) + t₀ = t := sub_add_cancel t t₀
-  rw [← ha_add (t - t₀) t₀ T, heq]
+theorem main : OMA.R_mo_485683_R1.H2 := by
+  intro G _ N h1 δ hδ b hb0 hbadd hbscale hbwot
+  have hpos : ∀ (α : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) (T : N.toStarSubalgebra),
+      (T : Op G ℕ).IsPositive → (α T : Op G ℕ).IsPositive :=
+    fun α T => (h1 α T).1
+  have hnorm : ∀ (α : N.toStarSubalgebra ≃⋆ₐ[ℂ] N.toStarSubalgebra) (T : N.toStarSubalgebra),
+      ‖(α T : Op G ℕ)‖ ≤ ‖(T : Op G ℕ)‖ :=
+    fun α T => (h1 α T).2
+  refine ⟨extendAut δ b, ?_, ?_, ?_, ?_⟩
+  · intro T
+    rw [extendAut_eq_b hδ hb0 hbadd 0 (by simpa using hδ) T, hb0 T]
+  · intro s t T
+    exact extendAut_add hδ hb0 hbadd s t T
+  · intro t
+    let m := chooseN δ t
+    have hm : 0 < m := Nat.succ_pos _
+    have hmpos : (0 : ℝ) < (m : ℝ) := Nat.cast_pos.mpr hm
+    have hm0 : (m : ℝ) ≠ 0 := ne_of_gt hmpos
+    have htm : |t / (m : ℝ)| < δ := by
+      rw [abs_div, abs_of_pos hmpos, div_lt_iff₀ hmpos]
+      simpa [mul_comm] using abs_lt_chooseN_mul hδ t
+    have hpow := scalesTrace_powAut N hpos (b (t / (m : ℝ)))
+      (Real.exp_pos _).le (hbscale (t / (m : ℝ)) htm) m
+    have hexp : (Real.exp (t / (m : ℝ))) ^ m = Real.exp t := by
+      rw [← Real.exp_nat_mul, mul_div_cancel₀ t hm0]
+    rw [hexp] at hpow
+    exact hpow
+  · intro T ξ
+    have ha_wot : ∀ (X : N.toStarSubalgebra) (u w : H G ℕ),
+        Filter.Tendsto
+          (fun t => ⟪w, (extendAut δ b t X : Op G ℕ) u⟫_ℂ)
+          (nhds 0)
+          (nhds ⟪w, (X : Op G ℕ) u⟫_ℂ) := by
+      intro X u w
+      refine wot_basis_to_all (fun t => (extendAut δ b t X : Op G ℕ)) (X : Op G ℕ)
+        (fun t => hnorm (extendAut δ b t) X) ?_ u w
+      intro v₁ v₂
+      refine (hbwot X v₁ v₂).congr' ?_
+      filter_upwards [Metric.ball_mem_nhds (0 : ℝ) hδ] with t ht
+      have htd : |t| < δ := by simpa [Metric.mem_ball, Real.dist_eq] using ht
+      rw [extendAut_eq_b hδ hb0 hbadd t htd X]
+    rw [continuous_iff_continuousAt]
+    intro s
+    let S : N.toStarSubalgebra := extendAut δ b s T
+    have ht0 : Filter.Tendsto (fun h : ℝ => (extendAut δ b h S : Op G ℕ) ξ)
+        (nhds 0) (nhds ((S : Op G ℕ) ξ)) :=
+      wot_zero_to_sot_tendsto
+        (fun h => (extendAut δ b h S : Op G ℕ))
+        (fun h => (extendAut δ b h (star S * S) : Op G ℕ))
+        (S : Op G ℕ) ξ
+        (fun h => starAlgEquiv_star_mul_self N.toStarSubalgebra (extendAut δ b h) S)
+        (ha_wot (star S * S) ξ ξ)
+        (ha_wot S ξ ((S : Op G ℕ) ξ))
+    have hsub : Filter.Tendsto (fun t : ℝ => t - s) (nhds s) (nhds 0) := by
+      simpa [sub_self] using (continuous_sub_right s).tendsto s
+    have hcomp := ht0.comp hsub
+    refine hcomp.congr fun t => ?_
+    have hat : extendAut δ b t T = extendAut δ b (t - s) S := by
+      have htEq : t = (t - s) + s := by ring
+      conv_lhs => rw [htEq]
+      exact extendAut_add hδ hb0 hbadd (t - s) s T
+    exact congrArg (fun x : N.toStarSubalgebra => (x : Op G ℕ) ξ) hat.symm
 
 end OMA.P_mo_485683_R1_H2
 
-theorem OMA.solution : OMA.R_mo_485683_R1.H2 := OMA.P_mo_485683_R1_H2.main_h2
+theorem OMA.solution : OMA.R_mo_485683_R1.H2 := OMA.P_mo_485683_R1_H2.main
