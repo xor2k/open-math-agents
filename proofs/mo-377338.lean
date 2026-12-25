@@ -1,527 +1,464 @@
 import OMAStatements.S_mo_377338
+import Mathlib
 
 open CategoryTheory OMA.S_mo_377338
 
-namespace P377338
+namespace OMA_Helpers
 
-section general
-variable {A : Type} [AddCommGroup A]
+lemma F1 (k : ℕ) (x : ZMod (2 ^ (k + 1))) : ∃ y, x = 2 * y ∨ x = 1 + 2 * y := by
+  haveI : NeZero (2 ^ (k + 1)) := ⟨by positivity⟩
+  obtain ⟨v, rfl⟩ := ZMod.natCast_zmod_surjective x
+  rcases Nat.even_or_odd' v with ⟨c, h | h⟩
+  · exact ⟨c, Or.inl (by rw [h]; push_cast; ring)⟩
+  · exact ⟨c, Or.inr (by rw [h]; push_cast; ring)⟩
+
+lemma F2 (k : ℕ) (y : ZMod (2 ^ (k + 1))) : (1 : ZMod (2 ^ (k + 1))) ≠ 2 * y := by
+  intro h
+  have := congrArg (ZMod.castHom (dvd_pow_self 2 (Nat.succ_ne_zero k)) (ZMod 2)) h
+  rw [map_mul, map_one, map_ofNat] at this
+  generalize (ZMod.castHom (dvd_pow_self 2 (Nat.succ_ne_zero k)) (ZMod 2)) y = z at this
+  revert z; decide
+
+lemma F3 (k : ℕ) (x : ZMod (2 ^ (k + 1))) (h : 2 * x = 0) : x = 0 ∨ x = 2 ^ k := by
+  haveI : NeZero (2 ^ (k + 1)) := ⟨by positivity⟩
+  have hv := ZMod.val_lt x
+  rw [← ZMod.natCast_zmod_val x] at h ⊢
+  generalize x.val = v at *
+  have h2 : ((2 * v : ℕ) : ZMod (2 ^ (k + 1))) = 0 := by push_cast; exact h
+  rw [ZMod.natCast_eq_zero_iff, pow_succ, mul_comm] at h2
+  obtain ⟨c, rfl⟩ := Nat.dvd_of_mul_dvd_mul_left (by norm_num) h2
+  have hc : c < 2 := by
+    rw [pow_succ] at hv; exact Nat.lt_of_mul_lt_mul_left hv
+  interval_cases c
+  · left; simp
+  · right; simp
+
+lemma F4 (k : ℕ) : (2 ^ k : ZMod (2 ^ (k + 1))) ≠ 0 := by
+  intro h
+  have h2 : ((2 ^ k : ℕ) : ZMod (2 ^ (k + 1))) = 0 := by push_cast; exact h
+  rw [ZMod.natCast_eq_zero_iff] at h2
+  have := Nat.le_of_dvd (by positivity) h2
+  rw [pow_succ] at this
+  have : 0 < 2 ^ k := by positivity
+  omega
+
+lemma F5 (k : ℕ) : (2 * 2 ^ k : ZMod (2 ^ (k + 1))) = 0 := by
+  have h : ((2 ^ (k + 1) : ℕ) : ZMod (2 ^ (k + 1))) = 0 := ZMod.natCast_self _
+  rw [← h]; push_cast; ring
 
 lemma gen (x : ℤˣ) : x ∈ Subgroup.zpowers (-1 : ℤˣ) := by
   rcases Int.units_eq_one_or x with rfl | rfl
   · exact one_mem _
   · exact Subgroup.mem_zpowers _
 
-lemma act_neg (n : ℕ) (a : A) : signAct n A (-1) a = (-1 : ℤ) ^ n • a := by
+universe u
+
+lemma cardQ {k A H : Type u} [CommRing k] [AddCommGroup A] [AddCommGroup H] [Module k A]
+    [Module k H] (K R : Submodule k A)
+    (p : K →ₗ[k] H) (hp : Function.Surjective p) (h : ∀ x, p x = 0 ↔ x.1 ∈ R)
+    (e : A) (he : e ∈ K) (he' : e ∉ R) (h2 : ∀ x ∈ K, x ∈ R ∨ x - e ∈ R) :
+    Nat.card H = 2 := by
+  rw [Nat.card_eq_two_iff]
+  refine ⟨0, p ⟨e, he⟩, fun h0 => he' ((h _).1 h0.symm), ?_⟩
+  ext y
+  obtain ⟨x, rfl⟩ := hp y
+  simp only [Set.mem_insert_iff, Set.mem_singleton_iff, Set.mem_univ, iff_true]
+  rcases h2 x.1 x.2 with h3 | h3
+  · exact Or.inl ((h _).2 h3)
+  · right
+    rw [← sub_eq_zero, ← map_sub]
+    exact (h _).2 h3
+
+lemma sub_apply (n : ℕ) (A : Type) [AddCommGroup A] (x : A) :
+    (Rep.applyAsHom (Coef n A) (-1 : ℤˣ) - 𝟙 (Coef n A)).hom.toLinearMap x =
+    ((-1 : ℤ) ^ n) • x - x := by
+  change (signAct n A (-1)) x - x = _
   simp [signAct]
 
-lemma act_one (n : ℕ) (a : A) : signAct n A 1 a = a := by
-  simp
+lemma norm_apply (n : ℕ) (A : Type) [AddCommGroup A] (x : A) :
+    (Coef n A).ρ.norm x = x + ((-1 : ℤ) ^ n) • x := by
+  simp [Representation.norm, signAct]
 
-lemma norm_apply (n : ℕ) (a : A) : (signAct n A).norm a = a + (-1 : ℤ) ^ n • a := by
-  have h : (Finset.univ : Finset ℤˣ) = {1, -1} := by decide
-  rw [Representation.norm, h, Finset.sum_pair (by decide), LinearMap.add_apply, act_one, act_neg]
+lemma cardEven {k G : Type u} [CommRing k] [CommGroup G] [Fintype G] [DecidableEq G]
+    (A : Rep.{u} k G) (i : ℕ) (h : Even i) (hi : 1 ≤ i) (a : G)
+    (g : ∀ x, x ∈ Subgroup.zpowers a) (e : A)
+    (he : e ∈ LinearMap.ker A.ρ.norm)
+    (he' : e ∉ LinearMap.range (Rep.applyAsHom A a - 𝟙 A).hom.toLinearMap)
+    (h2 : ∀ x ∈ LinearMap.ker A.ρ.norm,
+      x ∈ LinearMap.range (Rep.applyAsHom A a - 𝟙 A).hom.toLinearMap ∨
+      x - e ∈ LinearMap.range (Rep.applyAsHom A a - 𝟙 A).hom.toLinearMap) :
+    Nat.card (groupHomology A i) = 2 := by
+  haveI : NeZero i := ⟨by omega⟩
+  have hs : Function.Surjective (Rep.FiniteCyclicGroup.groupHomologyπEven A a g i h) := by
+    refine (ModuleCat.epi_iff_surjective _).1 ?_
+    exact epi_comp' (@IsIso.epi_of_iso _ _ _ _ _ (Iso.isIso_inv _))
+      (epi_comp' inferInstance inferInstance)
+  exact cardQ _ _ (Rep.FiniteCyclicGroup.groupHomologyπEven A a g i h).hom hs
+    (fun x => Rep.FiniteCyclicGroup.groupHomologyπEven_eq_zero_iff A a g i h x) e he he' h2
 
-lemma sub_apply (n : ℕ) (a : A) :
-    ((Coef n A).applyAsHom (-1) - 𝟙 (Coef n A)).hom.toLinearMap a = (-1 : ℤ) ^ n • a - a := by
-  have : ((Coef n A).applyAsHom (-1) - 𝟙 (Coef n A)).hom.toLinearMap a =
-    signAct n A (-1) a - a := by rw [Rep.sub_hom]; rfl
-  rw [this, act_neg]
+lemma cardOdd {k G : Type u} [CommRing k] [CommGroup G] [Fintype G] [DecidableEq G]
+    (A : Rep.{u} k G) (i : ℕ) (h : Odd i) (a : G)
+    (g : ∀ x, x ∈ Subgroup.zpowers a) (e : A)
+    (he : e ∈ LinearMap.ker (Rep.applyAsHom A a - 𝟙 A).hom.toLinearMap)
+    (he' : e ∉ LinearMap.range A.ρ.norm)
+    (h2 : ∀ x ∈ LinearMap.ker (Rep.applyAsHom A a - 𝟙 A).hom.toLinearMap,
+      x ∈ LinearMap.range A.ρ.norm ∨ x - e ∈ LinearMap.range A.ρ.norm) :
+    Nat.card (groupHomology A i) = 2 := by
+  have hs : Function.Surjective (Rep.FiniteCyclicGroup.groupHomologyπOdd A a g i h) := by
+    refine (ModuleCat.epi_iff_surjective _).1 ?_
+    exact epi_comp' (@IsIso.epi_of_iso _ _ _ _ _ (Iso.isIso_inv _))
+      (epi_comp' inferInstance inferInstance)
+  exact cardQ _ _ (Rep.FiniteCyclicGroup.groupHomologyπOdd A a g i h).hom hs
+    (fun x => Rep.FiniteCyclicGroup.groupHomologyπOdd_eq_zero_iff A a g i h x) e he he' h2
 
-lemma sub_apply' (n : ℕ) (a : A) :
-    ((Coef n A).applyAsHom (-1) - 𝟙 (Coef n A)).hom.toLinearMap a = (-1 : ℤ) ^ n • a - a :=
-  sub_apply n a
+lemma cardOps (n k i : ℕ) (hi : 1 ≤ i) :
+    Nat.card (Ops n i (ZMod (2 ^ (k + 1)))) = 2 := by
+  rcases Nat.even_or_odd i with h | h
+  · rcases Nat.even_or_odd n with hn | hn
+    · refine cardEven _ i h hi (-1) gen ((2 : ZMod (2 ^ (k + 1))) ^ k) ?_ ?_ ?_
+      · rw [LinearMap.mem_ker, norm_apply, hn.neg_one_pow, one_smul, ← two_mul, F5]
+      · rintro ⟨y, hy⟩
+        rw [sub_apply, hn.neg_one_pow, one_smul, sub_self] at hy
+        exact F4 k hy.symm
+      · intro x hx
+        rw [LinearMap.mem_ker, norm_apply, hn.neg_one_pow, one_smul, ← two_mul] at hx
+        rcases F3 k x hx with rfl | rfl
+        · exact Or.inl (zero_mem _)
+        · right; rw [sub_self]; exact zero_mem _
+    · refine cardEven _ i h hi (-1) gen (1 : ZMod (2 ^ (k + 1))) ?_ ?_ ?_
+      · rw [LinearMap.mem_ker, norm_apply, hn.neg_one_pow, neg_one_smul, add_neg_cancel]
+      · rintro ⟨y, hy⟩
+        rw [sub_apply, hn.neg_one_pow, neg_one_smul] at hy
+        exact F2 k (-y) (by rw [← hy]; ring)
+      · intro x _
+        obtain ⟨y, hy | hy⟩ := F1 k x
+        · left; refine ⟨-y, ?_⟩
+          rw [sub_apply, hn.neg_one_pow, neg_one_smul, hy]; ring
+        · right; refine ⟨-y, ?_⟩
+          rw [sub_apply, hn.neg_one_pow, neg_one_smul, hy]; ring
+  · rcases Nat.even_or_odd n with hn | hn
+    · refine cardOdd _ i h (-1) gen (1 : ZMod (2 ^ (k + 1))) ?_ ?_ ?_
+      · rw [LinearMap.mem_ker, sub_apply, hn.neg_one_pow, one_smul, sub_self]
+      · rintro ⟨y, hy⟩
+        rw [norm_apply, hn.neg_one_pow, one_smul] at hy
+        exact F2 k y (by rw [← hy]; ring)
+      · intro x _
+        obtain ⟨y, hy | hy⟩ := F1 k x
+        · left; refine ⟨y, ?_⟩
+          rw [norm_apply, hn.neg_one_pow, one_smul, hy]; ring
+        · right; refine ⟨y, ?_⟩
+          rw [norm_apply, hn.neg_one_pow, one_smul, hy]; ring
+    · refine cardOdd _ i h (-1) gen ((2 : ZMod (2 ^ (k + 1))) ^ k) ?_ ?_ ?_
+      · rw [LinearMap.mem_ker, sub_apply, hn.neg_one_pow, neg_one_smul, sub_eq_zero,
+          neg_eq_iff_add_eq_zero, ← two_mul, F5]
+      · rintro ⟨y, hy⟩
+        rw [norm_apply, hn.neg_one_pow, neg_one_smul, add_neg_cancel] at hy
+        exact F4 k hy.symm
+      · intro x hx
+        rw [LinearMap.mem_ker, sub_apply, hn.neg_one_pow, neg_one_smul, sub_eq_zero,
+          neg_eq_iff_add_eq_zero, ← two_mul] at hx
+        rcases F3 k x hx with rfl | rfl
+        · exact Or.inl (zero_mem _)
+        · right; rw [sub_self]; exact zero_mem _
 
-lemma surj_odd {k : Type} [CommRing k] (V : Rep.{0} k ℤˣ) (i : ℕ) (hi : Odd i) :
-    Function.Surjective (Rep.FiniteCyclicGroup.groupHomologyπOdd V (-1) gen i hi).hom :=
-  (Rep.FiniteCyclicGroup.groupHomologyIsoOdd V (-1) gen i hi).toLinearEquiv.symm.surjective.comp
-    (((ModuleCat.epi_iff_surjective (ShortComplex.homologyπ
-      (Rep.FiniteCyclicGroup.normHomCompSub V (-1)))).1 inferInstance).comp
-    (ShortComplex.moduleCatCyclesIso
-      (Rep.FiniteCyclicGroup.normHomCompSub V (-1))).toLinearEquiv.symm.surjective)
+lemma ops0 (n : ℕ) (A : Type) [AddCommGroup A] :
+    Nonempty (Ops n 0 A ≃+ (A ⧸ LinearMap.range
+      (Rep.applyAsHom (Coef n A) (-1 : ℤˣ) - 𝟙 (Coef n A)).hom.toLinearMap)) :=
+  ⟨(Rep.FiniteCyclicGroup.groupHomologyIso₀ (Coef n A) (-1) gen).toLinearEquiv.toAddEquiv⟩
 
-lemma surj_even {k : Type} [CommRing k] (V : Rep.{0} k ℤˣ) (i : ℕ) [NeZero i] (hi : Even i) :
-    Function.Surjective (Rep.FiniteCyclicGroup.groupHomologyπEven V (-1) gen i hi).hom :=
-  (Rep.FiniteCyclicGroup.groupHomologyIsoEven V (-1) gen i hi).toLinearEquiv.symm.surjective.comp
-    (((ModuleCat.epi_iff_surjective (ShortComplex.homologyπ
-      (Rep.FiniteCyclicGroup.subCompNormHom V (-1)))).1 inferInstance).comp
-    (ShortComplex.moduleCatCyclesIso
-      (Rep.FiniteCyclicGroup.subCompNormHom V (-1))).toLinearEquiv.symm.surjective)
+lemma ops0even (n : ℕ) (hn : Even n) (A : Type) [AddCommGroup A] :
+    Nonempty (Ops n 0 A ≃+ A) := by
+  obtain ⟨e⟩ := ops0 n A
+  refine ⟨e.trans (Submodule.quotEquivOfEqBot _ ?_).toAddEquiv⟩
+  rw [LinearMap.range_eq_bot]
+  apply LinearMap.ext
+  intro x
+  rw [sub_apply, hn.neg_one_pow, one_smul, sub_self]; rfl
 
-lemma pi_odd {k : Type} [CommRing k] (V : Rep.{0} k ℤˣ) (i : ℕ) (hi : Odd i) :
-    ∃ π : LinearMap.ker (V.applyAsHom (-1) - 𝟙 V).hom.toLinearMap →+ groupHomology V i,
-      Function.Surjective π ∧ ∀ x, π x = 0 ↔ x.1 ∈ LinearMap.range V.ρ.norm :=
-  ⟨(Rep.FiniteCyclicGroup.groupHomologyπOdd V (-1) gen i hi).hom.toAddMonoidHom,
-    surj_odd V i hi,
-    fun x => Rep.FiniteCyclicGroup.groupHomologyπOdd_eq_zero_iff V (-1) gen i hi x⟩
+lemma cardOps0 (n k : ℕ) (hn : Odd n) :
+    Nat.card (Ops n 0 (ZMod (2 ^ (k + 1)))) = 2 := by
+  obtain ⟨e⟩ := ops0 n (ZMod (2 ^ (k + 1)))
+  rw [Nat.card_congr e.toEquiv]
+  refine cardQ ⊤ (LinearMap.range
+      (Rep.applyAsHom (Coef n (ZMod (2 ^ (k + 1)))) (-1 : ℤˣ) - 𝟙 _).hom.toLinearMap)
+      ((Submodule.mkQ _).comp (Submodule.subtype ⊤)) ?_ ?_ (1 : ZMod (2 ^ (k + 1))) trivial ?_ ?_
+  · intro y
+    obtain ⟨x, rfl⟩ := Submodule.mkQ_surjective _ y
+    exact ⟨⟨x, trivial⟩, rfl⟩
+  · intro x
+    exact Submodule.Quotient.mk_eq_zero _
+  · rintro ⟨y, hy⟩
+    rw [sub_apply, hn.neg_one_pow, neg_one_smul] at hy
+    exact F2 k (-y) (by rw [← hy]; ring)
+  · intro x _
+    obtain ⟨y, hy | hy⟩ := F1 k x
+    · left; refine ⟨-y, ?_⟩
+      rw [sub_apply, hn.neg_one_pow, neg_one_smul, hy]; ring
+    · right; refine ⟨-y, ?_⟩
+      rw [sub_apply, hn.neg_one_pow, neg_one_smul, hy]; ring
 
-lemma pi_even {k : Type} [CommRing k] (V : Rep.{0} k ℤˣ) (i : ℕ) (hi1 : i ≠ 0) (hi : Even i) :
-    ∃ π : LinearMap.ker V.ρ.norm →+ groupHomology V i,
-      Function.Surjective π ∧ ∀ x, π x = 0 ↔
-        x.1 ∈ LinearMap.range (V.applyAsHom (-1) - 𝟙 V).hom.toLinearMap :=
-  have : NeZero i := ⟨hi1⟩
-  ⟨(Rep.FiniteCyclicGroup.groupHomologyπEven V (-1) gen i hi).hom.toAddMonoidHom,
-    surj_even V i hi,
-    fun x => Rep.FiniteCyclicGroup.groupHomologyπEven_eq_zero_iff V (-1) gen i hi x⟩
+lemma equiv2 {H : Type} [AddCommGroup H] (h : Nat.card H = 2) : Nonempty (H ≃+ ZMod 2) := by
+  haveI : Fact (Nat.Prime 2) := ⟨Nat.prime_two⟩
+  haveI : IsAddCyclic H := isAddCyclic_of_prime_card h
+  exact ⟨(h ▸ zmodAddCyclicAddEquiv (G := H) inferInstance).symm⟩
 
-/-- The type of operations when n + i is odd. -/
-lemma odd_type (n i : ℕ) (h : Odd (n + i)) :
-    ∃ f : A →+ Ops n i A, Function.Surjective f ∧ ∀ a, f a = 0 ↔ ∃ b, a = b + b := by
-  rcases Nat.even_or_odd n with hn | hn
-  · -- i odd
-    have hi : Odd i := by
-      rcases Nat.even_or_odd i with hi | hi
-      · exact absurd (hn.add hi) (Nat.not_even_iff_odd.2 h)
-      · exact hi
-    have hk : ∀ a : A, a ∈ LinearMap.ker
-        ((Coef n A).applyAsHom (-1) - 𝟙 (Coef n A)).hom.toLinearMap := by
-      intro a; rw [LinearMap.mem_ker, sub_apply, hn.neg_one_pow]; simp
-    obtain ⟨π, hπ, hπ0⟩ := pi_odd (Coef n A) i hi
-    refine ⟨{ toFun := fun a => π ⟨a, hk a⟩, map_zero' := ?_, map_add' := fun a b => ?_ }, ?_, ?_⟩
-    · exact map_zero π
-    · exact map_add π ⟨a, hk a⟩ ⟨b, hk b⟩
-    · intro y
-      obtain ⟨x, hx⟩ := hπ y
-      exact ⟨x.1, hx⟩
-    · intro a
-      refine (hπ0 ⟨a, hk a⟩).trans ?_
-      constructor
-      · rintro ⟨b, hb⟩
-        refine ⟨b, ?_⟩
-        have : (signAct n A).norm b = a := hb
-        rw [norm_apply, hn.neg_one_pow, one_smul] at this
-        exact this.symm
-      · rintro ⟨b, rfl⟩
-        refine ⟨b, ?_⟩
-        change (signAct n A).norm b = b + b
-        rw [norm_apply, hn.neg_one_pow, one_smul]
-  · have hi : Even i := by
-      rcases Nat.even_or_odd i with hi | hi
-      · exact hi
-      · exact absurd (hn.add_odd hi) (Nat.not_even_iff_odd.2 h)
-    have hr : ∀ a : A, a ∈ LinearMap.range
-        ((Coef n A).applyAsHom (-1) - 𝟙 (Coef n A)).hom.toLinearMap ↔ ∃ b, a = b + b := by
-      intro a
-      constructor
-      · rintro ⟨b, hb⟩
-        rw [sub_apply, hn.neg_one_pow] at hb
-        exact ⟨-b, by rw [← hb]; simp [sub_eq_add_neg]⟩
-      · rintro ⟨b, rfl⟩
-        refine ⟨-b, ?_⟩
-        rw [sub_apply, hn.neg_one_pow]; simp
-    rcases Nat.eq_zero_or_pos i with rfl | hpos
-    · let e := Rep.FiniteCyclicGroup.groupHomologyIso₀ (Coef n A) (-1) gen
-      refine ⟨(e.toLinearEquiv.symm.toLinearMap.comp (Submodule.mkQ _)).toAddMonoidHom, ?_, ?_⟩
-      · exact e.toLinearEquiv.symm.surjective.comp (Submodule.mkQ_surjective _)
-      · intro a
-        rw [← hr a]
-        refine (map_eq_zero_iff e.toLinearEquiv.symm e.toLinearEquiv.symm.injective).trans ?_
-        exact Submodule.Quotient.mk_eq_zero _
-    · have hk : ∀ a : A, a ∈ LinearMap.ker (Coef n A).ρ.norm := by
-        intro a
-        change (signAct n A).norm a = 0
-        rw [norm_apply, hn.neg_one_pow]; simp
-      obtain ⟨π, hπ, hπ0⟩ := pi_even (Coef n A) i hpos.ne' hi
-      refine ⟨{ toFun := fun a => π ⟨a, hk a⟩, map_zero' := ?_, map_add' := fun a b => ?_ }, ?_, ?_⟩
-      · exact map_zero π
-      · exact map_add π ⟨a, hk a⟩ ⟨b, hk b⟩
-      · intro y
-        obtain ⟨x, hx⟩ := hπ y
-        exact ⟨x.1, hx⟩
-      · intro a
-        exact (hπ0 ⟨a, hk a⟩).trans (hr a)
-
-/-- The type of operations when n + i is even and i is positive. -/
-lemma even_type (n i : ℕ) (hi1 : 1 ≤ i) (h : Even (n + i)) :
-    ∃ f : {a : A // a + a = 0} → Ops n i A, Function.Bijective f ∧
-      ∀ a b c : {a : A // a + a = 0}, (c : A) = a + b → f c = f a + f b := by
-  rcases Nat.even_or_odd n with hn | hn
-  · have hi : Even i := (Nat.even_add.1 h).1 hn
-    have hk : ∀ a : A, a ∈ LinearMap.ker (Coef n A).ρ.norm ↔ a + a = 0 := by
-      intro a
-      change (signAct n A).norm a = 0 ↔ _
-      rw [norm_apply, hn.neg_one_pow, one_smul]
-    obtain ⟨π, hπ, hπ0⟩ := pi_even (Coef n A) i (by omega) hi
-    refine ⟨fun a => π ⟨a.1, (hk _).2 a.2⟩, ⟨?_, ?_⟩, ?_⟩
-    · intro a b hab
-      have h1 := (hπ0 (⟨a.1, (hk _).2 a.2⟩ - ⟨b.1, (hk _).2 b.2⟩)).1
-        (by rw [map_sub]; exact sub_eq_zero.2 hab)
-      obtain ⟨x, hx⟩ := h1
-      rw [sub_apply, hn.neg_one_pow, one_smul, sub_self] at hx
-      have hx : 0 = a.1 - b.1 := hx
-      exact Subtype.ext (sub_eq_zero.1 hx.symm)
-    · intro y
-      obtain ⟨x, hx⟩ := hπ y
-      exact ⟨⟨x.1, (hk _).1 x.2⟩, hx⟩
-    · intro a b c hc
-      refine Eq.trans (congrArg π (Subtype.ext hc)) (map_add π ⟨a.1, (hk _).2 a.2⟩
-        ⟨b.1, (hk _).2 b.2⟩)
-  · have hi : Odd i := by
-      rcases Nat.even_or_odd i with hi | hi
-      · exact absurd h (Nat.not_even_iff_odd.2 (hn.add_even hi))
-      · exact hi
-    have hk : ∀ a : A, a ∈ LinearMap.ker
-        ((Coef n A).applyAsHom (-1) - 𝟙 (Coef n A)).hom.toLinearMap ↔ a + a = 0 := by
-      intro a
-      rw [LinearMap.mem_ker, sub_apply, hn.neg_one_pow, ← neg_eq_zero (a := a + a)]
-      simp [sub_eq_add_neg]
-    obtain ⟨π, hπ, hπ0⟩ := pi_odd (Coef n A) i hi
-    refine ⟨fun a => π ⟨a.1, (hk _).2 a.2⟩, ⟨?_, ?_⟩, ?_⟩
-    · intro a b hab
-      have h1 := (hπ0 (⟨a.1, (hk _).2 a.2⟩ - ⟨b.1, (hk _).2 b.2⟩)).1
-        (by rw [map_sub]; exact sub_eq_zero.2 hab)
-      obtain ⟨x, hx⟩ := h1
-      have hx : (signAct n A).norm x = a.1 - b.1 := hx
-      rw [norm_apply, hn.neg_one_pow, neg_one_smul, add_neg_cancel] at hx
-      exact Subtype.ext (sub_eq_zero.1 hx.symm)
-    · intro y
-      obtain ⟨x, hx⟩ := hπ y
-      exact ⟨⟨x.1, (hk _).1 x.2⟩, hx⟩
-    · intro a b c hc
-      refine Eq.trans (congrArg π (Subtype.ext hc)) (map_add π ⟨a.1, (hk _).2 a.2⟩
-        ⟨b.1, (hk _).2 b.2⟩)
-
-end general
-
-section functor
-variable {A B C : Type} [AddCommGroup A] [AddCommGroup B] [AddCommGroup C]
-
-lemma opsMap_comp (n i : ℕ) (f : A →+ B) (g : B →+ C) :
-    opsMap n i (g.comp f) = (opsMap n i g).comp (opsMap n i f) := by
-  have h : coefMap n (g.comp f) = coefMap n f ≫ coefMap n g := rfl
-  unfold opsMap
-  rw [h, groupHomology.map_id_comp]
-  rfl
-
-lemma opsMap_id (n i : ℕ) : opsMap n i (AddMonoidHom.id A) = LinearMap.id := by
-  have h : coefMap n (AddMonoidHom.id A) = 𝟙 _ := rfl
-  unfold opsMap
-  rw [h, groupHomology.map_id]
-  rfl
-
-lemma opsMap_bij (n i : ℕ) (e : A ≃+ B) : Function.Bijective (opsMap n i e.toAddMonoidHom) := by
-  have h1 := opsMap_comp n i e.toAddMonoidHom e.symm.toAddMonoidHom
-  have h2 := opsMap_comp n i e.symm.toAddMonoidHom e.toAddMonoidHom
-  rw [show e.symm.toAddMonoidHom.comp e.toAddMonoidHom = AddMonoidHom.id A by ext; simp,
-    opsMap_id] at h1
-  rw [show e.toAddMonoidHom.comp e.symm.toAddMonoidHom = AddMonoidHom.id B by ext; simp,
-    opsMap_id] at h2
-  exact ⟨Function.LeftInverse.injective (g := opsMap n i e.symm.toAddMonoidHom)
-      fun x => (LinearMap.congr_fun h1 x).symm,
-    Function.RightInverse.surjective (g := opsMap n i e.symm.toAddMonoidHom)
-      fun x => (LinearMap.congr_fun h2 x).symm⟩
-
-lemma shortExact_of {k : Type} [CommRing k] (X : ShortComplex (Rep.{0} k ℤˣ))
+lemma exRep {k G : Type u} [CommRing k] [Group G] (X : ShortComplex (Rep.{u} k G))
     (hf : Function.Injective X.f.hom) (hg : Function.Surjective X.g.hom)
-    (h : ∀ b, X.g.hom b = 0 → ∃ a, X.f.hom a = b) : X.ShortExact := by
-  refine { exact := ?_, mono_f := (Rep.mono_iff_injective _).2 hf,
-           epi_g := (Rep.epi_iff_surjective _).2 hg }
-  refine (ShortComplex.exact_map_iff_of_faithful X
-    (forget₂ (Rep.{0} k ℤˣ) (ModuleCat.{0} k))).1 ?_
+    (h : ∀ x, X.g.hom x = 0 → ∃ y, X.f.hom y = x) : X.ShortExact := by
+  haveI : Mono X.f := (Rep.mono_iff_injective _).2 hf
+  haveI : Epi X.g := (Rep.epi_iff_surjective _).2 hg
+  refine ShortComplex.ShortExact.mk ?_
+  apply (forget₂ (Rep k G) (ModuleCat k)).reflects_exact_of_faithful
   rw [ShortComplex.moduleCat_exact_iff]
   exact h
 
-lemma les (n : ℕ) (f : A →+ B) (g : B →+ C) (hf : Function.Injective f)
-    (hg : Function.Surjective g) (hfg : ∀ b, g b = 0 ↔ ∃ a, f a = b) (i : ℕ) :
-    (∀ x, opsMap n i g x = 0 ↔ ∃ y, opsMap n i f y = x) ∧
-    ∃ δ : Ops n (i + 1) C →ₗ[ℤ] Ops n i A, (∀ y, opsMap n i f y = 0 ↔ ∃ z, δ z = y) ∧
-      ∀ z, δ z = 0 ↔ ∃ w, opsMap n (i + 1) g w = z := by
-  have hz : coefMap n f ≫ coefMap n g = 0 := by
-    ext x; exact (hfg _).2 ⟨x, rfl⟩
-  let X : ShortComplex (Rep ℤ ℤˣ) := ShortComplex.mk (coefMap n f) (coefMap n g) hz
-  have hX : X.ShortExact := shortExact_of X hf hg fun b hb => (hfg b).1 hb
-  have e1 := (ShortComplex.moduleCat_exact_iff _).1 (groupHomology.mapShortComplex₁_exact hX
-    (rfl : i + 1 = i + 1))
-  have e2 := (ShortComplex.moduleCat_exact_iff _).1 (groupHomology.mapShortComplex₂_exact hX i)
-  have e3 := (ShortComplex.moduleCat_exact_iff _).1 (groupHomology.mapShortComplex₃_exact hX
-    (rfl : i + 1 = i + 1))
-  refine ⟨fun x => ⟨e2 x, ?_⟩, (groupHomology.δ hX (i + 1) i rfl).hom,
-    fun y => ⟨e1 y, ?_⟩, fun z => ⟨e3 z, ?_⟩⟩
-  · rintro ⟨y, rfl⟩
-    exact LinearMap.congr_fun (congrArg ModuleCat.Hom.hom
-      (groupHomology.mapShortComplex₂ X i).zero) y
-  · rintro ⟨y, rfl⟩
-    exact LinearMap.congr_fun (congrArg ModuleCat.Hom.hom
-      (groupHomology.mapShortComplex₁ hX (rfl : i + 1 = i + 1)).zero) y
-  · rintro ⟨y, rfl⟩
-    exact LinearMap.congr_fun (congrArg ModuleCat.Hom.hom
-      (groupHomology.mapShortComplex₃ hX (rfl : i + 1 = i + 1)).zero) y
+/-- elementwise short exactness -/
+def SES {A B C : Type} [AddCommGroup A] [AddCommGroup B] [AddCommGroup C]
+    (f : A →+ B) (g : B →+ C) : Prop :=
+  Function.Injective f ∧ Function.Surjective g ∧ ∀ x, g x = 0 ↔ ∃ y, f y = x
 
-lemma ops_zero (n : ℕ) (A : Type) [AddCommGroup A] : ∃ p : A →+ Ops n 0 A,
-    p = (groupHomology.H0π (Coef n A)).hom.toAddMonoidHom ∧ Function.Surjective p := by
-  exact ⟨_, rfl, (ModuleCat.epi_iff_surjective (groupHomology.H0π (Coef n A))).1 inferInstance⟩
-
-lemma H0_natural {k : Type} [CommRing k] {V W : Rep.{0} k ℤˣ} (φ : V ⟶ W) (a : V) :
-    (groupHomology.map (MonoidHom.id ℤˣ) φ 0).hom ((groupHomology.H0π V).hom a) =
-      (groupHomology.H0π W).hom (φ.hom a) :=
-  groupHomology.H0π_comp_map_apply (MonoidHom.id ℤˣ) φ a
-
-lemma H0_nat (n : ℕ) (f : A →+ B) (a : A) :
-    opsMap n 0 f ((groupHomology.H0π (Coef n A)).hom a) =
-      (groupHomology.H0π (Coef n B)).hom (f a) :=
-  H0_natural (coefMap n f) a
-
-lemma H0_act (n : ℕ) (a : A) :
-    (groupHomology.H0π (Coef n A)).hom ((-1 : ℤ) ^ n • a) =
-      (groupHomology.H0π (Coef n A)).hom a := by
-  rw [← act_neg, ← groupHomology.coinvariantsMk_comp_H0Iso_inv]
-  exact congrArg (groupHomology.H0Iso (Coef n A)).inv.hom
-    (Representation.Coinvariants.mk_self_apply (signAct n A) (-1) a)
-
-lemma H0_even (n : ℕ) (hn : Even n) :
-    Function.Bijective (groupHomology.H0π (Coef n A)).hom := by
-  have : (Coef n A).IsTrivial := ⟨fun u => by
+lemma comp_exact {A B C : Type} [AddCommGroup A] [AddCommGroup B] [AddCommGroup C]
+    (f : A →+ B) (g : B →+ C) (hs : SES f g) (n : ℕ) :
+    ∃ w, (ShortComplex.mk (coefMap n f) (coefMap n g) w).ShortExact := by
+  obtain ⟨hf, hg, hfg⟩ := hs
+  have w : coefMap n f ≫ coefMap n g = 0 := by
     ext x
-    rcases Int.units_eq_one_or u with rfl | rfl
-    · exact act_one n x
-    · refine (act_neg n x).trans ?_
-      rw [hn.neg_one_pow, one_smul]; rfl⟩
-  exact (groupHomology.H0IsoOfIsTrivial (Coef n A)).symm.toLinearEquiv.bijective
+    exact (hfg _).2 ⟨x, rfl⟩
+  exact ⟨w, exRep _ hf hg fun x => (hfg x).1⟩
 
-end functor
+lemma epi0 {A B : Type} [AddCommGroup A] [AddCommGroup B] (f : A →+ B) (n : ℕ)
+    (hf : Function.Surjective f) : Function.Surjective (opsMap n 0 f) := by
+  haveI : Epi (coefMap n f) := (Rep.epi_iff_surjective _).2 hf
+  exact (ModuleCat.epi_iff_surjective _).1 (groupHomology.epi_map_0_of_epi (coefMap n f))
 
-section two
+lemma bijOps {A B : Type} [AddCommGroup A] [AddCommGroup B] (f : A →+ B) (n i : ℕ)
+    (hf : Function.Bijective f) : Function.Bijective (opsMap n i f) := by
+  haveI : Mono (coefMap n f) := (Rep.mono_iff_injective _).2 hf.1
+  haveI : Epi (coefMap n f) := (Rep.epi_iff_surjective _).2 hf.2
+  haveI : IsIso (coefMap n f) := isIso_of_mono_of_epi _
+  exact ConcreteCategory.bijective_of_isIso ((groupHomology.functor ℤ ℤˣ i).map (coefMap n f))
 
-lemma inc_apply (k : ℕ) (b : ℤ) : inc k (b : ZMod 2) = 2 ^ k * (b : ZMod (2 ^ (k + 1))) := by
-  unfold inc
-  rw [ZMod.lift_coe]
-  rfl
-
-lemma two_dvd (N a : ℕ) : ((a : ZMod N) = 0) ↔ N ∣ a := ZMod.natCast_eq_zero_iff a N
-
-lemma inc_inj (k : ℕ) : Function.Injective (inc k) := by
-  rw [injective_iff_map_eq_zero]
-  intro b hb
-  obtain ⟨b, rfl⟩ := ZMod.natCast_zmod_surjective b
-  have h := inc_apply k b
-  push_cast at h
-  rw [h] at hb
-  have h2 : ((2 ^ k * b : ℕ) : ZMod (2 ^ (k + 1))) = 0 := by push_cast; exact hb
-  rw [two_dvd, pow_succ] at h2
-  exact (two_dvd 2 b).2 (Nat.dvd_of_mul_dvd_mul_left (by positivity) h2)
-
-lemma red_zero_iff (k : ℕ) (a : ZMod (2 ^ (k + 1))) : red k a = 0 ↔ ∃ b, a = b + b := by
-  constructor
-  · intro h
-    obtain ⟨a, rfl⟩ := ZMod.natCast_zmod_surjective a
-    have h1 : red k (a : ZMod (2 ^ (k + 1))) = (a : ZMod 2) :=
-      map_natCast (ZMod.castHom (dvd_pow_self 2 (Nat.succ_ne_zero k)) (ZMod 2)) a
-    rw [h1, two_dvd] at h
-    obtain ⟨c, rfl⟩ := h
-    exact ⟨c, by push_cast; ring⟩
-  · rintro ⟨b, rfl⟩
-    rw [map_add]; exact CharTwo.add_self_eq_zero _
-
-lemma red_surj (k : ℕ) : Function.Surjective (red k) :=
-  ZMod.castHom_surjective (dvd_pow_self 2 (Nat.succ_ne_zero k))
-
-lemma two_torsion (k : ℕ) (a : ZMod (2 ^ (k + 1))) : a + a = 0 ↔ ∃ y, inc k y = a := by
-  constructor
-  · intro h
-    obtain ⟨a, rfl⟩ := ZMod.natCast_zmod_surjective a
-    have h2 : ((2 * a : ℕ) : ZMod (2 ^ (k + 1))) = 0 := by push_cast; rw [two_mul]; exact h
-    rw [two_dvd, pow_succ'] at h2
-    obtain ⟨c, rfl⟩ := Nat.dvd_of_mul_dvd_mul_left (by norm_num) h2
-    refine ⟨((c : ℤ) : ZMod 2), ?_⟩
-    rw [inc_apply]; push_cast; rfl
+lemma les {A B C : Type} [AddCommGroup A] [AddCommGroup B] [AddCommGroup C]
+    (f : A →+ B) (g : B →+ C) (hs : SES f g) (n : ℕ) (i : ℕ) :
+    (∀ x, opsMap n i g x = 0 ↔ ∃ y, opsMap n i f y = x) ∧
+    ∃ d : Ops n (i + 1) C →ₗ[ℤ] Ops n i A, (∀ x, opsMap n i f x = 0 ↔ ∃ y, d y = x) ∧
+      (∀ x, d x = 0 ↔ ∃ y, opsMap n (i + 1) g y = x) := by
+  obtain ⟨w, h⟩ := comp_exact f g hs n
+  have h1 := groupHomology.mapShortComplex₁_exact h (i := i + 1) (j := i) rfl
+  have h2 := groupHomology.mapShortComplex₂_exact h i
+  have h3 := groupHomology.mapShortComplex₃_exact h (i := i + 1) (j := i) rfl
+  refine ⟨fun x => ⟨(ShortComplex.moduleCat_exact_iff _).1 h2 x, ?_⟩,
+    (groupHomology.δ h (i + 1) i rfl).hom,
+    fun x => ⟨(ShortComplex.moduleCat_exact_iff _).1 h1 x, ?_⟩,
+    fun x => ⟨(ShortComplex.moduleCat_exact_iff _).1 h3 x, ?_⟩⟩
   · rintro ⟨y, rfl⟩
-    rw [← map_add, CharTwo.add_self_eq_zero, map_zero]
+    exact congr($((groupHomology.mapShortComplex₂
+      (ShortComplex.mk (coefMap n f) (coefMap n g) w) i).zero) y)
+  · rintro ⟨y, rfl⟩
+    exact congr($((groupHomology.mapShortComplex₁ h (i := i + 1) (j := i) rfl).zero) y)
+  · rintro ⟨y, rfl⟩
+    exact congr($((groupHomology.mapShortComplex₃ h (i := i + 1) (j := i) rfl).zero) y)
 
-/-- The projection Z/2^(m+2) -> Z/2^(m+1). -/
-def pr (m : ℕ) : ZMod (2 ^ (m + 2)) →+ ZMod (2 ^ (m + 1)) :=
-  (ZMod.castHom (pow_dvd_pow 2 (Nat.le_succ (m + 1))) (ZMod (2 ^ (m + 1)))).toAddMonoidHom
+lemma dich {A B : Type} [AddCommGroup A] [AddCommGroup B] [Module ℤ A] [Module ℤ B]
+    (f : A →ₗ[ℤ] B)
+    (hA : Nat.card A = 2) (hB : Nat.card B = 2) (h : Function.Surjective f) :
+    Function.Bijective f := by
+  haveI : Finite A := Nat.finite_of_card_ne_zero (by omega)
+  haveI : Finite B := Nat.finite_of_card_ne_zero (by omega)
+  exact (Nat.bijective_iff_surjective_and_card f).2 ⟨h, by omega⟩
 
-lemma pr_surj (m : ℕ) : Function.Surjective (pr m) :=
-  ZMod.castHom_surjective (pow_dvd_pow 2 (Nat.le_succ (m + 1)))
-
-lemma pr_exact (m : ℕ) (b : ZMod (2 ^ (m + 2))) : pr m b = 0 ↔ ∃ a, inc (m + 1) a = b := by
-  have h1 : ∀ a : ℕ, pr m (a : ZMod (2 ^ (m + 2))) = (a : ZMod (2 ^ (m + 1))) := fun a =>
-    map_natCast (ZMod.castHom (pow_dvd_pow 2 (Nat.le_succ (m + 1))) (ZMod (2 ^ (m + 1)))) a
+lemma step {A0 A B C C' : Type} [AddCommGroup A0] [AddCommGroup A] [AddCommGroup B]
+    [AddCommGroup C] [AddCommGroup C'] [Module ℤ A0] [Module ℤ A] [Module ℤ B] [Module ℤ C]
+    [Module ℤ C'] (hA : Nat.card A = 2) (hB : Nat.card B = 2)
+    (hC : Nat.card C = 2)
+    (f0 : A0 →ₗ[ℤ] C') (d : C →ₗ[ℤ] A0) (g : B →ₗ[ℤ] C) (f : A →ₗ[ℤ] B)
+    (h1 : ∀ x, f0 x = 0 ↔ ∃ y, d y = x) (h2 : ∀ x, d x = 0 ↔ ∃ y, g y = x)
+    (h3 : ∀ x, g x = 0 ↔ ∃ y, f y = x) :
+    (Function.Injective f0 → Function.Bijective g ∧ f = 0) ∧
+    (Nat.card A0 = 2 → f0 = 0 → g = 0 ∧ Function.Bijective f) := by
   constructor
   · intro h
-    obtain ⟨b, rfl⟩ := ZMod.natCast_zmod_surjective b
-    rw [h1, two_dvd] at h
-    obtain ⟨c, rfl⟩ := h
-    refine ⟨((c : ℤ) : ZMod 2), ?_⟩
-    rw [inc_apply]; push_cast; rfl
-  · rintro ⟨a, rfl⟩
-    obtain ⟨a, rfl⟩ := ZMod.natCast_zmod_surjective a
-    have h := inc_apply (m + 1) a
-    have h2 : inc (m + 1) (a : ZMod 2) = ((2 ^ (m + 1) * a : ℕ) : ZMod (2 ^ (m + 2))) := by
-      push_cast at h ⊢; exact h
-    rw [h2, h1, two_dvd]
-    exact dvd_mul_right _ _
+    have hg : Function.Bijective g := dich g hB hC fun x =>
+      (h2 x).1 (h (by rw [map_zero]; exact (h1 _).2 ⟨x, rfl⟩))
+    refine ⟨hg, ?_⟩
+    apply LinearMap.ext
+    intro x
+    exact hg.1 (by rw [LinearMap.zero_apply, map_zero]; exact (h3 _).2 ⟨x, rfl⟩)
+  · intro h0 h
+    have hd : Function.Bijective d := dich d hC h0 fun x => (h1 x).1 (by rw [h]; rfl)
+    have hg : g = 0 := by
+      apply LinearMap.ext
+      intro x
+      exact hd.1 (by rw [LinearMap.zero_apply, map_zero]; exact (h2 _).2 ⟨x, rfl⟩)
+    exact ⟨hg, dich f hA hB fun x => (h3 x).1 (by rw [hg]; rfl)⟩
 
-lemma red_pr (m : ℕ) : red (m + 1) = (red m).comp (pr m) := by
-  have h : ZMod.castHom (dvd_pow_self 2 (Nat.succ_ne_zero (m + 1))) (ZMod 2) =
-      (ZMod.castHom (dvd_pow_self 2 (Nat.succ_ne_zero m)) (ZMod 2)).comp
-        (ZMod.castHom (pow_dvd_pow 2 (Nat.le_succ (m + 1))) (ZMod (2 ^ (m + 1)))) :=
-    Subsingleton.elim _ _
-  ext x
-  exact RingHom.congr_fun h x
+lemma inj0 {A B C : Type} [AddCommGroup A] [AddCommGroup B] [AddCommGroup C] [Module ℤ A]
+    [Module ℤ B] [Module ℤ C] [Finite A] [Finite B] [Finite C]
+    (f : A →ₗ[ℤ] B) (g : B →ₗ[ℤ] C) (h : ∀ x, g x = 0 ↔ ∃ y, f y = x)
+    (hc : Nat.card B = Nat.card A * Nat.card C) : Function.Injective f := by
+  have e1 := g.toAddMonoidHom.ker.card_eq_card_quotient_mul_card_addSubgroup
+  rw [Nat.card_congr (QuotientAddGroup.quotientKerEquivRange g.toAddMonoidHom).toEquiv] at e1
+  have e2 : Nat.card g.toAddMonoidHom.range ≤ Nat.card C :=
+    Nat.card_le_card_of_injective _ Subtype.val_injective
+  have p : 0 < Nat.card C := Nat.card_pos
+  have hs : ∀ y : A, f y ∈ g.toAddMonoidHom.ker := fun y => (h _).2 ⟨y, rfl⟩
+  let F : A → g.toAddMonoidHom.ker := fun y => ⟨f y, hs y⟩
+  have hF : Function.Surjective F := by
+    rintro ⟨x, hx⟩
+    obtain ⟨y, rfl⟩ := (h x).1 hx
+    exact ⟨y, rfl⟩
+  have e3 : Nat.card g.toAddMonoidHom.ker ≤ Nat.card A := Nat.card_le_card_of_surjective _ hF
+  have e4 : Nat.card A = Nat.card g.toAddMonoidHom.ker := by nlinarith
+  have := ((Nat.bijective_iff_surjective_and_card F).2 ⟨hF, e4⟩).1
+  intro x y hxy
+  exact this (Subtype.ext hxy)
 
-lemma ops_equiv (n k i : ℕ) (h : 1 ≤ i ∨ Odd n) (hi : i = 0 → Odd n) :
-    Nonempty (Ops n i (ZMod (2 ^ (k + 1))) ≃+ ZMod 2) := by
-  rcases Nat.even_or_odd (n + i) with he | ho
-  · have hi1 : 1 ≤ i := by
-      rcases Nat.eq_zero_or_pos i with h0 | h0
-      · subst h0; exact absurd he (Nat.not_even_iff_odd.2 (hi rfl))
-      · exact h0
-    obtain ⟨f, hf, hadd⟩ := even_type (A := ZMod (2 ^ (k + 1))) n i hi1 he
-    have hm : ∀ y, inc k y + inc k y = 0 := fun y => (two_torsion k _).2 ⟨y, rfl⟩
-    have h0 : ∀ a b, f ⟨inc k (a + b), hm _⟩ = f ⟨inc k a, hm _⟩ + f ⟨inc k b, hm _⟩ :=
-      fun a b => hadd _ _ _ (map_add (inc k) a b)
-    let g : ZMod 2 →+ Ops n i (ZMod (2 ^ (k + 1))) :=
-      AddMonoidHom.mk' (fun y => f ⟨inc k y, hm y⟩) h0
-    have hg : Function.Bijective g := by
-      constructor
-      · intro a b hab
-        exact inc_inj k (congrArg Subtype.val (hf.1 hab))
-      · intro y
-        obtain ⟨⟨x, hx⟩, rfl⟩ := hf.2 y
-        obtain ⟨a, rfl⟩ := (two_torsion k x).1 hx
-        exact ⟨a, rfl⟩
-    exact ⟨(AddEquiv.ofBijective g hg).symm⟩
-  · obtain ⟨f, hf, h0⟩ := odd_type (A := ZMod (2 ^ (k + 1))) n i ho
-    have hker : f.ker = (red k).ker := by
-      ext a
-      rw [AddMonoidHom.mem_ker, AddMonoidHom.mem_ker, h0, red_zero_iff]
-    exact ⟨(QuotientAddGroup.quotientKerEquivOfSurjective f hf).symm.trans
-      ((QuotientAddGroup.quotientAddEquivOfEq hker).trans
-        (QuotientAddGroup.quotientKerEquivOfSurjective (red k) (red_surj k)))⟩
-
-lemma ops_equiv' (n i : ℕ) (hi : i = 0 → Odd n) : Nonempty (Ops n i (ZMod 2) ≃+ ZMod 2) :=
-  ops_equiv n 0 i (by rcases Nat.eq_zero_or_pos i with h | h; exacts [Or.inr (hi h), Or.inl h]) hi
-
-/-- An injective map between groups of order two is bijective, and so is a surjective one. -/
-lemma bij_of_inj {X Y : Type} [AddCommGroup X] [AddCommGroup Y] (eX : X ≃+ ZMod 2)
-    (eY : Y ≃+ ZMod 2) (f : X → Y) (hf : Function.Injective f) : Function.Bijective f := by
-  have : Finite X := Finite.of_equiv _ eX.symm.toEquiv
-  have : Finite Y := Finite.of_equiv _ eY.symm.toEquiv
-  refine hf.bijective_of_nat_card_le ?_
-  rw [Nat.card_congr eX.toEquiv, Nat.card_congr eY.toEquiv]
-
-lemma bij_of_surj {X Y : Type} [AddCommGroup X] [AddCommGroup Y] (eX : X ≃+ ZMod 2)
-    (eY : Y ≃+ ZMod 2) (f : X → Y) (hf : Function.Surjective f) : Function.Bijective f := by
-  have : Finite X := Finite.of_equiv _ eX.symm.toEquiv
-  have : Finite Y := Finite.of_equiv _ eY.symm.toEquiv
-  refine hf.bijective_of_nat_card_le ?_
-  rw [Nat.card_congr eX.toEquiv, Nat.card_congr eY.toEquiv]
-
-lemma step_inj (n m i : ℕ) (h : Function.Injective (opsMap n i (inc (m + 1)))) :
-    Function.Bijective (opsMap n (i + 1) (pr m)) ∧ opsMap n (i + 1) (inc (m + 1)) = 0 := by
-  obtain ⟨-, δ, h1, h2⟩ := les n (inc (m + 1)) (pr m) (inc_inj _) (pr_surj m) (pr_exact m) i
-  obtain ⟨h3, -⟩ := les n (inc (m + 1)) (pr m) (inc_inj _) (pr_surj m) (pr_exact m) (i + 1)
-  have hδ : ∀ z, δ z = 0 := fun z => h (by rw [(h1 _).2 ⟨z, rfl⟩, map_zero])
-  obtain ⟨e1⟩ := ops_equiv n (m + 1) (i + 1) (Or.inl (by omega)) (by omega)
-  obtain ⟨e2⟩ := ops_equiv n m (i + 1) (Or.inl (by omega)) (by omega)
-  have hb := bij_of_surj e1 e2 (opsMap n (i + 1) (pr m)) fun z => (h2 z).1 (hδ z)
-  refine ⟨hb, LinearMap.ext fun y => hb.1 ?_⟩
-  rw [(h3 _).2 ⟨y, rfl⟩, LinearMap.zero_apply, map_zero]
-
-lemma step_zero (n m i : ℕ) (hi : i = 0 → Odd n) (h : opsMap n i (inc (m + 1)) = 0) :
-    opsMap n (i + 1) (pr m) = 0 ∧ Function.Bijective (opsMap n (i + 1) (inc (m + 1))) := by
-  obtain ⟨-, δ, h1, h2⟩ := les n (inc (m + 1)) (pr m) (inc_inj _) (pr_surj m) (pr_exact m) i
-  obtain ⟨h3, -⟩ := les n (inc (m + 1)) (pr m) (inc_inj _) (pr_surj m) (pr_exact m) (i + 1)
-  have hδ : Function.Surjective δ := fun y => (h1 y).1 (by rw [h]; rfl)
-  obtain ⟨e1⟩ := ops_equiv' n i hi
-  obtain ⟨e2⟩ := ops_equiv n m (i + 1) (Or.inl (by omega)) (by omega)
-  obtain ⟨e3⟩ := ops_equiv n (m + 1) (i + 1) (Or.inl (by omega)) (by omega)
-  obtain ⟨e4⟩ := ops_equiv' n (i + 1) (by omega)
-  have hb := bij_of_surj e2 e1 δ hδ
-  have hp : ∀ w, opsMap n (i + 1) (pr m) w = 0 := fun w => hb.1 (by
-    rw [(h2 _).2 ⟨w, rfl⟩, map_zero])
-  exact ⟨LinearMap.ext hp, bij_of_surj e4 e3 _ fun x => (h3 x).1 (hp x)⟩
-
-lemma inc_all (n m i : ℕ) :
-    (Even (n + i) → Function.Injective (opsMap n i (inc (m + 1)))) ∧
-      (Odd (n + i) → opsMap n i (inc (m + 1)) = 0) := by
+lemma key {A B C : Type} [AddCommGroup A] [AddCommGroup B] [AddCommGroup C]
+    (f : A →+ B) (g : B →+ C) (hs : SES f g) (n : ℕ)
+    (hA : ∀ i, 1 ≤ i → Nat.card (Ops n i A) = 2) (hB : ∀ i, 1 ≤ i → Nat.card (Ops n i B) = 2)
+    (hC : ∀ i, 1 ≤ i → Nat.card (Ops n i C) = 2)
+    (he : Even n → Function.Injective (opsMap n 0 f))
+    (ho : Odd n → Nat.card (Ops n 0 A) = 2 ∧ Nat.card (Ops n 0 B) = 2 ∧
+      Nat.card (Ops n 0 C) = 2) (i : ℕ) :
+    (Even (n + (i + 1)) → opsMap n (i + 1) g = 0 ∧ Function.Bijective (opsMap n (i + 1) f)) ∧
+    (Odd (n + (i + 1)) → Function.Bijective (opsMap n (i + 1) g) ∧ opsMap n (i + 1) f = 0) := by
+  have st : ∀ i, (Function.Injective (opsMap n i f) →
+        Function.Bijective (opsMap n (i + 1) g) ∧ opsMap n (i + 1) f = 0) ∧
+      (Nat.card (Ops n i A) = 2 → opsMap n i f = 0 →
+        opsMap n (i + 1) g = 0 ∧ Function.Bijective (opsMap n (i + 1) f)) := fun i => by
+    obtain ⟨-, d, h1, h2⟩ := les f g hs n i
+    exact step (hA (i + 1) (by omega)) (hB (i + 1) (by omega)) (hC (i + 1) (by omega))
+      (opsMap n i f) d (opsMap n (i + 1) g) (opsMap n (i + 1) f) h1 h2
+      (les f g hs n (i + 1)).1
   induction i with
   | zero =>
-    constructor
-    · intro hn x y hxy
-      have hn : Even n := hn
-      obtain ⟨a, rfl⟩ := (H0_even (A := ZMod 2) n hn).2 x
-      obtain ⟨b, rfl⟩ := (H0_even (A := ZMod 2) n hn).2 y
-      rw [H0_nat, H0_nat] at hxy
-      exact congrArg _ (inc_inj _ ((H0_even (A := ZMod (2 ^ (m + 1 + 1))) n hn).1 hxy))
-    · intro hn
-      have hn : Odd n := hn
-      refine LinearMap.ext fun x => ?_
-      obtain ⟨p, rfl, hp⟩ := ops_zero n (ZMod 2)
-      obtain ⟨a, rfl⟩ := hp x
-      refine (H0_nat n (inc (m + 1)) a).trans ?_
-      obtain ⟨b, hb⟩ : ∃ b, inc (m + 1) a = b + b := by
-        obtain ⟨a, rfl⟩ := ZMod.intCast_surjective a
-        exact ⟨2 ^ m * (a : ZMod (2 ^ (m + 1 + 1))), by rw [inc_apply]; ring⟩
-      have h := H0_act n b
-      rw [hn.neg_one_pow, neg_one_smul, map_neg] at h
-      rw [hb, map_add]
-      nth_rw 1 [← h]
-      rw [neg_add_cancel]; rfl
+    refine ⟨fun h => ?_, fun h => (st 0).1 (he (by rcases h with ⟨r, hr⟩; exact ⟨r, by omega⟩))⟩
+    obtain ⟨a, b, c⟩ := ho (by rcases h with ⟨r, hr⟩; exact ⟨r - 1, by omega⟩)
+    refine (st 0).2 a ?_
+    have hb := dich (opsMap n 0 g) b c (epi0 g n hs.2.1)
+    apply LinearMap.ext
+    intro x
+    exact hb.1 (by
+      rw [LinearMap.zero_apply, map_zero]; exact ((les f g hs n 0).1 _).2 ⟨x, rfl⟩)
   | succ i ih =>
-    constructor
-    · intro h
-      have ho : Odd (n + i) := by
-        rw [← Nat.not_even_iff_odd]; intro h'
-        exact (Nat.not_even_iff_odd.2 h'.add_one) h
-      exact (step_zero n m i (fun h0 => by subst h0; exact ho) (ih.2 ho)).2.1
-    · intro h
-      have ho : Even (n + i) := by
-        rw [← Nat.not_odd_iff_even]; intro h'
-        exact (Nat.not_odd_iff_even.2 h'.add_one) h
-      exact (step_inj n m i (ih.1 ho)).2
+    refine ⟨fun h => (st (i + 1)).2 (hA _ (by omega)) (ih.2 ?_).2,
+      fun h => (st (i + 1)).1 (ih.1 ?_).2.1⟩
+    · rcases h with ⟨r, hr⟩; exact ⟨r - 1, by omega⟩
+    · rcases h with ⟨r, hr⟩; exact ⟨r, by omega⟩
 
-lemma pr_all (n m i : ℕ) (hi : 1 ≤ i) :
-    (Odd (n + i) → Function.Bijective (opsMap n i (pr m))) ∧
-      (Even (n + i) → opsMap n i (pr m) = 0) := by
+lemma keyZ (a b c : ℕ) (habc : b + 1 = (a + 1) + (c + 1))
+    (f : ZMod (2 ^ (a + 1)) →+ ZMod (2 ^ (b + 1))) (g : ZMod (2 ^ (b + 1)) →+ ZMod (2 ^ (c + 1)))
+    (hs : SES f g) (n i : ℕ) (hi : 1 ≤ i) :
+    (Even (n + i) → opsMap n i g = 0 ∧ Function.Bijective (opsMap n i f)) ∧
+    (Odd (n + i) → Function.Bijective (opsMap n i g) ∧ opsMap n i f = 0) := by
   obtain ⟨i, rfl⟩ : ∃ j, i = j + 1 := ⟨i - 1, by omega⟩
-  constructor
-  · intro h
-    have ho : Even (n + i) := by
-      rw [← Nat.not_odd_iff_even]; intro h'
-      exact (Nat.not_odd_iff_even.2 h'.add_one) h
-    exact (step_inj n m i ((inc_all n m i).1 ho)).1
-  · intro h
-    have ho : Odd (n + i) := by
-      rw [← Nat.not_even_iff_odd]; intro h'
-      exact (Nat.not_even_iff_odd.2 h'.add_one) h
-    exact (step_zero n m i (fun h0 => by subst h0; exact ho) ((inc_all n m i).2 ho)).1
+  refine key f g hs n (cardOps n a) (cardOps n b) (cardOps n c) (fun hn => ?_)
+    (fun hn => ⟨cardOps0 n a hn, cardOps0 n b hn, cardOps0 n c hn⟩) i
+  have hc : ∀ k, Nat.card (Ops n 0 (ZMod (2 ^ (k + 1)))) = 2 ^ (k + 1) := fun k => by
+    obtain ⟨e⟩ := ops0even n hn (ZMod (2 ^ (k + 1)))
+    rw [Nat.card_congr e.toEquiv, Nat.card_zmod]
+  have hfin : ∀ k, Finite (Ops n 0 (ZMod (2 ^ (k + 1)))) := fun k =>
+    Nat.finite_of_card_ne_zero (by rw [hc]; positivity)
+  haveI := hfin a
+  haveI := hfin b
+  haveI := hfin c
+  exact inj0 (opsMap n 0 f) (opsMap n 0 g) (les f g hs n 0).1
+    (by rw [hc a, hc b, hc c, habc, pow_add])
 
-lemma red_bij (n k i : ℕ) (hi : 1 ≤ i) (h : Odd (n + i)) :
-    Function.Bijective (opsMap n i (red k)) := by
-  induction k with
-  | zero =>
-    have hb : Function.Bijective (red 0) := by
-      refine ⟨(injective_iff_map_eq_zero _).2 fun a ha => ?_, red_surj 0⟩
-      obtain ⟨b, rfl⟩ := (red_zero_iff 0 a).1 ha
-      exact CharTwo.add_self_eq_zero (R := ZMod 2) b
-    exact opsMap_bij n i (AddEquiv.ofBijective (red 0) hb)
-  | succ m ih =>
-    rw [red_pr, opsMap_comp]
-    exact ih.comp ((pr_all n m i hi).1 h)
+lemma ses (a b N : ℕ) (hN : N = b * a) (hb : 0 < b) (f : ZMod a →+ ZMod N)
+    (g : ZMod N →+ ZMod b) (hf : ∀ c : ℤ, f c = b * c) (hg : ∀ c : ℤ, g c = c) :
+    SES f g := by
+  refine ⟨?_, ?_, ?_⟩
+  · rw [injective_iff_map_eq_zero]
+    intro x hx
+    obtain ⟨c, rfl⟩ := ZMod.intCast_surjective x
+    rw [hf] at hx
+    have h2 : ((b * c : ℤ) : ZMod N) = 0 := by push_cast; exact hx
+    rw [ZMod.intCast_zmod_eq_zero_iff_dvd, hN] at h2
+    push_cast at h2
+    rw [ZMod.intCast_zmod_eq_zero_iff_dvd]
+    exact Int.dvd_of_mul_dvd_mul_left (by exact_mod_cast hb.ne') h2
+  · intro y
+    obtain ⟨c, rfl⟩ := ZMod.intCast_surjective y
+    exact ⟨c, hg c⟩
+  · intro x
+    obtain ⟨c, rfl⟩ := ZMod.intCast_surjective x
+    rw [hg, ZMod.intCast_zmod_eq_zero_iff_dvd]
+    constructor
+    · rintro ⟨d, rfl⟩
+      exact ⟨d, by rw [hf]; push_cast; rfl⟩
+    · rintro ⟨y, hy⟩
+      obtain ⟨d, rfl⟩ := ZMod.intCast_surjective y
+      rw [← ZMod.intCast_zmod_eq_zero_iff_dvd, ← hg, ← hy, hf]
+      have : ((b : ZMod N) * d) = ((b * d : ℤ) : ZMod N) := by push_cast; rfl
+      rw [this, hg]
+      simp
 
-end two
+lemma red_int (k : ℕ) (c : ℤ) : red k c = c :=
+  map_intCast (ZMod.castHom (dvd_pow_self 2 (Nat.succ_ne_zero k)) (ZMod 2)) c
 
-end P377338
+lemma inc_int (k : ℕ) (c : ℤ) : inc k c = ((2 ^ k : ℕ) : ZMod (2 ^ (k + 1))) * c := by
+  unfold inc
+  erw [ZMod.lift_coe]
+  push_cast
+  rfl
 
-open P377338 in
+/-- multiplication by two -/
+def dbl (k : ℕ) : ZMod (2 ^ k) →+ ZMod (2 ^ (k + 1)) :=
+  ZMod.lift (2 ^ k) ⟨(AddMonoidHom.mulLeft (2 : ZMod (2 ^ (k + 1)))).comp (Int.castAddHom _), by
+    have h : ((2 ^ (k + 1) : ℕ) : ZMod (2 ^ (k + 1))) = 0 := ZMod.natCast_self _
+    simpa [pow_succ, mul_comm] using h⟩
+
+lemma dbl_int (k : ℕ) (c : ℤ) : dbl k c = ((2 : ℕ) : ZMod (2 ^ (k + 1))) * c := by
+  unfold dbl
+  erw [ZMod.lift_coe]
+  rfl
+
+/-- reduction -/
+def cst (k : ℕ) : ZMod (2 ^ (k + 1)) →+ ZMod (2 ^ k) :=
+  (ZMod.castHom (pow_dvd_pow 2 (Nat.le_succ k)) (ZMod (2 ^ k))).toAddMonoidHom
+
+lemma cst_int (k : ℕ) (c : ℤ) : cst k c = c :=
+  map_intCast (ZMod.castHom (pow_dvd_pow 2 (Nat.le_succ k)) (ZMod (2 ^ k))) c
+
+lemma ses_red (k : ℕ) : SES (dbl k) (red k) :=
+  ses (2 ^ k) 2 (2 ^ (k + 1)) (by ring) (by norm_num) (dbl k) (red k) (dbl_int k) (red_int k)
+
+lemma ses_inc (k : ℕ) : SES (inc k) (cst k) :=
+  ses 2 (2 ^ k) (2 ^ (k + 1)) (by ring) (by positivity) (inc k) (cst k) (inc_int k) (cst_int k)
+
+lemma red_all (k n i : ℕ) (hi : 1 ≤ i) :
+    (Even (n + i) → opsMap n i (red (k + 1)) = 0) ∧
+    (Odd (n + i) → Function.Bijective (opsMap n i (red (k + 1)))) :=
+  have h := keyZ k (k + 1) 0 (by omega) (dbl (k + 1)) (red (k + 1)) (ses_red (k + 1)) n i hi
+  ⟨fun e => (h.1 e).1, fun o => (h.2 o).1⟩
+
+lemma inc_all (k n i : ℕ) (hi : 1 ≤ i) :
+    (Even (n + i) → Function.Bijective (opsMap n i (inc (k + 1)))) ∧
+    (Odd (n + i) → opsMap n i (inc (k + 1)) = 0) :=
+  have h := keyZ 0 (k + 1) k (by omega) (inc (k + 1)) (cst (k + 1)) (ses_inc (k + 1)) n i hi
+  ⟨fun e => (h.1 e).2, fun o => (h.2 o).2⟩
+
+lemma red0 : Function.Bijective (red 0) := by
+  haveI : Finite (ZMod (2 ^ (0 + 1))) := Nat.finite_of_card_ne_zero (by simp)
+  exact (Nat.bijective_iff_surjective_and_card _).2 ⟨(ses_red 0).2.1, by simp⟩
+
+lemma inc0 : Function.Bijective (inc 0) := by
+  haveI : Finite (ZMod (2 ^ (0 + 1))) := Nat.finite_of_card_ne_zero (by simp)
+  exact (Nat.bijective_iff_injective_and_card _).2 ⟨(ses_inc 0).1, by simp⟩
+
+end OMA_Helpers
+
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_377338.main := by
-  refine ⟨fun n k hn => ?_, fun n k hn => ops_equiv n k 0 (Or.inr hn) fun _ => hn,
-    fun n k i hi => ops_equiv n k i (Or.inl hi) (by omega), red_bij, ?_, ?_⟩
-  · exact ⟨(AddEquiv.ofBijective (groupHomology.H0π (Coef n (ZMod (2 ^ (k + 1))))).hom
-      (H0_even n hn)).symm⟩
-  · intro n k i hi h
-    obtain ⟨e1⟩ := ops_equiv' n i (by omega)
-    obtain ⟨e2⟩ := ops_equiv n k i (Or.inl hi) (by omega)
-    cases k with
-    | zero =>
-      have hb : Function.Bijective (inc 0) := by
-        refine ⟨inc_inj 0, fun a => ?_⟩
-        exact (two_torsion 0 a).1 (CharTwo.add_self_eq_zero (R := ZMod 2) a)
-      exact opsMap_bij n i (AddEquiv.ofBijective (inc 0) hb)
-    | succ m => exact bij_of_inj e1 e2 _ ((inc_all n m i).1 h)
-  · intro n k i hk hi
-    obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by omega⟩
-    refine ⟨fun h => ?_, (inc_all n m i).2⟩
-    rw [red_pr, opsMap_comp, (pr_all n m i hi).2 h, LinearMap.comp_zero]
+  refine ⟨fun n k hn => ops0even n hn _, fun n k hn => equiv2 (cardOps0 n k hn),
+    fun n k i hi => equiv2 (cardOps n k i hi), fun n k i hi h => ?_, fun n k i hi h => ?_,
+    fun n k i hk hi => ?_⟩
+  · cases k with
+    | zero => exact bijOps _ n i red0
+    | succ k => exact (red_all k n i hi).2 h
+  · cases k with
+    | zero => exact bijOps _ n i inc0
+    | succ k => exact (inc_all k n i hi).1 h
+  · obtain ⟨k, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
+    exact ⟨(red_all k n i hi).1, (inc_all k n i hi).2⟩

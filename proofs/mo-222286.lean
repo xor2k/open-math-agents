@@ -1,210 +1,171 @@
 import OMAStatements.S_mo_222286
+import Mathlib
 
-/-!
-# Uniformly Sigma-1 functions over n-admissible sets do not raise hereditary cardinality
-
-Source: https://mathoverflow.net/questions/222286
-Credit: @Kay0k1
--/
-
-namespace Mo222286
-
+namespace OMA_Helpers
 open OMA.S_mo_222286 Cardinal
 
-lemma sigma_succ {k n : ℕ} {φ : Fm n} (h : OMA.S_mo_222286.Sigma k φ) :
-    OMA.S_mo_222286.Sigma (k + 1) φ := by
+theorem sigma_mono {k n : ℕ} {φ : Fm n} (h : Sigma k φ) : ∀ l, k ≤ l → Sigma l φ := by
   induction h with
-  | delta0 h => exact .delta0 h
-  | neg _ ih => exact .neg ih
-  | ex _ ih => exact .ex ih
+  | delta0 h => exact fun l _ => .delta0 h
+  | neg _ ih =>
+    intro l hl
+    obtain ⟨l, rfl⟩ : ∃ m, l = m + 1 := ⟨l - 1, by omega⟩
+    exact .neg (ih l (by omega))
+  | ex _ ih =>
+    intro l hl
+    obtain ⟨l, rfl⟩ : ∃ m, l = m + 1 := ⟨l - 1, by omega⟩
+    exact .ex (ih _ hl)
 
-lemma sigma_mono {k l n : ℕ} {φ : Fm n} (hkl : k ≤ l) (h : OMA.S_mo_222286.Sigma k φ) :
-    OMA.S_mo_222286.Sigma l φ := by
-  induction hkl with
-  | refl => exact h
-  | step _ ih => exact sigma_succ ih
-
-lemma adm_mono {m n : ℕ} (h : m ≤ n) {A : ZFSet.{0}} (hA : Admissible n A) : Admissible m A :=
+theorem adm_mono {m n : ℕ} (h : m ≤ n) {A : ZFSet.{0}} (hA : Admissible n A) : Admissible m A :=
   ⟨hA.nonempty, hA.trans, hA.pair, hA.union, hA.sep,
-    fun k φ hφ => hA.coll k φ (sigma_mono h hφ)⟩
+    fun k φ hφ => hA.coll k φ (sigma_mono hφ n h)⟩
 
-lemma erec_mono (m n : ℕ) (f : ZFSet.{0} → ZFSet.{0}) (h : m ≤ n) (hf : ERec m f) : ERec n f := by
-  obtain ⟨φ, h1, h2⟩ := hf
-  exact ⟨φ, h1, fun A hA => h2 A (adm_mono h hA)⟩
+theorem her_iff {κ : Cardinal.{0}} {x : ZFSet.{0}} :
+    HerCard κ x ↔ x.card ≤ κ ∧ ∀ y ∈ x, HerCard κ y := by
+  unfold HerCard
+  rw [ZFSet.hereditarily_iff]
 
-/-! ### The sets that are hereditarily of size at most `κ` -/
-
-variable {κ : Cardinal.{0}}
-
-lemma her_iff (x : ZFSet.{0}) : HerCard κ x ↔ x.card ≤ κ ∧ ∀ y ∈ x, HerCard κ y :=
-  ZFSet.hereditarily_iff
-
-lemma rank_lt (hκ : ℵ₀ ≤ κ) (x : ZFSet.{0}) (hx : HerCard κ x) :
-    x.rank < (Order.succ κ).ord := by
+theorem her_rank {κ : Cardinal.{0}} (hκ : ℵ₀ ≤ κ) (x : ZFSet.{0}) :
+    HerCard κ x → x.rank < (Order.succ κ).ord := by
   induction x using ZFSet.inductionOn with
-  | h x ih =>
-    have h1 := (her_iff x).1 hx
-    have hr : (Order.succ κ).IsRegular := Cardinal.isRegular_succ hκ
-    let e := equivShrink {y // y ∈ x}
-    have h2 : ⨆ i : Shrink {y // y ∈ x}, ((e.symm i).1.rank + 1) < (Order.succ κ).ord := by
-      refine Cardinal.iSup_lt_ord_of_isRegular hr (Order.lt_succ_iff.2 h1.1) fun i => ?_
-      have h3 := ih _ (e.symm i).2 (h1.2 _ (e.symm i).2)
-      have h4 := (Cardinal.isSuccLimit_ord (hκ.trans (Order.le_succ κ))).succ_lt h3
-      rwa [← Ordinal.add_one_eq_succ] at h4
-    refine lt_of_le_of_lt (ZFSet.rank_le_iff.2 fun y hy => ?_) h2
-    have h5 := Ordinal.le_iSup (fun i : Shrink {y // y ∈ x} => ((e.symm i).1.rank + 1)) (e ⟨y, hy⟩)
-    simp only [Equiv.symm_apply_apply] at h5
-    exact lt_of_lt_of_le (Order.lt_add_one_iff.2 le_rfl) h5
+  | _ x ih =>
+    intro hx
+    obtain ⟨hc, hy⟩ := her_iff.1 hx
+    let g : Shrink.{0} x → Ordinal.{0} := fun i => ((equivShrink x).symm i).1.rank
+    have h1 : ⨆ i, g i + 1 < (Order.succ κ).ord := by
+      apply Ordinal.iSup_add_one_lt_of_lt_cof
+      · rw [(isRegular_succ hκ).cof_ord]
+        exact Order.lt_succ_of_le hc
+      · intro i
+        exact ih _ ((equivShrink x).symm i).2 (hy _ ((equivShrink x).symm i).2)
+    refine lt_of_le_of_lt (ZFSet.rank_le_iff.2 fun y hyx => ?_) h1
+    have h2 := Ordinal.lt_iSup_add_one g (equivShrink x ⟨y, hyx⟩)
+    simpa [g] using h2
 
-/-- The set of all sets hereditarily of size at most `κ`. -/
-noncomputable def H (κ : Cardinal.{0}) : ZFSet.{0} :=
-  ZFSet.sep (HerCard κ) (ZFSet.vonNeumann (Order.succ κ).ord)
-
-lemma mem_H (hκ : ℵ₀ ≤ κ) (x : ZFSet.{0}) : x ∈ H κ ↔ HerCard κ x := by
-  unfold H
-  rw [ZFSet.mem_sep, ZFSet.mem_vonNeumann]
-  exact ⟨fun h => h.2, fun h => ⟨rank_lt hκ x h, h⟩⟩
-
-lemma card_range_le (a : ZFSet.{0}) (g : {y // y ∈ a} → ZFSet.{0}) :
-    (ZFSet.range g).card ≤ a.card := by
-  let e := equivShrink {y // y ∈ a}
-  have h1 : ZFSet.range g = ZFSet.range fun i => g (e.symm i) := by
-    ext z
-    simp only [ZFSet.mem_range]
-    constructor
-    · rintro ⟨y, rfl⟩
-      exact ⟨e y, by simp⟩
-    · rintro ⟨i, rfl⟩
-      exact ⟨_, rfl⟩
-  rw [h1]
-  have h2 := ZFSet.lift_card_range_le (f := fun i => g (e.symm i))
-  rw [Cardinal.lift_id, Cardinal.lift_id] at h2
-  exact h2
-
-lemma card_union_le' (hκ : ℵ₀ ≤ κ) (a : ZFSet.{0}) (h1 : a.card ≤ κ)
-    (h2 : ∀ y ∈ a, ZFSet.card y ≤ κ) : (ZFSet.sUnion a).card ≤ κ := by
-  let e := equivShrink {y // y ∈ a}
-  have h3 : ZFSet.sUnion a = ZFSet.iUnion fun i => (e.symm i).1 := by
-    ext z
-    rw [ZFSet.mem_sUnion, ZFSet.mem_iUnion]
-    constructor
-    · rintro ⟨y, hy, hz⟩
-      exact ⟨e ⟨y, hy⟩, by simpa using hz⟩
-    · rintro ⟨i, hi⟩
-      exact ⟨_, (e.symm i).2, hi⟩
-  rw [h3]
-  have h4 := ZFSet.lift_card_iUnion_le_sum_card (f := fun i => (e.symm i).1)
-  rw [Cardinal.lift_id] at h4
-  refine h4.trans ((Cardinal.sum_le_sum _ (fun _ => κ) fun i => h2 _ (e.symm i).2).trans ?_)
-  rw [Cardinal.sum_const']
-  exact (mul_le_mul' h1 le_rfl).trans (Cardinal.mul_eq_self hκ).le
-
-lemma adm_H (hκ : ℵ₀ ≤ κ) (n : ℕ) : Admissible n (H κ) := by
-  have sub : ∀ x y : ZFSet.{0}, x ⊆ y → HerCard κ y → HerCard κ x := by
-    intro x y hxy hy
-    rw [her_iff] at hy ⊢
-    exact ⟨(ZFSet.card_mono hxy).trans hy.1, fun z hz => hy.2 z (hxy hz)⟩
-  refine ⟨⟨∅, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
-  · rw [mem_H hκ, her_iff, ZFSet.card_empty]
-    exact ⟨zero_le, fun y hy => absurd hy (ZFSet.notMem_empty y)⟩
+theorem exists_adm {κ : Cardinal.{0}} (hκ : ℵ₀ ≤ κ) (n : ℕ) :
+    ∃ A, Admissible n A ∧ ∀ x, x ∈ A ↔ HerCard κ x := by
+  have key : ∀ x, x ∈ ZFSet.sep (HerCard κ) (ZFSet.vonNeumann (Order.succ κ).ord) ↔
+      HerCard κ x := by
+    intro x
+    rw [ZFSet.mem_sep, ZFSet.mem_vonNeumann]
+    exact ⟨fun h => h.2, fun h => ⟨her_rank hκ x h, h⟩⟩
+  generalize ZFSet.sep (HerCard κ) (ZFSet.vonNeumann (Order.succ κ).ord) = A at key
+  refine ⟨A, ⟨⟨∅, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩, key⟩
+  · rw [key, her_iff]
+    simp
   · intro x hx y hy
-    rw [mem_H hκ] at hx ⊢
-    exact ((her_iff x).1 hx).2 y hy
+    rw [key] at hx ⊢
+    exact (her_iff.1 hx).2 y hy
   · intro x hx y hy
-    rw [mem_H hκ] at hx hy ⊢
+    rw [key] at hx hy ⊢
     rw [her_iff]
     constructor
-    · refine (ZFSet.card_insert_le).trans ?_
+    · refine ZFSet.card_insert_le.trans ?_
       rw [ZFSet.card_singleton]
-      refine le_trans ?_ hκ
-      have : (1 + 1 : Cardinal.{0}) = ((2 : ℕ) : Cardinal.{0}) := by norm_num
-      rw [this]
-      exact (Cardinal.natCast_lt_aleph0).le
+      exact (add_lt_aleph0 one_lt_aleph0 one_lt_aleph0).le.trans hκ
     · intro z hz
-      rw [ZFSet.mem_pair] at hz
-      rcases hz with rfl | rfl
-      · exact hx
-      · exact hy
+      rcases ZFSet.mem_pair.1 hz with rfl | rfl <;> assumption
   · intro x hx
-    rw [mem_H hκ] at hx ⊢
-    have h1 := (her_iff x).1 hx
+    rw [key] at hx ⊢
+    obtain ⟨hc, hy⟩ := her_iff.1 hx
     rw [her_iff]
-    refine ⟨card_union_le' hκ x h1.1 fun y hy => ((her_iff y).1 (h1.2 y hy)).1, fun z hz => ?_⟩
-    obtain ⟨y, hy, hz⟩ := ZFSet.mem_sUnion.1 hz
-    exact ((her_iff y).1 (h1.2 y hy)).2 z hz
+    constructor
+    · let g : Shrink.{0} x → ZFSet.{0} := fun i => ((equivShrink x).symm i).1
+      have h1 : ZFSet.sUnion x ⊆ ZFSet.iUnion g := by
+        intro z hz
+        obtain ⟨w, hw, hzw⟩ := ZFSet.mem_sUnion.1 hz
+        rw [ZFSet.mem_iUnion]
+        exact ⟨equivShrink x ⟨w, hw⟩, by simpa [g] using hzw⟩
+      refine (ZFSet.card_mono h1).trans ?_
+      have h2 := ZFSet.lift_card_iUnion_le_sum_card (f := g)
+      rw [Cardinal.lift_id] at h2
+      refine h2.trans ((Cardinal.sum_le_sum _ (fun _ => κ) fun i =>
+        (her_iff.1 (hy _ ((equivShrink x).symm i).2)).1).trans ?_)
+      rw [Cardinal.sum_const']
+      exact (mul_le_mul_left hc κ).trans (mul_eq_self hκ).le
+    · intro z hz
+      obtain ⟨w, hw, hzw⟩ := ZFSet.mem_sUnion.1 hz
+      exact (her_iff.1 (hy w hw)).2 z hzw
   · intro m φ _ v _ a ha
-    refine ⟨ZFSet.sep (fun x => Sat (H κ) φ (Fin.cons x v)) a, ?_, fun x => ZFSet.mem_sep⟩
-    rw [mem_H hκ] at ha ⊢
-    exact sub _ _ ZFSet.sep_subset ha
+    refine ⟨ZFSet.sep (fun x => Sat A φ (Fin.cons x v)) a, ?_, fun x => ZFSet.mem_sep⟩
+    rw [key] at ha ⊢
+    rw [her_iff] at ha ⊢
+    exact ⟨(ZFSet.card_mono (ZFSet.sep_subset)).trans ha.1,
+      fun y hy => ha.2 y (ZFSet.mem_sep.1 hy).1⟩
   · intro m φ _ v _ a ha h
-    choose! g hg using h
-    refine ⟨ZFSet.range fun y : {y // y ∈ a} => g y.1, ?_, fun x hx =>
-      ⟨g x, ZFSet.mem_range.2 ⟨⟨x, hx⟩, rfl⟩, (hg x hx).2⟩⟩
-    rw [mem_H hκ] at ha ⊢
-    rw [her_iff]
-    refine ⟨(card_range_le a _).trans ((her_iff a).1 ha).1, fun z hz => ?_⟩
-    obtain ⟨y, rfl⟩ := ZFSet.mem_range.1 hz
-    exact (mem_H hκ _).1 (hg y.1 y.2).1
-
-lemma bound (n : ℕ) (f : ZFSet.{0} → ZFSet.{0}) (hf : ERec n f) (hκ : ℵ₀ ≤ κ) (x : ZFSet.{0})
-    (hx : HerCard κ x) : HerCard κ (f x) := by
-  obtain ⟨φ, -, h⟩ := hf
-  exact (mem_H hκ _).1 (h _ (adm_H hκ n) x ((mem_H hκ x).2 hx)).1
-
-/-! ### The set of natural numbers and the union function -/
-
-lemma her_omega : HerCard ℵ₀ (Ordinal.toZFSet Ordinal.omega0) := by
-  have h : ∀ o : Ordinal.{0}, o ≤ Ordinal.omega0 → HerCard ℵ₀ o.toZFSet := by
-    intro o
-    induction o using WellFoundedLT.induction with
-    | ind o ih =>
-      intro ho
-      rw [her_iff]
+    choose! F hF hS using h
+    let g : Shrink.{0} a → ZFSet.{0} := fun i => F ((equivShrink a).symm i).1
+    refine ⟨ZFSet.range g, ?_, fun x hx => ⟨F x, ?_, hS x hx⟩⟩
+    · rw [key] at ha ⊢
+      rw [her_iff] at ha ⊢
       constructor
-      · rw [Ordinal.card_toZFSet, ← Ordinal.card_omega0]
-        exact Ordinal.card_le_card ho
+      · have h2 := ZFSet.lift_card_range_le (f := g)
+        rw [Cardinal.lift_id, Cardinal.lift_id] at h2
+        exact h2.trans ha.1
       · intro y hy
-        obtain ⟨a, ha, rfl⟩ := Ordinal.mem_toZFSet_iff.1 hy
-        exact ih a ha (ha.le.trans ho)
-  exact h _ le_rfl
+        obtain ⟨i, rfl⟩ := ZFSet.mem_range.1 hy
+        exact (key _).1 (hF _ ((equivShrink a).symm i).2)
+    · rw [ZFSet.mem_range]
+      exact ⟨equivShrink a ⟨x, hx⟩, by simp [g]⟩
 
-/-- The formula saying that the second variable is the union of the first one. -/
-def unionFm : Fm 2 :=
-  .and (.neg (.bex 1 (.neg (.bex 1 (.mem 1 0)))))
-    (.neg (.bex 0 (.bex 0 (.neg (.mem 0 3)))))
+theorem bound {n : ℕ} {f : ZFSet.{0} → ZFSet.{0}} (hf : ERec n f) {κ : Cardinal.{0}}
+    (hκ : ℵ₀ ≤ κ) (x : ZFSet.{0}) (hx : HerCard κ x) : HerCard κ (f x) := by
+  obtain ⟨φ, _, h⟩ := hf
+  obtain ⟨A, hA, key⟩ := exists_adm hκ n
+  exact (key _).1 (h A hA x ((key _).2 hx)).1
 
-lemma erec_union (n : ℕ) : ERec n ZFSet.sUnion := by
-  refine ⟨unionFm, .delta0 ⟨trivial, trivial⟩, fun A hA x hx => ⟨hA.union x hx, fun y hy => ?_⟩⟩
-  have tr : ∀ {a b : ZFSet.{0}}, a ∈ b → b ∈ A → a ∈ A := fun h1 h2 => hA.trans _ h2 h1
-  have e : Sat A unionFm ![x, y] ↔
-      (¬ ∃ z ∈ A, z ∈ y ∧ ¬ ∃ w ∈ A, w ∈ x ∧ z ∈ w) ∧
+theorem her_ord (o : Ordinal.{0}) (ho : o ≤ Ordinal.omega0) : HerCard ℵ₀ o.toZFSet := by
+  induction o using Ordinal.induction with
+  | _ o ih =>
+    rw [her_iff]
+    constructor
+    · rw [Ordinal.card_toZFSet]
+      simpa using Ordinal.card_le_card ho
+    · intro y hy
+      obtain ⟨a, ha, rfl⟩ := Ordinal.mem_toZFSet_iff.1 hy
+      exact ih a ha (ha.le.trans ho)
+
+theorem union_rec (n : ℕ) : ERec n ZFSet.sUnion := by
+  refine ⟨.and (.neg (.bex 1 (.neg (.bex 1 (.mem 1 0)))))
+    (.neg (.bex 0 (.bex 0 (.neg (.mem 0 3))))), .delta0 (by simp [Delta0]), ?_⟩
+  intro A hA x hx
+  refine ⟨hA.union x hx, fun y hy => ?_⟩
+  have t : ∀ {a b}, a ∈ A → b ∈ a → b ∈ A := fun ha hb => hA.trans _ ha hb
+  have e : Sat A (.and (.neg (.bex 1 (.neg (.bex 1 (.mem 1 0)))))
+    (.neg (.bex 0 (.bex 0 (.neg (.mem 0 3)))))) ![x, y] ↔
+    (¬ ∃ z ∈ A, z ∈ y ∧ ¬ ∃ w ∈ A, w ∈ x ∧ z ∈ w) ∧
       ¬ ∃ w ∈ A, w ∈ x ∧ ∃ z ∈ A, z ∈ w ∧ ¬ z ∈ y := Iff.rfl
   rw [e]
   constructor
   · rintro ⟨h1, h2⟩
+    push Not at h1 h2
     ext z
     rw [ZFSet.mem_sUnion]
     constructor
     · intro hz
-      by_contra hn
-      exact h1 ⟨z, tr hz hy, hz, fun ⟨w, _, h3, h4⟩ => hn ⟨w, h3, h4⟩⟩
+      obtain ⟨w, _, hw⟩ := h1 z (t hy hz) hz
+      exact ⟨w, hw⟩
     · rintro ⟨w, hw, hz⟩
-      by_contra hn
-      exact h2 ⟨w, tr hw hx, hw, z, tr hz (tr hw hx), hz, hn⟩
+      exact h2 w (t hx hw) hw z (t (t hx hw) hz) hz
   · rintro rfl
+    push Not
     constructor
-    · rintro ⟨z, _, hz, h⟩
-      obtain ⟨w, hw, hz⟩ := ZFSet.mem_sUnion.1 hz
-      exact h ⟨w, tr hw hx, hw, hz⟩
-    · rintro ⟨w, _, hw, z, _, hz, h⟩
-      exact h (ZFSet.mem_sUnion.2 ⟨w, hw, hz⟩)
+    · intro z _ hz
+      obtain ⟨w, hw, hzw⟩ := ZFSet.mem_sUnion.1 hz
+      exact ⟨w, t hx hw, hw, hzw⟩
+    · intro w _ hw z _ hz
+      exact ZFSet.mem_sUnion.2 ⟨w, hw, hz⟩
 
-end Mo222286
+end OMA_Helpers
 
-open OMA.S_mo_222286 Mo222286 in
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_222286.main := by
-  refine ⟨erec_mono, fun n f hf κ hκ x hx => bound n f hf hκ x hx, fun n h => ?_,
-    fun n f hf x hx => ((her_iff _).1 (bound n f hf le_rfl x hx)).1, erec_union⟩
-  have h1 := ((her_iff _).1 (bound n _ h le_rfl _ her_omega)).1
-  rw [ZFSet.card_powerset, Ordinal.card_toZFSet, Ordinal.card_omega0] at h1
-  exact absurd h1 (not_le.2 (Cardinal.cantor _))
+  refine ⟨?_, fun n f hf κ hκ x hx => bound hf hκ x hx, ?_, ?_, union_rec⟩
+  · rintro m n f hmn ⟨φ, hφ, h⟩
+    exact ⟨φ, hφ, fun A hA => h A (adm_mono hmn hA)⟩
+  · intro n hn
+    have h := (her_iff.1 (bound hn le_rfl _ (her_ord Ordinal.omega0 le_rfl))).1
+    rw [ZFSet.card_powerset, Ordinal.card_toZFSet, Ordinal.card_omega0] at h
+    exact (Cardinal.cantor _).not_ge h
+  · intro n f hf x hx
+    exact (her_iff.1 (bound hf le_rfl x hx)).1

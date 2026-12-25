@@ -1,311 +1,73 @@
 import OMAStatements.S_mo_251126
+import Mathlib
 
-/-!
-# The club dichotomy for analytic sets of codes, and what the dichotomy costs in general
+namespace OMA_Helpers
+open Cardinal Ordinal OMA.S_mo_251126
 
-Source: https://mathoverflow.net/questions/251126
-Credit: @Kay0k1
--/
-
-namespace Mo251126
-
-open OMA.S_mo_251126 Cardinal Ordinal
-
-/-! ### Boundedness -/
-
-/-- The strict part of a relation. -/
-def Strict (x : Real2) (m n : ℕ) : Prop := x m n = true ∧ m ≠ n
-
-/-- The node `q` is an attempt to build a point `z` and a descending sequence in `f z`. -/
-def Good (f : (ℕ → ℕ) → Real2) (z : ℕ → ℕ) (q : List (ℕ × ℕ)) : Prop :=
-  (∀ i < q.length, z i = (q.getD i 0).1) ∧
-    ∀ i, i + 1 < q.length → Strict (f z) (q.getD (i + 1) 0).2 (q.getD i 0).2
-
-def Ext (f : (ℕ → ℕ) → Real2) (p q : List (ℕ × ℕ)) : Prop :=
-  (∃ z, Good f z p) ∧ ∃ a, p = q ++ [a]
-
-lemma getD_app (q : List (ℕ × ℕ)) (a : ℕ × ℕ) {i : ℕ} (h : i < q.length) :
-    (q ++ [a]).getD i 0 = q.getD i 0 := List.getD_append _ _ _ _ h
-
-lemma getD_app' (q : List (ℕ × ℕ)) (a : ℕ × ℕ) : (q ++ [a]).getD q.length 0 = a := by
-  simp [List.getD_eq_getElem?_getD]
-
-lemma no_desc {x : Real2} {α : Ordinal.{0}} (h : Codes x α) (n : ℕ → ℕ)
-    (hn : ∀ i, Strict x (n (i + 1)) (n i)) : False := by
-  obtain ⟨g, h1, -, h3⟩ := h
-  have : ∀ i, g (n (i + 1)) < g (n i) := fun i => by
-    obtain ⟨a, b, c⟩ := (h3 _ _).1 (hn i).1
-    exact lt_of_le_of_ne c fun h => (hn i).2 (h1 a b h)
-  exact (RelEmbedding.natGT (r := ((· < ·) : Ordinal → Ordinal → Prop)) _ this).not_wellFounded
-    wellFounded_lt
-
-lemma ext_wf {f : (ℕ → ℕ) → Real2} (hf : Continuous f)
-    (hc : ∀ z, ∃ α : CO, Codes (f z) α) : WellFounded (Ext f) := by
-  rw [wellFounded_iff_isEmpty_descending_chain]
-  refine ⟨fun ⟨q, hq⟩ => ?_⟩
-  have hlen : ∀ i, i ≤ (q i).length := by
-    intro i
-    induction i with
-    | zero => exact Nat.zero_le _
-    | succ i ih =>
-      obtain ⟨-, a, ha⟩ := hq i
-      rw [ha, List.length_append, List.length_singleton]
-      omega
-  have hstep : ∀ i j, i < (q j).length → (q (j + 1)).getD i 0 = (q j).getD i 0 := by
-    intro i j h
-    obtain ⟨-, a, ha⟩ := hq j
-    rw [ha, getD_app _ _ h]
-  let w : ℕ → ℕ × ℕ := fun i => (q (i + 1)).getD i 0
-  have hw : ∀ i d, (q (i + 1 + d)).getD i 0 = w i := by
-    intro i d
-    induction d with
-    | zero => rfl
-    | succ d ih =>
-      rw [← add_assoc, hstep i _ (by have := hlen (i + 1 + d); omega), ih]
-  have hw' : ∀ i j, i < j → (q j).getD i 0 = w i := by
-    intro i j h
-    obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_lt h
-    rw [show i + d + 1 = i + 1 + d by omega]
-    exact hw i d
-  choose z hz using fun i => (hq i).1
-  let y : ℕ → ℕ := fun i => (w i).1
-  have hlim : Filter.Tendsto z Filter.atTop (nhds y) := by
-    rw [tendsto_pi_nhds]
-    intro i
-    refine tendsto_const_nhds.congr' ?_
-    filter_upwards [Filter.eventually_ge_atTop i] with j hj
-    have h1 := hlen (j + 1)
-    rw [(hz j).1 i (by omega), hw' i (j + 1) (by omega)]
-  have hlim' := (hf.tendsto y).comp hlim
-  obtain ⟨α, hα⟩ := hc y
-  refine no_desc hα (fun i => (w i).2) fun i => ?_
-  have h2 : ∀ j, i + 1 ≤ j → Strict (f (z j)) (w (i + 1)).2 (w i).2 := by
-    intro j hj
-    have h1 := hlen (j + 1)
-    have h3 := (hz j).2 i (by omega)
-    rwa [hw' i (j + 1) (by omega), hw' (i + 1) (j + 1) (by omega)] at h3
-  refine ⟨?_, (h2 _ le_rfl).2⟩
-  have h4 := ((continuous_apply (w i).2).comp (continuous_apply (w (i + 1)).2)).tendsto (f y)
-  have h5 := h4.comp hlim'
-  refine tendsto_nhds_unique h5 (tendsto_const_nhds.congr' ?_)
-  filter_upwards [Filter.eventually_ge_atTop (i + 1)] with j hj
-  exact (h2 j hj).1.symm
-
-lemma cof_w1 : ℵ₀ < (ω₁ : Ordinal.{0}).cof := by
-  have h : (ω₁ : Ordinal.{0}).cof = ℵ₁ := by
-    have := (Cardinal.isRegular_aleph_one).cof_ord
-    rwa [Cardinal.ord_aleph] at this
-  rw [h]
-  exact Cardinal.aleph0_lt_aleph_one
-
-lemma rank_lt {N : Type} [Countable N] (r : N → N → Prop) [IsWellFounded N r] (a : N) :
-    IsWellFounded.rank r a < ω₁ := by
-  induction a using IsWellFounded.induction r with
-  | ind a ih =>
-    rw [IsWellFounded.rank_eq]
-    refine Ordinal.iSup_lt_of_lt_cof (lt_of_le_of_lt (Cardinal.mk_le_aleph0) cof_w1) fun b => ?_
-    exact (Cardinal.isSuccLimit_omega 1).succ_lt (ih b.1 b.2)
-
-lemma rank_ge {f : (ℕ → ℕ) → Real2} [IsWellFounded _ (Ext f)] (z : ℕ → ℕ) {α : Ordinal.{0}}
-    {g : ℕ → Ordinal.{0}} (h2 : g '' {n | f z n n = true} = Set.Iio α)
-    (h3 : ∀ m n, f z m n = true ↔ f z m m = true ∧ f z n n = true ∧ g m ≤ g n) (γ : Ordinal.{0}) :
-    ∀ (q : List (ℕ × ℕ)) (n : ℕ), Good f z (q ++ [(z q.length, n)]) → f z n n = true → g n = γ →
-      γ ≤ IsWellFounded.rank (Ext f) (q ++ [(z q.length, n)]) := by
-  induction γ using WellFoundedLT.induction with
-  | ind γ ih =>
-    intro q n hq hn hg
-    refine le_of_forall_lt fun δ hδ => ?_
-    have h4 : δ ∈ g '' {n | f z n n = true} := by
-      rw [h2]
-      have : g n ∈ g '' {n | f z n n = true} := ⟨n, hn, rfl⟩
-      rw [h2] at this
-      exact hδ.trans (hg ▸ this)
-    obtain ⟨m, hm, rfl⟩ := h4
-    have hm' : f z m m = true := hm
-    set p := q ++ [(z q.length, n)] with hp
-    have hpl : p.length = q.length + 1 := by simp [hp]
-    have hG : Good f z (p ++ [(z p.length, m)]) := by
-      constructor
-      · intro i hi
-        rw [List.length_append, List.length_singleton] at hi
-        rcases Nat.lt_succ_iff_lt_or_eq.1 hi with h | h
-        · rw [getD_app _ _ h]
-          exact hq.1 i h
-        · rw [h, getD_app']
-      · intro i hi
-        rw [List.length_append, List.length_singleton] at hi
-        rcases Nat.lt_succ_iff_lt_or_eq.1 hi with h | h
-        · rw [getD_app _ _ h, getD_app p _ (show i < p.length by omega)]
-          exact hq.2 i h
-        · rw [h, getD_app', getD_app p _ (show i < p.length by omega)]
-          have h5 : p.getD i 0 = (z q.length, n) := by
-            have : i = q.length := by omega
-            rw [this, hp, getD_app']
-          rw [h5]
-          refine ⟨(h3 _ _).2 ⟨hm', hn, (hδ.trans_le hg.ge).le⟩, ?_⟩
-          intro h6
-          have h7 : m = n := h6
-          rw [h7, hg] at hδ
-          exact lt_irrefl _ hδ
-    exact (ih _ hδ p m hG hm' rfl).trans_lt
-      (IsWellFounded.rank_lt_of_rel ⟨⟨z, hG⟩, _, rfl⟩)
-
-lemma bounded {X : Set CO} (hX : X ∈ DefinableSets {A | MeasureTheory.AnalyticSet A}) :
-    ∃ β : CO, ∀ α ∈ X, α < β := by
-  obtain ⟨A, hA, hc, rfl⟩ := hX
-  have hA' : MeasureTheory.AnalyticSet A := hA
-  rw [MeasureTheory.AnalyticSet] at hA'
-  rcases hA' with rfl | ⟨f, hf, rfl⟩
-  · exact ⟨⟨0, Ordinal.omega_pos 1⟩, fun α ⟨x, hx, _⟩ => hx.elim⟩
-  · have : IsWellFounded _ (Ext f) := ⟨ext_wf hf fun z => hc _ ⟨z, rfl⟩⟩
-    refine ⟨⟨Order.succ (IsWellFounded.rank (Ext f) []),
-      (Cardinal.isSuccLimit_omega 1).succ_lt (rank_lt _ _)⟩, ?_⟩
-    rintro ⟨α, hα⟩ ⟨_, ⟨z, rfl⟩, g, h1, h2, h3⟩
-    refine Subtype.mk_lt_mk.2 (Order.lt_succ_of_le (le_of_forall_lt fun δ hδ => ?_))
-    have h4 : δ ∈ g '' {n | f z n n = true} := by
-      rw [h2]
-      exact hδ
-    obtain ⟨n, hn, rfl⟩ := h4
-    have hG : Good f z ([] ++ [(z ([] : List (ℕ × ℕ)).length, n)]) := by
-      constructor
-      · intro i hi
-        have : i = 0 := by simpa using hi
-        subst this
-        rfl
-      · intro i hi
-        simp at hi
-    exact (rank_ge z h2 h3 _ [] n hG hn rfl).trans_lt
-      (IsWellFounded.rank_lt_of_rel ⟨⟨z, hG⟩, _, rfl⟩)
-
-/-! ### Clubs -/
-
-lemma cof_CO : ℵ₀ < Order.cof CO := by
-  rw [Ordinal.cof_Iio, ← Ordinal.lift_cof, ← Cardinal.lift_aleph0.{1, 0}, Cardinal.lift_lt]
-  exact cof_w1
-
-instance : Nonempty CO := ⟨⟨0, Ordinal.omega_pos 1⟩⟩
-
-lemma tail_club (β : CO) : IsClub (Set.Ici β) := by
-  constructor
-  · intro d hd hne _ a ha
-    obtain ⟨x, hx⟩ := hne
-    exact (hd hx : β ≤ x).trans (ha.1 hx)
-  · exact fun a => ⟨max a β, Set.mem_Ici.2 (le_max_right _ _), le_max_left _ _⟩
-
-lemma cd_analytic : CD {A | MeasureTheory.AnalyticSet A} := by
-  intro X hX
-  obtain ⟨β, hβ⟩ := bounded hX
-  refine Or.inr ⟨Set.Ici β, tail_club β, Set.disjoint_left.2 fun α h1 h2 => ?_⟩
-  exact absurd (hβ α h2) (not_lt.2 h1)
-
-lemma const_club {D : Set (Set CO)} (hD : Dichotomy D) (r : CO → ℕ → Bool)
-    (hr : ∀ n, {α | r α n = true} ∈ D) : ∃ C, IsClub C ∧ ∀ α ∈ C, ∀ β ∈ C, r α = r β := by
-  have key : ∀ n, ∃ C, IsClub C ∧ ∀ α ∈ C, ∀ β ∈ C, r α n = r β n := by
-    intro n
-    rcases hD _ (hr n) with ⟨C, h1, h2⟩ | ⟨C, h1, h2⟩
-    · refine ⟨C, h1, fun α hα β hβ => ?_⟩
-      have a1 : r α n = true := h2 hα
-      have a2 : r β n = true := h2 hβ
-      rw [a1, a2]
-    · refine ⟨C, h1, fun α hα β hβ => ?_⟩
-      have a1 : ¬ r α n = true := Set.disjoint_left.1 h2 hα
-      have a2 : ¬ r β n = true := Set.disjoint_left.1 h2 hβ
-      rw [Bool.not_eq_true] at a1 a2
-      rw [a1, a2]
-  choose C h1 h2 using key
-  refine ⟨⋂ n, C n, IsClub.iInter_of_countable cof_CO.ne' h1, fun α hα β hβ => ?_⟩
-  funext n
-  exact h2 n α (Set.mem_iInter.1 hα n) β (Set.mem_iInter.1 hβ n)
-
-lemma not_inj {r : CO → ℕ → Bool} (h : ∃ C, IsClub C ∧ ∀ α ∈ C, ∀ β ∈ C, r α = r β) :
-    ¬ Function.Injective r := by
-  obtain ⟨C, h1, h2⟩ := h
-  intro hi
-  obtain ⟨a, ha⟩ := h1.nonempty
-  have hs : (⟨Order.succ a.1, (Cardinal.isSuccLimit_omega 1).succ_lt a.2⟩ : CO) > a :=
-    Order.lt_succ a.1
-  obtain ⟨b, hb, hab⟩ := h1.isCofinal ⟨Order.succ a.1, (Cardinal.isSuccLimit_omega 1).succ_lt a.2⟩
-  exact absurd (hi (h2 a ha b hb)) (hs.trans_le hab).ne
-
-/-! ### All sets of reals -/
-
-lemma codes_unique {x : Real2} {α β : Ordinal.{0}} (h : Codes x α) (h' : Codes x β) : α ≤ β := by
-  obtain ⟨g, a1, a2, a3⟩ := h
-  obtain ⟨k, b1, b2, b3⟩ := h'
-  have key : ∀ γ, ∀ n, x n n = true → g n = γ → γ ≤ k n := by
+theorem codes_le {x : Real2} {α β : Ordinal.{0}} (h1 : Codes x α) (h2 : Codes x β) : α ≤ β := by
+  obtain ⟨g, gi, gr, gl⟩ := h1
+  obtain ⟨h, hi, hr, hl⟩ := h2
+  have key : ∀ γ : Ordinal.{0}, ∀ m, x m m = true → g m = γ → γ ≤ h m := by
     intro γ
     induction γ using WellFoundedLT.induction with
     | ind γ ih =>
-      intro n hn hg
-      refine le_of_forall_lt fun δ hδ => ?_
-      have h4 : δ ∈ g '' {n | x n n = true} := by
-        rw [a2]
-        have : g n ∈ g '' {n | x n n = true} := ⟨n, hn, rfl⟩
-        rw [a2] at this
-        exact hδ.trans (hg ▸ this)
-      obtain ⟨m, hm, rfl⟩ := h4
-      have hm' : x m m = true := hm
-      refine (ih _ hδ m hm' rfl).trans_lt ?_
-      have h5 := (b3 m n).1 ((a3 m n).2 ⟨hm', hn, (hδ.trans_le hg.ge).le⟩)
-      refine lt_of_le_of_ne h5.2.2 fun h => ?_
-      rw [b1 hm' hn h, hg] at hδ
-      exact lt_irrefl _ hδ
-  refine le_of_forall_lt fun δ hδ => ?_
-  have h4 : δ ∈ g '' {n | x n n = true} := by
-    rw [a2]
-    exact hδ
-  obtain ⟨n, hn, rfl⟩ := h4
-  refine (key _ n hn rfl).trans_lt ?_
-  have : k n ∈ k '' {n | x n n = true} := ⟨n, hn, rfl⟩
-  rw [b2] at this
-  exact this
+      intro m hm hg
+      by_contra hlt
+      push Not at hlt
+      have hma : g m < α := by
+        have : g m ∈ Set.Iio α := gr ▸ ⟨m, hm, rfl⟩
+        exact this
+      have : h m ∈ g '' {n | x n n = true} := by
+        rw [gr]; exact hlt.trans (hg ▸ hma)
+      obtain ⟨m', hm', he⟩ := this
+      have h3 := ih (g m') (by rw [he]; exact hlt) m' hm' rfl
+      have h4 : x m m' = true := (hl m m').2 ⟨hm, hm', by rw [← he]; exact h3⟩
+      have h5 := ((gl m m').1 h4).2.2
+      rw [he, hg] at h5
+      exact absurd hlt (not_lt.2 h5)
+  by_contra hlt
+  push Not at hlt
+  have : β ∈ g '' {n | x n n = true} := by rw [gr]; exact hlt
+  obtain ⟨m, hm, he⟩ := this
+  have h3 := key _ m hm he
+  have : h m ∈ Set.Iio β := hr ▸ ⟨m, hm, rfl⟩
+  exact absurd h3 (not_le.2 this)
 
-open Classical in
-lemma exists_code (α : CO) : ∃ x, Codes x α := by
-  have hc : Countable (Set.Iio α.1) := by
-    rw [← Cardinal.mk_le_aleph0_iff, Cardinal.mk_Iio_ordinal, ← Cardinal.lift_aleph0.{1, 0},
-      Cardinal.lift_le]
-    have h1 : α.1.card < ℵ₁ := by
-      refine Cardinal.lt_ord.1 ?_
-      rw [Cardinal.ord_aleph]
-      exact α.2
-    rw [← Order.lt_succ_iff, Cardinal.succ_aleph0]
-    exact h1
-  obtain ⟨e, he⟩ := hc.exists_injective_nat
-  have key : ∀ m n, decide (∃ γ δ, e γ = m ∧ e δ = n ∧ γ ≤ δ) = true ↔
-      ∃ γ δ, e γ = m ∧ e δ = n ∧ γ ≤ δ := fun m n => decide_eq_true_iff
-  let g : ℕ → Ordinal.{0} := fun n => if h : ∃ γ, e γ = n then h.choose.1 else 0
-  have hg : ∀ γ, g (e γ) = γ.1 := by
-    intro γ
-    have h : ∃ δ, e δ = e γ := ⟨γ, rfl⟩
-    simp only [g, h, dif_pos]
+theorem countable_Iio_of_lt {α : Ordinal.{0}} (h : α < ω₁) : (Set.Iio α).Countable := by
+  rw [countable_iff_lt_aleph_one, Cardinal.mk_Iio_ordinal]
+  have : α.card < ℵ₁ := lt_omega_iff_card_lt.1 h
+  simpa using (Cardinal.lift_lt.{0, 1}).2 this
+
+theorem exists_code (α : CO) : ∃ x, Codes x α := by
+  classical
+  obtain ⟨α, hα⟩ := α
+  have := (countable_Iio_of_lt hα).to_subtype
+  obtain ⟨e, he⟩ := exists_injective_nat (Set.Iio α)
+  let F : Set ℕ := Set.range e
+  let g : ℕ → Ordinal.{0} := fun n => if h : ∃ a, e a = n then (h.choose : Ordinal) else 0
+  have ge : ∀ a, g (e a) = a := by
+    intro a
+    have h : ∃ b, e b = e a := ⟨a, rfl⟩
+    simp only [g, dif_pos h]
     rw [he h.choose_spec]
-  refine ⟨fun m n => decide (∃ γ δ, e γ = m ∧ e δ = n ∧ γ ≤ δ), g, ?_, ?_, ?_⟩
-  · intro m hm n hn h
-    obtain ⟨γ, -, rfl, -⟩ := (key _ _).1 hm
-    obtain ⟨δ, -, rfl, -⟩ := (key _ _).1 hn
-    rw [hg, hg] at h
+  let x : Real2 := fun m n => decide (m ∈ F ∧ n ∈ F ∧ g m ≤ g n)
+  have hf : {n | x n n = true} = F := by ext n; simp [x]
+  refine ⟨x, g, ?_, ?_, ?_⟩
+  · rw [hf]
+    rintro _ ⟨a, rfl⟩ _ ⟨b, rfl⟩ h
+    rw [ge, ge] at h
     rw [Subtype.ext h]
-  · ext γ
+  · rw [hf]
+    ext γ
     constructor
-    · rintro ⟨m, hm, rfl⟩
-      obtain ⟨δ, -, rfl, -⟩ := (key _ _).1 hm
-      rw [hg]
-      exact δ.2
+    · rintro ⟨_, ⟨a, rfl⟩, rfl⟩
+      rw [ge]; exact a.2
     · intro h
-      exact ⟨e ⟨γ, h⟩, (key _ _).2 ⟨_, _, rfl, rfl, le_rfl⟩, hg _⟩
+      exact ⟨e ⟨γ, h⟩, ⟨_, rfl⟩, ge _⟩
   · intro m n
-    simp only [key]
-    constructor
-    · rintro ⟨γ, δ, rfl, rfl, h⟩
-      refine ⟨⟨_, _, rfl, rfl, le_rfl⟩, ⟨_, _, rfl, rfl, le_rfl⟩, ?_⟩
-      rw [hg, hg]
-      exact h
-    · rintro ⟨⟨γ, -, rfl, -⟩, ⟨δ, -, rfl, -⟩, h⟩
-      rw [hg, hg] at h
-      exact ⟨γ, δ, rfl, rfl, h⟩
+    simp [x]
 
-lemma definable_univ (X : Set CO) : X ∈ DefinableSets Set.univ := by
+theorem definable_univ (X : Set CO) : X ∈ DefinableSets Set.univ := by
   refine ⟨{x | ∃ α ∈ X, Codes x α}, trivial, fun x ⟨α, _, h⟩ => ⟨α, h⟩, ?_⟩
   ext α
   constructor
@@ -313,26 +75,198 @@ lemma definable_univ (X : Set CO) : X ∈ DefinableSets Set.univ := by
     obtain ⟨x, hx⟩ := exists_code α
     exact ⟨x, ⟨α, h, hx⟩, hx⟩
   · rintro ⟨x, ⟨β, hβ, h1⟩, h2⟩
-    rwa [Subtype.ext (le_antisymm (codes_unique h2 h1) (codes_unique h1 h2))]
+    have : α = β := Subtype.ext (le_antisymm (codes_le h2 h1) (codes_le h1 h2))
+    exact this ▸ hβ
 
-lemma exists_inj : ∃ r : CO → ℕ → Bool, Function.Injective r := by
-  have h : Cardinal.lift.{0, 1} #CO ≤ Cardinal.lift.{1, 0} #(ℕ → Bool) := by
-    rw [Cardinal.mk_Iio_ordinal, Cardinal.lift_id'.{0, 1}, Cardinal.lift_le]
-    have h1 : (ω₁ : Ordinal.{0}).card = ℵ₁ := by simp
-    have h2 : #(ℕ → Bool) = 𝔠 := by simp
-    rw [h1, h2]
-    exact Cardinal.aleph_one_le_continuum
-  obtain ⟨r⟩ := Cardinal.lift_mk_le'.1 h
-  exact ⟨r, r.injective⟩
+theorem cof_CO : Order.cof CO ≠ ℵ₀ := by
+  rw [Ordinal.cof_Iio]
+  simp only [Ordinal.lift_omega, Ordinal.lift_one, Cardinal.cof_omega_one]
+  exact Cardinal.aleph0_lt_aleph_one.ne'
 
-lemma not_cd_univ : ¬ CD Set.univ := by
-  intro h
-  obtain ⟨r, hr⟩ := exists_inj
-  exact not_inj (const_club h r fun n => definable_univ _) hr
+theorem exists_gt_CO (a : CO) : ∃ b : CO, a < b :=
+  ⟨⟨Order.succ a.1, (isSuccLimit_omega 1).succ_lt a.2⟩, Subtype.coe_lt_coe.1 (Order.lt_succ a.1)⟩
 
-end Mo251126
+theorem const_on_club (D : Set (Set CO)) (hD : Dichotomy D) (r : CO → ℕ → Bool)
+    (hr : ∀ n, {α | r α n = true} ∈ D) :
+    (∃ C, IsClub C ∧ ∀ α ∈ C, ∀ β ∈ C, r α = r β) ∧ ¬ Function.Injective r := by
+  have h1 : ∃ C, IsClub C ∧ ∀ α ∈ C, ∀ β ∈ C, r α = r β := by
+    have : ∀ n, ∃ C : Set CO, IsClub C ∧ ∀ α ∈ C, ∀ β ∈ C, r α n = r β n := by
+      intro n
+      rcases hD _ (hr n) with ⟨C, hC, h⟩ | ⟨C, hC, h⟩
+      · exact ⟨C, hC, fun a ha b hb => (h ha : r a n = true).trans (h hb : r b n = true).symm⟩
+      · refine ⟨C, hC, fun a ha b hb => ?_⟩
+        have h2 : ∀ a ∈ C, r a n = false := fun a ha => by
+          have := Set.disjoint_left.1 h ha
+          simpa using this
+        rw [h2 a ha, h2 b hb]
+    choose C hC h using this
+    refine ⟨⋂ n, C n, IsClub.iInter_of_countable cof_CO hC, fun a ha b hb => funext fun n => ?_⟩
+    exact h n a (Set.mem_iInter.1 ha n) b (Set.mem_iInter.1 hb n)
+  refine ⟨h1, fun hi => ?_⟩
+  obtain ⟨C, hC, h⟩ := h1
+  obtain ⟨a, ha, -⟩ := hC.isCofinal ⟨0, omega_pos 1⟩
+  obtain ⟨b, hb⟩ := exists_gt_CO a
+  obtain ⟨c, hc, hbc⟩ := hC.isCofinal b
+  exact absurd (hi (h a ha c hc)) (hb.trans_le hbc).ne
 
-open OMA.S_mo_251126 Mo251126 in
-theorem OMA.solution : type_of% @OMA.S_mo_251126.main :=
-  ⟨fun _ hX => bounded hX, cd_analytic,
-    fun _ hD r hr => ⟨const_club hD r hr, not_inj (const_club hD r hr)⟩, not_cd_univ⟩
+theorem exists_inj : ∃ r : CO → ℕ → Bool, Function.Injective r := by
+  have : Cardinal.lift.{0} #CO ≤ Cardinal.lift.{1} #(ℕ → Bool) := by
+    rw [Cardinal.mk_Iio_ordinal]
+    have h : ℵ₁ ≤ #(ℕ → Bool) := by simpa using Cardinal.aleph_one_le_continuum
+    simpa using (Cardinal.lift_le.{1, 0}).2 h
+  obtain ⟨f⟩ := Cardinal.lift_mk_le'.1 this
+  exact ⟨f, f.injective⟩
+
+theorem rank_lt {N : Type} [Countable N] (R : N → N → Prop) [IsWellFounded N R] (a : N) :
+    IsWellFounded.rank R a < ω₁ := by
+  induction a using IsWellFounded.induction R with
+  | ind a ih =>
+    rw [IsWellFounded.rank_eq]
+    exact Ordinal.iSup_lt_omega_one fun b => (isSuccLimit_omega 1).succ_lt (ih b.1 b.2)
+
+/-- strictly below, in the coded order -/
+def L (y : Real2) (m n : ℕ) : Prop := y m n = true ∧ y n m = false
+
+def R (f : (ℕ → ℕ) → Real2) (q p : List ℕ × List ℕ) : Prop :=
+  ∃ k x u, q = (PiNat.res x (k+1), PiNat.res u (k+1)) ∧ p = (PiNat.res x k, PiNat.res u k) ∧
+    ∀ i < k, L (f x) (u (i+1)) (u i)
+
+theorem R_wf (f : (ℕ → ℕ) → Real2) (hf : Continuous f) (hc : ∀ x, ∃ α : CO, Codes (f x) α) :
+    WellFounded (R f) := by
+  rw [wellFounded_iff_isEmpty_descending_chain]
+  refine ⟨fun ⟨q, hq⟩ => ?_⟩
+  choose k x u h1 h2 h3 using hq
+  have hk : ∀ n, k n = k 0 + n := by
+    intro n
+    induction n with
+    | zero => rfl
+    | succ n ih =>
+      have := congrArg (fun p => p.1.length) ((h1 n).symm.trans (h2 (n+1)))
+      simp only [PiNat.res_length] at this
+      omega
+  have step : ∀ n, (∀ i < k n + 1, x (n+1) i = x n i) ∧ (∀ i < k n + 1, u (n+1) i = u n i) := by
+    intro n
+    have := (h1 n).symm.trans (h2 (n+1))
+    rw [show k (n+1) = k n + 1 by rw [hk, hk n]; rfl] at this
+    have a := PiNat.res_eq_res.1 (Prod.ext_iff.1 this).1
+    have b := PiNat.res_eq_res.1 (Prod.ext_iff.1 this).2
+    exact ⟨fun i hi => (a hi).symm, fun i hi => (b hi).symm⟩
+  have stab : ∀ n d, (∀ i < k n + 1, x (n+d) i = x n i) ∧ (∀ i < k n + 1, u (n+d) i = u n i) := by
+    intro n d
+    induction d with
+    | zero => exact ⟨fun _ _ => rfl, fun _ _ => rfl⟩
+    | succ d ih =>
+      have := step (n+d)
+      have e := hk (n+d)
+      have e' := hk n
+      exact ⟨fun i hi => (this.1 i (by omega)).trans (ih.1 i hi),
+        fun i hi => (this.2 i (by omega)).trans (ih.2 i hi)⟩
+  let y : ℕ → ℕ := fun i => x i i
+  let v : ℕ → ℕ := fun i => u i i
+  have hy : ∀ n i, i ≤ n → x n i = y i := by
+    intro n i hi
+    obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hi
+    exact (stab i d).1 i (by rw [hk]; omega)
+  have hv : ∀ n i, i ≤ n → u n i = v i := by
+    intro n i hi
+    obtain ⟨d, rfl⟩ := Nat.exists_eq_add_of_le hi
+    exact (stab i d).2 i (by rw [hk]; omega)
+  have ht : Filter.Tendsto x Filter.atTop (nhds y) := by
+    rw [tendsto_pi_nhds]
+    intro i
+    refine tendsto_const_nhds.congr' ?_
+    filter_upwards [Filter.eventually_ge_atTop i] with n hn
+    exact (hy n i hn).symm
+  have hft := (hf.tendsto y).comp ht
+  have hev : ∀ a b, ∀ᶠ n in Filter.atTop, f (x n) a b = f y a b := by
+    intro a b
+    have := (tendsto_pi_nhds.1 ((tendsto_pi_nhds.1 hft) a)) b
+    rw [nhds_discrete, Filter.tendsto_pure] at this
+    exact this
+  have hL : ∀ i, L (f y) (v (i+1)) (v i) := by
+    intro i
+    obtain ⟨n, a, b, c⟩ := ((hev (v (i+1)) (v i)).and ((hev (v i) (v (i+1))).and
+      (Filter.eventually_ge_atTop (i+1)))).exists
+    have := h3 n i (by rw [hk]; omega)
+    rw [hv n _ c, hv n i (by omega)] at this
+    exact ⟨a ▸ this.1, b ▸ this.2⟩
+  obtain ⟨α, g, gi, gr, gl⟩ := hc y
+  refine (wellFounded_iff_isEmpty_descending_chain.1 (wellFounded_lt (α := Ordinal.{0}))).false
+    ⟨fun n => g (v n), fun n => ?_⟩
+  by_contra hlt
+  push Not at hlt
+  have a := (gl _ _).1 (hL n).1
+  have := (gl (v n) (v (n+1))).2 ⟨a.2.1, a.1, hlt⟩
+  rw [(hL n).2] at this
+  exact absurd this (by simp)
+
+theorem res_congr {x y : ℕ → ℕ} {n : ℕ} (h : ∀ i < n, x i = y i) : PiNat.res x n = PiNat.res y n :=
+  PiNat.res_eq_res.2 fun {_} hi => h _ hi
+
+theorem le_rank (f : (ℕ → ℕ) → Real2) [IsWellFounded _ (R f)] (x : ℕ → ℕ) (α : Ordinal.{0})
+    (h : Codes (f x) α) : α ≤ IsWellFounded.rank (R f) ([], []) := by
+  obtain ⟨g, gi, gr, gl⟩ := h
+  have key : ∀ γ : Ordinal.{0}, ∀ k u, (∀ i < k, L (f x) (u (i+1)) (u i)) →
+      f x (u k) (u k) = true → g (u k) = γ →
+      γ ≤ IsWellFounded.rank (R f) (PiNat.res x (k+1), PiNat.res u (k+1)) := by
+    intro γ
+    induction γ using WellFoundedLT.induction with
+    | ind γ ih =>
+      intro k u hu hk hg
+      refine le_of_forall_lt fun δ hδ => ?_
+      have hma : g (u k) ∈ Set.Iio α := gr ▸ ⟨u k, hk, rfl⟩
+      have : δ ∈ g '' {n | f x n n = true} := by
+        rw [gr]; exact hδ.trans (hg ▸ hma)
+      obtain ⟨m, hm, he⟩ := this
+      let u' := Function.update u (k+1) m
+      have e1 : u' (k+1) = m := by simp [u']
+      have e2 : ∀ i ≤ k, u' i = u i := fun i hi => by
+        simp [u', Function.update_of_ne (show i ≠ k+1 by omega)]
+      have hch : ∀ i < k+1, L (f x) (u' (i+1)) (u' i) := by
+        intro i hi
+        rcases Nat.lt_succ_iff_lt_or_eq.1 hi with hi | rfl
+        · rw [e2 _ (by omega), e2 _ (by omega)]; exact hu i hi
+        · rw [e1, e2 _ le_rfl]
+          refine ⟨(gl _ _).2 ⟨hm, hk, by rw [he, hg]; exact hδ.le⟩, ?_⟩
+          by_contra hc
+          have := ((gl _ _).1 (Bool.eq_true_of_not_eq_false hc)).2.2
+          rw [he, hg] at this
+          exact absurd hδ (not_lt.2 this)
+      have h1 := ih δ hδ (k+1) u' hch (by rw [e1]; exact hm) (by rw [e1]; exact he)
+      refine h1.trans_lt (IsWellFounded.rank_lt_of_rel ⟨k+1, x, u', rfl, ?_, hch⟩)
+      rw [res_congr (fun i hi => e2 i (by omega) : ∀ i < k+1, u' i = u i)]
+  refine le_of_forall_lt fun δ hδ => ?_
+  have : δ ∈ g '' {n | f x n n = true} := by rw [gr]; exact hδ
+  obtain ⟨m, hm, he⟩ := this
+  refine (key δ 0 (fun _ => m) (by simp) hm he).trans_lt
+    (IsWellFounded.rank_lt_of_rel ⟨0, x, fun _ => m, rfl, rfl, by simp⟩)
+
+theorem bounded (X : Set CO) (hX : X ∈ DefinableSets {A | MeasureTheory.AnalyticSet A}) :
+    ∃ β : CO, ∀ α ∈ X, α < β := by
+  obtain ⟨A, hA, hc, rfl⟩ := hX
+  rw [Set.mem_setOf_eq, MeasureTheory.AnalyticSet] at hA
+  rcases hA with rfl | ⟨f, hf, rfl⟩
+  · exact ⟨⟨0, omega_pos 1⟩, by simp⟩
+  · haveI : IsWellFounded _ (R f) := ⟨R_wf f hf fun x => hc _ ⟨x, rfl⟩⟩
+    obtain ⟨b, hb⟩ := exists_gt_CO ⟨_, rank_lt (R f) ([], [])⟩
+    refine ⟨b, ?_⟩
+    rintro α ⟨_, ⟨x, rfl⟩, h⟩
+    exact lt_of_le_of_lt (Subtype.coe_le_coe.1 (le_rank f x α h)) hb
+
+theorem isClub_Ici (b : CO) : IsClub (Set.Ici b) := by
+  refine ⟨?_, fun a => ⟨max a b, Set.mem_Ici.2 (le_max_right a b), le_max_left a b⟩⟩
+  intro d hd hne _ a ha
+  obtain ⟨c, hc⟩ := hne
+  exact (Set.mem_Ici.1 (hd hc)).trans (ha.1 hc)
+
+end OMA_Helpers
+
+theorem OMA.solution : type_of% @OMA.S_mo_251126.main := by
+  refine ⟨OMA_Helpers.bounded, ?_, OMA_Helpers.const_on_club, ?_⟩
+  · intro X hX
+    obtain ⟨b, hb⟩ := OMA_Helpers.bounded X hX
+    exact Or.inr ⟨_, OMA_Helpers.isClub_Ici b,
+      Set.disjoint_left.2 fun a ha h => absurd (hb a h) (not_lt.2 ha)⟩
+  · intro h
+    obtain ⟨r, hr⟩ := OMA_Helpers.exists_inj
+    exact (OMA_Helpers.const_on_club _ h r fun n => OMA_Helpers.definable_univ _).2 hr

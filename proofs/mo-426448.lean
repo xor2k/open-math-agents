@@ -1,42 +1,22 @@
 import OMAStatements.S_mo_426448
+import Mathlib
 
-/-!
-# Iterating the supremum of stabilization times of ordinal Turing machines
+open OMA.S_mo_426448
 
-Source: https://mathoverflow.net/questions/426448
-Credit: @Kay0k1
--/
+namespace OMA_Helpers
 
-namespace Mo426448
+noncomputable def T : Machine :=
+  ⟨0, fun p => (0, xor p.2.1 p.2.2.2, false, .stay, .stay, .right)⟩
 
-open OMA.S_mo_426448 Order
+theorem run_zero (M : Machine) (O : Set Ordinal.{0}) : run M O 0 = start M.1 := by
+  unfold run; exact Ordinal.limitRecOn_zero ..
 
-instance : Finite Move := by
-  refine Finite.of_injective (β := Fin 3)
-    (fun m => match m with | .left => 0 | .stay => 1 | .right => 2) ?_
-  intro a b h
-  cases a <;> cases b <;> first | rfl | (exact absurd h (by decide))
+theorem run_succ (M : Machine) (O : Set Ordinal.{0}) (t : Ordinal.{0}) :
+    run M O (t + 1) = next M O (run M O t) := by
+  unfold run; exact Ordinal.limitRecOn_add_one ..
 
-instance : Countable Machine := by
-  unfold Machine
-  infer_instance
-
-/-- One state, the output head stays on cell zero and copies the oracle symbol, the oracle head
-walks to the right. -/
-def W : Machine := ⟨0, fun p => (0, p.2.2.2, false, .stay, .stay, .right)⟩
-
-variable (O : Set Ordinal.{0})
-
-lemma run_zero (M : Machine) : run M O 0 = start M.1 := by
-  unfold run
-  rw [Ordinal.limitRecOn_zero]
-
-lemma run_succ (M : Machine) (t : Ordinal.{0}) : run M O (t + 1) = next M O (run M O t) := by
-  unfold run
-  rw [Ordinal.limitRecOn_add_one]
-
-lemma run_limit (M : Machine) (t : Ordinal.{0}) (ht : IsSuccLimit t) : run M O t =
-    ⟨limState t fun r _ => (run M O r).state,
+theorem run_limit (M : Machine) (O : Set Ordinal.{0}) (t : Ordinal.{0}) (ht : Order.IsSuccLimit t) :
+    run M O t = ⟨limState t fun r _ => (run M O r).state,
       fun x => limBit t fun r _ => (run M O r).out x,
       fun x => limBit t fun r _ => (run M O r).work x,
       limHead t (fun r _ => (run M O r).state) fun r _ => (run M O r).headOut,
@@ -46,199 +26,166 @@ lemma run_limit (M : Machine) (t : Ordinal.{0}) (ht : IsSuccLimit t) : run M O t
   rw [Ordinal.limitRecOn_limit _ _ _ _ ht]
   rfl
 
-lemma W_state (c c' : Fin (W.1 + 1)) : c = c' := Subsingleton.elim (α := Fin 1) c c'
+instance : Countable Move :=
+  Function.Injective.countable (f := fun m : Move => match m with
+    | .left => (0 : ℕ) | .stay => 1 | .right => 2) (by
+      intro a b h; cases a <;> cases b <;> simp_all)
 
-lemma limHead_W (t : Ordinal.{0}) (f : ∀ r < t, Fin (W.1 + 1)) (g : Ordinal.{0} → Ordinal.{0})
-    (hg : Monotone g) : limHead t f (fun r _ => g r) = ⨆ s : Set.Iio t, g s.1 := by
-  unfold limHead
-  congr 1
-  funext s
-  apply le_antisymm
-  · exact csInf_le' ⟨s.1, s.2, le_rfl, W_state _ _, rfl⟩
-  · refine le_csInf ⟨_, s.1, s.2, le_rfl, W_state _ _, rfl⟩ ?_
-    rintro x ⟨r, h, h1, -, rfl⟩
-    exact hg h1
+instance : Countable Machine := by unfold Machine; infer_instance
 
-lemma W_headOracle (t : Ordinal.{0}) : (run W O t).headOracle = t := by
+theorem bdd (O : Set Ordinal.{0}) : BddAbove (Set.range fun M : Machine => stabTime M O) :=
+  Ordinal.bddAbove_of_small
+
+theorem heads (O : Set Ordinal.{0}) (t : Ordinal.{0}) :
+    (run T O t).headOut = 0 ∧ (run T O t).headOracle = t := by
   induction t using Ordinal.limitRecOn with
-  | zero => rw [run_zero]; rfl
+  | zero => rw [run_zero]; exact ⟨rfl, rfl⟩
   | add_one t ih =>
     rw [run_succ]
-    change (run W O t).headOracle + 1 = t + 1
-    rw [ih]
+    refine ⟨ih.1, ?_⟩
+    change (run T O t).headOracle + 1 = _
+    rw [ih.2]
   | limit t ht ih =>
-    rw [run_limit O W t ht]
-    change limHead t _ _ = t
-    have h : limHead t (fun r _ => (run W O r).state) (fun r _ => (run W O r).headOracle)
-        = limHead t (fun r _ => (run W O r).state) (fun r _ => id r) := by
-      unfold limHead
-      congr 1
-      funext s
-      congr 1
-      ext x
-      constructor
-      · rintro ⟨r, h, h1, h2, h3⟩
-        exact ⟨r, h, h1, h2, h3.trans (ih r h)⟩
-      · rintro ⟨r, h, h1, h2, h3⟩
-        exact ⟨r, h, h1, h2, h3.trans (ih r h).symm⟩
-    rw [h, limHead_W t _ id monotone_id]
-    exact ht.iSup_Iio
+    have hs : ∀ (r : Ordinal.{0}), (run T O r).state = limState t (fun r _ => (run T O r).state) :=
+      fun r => Subsingleton.elim (α := Fin 1) _ _
+    rw [run_limit _ _ _ ht]
+    constructor
+    · refine le_antisymm (Ordinal.iSup_le fun s => ?_) zero_le
+      exact csInf_le' ⟨s.1, s.2, le_rfl, hs _, (ih s.1 s.2).1.symm⟩
+    · have key : ∀ s : Set.Iio t, sInf {x | ∃ r, ∃ _ : r < t, s.1 ≤ r ∧
+          (run T O r).state = limState t (fun r _ => (run T O r).state) ∧
+          x = (run T O r).headOracle} = s.1 := by
+        intro s
+        apply le_antisymm
+        · exact csInf_le' ⟨s.1, s.2, le_rfl, hs _, (ih s.1 s.2).2.symm⟩
+        · refine le_csInf ⟨s.1, s.1, s.2, le_rfl, hs _, (ih s.1 s.2).2.symm⟩ ?_
+          rintro x ⟨r, hr, hsr, -, rfl⟩
+          rw [(ih r hr).2]; exact hsr
+      change (⨆ s : Set.Iio t, _) = t
+      refine (iSup_congr key).trans ?_
+      apply le_antisymm (Ordinal.iSup_le fun s => s.2.le)
+      refine le_of_forall_lt fun c hc => ?_
+      have h2 := ht.succ_lt hc
+      exact (Order.lt_succ c).trans_le
+        (Ordinal.le_iSup (fun s : Set.Iio t => s.1) ⟨Order.succ c, h2⟩)
 
-lemma W_headOut (t : Ordinal.{0}) : (run W O t).headOut = 0 := by
-  induction t using Ordinal.limitRecOn with
-  | zero => rw [run_zero]; rfl
-  | add_one t ih =>
-    rw [run_succ]
-    exact ih
-  | limit t ht ih =>
-    rw [run_limit O W t ht]
-    change limHead t _ _ = 0
-    unfold limHead
-    refine le_antisymm (Ordinal.iSup_le fun s => ?_) zero_le
-    exact csInf_le' ⟨s.1, s.2, le_rfl, W_state _ _, (ih s.1 s.2).symm⟩
-
-lemma W_out_succ (t : Ordinal.{0}) :
-    (run W O (t + 1)).out = Function.update (run W O t).out 0
-      (@decide (t ∈ O) (Classical.propDecidable _)) := by
+theorem out_succ (O : Set Ordinal.{0}) (t : Ordinal.{0}) :
+    (run T O (t + 1)).out = Function.update (run T O t).out 0
+      (xor ((run T O t).out 0) (@decide (t ∈ O) (Classical.propDecidable _))) := by
   rw [run_succ]
-  change Function.update (run W O t).out (run W O t).headOut
-    (@decide ((run W O t).headOracle ∈ O) (Classical.propDecidable _)) = _
-  rw [W_headOut, W_headOracle]
+  change Function.update (run T O t).out (run T O t).headOut
+      (xor ((run T O t).out (run T O t).headOut)
+        (@decide ((run T O t).headOracle ∈ O) (Classical.propDecidable _))) = _
+  rw [(heads O t).1, (heads O t).2]
 
-lemma W_out_ne (t x : Ordinal.{0}) (hx : x ≠ 0) : (run W O t).out x = false := by
+theorem out_const (O : Set Ordinal.{0}) (B : Ordinal.{0}) (hB : ∀ x ∈ O, x < B)
+    (t : Ordinal.{0}) (h : B ≤ t) : (run T O t).out = (run T O B).out := by
   induction t using Ordinal.limitRecOn with
-  | zero => rw [run_zero]; rfl
-  | add_one t ih => rw [W_out_succ, Function.update_of_ne hx, ih]
+  | zero => rw [le_antisymm h zero_le]
+  | add_one t ih =>
+    rcases h.eq_or_lt with h | h
+    · rw [h]
+    · have h' : B ≤ t := Order.lt_add_one_iff.1 h
+      have : t ∉ O := fun hh => absurd (hB t hh) h'.not_gt
+      rw [out_succ, ← ih h']
+      simp [this]
   | limit t ht ih =>
-    rw [run_limit O W t ht]
-    change limBit t _ = false
-    unfold limBit
-    rw [decide_eq_false_iff_not]
-    rintro ⟨s, hs, h⟩
-    exact absurd ((ih s hs).symm.trans (h s hs le_rfl)) (by decide)
+    rcases h.eq_or_lt with h | h
+    · rw [h]
+    · rw [run_limit _ _ _ ht]
+      funext x
+      change limBit t _ = _
+      unfold limBit
+      cases hx : (run T O B).out x with
+      | true =>
+        simp only [decide_eq_true_eq]
+        exact ⟨B, h, fun r hr hs => by rw [ih r hr hs, hx]⟩
+      | false =>
+        simp only [decide_eq_false_iff_not]
+        rintro ⟨s, hs, H⟩
+        have := H (max s B) (max_lt hs h) (le_max_left _ _)
+        rw [ih _ (max_lt hs h) (le_max_right _ _), hx] at this
+        cases this
 
-lemma W_out_mem (t : Ordinal.{0}) (h : t ∈ O) : (run W O (t + 1)).out 0 = true := by
-  rw [W_out_succ, Function.update_self]
-  exact @decide_eq_true _ (Classical.propDecidable _) h
+theorem lt_supStab (O : Set Ordinal.{0}) (hO : BddAbove O) (x : Ordinal.{0}) (hx : x ∈ O) :
+    x < supStab O := by
+  obtain ⟨B, hB⟩ := hO
+  have hst : ∃ a, Stable T O a := ⟨B + 1, fun b hb m => by
+    rw [out_const O (B + 1) (fun x hx => Order.lt_add_one_iff.2 (hB hx)) b hb]⟩
+  refine lt_of_lt_of_le ?_ (le_ciSup (bdd O) T)
+  change x < stabTime T O
+  unfold stabTime
+  rw [if_pos hst, Order.lt_add_one_iff]
+  by_contra hlt
+  have hlt := (not_le.1 hlt).le
+  have hS : Stable T O (sInf {a | Stable T O a}) := csInf_mem hst
+  have h1 := hS x hlt 0
+  have h2 := hS (x + 1) (hlt.trans (Order.le_succ x)) 0
+  rw [← h1, out_succ] at h2
+  simp [hx] at h2
 
-lemma W_out_not_mem (t : Ordinal.{0}) (h : t ∉ O) : (run W O (t + 1)).out 0 = false := by
-  rw [W_out_succ, Function.update_self]
-  exact @decide_eq_false _ (Classical.propDecidable _) h
-
-lemma W_out_late (b : Ordinal.{0}) (hb : ∀ x ∈ O, x < b) (t : Ordinal.{0}) (ht : b + 1 ≤ t) :
-    (run W O t).out 0 = false := by
-  induction t using Ordinal.limitRecOn with
-  | zero => rw [run_zero]; rfl
-  | add_one t _ =>
-    refine W_out_not_mem O t fun h => ?_
-    have h1 : b < t + 1 := lt_of_lt_of_le (Order.lt_add_one_iff.2 le_rfl) ht
-    exact absurd (hb t h) (not_lt.2 (Order.lt_add_one_iff.1 h1))
-  | limit t hl ih =>
-    rw [run_limit O W t hl]
-    change limBit t _ = false
-    unfold limBit
-    rw [decide_eq_false_iff_not]
-    rintro ⟨s, hs, h⟩
-    have h0 : b < t := lt_of_lt_of_le (Order.lt_add_one_iff.2 le_rfl) ht
-    have h1 : b + 1 < t := by
-      have := hl.succ_lt h0
-      rwa [← Ordinal.add_one_eq_succ] at this
-    have h2 := h (max s (b + 1)) (max_lt hs h1) (le_max_left _ _)
-    exact absurd ((ih _ (max_lt hs h1) (le_max_right _ _)).symm.trans h2) (by decide)
-
-lemma lt_supStab (hO : BddAbove O) (x : Ordinal.{0}) (hx : x ∈ O) : x < supStab O := by
-  obtain ⟨b0, hb0⟩ := hO
-  have hb : ∀ y ∈ O, y < b0 + 1 := fun y hy => Order.lt_add_one_iff.2 (hb0 hy)
-  have hs : ∃ a, Stable W O a := by
-    refine ⟨b0 + 1 + 1, fun c hc m => ?_⟩
-    by_cases hm : ((m : ℕ) : Ordinal.{0}) = 0
-    · rw [hm, W_out_late O _ hb c hc, W_out_late O _ hb _ le_rfl]
-    · rw [W_out_ne O _ _ hm, W_out_ne O _ _ hm]
-  have h1 : x < stabTime W O := by
-    unfold stabTime
-    rw [if_pos hs]
-    have h2 : Stable W O (sInf {a | Stable W O a}) := csInf_mem (s := {a | Stable W O a}) hs
-    by_contra hn
-    rw [not_lt] at hn
-    have h3 : sInf {a | Stable W O a} ≤ x + 1 :=
-      ((Order.lt_add_one_iff.2 le_rfl).le.trans hn).trans (Order.lt_add_one_iff.2 le_rfl).le
-    have h4 := h2 _ h3 0
-    have h5 := h2 (max (sInf {a | Stable W O a}) (b0 + 1 + 1)) (le_max_left _ _) 0
-    rw [Nat.cast_zero, W_out_mem O x hx] at h4
-    rw [Nat.cast_zero, W_out_late O _ hb _ (le_max_right _ _), ← h4] at h5
-    exact absurd h5 (by decide)
-  exact h1.trans_le (Ordinal.le_iSup (fun M : Machine => stabTime M O) W)
-
-/-- The recursion has a solution. -/
-noncomputable def sig : Ordinal.{0} → Ordinal.{0} :=
-  WellFounded.fix (r := fun a b : Ordinal.{0} => a < b) Ordinal.lt_wf
-    fun b f => supStab {x | ∃ c, ∃ h : c < b, x = f c h}
-
-lemma sig_spec : IsSigma sig := by
-  intro b
-  unfold sig
-  rw [WellFounded.fix_eq]
-  congr 1
-  ext x
-  constructor
-  · rintro ⟨c, h, rfl⟩
-    exact ⟨c, h, rfl⟩
-  · rintro ⟨c, h, rfl⟩
-    exact ⟨c, h, rfl⟩
-
-lemma sig_unique (σ τ : Ordinal.{0} → Ordinal.{0}) (h1 : IsSigma σ) (h2 : IsSigma τ) : σ = τ := by
-  funext b
-  induction b using WellFoundedLT.induction with
-  | ind b ih =>
-    rw [h1 b, h2 b]
-    congr 1
-    exact Set.image_congr fun c hc => ih c hc
-
-lemma strictMono (σ : Ordinal.{0} → Ordinal.{0}) (h : IsSigma σ) : StrictMono σ := by
-  intro a b hab
-  rw [h b]
-  exact lt_supStab _ Ordinal.bddAbove_of_small _ ⟨a, hab, rfl⟩
-
-lemma codes_unique (x : ℕ → Bool) (a b : Ordinal.{0}) (ha : Codes x a) (hb : Codes x b) :
+theorem codes_unique {x : ℕ → Bool} {a b : Ordinal.{0}} (ha : Codes x a) (hb : Codes x b) :
     a = b := by
   obtain ⟨g, hg⟩ := ha
-  obtain ⟨k, hk⟩ := hb
-  let e : Set.Iio a ≃o Set.Iio b :=
-    { toEquiv := g.symm.trans k
-      map_rel_iff' := by
-        intro u v
-        have h1 := hg (g.symm u) (g.symm v)
-        rw [g.apply_symm_apply, g.apply_symm_apply] at h1
-        exact (hk _ _).symm.trans h1 }
-  have h1 := e.toRelIsoLT.ordinalType_congr
-  rw [Ordinal.type_lt_Iio, Ordinal.type_lt_Iio] at h1
-  exact Ordinal.lift_inj.1 h1
+  obtain ⟨g', hg'⟩ := hb
+  have e : Set.Iio a ≃o Set.Iio b := ⟨g.symm.trans g', by
+    intro p q
+    have h1 := hg (g.symm p) (g.symm q)
+    have h2 := hg' (g.symm p) (g.symm q)
+    simp only [Equiv.apply_symm_apply] at h1
+    exact h2.symm.trans h1⟩
+  have := (Ordinal.type_eq (r := ((· < ·) : Set.Iio a → Set.Iio a → Prop))
+    (s := ((· < ·) : Set.Iio b → Set.Iio b → Prop))).2 ⟨e.toRelIsoLT⟩
+  simpa using this
 
-lemma tau_lt : sSup {a | a < Ordinal.omega 1 ∧ EventuallyWritable O a} < Ordinal.omega 1 := by
-  have hc : {a | a < Ordinal.omega 1 ∧ EventuallyWritable O a}.Countable := by
-    have : ∀ a : {a | a < Ordinal.omega 1 ∧ EventuallyWritable O a}, ∃ M : Machine,
-        ∃ b, Stable M O b ∧ Codes (fun m => (run M O b).out m) a.1 := fun a => a.2.2
-    choose M hM using this
-    refine Function.Injective.countable (f := M) fun a a' h => ?_
-    obtain ⟨b, h1, h2⟩ := hM a
-    obtain ⟨b', h1', h2'⟩ := hM a'
-    rw [← h] at h1' h2'
-    have e1 := funext fun m : ℕ => h1 (max b b') (le_max_left _ _) m
-    have e2 := funext fun m : ℕ => h1' (max b b') (le_max_right _ _) m
-    rw [← e1] at h2
-    rw [← e2] at h2'
-    exact Subtype.ext (codes_unique _ _ _ h2 h2')
-  haveI := hc.to_subtype
+theorem ew_countable (O : Set Ordinal.{0}) : {a | EventuallyWritable O a}.Countable := by
+  choose M b hs hc using fun a : {a | EventuallyWritable O a} => a.2
+  refine Set.countable_coe_iff.1 (Function.Injective.countable (f := M) ?_)
+  intro p q h
+  apply Subtype.ext
+  refine codes_unique (hc p) ?_
+  have h1 := hs p (max (b p) (b q)) (le_max_left _ _)
+  have h2 := hs q (max (b p) (b q)) (le_max_right _ _)
+  have h3 := hc q
+  convert h3 using 1
+  funext m
+  rw [← h1, ← h2, h]
+
+noncomputable def sig (b : Ordinal.{0}) : Ordinal.{0} :=
+  supStab (Set.range fun c : Set.Iio b => sig c.1)
+termination_by b
+decreasing_by exact c.2
+
+theorem sup_lt (s : Set Ordinal.{0}) (hs : s.Countable) (h : ∀ a ∈ s, a < Ordinal.omega 1) :
+    sSup s < Ordinal.omega 1 := by
+  have := hs.to_subtype
   rw [sSup_eq_iSup']
-  exact Ordinal.iSup_lt_omega_one fun a => a.2.1
+  exact Ordinal.iSup_lt_omega_one fun i => h i.1 i.2
 
-end Mo426448
+end OMA_Helpers
 
-open OMA.S_mo_426448 Mo426448 in
+open OMA_Helpers
+
 theorem OMA.solution : type_of% @OMA.S_mo_426448.main := by
-  refine ⟨⟨sig, sig_spec, fun τ h => sig_unique _ _ h sig_spec⟩, lt_supStab, fun σ h => ?_⟩
-  refine ⟨strictMono σ h, ?_, tau_lt _⟩
-  rintro ⟨b, hb⟩
-  have h1 := (strictMono σ h).le_apply (x := b + 1)
-  have h2 : σ (b + 1) ≤ b := hb ⟨_, rfl⟩
-  exact absurd (h1.trans h2) (not_le.2 (Order.lt_add_one_iff.2 le_rfl))
+  refine ⟨⟨sig, ?_, ?_⟩, fun O hO x hx => lt_supStab O hO x hx, ?_⟩
+  · intro b
+    rw [sig, Set.image_eq_range]
+  · intro τ hτ
+    funext b
+    induction b using WellFoundedLT.induction with
+    | ind b ih =>
+      rw [hτ b, sig, Set.image_eq_range]
+      congr 1
+      congr 1
+      funext c
+      exact ih c.1 c.2
+  · intro σ hσ
+    have hm : StrictMono σ := by
+      intro c b h
+      rw [hσ b]
+      exact lt_supStab _ Ordinal.bddAbove_of_small _ ⟨c, h, rfl⟩
+    refine ⟨hm, ?_, ?_⟩
+    · rintro ⟨B, hB⟩
+      have h1 := hB ⟨B + 1, rfl⟩
+      exact absurd ((hm.le_apply (x := B + 1)).trans h1) (not_le.2 (Order.lt_succ B))
+    · exact sup_lt _ ((ew_countable _).mono fun a h => h.2) fun a h => h.1
