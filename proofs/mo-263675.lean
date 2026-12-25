@@ -1,108 +1,116 @@
 import OMAStatements.S_mo_263675
-import Mathlib
 
 open OMA.S_mo_263675
+open scoped BigOperators
 
 theorem OMA.solution : type_of% @OMA.S_mo_263675.main := by
   refine ⟨?_, ?_, ?_⟩
-  · intro h11 m; exact ⟨by omega, by omega, by push_cast; ring⟩
-  · intro K _ n A h2 hskew hdet
-    have hEq : A.det = (-1 : K) ^ n * A.det := by
-      calc A.det = A.transpose.det := (Matrix.det_transpose A).symm
-        _ = (-A).det := by rw [hskew]
-        _ = (-1 : K) ^ n * A.det := by rw [Matrix.det_neg, Fintype.card_fin]
-    have hpow : (-1 : K) ^ n = 1 :=
-      mul_right_cancel₀ hdet (by rw [one_mul]; exact hEq.symm)
-    by_contra hodd
-    have ho : Odd n := Nat.not_even_iff_odd.mp hodd
-    rw [ho.neg_one_pow] at hpow
-    have : (2 : K) = 0 := by linear_combination -hpow
-    exact h2 this
+  · intro h11 m
+    omega
+  · intro K _ n A htwo hskew hdet
+    classical
+    by_contra hn
+    obtain ⟨j, hj⟩ := Nat.not_even_iff_odd.mp hn
+    have he : A.det = (-1 : K) ^ n * A.det := by
+      calc
+        A.det = A.transpose.det := (Matrix.det_transpose A).symm
+        _ = (-A).det := congrArg Matrix.det hskew
+        _ = _ := by rw [Matrix.det_neg, Fintype.card_fin]
+    have hp : (-1 : K) ^ n = -1 := by
+      rw [hj, pow_add, pow_mul]
+      norm_num
+    rw [hp, neg_one_mul] at he
+    exact (mul_ne_zero htwo hdet) (by linear_combination he)
   · intro m
+    classical
+    let L : Fin (m + 1) → Fin (2 * (m + 1)) := fun i => ⟨i.val, by omega⟩
+    let R : Fin (m + 1) → Fin (2 * (m + 1)) := fun i => ⟨m + 1 + i.val, by omega⟩
+    have hL : Function.Injective L := by
+      intro i j h
+      apply Fin.ext
+      exact congrArg (fun a : Fin (2 * (m + 1)) => a.val) h
+    have hR : Function.Injective R := by
+      intro i j h
+      apply Fin.ext
+      have hv := congrArg Fin.val h
+      change m + 1 + i.val = m + 1 + j.val at hv
+      omega
+    have hd (i j : Fin (m + 1)) : L i ≠ R j := by
+      intro h
+      have hv := congrArg Fin.val h
+      change i.val = m + 1 + j.val at hv
+      omega
+    have split (a : Fin (2 * (m + 1))) : (∃ i, a = L i) ∨ (∃ i, a = R i) := by
+      by_cases h : a.val < m + 1
+      · exact Or.inl ⟨⟨a.val, h⟩, rfl⟩
+      · refine Or.inr ⟨⟨a.val - (m + 1), by omega⟩, Fin.ext ?_⟩
+        change a.val = m + 1 + (a.val - (m + 1))
+        omega
+    let e (a : Fin (2 * (m + 1))) (b : Fin (2 * (m + 1))) : ℚ :=
+      if b = a then 1 else 0
+    have left_test (u : Fin (2 * (m + 1)) → ℚ) (j : Fin (m + 1)) :
+        sympForm m u (e (L j)) = -u (R j) := by
+      change (∑ i, (u (L i) * e (L j) (R i) - u (R i) * e (L j) (L i))) = _
+      rw [Finset.sum_sub_distrib]
+      simp [e, fun i => (hd j i).symm, hL.eq_iff, mul_ite]
+    have right_test (u : Fin (2 * (m + 1)) → ℚ) (j : Fin (m + 1)) :
+        sympForm m u (e (R j)) = u (L j) := by
+      change (∑ i, (u (L i) * e (R j) (R i) - u (R i) * e (R j) (L i))) = _
+      simp [e, hd, hR.eq_iff, mul_ite]
     refine ⟨?_, ?_, ?_, ?_, ?_⟩
     · intro u v
       constructor
       · unfold sympForm
         rw [← Finset.sum_neg_distrib]
-        refine Finset.sum_congr rfl fun i _ => by ring
+        apply Finset.sum_congr rfl
+        intro i _
+        ring
       · unfold sympForm
-        exact Finset.sum_eq_zero fun i _ => by ring
+        apply Finset.sum_eq_zero
+        intro i _
+        ring
     · intro u hu
-      funext j
-      by_cases hj : j.val < m + 1
-      · let e : Fin (2 * (m + 1)) → ℚ := fun k => if k = ⟨m + 1 + j.val, by omega⟩ then 1 else 0
-        have h := hu e
-        unfold sympForm at h
-        rw [Finset.sum_eq_single (⟨j.val, hj⟩ : Fin (m + 1))] at h
-        · have hne : j ≠ ⟨m + 1 + j.val, by omega⟩ := by
-            intro h'; have := congrArg Fin.val h'; change j.val = m + 1 + j.val at this; omega
-          simp [e, hne] at h
-          exact h
-        · intro i _ hi
-          have hne1 : (⟨m + 1 + i.val, by omega⟩ : Fin (2 * (m + 1))) ≠ ⟨m + 1 + j.val, by omega⟩ := by
-            intro h'; have := congrArg Fin.val h'; change m + 1 + i.val = m + 1 + j.val at this
-            exact hi (Fin.ext (by change i.val = j.val; omega))
-          have hne2 : (⟨i.val, by omega⟩ : Fin (2 * (m + 1))) ≠ ⟨m + 1 + j.val, by omega⟩ := by
-            intro h'; have := congrArg Fin.val h'; change i.val = m + 1 + j.val at this
-            have hi_lt := i.isLt; omega
-          simp [e, hne1, hne2]
-        · intro h'; exact absurd (Finset.mem_univ _) h'
-      · let idx : Fin (m + 1) := ⟨j.val - (m + 1), by omega⟩
-        let e : Fin (2 * (m + 1)) → ℚ := fun k => if k = ⟨idx.val, by omega⟩ then 1 else 0
-        have h := hu e
-        unfold sympForm at h
-        rw [Finset.sum_eq_single idx] at h
-        · have hne : (⟨m + 1 + idx.val, by omega⟩ : Fin (2 * (m + 1))) ≠ ⟨idx.val, by omega⟩ := by
-            intro h'; have := congrArg Fin.val h'; change m + 1 + idx.val = idx.val at this; omega
-          simp [e, hne] at h
-          have heq : (⟨m + 1 + idx.val, by omega⟩ : Fin (2 * (m + 1))) = j :=
-            Fin.ext (by change m + 1 + (j.val - (m + 1)) = j.val; omega)
-          rwa [heq] at h
-        · intro i _ hi
-          have hne1 : (⟨m + 1 + i.val, by omega⟩ : Fin (2 * (m + 1))) ≠ ⟨idx.val, by omega⟩ := by
-            intro h'; have := congrArg Fin.val h'; change m + 1 + i.val = idx.val at this; omega
-          have hne2 : (⟨i.val, by omega⟩ : Fin (2 * (m + 1))) ≠ ⟨idx.val, by omega⟩ := by
-            intro h'; have := congrArg Fin.val h'; change i.val = idx.val at this
-            exact hi (Fin.ext this)
-          simp [e, hne1, hne2]
-        · intro h'; exact absurd (Finset.mem_univ _) h'
+      funext a
+      rcases split a with ⟨i, rfl⟩ | ⟨i, rfl⟩
+      · simpa only [right_test, Pi.zero_apply] using hu (e (R i))
+      · simpa only [left_test, neg_eq_zero, Pi.zero_apply] using hu (e (L i))
     · intro u v hu hv
-      unfold sympForm
-      exact Finset.sum_eq_zero fun i _ => by rw [hu i, hv i]; ring
-    · intro u hu i
-      let e : Fin (2 * (m + 1)) → ℚ := fun k => if k = ⟨i.val, by omega⟩ then 1 else 0
-      have he_mem : e ∈ lagSub m := fun k => by
-        change (if (⟨m + 1 + k.val, by omega⟩ : Fin (2 * (m + 1))) = ⟨i.val, by omega⟩ then (1 : ℚ) else 0) = 0
-        rw [if_neg]; intro h'; have := congrArg Fin.val h'; change m + 1 + k.val = i.val at this; omega
-      have h := hu e he_mem
-      unfold sympForm at h
-      rw [Finset.sum_eq_single i] at h
-      · have hne : (⟨m + 1 + i.val, by omega⟩ : Fin (2 * (m + 1))) ≠ ⟨i.val, by omega⟩ := by
-          intro h'; have := congrArg Fin.val h'; change m + 1 + i.val = i.val at this; omega
-        simp [e, hne] at h; exact h
-      · intro k _ hk
-        have hne1 : (⟨m + 1 + k.val, by omega⟩ : Fin (2 * (m + 1))) ≠ ⟨i.val, by omega⟩ := by
-          intro h'; have := congrArg Fin.val h'; change m + 1 + k.val = i.val at this; omega
-        have hne2 : (⟨k.val, by omega⟩ : Fin (2 * (m + 1))) ≠ ⟨i.val, by omega⟩ := by
-          intro h'; have := congrArg Fin.val h'; change k.val = i.val at this
-          exact hk (Fin.ext this)
-        simp [e, hne1, hne2]
-      · intro h'; exact absurd (Finset.mem_univ _) h'
-    · let iso : lagSub m ≃ₗ[ℚ] (Fin (m + 1) → ℚ) :=
-        { toFun := fun u i => u.1 ⟨i.val, by omega⟩
-          invFun := fun w => ⟨fun j => if h : j.val < m + 1 then w ⟨j.val, h⟩ else 0,
-            fun i => dif_neg (by change ¬ (m + 1 + i.val < m + 1); omega)⟩
+      change ∀ i, u (R i) = 0 at hu
+      change ∀ i, v (R i) = 0 at hv
+      change (∑ i, (u (L i) * v (R i) - u (R i) * v (L i))) = 0
+      simp [hu, hv]
+    · intro u hu
+      change ∀ i, u (R i) = 0
+      intro i
+      have hmem : e (L i) ∈ lagSub m := by
+        change ∀ j, e (L i) (R j) = 0
+        intro j
+        simp [e, (hd i j).symm]
+      simpa only [left_test, neg_eq_zero] using hu _ hmem
+    · let f : lagSub m →ₗ[ℚ] (Fin (m + 1) → ℚ) :=
+        { toFun := fun u i => u.val (L i)
           map_add' := fun _ _ => rfl
-          map_smul' := fun _ _ => rfl
-          left_inv := fun ⟨u, hu⟩ => Subtype.ext (funext fun j => by
-            by_cases hj : j.val < m + 1
-            · change (if h : j.val < m + 1 then u ⟨j.val, by omega⟩ else 0) = u j
-              rw [dif_pos hj]
-            · change (if h : j.val < m + 1 then u ⟨j.val, by omega⟩ else 0) = u j
-              rw [dif_neg hj]
-              have := hu ⟨j.val - (m + 1), by omega⟩
-              rw [show (⟨m + 1 + (j.val - (m + 1)), by omega⟩ : Fin (2 * (m + 1))) = j from
-                Fin.ext (by change m + 1 + (j.val - (m + 1)) = j.val; omega)] at this
-              exact this.symm)
-          right_inv := fun w => funext fun i => dif_pos i.isLt }
-      rw [iso.finrank_eq]; simp
+          map_smul' := fun _ _ => rfl }
+      have hi : Function.Injective f := by
+        intro u v h
+        apply Subtype.ext
+        funext a
+        rcases split a with ⟨i, rfl⟩ | ⟨i, rfl⟩
+        · exact congrFun h i
+        · exact (u.property i).trans (v.property i).symm
+      have hs : Function.Surjective f := by
+        intro w
+        let u (a : Fin (2 * (m + 1))) : ℚ :=
+          if h : a.val < m + 1 then w ⟨a.val, h⟩ else 0
+        refine ⟨⟨u, ?_⟩, ?_⟩
+        · change ∀ i, u (R i) = 0
+          intro i
+          have hr : ¬ (R i).val < m + 1 := by
+            change ¬ m + 1 + i.val < m + 1
+            omega
+          exact dif_neg hr
+        · funext i
+          change u (L i) = w i
+          have hl : (L i).val < m + 1 := i.isLt
+          rw [show u (L i) = w ⟨(L i).val, hl⟩ from dif_pos hl]
+      simpa using (LinearEquiv.ofBijective f ⟨hi, hs⟩).finrank_eq

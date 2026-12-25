@@ -1,52 +1,44 @@
 import OMAStatements.S_mo_446010
-import Mathlib
 
 open OMA.S_mo_446010
 
 theorem OMA.solution : type_of% @OMA.S_mo_446010.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · intro g k; unfold chiFano; ring
-  · intro g k
-    refine ⟨by unfold chiFano; ring, by unfold chiFano; ring, by unfold chiFano; ring,
-      by unfold chiFano; ring⟩
-  · intro g hg
-    have h1 : chiFano g 1 = g + 2 := by unfold chiFano; ring
-    rw [h1]; exact ⟨by linarith, by linarith⟩
-  · intro g k
-    exact ⟨by unfold chiFano; ring, by unfold chiFano; ring⟩
-  · intro g k
-    have h6 : (6 : ℤ) ∣ k * (k + 1) * (2 * k + 1) := by
-      have h2 : (2 : ℤ) ∣ k * (k + 1) * (2 * k + 1) := by
-        rcases Int.even_or_odd k with ⟨t, ht⟩ | ⟨t, ht⟩
-        · exact ⟨t * (k + 1) * (2 * k + 1), by rw [ht]; ring⟩
-        · exact ⟨k * (t + 1) * (2 * k + 1), by rw [ht]; ring⟩
-      have h3 : (3 : ℤ) ∣ k * (k + 1) * (2 * k + 1) := by
-        have hmod : k % 3 = 0 ∨ k % 3 = 1 ∨ k % 3 = 2 := by omega
-        rcases hmod with hm | hm | hm
-        · exact ⟨(k / 3) * (k + 1) * (2 * k + 1), by
-            have hk : k = 3 * (k / 3) := by omega
-            calc k * (k + 1) * (2 * k + 1) = (3 * (k / 3)) * (3 * (k / 3) + 1) * (2 * (3 * (k / 3)) + 1) := by rw [← hk]
-              _ = 3 * ((k / 3) * (3 * (k / 3) + 1) * (2 * (3 * (k / 3)) + 1)) := by ring
-              _ = 3 * ((k / 3) * (k + 1) * (2 * k + 1)) := by rw [← hk]⟩
-        · exact ⟨k * (k + 1) * (2 * (k / 3) + 1), by
-            have hk : k = 3 * (k / 3) + 1 := by omega
-            calc k * (k + 1) * (2 * k + 1) = k * (k + 1) * (2 * (3 * (k / 3) + 1) + 1) := by rw [← hk]
-              _ = 3 * (k * (k + 1) * (2 * (k / 3) + 1)) := by ring⟩
-        · exact ⟨k * (k / 3 + 1) * (2 * k + 1), by
-            have hk : k = 3 * (k / 3) + 2 := by omega
-            calc k * (k + 1) * (2 * k + 1) = k * (3 * (k / 3) + 2 + 1) * (2 * k + 1) := by rw [← hk]
-              _ = 3 * (k * (k / 3 + 1) * (2 * k + 1)) := by ring⟩
-      obtain ⟨u, hu⟩ := h2
-      obtain ⟨v, hv⟩ := h3
-      exact ⟨2 * v - u, by linarith⟩
-    obtain ⟨q, hq⟩ := h6
-    refine ⟨(g - 1) * q + 2 * k + 1, ?_⟩
-    have hqQ : ((k : ℚ) * ((k : ℚ) + 1) * (2 * (k : ℚ) + 1)) = 6 * (q : ℚ) := by
-      exact_mod_cast hq
+  have closed (g k : ℚ) :
+      chiFano g k = (g - 1) * k * (k + 1) * (2 * k + 1) / 6 + 2 * k + 1 := by
     unfold chiFano
+    ring
+  have one (g : ℚ) : chiFano g 1 = g + 2 := by
+    unfold chiFano
+    ring
+  refine ⟨closed, ?_, ?_, ?_, ?_⟩
+  · intro g k
+    refine ⟨?_, ?_, ?_, one g⟩ <;> unfold chiFano <;> ring
+  · intro g hg
+    rw [one]
+    constructor <;> linarith
+  · intro g k
+    constructor <;> unfold chiFano <;> ring
+  · intro g k
+    let q : ℤ := k / 6
+    let r : ℤ := k % 6
+    have hr₀ : 0 ≤ r := Int.emod_nonneg _ (by norm_num)
+    have hr₆ : r < 6 := Int.emod_lt_of_pos _ (by norm_num)
+    have hk : k = 6 * q + r := by
+      dsimp [q, r]
+      omega
+    have hd : ∃ n : ℤ, r * (r + 1) * (2 * r + 1) = 6 * n := by
+      refine ⟨r * (r + 1) * (2 * r + 1) / 6, ?_⟩
+      interval_cases r <;> norm_num
+    obtain ⟨n, hn⟩ := hd
+    let t : ℤ := 72 * q ^ 3 + (36 * r + 18) * q ^ 2 +
+      (6 * r ^ 2 + 6 * r + 1) * q + n
+    have ht : k * (k + 1) * (2 * k + 1) = 6 * t := by
+      dsimp [t]
+      rw [hk]
+      linear_combination hn
+    have hcast : (k : ℚ) * ((k : ℚ) + 1) * (2 * (k : ℚ) + 1) = 6 * (t : ℚ) := by
+      exact_mod_cast ht
+    refine ⟨(g - 1) * t + 2 * k + 1, ?_⟩
+    rw [closed]
     push_cast
-    calc 1 + (k : ℚ) * (2 * (g : ℚ) - 2 + 24) / 12 + (k : ℚ) ^ 2 * (2 * (g : ℚ) - 2) / 4 +
-            (k : ℚ) ^ 3 * (2 * (g : ℚ) - 2) / 6
-        = ((g : ℚ) - 1) * ((k : ℚ) * ((k : ℚ) + 1) * (2 * (k : ℚ) + 1)) / 6 + 2 * (k : ℚ) + 1 := by ring
-      _ = ((g : ℚ) - 1) * (6 * (q : ℚ)) / 6 + 2 * (k : ℚ) + 1 := by rw [hqQ]
-      _ = ((g : ℚ) - 1) * (q : ℚ) + 2 * (k : ℚ) + 1 := by ring
+    linear_combination ((g : ℚ) - 1) / 6 * hcast

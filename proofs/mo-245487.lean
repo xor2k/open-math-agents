@@ -1,179 +1,140 @@
 import OMAStatements.S_mo_245487
-import Mathlib
 
 open OMA.S_mo_245487
+open Filter Set
+open scoped Topology BigOperators
 
-private lemma hasDerivAt_hypLen_raw {f : ℝ → ℝ} {t : ℝ} (hf : DifferentiableAt ℝ f t) (hgt : 1 < f t) :
-    HasDerivAt (hypLen f) (2 * deriv f t / Real.sqrt ((f t) ^ 2 - 1)) t := by
+private theorem len_deriv {f : ℝ → ℝ} {t v : ℝ}
+    (hf : HasDerivAt f v t) (h : 1 < f t) :
+    HasDerivAt (hypLen f) (2 * v / Real.sqrt (f t ^ 2 - 1)) t := by
   unfold hypLen
-  have hsub : 0 < (f t) ^ 2 - 1 := by nlinarith
-  have hsq : 0 < Real.sqrt ((f t) ^ 2 - 1) := Real.sqrt_pos.mpr hsub
-  have harg : HasDerivAt (fun s => f s + Real.sqrt ((f s) ^ 2 - 1))
-      (deriv f t + (2 * f t * deriv f t) / (2 * Real.sqrt ((f t) ^ 2 - 1))) t := by
-    have hp := (hf.hasDerivAt.fun_pow 2).sub_const 1
-    have hs := hp.sqrt hsub.ne'
-    have h1 := hf.hasDerivAt.fun_add hs
-    have hval : deriv f t + (2 : ℕ) * f t ^ (2 - 1) * deriv f t / (2 * Real.sqrt ((f t) ^ 2 - 1)) =
-        deriv f t + 2 * f t * deriv f t / (2 * Real.sqrt ((f t) ^ 2 - 1)) := by norm_num
-    rwa [hval] at h1
-  have hpos_arg : 0 < f t + Real.sqrt ((f t) ^ 2 - 1) := by linarith
-  have hlog := (harg.log hpos_arg.ne').const_mul 2
-  have hfn : (fun s => 2 * Real.log (f s + Real.sqrt ((f s) ^ 2 - 1))) = hypLen f :=
-    funext fun s => by unfold hypLen Real.arcosh; rfl
-  rw [hfn] at hlog
-  have hval : 2 * ((deriv f t + 2 * f t * deriv f t / (2 * Real.sqrt ((f t) ^ 2 - 1))) /
-      (f t + Real.sqrt ((f t) ^ 2 - 1))) = 2 * deriv f t / Real.sqrt ((f t) ^ 2 - 1) := by
-    field_simp [hsq.ne', hpos_arg.ne']; ring
-  rwa [hval] at hlog
+  simpa only [Function.comp_apply, div_eq_mul_inv, mul_assoc, mul_comm (Real.sqrt (f t ^ 2 - 1))⁻¹ v]
+    using (((Real.hasDerivAt_arcosh h).comp t hf).const_mul (2 : ℝ))
 
-private lemma hypLen_d2 {f : ℝ → ℝ} {t : ℝ} (hf : ContDiffAt ℝ 2 f t) (hgt : 1 < f t) :
+private theorem general_len (f : ℝ → ℝ) (t : ℝ)
+    (hf : ContDiffAt ℝ 2 f t) (h : 1 < f t) :
+    deriv (hypLen f) t = 2 * deriv f t / Real.sqrt (f t ^ 2 - 1) ∧
     deriv (deriv (hypLen f)) t =
-      2 * (deriv (deriv f) t * ((f t) ^ 2 - 1) - f t * (deriv f t) ^ 2) /
-        ((f t) ^ 2 - 1) ^ ((3 : ℝ) / 2) := by
-  have hfev : ∀ᶠ s in nhds t, DifferentiableAt ℝ f s :=
-    (hf.eventually (by norm_num)).mono fun s hs => hs.differentiableAt (by norm_num)
-  have hgtev : ∀ᶠ s in nhds t, 1 < f s :=
-    hf.continuousAt.eventually (lt_mem_nhds hgt)
-  have hev : deriv (hypLen f) =ᶠ[nhds t] fun s => 2 * deriv f s / Real.sqrt ((f s) ^ 2 - 1) := by
-    filter_upwards [hfev, hgtev] with s hs1 hs2
-    exact (hasDerivAt_hypLen_raw hs1 hs2).deriv
-  rw [hev.deriv_eq]
-  have hdf : DifferentiableAt ℝ (deriv f) t := by
-    have h1 : ContDiffAt ℝ ((1 : ℕ) + 1) f t := hf
-    obtain ⟨f', ⟨U, hU, hf'⟩, hcd1⟩ := (contDiffAt_succ_iff_hasFDerivAt (n := 1)).mp h1
-    have heq : deriv f =ᶠ[nhds t] fun s => f' s 1 := by
-      filter_upwards [hU] with s hs; exact (hf' s hs).hasDerivAt.deriv
-    exact ((ContinuousLinearMap.apply ℝ ℝ (1 : ℝ)).differentiableAt.comp t
-      (hcd1.differentiableAt (by norm_num))).congr_of_eventuallyEq heq
-  have hf_d : DifferentiableAt ℝ f t := hf.differentiableAt (by norm_num)
-  have hsub : 0 < (f t) ^ 2 - 1 := by nlinarith
-  have hsq : 0 < Real.sqrt ((f t) ^ 2 - 1) := Real.sqrt_pos.mpr hsub
-  have hnum : HasDerivAt (fun s => 2 * deriv f s) (2 * deriv (deriv f) t) t :=
-    hdf.hasDerivAt.const_mul 2
-  have hden : HasDerivAt (fun s => Real.sqrt ((f s) ^ 2 - 1))
-      (f t * deriv f t / Real.sqrt ((f t) ^ 2 - 1)) t := by
-    have hp := (hf_d.hasDerivAt.fun_pow 2).sub_const 1
-    have hs := hp.sqrt hsub.ne'
-    have hv : (2 : ℕ) * f t ^ (2 - 1) * deriv f t / (2 * Real.sqrt ((f t) ^ 2 - 1)) =
-        f t * deriv f t / Real.sqrt ((f t) ^ 2 - 1) := by norm_num; field_simp [hsq.ne']
-    rwa [hv] at hs
-  have hq := hnum.fun_div hden hsq.ne'
-  rw [hq.deriv]
-  have hsq2 : (Real.sqrt ((f t) ^ 2 - 1)) ^ 2 = (f t) ^ 2 - 1 := Real.sq_sqrt hsub.le
-  have hrpow : ((f t) ^ 2 - 1) ^ ((3 : ℝ) / 2) = ((f t) ^ 2 - 1) * Real.sqrt ((f t) ^ 2 - 1) := by
-    rw [Real.sqrt_eq_rpow, show (3 : ℝ) / 2 = 1 + 1 / 2 by norm_num,
-      Real.rpow_add hsub, Real.rpow_one]
-  rw [hrpow]
-  field_simp [hsq.ne', hsub.ne']
-  rw [hsq2]
+      2 * (deriv (deriv f) t * (f t ^ 2 - 1) - f t * deriv f t ^ 2) /
+        (f t ^ 2 - 1) ^ ((3 : ℝ) / 2) := by
+  have hdf := (hf.differentiableAt (by norm_num)).hasDerivAt
+  have hdd : DifferentiableAt ℝ (deriv f) t :=
+    (hf.derivWithin (by norm_num : (1 : WithTop ℕ∞) + 1 ≤ 2)).differentiableAt (by norm_num)
+  have hp : 0 < f t ^ 2 - 1 := by nlinarith
+  have hs := Real.sqrt_pos.2 hp
+  have hsq := Real.sq_sqrt hp.le
+  have hr : (f t ^ 2 - 1) ^ ((3 : ℝ) / 2) = Real.sqrt (f t ^ 2 - 1) ^ 3 := by
+    rw [Real.sqrt_eq_rpow, ← Real.rpow_mul_natCast hp.le]
+    congr 1
+    norm_num
+  have hev : deriv (hypLen f) =ᶠ[𝓝 t]
+      (fun x => 2 * deriv f x / Real.sqrt (f x ^ 2 - 1)) := by
+    have hnear : ∀ᶠ x in 𝓝 t, 1 < f x :=
+      continuousAt_const.eventually_lt hdf.continuousAt h
+    filter_upwards [hf.eventually (by norm_num), hnear] with x hx hfx
+    exact (len_deriv (hx.differentiableAt (by norm_num)).hasDerivAt hfx).deriv
+  have hden := (((hdf.pow 2).sub_const 1).sqrt hp.ne')
+  have hquot := (hdd.hasDerivAt.const_mul 2).div hden hs.ne'
+  refine ⟨(len_deriv hdf h).deriv, ?_⟩
+  rw [(hquot.congr_of_eventuallyEq hev).deriv, hr]
+  change (2 * deriv (deriv f) t * Real.sqrt (f t ^ 2 - 1) -
+    2 * deriv f t * (2 * f t ^ (2 - 1) * deriv f t / (2 * Real.sqrt (f t ^ 2 - 1)))) /
+      Real.sqrt (f t ^ 2 - 1) ^ 2 = _
+  set q := Real.sqrt (f t ^ 2 - 1)
+  rw [← hsq]
+  norm_num
+  field_simp [hs.ne'] <;> ring
 
-private lemma eqTrace_props (A t₀ t : ℝ) (hA : 1 < A) :
-    1 < eqTrace A t₀ t ∧
+private theorem trace_deriv (A t₀ t : ℝ) :
+    HasDerivAt (eqTrace A t₀) (A * Real.sinh (t - t₀)) t := by
+  unfold eqTrace
+  simpa using (((Real.hasDerivAt_cosh (t - t₀)).comp t
+    ((hasDerivAt_id t).sub_const t₀)).const_mul A)
+
+private theorem trace_deriv₂ (A t₀ t : ℝ) :
+    deriv (deriv (eqTrace A t₀)) t = eqTrace A t₀ t := by
+  have he : deriv (eqTrace A t₀) = fun s => A * Real.sinh (s - t₀) :=
+    funext fun s => (trace_deriv A t₀ s).deriv
+  rw [he]
+  simpa [eqTrace] using (((Real.hasDerivAt_sinh (t - t₀)).comp t
+    ((hasDerivAt_id t).sub_const t₀)).const_mul A).deriv
+
+private theorem trace_gt {A : ℝ} (hA : 1 < A) (t₀ t : ℝ) : 1 < eqTrace A t₀ t :=
+  by
+    apply hA.trans_le
+    simpa [eqTrace] using
+      (mul_le_mul_of_nonneg_left (Real.one_le_cosh (t - t₀)) (show 0 ≤ A by linarith))
+
+private theorem trace_smooth (A t₀ : ℝ) : ContDiff ℝ 2 (eqTrace A t₀) := by
+  unfold eqTrace
+  fun_prop
+
+private theorem trace_len (A t₀ t : ℝ) (hA : 1 < A) :
     deriv (deriv (hypLen (eqTrace A t₀))) t =
-      2 * (A ^ 2 - 1) * eqTrace A t₀ t / ((eqTrace A t₀ t) ^ 2 - 1) ^ ((3 : ℝ) / 2) ∧
+      2 * (A ^ 2 - 1) * eqTrace A t₀ t /
+        (eqTrace A t₀ t ^ 2 - 1) ^ ((3 : ℝ) / 2) := by
+  rw [(general_len _ _ (trace_smooth A t₀).contDiffAt (trace_gt hA t₀ t)).2,
+    trace_deriv₂, (trace_deriv A t₀ t).deriv]
+  have hs := Real.cosh_sq_sub_sinh_sq (t - t₀)
+  congr 1
+  unfold eqTrace
+  linear_combination (2 * A ^ 3 * Real.cosh (t - t₀)) * hs
+
+private theorem trace_pos (A t₀ t : ℝ) (hA : 1 < A) :
     0 < deriv (deriv (hypLen (eqTrace A t₀))) t := by
-  have hcosh_ge : 1 ≤ Real.cosh (t - t₀) := Real.one_le_cosh _
-  have hgt : 1 < eqTrace A t₀ t := by unfold eqTrace; nlinarith
-  have hf_cd : ContDiff ℝ 2 (eqTrace A t₀) := by
-    unfold eqTrace
-    exact contDiff_const.mul (Real.contDiff_cosh.comp (contDiff_id.sub contDiff_const))
-  have hd1 : deriv (eqTrace A t₀) = fun s => A * Real.sinh (s - t₀) := funext fun s => by
-    unfold eqTrace
-    have hin : HasDerivAt (fun x : ℝ => x - t₀) 1 s := (hasDerivAt_id' s).sub_const t₀
-    simp [(hin.cosh.const_mul A).deriv]
-  have hd2 : deriv (deriv (eqTrace A t₀)) t = eqTrace A t₀ t := by
-    rw [hd1]; unfold eqTrace
-    have hin : HasDerivAt (fun x : ℝ => x - t₀) 1 t := (hasDerivAt_id' t).sub_const t₀
-    simp [(hin.sinh.const_mul A).deriv]
-  have hd2_eq : deriv (deriv (hypLen (eqTrace A t₀))) t =
-      2 * (A ^ 2 - 1) * eqTrace A t₀ t / ((eqTrace A t₀ t) ^ 2 - 1) ^ ((3 : ℝ) / 2) := by
-    rw [hypLen_d2 hf_cd.contDiffAt hgt, hd2, hd1]
-    have hcs : Real.cosh (t - t₀) ^ 2 - Real.sinh (t - t₀) ^ 2 = 1 :=
-      Real.cosh_sq_sub_sinh_sq _
-    congr 1; unfold eqTrace
-    linear_combination 2 * A ^ 3 * Real.cosh (t - t₀) * hcs
-  have hsub : 0 < (eqTrace A t₀ t) ^ 2 - 1 := by nlinarith
-  have hpos : 0 < deriv (deriv (hypLen (eqTrace A t₀))) t := by
-    rw [hd2_eq]
-    exact div_pos (mul_pos (by nlinarith : 0 < 2 * (A ^ 2 - 1)) (by linarith))
-      (Real.rpow_pos_of_pos hsub _)
-  exact ⟨hgt, hd2_eq, hpos⟩
+  rw [trace_len A t₀ t hA]
+  have hx := trace_gt hA t₀ t
+  exact div_pos (mul_pos (mul_pos (by norm_num) (by nlinarith)) (by linarith))
+    (Real.rpow_pos_of_pos (by nlinarith) _)
 
 theorem OMA.solution : type_of% @OMA.S_mo_245487.main := by
   refine ⟨?_, ?_, ?_⟩
-  · -- (1) General convexity criterion
-    intro f t hf hgt
-    have hd1 := (hasDerivAt_hypLen_raw (hf.differentiableAt (by norm_num)) hgt).deriv
-    have hd2 := hypLen_d2 hf hgt
-    have hsub : 0 < (f t) ^ 2 - 1 := by nlinarith
-    exact ⟨hd1, hd2, fun hpos => by
-      rw [hd2]; exact div_pos (by linarith) (Real.rpow_pos_of_pos hsub _)⟩
-  · -- (2) Elementary earthquake path
-    intro A t₀ t hA
-    obtain ⟨hgt, hd2, hpos⟩ := eqTrace_props A t₀ t hA
-    have hmin : hypLen (eqTrace A t₀) t₀ ≤ hypLen (eqTrace A t₀) t := by
-      unfold hypLen eqTrace
-      have hge : A ≤ A * Real.cosh (t - t₀) := by nlinarith [Real.one_le_cosh (t - t₀)]
-      have hc0 : A * Real.cosh (t₀ - t₀) = A := by simp
-      rw [hc0]
-      exact mul_le_mul_of_nonneg_left
-        ((Real.arcosh_le_arcosh (by linarith) (by linarith)).mpr hge) (by norm_num)
-    have hiff : hypLen (eqTrace A t₀) t = hypLen (eqTrace A t₀) t₀ ↔ t = t₀ := by
-      constructor
-      · intro heq
-        unfold hypLen eqTrace at heq
-        have hc0 : A * Real.cosh (t₀ - t₀) = A := by simp
-        rw [hc0] at heq
-        have har : Real.arcosh (A * Real.cosh (t - t₀)) = Real.arcosh A := by linarith
-        have hch : Real.cosh (t - t₀) = 1 := by
-          have := congr_arg Real.cosh har
-          rw [Real.cosh_arcosh (by nlinarith [Real.one_le_cosh (t - t₀)]),
-            Real.cosh_arcosh (by linarith)] at this
-          nlinarith
+  · intro f t hf h
+    obtain ⟨h₁, h₂⟩ := general_len f t hf h
+    refine ⟨h₁, h₂, ?_⟩
+    intro hn
+    rw [h₂]
+    exact div_pos (mul_pos (by norm_num) hn) (Real.rpow_pos_of_pos (by nlinarith) _)
+  · intro A t₀ t hA
+    have ht := trace_gt hA t₀ t
+    have ht₀ := trace_gt hA t₀ t₀
+    have hm : eqTrace A t₀ t₀ ≤ eqTrace A t₀ t := by
+      simpa [eqTrace] using
+        (mul_le_mul_of_nonneg_left (Real.one_le_cosh (t - t₀)) (show 0 ≤ A by linarith))
+    refine ⟨ht, trace_len A t₀ t hA, trace_pos A t₀ t hA, ?_, ?_⟩
+    · exact mul_le_mul_of_nonneg_left
+        (Real.strictMonoOn_arcosh.monotoneOn (show eqTrace A t₀ t₀ ∈ Ioi 0 from zero_lt_one.trans ht₀)
+          (show eqTrace A t₀ t ∈ Ioi 0 from zero_lt_one.trans ht) hm) (by norm_num)
+    · constructor
+      · intro he
+        have he' : eqTrace A t₀ t = eqTrace A t₀ t₀ :=
+          Real.arcosh_injOn ht.le ht₀.le (by dsimp [hypLen] at he; linarith)
+        have hc : Real.cosh (t - t₀) = 1 := by
+          simpa [eqTrace, show A ≠ 0 by linarith] using he'
         have hz : t - t₀ = 0 := by
-          have := Real.arcosh_cosh (abs_nonneg (t - t₀))
-          rw [Real.cosh_abs, hch, Real.arcosh_zero] at this
-          exact abs_eq_zero.mp this.symm
+          by_contra hn
+          exact (ne_of_gt (Real.one_lt_cosh.mpr hn)) hc
         linarith
-      · intro h; rw [h]
-    exact ⟨hgt, hd2, hpos, hmin, hiff⟩
-  · -- (3) Finite sum of crossing arcs
-    intro m A t₀ t hm hA
-    have hdiff1 : ∀ (i : Fin m) (s : ℝ), DifferentiableAt ℝ (hypLen (eqTrace (A i) (t₀ i))) s :=
-      fun i s =>
-        have hgt := (eqTrace_props (A i) (t₀ i) s (hA i)).1
-        have hf : ContDiff ℝ 2 (eqTrace (A i) (t₀ i)) := by
-          unfold eqTrace
-          exact contDiff_const.mul (Real.contDiff_cosh.comp (contDiff_id.sub contDiff_const))
-        (hasDerivAt_hypLen_raw (hf.differentiable (by norm_num) s) hgt).differentiableAt
-    have hd1_sum : deriv (fun s => ∑ i : Fin m, hypLen (eqTrace (A i) (t₀ i)) s) =
-        fun s => ∑ i : Fin m, deriv (hypLen (eqTrace (A i) (t₀ i))) s := funext fun s =>
-      (HasDerivAt.fun_sum fun i _ => (hdiff1 i s).hasDerivAt).deriv
-    have hdiff2 : ∀ i : Fin m, DifferentiableAt ℝ (deriv (hypLen (eqTrace (A i) (t₀ i)))) t :=
-      fun i => by
-        have hgt := (eqTrace_props (A i) (t₀ i) t (hA i)).1
-        have hf : ContDiff ℝ 2 (eqTrace (A i) (t₀ i)) := by
-          unfold eqTrace
-          exact contDiff_const.mul (Real.contDiff_cosh.comp (contDiff_id.sub contDiff_const))
-        have hev : deriv (hypLen (eqTrace (A i) (t₀ i))) =ᶠ[nhds t]
-            fun s => 2 * (A i * Real.sinh (s - t₀ i)) / Real.sqrt ((eqTrace (A i) (t₀ i) s) ^ 2 - 1) := by
-          filter_upwards with s
-          have hgs := (eqTrace_props (A i) (t₀ i) s (hA i)).1
-          rw [(hasDerivAt_hypLen_raw (hf.differentiable (by norm_num) s) hgs).deriv]
-          have hd : deriv (eqTrace (A i) (t₀ i)) s = A i * Real.sinh (s - t₀ i) := by
-            unfold eqTrace
-            have hin : HasDerivAt (fun x : ℝ => x - t₀ i) 1 s := (hasDerivAt_id' s).sub_const (t₀ i)
-            simp [(hin.cosh.const_mul (A i)).deriv]
-          rw [hd]
-        refine DifferentiableAt.congr_of_eventuallyEq ?_ hev
-        have hsub : 0 < (eqTrace (A i) (t₀ i) t) ^ 2 - 1 := by nlinarith
-        have hnum : DifferentiableAt ℝ (fun s => 2 * (A i * Real.sinh (s - t₀ i))) t := by
-          have hin : HasDerivAt (fun x : ℝ => x - t₀ i) 1 t := by
-            simpa using (hasDerivAt_id' t).sub_const (t₀ i)
-          exact ((hin.sinh.const_mul (A i)).const_mul 2).differentiableAt
-        have hden : DifferentiableAt ℝ (fun s => Real.sqrt ((eqTrace (A i) (t₀ i) s) ^ 2 - 1)) t :=
-          (((hf.differentiable (by norm_num) t).hasDerivAt.fun_pow 2).sub_const 1).sqrt hsub.ne' |>.differentiableAt
-        exact hnum.div hden (Real.sqrt_pos.mpr hsub).ne'
-    rw [hd1_sum, (HasDerivAt.fun_sum fun i _ => (hdiff2 i).hasDerivAt).deriv]
-    exact Finset.sum_pos (fun i _ => (eqTrace_props (A i) (t₀ i) t (hA i)).2.2)
+      · rintro rfl
+        rfl
+  · intro m A t₀ t hm hA
+    have hd (i : Fin m) (x : ℝ) := len_deriv (trace_deriv (A i) (t₀ i) x)
+      (trace_gt (hA i) (t₀ i) x)
+    have h₁ : deriv (fun s => ∑ i : Fin m, hypLen (eqTrace (A i) (t₀ i)) s) =
+        fun s => ∑ i : Fin m, deriv (hypLen (eqTrace (A i) (t₀ i))) s := by
+      funext s
+      exact (HasDerivAt.fun_sum (u := Finset.univ) fun i _ => (hd i s).differentiableAt.hasDerivAt).deriv
+    have hdiff (i : Fin m) : DifferentiableAt ℝ (deriv (hypLen (eqTrace (A i) (t₀ i)))) t := by
+      have he : deriv (hypLen (eqTrace (A i) (t₀ i))) =
+          fun s => 2 * (A i * Real.sinh (s - t₀ i)) /
+            Real.sqrt (eqTrace (A i) (t₀ i) s ^ 2 - 1) :=
+        funext fun s => (hd i s).deriv
+      rw [he]
+      have hh := trace_gt (hA i) (t₀ i) t
+      have hp : 0 < eqTrace (A i) (t₀ i) t ^ 2 - 1 := by nlinarith
+      have hx := trace_deriv (A i) (t₀ i) t
+      exact (by fun_prop : DifferentiableAt ℝ (fun s : ℝ => 2 * (A i * Real.sinh (s - t₀ i))) t).div
+        ((((hx.pow 2).sub_const 1).sqrt hp.ne').differentiableAt) (Real.sqrt_pos.2 hp).ne'
+    rw [h₁, (HasDerivAt.fun_sum (u := Finset.univ) fun i _ => (hdiff i).hasDerivAt).deriv]
+    exact Finset.sum_pos (fun i _ => trace_pos (A i) (t₀ i) t (hA i))
       ⟨⟨0, hm⟩, Finset.mem_univ _⟩

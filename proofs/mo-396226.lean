@@ -1,51 +1,49 @@
 import OMAStatements.S_mo_396226
-import Mathlib
 
 open OMA.S_mo_396226
 
 theorem OMA.solution : type_of% @OMA.S_mo_396226.main := by
   refine ⟨?_, ?_, ?_⟩
-  · -- (1) Torsion-free symmetry ∇_s ∂_τ u = ∇_τ ∂_s u
-    intro n Γ us uτ usτ uτs hsym hcomm
-    rw [hcomm, hsym us uτ]
-  · -- (2) Anticommutativity of J' and ∇J with J
-    intro n J Γ s hdiff hJ2
+  · intro n Γ us uτ usτ uτs hΓ h
+    rw [h, hΓ us uτ]
+  · intro n J Γ s hd hJ
     dsimp only
-    set J' : Matrix (Fin n) (Fin n) ℝ := Matrix.of fun i j => deriv (fun t => J t i j) s
-    have hanti : J' * J s + J s * J' = 0 := by
+    generalize hD : (Matrix.of fun i j => deriv (fun t => J t i j) s) = D
+    have hAnti : D * J s + J s * D = 0 := by
+      subst D
       ext i j
-      have hd : HasDerivAt (fun t => (J t * J t) i j) ((J' * J s + J s * J') i j) s := by
-        have hsum : HasDerivAt (fun t => ∑ k : Fin n, J t i k * J t k j)
-            (∑ k : Fin n, (deriv (fun t => J t i k) s * J s k j +
-              J s i k * deriv (fun t => J t k j) s)) s :=
-          HasDerivAt.fun_sum fun k _ => (hdiff i k).hasDerivAt.fun_mul (hdiff k j).hasDerivAt
-        have hfn : (fun t => ∑ k : Fin n, J t i k * J t k j) = fun t => (J t * J t) i j :=
-          funext fun t => by simp [Matrix.mul_apply]
-        have hval : (∑ k : Fin n, (deriv (fun t => J t i k) s * J s k j +
-              J s i k * deriv (fun t => J t k j) s)) = (J' * J s + J s * J') i j := by
-          simp [Matrix.add_apply, Matrix.mul_apply, J', Finset.sum_add_distrib]
-        rwa [hfn, hval] at hsum
-      have hc : (fun t => (J t * J t) i j) = fun _ => (-1 : Matrix (Fin n) (Fin n) ℝ) i j :=
-        funext fun t => by rw [hJ2 t]
-      rw [hc] at hd
-      exact hd.unique (hasDerivAt_const s _)
-    have hcov : covEnd n Γ (J s) J' * J s + J s * covEnd n Γ (J s) J' = 0 := by
-      unfold covEnd
-      have hJs : J s * J s = -1 := hJ2 s
-      calc (J' + Γ * J s - J s * Γ) * J s + J s * (J' + Γ * J s - J s * Γ)
-          = (J' * J s + J s * J') + (Γ * (J s * J s) - (J s * J s) * Γ) := by
-            simp only [Matrix.add_mul, Matrix.sub_mul, Matrix.mul_add, Matrix.mul_sub,
-              Matrix.mul_assoc]; abel
-        _ = 0 + (Γ * (-1) - (-1) * Γ) := by rw [hanti, hJs]
-        _ = 0 := by simp
-    exact ⟨hanti, hcov⟩
-  · -- (3) Covariant Leibniz rule and linearized ∂̄_J formula
-    intro n Γr Γτ J J' ξ uτ ξτ uτr hcomm
-    have hleib : covMat n Γr (J.mulVec uτ) (J'.mulVec uτ + J.mulVec uτr) =
-        (covEnd n Γr J J').mulVec uτ + J.mulVec (covMat n Γr uτ ξτ) := by
-      unfold covMat covEnd
-      rw [hcomm, Matrix.mulVec_add, Matrix.sub_mulVec, Matrix.add_mulVec,
-        ← Matrix.mulVec_mulVec uτ Γr J, ← Matrix.mulVec_mulVec uτ J Γr]
+      have hsum : HasDerivAt (fun t => ∑ k : Fin n, J t i k * J t k j)
+          (∑ k : Fin n, (deriv (fun t => J t i k) s * J s k j +
+            J s i k * deriv (fun t => J t k j) s)) s := by
+        rw [show (fun t => ∑ k : Fin n, J t i k * J t k j) =
+          (∑ k : Fin n, (fun t => J t i k) * (fun t => J t k j)) by
+            funext t
+            rw [Finset.sum_apply]
+            rfl]
+        exact HasDerivAt.sum (u := Finset.univ)
+          (fun k _ => (hd i k).hasDerivAt.mul (hd k j).hasDerivAt)
+      have hfun : (fun t => ∑ k : Fin n, J t i k * J t k j) =
+          (fun _ : ℝ => (-1 : Matrix (Fin n) (Fin n) ℝ) i j) := by
+        funext t
+        exact congrArg (fun M : Matrix (Fin n) (Fin n) ℝ => M i j) (hJ t)
+      rw [hfun] at hsum
+      have hz := hsum.unique (hasDerivAt_const s ((-1 : Matrix (Fin n) (Fin n) ℝ) i j))
+      simpa [Matrix.mul_apply, Finset.sum_add_distrib] using hz
+    refine ⟨hAnti, ?_⟩
+    unfold covEnd
+    calc
+      (D + Γ * J s - J s * Γ) * J s + J s * (D + Γ * J s - J s * Γ) =
+          (D * J s + J s * D) + Γ * (J s * J s) - (J s * J s) * Γ := by
+            noncomm_ring
+      _ = 0 := by simp [hAnti, hJ s]
+  · intro n Γr Γτ J D ξ uτ ξτ uτr h
+    subst uτr
+    have hLeibniz : covMat n Γr (J.mulVec uτ) (D.mulVec uτ + J.mulVec ξτ) =
+        (covEnd n Γr J D).mulVec uτ + J.mulVec (covMat n Γr uτ ξτ) := by
+      simp only [covMat, covEnd, Matrix.add_mulVec, Matrix.sub_mulVec,
+        Matrix.mulVec_add, Matrix.mulVec_mulVec]
       abel
-    refine ⟨hleib, ?_⟩
-    rw [hleib]; congr 1; abel
+    refine ⟨hLeibniz, ?_⟩
+    rw [hLeibniz]
+    congr 1
+    abel
