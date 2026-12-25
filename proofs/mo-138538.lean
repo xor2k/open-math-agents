@@ -14,26 +14,16 @@ private theorem swindle {C : Type 1} [Category.{0} C] [Abelian C] [HasProductsOf
       inv := biprod.lift (Pi.π _ 0) (Pi.lift fun n => Pi.π _ (n + 1))
       hom_inv_id := by ext <;> simp
       inv_hom_id := by ext n; cases n <;> simp }
-  have hi {U V : C} (i : U ≅ V) : f U = f V := by
-    let T := ShortComplex.mk (0 : (0 : C) ⟶ V) i.inv (by simp)
-    have h := hf T (ShortComplex.Splitting.ofIsZeroOfIsIso T (isZero_zero C) (by
-      dsimp [T]
-      infer_instance)).shortExact
-    change f V = f (0 : C) + f U at h
-    exact sub_eq_zero.mp (by
-      have h' := hf (ShortComplex.mk (0 : (0 : C) ⟶ U) i.hom (by simp))
-        (ShortComplex.Splitting.ofIsZeroOfIsIso _ (isZero_zero C) (by infer_instance)).shortExact
-      change f U = f (0 : C) + f V at h'
-      have hz := hf (ShortComplex.mk (0 : (0 : C) ⟶ (0 : C)) (𝟙 (0 : C)) (by simp))
-        (ShortComplex.Splitting.ofIsZeroOfIsIso _ (isZero_zero C) (by infer_instance)).shortExact
-      change f (0 : C) = f (0 : C) + f (0 : C) at hz
-      have hzero : f (0 : C) = 0 := add_left_cancel (hz.symm.trans (add_zero _).symm)
-      rw [hzero, zero_add] at h'
-      rw [h', sub_self])
+  have hz := hf (ShortComplex.mk (0 : (0 : C) ⟶ (0 : C)) (𝟙 (0 : C)) (by simp))
+    (ShortComplex.Splitting.ofIsZeroOfIsIso _ (isZero_zero C) (by infer_instance)).shortExact
+  change f (0 : C) = f (0 : C) + f (0 : C) at hz
+  have h' := hf (ShortComplex.mk (0 : (0 : C) ⟶ P) e.inv (by simp))
+    (ShortComplex.Splitting.ofIsZeroOfIsIso _ (isZero_zero C) e.isIso_inv).shortExact
+  change f P = f (0 : C) + f (X ⊞ P) at h'
   have h := hf _ (ShortComplex.Splitting.ofHasBinaryBiproduct X P).shortExact
   change f (X ⊞ P) = f X + f P at h
-  rw [hi e] at h
-  exact add_right_cancel (h.symm.trans (zero_add _).symm)
+  rw [h, add_left_cancel (hz.symm.trans (add_zero _).symm), zero_add] at h'
+  exact add_right_cancel (h'.symm.trans (zero_add _).symm)
 
 private theorem zero_k0 (C : Type 1) [Category.{0} C] [Abelian C] [HasProductsOfShape ℕ C] :
     Subsingleton (K0 C) := by

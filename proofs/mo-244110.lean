@@ -1,66 +1,69 @@
 import OMAStatements.S_mo_244110
-import Mathlib
+
+open OMA.S_mo_244110
+
+private theorem splitInvolution (R X : Type) [CommRing R] [AddCommGroup X]
+    [Module R X] (σ : X →ₗ[R] X) (hu : IsUnit (2 : R))
+    (hs : σ.comp σ = LinearMap.id) (x : X) :
+    ∃! p : X × X, x = p.1 + p.2 ∧ σ p.1 = p.1 ∧ σ p.2 = -p.2 := by
+  obtain ⟨u, hu⟩ := hu
+  let a : R := ↑u⁻¹
+  have ha : a * (2 : R) = 1 := by
+    rw [← hu]
+    exact u.inv_mul
+  have half (z : X) : a • (z + z) = z := by
+    rw [← two_smul R z, smul_smul, ha, one_smul]
+  have invol (z : X) : σ (σ z) = z := DFunLike.congr_fun hs z
+  refine ⟨(a • (x + σ x), a • (x - σ x)), ⟨?_, ?_, ?_⟩, ?_⟩
+  · change x = a • (x + σ x) + a • (x - σ x)
+    rw [← smul_add, show x + σ x + (x - σ x) = x + x by abel, half]
+  · change σ (a • (x + σ x)) = a • (x + σ x)
+    rw [map_smul, map_add, invol, add_comm (σ x) x]
+  · change σ (a • (x - σ x)) = -(a • (x - σ x))
+    rw [map_smul, map_sub, invol, ← smul_neg, neg_sub]
+  · rintro ⟨p, q⟩ ⟨he, hp, hq⟩
+    change x = p + q at he
+    change σ p = p at hp
+    change σ q = -q at hq
+    apply Prod.ext
+    · change p = a • (x + σ x)
+      rw [he, map_add, hp, hq,
+        show p + q + (p + -q) = p + p by abel, half]
+    · change q = a • (x - σ x)
+      rw [he, map_add, hp, hq,
+        show p + q - (p + -q) = q + q by abel, half]
 
 theorem OMA.solution : type_of% @OMA.S_mo_244110.main := by
-  refine ⟨by decide, ?_, ?_⟩
-  · intro R X _ _ _ σ h2 hσ x
-    obtain ⟨u, hu⟩ := h2
-    have h2u : (u : R) = 2 := hu
-    have hinv : (↑u⁻¹ : R) * 2 = 1 := by rw [← h2u]; exact Units.inv_mul u
-    have hσx : σ (σ x) = x := congrArg (fun f : X →ₗ[R] X ↦ f x) hσ
-    let xp : X := (↑u⁻¹ : R) • (x + σ x)
-    let xm : X := (↑u⁻¹ : R) • (x - σ x)
-    refine ⟨(xp, xm), ⟨?_, ?_, ?_⟩, ?_⟩
-    · dsimp only [xp, xm]
-      rw [← smul_add, show x + σ x + (x - σ x) = (2 : R) • x by rw [two_smul]; abel,
-        smul_smul, hinv, one_smul]
-    · dsimp only [xp]
-      rw [map_smul, map_add, hσx, add_comm]
-    · dsimp only [xm]
-      rw [map_smul, map_sub, hσx, ← smul_neg, neg_sub]
-    · rintro ⟨w1, w2⟩ ⟨hadd, hw1, hw2⟩
-      have hsx : σ x = w1 - w2 := by
-        rw [hadd, map_add, hw1, hw2, sub_eq_add_neg]
-      have h1 : x + σ x = (2 : R) • w1 := by
-        rw [hsx, hadd, two_smul]; dsimp only; abel
-      have h2' : x - σ x = (2 : R) • w2 := by
-        rw [hsx, hadd, two_smul]; dsimp only; abel
-      exact Prod.ext
-        (by dsimp only [xp]; rw [h1, smul_smul, hinv, one_smul])
-        (by dsimp only [xm]; rw [h2', smul_smul, hinv, one_smul])
-  · intro F X _ _ _ _ σ h2 hσ
-    let P := LinearMap.ker (σ - LinearMap.id)
-    let M := LinearMap.ker (σ + LinearMap.id)
-    have hcompl : IsCompl P M := by
-      constructor
-      · rw [disjoint_iff]
-        ext x
-        simp only [Submodule.mem_inf, P, M, LinearMap.mem_ker, LinearMap.sub_apply,
-          LinearMap.add_apply, LinearMap.id_apply, sub_eq_zero, add_eq_zero_iff_eq_neg,
-          Submodule.mem_bot]
-        constructor
-        · rintro ⟨hp, hm⟩
-          have h2x : (2 : F) • x = 0 := by
-            rw [two_smul]
-            calc x + x = σ x + x := by rw [hp]
-              _ = -x + x := by rw [hm]
-              _ = 0 := neg_add_cancel x
-          exact (smul_eq_zero.mp h2x).resolve_left h2
-        · intro hx; subst hx; simp
-      · rw [codisjoint_iff]
-        ext x
-        simp only [Submodule.mem_sup, Submodule.mem_top, iff_true]
-        have hσx : σ (σ x) = x := congrArg (fun f : X →ₗ[F] X ↦ f x) hσ
-        have hP : (2 : F)⁻¹ • (x + σ x) ∈ P := by
-          simp only [P, LinearMap.mem_ker, LinearMap.sub_apply, LinearMap.id_apply,
-            map_smul, map_add, hσx, ← smul_sub]
-          exact smul_eq_zero_of_right _ (by abel)
-        have hM : (2 : F)⁻¹ • (x - σ x) ∈ M := by
-          simp only [M, LinearMap.mem_ker, LinearMap.add_apply, LinearMap.id_apply,
-            map_smul, map_sub, hσx, ← smul_add]
-          exact smul_eq_zero_of_right _ (by abel)
-        have hsum : (2 : F)⁻¹ • (x + σ x) + (2 : F)⁻¹ • (x - σ x) = x := by
-          rw [← smul_add, show x + σ x + (x - σ x) = (2 : F) • x by rw [two_smul]; abel,
-            smul_smul, inv_mul_cancel₀ h2, one_smul]
-        exact ⟨(2 : F)⁻¹ • (x + σ x), hP, (2 : F)⁻¹ • (x - σ x), hM, hsum⟩
-    exact Submodule.finrank_add_eq_of_isCompl hcompl
+  classical
+  refine ⟨⟨by decide, by decide, by decide⟩, splitInvolution, ?_⟩
+  intro F X _ _ _ _ σ h2 hs
+  let P := LinearMap.ker (σ - LinearMap.id)
+  let N := LinearMap.ker (σ + LinearMap.id)
+  have pmem (x : X) : x ∈ P ↔ σ x = x := by
+    change σ x - x = 0 ↔ σ x = x
+    exact sub_eq_zero
+  have nmem (x : X) : x ∈ N ↔ σ x = -x := by
+    change σ x + x = 0 ↔ σ x = -x
+    exact ⟨eq_neg_of_add_eq_zero_left, fun h => by rw [h, neg_add_cancel]⟩
+  have decomp := splitInvolution F X σ (isUnit_iff_ne_zero.mpr h2) hs
+  have hsup : P ⊔ N = ⊤ := by
+    apply top_unique
+    intro x _
+    obtain ⟨⟨p,q⟩, ⟨he,hp,hq⟩, _⟩ := decomp x
+    exact Submodule.mem_sup.mpr ⟨p, (pmem p).mpr hp, q, (nmem q).mpr hq, he.symm⟩
+  have hinf : P ⊓ N = ⊥ := by
+    apply bot_unique
+    intro x hx
+    have hp := (pmem x).mp hx.1
+    have hn := (nmem x).mp hx.2
+    have he : x = -x := hp.symm.trans hn
+    have hxx : x + x = 0 := by
+      calc
+        x + x = -x + x := congrArg (fun y => y + x) he
+        _ = 0 := neg_add_cancel x
+    have hz : (2 : F) • x = 0 := (two_smul F x).trans hxx
+    simpa only [Submodule.mem_bot] using (smul_eq_zero.mp hz).resolve_left h2
+  change Module.finrank F P + Module.finrank F N = Module.finrank F X
+  have h := Submodule.finrank_sup_add_finrank_inf_eq P N
+  rw [hsup, hinf, finrank_top, finrank_bot, add_zero] at h
+  exact h.symm

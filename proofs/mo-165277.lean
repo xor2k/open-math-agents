@@ -18,14 +18,6 @@ lemma hk (ε x : ℝ) : HasDerivAt (kink ε) ((1 - kink ε x ^ 2) * (Real.sqrt 2
   rw [one_div] at h
   exact h
 
-lemma habs (x : ℝ) : |Real.tanh x| < 1 := by
-  have hc := Real.cosh_pos x
-  rw [Real.tanh_eq_sinh_div_cosh, abs_div, abs_of_pos hc, div_lt_one hc, abs_lt]
-  have h1 := Real.exp_pos x
-  have h2 := Real.exp_pos (-x)
-  rw [Real.sinh_eq, Real.cosh_eq]
-  constructor <;> linarith
-
 lemma htop : Tendsto Real.tanh atTop (nhds 1) := by
   have e : Real.tanh = fun x => 1 - 2 / (Real.exp (2*x) + 1) := by
     funext x
@@ -39,10 +31,8 @@ lemma htop : Tendsto Real.tanh atTop (nhds 1) := by
   have := (tendsto_const_nhds (x := (1:ℝ))).sub ((tendsto_const_nhds (x := (2:ℝ))).div_atTop h)
   simpa using this
 
-lemma hbot : Tendsto Real.tanh atBot (nhds (-1)) := by
-  have := (htop.comp tendsto_neg_atBot_atTop).neg
-  refine this.congr (fun x => ?_)
-  simp [Real.tanh_neg]
+lemma hbot : Tendsto Real.tanh atBot (nhds (-1)) :=
+  (htop.comp tendsto_neg_atBot_atTop).neg.congr fun x => by simp
 
 lemma heq (ε x : ℝ) (hε : 0 < ε) : (ε / 2) * (deriv (kink ε) x) ^ 2 = doubleWell (kink ε x) / ε := by
   rw [(hk ε x).deriv]
@@ -69,22 +59,20 @@ theorem OMA.solution : type_of% @OMA.S_mo_165277.main := by
       refine this.congr_deriv ?_
       push_cast
       ring
-    refine ⟨?_, habs _, ?_, ?_, ?_, ?_⟩
+    refine ⟨?_, Real.abs_tanh_lt_one _, ?_, ?_, ?_, ?_⟩
     · rw [d1, d2.deriv]
       field_simp
       rw [h2]
       push_cast
       ring
     · simp [kink]
-    · simp [kink, neg_div, Real.tanh_neg]
+    · simp [kink, neg_div]
     · exact htop.comp (tendsto_id.atTop_div_const hc)
     · exact hbot.comp (tendsto_id.atBot_div_const hc)
   · intro ε s x u hε
     refine ⟨⟨?_, ?_, ?_⟩, ?_, heq ε x hε⟩
     · unfold doubleWell; positivity
-    · unfold doubleWell
-      rw [div_eq_zero_iff, pow_eq_zero_iff two_ne_zero, sub_eq_zero, eq_comm (a := (1:ℝ)), sq_eq_one_iff]
-      norm_num
+    · simp [doubleWell, sub_eq_zero, eq_comm (a := (1:ℝ))]
     · have h : HasDerivAt doubleWell (s ^ 3 - s) s := by
         have := (((hasDerivAt_pow 2 s).const_sub 1).pow 2).div_const 4
         refine this.congr_deriv ?_
@@ -98,11 +86,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_165277.main := by
       have hw : doubleWell (u x) = r ^ 2 / 2 := by linarith
       rw [hw, ← sq_abs (deriv u x)]
       generalize |deriv u x| = d
-      have : ε / 2 * d ^ 2 + r ^ 2 / 2 / ε - d * r = (ε * d - r) ^ 2 / (2 * ε) := by
-        field_simp
-        ring
-      have : 0 ≤ (ε * d - r) ^ 2 / (2 * ε) := by positivity
-      linarith
+      rw [← sub_nonneg, show ε / 2 * d ^ 2 + r ^ 2 / 2 / ε - d * r = (ε * d - r) ^ 2 / (2 * ε) by field_simp; ring]
+      positivity
   · intro ε L hε hL
     have key : ∀ δ : ℝ, 0 < δ → ∫ x in (-L)..L, mmDensity δ (kink δ) x
         = Real.sqrt 2 * (kink δ L - (kink δ L) ^ 3 / 3) := by
@@ -125,8 +110,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_165277.main := by
         field_simp
       rw [e, intervalIntegral.integral_eq_sub_of_hasDerivAt (fun x _ => hF x)
         (Continuous.intervalIntegrable (by fun_prop) _ _)]
-      have hn : kink δ (-L) = -kink δ L := by simp [kink, neg_div, Real.tanh_neg]
-      rw [hn]
+      simp [kink, neg_div]
       ring
     refine ⟨key ε hε, ?_, ?_⟩
     · have ht : Tendsto (fun δ => kink δ L) (nhdsWithin 0 (Set.Ioi 0)) (nhds 1) := by
@@ -135,7 +119,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_165277.main := by
         refine (htop.comp this).congr (fun δ => ?_)
         simp only [Function.comp, kink]
         congr 1
-        rw [div_mul_eq_div_div, div_eq_mul_inv (L / Real.sqrt 2)]
+        ring
       have := (ht.sub ((ht.pow 3).div_const 3)).const_mul (Real.sqrt 2)
       have e : Real.sqrt 2 * (1 - 1 ^ 3 / 3) = 2 * Real.sqrt 2 / 3 := by ring
       rw [e] at this

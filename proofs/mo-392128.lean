@@ -8,9 +8,9 @@ lemma weak (n : ℕ) (μ ν φ : Fin n → ℝ) (d w : Fin n → Fin n → ℝ) 
   have e : ∑ i, φ i * (μ i - ν i) = ∑ i, ∑ j, w i j * (φ i - φ j) := by
     simp_rw [← hw, discDiv, Finset.mul_sum, mul_sub, Finset.sum_sub_distrib]
     congr 1
-    · exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
+    · simp_rw [mul_comm]
     · rw [Finset.sum_comm]
-      exact Finset.sum_congr rfl fun i _ => Finset.sum_congr rfl fun j _ => by ring
+      simp_rw [mul_comm]
   rw [e]
   unfold beckCost
   refine Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ => ?_
@@ -21,22 +21,21 @@ lemma weak (n : ℕ) (μ ν φ : Fin n → ℝ) (d w : Fin n → Fin n → ℝ) 
 lemma tele (n : ℕ) (x : Fin (n+1) → ℝ) (i : Fin (n+1)) :
     ∑ k : Fin n, (if i.val ≤ k.val then x k.succ - x k.castSucc else 0) = x (Fin.last n) - x i := by
   let f : ℕ → ℝ := fun m => x ⟨min m n, by omega⟩
-  have hi : i.val ≤ n := by omega
   have h1 : ∀ k : Fin n, (if i.val ≤ k.val then x k.succ - x k.castSucc else 0) = (fun m => if i.val ≤ m then f (m+1) - f m else 0) k.val := by
     intro k
-    have a : f (k.val+1) = x k.succ := by
-      exact congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
-    have b : f k.val = x k.castSucc := by
-      exact congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
+    have a : f (k.val+1) = x k.succ :=
+      congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
+    have b : f k.val = x k.castSucc :=
+      congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
     simp only [a, b]
   rw [Finset.sum_congr rfl fun k _ => h1 k, Fin.sum_univ_eq_sum_range (fun m => if i.val ≤ m then f (m+1) - f m else 0), ← Finset.sum_filter]
   have h2 : (Finset.range n).filter (fun m => i.val ≤ m) = Finset.Ico i.val n := by
     ext m; simp; omega
-  rw [h2, Finset.sum_Ico_sub f hi]
-  have a : f n = x (Fin.last n) := by
-    exact congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
-  have b : f i.val = x i := by
-    exact congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
+  rw [h2, Finset.sum_Ico_sub f (by omega)]
+  have a : f n = x (Fin.last n) :=
+    congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
+  have b : f i.val = x i :=
+    congrArg x (Fin.ext (by simp [Fin.last] <;> omega))
   rw [a, b]
 
 end OMA_H_S
@@ -74,16 +73,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_392128.main := by
       rw [hsum]
       have := OMA_H_S.weak (n+1) μ ν (fun i => - x i) (fun i j => |x i - x j|) w (fun i j => by
         rw [neg_sub_neg, abs_sub_comm]) hw
-      refine le_trans (le_of_eq ?_) this
-      exact Finset.sum_congr rfl fun i _ => by ring
+      exact (Finset.sum_congr rfl fun i _ => by ring).trans_le this
     · intro hp w hw
       simp_rw [abs_of_nonpos (hp _), neg_mul]
       rw [Finset.sum_neg_distrib, hsum, ← Finset.sum_neg_distrib]
       have := OMA_H_S.weak (n+1) μ ν x (fun i j => |x i - x j|) w (fun i j => le_rfl) hw
-      refine le_trans (le_of_eq ?_) this
-      exact Finset.sum_congr rfl fun i _ => by ring
+      exact (Finset.sum_congr rfl fun i _ => by ring).trans_le this
   · intro w₀ w₁ x₀ x₁ x₂ h0 h1 _ _ a b c
-    have ha : 0 ≤ a := le_min h0 h1
-    have hb : 0 ≤ b := sub_nonneg.2 (min_le_left _ _)
-    have hc : 0 ≤ c := sub_nonneg.2 (min_le_right _ _)
-    refine ⟨ha, hb, hc, ?_, ?_, ?_, ?_⟩ <;> simp only [b, c] <;> ring
+    refine ⟨le_min h0 h1, sub_nonneg.2 (min_le_left _ _), sub_nonneg.2 (min_le_right _ _), ?_, ?_, ?_, ?_⟩ <;> simp only [b, c] <;> ring

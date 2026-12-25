@@ -1,89 +1,36 @@
 import OMAStatements.S_mo_301386
 
-open CategoryTheory CategoryTheory.Limits CategoryTheory.Pretriangulated
+open CategoryTheory Limits Pretriangulated
 
-private theorem seq_left {A B D : Type*} [AddCommGroup A] [AddCommGroup B]
-    [AddCommGroup D] (f : A →+ B) (g : B →+ D) (h : f.range = g.ker)
-    [Subsingleton A] : Function.Injective g := by
-  intro x y e
-  have hm : x - y ∈ f.range := by
-    rw [h, AddMonoidHom.mem_ker, map_sub, sub_eq_zero]
-    exact e
-  obtain ⟨a, ha⟩ := hm
-  rw [Subsingleton.elim a 0, map_zero] at ha
-  exact sub_eq_zero.mp ha.symm
+section
+variable {A B D : Type*} [AddCommGroup A] [AddCommGroup B] [AddCommGroup D] {f : A →+ B} {g : B →+ D} (h : f.range = g.ker)
+include h
 
-private theorem seq_right {A B D : Type*} [AddCommGroup A] [AddCommGroup B]
-    [AddCommGroup D] (f : A →+ B) (g : B →+ D) (h : f.range = g.ker)
-    [Subsingleton D] : Function.Surjective f := by
-  intro b
-  have hm : b ∈ f.range := by
-    rw [h, AddMonoidHom.mem_ker]
-    exact Subsingleton.elim _ _
-  exact hm
+theorem L (s : Subsingleton A) : Function.Injective g :=
+  (injective_iff_map_eq_zero g).2 fun x hx => by obtain ⟨a, rfl⟩ := h.ge hx; simp [Subsingleton.elim a 0]
 
-private theorem seq_finite {A B D : Type*} [AddCommGroup A] [AddCommGroup B]
-    [AddCommGroup D] (f : A →+ B) (g : B →+ D) (h : f.range = g.ker)
-    [Finite A] [Finite D] : Finite B := by
-  classical
-  haveI : Finite f.range :=
-    Finite.of_surjective f.rangeRestrict f.rangeRestrict_surjective
-  haveI : Finite g.ker := h ▸ (inferInstance : Finite f.range)
-  choose r hr using g.rangeRestrict_surjective
-  let s (b : B) := r (g.rangeRestrict b)
-  have hs (b : B) : g (s b) = g b :=
-    congrArg Subtype.val (hr (g.rangeRestrict b))
-  let k (b : B) : g.ker := ⟨b - s b, by simp [AddMonoidHom.mem_ker, hs]⟩
-  refine Finite.of_injective (fun b => (g b, k b)) ?_
-  intro x y e
-  have eg : g x = g y := congrArg Prod.fst e
-  have es : s x = s y := congrArg r (Subtype.ext eg)
-  have ek : x - s x = y - s y := congrArg (fun p : D × g.ker => p.2.val) e
-  rw [es] at ek
-  simpa only [sub_add_cancel] using congrArg (fun b => b + s y) ek
+theorem R (s : Subsingleton D) : Function.Surjective f := fun b => h.ge (Subsingleton.elim _ _)
+
+theorem Fi (a : Finite A) (d : Finite D) : Finite B := by
+  have : Finite f.range := Set.finite_range _
+  have : Finite (B ⧸ f.range) := by
+    rw [h]
+    exact .of_equiv _ (QuotientAddGroup.quotientKerEquivRange _).toEquiv.symm
+  exact .of_addSubgroup_quotient (H := f.range)
+end
 
 theorem OMA.solution : type_of% @OMA.S_mo_301386.main := by
   intro C _ _ _ _ _ _ T hT W
-  let F := preadditiveCoyoneda.obj (Opposite.op W)
-  let α (n : ℤ) : (W ⟶ T.obj₁⟦n⟧) →+ (W ⟶ T.obj₂⟦n⟧) := ((F.shift n).map T.mor₁).hom
-  let β (n : ℤ) : (W ⟶ T.obj₂⟦n⟧) →+ (W ⟶ T.obj₃⟦n⟧) := ((F.shift n).map T.mor₂).hom
-  let δ (n : ℤ) : (W ⟶ T.obj₃⟦n⟧) →+ (W ⟶ T.obj₁⟦n + 1⟧) := (F.homologySequenceδ T n (n + 1) rfl).hom
-  have h₁ (n : ℤ) : (α n).range = (β n).ker :=
-    (F.homologySequence_exact₂ T hT n).ab_range_eq_ker
-  have h₂ (n : ℤ) : (β n).range = (δ n).ker :=
-    (F.homologySequence_exact₃ T hT n (n + 1) rfl).ab_range_eq_ker
-  have h₃ (n : ℤ) : (δ n).range = (α (n + 1)).ker :=
-    (F.homologySequence_exact₁ T hT n (n + 1) rfl).ab_range_eq_ker
-  refine ⟨α, β, δ, fun _ _ => rfl, fun _ _ => rfl, ?_, h₁, h₂, h₃,
-    ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro n f
-    exact preadditiveCoyoneda_homologySequenceδ_apply T n (n + 1) rfl f
-  · intro h n
-    letI := h n
-    letI := h (n - 1)
-    have e : n - 1 + 1 = n := by omega
-    have hi := seq_left _ _ (h₃ (n - 1))
-    rw [e] at hi
-    exact ⟨hi, seq_right _ _ (h₁ n)⟩
-  · intro h n
-    letI := h n
-    letI := h (n + 1)
-    exact ⟨seq_left _ _ (h₂ n), seq_right _ _ (h₃ n)⟩
-  · intro h n
-    letI := h n
-    letI := h (n + 1)
-    exact ⟨seq_left _ _ (h₁ n), seq_right _ _ (h₂ n)⟩
-  · intro hB hD n
-    letI := hB n
-    letI := hD (n - 1)
-    have e : n - 1 + 1 = n := by omega
-    have hf := seq_finite _ _ (h₃ (n - 1))
-    rwa [e] at hf
-  · intro hA hD n
-    letI := hA n
-    letI := hD n
-    exact seq_finite _ _ (h₁ n)
-  · intro hA hB n
-    letI := hB n
-    letI := hA (n + 1)
-    exact seq_finite _ _ (h₂ n)
+  let F := preadditiveCoyoneda.obj (.op W)
+  have h₁ (n : ℤ) := (F.homologySequence_exact₂ T hT n).ab_range_eq_ker
+  have h₂ (n : ℤ) := (F.homologySequence_exact₃ T hT n _ rfl).ab_range_eq_ker
+  have h₃ (n : ℤ) := (F.homologySequence_exact₁ T hT n _ rfl).ab_range_eq_ker
+  exact ⟨fun n => ((F.shift n).map T.mor₁).hom, fun n => ((F.shift n).map T.mor₂).hom,
+    fun n => (F.homologySequenceδ T n (n + 1) rfl).hom, fun _ _ => rfl, fun _ _ => rfl,
+    fun n f => preadditiveCoyoneda_homologySequenceδ_apply T n _ rfl f, h₁, h₂, h₃,
+    fun h n => ⟨sub_add_cancel n 1 ▸ L (h₃ (n - 1)) (h (n - 1)), R (h₁ n) (h n)⟩,
+    fun h n => ⟨L (h₂ n) (h n), R (h₃ n) (h (n + 1))⟩,
+    fun h n => ⟨L (h₁ n) (h n), R (h₂ n) (h (n + 1))⟩,
+    fun b d n => sub_add_cancel n 1 ▸ Fi (h₃ (n - 1)) (d (n - 1)) (b (n - 1 + 1)),
+    fun a d n => Fi (h₁ n) (a n) (d n),
+    fun a b n => Fi (h₂ n) (b n) (a (n + 1))⟩

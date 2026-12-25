@@ -15,15 +15,11 @@ lemma deg (n : ℕ) : ((chebS n).natDegree = n ∧ (chebS n).Monic) ∧
   | succ n ih =>
     refine ⟨ih.2, ?_⟩
     obtain ⟨⟨d0, m0⟩, d1, m1⟩ := ih
-    have hm : (X * chebS (n+1)).Monic := monic_X.mul m1
     have hd : (X * chebS (n+1)).natDegree = n+2 := by
-      rw [monic_X.natDegree_mul m1, natDegree_X, d1]; omega
-    have hlt : (chebS n).degree < (X * chebS (n+1)).degree := by
-      rw [degree_eq_natDegree hm.ne_zero, degree_eq_natDegree m0.ne_zero, hd, d0]
-      exact_mod_cast (by omega : n < n+2)
+      rw [natDegree_X_mul m1.ne_zero, d1]
     rw [s2]
-    refine ⟨?_, hm.sub_of_left hlt⟩
-    rw [natDegree_eq_of_degree_eq (degree_sub_eq_left_of_degree_lt hlt), hd]
+    exact ⟨by rw [natDegree_sub_eq_left_of_natDegree_lt (by omega), hd],
+      (monic_X.mul m1).sub_of_left (degree_lt_degree (by omega))⟩
 
 lemma xs (j : ℕ) (hj : 1 ≤ j) : X * chebS j = chebS (j+1) + chebS (j-1) := by
   obtain ⟨i, rfl⟩ : ∃ i, j = i + 1 := ⟨j-1, by omega⟩
@@ -76,27 +72,20 @@ lemma ev (q : ℂ) (hq : q ≠ 0) (n : ℕ) :
     rw [s2, eval₂_sub, eval₂_mul, eval₂_X]
     linear_combination (q + q⁻¹) * ih.2 - ih.1 + (q^(n+1) - q⁻¹^(n+1)) * h
 
-lemma two (n : ℕ) : ((chebS n).eval 2 = (n:ℤ)+1 ∧ (chebS (n+1)).eval 2 = (n:ℤ)+2) := by
+lemma two (s : ℤ) (h : s * s = 1) (n : ℕ) : ((chebS n).eval (2*s) = s^n * ((n:ℤ)+1) ∧
+    (chebS (n+1)).eval (2*s) = s^(n+1) * ((n:ℤ)+2)) := by
   induction n with
-  | zero => simp [s0, s1]
+  | zero => simp [s0, s1, mul_comm]
   | succ n ih =>
     refine ⟨by rw [ih.2]; push_cast; ring, ?_⟩
-    rw [s2, eval_sub, eval_mul, eval_X, ih.1, ih.2]; push_cast; ring
-
-lemma ntwo (n : ℕ) : ((chebS n).eval (-2) = (-1)^n * ((n:ℤ)+1) ∧
-    (chebS (n+1)).eval (-2) = (-1)^(n+1) * ((n:ℤ)+2)) := by
-  induction n with
-  | zero => simp [s0, s1]
-  | succ n ih =>
-    refine ⟨by rw [ih.2]; push_cast; ring, ?_⟩
-    rw [s2, eval_sub, eval_mul, eval_X, ih.1, ih.2]; push_cast; ring
+    rw [s2, eval_sub, eval_mul, eval_X, ih.1, ih.2]; push_cast; linear_combination s^n*((n:ℤ)+1)*h
 
 end OMA_H_S
 
 open OMA.S_mo_408365 Polynomial OMA_H_S in
 theorem OMA.solution : type_of% @OMA.S_mo_408365.main := by
   refine ⟨⟨fun n => ⟨(deg n).1.1, (deg n).1.2⟩, fun n => (par n).1, fun n q hq => (ev q hq n).1,
-    fun n => ⟨(two n).1, (ntwo n).1⟩, ?_⟩, ⟨?_, ?_⟩, ?_⟩
+    fun n => ⟨by simpa using (two 1 rfl n).1, by simpa using (two (-1) rfl n).1⟩, ?_⟩, ⟨?_, ?_⟩, ?_⟩
   · intro m n
     rcases le_total m n with h | h
     · rw [min_eq_left h]; exact cg m n h

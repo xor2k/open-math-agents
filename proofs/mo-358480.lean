@@ -1,61 +1,20 @@
 import OMAStatements.S_mo_358480
-import Mathlib
+
+open OMA.S_mo_358480 Finset
 
 theorem OMA.solution : type_of% @OMA.S_mo_358480.main := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · intro p m n k₁ k₂ hp h1 h12 hd
-    unfold OMA.S_mo_358480.sigmaP
-    rw [← ZMod.natCast_eq_natCast_iff]
-    push_cast
-    refine Finset.sum_congr rfl fun d hd' => ?_
-    rw [Finset.mem_filter] at hd'
-    have hc : Nat.Coprime d (p ^ (m+1)) :=
-      Nat.Coprime.pow_right _ ((hp.coprime_iff_not_dvd.2 hd'.2).symm)
-    have he := Nat.ModEq.pow_totient hc
-    rw [Nat.totient_prime_pow_succ hp, mul_comm] at he
-    rw [← ZMod.natCast_eq_natCast_iff] at he
-    push_cast at he
-    obtain ⟨t, ht⟩ := hd
-    have : k₂ - 1 = (k₁ - 1) + (p - 1) * p ^ m * t := by omega
-    rw [this, pow_add (d : ZMod (p^(m+1))), pow_mul (d : ZMod (p^(m+1))) ((p-1) * p^m), he, one_pow, mul_one]
-  · intro p _ k m
-    have hp : p.Prime := Fact.out
-    have h : (((k + ((p : ℤ) - 1) * (p : ℤ) ^ m) - k : ℤ)) = ((p : ℤ) - 1) * (p : ℤ) ^ m := by ring
-    rw [h]
-    exact (padicNorm.dvd_iff_norm_le (p := p) (n := m) (z := ((p : ℤ) - 1) * (p : ℤ) ^ m)).1
-      (by push_cast; exact dvd_mul_left _ _)
-  · intro a b hab
-    have h : (1 : ℤ) ≤ |a - b| := Int.one_le_abs (sub_ne_zero.2 hab)
-    have h' : (1 : ℝ) ≤ |(a : ℝ) - (b : ℝ)| := by exact_mod_cast h
-    refine ⟨h', ?_⟩
-    have e : (a : ℂ) - (b : ℂ) = (((a : ℝ) - (b : ℝ) : ℝ) : ℂ) := by push_cast; ring
-    rw [e, Complex.norm_real, Real.norm_eq_abs]
-    exact h'
-  · intro p r n hp hn
-    unfold OMA.S_mo_358480.sigmaP
-    constructor
-    · intro h
-      rw [Finset.filter_true_of_mem]
-      intro d hd hpd
-      exact h (hpd.trans (Nat.dvd_of_mem_divisors hd))
-    · intro h
-      rw [← Finset.sum_filter_add_sum_filter_not n.divisors (fun d => ¬ p ∣ d)]
-      congr 1
-      rw [Finset.mul_sum]
-      have himg : n.divisors.filter (fun d => ¬ ¬ p ∣ d) = (n/p).divisors.image (fun d => p * d) := by
-        ext d
-        simp only [Finset.mem_filter, Finset.mem_image, Nat.mem_divisors, not_not]
-        have hnp : p * (n / p) = n := Nat.mul_div_cancel' h
-        constructor
-        · rintro ⟨⟨hd, _⟩, ⟨e, rfl⟩⟩
-          refine ⟨e, ⟨?_, ?_⟩, rfl⟩
-          · exact Nat.dvd_of_mul_dvd_mul_left hp.pos (by rwa [hnp])
-          · intro h0; rw [h0, mul_zero] at hnp; omega
-        · rintro ⟨e, ⟨he, _⟩, rfl⟩
-          refine ⟨⟨?_, by omega⟩, dvd_mul_right _ _⟩
-          have := Nat.mul_dvd_mul_left p he
-          rwa [hnp] at this
-      rw [himg, Finset.sum_image]
-      · exact Finset.sum_congr rfl fun d _ => mul_pow _ _ _
-      · intro a _ b _ hab
-        exact Nat.eq_of_mul_eq_mul_left hp.pos hab
+  refine ⟨?_, fun p _ k m => padicNorm.dvd_iff_norm_le.1 ⟨p - 1, by push_cast; ring⟩, fun k₁ k₂ h => ?_, fun p r n hp hn => ⟨fun h => ?_, ?_⟩⟩
+  · intro p m n k₁ k₂ hp h1 h2 ⟨t, ht⟩
+    refine Nat.ModEq.sum fun d hd => ?_
+    rw [show k₂ - 1 = k₁ - 1 + (p ^ (m + 1)).totient * t by rw [Nat.totient_prime_pow_succ hp, mul_comm (p ^ m)]; omega, pow_add d, pow_mul]
+    simpa using ((Nat.ModEq.pow_totient ((hp.coprime_iff_not_dvd.2 (mem_filter.1 hd).2).symm.pow_right _)).pow t).symm.mul_left (d ^ (k₁ - 1))
+  · have h := Int.one_le_abs (sub_ne_zero.2 h)
+    exact ⟨by exact_mod_cast h, by rw [← Int.cast_sub, Complex.norm_intCast]; exact_mod_cast h⟩
+  · rw [sigmaP, filter_true_of_mem (p := (¬p ∣ ·)) fun d hd g => h (dvd_trans g (Nat.dvd_of_mem_divisors hd))]
+  · rintro ⟨c, rfl⟩
+    rw [Nat.mul_div_cancel_left _ hp.pos, sigmaP, ← sum_filter_not_add_sum_filter (p * c).divisors (p ∣ ·), mul_sum]
+    congr 1
+    refine (sum_bij (fun e _ => p * e) (fun e he => ?_) (fun _ _ _ _ h => Nat.eq_of_mul_eq_mul_left hp.pos h) (fun d hd => ?_) fun e _ => (mul_pow p e r).symm).symm
+    · simp_all [mul_dvd_mul_left, hp.ne_zero]
+    · obtain ⟨t, rfl⟩ := (mem_filter.1 hd).2
+      exact ⟨t, by simp_all [Nat.mul_dvd_mul_iff_left hp.pos], rfl⟩

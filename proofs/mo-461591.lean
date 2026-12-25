@@ -22,47 +22,26 @@ lemma fg (G : Type) [AddCommGroup G] (h : AddGroup.FG G) : HasNoNonzeroInfDiv G 
   rw [map_zero]
   refine Prod.ext ?_ ?_
   · refine Finsupp.ext (fun j => ?_)
-    obtain ⟨z, hz⟩ : ∃ z : ℤ, z = (f x).1 j := ⟨_, rfl⟩
-    obtain ⟨y, hy⟩ := hx (N * (z.natAbs + 1)) (Nat.mul_pos hNpos (Nat.succ_pos _))
-    have h1 : z = ((N * (z.natAbs + 1) : ℕ) : ℤ) * (f y).1 j := by
-      have h1 := congrArg (fun g => (f g).1 j) hy
-      simp only [map_nsmul, Prod.smul_fst, Finsupp.smul_apply, nsmul_eq_mul] at h1
-      exact hz.trans h1.symm
-    have h2 : ((z.natAbs + 1 : ℕ) : ℤ) ∣ z := by
-      refine ⟨(N : ℤ) * (f y).1 j, ?_⟩
-      refine h1.trans ?_
-      rw [Nat.cast_mul]; ring
-    have h3 := Int.natAbs_dvd_natAbs.2 h2
-    rw [Int.natAbs_natCast] at h3
-    show (f x).1 j = 0
-    rw [← hz]
-    by_contra hc
-    have := Nat.le_of_dvd (Int.natAbs_pos.2 hc) h3
-    omega
+    obtain ⟨y, hy⟩ := hx (((f x).1 j).natAbs + 1) (Nat.succ_pos _)
+    have h1 := congrArg (fun g => (f g).1 j) hy
+    simp only [map_nsmul, Prod.smul_fst, Finsupp.smul_apply, nsmul_eq_mul] at h1
+    exact Int.eq_zero_of_abs_lt_dvd (Dvd.intro _ h1) (by rw [Int.abs_eq_natAbs]; omega)
   · obtain ⟨y, hy⟩ := hx N hNpos
     rw [← hy, map_nsmul, Prod.smul_snd, kill]
     rfl
 
 lemma map_div (G H : Type) [AddCommGroup G] [AddCommGroup H] (f : G →+ H) (x : G)
     (hx : IsInfDivisible x) : IsInfDivisible (f x) := by
-  intro n hn
-  obtain ⟨y, hy⟩ := hx n hn
-  exact ⟨f y, by rw [← map_nsmul, hy]⟩
+  exact fun n hn => let ⟨y, hy⟩ := hx n hn; ⟨f y, by rw [← map_nsmul, hy]⟩
 
 end OMA_H_S
 
 open OMA_H_S OMA.S_mo_461591 in
 theorem OMA.solution : type_of% @OMA.S_mo_461591.main := by
   refine ⟨?_, ?_, ?_, ?_, map_div, ?_, ?_, ?_, ?_⟩
-  · intro G _ h
-    exact ⟨fg G h, fun x hx _ => fg G h x hx⟩
-  · intro G H _ _ f hf hH x hx
-    apply hf
-    rw [map_zero]
-    exact hH _ (map_div G H f x hx)
-  · intro G H _ _ f hf h
-    have : AddGroup.FG H := AddGroup.fg_of_surjective hf
-    exact ⟨this, fg H this⟩
+  · exact fun G _ h => ⟨fg G h, fun x hx _ => fg G h x hx⟩
+  · exact fun G H _ _ f hf hH x hx => hf ((hH _ (map_div G H f x hx)).trans (map_zero f).symm)
+  · exact fun G H _ _ f hf h => ⟨AddGroup.fg_of_surjective hf, fg H (AddGroup.fg_of_surjective hf)⟩
   · intro G Q _ _ f hf hk hQ
     have : AddGroup.FG G := by
       rw [← Module.Finite.iff_addGroup_fg]
@@ -72,7 +51,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_461591.main := by
         exact Module.Finite.fg_top
       · rw [top_inf_eq]
         have e : LinearMap.ker f.toIntLinearMap = AddSubgroup.toIntSubmodule f.ker := by
-          ext; simp [AddMonoidHom.mem_ker]
+          ext; simp
         rw [e, Submodule.fg_iff_addSubgroup_fg]
         exact (AddGroup.fg_iff_addSubgroup_fg _).1 hk
     exact ⟨this, fg G this⟩
@@ -90,10 +69,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_461591.main := by
         rw [zero_pow (by omega)] at hw
         exact z.ne_zero hw.symm
       exact ⟨Units.mk0 w w0, Units.ext (by simpa using hw)⟩
-    refine ⟨h, ?_, by simp, h _⟩
-    intro c
-    have := congrArg Units.val c
-    norm_num at this
+    exact ⟨h, by norm_num [Units.ext_iff], by simp, h _⟩
   · have h0 : (QuotientAddGroup.mk (1/2 : ℚ) : QModZ) ≠ 0 := by
       rw [Ne, QuotientAddGroup.eq_zero_iff, AddSubgroup.mem_zmultiples_iff]
       rintro ⟨k, hk⟩

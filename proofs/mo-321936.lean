@@ -131,45 +131,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_321936.main := by
       fin_cases i <;> apply (planeBall _ _ (by
           intro h
           have hh := congrFun h 0
-          norm_num at hh)).2
-      · change (1 / 2 : ℝ) ^ 2 < 1 ^ 2 + 1 ^ 2 + 1 ^ 2
-        norm_num
-      · change (1 / 2 : ℝ) ^ 2 < 1 ^ 2 + (-1) ^ 2 + (-1) ^ 2
-        norm_num
-      · change (1 / 2 : ℝ) ^ 2 < (-1) ^ 2 + 1 ^ 2 + (-1) ^ 2
-        norm_num
-      · change (1 / 2 : ℝ) ^ 2 < (-1) ^ 2 + (-1) ^ 2 + 1 ^ 2
-        norm_num
-    · let A : Matrix (Fin 4) (Fin 4) ℚ :=
-        !![1, 1, 1, -(1 / 2); 1, -1, -1, -(1 / 2);
-           -1, 1, -1, -(1 / 2); -1, -1, 1, -(1 / 2)]
-      suffices h : (A.map (Rat.castHom ℝ)).det ≠ 0 by
-        convert h using 2
-        apply Matrix.ext
-        intro i j
-        fin_cases i <;> fin_cases j <;>
-          first
-          | change (1 : ℝ) = ((1 : ℚ) : ℝ)
-            norm_num
-          | change (-1 : ℝ) = ((-1 : ℚ) : ℝ)
-            norm_num
-          | change -(1 / 2 : ℝ) = ((-(1 / 2) : ℚ) : ℝ)
-            norm_num
-      change ((Rat.castHom ℝ).mapMatrix A).det ≠ 0
-      rw [← RingHom.map_det]
-      apply (map_ne_zero (Rat.castHom ℝ)).2
-      rw [Matrix.det_succ_row_zero, Fin.sum_univ_four]
-      simp only [Matrix.det_fin_three, Matrix.submatrix_apply]
-      change (((-1 : ℚ) ^ 0 * (1) * (
-        (-1) * (-1) * (-(1 / 2)) - (-1) * (-(1 / 2)) * (1) - (-1) * (1) * (-(1 / 2))
-        + (-1) * (-(1 / 2)) * (-1) + (-(1 / 2)) * (1) * (1) - (-(1 / 2)) * (-1) * (-1))) +
-        ((-1 : ℚ) ^ 1 * (1) * (
-        (1) * (-1) * (-(1 / 2)) - (1) * (-(1 / 2)) * (1) - (-1) * (-1) * (-(1 / 2))
-        + (-1) * (-(1 / 2)) * (-1) + (-(1 / 2)) * (-1) * (1) - (-(1 / 2)) * (-1) * (-1))) +
-        ((-1 : ℚ) ^ 2 * (1) * (
-        (1) * (1) * (-(1 / 2)) - (1) * (-(1 / 2)) * (-1) - (-1) * (-1) * (-(1 / 2))
-        + (-1) * (-(1 / 2)) * (-1) + (-(1 / 2)) * (-1) * (-1) - (-(1 / 2)) * (1) * (-1))) +
-        ((-1 : ℚ) ^ 3 * (-(1 / 2)) * (
-        (1) * (1) * (1) - (1) * (-1) * (-1) - (-1) * (-1) * (1)
-        + (-1) * (-1) * (-1) + (-1) * (-1) * (-1) - (-1) * (1) * (-1)))) ≠ 0
+          norm_num at hh)).2 <;> norm_num <;> exact lt_add_of_lt_of_nonneg (by norm_num) (sq_nonneg _)
+    · simp [Matrix.det_succ_row_zero, Fin.sum_univ_succ, Fin.succAbove]
       norm_num

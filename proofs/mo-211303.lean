@@ -12,22 +12,23 @@ private theorem minors (z : Fin 6 → ℂ) (h : ∀ i, veroneseQ i z = 0) :
   have h4 := h 4
   have h5 := h 5
   simp only [veroneseQ, sub_eq_zero] at h0 h1 h2 h3 h4 h5
+  have sq : ∀ w : ℂ, ∃ r, r ^ 2 = w := fun w => IsAlgClosed.exists_pow_nat_eq w (by decide)
   by_cases A : z 0 = 0
   · by_cases B : z 1 = 0
     · have D : z 3 = 0 := by simpa [A] using h2.symm
       have E : z 4 = 0 := by simpa [A] using h1.symm
       have F : z 5 = 0 := by simpa [B] using h0.symm
-      obtain ⟨r, hr⟩ := IsAlgClosed.exists_pow_nat_eq (z 2) (n := 2) (by decide)
+      obtain ⟨r, hr⟩ := sq (z 2)
       refine ⟨![0, 0, r], ?_⟩
       funext i
       fin_cases i <;> simp [veronese2, A, B, D, E, F, hr]
-    · obtain ⟨r, hr⟩ := IsAlgClosed.exists_pow_nat_eq (z 1) (n := 2) (by decide)
+    · obtain ⟨r, hr⟩ := sq (z 1)
       have R : r ≠ 0 := by intro e; apply B; simpa [e] using hr.symm
       refine ⟨![z 3 / r, r, z 5 / r], ?_⟩
       funext i
       fin_cases i <;> simp [veronese2, hr] <;>
         field_simp <;> rw [hr] <;> first | linear_combination h2 | linear_combination h0 | linear_combination -h4
-  · obtain ⟨r, hr⟩ := IsAlgClosed.exists_pow_nat_eq (z 0) (n := 2) (by decide)
+  · obtain ⟨r, hr⟩ := sq (z 0)
     have R : r ≠ 0 := by intro e; apply A; simpa [e] using hr.symm
     refine ⟨![r, z 3 / r, z 4 / r], ?_⟩
     funext i
@@ -64,28 +65,15 @@ private theorem planeDim (a b c : ℂ) :
     intro v
     change E v ∈ LinearMap.ker _ 
     rw [planeKernel]
-    by_cases hb : b = 0
-    · by_cases ha : a = 0
-      · simp [E, hb, ha]
-      · simp [E, hb, ha]
-        field_simp [ha] <;> ring
-    · simp [E, hb]
-      field_simp [hb] <;> ring
+    by_cases hb : b = 0 <;> by_cases ha : a = 0 <;> simp [E, hb, ha] <;> try field_simp <;> try ring
   refine ⟨E.codRestrict K hE, ?_⟩
   intro x y h
   have hh : E x = E y := congrArg Subtype.val h
-  funext k
-  by_cases hb : b = 0
-  · by_cases ha : a = 0
-    · fin_cases k
-      · simpa [E, hb, ha] using congrFun hh 0
-      · simpa [E, hb, ha] using congrFun hh 1
-    · fin_cases k
-      · simpa [E, hb, ha] using congrFun hh 0
-      · simpa [E, hb, ha] using congrFun hh 3
-  · fin_cases k
-    · simpa [E, hb] using congrFun hh 1
-    · simpa [E, hb] using congrFun hh 3
+  have h0 := congrFun hh 0
+  have h1 := congrFun hh 1
+  have h3 := congrFun hh 3
+  by_cases hb : b = 0 <;> by_cases ha : a = 0 <;> simp [E, hb, ha] at h0 h1 h3 <;>
+    funext k <;> fin_cases k <;> assumption
 
 theorem OMA.solution : type_of% @OMA.S_mo_211303.main := by
   refine ⟨by decide, ⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
@@ -96,12 +84,9 @@ theorem OMA.solution : type_of% @OMA.S_mo_211303.main := by
     have h1 : c 1 = 0 := by simpa [Fin.sum_univ_succ, veroneseQ] using H 0 2
     have h2 : c 2 = 0 := by simpa [Fin.sum_univ_succ, veroneseQ] using H 0 1
     fin_cases i
-    · exact h0
-    · exact h1
-    · exact h2
-    · simpa [Fin.sum_univ_succ, veroneseQ, h0, h1, h2] using H 3 4
-    · simpa [Fin.sum_univ_succ, veroneseQ, h0, h1, h2] using H 3 5
-    · simpa [Fin.sum_univ_succ, veroneseQ, h0, h1, h2] using H 4 5
+    exacts [h0, h1, h2, by simpa [Fin.sum_univ_succ, veroneseQ, h0, h1, h2] using H 3 4,
+      by simpa [Fin.sum_univ_succ, veroneseQ, h0, h1, h2] using H 3 5,
+      by simpa [Fin.sum_univ_succ, veroneseQ, h0, h1, h2] using H 4 5]
   · intro z
     refine ⟨minors z, ?_⟩
     rintro ⟨v, rfl⟩ i
@@ -117,7 +102,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_211303.main := by
       intro h
       have hd := planeDim a b c
       rw [h, finrank_bot] at hd
-      exact (by decide : ¬ (2 ≤ 0)) hd
+      omega
   · let K := LinearMap.ker (Matrix.toLin' (veronesePlaneMat 1 1 0))
     apply le_antisymm _ (planeDim 1 1 0)
     let f : K →ₗ[ℂ] (Fin 2 → ℂ) :=
@@ -132,13 +117,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_211303.main := by
       apply Subtype.ext
       funext i
       fin_cases i
-      · exact h0
-      · change x.val 1 = y.val 1
-        linear_combination hx.2.1 - hy.2.1 - h0
-      · exact hx.1.trans hy.1.symm
-      · exact h3
-      · exact hx.2.2.1.trans hy.2.2.1.symm
-      · exact hx.2.2.2.trans hy.2.2.2.symm
+      exacts [h0, by change x.val 1 = y.val 1; linear_combination hx.2.1 - hy.2.1 - h0,
+        hx.1.trans hy.1.symm, h3, hx.2.2.1.trans hy.2.2.1.symm, hx.2.2.2.trans hy.2.2.2.symm]
     simpa using LinearMap.finrank_le_finrank_of_injective hf
   · ext i j
     fin_cases i <;> fin_cases j <;> rfl
@@ -151,12 +131,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_211303.main := by
     obtain ⟨h0, h1, h2, h3, h4, h5⟩ := hv
     funext i
     fin_cases i
-    · change v 0 = 0
-      linear_combination (h1 + h2 - h0) / 2
-    · change v 1 = 0
-      linear_combination (h0 + h2 - h1) / 2
-    · change v 2 = 0
-      linear_combination (h0 + h1 - h2) / 2
-    · exact h3
-    · exact h4
-    · exact h5
+    exacts [by change v 0 = 0; linear_combination (h1 + h2 - h0) / 2,
+      by change v 1 = 0; linear_combination (h0 + h2 - h1) / 2,
+      by change v 2 = 0; linear_combination (h0 + h1 - h2) / 2, h3, h4, h5]

@@ -1,27 +1,33 @@
 import OMAStatements.S_mo_294089
-import Mathlib
+
+open OMA.S_mo_294089
 
 theorem OMA.solution : type_of% @OMA.S_mo_294089.main := by
   refine ⟨?_, ?_, ?_⟩
   · intro k K V G _ _ _ _ _ _ _ ρ
     refine ⟨?_, ?_, ?_⟩
-    · rw [map_one]; exact LinearMap.baseChange_id
-    · intro g h; rw [map_mul]; exact LinearMap.baseChange_comp (A := K) (ρ h) (ρ g)
-    · let b := Module.finBasis k V
-      rw [Module.finrank_eq_card_basis (b.baseChange K), Module.finrank_eq_card_basis b]; simp
+    · rw [map_one]
+      simp
+      rfl
+    · intro g h
+      rw [map_mul]
+      change ((ρ g).comp (ρ h)).baseChange K = _
+      exact LinearMap.baseChange_comp _ _
+    · exact Module.finrank_baseChange
   · intro K V G _ _ _ _ ρ χ p q
     refine ⟨?_, ?_, ?_⟩
-    · ext v; simp [map_one]
+    · simpa using (show (1 : V →ₗ[K] V) = LinearMap.id from rfl)
     · intro g h
+      rw [map_mul, map_mul, mul_zpow, Units.val_mul]
+      change (_ • (ρ g).comp (ρ h)) = _
       ext v
-      simp only [LinearMap.smul_apply, LinearMap.comp_apply, map_mul, mul_zpow, Units.val_mul,
-        map_smul, smul_smul, Module.End.mul_apply]
-      ring_nf
+      simp [LinearMap.comp_apply, map_smul, smul_smul, mul_comm]
     · intro g
-      ext v
-      simp only [LinearMap.smul_apply, smul_smul, zpow_add, Units.val_mul]
-      rw [mul_comm]
-  · intro K V W G _ _ _ _ _ _ ρ σ e heq v
+      rw [smul_smul, zpow_add, Units.val_mul, mul_comm]
+  · intro K V W G _ _ _ _ _ _ ρ σ e equiv v
     constructor
-    · intro hv g; rw [← heq g v, hv g]
-    · intro hw g; apply e.injective; rw [heq g v, hw g]
+    · intro hv g
+      rw [← equiv, hv g]
+    · intro hv g
+      apply e.injective
+      rw [equiv, hv g]

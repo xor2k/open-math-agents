@@ -39,7 +39,8 @@ theorem energy (L gamma d₀ : ℝ) (a s D u : ℝ → ℝ) (hL : 0 ≤ L) (ha :
   have da : ∀ x, HasDerivAt a (deriv a x) x := fun x => (ha.differentiable (by norm_num) x).hasDerivAt
   have dw : ∀ x, HasDerivAt (fun y => D y * deriv u y) (deriv (fun y => D y * deriv u y) x) x := fun x => (hw.differentiable (by norm_num) x).hasDerivAt
   have dau : ∀ x, deriv (fun y => a y * u y) x = deriv a x * u x + a x * deriv u x := fun x => ((da x).mul (du x)).deriv
-  have key : (∫ x in (0 : ℝ)..L, u x * (-deriv (fun y => a y * u y) x + s x * u x + deriv (fun y => D y * deriv u y) x) = ∫ x in (0 : ℝ)..L, ((s x - (1 / 2 : ℝ) * deriv a x) * (u x) ^ 2 - D x * (deriv u x) ^ 2)) := by
+  refine (and_iff_left_of_imp fun key h1 h2 => ?_).2 ?_
+  on_goal 2 =>
     simp only [dau]
     let F := fun x => -(1/2 : ℝ) * (a x * u x ^ 2) + u x * (D x * deriv u x)
     let F' := fun x => -(1/2 : ℝ) * (deriv a x * u x ^ 2 + a x * (2 * u x * deriv u x)) + (deriv u x * (D x * deriv u x) + u x * deriv (fun y => D y * deriv u y) x)
@@ -54,19 +55,14 @@ theorem energy (L gamma d₀ : ℝ) (a s D u : ℝ → ℝ) (hL : 0 ≤ L) (ha :
       simp [F, u0, uL]
     rw [← sub_eq_zero, ← intervalIntegral.integral_sub, ← h0]
     · congr 1; funext x; simp only [F']; ring
-    · exact Continuous.intervalIntegrable (by fun_prop) _ _
-    · exact Continuous.intervalIntegrable (by fun_prop) _ _
-  refine ⟨key, fun h1 h2 => ?_⟩
   rw [key, ← intervalIntegral.integral_const_mul, ← intervalIntegral.integral_const_mul, ← intervalIntegral.integral_sub]
-  · apply intervalIntegral.integral_mono_on hL
-    · exact Continuous.intervalIntegrable (by fun_prop) _ _
-    · exact Continuous.intervalIntegrable (by fun_prop) _ _
-    · intro x hx
-      have A := mul_le_mul_of_nonneg_right (h1 x hx) (sq_nonneg (u x))
-      have B := mul_le_mul_of_nonneg_right (h2 x hx) (sq_nonneg (deriv u x))
-      linarith
-  · exact Continuous.intervalIntegrable (by fun_prop) _ _
-  · exact Continuous.intervalIntegrable (by fun_prop) _ _
+  apply intervalIntegral.integral_mono_on hL
+  rotate_left 2
+  · intro x hx
+    have A := mul_le_mul_of_nonneg_right (h1 x hx) (sq_nonneg (u x))
+    have B := mul_le_mul_of_nonneg_right (h2 x hx) (sq_nonneg (deriv u x))
+    linarith
+  all_goals exact Continuous.intervalIntegrable (by fun_prop) _ _
 
 end OMA_H_S
 

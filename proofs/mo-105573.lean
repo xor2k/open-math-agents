@@ -1,91 +1,88 @@
 import OMAStatements.S_mo_105573
-import Mathlib
+import Mathlib.Analysis.SpecialFunctions.Pow.Asymptotics
 
-open OMA.S_mo_105573
+open OMA.S_mo_105573 Filter Set
+open scoped Topology
+
+private theorem scaleDeriv (l t : ℝ) :
+    HasDerivAt (einsteinScale l) (-2 * l) t := by
+  have h : (0 : ℝ) - 2 * l * 1 = -2 * l := by ring
+  rw [← h]
+  exact (hasDerivAt_const t (1 : ℝ)).sub
+    ((hasDerivAt_id t).const_mul (2 * l))
 
 theorem OMA.solution : type_of% @OMA.S_mo_105573.main := by
-  have hsd : ∀ (lam t : ℝ), HasDerivAt (einsteinScale lam) (-2 * lam) t := fun lam t => by
-    unfold einsteinScale
-    have h := ((hasDerivAt_id' t).const_mul (2 * lam)).const_sub 1
-    have hv : -(2 * lam * 1) = -2 * lam := by ring
-    rwa [hv] at h
   refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) Exact Einstein Ricci flow ODEs: g' = -2λ, V' = -R V, R' = (2/3) R²
-    intro lam V₀ t hs
-    have hV : HasDerivAt (einsteinVol lam V₀) (-(einsteinScal lam t * einsteinVol lam V₀ t)) t := by
-      unfold einsteinVol einsteinScal
-      have hp := ((hsd lam t).rpow_const (p := (3 : ℝ) / 2) (Or.inl hs.ne')).mul_const V₀
-      have hpow : (einsteinScale lam t) ^ ((3 : ℝ) / 2) =
-          einsteinScale lam t * (einsteinScale lam t) ^ ((3 : ℝ) / 2 - 1) := by
-        conv_lhs => rw [show (3 : ℝ) / 2 = 1 + ((3 : ℝ) / 2 - 1) by ring]
-        rw [Real.rpow_add hs, Real.rpow_one]
-      have hv : (-2 * lam) * ((3 : ℝ) / 2) * (einsteinScale lam t) ^ ((3 : ℝ) / 2 - 1) * V₀ =
-          -(3 * lam / einsteinScale lam t * ((einsteinScale lam t) ^ ((3 : ℝ) / 2) * V₀)) := by
-        rw [hpow]; field_simp [hs.ne']
-      rwa [hv] at hp
-    have hR : HasDerivAt (einsteinScal lam) ((2 / 3 : ℝ) * (einsteinScal lam t) ^ 2) t := by
-      unfold einsteinScal
-      have h := (hasDerivAt_const t (3 * lam)).fun_div (hsd lam t) hs.ne'
-      have hv : (0 * einsteinScale lam t - 3 * lam * (-2 * lam)) / (einsteinScale lam t) ^ 2 =
-          (2 / 3 : ℝ) * (3 * lam / einsteinScale lam t) ^ 2 := by
-        field_simp [hs.ne']; ring
-      rwa [hv] at h
-    exact ⟨hsd lam t, hV, hR⟩
-  · -- (2) S³ (λ > 0): finite-time extinction at T = 1 / (2 λ)
-    intro lam V₀ hlam hV₀
-    set T : ℝ := 1 / (2 * lam)
-    have hpos : ∀ t : ℝ, 0 ≤ t → t < T → 0 < einsteinScale lam t := fun t _ ht => by
-      unfold einsteinScale; dsimp only [T] at ht
-      have := (lt_div_iff₀ (by positivity : 0 < 2 * lam)).mp ht
-      linarith
-    have hs_tend0 : Filter.Tendsto (einsteinScale lam) (nhdsWithin T (Set.Iio T))
-        (nhdsWithin 0 (Set.Ioi 0)) := by
-      rw [tendsto_nhdsWithin_iff]
-      refine ⟨?_, ?_⟩
-      · have hc : Continuous (einsteinScale lam) := by unfold einsteinScale; fun_prop
-        have hT0 : einsteinScale lam T = 0 := by
-          unfold einsteinScale; dsimp only [T]; field_simp [hlam.ne']; ring
-        simpa [hT0] using (hc.continuousAt (x := T)).tendsto.mono_left nhdsWithin_le_nhds
-      · filter_upwards [self_mem_nhdsWithin] with t ht
-        change 0 < einsteinScale lam t
-        unfold einsteinScale; dsimp only [T] at ht
-        have := (lt_div_iff₀ (by positivity : 0 < 2 * lam)).mp ht
-        linarith
-    have hV0 : Filter.Tendsto (einsteinVol lam V₀) (nhdsWithin T (Set.Iio T)) (nhds 0) := by
-      unfold einsteinVol
-      have hrp : Filter.Tendsto (fun x : ℝ => x ^ ((3 : ℝ) / 2)) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-        have hc := Real.continuousAt_rpow_const 0 ((3 : ℝ) / 2) (Or.inr (by norm_num))
-        simpa [Real.zero_rpow (by norm_num : (3 : ℝ) / 2 ≠ 0)] using hc.tendsto.mono_left nhdsWithin_le_nhds
-      have hcomp := (hrp.comp hs_tend0).mul_const V₀
-      simpa [Function.comp_def] using hcomp
-    have hRtop : Filter.Tendsto (einsteinScal lam) (nhdsWithin T (Set.Iio T)) Filter.atTop := by
-      unfold einsteinScal
-      have hinv := tendsto_inv_nhdsGT_zero.comp hs_tend0
-      have hm := Filter.Tendsto.const_mul_atTop (by linarith : 0 < 3 * lam) hinv
-      exact hm.congr fun t => by simp [div_eq_mul_inv]
-    exact ⟨hpos, hV0, hRtop⟩
-  · -- (3) ℝ³ (λ = 0): stationary
-    intro V₀ t; exact ⟨by simp [einsteinScale], by simp [einsteinVol, einsteinScale], by simp [einsteinScal]⟩
-  · -- (4) ℍ³ (λ < 0): immortal expansion
-    intro lam V₀ hlam hV₀
-    have hge1 : ∀ t : ℝ, 0 ≤ t → 1 ≤ einsteinScale lam t := fun t ht => by
-      unfold einsteinScale; nlinarith
-    have hs_top : Filter.Tendsto (einsteinScale lam) Filter.atTop Filter.atTop := by
+  · intro l v t hp
+    refine ⟨scaleDeriv l t, ?_, ?_⟩
+    · have he : -2 * l * ((3 : ℝ) / 2) *
+          einsteinScale l t ^ ((3 : ℝ) / 2 - 1) * v =
+          -(einsteinScal l t * einsteinVol l v t) := by
+        unfold einsteinScal einsteinVol
+        rw [Real.rpow_sub hp, Real.rpow_one]
+        ring
+      rw [← he]
+      exact ((scaleDeriv l t).rpow_const (Or.inl hp.ne')).mul_const v
+    · have he : (0 * einsteinScale l t - 3 * l * (-2 * l)) /
+          einsteinScale l t ^ 2 = (2 / 3 : ℝ) * (einsteinScal l t) ^ 2 := by
+        unfold einsteinScal
+        ring
+      rw [← he]
+      exact (hasDerivAt_const t (3 * l)).div (scaleDeriv l t) hp.ne'
+  · intro l v hl hv
+    let T : ℝ := 1 / (2 * l)
+    have hden : 0 < 2 * l := by positivity
+    have hz : einsteinScale l T = 0 := by
+      dsimp [einsteinScale, T]
+      field_simp
+      <;> ring
+    have hpos : ∀ t < T, 0 < einsteinScale l t := by
+      intro t ht
+      have hh := (lt_div_iff₀ hden).mp ht
       unfold einsteinScale
-      have hm := Filter.Tendsto.const_mul_atTop (by linarith : 0 < -2 * lam) Filter.tendsto_id
-      have hadd := hm.atTop_add (tendsto_const_nhds (x := (1 : ℝ)))
-      exact hadd.congr fun t => by simp only [id_eq]; ring
-    have hVtop : Filter.Tendsto (einsteinVol lam V₀) Filter.atTop Filter.atTop := by
-      unfold einsteinVol
-      have hrp := (tendsto_rpow_atTop (by norm_num : (0 : ℝ) < (3 : ℝ) / 2)).comp hs_top
-      have hm := Filter.Tendsto.atTop_mul_const hV₀ hrp
-      exact hm.congr fun t => rfl
-    have hR0 : Filter.Tendsto (einsteinScal lam) Filter.atTop (nhds 0) := by
-      unfold einsteinScal
-      have hinv := tendsto_inv_atTop_zero.comp hs_top
-      simpa [Function.comp_def, div_eq_mul_inv] using hinv.const_mul (3 * lam)
-    exact ⟨hge1, hVtop, hR0⟩
-  · -- (5) S² × ℝ product neckpinch
-    intro lam t
-    refine ⟨(hsd lam t).prodMk (hasDerivAt_const t (1 : ℝ)), fun hlam => ?_⟩
-    unfold einsteinScale; field_simp [hlam.ne']; ring
+      nlinarith
+    change (∀ t : ℝ, 0 ≤ t → t < T → 0 < einsteinScale l t) ∧
+      Tendsto (einsteinVol l v) (𝓝[<] T) (𝓝 0) ∧
+      Tendsto (einsteinScal l) (𝓝[<] T) atTop
+    have hs : Tendsto (einsteinScale l) (𝓝[<] T) (𝓝 0) := by
+      rw [← hz]
+      exact (scaleDeriv l T).continuousAt.continuousWithinAt
+    refine ⟨fun t _ ht => hpos t ht, ?_, ?_⟩
+    · change Tendsto (fun t => (einsteinScale l t) ^ ((3 : ℝ) / 2) * v) (𝓝[<] T) (𝓝 0)
+      simpa [Real.zero_rpow (by norm_num : (3 : ℝ) / 2 ≠ 0)] using
+        (hs.rpow_const (p := (3 : ℝ) / 2) (Or.inr (by norm_num))).mul_const v
+    · have hs' : Tendsto (einsteinScale l) (𝓝[<] T) (𝓝[>] (0 : ℝ)) := by
+        refine tendsto_nhdsWithin_iff.mpr ⟨hs, ?_⟩
+        filter_upwards [self_mem_nhdsWithin (s := Iio T) (a := T)] with t ht
+        exact hpos t ht
+      change Tendsto (fun t => 3 * l / einsteinScale l t) (𝓝[<] T) atTop
+      simpa [div_eq_mul_inv] using
+        (tendsto_inv_nhdsGT_zero.comp hs').const_mul_atTop (by positivity : 0 < 3 * l)
+  · intro v t
+    simp [einsteinScale, einsteinVol, einsteinScal]
+  · intro l v hl hv
+    have hc : 0 < -2 * l := by nlinarith
+    have hs : Tendsto (einsteinScale l) atTop atTop := by
+      refine tendsto_atTop.2 (fun b => ?_)
+      filter_upwards [eventually_ge_atTop ((b - 1) / (-2 * l))] with t ht
+      have hh := (div_le_iff₀ hc).mp ht
+      unfold einsteinScale
+      nlinarith
+    refine ⟨?_, ?_, ?_⟩
+    · intro t ht
+      have hm := mul_nonneg hc.le ht
+      unfold einsteinScale
+      nlinarith
+    · change Tendsto (fun t => (einsteinScale l t) ^ ((3 : ℝ) / 2) * v) atTop atTop
+      simpa [mul_comm] using
+        ((tendsto_rpow_atTop (by norm_num : 0 < (3 : ℝ) / 2)).comp hs).const_mul_atTop hv
+    · change Tendsto (fun t => 3 * l / einsteinScale l t) atTop (𝓝 0)
+      simpa [div_eq_mul_inv] using
+        (tendsto_inv_atTop_zero.comp hs).const_mul (3 * l)
+  · intro l t
+    refine ⟨(scaleDeriv l t).prodMk (hasDerivAt_const t (1 : ℝ)), ?_⟩
+    intro hl
+    have hd : 2 * l ≠ 0 := by positivity
+    unfold einsteinScale
+    field_simp
+    <;> ring

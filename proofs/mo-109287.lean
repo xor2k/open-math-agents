@@ -1,24 +1,29 @@
 import OMAStatements.S_mo_109287
 
-/-!
-Source: https://mathoverflow.net/questions/109287
-Credit: @Kay0k1
-
-Algebraic model for one decoration change over characteristic two. A square-zero correction H yields an involutive chain isomorphism for the perturbed differential D+HD+DH when HDH vanishes. No identification of geometric Floer data.
--/
+open OMA.S_mo_109287
 
 theorem OMA.solution : type_of% @OMA.S_mo_109287.main := by
-  intro R _ _ D H dd hh hdh E
-  have two : (2 : R) = 0 := by simpa using (CharP.cast_eq_zero R 2)
-  have twice (x : R) : x+x = 0 := by rw [← two_mul, two, zero_mul]
-  have inv : (1+H)*(1+H) = 1 := by
-    rw [add_mul, one_mul, mul_add, mul_one, hh, add_zero, add_assoc, twice, add_zero]
-  have eq : E = (1+H)*D*(1+H) := by
-    dsimp [E]
-    rw [add_mul, one_mul, mul_add, mul_one, add_mul, hdh, add_zero]
-  refine ⟨inv, ?_, ?_⟩
-  · rw [eq, mul_assoc ((1+H)*D), inv, mul_one]
-  · rw [eq]
+  intro R _ _ D H hD hH hHDH
+  dsimp only
+  let A := 1 + H
+  have h2 : (2 : R) = 0 := CharP.cast_eq_zero R 2
+  have hA : A * A = 1 := by
     calc
-      _ = (1+H)*D*((1+H)*(1+H))*D*(1+H) := by simp only [mul_assoc]
-      _ = 0 := by rw [inv, mul_one, mul_assoc (1+H) D D, dd, mul_zero, zero_mul]
+      A * A = 1 + (2 : R) * H + H * H := by
+        dsimp [A]
+        noncomm_ring
+      _ = 1 := by simp [h2, hH]
+  have hE : D + H * D + D * H = A * D * A := by
+    calc
+      _ = D + H * D + D * H + H * D * H := by rw [hHDH, add_zero]
+      _ = A * D * A := by
+        dsimp [A]
+        noncomm_ring
+  change A * A = 1 ∧ A * D = _ * A ∧ _ = 0
+  rw [hE]
+  refine ⟨hA, ?_, ?_⟩
+  · rw [mul_assoc (A * D) A A, hA, mul_one]
+  · calc
+      (A * D * A) * (A * D * A) = A * (D * ((A * A) * D)) * A := by
+        simp only [mul_assoc]
+      _ = 0 := by simp [hA, hD]
