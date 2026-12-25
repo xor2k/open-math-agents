@@ -1,27 +1,24 @@
 import OMAStatements.S_mo_374886
 import Mathlib
 
-namespace OMA.P_mo_374886
-
-open OMA.S_mo_374886
-
-end OMA.P_mo_374886
-
-open OMA.P_mo_374886 OMA.S_mo_374886 in
 theorem OMA.solution : type_of% @OMA.S_mo_374886.main := by
   intro w r d u g p q b
-  have h1 : tbFront w (r + 1) = tbFront w r - 1 := by unfold tbFront; ring
-  have h2 : rotFront (d + 2) u = rotFront d u + 1 := by unfold rotFront; omega
-  have h3 : rotFront d (u + 2) = rotFront d u - 1 := by unfold rotFront; omega
-  refine ⟨⟨h1, h2, h3⟩, ⟨by rw [h1, h2]; omega, by rw [h1, h3]; omega⟩, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
-  · intro hok
-    unfold BennequinOK at hok ⊢
-    rw [h1, h2, h3]
-    constructor <;> (cases abs_cases (rotFront d u) <;> cases abs_cases (rotFront d u + 1) <;>
-      cases abs_cases (rotFront d u - 1) <;> omega)
-  · intro hok; unfold BennequinOK at hok; linarith [abs_nonneg (rotFront d u)]
-  · unfold tbFront rotFront; norm_num
-  · unfold tbFront rotFront; norm_num
-  · unfold tbFront rotFront; norm_num
-  · ring
-  · exact ⟨by ring, fun hb => by subst hb; ring⟩
+  have h1 : (d + 2 - u) / 2 = (d - u) / 2 + 1 := by omega
+  have h2 : (d - (u + 2)) / 2 = (d - u) / 2 - 1 := by omega
+  simp only [OMA.S_mo_374886.BennequinOK, OMA.S_mo_374886.tbFront,
+    OMA.S_mo_374886.rotFront, h1, h2]
+  generalize (d - u) / 2 = x
+  refine ⟨⟨by ring, by trivial⟩, ⟨by omega, by omega⟩, ?_, ?_, by norm_num, by norm_num,
+    by norm_num, by ring, by ring, ?_⟩
+  · intro h
+    have h3 : |x + 1| ≤ |x| + 1 := by
+      simpa using abs_add_le x 1
+    have h4 : |x - 1| ≤ |x| + 1 := by
+      simpa [sub_eq_add_neg] using abs_add_le x (-1)
+    constructor <;> linarith
+  · intro h
+    have := abs_nonneg x
+    linarith
+  · intro h
+    subst h
+    ring

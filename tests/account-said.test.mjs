@@ -79,11 +79,12 @@ test("my page: no zero for what could not be read", () => {
   assert.match(w, /const helped = p\?\.contributed \?\? \[\];/);
 });
 
-test("the 14-day box alone: said beside it, and in the answer, which is all the route can give; what is stored is as before", () => {
+test("the 14-day box alone: said beside it, and in the answer; what is stored is as before", () => {
   const box = read("components/AccountMail.tsx"), route = read("app/api/account/mail/route.ts"), late = box.slice(box.indexOf("function AlsoLate"));
-  const beside = "It works only when the first box is ticked too.", answer = "Saved: no more emails about your pull requests and proofs. Any other email box works only when the first one is ticked.";
+  const beside = "It works only when the first box is ticked too.", said = [...box.match(/const NOTES[^=]*= \{([\s\S]*?)\n\};/)[1].matchAll(/N\("([^"]+)"\)/g)].map((m) => m[1]);
   assert.ok(late.includes(`tx("${beside}")`));
-  assert.ok(box.includes(`off: N("${answer}")`));
-  for (const s of [beside, answer]) for (const [l, words] of LANG_FILES) assert.ok(words[s], `${l}: ${s}`);
-  assert.match(route, /setAccepted\(me\.account\.account, ticked\)[\s\S]*setWaiting\(me\.account\.account, ticked && form\.get\("waiting"\) === "1"\)[\s\S]*\? \(ticked \? "on" : "off"\) : "unavailable"/);
+  assert.ok(said.some((s) => s.includes("stays off: it works only when the first box is ticked too.")));
+  for (const s of [beside, ...said]) for (const [l, words] of LANG_FILES) assert.ok(words[s], `${l}: ${s}`);
+  // (every combination and its answer: tests/bugs25.test.mjs)
+  assert.match(route, /setAccepted\(me\.account\.account, ticked\)[\s\S]*setWaiting\(me\.account\.account, ticked && form\.get\("waiting"\) === "1"\)/);
 });

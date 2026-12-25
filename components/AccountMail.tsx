@@ -12,7 +12,16 @@ const NOTES: Record<string, string> = {
   login_again: N("Nothing was changed: this needs your password, or a login with GitHub or Google less than 15 minutes ago."),
   removed: N("Your address is removed."),
   on: N("Saved: you will get an email when your pull requests and proofs are accepted."),
-  off: N("Saved: no more emails about your pull requests and proofs. Any other email box works only when the first one is ticked."),
+  off: N("Saved: no more emails about your pull requests and proofs."),
+  // where the 14-day box is shown, what was saved of both
+  both: N("Saved: you will get an email when your pull requests and proofs are accepted, and at most one a week when something you sent over 14 days ago still waits."),
+  first: N("Saved: you will get an email when your pull requests and proofs are accepted, and none about a long wait."),
+  neither: N("Saved: no emails about your pull requests and proofs, neither when they are accepted nor about a long wait."),
+  late_alone: N("Saved, but the email about a long wait stays off: it works only when the first box is ticked too. You will get no emails about your pull requests and proofs."),
+  half_on: N("Half saved: you will get an email when your pull requests and proofs are accepted, but the box about a long wait could not be saved. Please try again in a few minutes."),
+  half_off: N("Saved: no more emails about your pull requests and proofs. The box about a long wait could not be saved, but it does nothing while the first one is not ticked."),
+  shorts_fail: N("The box about shorter versions could not be saved. The other boxes are saved. Please try again in a few minutes."),
+  first_only: N("Only the first box could be saved. Please try again in a few minutes."),
 };
 
 /** Where accounts have no password (AUTH_PASSWORDS off), none is asked for. */

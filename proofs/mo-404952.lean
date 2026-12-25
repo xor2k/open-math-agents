@@ -1,78 +1,58 @@
 import OMAStatements.S_mo_404952
+import Mathlib
 
-open OMA.S_mo_404952
+namespace OMA_Helpers
+open CategoryTheory MonoidalCategory Opposite
 
-open CategoryTheory MonoidalCategory Functor Functor.LaxMonoidal Functor.OplaxMonoidal Opposite
+noncomputable def opCore {C E : Type} [Category C] [Category E] [MonoidalCategory C]
+    [MonoidalCategory E] (F : C ⥤ E) [F.Monoidal] : F.op.CoreMonoidal where
+  εIso := (Functor.Monoidal.εIso F).symm.op
+  μIso X Y := (Functor.Monoidal.μIso F X.unop Y.unop).symm.op
+  μIso_hom_natural_left f Z := Quiver.Hom.unop_inj (by simp)
+  μIso_hom_natural_right Z f := Quiver.Hom.unop_inj (by simp)
+  associativity X Y Z := Quiver.Hom.unop_inj (by simp)
+  left_unitality X := Quiver.Hom.unop_inj (by simp)
+  right_unitality X := Quiver.Hom.unop_inj (by simp)
 
-namespace OMA.P_mo_404952
+noncomputable instance opMon {C E : Type} [Category C] [Category E] [MonoidalCategory C]
+    [MonoidalCategory E] (F : C ⥤ E) [F.Monoidal] : F.op.Monoidal := (opCore F).toMonoidal
 
-universe v₁ v₂
+noncomputable instance opBr {C E : Type} [Category C] [Category E] [MonoidalCategory C]
+    [SymmetricCategory C] [MonoidalCategory E] [SymmetricCategory E]
+    (F : C ⥤ E) [F.Braided] : F.op.Braided where
+  braided X Y := Quiver.Hom.unop_inj (by
+    change F.map (β_ Y.unop X.unop).hom ≫ Functor.OplaxMonoidal.δ F X.unop Y.unop =
+      Functor.OplaxMonoidal.δ F Y.unop X.unop ≫ (β_ (F.obj Y.unop) (F.obj X.unop)).hom
+    simp [Functor.map_braiding])
 
-variable {C E : Type} [Category.{v₁} C] [Category.{v₂} E] [MonoidalCategory C] [MonoidalCategory E]
+theorem symm_op {C : Type} [Category C] [MonoidalCategory C] [SymmetricCategory C]
+    (X Y : Cᵒᵖ) : (β_ X Y).hom ≫ (β_ Y X).hom = 𝟙 (X ⊗ Y) :=
+  Quiver.Hom.unop_inj (SymmetricCategory.symmetry X.unop Y.unop)
 
-instance opMonoidal (F : C ⥤ E) [F.Monoidal] : F.op.Monoidal :=
-  Functor.CoreMonoidal.toMonoidal
-    { εIso := (Functor.Monoidal.εIso F).symm.op
-      μIso := fun X Y => (Functor.Monoidal.μIso F X.unop Y.unop).symm.op
-      μIso_hom_natural_left := fun f X' => Quiver.Hom.unop_inj (by
-        simpa using (δ_natural_left F f.unop X'.unop).symm)
-      μIso_hom_natural_right := fun X' f => Quiver.Hom.unop_inj (by
-        simpa using (δ_natural_right F X'.unop f.unop).symm)
-      associativity := fun X Y Z => Quiver.Hom.unop_inj (by
-        simpa using OplaxMonoidal.associativity_inv F X.unop Y.unop Z.unop)
-      left_unitality := fun X => Quiver.Hom.unop_inj (by
-        simp)
-      right_unitality := fun X => Quiver.Hom.unop_inj (by
-        simp) }
+end OMA_Helpers
 
-instance opBraided [BraidedCategory C] [BraidedCategory E] (F : C ⥤ E) [F.Braided] : F.op.Braided :=
-  { opMonoidal F with
-    braided := fun X Y => Quiver.Hom.unop_inj (by
-      have key : ∀ P Q : C, F.map (β_ P Q).hom ≫ δ F Q P = δ F P Q ≫ (β_ (F.obj P) (F.obj Q)).hom := by
-        intro P Q
-        rw [← cancel_epi (μ F P Q), Functor.LaxBraided.braided_assoc, Functor.Monoidal.μ_δ,
-          Functor.Monoidal.μ_δ_assoc, Category.comp_id]
-      exact key Y.unop X.unop) }
-
-instance opSymm [SymmetricCategory C] : SymmetricCategory Cᵒᵖ where
-  symmetry X Y := Quiver.Hom.unop_inj (by
-    change (β_ X.unop Y.unop).hom ≫ (β_ Y.unop X.unop).hom = 𝟙 _
-    exact SymmetricCategory.symmetry _ _)
-
-end OMA.P_mo_404952
-
-open OMA.P_mo_404952 in
+open CategoryTheory MonoidalCategory Opposite in
 theorem OMA.solution : type_of% @OMA.S_mo_404952.main := by
   intro C E _ _ _ _ _ _ DX DY upper _ lower proj L adj
-  let _ : SymmetricCategory (Monoidal.Transported DX) :=
-    SymmetricCategory.ofFaithful (Monoidal.equivalenceTransported DX).inverse
-  let _ : upper.op.Braided := opBraided upper
-  refine ⟨fun M N => rfl, fun M N => ?_, ?_, ?_⟩
-  · exact SymmetricCategory.symmetry M N
-  · intro M
-    let A : C := (DX.inverse.obj M).unop
-    refine ⟨(DX.inverse ⋙ (L A).op ⋙ DX.functor : C ⥤ C), ⟨?_⟩⟩
-    let h := (DX.symm.toAdjunction.comp ((adj A).op.comp DX.toAdjunction))
-    refine h.ofNatIsoLeft (NatIso.ofComponents (fun N => Iso.refl _) (fun f => ?_))
-    simp only [Iso.refl_hom]
-    exact (Category.comp_id _).trans (Category.id_comp _).symm
-  · let pull : Monoidal.Transported DX ⥤ Monoidal.Transported DY :=
-      (Monoidal.equivalenceTransported DX).inverse ⋙ upper.op ⋙ (Monoidal.equivalenceTransported DY).functor
-    let push : Monoidal.Transported DY ⥤ Monoidal.Transported DX :=
-      (DY.inverse ⋙ lower.op ⋙ DX.functor : E ⥤ C)
-    refine ⟨pull, push, ⟨Iso.refl _⟩, ⟨Iso.refl _⟩, ⟨inferInstance⟩, ?_⟩
-    intro M N
-    let A : C := (DX.inverse.obj M).unop
-    let B : E := (DY.inverse.obj N).unop
-    have e1 : DY.inverse.obj (DY.functor.obj (DY.inverse.obj (pull.obj M) ⊗ DY.inverse.obj N)) ≅
-        Opposite.op (upper.obj A ⊗ B) :=
-      (DY.unitIso.app (DY.inverse.obj (pull.obj M) ⊗ DY.inverse.obj N)).symm ≪≫
-        tensorIso ((DY.unitIso.app (Opposite.op (upper.obj A))).symm) (Iso.refl (DY.inverse.obj N))
-    have e2 : DX.inverse.obj M ⊗ DX.inverse.obj (DX.functor.obj (Opposite.op (lower.obj B))) ≅
-        Opposite.op (A ⊗ lower.obj B) :=
-      tensorIso (Iso.refl (DX.inverse.obj M)) ((DX.unitIso.app (Opposite.op (lower.obj B))).symm)
-    have total : lower.op.obj (DY.inverse.obj (DY.functor.obj (DY.inverse.obj (pull.obj M) ⊗ DY.inverse.obj N))) ≅
-        DX.inverse.obj M ⊗ DX.inverse.obj (DX.functor.obj (Opposite.op (lower.obj B))) :=
-      lower.op.mapIso e1 ≪≫ (proj A B).op.symm ≪≫ e2.symm
-    have r := DX.functor.mapIso total
-    exact Nonempty.intro r
+  refine ⟨fun M N => rfl, fun M N => ?_, fun M => ?_, ?_⟩
+  · exact (DX.functor.map_comp _ _).symm.trans
+      ((congrArg DX.functor.map (OMA_Helpers.symm_op (DX.inverse.obj M)
+        (DX.inverse.obj N))).trans (DX.functor.map_id _))
+  · exact ⟨DX.inverse ⋙ (L (DX.inverse.obj M).unop).op ⋙ DX.functor,
+      ⟨DX.symm.toAdjunction.comp ((adj (DX.inverse.obj M).unop).op.comp DX.toAdjunction)⟩⟩
+  · refine ⟨(Monoidal.equivalenceTransported DX).inverse ⋙ upper.op ⋙
+        (Monoidal.equivalenceTransported DY).functor,
+      (Monoidal.equivalenceTransported DY).inverse ⋙ lower.op ⋙
+        (Monoidal.equivalenceTransported DX).functor,
+      ⟨Iso.refl _⟩, ⟨Iso.refl _⟩, ⟨inferInstance⟩, fun M N => ?_⟩
+    let X : C := (DX.inverse.obj M).unop
+    let N' : E := (DY.inverse.obj N).unop
+    let Z : Eᵒᵖ := op (upper.obj X)
+    let i1 : DY.inverse.obj (DY.functor.obj (DY.inverse.obj (DY.functor.obj Z) ⊗ op N')) ≅
+        op (upper.obj X ⊗ N') :=
+      (DY.unitIso.app _).symm ≪≫ whiskerRightIso (DY.unitIso.app Z).symm (op N')
+    let i2 : op (lower.obj (upper.obj X ⊗ N')) ≅ op (X ⊗ lower.obj N') := (proj X N').symm.op
+    let i3 : op (X ⊗ lower.obj N') ≅
+        op X ⊗ DX.inverse.obj (DX.functor.obj (op (lower.obj N'))) :=
+      whiskerLeftIso (op X) (DX.unitIso.app (op (lower.obj N')))
+    exact ⟨DX.functor.mapIso (lower.op.mapIso i1 ≪≫ i2 ≪≫ i3)⟩

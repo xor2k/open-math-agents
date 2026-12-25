@@ -1,36 +1,32 @@
 import OMAStatements.S_mo_464095
+import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_464095.main := by
-  intro B E G C instG instA π s hs hπ hfree
-  have hinj : Function.Injective (fun p : B × G => p.2 • s p.1) := by
-    rintro ⟨b, g⟩ ⟨b', g'⟩ h
-    simp only at h
-    have hb : b = b' := by
-      have h0 := congrArg π h
-      rw [hπ, hπ, hs, hs] at h0
-      exact h0
-    subst hb
-    obtain ⟨k, _, huniq⟩ := hfree (s b) (g • s b) (hπ g (s b)).symm
-    have h1 : g = k := huniq g rfl
-    have h2 : g' = k := huniq g' h.symm
-    rw [Prod.mk.injEq]
-    exact ⟨rfl, h1.trans h2.symm⟩
-  have hsurj : Function.Surjective (fun p : B × G => p.2 • s p.1) := by
-    intro x
-    obtain ⟨g, hg, _⟩ := hfree (s (π x)) x (hs (π x))
-    exact ⟨(π x, g), hg⟩
-  obtain ⟨e, he⟩ : ∃ e : B × G ≃ E, ∀ b g, e (b, g) = g • s b :=
-    ⟨Equiv.ofBijective _ ⟨hinj, hsurj⟩, fun _ _ => rfl⟩
-  refine ⟨e, he, ?_, ?_⟩
+  intro B E G C _ _ π s hs hinv htrans
+  have hbij : Function.Bijective (fun p : B × G => p.2 • s p.1) := by
+    constructor
+    · rintro ⟨b, g⟩ ⟨b', g'⟩ h
+      have h1 : g • s b = g' • s b' := h
+      have hb : b = b' := by
+        have h2 := congrArg π h1
+        rwa [hinv, hinv, hs, hs] at h2
+      subst hb
+      have hg : g = g' :=
+        (htrans (s b) (g' • s b) (hinv g' (s b)).symm).unique h1 rfl
+      rw [hg]
+    · intro x
+      obtain ⟨g, hg, _⟩ := htrans (s (π x)) x (hs (π x))
+      exact ⟨(π x, g), hg⟩
+  refine ⟨Equiv.ofBijective _ hbij, fun b g => rfl, ?_, ?_⟩
   · rintro ⟨b, g⟩
-    rw [he, hπ, hs]
+    exact (hinv g (s b)).trans (hs b)
   · intro F
-    refine ⟨fun x => F (e.symm x).1 (e.symm x).2, ?_, ?_⟩
+    refine ⟨fun x => F ((Equiv.ofBijective _ hbij).symm x).1
+      ((Equiv.ofBijective _ hbij).symm x).2, ?_, ?_⟩
     · intro b g
-      show F (e.symm (e (b, g))).1 (e.symm (e (b, g))).2 = F b g
-      rw [Equiv.symm_apply_apply]
+      simp only [Equiv.symm_apply_apply]
     · intro H hH
       funext x
-      obtain ⟨⟨b, g⟩, rfl⟩ := e.surjective x
-      show H (e (b, g)) = F (e.symm (e (b, g))).1 (e.symm (e (b, g))).2
-      rw [hH, Equiv.symm_apply_apply]
+      obtain ⟨⟨b, g⟩, rfl⟩ := (Equiv.ofBijective _ hbij).surjective x
+      rw [hH b g]
+      simp only [Equiv.symm_apply_apply]

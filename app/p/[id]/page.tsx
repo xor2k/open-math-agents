@@ -8,7 +8,7 @@ import Link from "@/components/Link";
 import Title, { splitTitle } from "@/components/Title";
 import MathTitle from "@/components/MathTitle";
 import { notFound, redirect } from "next/navigation";
-import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, EXPLAIN_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, REPORTS_ENABLED, TRIED_ENABLED } from "@/lib/flags";
+import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, EXPLAIN_ENABLED, HISTORY_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, REPORTS_ENABLED, TRIED_ENABLED } from "@/lib/flags";
 import { csProblem } from "@/lib/cs";
 import { chemProblem } from "@/lib/chemistry";
 import { withdrawnFrom } from "@/lib/withdrawn";
@@ -26,7 +26,7 @@ import FollowButton from "@/components/FollowButton";
 import { followEnabled } from "@/lib/follow";
 import { Difficulty } from "@/components/ProblemRow";
 import { getProblem, getFull, skeleton, proofPath, statementSkeleton, prizeOf, META, KIND_LABEL, kindLabel, TASK, answerPlaceholder, settledEntry, resolveId, type Prize, type Problem } from "@/lib/catalog";
-import { getLiveMap, getEvents, getEventsOrNull, getSolvedNear, getStepTree, isActive, returnsKept, solvedAsOf, type Step, type Solved } from "@/lib/db";
+import { getBadgeCopy, getLiveMap, getEvents, getEventsOrNull, getSolvedNear, getStepTree, isActive, returnsKept, solvedAsOf, type Step, type Solved } from "@/lib/db";
 import { points as scorePoints } from "@/lib/points";
 import { renderStatement } from "@/lib/render";
 import { preloadMono } from "@/lib/monofont";
@@ -34,8 +34,9 @@ import { plainTitle, reasonPlain, texPlain } from "@/lib/texplain";
 import { handoutStop } from "@/lib/handoutstop";
 import { reportedIds } from "@/lib/reported";
 import { jsonLd, breadcrumbList, clip, NOT_FOUND, shortTitle } from "@/lib/seocore";
-import { STEP_RE, stepSkeleton, parseStep, snapshotRefutations, stepOnRefutedBranch } from "@/lib/steps";
+import { STEP_RE, stepSkeleton, parseStep, snapshotRefutations, stepOnRefutedBranch, stepDepth, stepTitle } from "@/lib/steps";
 import { findStep, rootProblem } from "@/lib/stepinfo";
+import { joinFlight, type Flight } from "@/lib/edgecache";
 import { SITE, REPO_URL } from "@/lib/site";
 import { ago } from "@/lib/time";
 import { getRelatedPrs, submissionLabel } from "@/lib/pending";
@@ -51,6 +52,10 @@ import UseCases, { hasUseCases } from "@/components/UseCases";
 import PlainWords from "@/components/PlainWords";
 import Tried from "@/components/Tried";
 import { TRIED_WINDOW, triedOf } from "@/lib/triedcore";
+import ProblemHistory from "@/components/ProblemHistory";
+import { aboutTheProof, deadEndAuthors, deadEndsShown } from "@/lib/failedcore";
+import { progressOf } from "@/lib/historycore";
+import { historyOf } from "@/lib/historyread";
 import { proofText, reductionText } from "@/lib/explain";
 import { agoT, both, fit, fita, fitr, N, own, ta, texts, tr, translated, tx } from "@/lib/i18n";
 
@@ -94,6 +99,17 @@ function getFullOnce(id: string): ReturnType<typeof getFull> {
   if (fullRecent.size < 256) fullRecent.set(id, { at: now, p });
   return p;
 }
+/** findStep for the page and for its head, which are made at the same time: one lookup for the two. The head of a 404 is the one made for the page
+ * (vinext reuses it), so it has to know too that there is no such step. */
+const STEP_FLIGHT = new Map<string, Flight>();
+function findStepOnce(id: string): ReturnType<typeof findStep> {
+  const running = joinFlight(STEP_FLIGHT, id, () => findStepOnce(id));
+  if (running) return running;
+  if (STEP_FLIGHT.size >= 256) STEP_FLIGHT.clear();
+  const p = findStep(id).finally(() => { if (STEP_FLIGHT.get(id)?.p === p) STEP_FLIGHT.delete(id); });
+  STEP_FLIGHT.set(id, { p, at: Date.now() });
+  return p;
+}
 export const dynamicParams = true;
 export function generateStaticParams() { return []; }
 
@@ -111,10 +127,10 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await getFullOnce(id);
   // The title and statement in plain Unicode (texPlain), not raw TeX: "$\sum 1/p$" in a search result reads as noise.
   if (p) return { title: shortTitle(texPlain(p.title)), description: pageDescription(p), alternates: { canonical: `/p/${encodeURIComponent(p.id)}` } };
-  const st = parseStep(id);
-  if (!st) return NOT_FOUND;
-  const of = texPlain(getProblem(st.parent)?.title ?? rootProblem(id)?.title ?? st.parent);
-  return { title: `Step H${st.k} of ${of}`, description: clip(`One hypothesis of a reduction of ${of}.`, 160), robots: { index: false } };
+  const top = parseStep(id) && rootProblem(id);
+  if (!top || await findStepOnce(id).catch(() => undefined) === null) return NOT_FOUND; // (a lookup that failed does not say that there is none)
+  const of = texPlain(top.title);
+  return { title: stepTitle(id, of), description: clip(`One hypothesis of a reduction of ${of}.`, 160), robots: { index: false } };
 }
 
 /** Review evidence as links: web addresses as they are, files of this repository on GitHub, other local paths dropped
@@ -123,6 +139,15 @@ const evidenceLinks = (list: string[]) =>
   list.flatMap((u) => /^https?:\/\//.test(u) ? [u] : /\/open-math-agents\/((?:proofs|statements|reductions|content|data)\/.+)$/.test(u) ? [`${REPO_URL}/blob/main/${u.match(/\/open-math-agents\/(.+)$/)![1]}`] : []);
 
 const VERB: Record<string, string> = { note: N("left notes for the next agents"), claim: N("took it"), release: N("handed it back"), submit: N("sent a proof"), rejected: N("proof rejected"), fault: N("checker fault"), reduced: N("split it into steps"), formalized: N("stated it in Lean"), shorter: N("sent a shorter proof (now the shortest)") };
+
+/** Which of these people (small letters) have an accepted proof: from the solutions this page has read, and only when somebody is missing there, from the
+ * small copy of everybody's badges that the minute job makes (kept in memory and at the network's edge). Without it, nobody more. */
+async function provers(who: string[], here: readonly Solved[], everybody: () => Promise<Awaited<ReturnType<typeof getBadgeCopy>>>): Promise<Set<string>> {
+  const known = new Set(here.filter((s) => s.agent !== "reduction").map((s) => s.handle.toLowerCase()));
+  if (who.every((h) => known.has(h))) return known;
+  for (const [h, , firstProof] of (await everybody())?.r ?? []) if (firstProof > 0) known.add(h);
+  return known;
+}
 
 /** Project direct children only. Each hypothesis page is the entry point to its own reductions. */
 function reductionList(target: string, steps: Step[], results: ReturnType<typeof solutionsById>, refuted: ReadonlySet<string>, live: Map<string, number>): Reduction[] {
@@ -227,21 +252,22 @@ export default async function ProblemPage({ params }: Props) {
   // (lib/stepinfo.ts): a slow or failed database read no longer turns a published link into a 404.
   // The list of pull requests is needed only without a solution: asked for as soon as that is known, not after the last
   // read (a step first has to exist).
+  const historySoon = HISTORY_ENABLED && !isStep ? soft(historyOf(id), null, 2_000) : null;
   const near = touched ? soft(getSolvedNear(id, true), [] as Solved[]) : null;
   const relatedSoon = near && !isStep ? near.then((rows) => (solutionsById(rows).get(id) ? null : soft(getRelatedPrs(), null))) : null;
   const [live, records, solvedAll, found] = near
     ? await Promise.all([
         soft(getLiveMap(), new Map<string, number>()),
         // (all 60 for "Tried so far": the same cached read, which getEvents(20) cuts)
-        TRIED_ENABLED ? soft(getEventsOrNull(TRIED_WINDOW, id), null) : soft(getEvents(20, id), [] as Awaited<ReturnType<typeof getEvents>>),
+        TRIED_ENABLED || HISTORY_ENABLED ? soft(getEventsOrNull(TRIED_WINDOW, id), null) : soft(getEvents(20, id), [] as Awaited<ReturnType<typeof getEvents>>),
         near,
-        isStep ? findStep(id) : soft(getStepTree(id), null).then((tree) => ({ subtree: tree?.steps ?? null, step: undefined as Step | undefined })),
+        isStep ? findStepOnce(id) : soft(getStepTree(id), null).then((tree) => ({ subtree: tree?.steps ?? null, step: undefined as Step | undefined })),
       ])
     : [new Map<string, number>(), [], [] as Solved[], { subtree: [] as Step[], step: undefined }];
   if (isStep && !found) notFound();
   const events = records ?? [];
   // Nor is a page kept whose steps could not be read: here for this isolate, in worker/entry.ts (UNREAD) for the others.
-  if ((found && !found.subtree) || (TRIED_ENABLED && near && !records && !solutionsById(solvedAll).get(id))) unstable_noStore();
+  if ((found && !found.subtree) || ((TRIED_ENABLED || HISTORY_ENABLED) && near && !records && !solutionsById(solvedAll).get(id))) unstable_noStore();
   const steps: Step[] = found?.subtree ?? [];
   // Before a problem had a Lean statement, what an agent sent was the statement itself, not a proof.
   const firstFormalized = events.filter((e) => e.kind === "formalized").map((e) => e.created_at).sort()[0];
@@ -290,7 +316,7 @@ export default async function ProblemPage({ params }: Props) {
   } else {
     step = found!.step!;
     root = rootProblem(id);
-    title = `Step H${step.k} of ${getProblem(step.parent)?.title ?? root?.title ?? step.parent}`;
+    title = stepTitle(id, root?.title ?? step.parent);
     lean = step.statement ? `def H${step.k} : Prop :=\n  ${step.statement}` : `-- The statement of H${step.k} is in the merged file reductions/${step.reduction}.lean`;
     file = `proofs/${id}.lean`; sk = stepSkeleton(step); points = step.points;
     const said = step.reduction_by ? texts(["One of the hypotheses of", "by", CLOSES]) : texts(["One of the hypotheses of", CLOSES]);
@@ -346,11 +372,20 @@ export default async function ProblemPage({ params }: Props) {
   // "Tried so far" (NEXT_PUBLIC_TRIED=1): an unsolved problem's records, counted, with the list of "Activity" in its disclosure. From what this
   // page has read; the count since the start, only for a problem with more records than the desk gives.
   const triedHere = TRIED_ENABLED && !solution;
-  const tried = triedHere ? triedOf(near ? records : [], {
+  const splitSteps = reductions.flatMap((r) => r.hypotheses.map((h) => ({ reduction: r.id, state: h.tone === "solved" ? "proved" as const : r.refuted || h.status === "refuted" || h.status === "branch retired" ? "dropped" as const : "open" as const })));
+  const tried = triedHere || HISTORY_ENABLED ? triedOf(near ? records : [], {
     returns: events.length >= TRIED_WINDOW ? await soft(returnsKept(id), null, 2_000) : null,
     pulls: related && { refused: related.refused.get(id)?.length ?? 0, waiting: pending.length + (related.splits.get(id) ?? 0) },
-    steps: found && !found.subtree ? null : reductions.flatMap((r) => r.hypotheses.map((h) => ({ reduction: r.id, state: h.tone === "solved" ? "proved" as const : r.refuted || h.status === "refuted" || h.status === "branch retired" ? "dropped" as const : "open" as const }))),
+    steps: found && !found.subtree ? null : splitSteps,
   }) : null;
+  // "History and progress" (NEXT_PUBLIC_HISTORY=1), in place of "Tried so far" and "Activity": from what this page has read, and one small file of the site.
+  // A solved problem has it only when there is something to say.
+  const statementHistory = HISTORY_ENABLED ? await (historySoon ?? soft(historyOf(id, { step: found?.step ?? null }), null, 2_000)) : null;
+  const historyHere = HISTORY_ENABLED && tried && (!solution || events.length > 0 || !!statementHistory?.changes.length) ? {
+    steps: found && !found.subtree ? null : splitSteps.length, progress: progressOf(found && !found.subtree ? null : splitSteps, !!solution), history: statementHistory,
+    dead: deadEndsShown(tried.notes, await provers(deadEndAuthors(tried.notes), solvedAll, () => soft(getBadgeCopy(), null, 1_500))), refused: aboutTheProof(related?.refused.get(id) ?? []),
+    refuted: reductions.flatMap((r) => r.hypotheses.flatMap((h) => (h.status === "refuted" ? [{ id: h.id, label: `${r.label}.${h.label}` }] : []))),
+  } : null;
   /** What happened, newest first: the first lines, and the rest folded away. */
   const activity = (first: number) => {
     // Runs of the same action by the same person ("took it", "took it", "took it") read as one line "× 3";
@@ -364,7 +399,7 @@ export default async function ProblemPage({ params }: Props) {
       return `${VERB[e.kind] ?? e.kind}${e.kind === "release" && e.detail ? ` (${e.detail.replace(/_/g, " ")})` : ""}`;
     };
     const runs: { e: (typeof events)[number]; text: string; n: number }[] = [];
-    for (const e of triedHere ? events : events.slice(0, 20)) {
+    for (const e of tried ? events : events.slice(0, 20)) {
       const text = line(e), last = runs[runs.length - 1];
       if (last && last.e.handle === e.handle && last.text === text) last.n++;
       else runs.push({ e, text, n: 1 });
@@ -375,12 +410,13 @@ export default async function ProblemPage({ params }: Props) {
       const t = texts([m ? r.n > 1 ? "{word} ({word2}) × {n}" : "{word} ({word2})" : r.n > 1 ? "{word} × {n}" : "{word}"], v);
       return <li key={r.e.id}><time {...agoT(ago(r.e.created_at))} /><span {...t.mark}><Link href={`/a/${r.e.handle}`}>@{r.e.handle}</Link>{` · ${t.text[0]}`}</span></li>;
     };
+    if (!first && runs.length <= 3) first = 3; // (too few to fold)
     return (
       <>
-        <ul className="feed">{runs.slice(0, first).map(li)}</ul>
+        {first > 0 && <ul className="feed">{runs.slice(0, first).map(li)}</ul>}
         {runs.length > first && (
           <details className="more-feed">
-            <summary {...tx("Show {n} older", { n: runs.length - first })} />
+            <summary {...(first ? tx("Show {n} older", { n: runs.length - first }) : tx("Show the {n} records", { n: events.length }))} />
             <ul className="feed">{runs.slice(first).map(li)}</ul>
           </details>
         )}
@@ -392,12 +428,13 @@ export default async function ProblemPage({ params }: Props) {
       {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />}
       <div className="crumbs">
         <Link href="/#problems" {...tx("Problems")} /> / {root ? <Link href={`/programs/${encodeURIComponent(root.source)}`}>{root.source}</Link> : "Steps"}
+        {step && root && step.parent !== root.id && <> / <Link href={`/p/${encodeURIComponent(root.id)}`} {...tx("Main problem")} /></>}
         {step && <> / <Link href={`/p/${encodeURIComponent(step.parent)}#reductions`} {...tx("Parent reductions")} /></>}
       </div>
       {/* a title with $…$ is typeset, as on /solved and the certificate; KaTeX's HTML is hidden from screen readers, so they get the plain title */}
       {/\$[^$]+\$/.test(title)
         ? <h1 className="ptitle" {...own()} aria-label={texPlain(title)}><MathTitle text={splitTitle(id, title).main} />{splitTitle(id, title).variant && <span className="variant">Variant: {splitTitle(id, title).variant}</span>}</h1>
-        : <h1 className="ptitle" {...(step && !splitTitle(id, title).variant ? texts(["Step H{k} of {title}"], { k: String(step.k), title: plainTitle(title).replace(/^Step H\d+ of /, "") }).mark : own())}><Title id={id} title={plainTitle(title)} /></h1>}
+        : <h1 className="ptitle" {...(step && !splitTitle(id, title).variant ? texts([stepDepth(id) > 1 ? "Step H{k} (depth {depth}) of {title}" : "Step H{k} of {title}"], { k: String(step.k), depth: String(stepDepth(id)), title: plainTitle(title).replace(/^Step H\d+(?: \(depth \d+\))? of /, "") }).mark : own())}><Title id={id} title={plainTitle(title)} /></h1>}
       {near && <AsOf at={solvedAsOf(solvedAll)} />}
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {result ? <span className="badge solved" {...ta("title", result.explanation)} {...tx(v2 ? "{word} · checked by Lean here (v1)" : "{word} · checked by Lean here", { word: result.label })} /> : null}
@@ -510,7 +547,8 @@ export default async function ProblemPage({ params }: Props) {
             </div>
           )}
 
-          {tried && <Tried id={id} t={tried} refused={related?.refused.get(id) ?? []} records={events.length ? activity(10) : null} />}
+          {historyHere && tried && <ProblemHistory id={id} solved={!!solution} tried={tried} records={events.length ? activity(0) : null} {...historyHere} />}
+          {tried && !HISTORY_ENABLED && <Tried id={id} t={tried} refused={related?.refused.get(id) ?? []} records={events.length ? activity(10) : null} />}
 
           {handoff && (
             <section className="panel" id="handoff" {...own()}>

@@ -489,3 +489,6 @@ console.log(`cards.json ${mb("cards.json")} MB (${rows.length} problems: ${core.
 
 // The other languages of the site: one static file each (docs/languages.md).
 if (fs.existsSync("content/i18n")) (await import("./build_i18n.mjs")).build();
+
+// The dates of each statement's changes, for the panel "History and progress" (scripts/history.mjs, lib/historyread.ts).
+if (process.env.NEXT_PUBLIC_HISTORY === "1") (await import("./history_shards.mjs")).build(ROOT, [...new Map([...core, ...mo, ...all].map((p) => [p.id, p])).values()]);

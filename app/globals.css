@@ -344,7 +344,7 @@ pre.lean { margin: 0; padding: 16px; background: var(--bg-2); border: 1px solid 
 .feed a { color: var(--text); }
 
 .prose { max-width: 760px; padding: 20px 0 80px; }
-.prose h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.08; letter-spacing: -0.02em; }
+.prose h1, .tokens-view > h1 { font-family: var(--serif); font-weight: 500; font-size: clamp(2rem, 5vw, 3.1rem); line-height: 1.08; letter-spacing: -0.02em; }
 .prose h2 { font-family: var(--serif); font-weight: 500; font-size: 1.6rem; margin-top: 2.2em; }
 .prose p, .prose li { color: var(--text); }
 .prose pre { background: var(--bg-2); border: 1px solid var(--line); border-radius: 10px; padding: 16px; overflow-x: auto; font-family: var(--mono); font-size: 0.86rem; }
@@ -711,6 +711,48 @@ table.t td.nw { white-space: nowrap; }
 .tried blockquote { margin: 2px 0 0; padding: 0; border: 0; color: var(--muted); overflow-wrap: anywhere; }
 .tried blockquote::before { content: "\201C"; }
 .tried blockquote::after { content: "\201D"; }
+/* "History and progress" on a problem's page (components/ProblemHistory.tsx): one closed row; open, four parts between thin lines */
+.panel.hist { padding: 0; }
+.hist > summary { display: flex; align-items: center; gap: 2px 20px; min-height: 52px; padding: 10px 20px; cursor: pointer; list-style: none; border-radius: var(--radius); }
+.hist > summary::-webkit-details-marker { display: none; }
+.hist > summary::after { content: ""; flex: none; width: 8px; height: 8px; margin: -4px 3px 0 0; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); }
+.hist[open] > summary::after { margin-top: 4px; transform: rotate(-135deg); }
+.hist > summary:hover { background: var(--card-hover); }
+.hist > summary h2 { margin: 0; font-size: 1rem; text-transform: none; letter-spacing: 0; color: var(--text); }
+.hist-figs { flex: 1; display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 2px 20px; color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.hist-steps { display: inline-flex; align-items: center; gap: 10px; }
+.hist-bar { display: inline-block; flex: none; width: 72px; height: 5px; border-radius: 3px; background: var(--line); overflow: hidden; }
+.hist-bar i { display: block; height: 100%; background: var(--ok-bg); }
+.hist-now .hist-bar { display: none; } /* (it is in the row above; on a phone it is here) */
+.hist-body { padding: 0 20px 8px; }
+.hist-part { display: grid; grid-template-columns: 148px minmax(0, 1fr); gap: 6px 24px; padding: 14px 0; border-top: 1px solid var(--line); font-size: .94rem; }
+.hist-part h3 { margin: 0; font-size: .94rem; line-height: 1.55; }
+.hist-part p { margin: 0; }
+.hist-part .hist-note, .hist-more { margin-top: 6px; color: var(--muted); font-size: .85rem; }
+.hist-more summary { padding: 4px 0; cursor: pointer; list-style: none; }
+.hist-more summary::-webkit-details-marker { display: none; }
+.hist-more[open] summary { padding-bottom: 2px; }
+.hist-lines, .hist-list, .hist-days { margin: 0; padding: 0; list-style: none; }
+.hist-lines li + li { margin-top: 2px; }
+.hist-list li + li { margin-top: 6px; }
+.hist-list q { quotes: "\201C" "\201D"; overflow-wrap: anywhere; }
+.hist-by { color: var(--muted); font-size: .85rem; white-space: nowrap; }
+.hist-days li { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 3px 0; }
+.hist-days time { color: var(--muted); font-size: .88rem; font-variant-numeric: tabular-nums; }
+.hist .feed { margin-top: 4px; }
+.hist .feed li { padding: 3px 0; border: 0; }
+.hist-part .more-feed summary { padding: 6px 0; margin: 0; }
+.hist-part .more-feed + .hist-more { margin-top: 0; }
+@media (max-width: 760px) {
+  .hist > summary { flex-wrap: wrap; padding: 12px 16px; }
+  .hist > summary h2 { flex: 1; }
+  .hist > summary::after { order: 1; }
+  .hist-figs { order: 2; flex: 1 0 100%; justify-content: flex-start; gap: 0 12px; font-size: .82rem; }
+  .hist-body { padding: 0 16px 6px; }
+  .hist-steps .hist-bar { display: none; }
+  .hist-now .hist-bar { display: block; width: 100%; margin-top: 6px; }
+  .hist-part { grid-template-columns: minmax(0, 1fr); padding: 14px 0; }
+}
 /* Prizes: one row per prize, title and sponsor on the left, amount on the right; wraps cleanly at phone width */
 .prize-list { list-style: none; padding: 0; margin: 0; border: 1px solid var(--line); border-radius: var(--radius); }
 .prize-item { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 16px; padding: 12px 14px; border-top: 1px solid var(--line); align-items: baseline; }

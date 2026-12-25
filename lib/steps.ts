@@ -19,6 +19,18 @@ export function parseStep(id: string) {
   return m ? { parent: m[1], n: Number(m[2]), k: Number(m[3]), reduction: `${m[1]}.R${m[2]}` } : null;
 }
 
+/** How many reductions a step stands under: 1 for X.R1.H2, 2 for X.R1.H2.R1.H1. */
+export function stepDepth(id: string): number {
+  let n = 0;
+  for (let step = parseStep(id); step; step = parseStep(step.parent)) n++;
+  return n;
+}
+/** A step's title, after the main problem `of`. Below the first depth it says which: "Step H1 of P ≠ NP" was the title at every depth. */
+export function stepTitle(id: string, of: string): string {
+  const depth = stepDepth(id);
+  return `Step H${parseStep(id)?.k ?? "?"}${depth > 1 ? ` (depth ${depth})` : ""} of ${of}`;
+}
+
 export function refutedReductions(results: Iterable<{ problem_id: string; polarity: string }>) {
   const reductions = new Set<string>();
   for (const result of results) {

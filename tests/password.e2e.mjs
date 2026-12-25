@@ -156,7 +156,7 @@ r = await second.post("logout", { all: "1" }, { origin: "https://evil.example" }
 ok("another site cannot log anybody out", r.headers.get("location")?.includes("error=forbidden") || r.status === 403, String(r.status));
 ok("both browsers are in", (await home.get("/account/work?settings=open")).status === 200 && (await second.get("/account/work?settings=open")).status === 200);
 r = await second.post("logout", { all: "1" });
-ok("log out everywhere ends every browser's session", to(r) === "/" && [303, 307].includes((await home.get("/account/work?settings=open")).status), to(r));
+ok("log out everywhere ends every browser's session", to(r) === "/login?out=all" && [303, 307].includes((await home.get("/account/work?settings=open")).status), to(r));
 await home.post("password/signin", { identifier: id, password: pw2 });
 for (const [path, want] of [["unlink", "/account?error="], ["../mail/confirm", null], ["../mail/unsubscribe", null]]) {
   r = await home.post(path, { provider: "github", t: "x".repeat(200_000), password: "x".repeat(200_000) });

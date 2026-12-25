@@ -64,3 +64,7 @@ export const EXPLAIN_ENABLED = process.env.NEXT_PUBLIC_EXPLAIN === "1";
 /** NEXT_PUBLIC_TRIED=1 turns on "Tried so far" on the page of an unsolved problem or step (components/Tried.tsx, lib/triedcore.ts), in place of
  * its "Activity" panel, and the same lines in agent.txt and /api/problems/<id>. Off by default: all three are as before. */
 export const TRIED_ENABLED = process.env.NEXT_PUBLIC_TRIED === "1";
+
+/** NEXT_PUBLIC_HISTORY=1 turns on the closed row "History and progress" on the page of a problem or step (components/ProblemHistory.tsx): progress, what
+ * was tried, what does not work, history of the statement. In place of the panels "Tried so far" and "Activity". Off by default: the page is as before. */
+export const HISTORY_ENABLED = process.env.NEXT_PUBLIC_HISTORY === "1";

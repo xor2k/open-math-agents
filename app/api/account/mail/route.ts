@@ -20,9 +20,14 @@ export async function POST(req: Request): Promise<Response> {
   const what = form.get("do");
   const back = (m: string) => seeOther(cfg, `/account?mail=${m}#email`);
   const ticked = form.get("accepted") === "1";
-  if (what === "prefs") return back(await setAccepted(me.account.account, ticked)
-    && (!form.has("waits") || await setWaiting(me.account.account, ticked && form.get("waiting") === "1"))
-    && (!form.has("shorts") || await setShorter(me.account.account, ticked && form.get("shorter") === "1")) ? (ticked ? "on" : "off") : "unavailable");
+  if (what === "prefs" && !await setAccepted(me.account.account, ticked)) return back("unavailable");
+  if (what === "prefs") {
+    const late = form.get("waiting") === "1", saved = !form.has("waits") || await setWaiting(me.account.account, ticked && form.get("waiting") === "1");
+    const shorts = !form.has("shorts") || await setShorter(me.account.account, ticked && form.get("shorter") === "1");
+    if (!shorts) return back(saved ? "shorts_fail" : "first_only");
+    if (!form.has("waits")) return back(ticked ? "on" : "off");
+    return back(!saved ? (ticked ? "half_on" : "half_off") : ticked ? (late ? "both" : "first") : late ? "late_alone" : "neither"); // (components/AccountMail.tsx NOTES)
+  }
   if (what !== "save" && what !== "remove") return back("unavailable");
 
   const proof = await passwordProof(cfg.secret, me, cfg.passwords ? form.get("password") ?? "" : "");

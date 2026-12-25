@@ -1182,6 +1182,8 @@ export const datedAs = <T extends object>(made: T, rows: object): T => datedRows
  * pages never said it; else null. For components/AsOf.tsx. */
 const asOf = (at: number | undefined) => (liveCopyOn() && at && Date.now() - at >= MERGE_TTL ? at : null);
 export const solvedAsOf = (rows: object | null): number | null => (rows ? asOf(ROWS_AT.get(rows)) : null);
+/** When these rows were counted, at any age, or null when they carry no date. */
+export const rowsAt = (rows: object | null): number | null => (rows ? ROWS_AT.get(rows) ?? null : null);
 export const statsAsOf = (s: Pick<Stats, "countedAt">): number | null => asOf(s.countedAt);
 /** The older of two such dates. */
 export const olderOf = (...at: (number | null)[]): number | null => at.reduce((a, b) => (a && b ? Math.min(a, b) : a ?? b), null);

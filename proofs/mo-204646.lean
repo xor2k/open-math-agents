@@ -1,19 +1,19 @@
 import OMAStatements.S_mo_204646
-import Mathlib
+
+/-
+Source: https://mathoverflow.net/questions/204646
+Credit: @Kay0k1
+Exact constant-mode classification for a cubic reaction with arbitrary linear coefficient a. The Bessel multiplier at frequency zero is one for every fractional exponent. Nonzero real constant solutions exist exactly for a below one. No nonconstant modes are treated.
+-/
 
 theorem OMA.solution : type_of% @OMA.S_mo_204646.main := by
   intro s a _ _
-  have h1 : (1 + (0 : ℝ)^2)^s = 1 := by
-    rw [show (1 + (0 : ℝ)^2) = 1 by norm_num, Real.one_rpow]
-  rw [h1]
+  simp only [zero_pow (by decide : 2 ≠ 0), add_zero, Real.one_rpow, one_mul]
   constructor
-  · rintro ⟨c, hc, h⟩
-    have h2 : c * (1 - a - c^2) = 0 := by linear_combination h
-    have h3 := (mul_eq_zero.mp h2).resolve_left hc
-    have h4 : 0 < c^2 := by positivity
-    linarith
+  · rintro ⟨c,hc,h⟩
+    have e : c * (1-a-c^2) = 0 := by linear_combination h
+    have := (mul_eq_zero.mp e).resolve_left hc
+    nlinarith [sq_pos_of_ne_zero hc]
   · intro h
-    have h5 : 0 < 1 - a := by linarith
-    refine ⟨Real.sqrt (1 - a), (Real.sqrt_pos.mpr h5).ne', ?_⟩
-    have h6 := Real.sq_sqrt h5.le
-    linear_combination (-Real.sqrt (1 - a)) * h6
+    refine ⟨Real.sqrt (1-a), (Real.sqrt_pos.2 (by linarith)).ne', ?_⟩
+    linear_combination -Real.sqrt (1-a) * Real.sq_sqrt (show 0 ≤ 1-a by linarith)

@@ -1,15 +1,12 @@
 import OMAStatements.S_mo_334325
-
-open OMA.S_mo_334325
+import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_334325.main := by
-  rintro ι J hJ ⟨L, hL⟩
-  have hi : Function.Injective L := by
-    intro x y he
-    apply sub_eq_zero.mp
-    apply hL
-    · intro i
-      rw [hJ i, LinearMap.zero_apply]
-    · rw [map_sub, he, sub_self]
-  have h := LinearMap.finrank_le_finrank_of_injective hi
+  intro ι J hJ
+  rintro ⟨L, hL⟩
+  have hinj : Function.Injective L := by
+    rw [injective_iff_map_eq_zero]
+    intro v hv
+    exact hL v (fun i => by rw [hJ i]; rfl) hv
+  have h := LinearMap.finrank_le_finrank_of_injective hinj
   simp at h

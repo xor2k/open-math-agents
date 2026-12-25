@@ -523,8 +523,9 @@ function unavailable(req: Request): Response {
 // /live/labs reads only ?by= (app/live/labs/page.tsx); any other query is sent to the page itself (LABS_BY).
 // /programs/<source>, /cs/p/<id> and /chemistry/p/<id> read only their address: without a list of their ids (generateStaticParams) vinext calls them
 // dynamic too, and until 25 Dec 2026 they were made again for every visitor, whatever ROUTE_TTL says.
+// /papers/wanted reads only ?page= (app/papers/wanted/page.tsx).
 // /live/status and /live/queue read nothing of the request: dynamic so that vinext keeps no old copy of them per isolate.
-const SEARCH_ONLY = /^\/(contributors|feed|track|search|compare|live\/(status|queue|labs)|a\/[^/]+|programs\/[^/]+|(cs|chemistry)\/p\/[^/]+|solved\/(open|pending|misstated|known|warmup|step))$/;
+const SEARCH_ONLY = /^\/(contributors|feed|track|search|compare|live\/(status|queue|labs)|a\/[^/]+|programs\/[^/]+|(cs|chemistry)\/p\/[^/]+|papers\/wanted|solved\/(open|pending|misstated|known|warmup|step))$/;
 
 // Stale-while-revalidate, as Next's ISR does: a stored page is fresh for its TTL; after that, for a while longer, it
 // is still served at once (x-page-cache: STALE) while one background render per isolate replaces it. The next visitor

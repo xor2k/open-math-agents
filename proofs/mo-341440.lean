@@ -1,18 +1,18 @@
 import OMAStatements.S_mo_341440
-
-open OMA.S_mo_341440
+import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_341440.main := by
-  intro C D _ _ F _ _ G _ X ρ h
-  let σ := fun g => F.preimage (ρ g)
-  have he : ∀ g, F.map (σ g) = ρ g := fun g => F.map_preimage _
-  refine ⟨σ, ⟨⟨?_, ?_⟩, he⟩, ?_⟩
+  intro C D _ _ F _ _ G _ X ρ hρ
+  obtain ⟨h1, h2⟩ := hρ
+  refine ⟨fun g => F.preimage (ρ g), ⟨⟨?_, ?_⟩, ?_⟩, ?_⟩
   · apply F.map_injective
-    rw [he, h.1, F.map_id]
-  · intro g k
+    simp [h1]
+  · intro g h
     apply F.map_injective
-    rw [he, h.2, F.map_comp, he, he]
-  · rintro τ ⟨_, ht⟩
+    simp [h2]
+  · intro g
+    simp
+  · rintro τ ⟨_, hτ⟩
     funext g
     apply F.map_injective
-    rw [ht, he]
+    simp [hτ]

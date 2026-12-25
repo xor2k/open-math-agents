@@ -1,75 +1,59 @@
 import OMAStatements.S_mo_358857
 import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_358857
 
+theorem gen_mul (m n : ℤ) : laurentGen m * laurentGen n = laurentGen (m + n) := by
+  unfold laurentGen
+  rw [AddMonoidAlgebra.single_mul_single, one_mul]
+
+theorem gen_zero : laurentGen 0 = 1 := rfl
+
+theorem gen_inj (m n : ℤ) : laurentGen m = laurentGen n ↔ m = n := by
+  constructor
+  · intro h
+    exact AddMonoidAlgebra.of_injective (R := ℂ) (M := ℤ) h
+  · rintro rfl; rfl
+
+theorem ev (lam : ℂˣ) (n : ℤ) : charEval lam (laurentGen n) = ((lam ^ n : ℂˣ) : ℂ) := by
+  unfold charEval laurentGen
+  rw [AddMonoidAlgebra.lift_single, one_smul]
+  rfl
+
+theorem hom_gen {B : Type*} [CommRing B] [Algebra ℂ B] (u : Bˣ)
+    (f : AddMonoidAlgebra ℂ ℤ →ₐ[ℂ] B) (h : f (laurentGen 1) = (u : B)) (n : ℤ) :
+    f (laurentGen n) = ((u ^ n : Bˣ) : B) := by
+  let g : Multiplicative ℤ →* B := (f : AddMonoidAlgebra ℂ ℤ →* B).comp (AddMonoidAlgebra.of ℂ ℤ)
+  have hg : g = (Units.coeHom B).comp (zpowersHom Bˣ u) := by
+    apply MonoidHom.ext_mint
+    refine Eq.trans (show _ = f (laurentGen 1) from rfl) (h.trans ?_)
+    simp
+  exact DFunLike.congr_fun hg (Multiplicative.ofAdd n)
+
+end OMA_Helpers
+
+open OMA.S_mo_358857 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_358857.main := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · -- (1) Laurent multiplication, unit, invertibility, and basis distinctness
-    intro m n
-    refine ⟨?_, ?_, ?_, ?_⟩
-    · unfold laurentGen
-      rw [AddMonoidAlgebra.single_mul_single, one_mul]
-    · rfl
-    · unfold laurentGen
-      rw [AddMonoidAlgebra.single_mul_single, one_mul, add_neg_cancel]
-      rfl
-    · constructor
-      · intro h
-        have hval := congrArg (fun p : AddMonoidAlgebra ℂ ℤ => p.coeff m) h
-        unfold laurentGen at hval
-        by_contra hne
-        simp [AddMonoidAlgebra.coeff_single, Finsupp.single_apply, Ne.symm hne] at hval
-      · rintro rfl; rfl
-  · -- (2) C^*-character evaluation
-    intro lam
-    refine ⟨fun n => ?_, ?_⟩
-    · unfold charEval laurentGen
-      rw [AddMonoidAlgebra.lift_single, one_smul]
-      rfl
-    · rw [map_sub, AlgHom.commutes]
-      unfold charEval laurentGen
+  refine ⟨fun m n => ⟨gen_mul m n, gen_zero, ?_, gen_inj m n⟩, fun lam => ⟨ev lam, ?_⟩, ?_, ?_⟩
+  · rw [gen_mul, add_neg_cancel, gen_zero]
+  · rw [map_sub, ev, AlgHom.commutes]; simp
+  · intro a b
+    refine ⟨fun h => ?_, fun h => by rw [h]⟩
+    have := DFunLike.congr_fun h (laurentGen 1)
+    rw [ev, ev, zpow_one, zpow_one] at this
+    exact Units.ext this
+  · intro B _ _ u
+    let F : AddMonoidAlgebra ℂ ℤ →ₐ[ℂ] B :=
+      AddMonoidAlgebra.lift ℂ B ℤ ((Units.coeHom B).comp (zpowersHom Bˣ u))
+    have hF : F (laurentGen 1) = (u : B) := by
+      unfold F laurentGen
       rw [AddMonoidAlgebra.lift_single, one_smul]
       simp
-  · -- (3) Separation of distinct points in C^*
-    intro lam1 lam2
-    constructor
-    · intro h
-      have h1 := congrArg (fun f => f (laurentGen 1)) h
-      unfold charEval laurentGen at h1
-      rw [AddMonoidAlgebra.lift_single, AddMonoidAlgebra.lift_single, one_smul, one_smul] at h1
-      ext
-      simpa using h1
-    · rintro rfl; rfl
-  · -- (4) Universal property of C[x, x^{-1}]
-    intro B _ _ u
-    let hom : Multiplicative ℤ →* B := {
-      toFun := fun m => ((u ^ Multiplicative.toAdd m : Bˣ) : B)
-      map_one' := by simp
-      map_mul' := fun m n => by simp [zpow_add]
-    }
-    let Φ : AddMonoidAlgebra ℂ ℤ →ₐ[ℂ] B := AddMonoidAlgebra.lift ℂ B ℤ hom
-    have hΦ : ∀ n : ℤ, Φ (laurentGen n) = ((u ^ n : Bˣ) : B) := fun n => by
-      unfold Φ laurentGen
-      rw [AddMonoidAlgebra.lift_single, one_smul]
-      rfl
-    refine ⟨Φ, ⟨by simpa using hΦ 1, by simpa using hΦ (-1)⟩, ?_⟩
-    intro Ψ ⟨h1, hm1⟩
-    apply AddMonoidAlgebra.algHom_ext
-    · intro n
-      change Ψ (laurentGen n) = Φ (laurentGen n)
-      rw [hΦ n]
-      induction n using Int.induction_on with
-      | zero =>
-        simp only [zpow_zero, Units.val_one]
-        exact map_one Ψ
-      | succ k ih =>
-        have hstep : laurentGen ((k : ℤ) + 1) = laurentGen (k : ℤ) * laurentGen 1 := by
-          unfold laurentGen; rw [AddMonoidAlgebra.single_mul_single, one_mul]
-        rw [hstep, map_mul, ih, h1, zpow_add, zpow_one, Units.val_mul]
-      | pred k ih =>
-        have hstep : laurentGen (-(k : ℤ) - 1) = laurentGen (-(k : ℤ)) * laurentGen (-1) := by
-          unfold laurentGen
-          rw [AddMonoidAlgebra.single_mul_single, one_mul, show -(k : ℤ) + -1 = -(k : ℤ) - 1 by ring]
-        rw [hstep, map_mul, ih, hm1, sub_eq_add_neg, zpow_add, zpow_neg_one, Units.val_mul]
-    · exact Subsingleton.elim _ _
+    refine ⟨F, ⟨hF, ?_⟩, ?_⟩
+    · rw [hom_gen u F hF]; simp
+    · rintro G ⟨hG, -⟩
+      apply (AddMonoidAlgebra.lift ℂ B ℤ).symm.injective
+      apply MonoidHom.ext
+      intro n
+      exact (hom_gen u G hG n.toAdd).trans (hom_gen u F hF n.toAdd).symm

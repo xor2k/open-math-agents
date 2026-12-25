@@ -42,7 +42,7 @@ const creditPolicy = () => tr("Every result is credited to the <b>person who own
 
 // The full lists (/solved/<kind>) come in pages: rendered whole, /solved/pending (19,000 rows) and /solved/known
 // (8,600 rows, each with its share link) ran the Worker out of CPU and memory (Cloudflare error 1102, a 503 every time).
-const PAGE_ROWS = 500;
+const PAGE_ROWS = 200; // (500 until 25 Dec 2026: 1.5 MB, 3 s to show on a phone)
 const STEP_PAGE_ROWS = 2000; // the steps are one short line each, not a table row
 const pageRowsOf = (o: Outcome) => (o === "step" ? STEP_PAGE_ROWS : PAGE_ROWS);
 /** ?page=N of a full list (1 when absent or not a whole number from 1 up). */
@@ -62,7 +62,9 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
     return (
       <p>
         {page > 1 && <Link href={pageHref(o, page - 1)} {...tx("← Previous page")} />}
-        {page > 1 && page < pages && " · "}
+        {page > 1 && " · "}
+        <span {...tx("Page {page} of {last}", { page, last: pages })} />
+        {page < pages && " · "}
         {page < pages && <Link href={pageHref(o, page + 1)} {...tx("Next page →")} />}
       </p>
     );

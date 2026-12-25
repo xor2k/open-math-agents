@@ -166,6 +166,7 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
           {s.page < pages ? <a className="btn" {...go({ page: s.page + 1 }, true)} {...tx("Next")} /> : <span />}
         </nav>
       )}
+      {a.total > PAGE_MAX * PER_PAGE && a.items.length > 0 && <p className="find-read" style={{ marginTop: 12 }} {...tx("Only the first {n} problems can be opened here, {last} pages. Add words or a filter to reach the others.", { n: PAGE_MAX * PER_PAGE, last: PAGE_MAX })} />}
     </div>
   );
 }

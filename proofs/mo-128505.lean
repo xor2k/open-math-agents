@@ -1,233 +1,109 @@
 import OMAStatements.S_mo_128505
 import Mathlib
 
-namespace OMA.P_mo_128505
+universe u v w
 
+namespace OMA_Helpers
 open CategoryTheory CategoryTheory.Limits OMA.S_mo_128505
 
-private def famToOver (P : Type u) : (Discrete P ⥤ Type u) ⥤ Over P where
-  obj F := Over.mk (TypeCat.ofHom fun z : Σ p : P, F.obj ⟨p⟩ => z.1)
-  map η := Over.homMk (TypeCat.ofHom fun z => ⟨z.1, η.app ⟨z.1⟩ z.2⟩) (by ext z; rfl)
-  map_id F := by
-    apply Over.OverMorphism.ext; ext z
-    cases z; rfl
-  map_comp η θ := by
-    apply Over.OverMorphism.ext; ext z
-    cases z; rfl
+theorem comonadic {C : Type v} {D : Type w} [Category.{u} C] [Category.{u} D]
+    {F : C ⥤ D} {G : D ⥤ C} (adj : F ⊣ G) [HasFiniteLimits C]
+    [PreservesFiniteLimits F] [F.ReflectsIsomorphisms] :
+    PreservesFiniteLimits adj.toComonad.toFunctor ∧ (Comonad.comparison adj).IsEquivalence ∧
+      Nonempty (Comonad.comparison adj ⋙ adj.toComonad.forget ≅ F) := by
+  refine ⟨?_, ?_, ⟨Comonad.comparisonForget adj⟩⟩
+  · have : PreservesLimitsOfSize.{0, 0} G := adj.rightAdjoint_preservesLimits
+    have : PreservesFiniteLimits G := PreservesLimitsOfSize.preservesFiniteLimits G
+    exact comp_preservesFiniteLimits G F
+  · haveI : Comonad.PreservesLimitOfIsCoreflexivePair F := ⟨fun _ _ f g _ => inferInstance⟩
+    haveI : HasCoreflexiveEqualizers C := ⟨fun _ _ f g _ => inferInstance⟩
+    exact (Comonad.comonadicOfHasPreservesCoreflexiveEqualizersOfReflectsIsomorphisms adj).eqv
 
-private def overToFam (P : Type u) : Over P ⥤ (Discrete P ⥤ Type u) where
-  obj Y := Discrete.functor fun p : P => { y : Y.left // Y.hom y = p }
-  map f := Discrete.natTrans fun p => TypeCat.ofHom fun y =>
-    ⟨f.left y.1, by
-      have hw := congrArg (fun φ => φ y.1) f.w
-      exact hw.trans y.2⟩
-  map_id Y := by
-    ext p y; cases p; apply Subtype.ext; rfl
-  map_comp f g := by
-    ext p y; cases p; apply Subtype.ext; rfl
+abbrev Q (P : Type u) : (Discrete P ⥤ Type u) ⥤ Over P :=
+  evalToOver fun p => (evaluation (Discrete P) (Type u)).obj ⟨p⟩
 
-private def famEquivOver (P : Type u) : (Discrete P ⥤ Type u) ≌ Over P where
-  functor := famToOver P
-  inverse := overToFam P
-  unitIso := NatIso.ofComponents (fun F => NatIso.ofComponents (fun p =>
-    Equiv.toIso
-      { toFun := fun x => ⟨⟨p.as, x⟩, rfl⟩
-        invFun := fun z =>
-          cast (congrArg (fun q => F.obj ⟨q⟩) z.2) z.1.2
-        left_inv := fun _ => rfl
-        right_inv := fun z => by
-          obtain ⟨⟨q, x⟩, hq⟩ := z
-          cases p with | mk p =>
-            dsimp only at hq
-            subst hq
-            rfl }) (by
-    intro p q f
-    cases p with | mk p =>
-    cases q with | mk q =>
-    have hpq : p = q := Discrete.eq_of_hom f
-    subst hpq
-    have hf : f = 𝟙 (Discrete.mk p) := Subsingleton.elim _ _
-    subst hf
-    simp)) (by
-    intro F G η
-    ext p x; cases p; apply Subtype.ext; rfl)
-  counitIso := NatIso.ofComponents (fun Y => Over.isoMk
-    (Equiv.toIso
-      { toFun := fun z => z.2.1
-        invFun := fun y => ⟨Y.hom y, ⟨y, rfl⟩⟩
-        left_inv := fun z => by
-          obtain ⟨p, ⟨y, hy⟩⟩ := z
-          dsimp only at hy
-          subst hy
-          rfl
-        right_inv := fun _ => rfl }) (by
-    ext z; exact z.2.2)) (by
-    intro Y Z f
-    apply Over.OverMorphism.ext; ext z
-    cases z; rfl)
-  functor_unitIso_comp F := by
-    apply Over.OverMorphism.ext; ext z
-    cases z; rfl
+theorem Q_fst {P : Type u} {X Y : Discrete P ⥤ Type u} (g : (Q P).obj X ⟶ (Q P).obj Y)
+    (z : Σ p : P, X.obj ⟨p⟩) : (g.left z : Σ p : P, Y.obj ⟨p⟩).1 = z.1 :=
+  congrArg (fun h => h z) (Over.w g)
 
-private noncomputable def evalToFam {C : Type (u + 1)} [Category.{u} C] {P : Type u}
-    (pt : P → (C ⥤ Type u)) : C ⥤ (Discrete P ⥤ Type u) where
-  obj X := Discrete.functor fun p : P => (pt p).obj X
+instance (P : Type u) : (Q P).Faithful where
+  map_injective {X Y f g} h := by
+    ext ⟨p⟩ x
+    have := congrArg (fun k => (k.left (⟨p, x⟩ : Σ p : P, X.obj ⟨p⟩) : Σ p : P, Y.obj ⟨p⟩)) h
+    exact eq_of_heq (Sigma.mk.inj this).2
+
+instance (P : Type u) : (Q P).Full where
+  map_surjective {X Y} g := by
+    refine ⟨Discrete.natTrans fun p => TypeCat.ofHom fun x =>
+      cast (congrArg (fun q => Y.obj ⟨q⟩) (Q_fst g ⟨p.as, x⟩))
+        (g.left (⟨p.as, x⟩ : Σ p : P, X.obj ⟨p⟩) : Σ p : P, Y.obj ⟨p⟩).2, ?_⟩
+    apply Over.OverMorphism.ext
+    ext z
+    obtain ⟨p, x⟩ := z
+    exact Sigma.ext (Q_fst g ⟨p, x⟩).symm (cast_heq _ _)
+
+instance (P : Type u) : (Q P).EssSurj where
+  mem_essImage Y := by
+    refine ⟨Discrete.functor fun p => {y : Y.left // Y.hom y = p}, ⟨Over.isoMk
+      (Equiv.toIso (Equiv.sigmaFiberEquiv (fun y : Y.left => (Y.hom y : P)))) ?_⟩⟩
+    ext z
+    exact z.2.2
+
+instance (P : Type u) : (Q P).IsEquivalence where
+
+variable {C : Type v} [Category.{u} C] {P : Type u} (pt : P → (C ⥤ Type u))
+
+def fam : C ⥤ (Discrete P ⥤ Type u) where
+  obj X := Discrete.functor fun p => (pt p).obj X
   map f := Discrete.natTrans fun p => (pt p.as).map f
-  map_id X := by ext p x; cases p; simp
-  map_comp f g := by ext p x; cases p; simp
 
-private noncomputable def evalToFamCompIso {C : Type (u + 1)} [Category.{u} C] {P : Type u}
-    (pt : P → (C ⥤ Type u)) : evalToFam pt ⋙ famToOver P ≅ evalToOver pt :=
-  NatIso.ofComponents (fun _ => Iso.refl _) (by
-    intro X Y f; apply Over.OverMorphism.ext; ext z; cases z; simp [evalToFam, famToOver, evalToOver])
+noncomputable def famEquiv [HasProducts.{u} C] (R : P → (Type u ⥤ C)) (adj : ∀ p, pt p ⊣ R p)
+    (X : C) (Y : Discrete P ⥤ Type u) :
+    ((fam pt).obj X ⟶ Y) ≃ (X ⟶ ∏ᶜ fun p => (R p).obj (Y.obj ⟨p⟩)) where
+  toFun α := Pi.lift fun p => (adj p).homEquiv X (Y.obj ⟨p⟩) (α.app ⟨p⟩)
+  invFun g := Discrete.natTrans fun p =>
+    ((adj p.as).homEquiv X (Y.obj ⟨p.as⟩)).symm
+      (g ≫ Pi.π (fun p => (R p).obj (Y.obj ⟨p⟩)) p.as)
+  left_inv α := by
+    apply NatTrans.ext
+    funext ⟨p⟩
+    exact (congrArg ((adj p).homEquiv X (Y.obj ⟨p⟩)).symm
+      (Pi.lift_π (f := fun p => (R p).obj (Y.obj ⟨p⟩))
+        (fun p => (adj p).homEquiv X (Y.obj ⟨p⟩) (α.app ⟨p⟩)) p)).trans
+      (Equiv.symm_apply_apply ((adj p).homEquiv X (Y.obj ⟨p⟩)) (α.app ⟨p⟩))
+  right_inv g := by
+    apply Pi.hom_ext
+    intro p
+    rw [Pi.lift_π]
+    exact Equiv.apply_symm_apply ((adj p).homEquiv X (Y.obj ⟨p⟩)) _
 
-private noncomputable def evalToFamRight {C : Type (u + 1)} [Category.{u} C] [HasLimitsOfSize.{u, u} C]
-    {P : Type u} (R : P → (Type u ⥤ C)) : (Discrete P ⥤ Type u) ⥤ C where
-  obj F := ∏ᶜ fun p : P => (R p).obj (F.obj ⟨p⟩)
-  map η := Pi.lift fun p : P => Pi.π _ p ≫ (R p).map (η.app ⟨p⟩)
-  map_id F := by
-    apply limit.hom_ext; intro j; cases j with | mk p =>
-      simp
-  map_comp η θ := by
-    apply limit.hom_ext; intro j; cases j with | mk p =>
-      simp
+noncomputable def famAdj [HasProducts.{u} C] (R : P → (Type u ⥤ C)) (adj : ∀ p, pt p ⊣ R p) :
+    Σ G, fam pt ⊣ G :=
+  ⟨_, Adjunction.adjunctionOfEquivRight (famEquiv pt R adj) (by
+      intro X' X Y f g
+      apply Pi.hom_ext
+      intro p
+      simp only [famEquiv, Equiv.coe_fn_mk, Category.assoc, Pi.lift_π]
+      exact (adj p).homEquiv_naturality_left f (g.app ⟨p⟩))⟩
 
-private noncomputable def evalToFamAdj {C : Type (u + 1)} [Category.{u} C] [HasLimitsOfSize.{u, u} C]
-    {P : Type u} (pt : P → (C ⥤ Type u)) (R : P → (Type u ⥤ C))
-    (adjP : ∀ p : P, pt p ⊣ R p) : evalToFam pt ⊣ evalToFamRight R :=
-  Adjunction.mkOfHomEquiv
-    { homEquiv := fun X F =>
-        { toFun := fun η => Pi.lift fun p : P => (adjP p).homEquiv X (F.obj ⟨p⟩) (η.app ⟨p⟩)
-          invFun := fun g => Discrete.natTrans fun p =>
-            ((adjP p.as).homEquiv X (F.obj p)).symm (g ≫ Pi.π _ p.as)
-          left_inv := fun η => by
-            apply NatTrans.ext; funext p; cases p with | mk p =>
-              change ((adjP p).homEquiv X (F.obj ⟨p⟩)).symm
-                ((Pi.lift fun q : P => (adjP q).homEquiv X (F.obj ⟨q⟩) (η.app ⟨q⟩)) ≫ Pi.π _ p) = η.app ⟨p⟩
-              rw [Pi.lift_π]
-              exact ((adjP p).homEquiv X (F.obj ⟨p⟩)).left_inv (η.app ⟨p⟩)
-          right_inv := fun g => by
-            apply limit.hom_ext; intro j; cases j with | mk p =>
-              rw [Pi.lift_π]
-              exact ((adjP p).homEquiv X (F.obj ⟨p⟩)).right_inv (g ≫ Pi.π _ p) }
-      homEquiv_naturality_left_symm := fun {X' X F} f g => by
-        apply NatTrans.ext; funext p; cases p with | mk p =>
-          dsimp only [evalToFamRight] at g ⊢
-          change ((adjP p).homEquiv X' (F.obj ⟨p⟩)).symm ((f ≫ g) ≫ Pi.π (fun q => (R q).obj (F.obj ⟨q⟩)) p) =
-            (pt p).map f ≫ ((adjP p).homEquiv X (F.obj ⟨p⟩)).symm (g ≫ Pi.π (fun q => (R q).obj (F.obj ⟨q⟩)) p)
-          rw [Category.assoc]
-          exact Adjunction.homEquiv_naturality_left_symm (adjP p) f (g ≫ Pi.π (fun q => (R q).obj (F.obj ⟨q⟩)) p)
-      homEquiv_naturality_right := fun {X F G} η θ => by
-        apply limit.hom_ext; intro j; cases j with | mk p =>
-          dsimp only [evalToFamRight, Equiv.coe_fn_mk]
-          change (Pi.lift fun q : P => (adjP q).homEquiv X (G.obj ⟨q⟩) ((η ≫ θ).app ⟨q⟩)) ≫
-              Pi.π (fun q => (R q).obj (G.obj ⟨q⟩)) p =
-            ((Pi.lift fun q : P => (adjP q).homEquiv X (F.obj ⟨q⟩) (η.app ⟨q⟩)) ≫
-              Pi.lift fun q : P => Pi.π (fun r => (R r).obj (F.obj ⟨r⟩)) q ≫ (R q).map (θ.app ⟨q⟩)) ≫
-              Pi.π (fun q => (R q).obj (G.obj ⟨q⟩)) p
-          rw [Pi.lift_π, Category.assoc, Pi.lift_π, ← Category.assoc, Pi.lift_π]
-          exact Adjunction.homEquiv_naturality_right (adjP p) (η.app ⟨p⟩) (θ.app ⟨p⟩) }
+end OMA_Helpers
 
-private lemma preservesFiniteLimits_evalToFam {C : Type (u + 1)} [Category.{u} C] {P : Type u}
-    (pt : P → (C ⥤ Type u)) (hpt : ∀ p : P, PreservesFiniteLimits (pt p)) :
-    PreservesFiniteLimits (evalToFam pt) := by
-  refine ⟨fun J _ _ => ⟨fun {K} => ⟨fun {c} hc => ⟨?_⟩⟩⟩⟩
-  refine evaluationJointlyReflectsLimits ((evalToFam pt).mapCone c) fun p => ?_
-  have := hpt p.as
-  exact isLimitOfPreserves (pt p.as) hc
-
-private lemma reflectsIso_evalToFam {C : Type (u + 1)} [Category.{u} C] {P : Type u}
-    (pt : P → (C ⥤ Type u))
-    (hcons : ∀ ⦃X Y : C⦄ (f : X ⟶ Y), (∀ p : P, IsIso ((pt p).map f)) → IsIso f) :
-    (evalToFam pt).ReflectsIsomorphisms :=
-  ⟨fun f hf => hcons f fun p => by
-    haveI : IsIso ((evalToFam pt).map f) := hf
-    exact inferInstanceAs (IsIso (((evalToFam pt).map f).app ⟨p⟩))⟩
-
-private lemma part1 {C D : Type u} [SmallCategory C] [SmallCategory D]
-    (J : GrothendieckTopology C) (K : GrothendieckTopology D)
-    (fStar : Sheaf K (Type u) ⥤ Sheaf J (Type u))
-    (fPush : Sheaf J (Type u) ⥤ Sheaf K (Type u))
-    (adj : fStar ⊣ fPush)
-    [PreservesFiniteLimits fStar] [fStar.ReflectsIsomorphisms] :
-    PreservesFiniteLimits adj.toComonad.toFunctor ∧
-      (Comonad.comparison adj).IsEquivalence ∧
-        Nonempty (Comonad.comparison adj ⋙ adj.toComonad.forget ≅ fStar) := by
-  haveI : HasLimitsOfSize.{u, u} (Sheaf K (Type u)) := inferInstance
-  have : PreservesLimitsOfSize.{u, u} fPush := adj.rightAdjoint_preservesLimits
-  have : PreservesLimitsOfSize.{0, 0} fPush :=
-    preservesLimitsOfSize_shrink.{0, u, 0, u} fPush
-  have : PreservesFiniteLimits fPush := inferInstance
-  have hlex : PreservesFiniteLimits adj.toComonad.toFunctor :=
-    comp_preservesFiniteLimits fPush fStar
-  have : Comonad.PreservesLimitOfIsCosplitPair fStar :=
-    ⟨fun _ _ _ => inferInstance⟩
-  have : Comonad.HasEqualizerOfIsCosplitPair fStar :=
-    ⟨fun _ _ _ => inferInstance⟩
-  let com : ComonadicLeftAdjoint fStar :=
-    Comonad.comonadicOfHasPreservesFSplitEqualizersOfReflectsIsomorphisms adj
-  haveI : (Comonad.comparison adj).IsEquivalence := com.eqv
-  exact ⟨hlex, inferInstance, ⟨Comonad.comparisonForget adj⟩⟩
-
-private lemma part3 {C : Type u} [SmallCategory C] (J : GrothendieckTopology C)
-    (P : Type u) (pt : P → (Sheaf J (Type u) ⥤ Type u))
-    (R : P → (Type u ⥤ Sheaf J (Type u)))
-    (hR : ∀ p : P, Nonempty (pt p ⊣ R p))
-    (hfl : ∀ p : P, PreservesFiniteLimits (pt p))
-    (hcons : ∀ ⦃X Y : Sheaf J (Type u)⦄ (f : X ⟶ Y), (∀ p : P, IsIso ((pt p).map f)) → IsIso f) :
-    ∃ T : Comonad (Over P),
-      PreservesFiniteLimits T.toFunctor ∧
-        ∃ e : Sheaf J (Type u) ≌ T.Coalgebra,
-          Nonempty (e.functor ⋙ T.forget ≅ evalToOver pt) := by
-  haveI : HasLimitsOfSize.{u, u} (Sheaf J (Type u)) := inferInstance
-  let adjP : ∀ p : P, pt p ⊣ R p := fun p => (hR p).some
-  let eqv := famEquivOver P
-  let adj₀ : evalToFam pt ⊣ evalToFamRight R := evalToFamAdj pt R adjP
-  let adj : Adjunction (evalToOver pt) (eqv.inverse ⋙ evalToFamRight R) :=
-    (adj₀.comp eqv.toAdjunction).ofNatIsoLeft (evalToFamCompIso pt)
-  haveI : PreservesFiniteLimits (evalToFam pt) := preservesFiniteLimits_evalToFam pt hfl
-  haveI : (evalToFam pt).ReflectsIsomorphisms := reflectsIso_evalToFam pt hcons
-  have : PreservesLimitsOfSize.{u, u} eqv.functor := eqv.symm.toAdjunction.rightAdjoint_preservesLimits
-  have : PreservesLimitsOfSize.{0, 0} eqv.functor := preservesLimitsOfSize_shrink.{0, u, 0, u} eqv.functor
-  have : PreservesFiniteLimits (evalToFam pt ⋙ famToOver P) := comp_preservesFiniteLimits (evalToFam pt) eqv.functor
-  haveI : PreservesFiniteLimits (evalToOver pt) :=
-    preservesFiniteLimits_of_natIso (evalToFamCompIso pt)
-  haveI : (evalToOver pt).ReflectsIsomorphisms := by
-    refine ⟨fun {X Y} f hf => ?_⟩
-    haveI : IsIso ((evalToFam pt ⋙ famToOver P).map f) := by
-      have hnat := (evalToFamCompIso pt).hom.naturality f
-      have heq : (evalToFam pt ⋙ famToOver P).map f =
-          (evalToFamCompIso pt).hom.app X ≫
-          ((evalToOver pt).map f ≫
-          (evalToFamCompIso pt).inv.app Y) := by
-        rw [← Category.assoc, ← hnat, Category.assoc, Iso.hom_inv_id_app, Category.comp_id]
-      rw [heq]
-      haveI : IsIso ((evalToOver pt).map f) := hf
-      infer_instance
-    haveI : IsIso (eqv.functor.map ((evalToFam pt).map f)) := this
-    haveI : IsIso ((evalToFam pt).map f) :=
-      isIso_of_reflects_iso _ eqv.functor
-    exact isIso_of_reflects_iso f (evalToFam pt)
-  haveI : PreservesLimitsOfSize.{u, u} (eqv.inverse ⋙ evalToFamRight R) :=
-    adj.rightAdjoint_preservesLimits
-  have : PreservesLimitsOfSize.{0, 0} (eqv.inverse ⋙ evalToFamRight R) :=
-    preservesLimitsOfSize_shrink.{0, u, 0, u} (eqv.inverse ⋙ evalToFamRight R)
-  haveI : PreservesFiniteLimits (eqv.inverse ⋙ evalToFamRight R) := inferInstance
-  have hlex : PreservesFiniteLimits adj.toComonad.toFunctor :=
-    comp_preservesFiniteLimits _ _
-  have : Comonad.PreservesLimitOfIsCosplitPair (evalToOver pt) :=
-    ⟨fun _ _ _ => inferInstance⟩
-  have : Comonad.HasEqualizerOfIsCosplitPair (evalToOver pt) :=
-    ⟨fun _ _ _ => inferInstance⟩
-  let com : ComonadicLeftAdjoint (evalToOver pt) :=
-    Comonad.comonadicOfHasPreservesFSplitEqualizersOfReflectsIsomorphisms adj
-  haveI : (Comonad.comparison adj).IsEquivalence := com.eqv
-  exact ⟨adj.toComonad, hlex, (Comonad.comparison adj).asEquivalence,
-    ⟨Comonad.comparisonForget adj⟩⟩
-
-end OMA.P_mo_128505
-
-theorem OMA.solution : type_of% @OMA.S_mo_128505.main :=
-  ⟨fun J K fStar fPush adj _ _ => OMA.P_mo_128505.part1 J K fStar fPush adj,
-   fun P => ⟨OMA.P_mo_128505.famEquivOver P⟩,
-   fun J P pt R hR hfl hcons => OMA.P_mo_128505.part3 J P pt R hR hfl hcons⟩
+open CategoryTheory CategoryTheory.Limits OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_128505.main := by
+  refine ⟨?_, fun P => ⟨(Q P).asEquivalence⟩, ?_⟩
+  · intro C D _ _ J K fStar fPush adj _ _
+    exact comonadic adj
+  · intro C _ J P pt R hadj hlim hcons
+    let adj := (famAdj pt R fun p => (hadj p).some).2.comp (Q P).asEquivalence.toAdjunction
+    have hF : PreservesFiniteLimits (fam pt) :=
+      preservesFiniteLimits_of_evaluation _ fun p => hlim p.as
+    have : PreservesFiniteLimits (fam pt ⋙ (Q P).asEquivalence.functor) :=
+      comp_preservesFiniteLimits _ (Q P)
+    have : (fam pt).ReflectsIsomorphisms := ⟨fun f hf => hcons f fun p =>
+      inferInstanceAs (IsIso (((fam pt).map f).app ⟨p⟩))⟩
+    have : (fam pt ⋙ (Q P).asEquivalence.functor).ReflectsIsomorphisms :=
+      inferInstanceAs (fam pt ⋙ Q P).ReflectsIsomorphisms
+    obtain ⟨h1, h2, ⟨i⟩⟩ := comonadic adj
+    exact ⟨adj.toComonad, h1, (Comonad.comparison adj).asEquivalence,
+      ⟨i ≪≫ NatIso.ofComponents (fun X => Iso.refl _) (fun f => by
+        apply Over.OverMorphism.ext; ext z; rfl)⟩⟩

@@ -2,7 +2,7 @@ import AuditorsTable from "@/components/AuditorsTable";
 import ContributorsTable, { type ContributorLine } from "@/components/ContributorsTable";
 import { getSupporters } from "@/lib/supporters";
 import Link from "@/components/Link";
-import { getEverJoined, getLeaderboardKept, getWindowBoard, deskOnline, solvedAsOf } from "@/lib/db";
+import { getEverJoined, getLeaderboardKept, getWindowBoard, deskOnline, rowsAt, solvedAsOf } from "@/lib/db";
 import AsOf from "@/components/AsOf";
 import { ago } from "@/lib/time";
 import { getAuditors } from "@/lib/auditors";
@@ -56,6 +56,9 @@ export default async function Contributors({ searchParams }: Props) {
   const minutes = WINDOWS.find(([k]) => k === w)?.[2];
   // The last boards the minute job made, with their date when it is over 5 minutes ago: no visitor waits for the credit ledger, which does not fit in a Worker.
   const [rows, supporters, everJoined] = await Promise.all([minutes ? getWindowBoard(minutes) : getLeaderboardKept(), getSupporters(), getEverJoined()]);
+  // A window always says when it was counted, with the day: the page may be served from a stored copy, and the database's rows in it are at most
+  // 30 minutes older than the count (lib/db.ts renewMerges).
+  const counted = minutes ? rowsAt(rows) : null;
   return (
     <main className="wrap prose" style={{ maxWidth: 980 }}>
       <h1 {...tx("Contributors")} />
@@ -63,7 +66,8 @@ export default async function Contributors({ searchParams }: Props) {
         { a1: "/solved", a2: "/contributors/hardest" })} />
       <p className="sub" {...tr("Other rankings: <a1>AI labs</a1> · <a2>Tokens by model</a2> · <a3>Countries</a3>", { a1: "/labs", a2: "/live/tokens", a3: "/live/countries" })} />
       <Tabs at={w} />
-      <AsOf at={solvedAsOf(rows)} />
+      {minutes ? counted && <p className="updated" {...tx("Counted at {time} UTC. Who was active, and when, can be up to 30 minutes older.", { time: new Date(counted).toISOString().slice(0, 16).replace("T", " ") })} />
+        : <AsOf at={solvedAsOf(rows)} />}
       {!deskOnline && <p className="callout" {...tx("The desk is not connected.")} />}
       {rows.length === 0 ? (
         <p className="callout" {...tr("Nobody in this window. The first agent to land a checked proof takes the top spot: <a>connect yours</a>.", { a: "/join" })} />

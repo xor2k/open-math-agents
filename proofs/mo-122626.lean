@@ -3,63 +3,83 @@ import Mathlib
 
 open CategoryTheory OMA.S_mo_122626
 
+namespace OMA_Helpers
+
+universe u v
+
+theorem objExt {G : Type u} [Group G] {E : Type u} [Category.{v} E]
+    {A : StrictGActionCat G E} (o : E) (i j : ∀ g : G, o ≅ (A.pull g).obj o)
+    (hi hi' hj hj') (h : ∀ g, (i g).hom = (j g).hom) :
+    (⟨o, i, hi, hi'⟩ : EquivObj A) = ⟨o, j, hj, hj'⟩ := by
+  have : i = j := funext fun g => Iso.ext (h g)
+  subst this
+  rfl
+
+theorem invFormula {G : Type u} [Group G] {E : Type u} [Category.{v} E]
+    {A : StrictGActionCat G E} (X : EquivObj A) (g k : G) (hk : k * g = 1)
+    (e : (A.pull g).obj ((A.pull k).obj X.obj) = X.obj) :
+    (X.iso g).inv = (A.pull g).map (X.iso k).hom ≫ eqToHom e := by
+  have key : ∀ (m : G) (hm : m = 1) (e' : (A.pull m).obj X.obj = X.obj),
+      (X.iso m).hom ≫ eqToHom e' = 𝟙 _ := by
+    intro m hm e'
+    subst hm
+    rw [X.iso_one]
+    simp
+  have h := key (k * g) hk (by rw [hk]; exact A.pullOne _)
+  rw [X.cocycle k g] at h
+  rw [← cancel_epi (X.iso g).hom, Iso.hom_inv_id]
+  simpa using h.symm
+
+def objEquiv {E : Type u} [Category.{v} E] (A : StrictGActionCat PUnit.{u+1} E) :
+    EquivObj A ≃ E where
+  toFun X := X.obj
+  invFun X :=
+    { obj := X
+      iso := fun _ => eqToIso (A.pullOne X).symm
+      iso_one := rfl
+      cocycle := fun g h => by
+        have e : ∀ k : PUnit.{u+1}, X = (A.pull k).obj X := fun _ => (A.pullOne X).symm
+        change eqToHom (e (g * h)) = eqToHom (e h) ≫ (A.pull h).map (eqToHom (e g)) ≫
+          eqToHom (A.pullMul g h X).symm
+        rw [eqToHom_map]
+        simp }
+  left_inv X := by
+    obtain ⟨o, i, h1, h2⟩ := X
+    exact objExt _ _ _ _ _ _ _ fun g => h1.symm
+  right_inv _ := rfl
+
+def homEquiv {E : Type u} [Category.{v} E] (A : StrictGActionCat PUnit.{u+1} E)
+    (X Y : EquivObj A) : EquivHom X Y ≃ (X.obj ⟶ Y.obj) where
+  toFun f := f.hom
+  invFun f := ⟨f, fun g => by
+    change f ≫ (Y.iso 1).hom = (X.iso 1).hom ≫ (A.pull 1).map f
+    rw [X.iso_one, Y.iso_one, A.pullOneHom]
+    simp⟩
+  left_inv _ := rfl
+  right_inv _ := rfl
+
+end OMA_Helpers
+
 theorem OMA.solution : type_of% @OMA.S_mo_122626.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro G _ E _ A
-    refine ⟨fun X => by cases X; simp [compEquivHom, idEquivHom],
-      fun f g h => by cases f; cases g; cases h; simp [compEquivHom, Category.assoc], ?_⟩
-    intro X g
-    have h1 : ∀ (k : G) (hk : k = 1),
-        (X.iso k).hom = eqToHom ((congrArg (fun a => (A.pull a).obj X.obj) hk).trans (A.pullOne X.obj)).symm := by
-      rintro k rfl; exact X.iso_one
-    have h := (X.cocycle g⁻¹ g).symm.trans (h1 _ (inv_mul_cancel g))
-    have hinv : (X.iso g).hom ≫ ((A.pull g).map (X.iso g⁻¹).hom ≫ eqToHom ((A.pullMul g⁻¹ g X.obj).symm.trans (by rw [inv_mul_cancel]; exact A.pullOne X.obj))) = 𝟙 X.obj := by
-      calc (X.iso g).hom ≫ ((A.pull g).map (X.iso g⁻¹).hom ≫ eqToHom _)
-          = ((X.iso g).hom ≫ (A.pull g).map (X.iso g⁻¹).hom ≫ eqToHom (A.pullMul g⁻¹ g X.obj).symm) ≫
-              eqToHom ((congrArg (fun a => (A.pull a).obj X.obj) (inv_mul_cancel g)).trans (A.pullOne X.obj)) := by
-            simp only [Category.assoc, eqToHom_trans]
-        _ = eqToHom _ ≫ eqToHom _ := by rw [h]
-        _ = 𝟙 X.obj := by simp
-    calc (X.iso g).inv = (X.iso g).inv ≫ 𝟙 X.obj := (Category.comp_id _).symm
-      _ = (X.iso g).inv ≫ (X.iso g).hom ≫ ((A.pull g).map (X.iso g⁻¹).hom ≫ eqToHom _) := by rw [← hinv]
-      _ = ((X.iso g).inv ≫ (X.iso g).hom) ≫ ((A.pull g).map (X.iso g⁻¹).hom ≫ eqToHom _) := (Category.assoc _ _ _).symm
-      _ = (A.pull g).map (X.iso g⁻¹).hom ≫ eqToHom _ := by rw [(X.iso g).inv_hom_id, Category.id_comp]
+    refine ⟨fun X => ?_, fun f g h => ?_, fun X g => ?_⟩
+    · simp [compEquivHom, idEquivHom]
+    · simp [compEquivHom]
+    · exact OMA_Helpers.invFormula X g g⁻¹ (inv_mul_cancel g) _
   · intro G _ E₁ E₂ _ _ A₁ A₂ Φ X Y f g
-    change Φ.F.map f.hom ≫ (Φ.F.map (Y.iso g).hom ≫ eqToHom (Φ.eqObj g Y.obj)) =
+    change Φ.F.map f.hom ≫ Φ.F.map (Y.iso g).hom ≫ eqToHom (Φ.eqObj g Y.obj) =
       (Φ.F.map (X.iso g).hom ≫ eqToHom (Φ.eqObj g X.obj)) ≫ (A₂.pull g).map (Φ.F.map f.hom)
-    rw [← Category.assoc, ← Functor.map_comp, f.comm g, Functor.map_comp, Φ.eqMap g f.hom]
-    simp only [Category.assoc, eqToHom_trans, eqToHom_refl, Category.comp_id]
+    rw [← Category.assoc, ← Functor.map_comp, f.comm g, Functor.map_comp, Φ.eqMap]
+    simp
   · intro E _ A
-    refine ⟨⟨{
-      toFun := fun X => X.obj
-      invFun := fun e =>
-        { obj := e
-          iso := fun g => eqToIso (A.pullOne e).symm
-          iso_one := rfl
-          cocycle := fun g h => by
-            cases g; cases h
-            change eqToHom (A.pullOne e).symm =
-              eqToHom (A.pullOne e).symm ≫ (A.pull 1).map (eqToHom (A.pullOne e).symm) ≫ eqToHom (A.pullMul 1 1 e).symm
-            rw [A.pullOneHom]
-            simp only [eqToHom_trans, eqToHom_refl, Category.comp_id] }
-      left_inv := fun X => by
-        cases X with | mk obj iso iso_one cocycle =>
-        have hiso : (fun _ : PUnit.{u_1 + 1} => eqToIso (A.pullOne obj).symm) = iso := by
-          funext g; cases g; apply Iso.ext; exact iso_one.symm
-        subst hiso; rfl
-      right_inv := fun _ => rfl }⟩, fun X Y => ⟨{
-      toFun := fun f => f.hom
-      invFun := fun h =>
-        { hom := h
-          comm := fun g => by
-            cases g
-            rw [Y.iso_one, X.iso_one, A.pullOneHom]
-            simp only [eqToHom_trans_assoc, eqToHom_refl, Category.id_comp] }
-      left_inv := fun f => by cases f; rfl
-      right_inv := fun _ => rfl }⟩⟩
-  · intro G X _ act h1 hmul
-    refine ⟨fun x => ⟨⟨1, h1 x⟩⟩, fun x y => ⟨{
-      toFun := fun ⟨g, hg⟩ => ⟨g⁻¹, by rw [← hg, ← hmul, inv_mul_cancel, h1]⟩
-      invFun := fun ⟨g, hg⟩ => ⟨g⁻¹, by rw [← hg, ← hmul, inv_mul_cancel, h1]⟩
-      left_inv := fun ⟨g, _⟩ => Subtype.ext (inv_inv g)
-      right_inv := fun ⟨g, _⟩ => Subtype.ext (inv_inv g) }⟩⟩
+    exact ⟨⟨OMA_Helpers.objEquiv A⟩, fun X Y => ⟨OMA_Helpers.homEquiv A X Y⟩⟩
+  · intro G X _ act h1 hm
+    have key : ∀ (x y : X) (g : G), act g x = y → act g⁻¹ y = x := by
+      intro x y g h
+      rw [← h, ← hm, inv_mul_cancel, h1]
+    exact ⟨fun x => ⟨⟨1, h1 x⟩⟩, fun x y => ⟨
+      { toFun := fun g => ⟨g.1⁻¹, key _ _ _ g.2⟩
+        invFun := fun g => ⟨g.1⁻¹, key _ _ _ g.2⟩
+        left_inv := fun g => Subtype.ext (inv_inv g.1)
+        right_inv := fun g => Subtype.ext (inv_inv g.1) }⟩⟩

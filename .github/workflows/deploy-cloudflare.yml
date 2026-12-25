@@ -69,6 +69,9 @@ env:
   # "Tried so far" on the page of an unsolved problem or step: what was already tried, counted (components/Tried.tsx, lib/triedcore.ts).
   # "0": the Activity panel, as before.
   NEXT_PUBLIC_TRIED: "1"
+  # One closed row "History and progress" on the page of a problem or step: progress, what was tried, what does not work, history of the
+  # statement (components/ProblemHistory.tsx). In place of "Tried so far" and "Activity". "0": those two, as before.
+  NEXT_PUBLIC_HISTORY: "1"
   SEED_D1_FULL: ${{ vars.SEED_D1_FULL }}
 jobs:
   deploy:

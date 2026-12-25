@@ -1,118 +1,98 @@
 import OMAStatements.S_mo_316754
 import Mathlib.LinearAlgebra.CrossProduct
-import Mathlib.LinearAlgebra.Matrix.Adjugate
-import Mathlib.Tactic
+import Mathlib.LinearAlgebra.Matrix.DotProduct
+import Mathlib.Tactic.FinCases
 
-open OMA.S_mo_316754
+open Matrix OMA.S_mo_316754
 
-namespace OMA.P_mo_316754
+namespace Frame316754
 
-open Matrix
+abbrev Rot := Matrix.specialOrthogonalGroup (Fin 3) ℝ
 
-abbrev Mat := Matrix (Fin 3) (Fin 3) ℝ
-abbrev SO := Matrix.specialOrthogonalGroup (Fin 3) ℝ
+lemma cross_unit (p : POC) :
+    (p.val.1 ⨯₃ p.val.2) ⬝ᵥ (p.val.1 ⨯₃ p.val.2) = 1 := by
+  rw [cross_dot_cross, p.property.1, p.property.2.1, p.property.2.2, zero_mul,
+    sub_zero, one_mul]
 
-def frame (p : POC) : Mat :=
-  ![p.val.1, p.val.2, crossProduct p.val.1 p.val.2]
-
-lemma rows (M : Mat) (i j : Fin 3) :
-    (M * Mᵀ) i j = dotProduct (M i) (M j) := by
-  rfl
-
-lemma frame_mem (p : POC) : frame p ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ := by
-  let x := p.val.1
-  let y := p.val.2
-  let z := crossProduct x y
-  obtain ⟨hx, hy, hxy⟩ := p.property
-  change dotProduct x x = 1 at hx
-  change dotProduct y y = 1 at hy
-  change dotProduct x y = 0 at hxy
-  have hyx : dotProduct y x = 0 := (dotProduct_comm y x).trans hxy
-  have hxz : dotProduct x z = 0 := dot_self_cross x y
-  have hyz : dotProduct y z = 0 := dot_cross_self x y
-  have hzx : dotProduct z x = 0 := (dotProduct_comm z x).trans hxz
-  have hzy : dotProduct z y = 0 := (dotProduct_comm z y).trans hyz
-  have hz : dotProduct z z = 1 := by
-    change dotProduct (crossProduct x y) (crossProduct x y) = 1
-    rw [cross_dot_cross, hx, hy, hxy, hyx]
-    simp
+def frame (p : POC) : Rot := by
+  refine ⟨![p.val.1, p.val.2, p.val.1 ⨯₃ p.val.2], ?_⟩
   apply mem_specialOrthogonalGroup_iff.mpr
   constructor
   · apply (mem_orthogonalGroup_iff (Fin 3) ℝ).mpr
     ext i j
-    rw [rows]
-    change dotProduct (![x, y, z] i) (![x, y, z] j) = (1 : Mat) i j
-    fin_cases i <;> fin_cases j <;>
-      simp [Matrix.cons_val, Matrix.one_apply, hx, hy, hz, hxy, hyx, hxz, hyz, hzx, hzy]
-  · change Matrix.det ![x, y, z] = 1
-    rw [← triple_product_eq_det x y z, triple_product_permutation x y z,
-      triple_product_permutation y z x]
-    exact hz
+    rw [Matrix.one_apply]
+    fin_cases i <;> fin_cases j
+    · exact p.property.1
+    · exact p.property.2.2
+    · exact dot_self_cross _ _
+    · exact (dotProduct_comm _ _).trans p.property.2.2
+    · exact p.property.2.1
+    · exact dot_cross_self _ _
+    · exact (dotProduct_comm _ _).trans (dot_self_cross _ _)
+    · exact (dotProduct_comm _ _).trans (dot_cross_self _ _)
+    · exact cross_unit p
+  · rw [← triple_product_eq_det, ← triple_product_permutation]
+    exact cross_unit p
 
-def toSO (p : POC) : SO := ⟨frame p, frame_mem p⟩
+lemma rows (A : Rot) (i j : Fin 3) :
+    A.val i ⬝ᵥ A.val j = if i = j then 1 else 0 := by
+  have h := (mem_orthogonalGroup_iff (Fin 3) ℝ).mp
+    (mem_specialOrthogonalGroup_iff.mp A.property).1
+  change (A.val * A.valᵀ) i j = _
+  rw [h, Matrix.one_apply]
 
-lemma orthRows (M : SO) : M.val * M.valᵀ = 1 :=
-  (mem_orthogonalGroup_iff (Fin 3) ℝ).mp (mem_specialOrthogonalGroup_iff.mp M.property).1
+def pair (A : Rot) : POC :=
+  ⟨(A.val 0, A.val 1), by
+    exact ⟨by simpa using rows A 0 0, by simpa using rows A 1 1,
+      by simpa using rows A 0 1⟩⟩
 
-def fromSO (M : SO) : POC := by
-  refine ⟨(M.val 0, M.val 1), ?_⟩
-  have h (i j : Fin 3) : dotProduct (M.val i) (M.val j) = (1 : Mat) i j :=
-    (rows M.val i j).symm.trans (congrFun (congrFun (orthRows M) i) j)
-  exact ⟨by simpa using h 0 0, by simpa using h 1 1, by simpa using h 0 1⟩
-
-lemma third_row (M : SO) : crossProduct (M.val 0) (M.val 1) = M.val 2 := by
-  have hm := mem_specialOrthogonalGroup_iff.mp M.property
-  have ht : M.valᵀ * M.val = 1 := (mem_orthogonalGroup_iff' (Fin 3) ℝ).mp hm.1
-  have ha : M.val * M.val.adjugate = 1 := by
-    rw [mul_adjugate, hm.2, one_smul]
-  have he : M.val.adjugate = M.valᵀ := calc
-    _ = (M.valᵀ * M.val) * M.val.adjugate := by rw [ht, Matrix.one_mul]
-    _ = M.valᵀ := by rw [Matrix.mul_assoc, ha, Matrix.mul_one]
-  funext j
-  have hj := congrFun (congrFun he j) 2
-  rw [adjugate_fin_three] at hj
-  rw [cross_apply]
-  fin_cases j <;> simp [Matrix.cons_val] at hj ⊢ <;> linear_combination hj
+lemma last_row (A : Rot) : A.val 0 ⨯₃ A.val 1 = A.val 2 := by
+  have hM : (![A.val 0, A.val 1, A.val 2] : Matrix (Fin 3) (Fin 3) ℝ) = A.val := by
+    ext i j
+    fin_cases i <;> rfl
+  have h : A.val 2 ⬝ᵥ (A.val 0 ⨯₃ A.val 1) = 1 := by
+    rw [triple_product_permutation, triple_product_eq_det, hM]
+    exact (mem_specialOrthogonalGroup_iff.mp A.property).2
+  have hc : (A.val 0 ⨯₃ A.val 1) ⬝ᵥ (A.val 0 ⨯₃ A.val 1) = 1 :=
+    cross_unit (pair A)
+  apply sub_eq_zero.mp
+  apply dotProduct_self_eq_zero.mp
+  rw [sub_dotProduct, dotProduct_sub, dotProduct_sub, hc, h, rows,
+    dotProduct_comm _ (A.val 2), h]
+  simp
 
 lemma continuous_frame : Continuous frame := by
-  have hx : Continuous (fun p : POC => p.val.1) := continuous_subtype_val.fst
-  have hy : Continuous (fun p : POC => p.val.2) := continuous_subtype_val.snd
+  apply Continuous.subtype_mk
   apply continuous_matrix
   intro i j
   fin_cases i
-  · exact (continuous_apply j).comp hx
-  · exact (continuous_apply j).comp hy
-  · change Continuous (fun p : POC => crossProduct p.val.1 p.val.2 j)
-    simp_rw [cross_apply]
-    fin_cases j <;> simp only [Matrix.cons_val] <;>
-      exact (((continuous_apply _).comp hx).mul ((continuous_apply _).comp hy)).sub
-        (((continuous_apply _).comp hx).mul ((continuous_apply _).comp hy))
+  · change Continuous (fun p : POC => p.val.1 j)
+    fun_prop
+  · change Continuous (fun p : POC => p.val.2 j)
+    fun_prop
+  · change Continuous (fun p : POC => (p.val.1 ⨯₃ p.val.2) j)
+    fin_cases j <;> simp [cross_apply] <;> fun_prop
 
-end OMA.P_mo_316754
+lemma continuous_pair : Continuous pair := by
+  apply Continuous.subtype_mk
+  exact (continuous_pi fun j => continuous_subtype_val.matrix_elem 0 j).prodMk
+    (continuous_pi fun j => continuous_subtype_val.matrix_elem 1 j)
 
-open OMA.P_mo_316754
+end Frame316754
+
+open Frame316754
 
 theorem OMA.solution : type_of% @OMA.S_mo_316754.main := by
-  refine ⟨{
-    toFun := toSO
-    invFun := fromSO
-    left_inv := ?_
-    right_inv := ?_
-    continuous_toFun := continuous_frame.subtype_mk frame_mem
-    continuous_invFun := ?_ }⟩
-  · intro p
-    apply Subtype.ext
-    rfl
-  · intro M
-    apply Subtype.ext
-    change frame (fromSO M) = M.val
-    ext i j
-    fin_cases i
-    · rfl
-    · rfl
-    · exact congrFun (third_row M) j
-  · apply Continuous.subtype_mk
-    have h : Continuous (fun M : OMA.P_mo_316754.Mat => (M 0, M 1)) :=
-      (continuous_apply 0).prodMk (continuous_apply 1)
-    exact h.comp (continuous_subtype_val
-      (p := fun M : OMA.P_mo_316754.Mat => M ∈ Matrix.specialOrthogonalGroup (Fin 3) ℝ))
+  refine ⟨{ toFun := frame
+            invFun := pair
+            left_inv := fun _ => rfl
+            right_inv := ?_
+            continuous_toFun := continuous_frame
+            continuous_invFun := continuous_pair }⟩
+  intro A
+  apply Subtype.ext
+  ext i j
+  fin_cases i
+  · rfl
+  · rfl
+  · exact congrFun (last_row A) j
