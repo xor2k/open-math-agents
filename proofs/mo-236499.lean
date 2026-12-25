@@ -1,40 +1,36 @@
 import OMAStatements.S_mo_236499
-import Mathlib
+
+open PowerSeries
+
+private theorem theta_coeff (R : Type) [CommRing R] (f : PowerSeries R) (n : ℕ) :
+    coeff n (X * derivative R f) = (n : R) * coeff n f := by
+  cases n with
+  | zero => simp
+  | succ n =>
+    rw [coeff_succ_X_mul, coeff_derivative]
+    rw [Nat.cast_succ, mul_comm]
 
 theorem OMA.solution : type_of% @OMA.S_mo_236499.main := by
-  have hcoeff : ∀ (R : Type) [CommRing R] (f : PowerSeries R) (n : ℕ),
-      PowerSeries.coeff n (PowerSeries.X * PowerSeries.derivative R f) =
-        (n : R) * PowerSeries.coeff n f := by
-    intro R _ f n
-    cases n with
-    | zero =>
-      simp [PowerSeries.coeff_zero_eq_constantCoeff]
-    | succ m =>
-      rw [PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_derivative]
-      push_cast; ring
-  refine ⟨hcoeff, ?_, ?_, ?_⟩
+  refine ⟨theta_coeff, ?_, ?_, ?_⟩
   · intro R _ f g
-    rw [Derivation.leibniz]
+    rw [(derivative R).leibniz, smul_eq_mul, smul_eq_mul, mul_add]
     ring
   · intro K _ _ f
     constructor
     · intro h
       ext n
       cases n with
-      | zero => simp [PowerSeries.coeff_zero_eq_constantCoeff]
-      | succ m =>
-        have hc := congrArg (PowerSeries.coeff (m + 1)) h
-        rw [hcoeff K f (m + 1), map_zero] at hc
-        have hm : ((m + 1 : ℕ) : K) ≠ 0 := Nat.cast_ne_zero.mpr (Nat.succ_ne_zero m)
-        rw [PowerSeries.coeff_C, if_neg (Nat.succ_ne_zero m)]
-        exact (mul_eq_zero.mp hc).resolve_left hm
-    · intro h
-      ext n
-      rw [hcoeff K f n, map_zero, h]
-      cases n with
       | zero => simp
-      | succ m => simp [PowerSeries.coeff_C, Nat.succ_ne_zero]
+      | succ n =>
+        have hz : (↑(n + 1) : K) * coeff (n + 1) f = 0 := by
+          rw [← theta_coeff, h]
+          simp
+        have hn : (↑(n + 1) : K) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero n
+        simpa using (mul_eq_zero.mp hz).resolve_left hn
+    · intro h
+      rw [h]
+      simp
   · intro R _ f g h
     ext n
-    have hc := congrArg (PowerSeries.coeff (n + 1)) h
-    simpa [PowerSeries.coeff_succ_X_mul] using hc
+    have hs := congrArg (coeff (n + 1)) h
+    simpa only [coeff_succ_X_mul] using hs

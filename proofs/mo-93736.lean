@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_93736
-import Mathlib
 
 namespace OMA_H_S
 open OMA.S_mo_93736
@@ -25,31 +24,19 @@ lemma box (v : Fin 7 → ℤ) (S : Finset ℤ) (h : ∀ i : Fin 6, v i.succ ∈ 
     ∃ x ∈ Fintype.piFinset (fun _ : Fin 6 => S), v = Fin.cons (v 0) x :=
   ⟨Fin.tail v, Fintype.mem_piFinset.2 h, (Fin.cons_self_tail v).symm⟩
 
-lemma l0 : ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => ({0,1} : Finset ℤ)),
-    picDot (Fin.cons 0 x) (Fin.cons 0 x) = -1 → picDot antiK (Fin.cons 0 x) = 1 → (Fin.cons 0 x : Fin 7 → ℤ) ∈ lines27 := by
-  decide +kernel
-lemma l1 : ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => ({-1,0} : Finset ℤ)),
-    picDot (Fin.cons 1 x) (Fin.cons 1 x) = -1 → picDot antiK (Fin.cons 1 x) = 1 → (Fin.cons 1 x : Fin 7 → ℤ) ∈ lines27 := by
-  decide +kernel
-lemma l2 : ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => ({-1,0} : Finset ℤ)),
-    picDot (Fin.cons 2 x) (Fin.cons 2 x) = -1 → picDot antiK (Fin.cons 2 x) = 1 → (Fin.cons 2 x : Fin 7 → ℤ) ∈ lines27 := by
-  decide +kernel
+abbrev P (c n m : ℤ) (S : Finset ℤ) (L : Finset (Fin 7 → ℤ)) : Prop :=
+  ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => S), picDot (Fin.cons c x) (Fin.cons c x) = n →
+    picDot antiK (Fin.cons c x) = m → (Fin.cons c x : Fin 7 → ℤ) ∈ L
 
-lemma r0 : ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => ({-1,0,1} : Finset ℤ)),
-    picDot (Fin.cons 0 x) (Fin.cons 0 x) = -2 → picDot antiK (Fin.cons 0 x) = 0 → (Fin.cons 0 x : Fin 7 → ℤ) ∈ rootsE6 := by
-  decide +kernel
-lemma r1 : ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => ({-1,0} : Finset ℤ)),
-    picDot (Fin.cons 1 x) (Fin.cons 1 x) = -2 → picDot antiK (Fin.cons 1 x) = 0 → (Fin.cons 1 x : Fin 7 → ℤ) ∈ rootsE6 := by
-  decide +kernel
-lemma rm1 : ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => ({0,1} : Finset ℤ)),
-    picDot (Fin.cons (-1) x) (Fin.cons (-1) x) = -2 → picDot antiK (Fin.cons (-1) x) = 0 → (Fin.cons (-1) x : Fin 7 → ℤ) ∈ rootsE6 := by
-  decide +kernel
-lemma r2 : ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => ({-1} : Finset ℤ)),
-    picDot (Fin.cons 2 x) (Fin.cons 2 x) = -2 → picDot antiK (Fin.cons 2 x) = 0 → (Fin.cons 2 x : Fin 7 → ℤ) ∈ rootsE6 := by
-  decide +kernel
-lemma rm2 : ∀ x ∈ Fintype.piFinset (fun _ : Fin 6 => ({1} : Finset ℤ)),
-    picDot (Fin.cons (-2) x) (Fin.cons (-2) x) = -2 → picDot antiK (Fin.cons (-2) x) = 0 → (Fin.cons (-2) x : Fin 7 → ℤ) ∈ rootsE6 := by
-  decide +kernel
+lemma l0 : P 0 (-1) 1 {0,1} lines27 := by decide +kernel
+lemma l1 : P 1 (-1) 1 {-1,0} lines27 := by decide +kernel
+lemma l2 : P 2 (-1) 1 {-1,0} lines27 := by decide +kernel
+
+lemma r0 : P 0 (-2) 0 {-1,0,1} rootsE6 := by decide +kernel
+lemma r1 : P 1 (-2) 0 {-1,0} rootsE6 := by decide +kernel
+lemma rm1 : P (-1) (-2) 0 {0,1} rootsE6 := by decide +kernel
+lemma r2 : P 2 (-2) 0 {-1} rootsE6 := by decide +kernel
+lemma rm2 : P (-2) (-2) 0 {1} rootsE6 := by decide +kernel
 
 lemma sq_sum (v : Fin 7 → ℤ) : (∑ i : Fin 6, v i.succ)^2 ≤ 6 * ∑ i : Fin 6, v i.succ ^ 2 := by
   simpa using sq_sum_le_card_mul_sum_sq (s := Finset.univ) (f := fun i : Fin 6 => v i.succ)

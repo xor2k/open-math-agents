@@ -769,7 +769,7 @@ test("PROFILE_SLICES_LATE: a sweep that starts later but from a ledger read earl
   });
 });
 
-test("PROFILE_SLICES_LATE: a slice cut short, of another form or gone is made again from the ledger, never shown as less", async () => {
+test("PROFILE_SLICES_LATE: a slice cut short, of another form or gone is never shown as less, and read without the ledger until it is made again", async () => {
   DB.profile = null;
   await withLate(async () => {
     await cron(await isolate());
@@ -780,7 +780,7 @@ test("PROFILE_SLICES_LATE: a slice cut short, of another form or gone is made ag
       for (const [k, v] of whole) kv.set(k, v);
       for (const k of [...buckets(), "pslice:v1:escrow"]) { const t = spoil(kv.get(k)); if (t === null) kv.delete(k); else kv.set(k, t); }
       const r = await opened(new Map());
-      assert.deepEqual([r.points, r.proofs, r.ok], [all.points, all.proofs, true], String(spoil));
+      assert.deepEqual([r.points, r.proofs, r.ok, r.p.partial, r.built], [all.points, all.proofs, false, true, false], String(spoil));
       assert.equal((await opened(new Map())).built, false);
     }
   });

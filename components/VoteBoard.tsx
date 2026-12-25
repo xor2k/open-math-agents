@@ -99,8 +99,7 @@ export default function VoteBoard({ totals, open }: { totals: VoteTotals | null;
           {dots(used)}
           {mine ? <p {...tx("{used} used, {left} left", { used, left: VOTES_EACH - used })} /> : <p {...tx(unread ? "Your votes could not be read just now. Reload the page." : "Reading your votes…")} />}
           {used > 0 && <ul>{mine!.votes.map((id) => BY_ID.has(id) && <li key={id}><a href={`#${id}`} {...tx(BY_ID.get(id)!.name)} /></li>)}</ul>}
-          {mine?.young && used > 0 ? <p {...tx("Your account is less than a day old: your votes are saved, and count once it is a day old.")} />
-            : saved && <p {...tx("Saved. The totals follow within a few minutes.")} />}
+          {saved && <p {...tx("Saved. The totals follow within a few minutes.")} />}
         </div>}
         {open && <div className={out ? css.mine : `${css.mine} follow-out`}>
           <b {...tx("You have {n} votes", { n: VOTES_EACH })} />

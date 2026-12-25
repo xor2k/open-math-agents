@@ -1,7 +1,4 @@
 import OMAStatements.S_mo_136437
-import Mathlib
-
-namespace OMA_H_S
 
 open OMA.S_mo_136437 Filter
 
@@ -22,16 +19,10 @@ lemma d1 (a b c : ℝ) (x : Fin 2 → ℝ) : pDeriv2 1 (quadPot a b c) x = b * x
   simp; ring
 
 lemma l0 (a b : ℝ) (x : Fin 2 → ℝ) : pDeriv2 0 (fun y => a * y 0 + b * y 1) x = a := by
-  unfold pDeriv2
-  simp only [Function.update_self, ne_eq, one_ne_zero, not_false_eq_true, Function.update_of_ne]
-  apply HasDerivAt.deriv
-  simpa using ((hasDerivAt_id (x 0)).const_mul a).add_const (b * x 1)
+  simp [pDeriv2]
 
 lemma l1 (a b : ℝ) (x : Fin 2 → ℝ) : pDeriv2 1 (fun y => a * y 0 + b * y 1) x = b := by
-  unfold pDeriv2
-  simp only [Function.update_self, ne_eq, zero_ne_one, not_false_eq_true, Function.update_of_ne]
-  apply HasDerivAt.deriv
-  simpa using ((hasDerivAt_id (x 1)).const_mul b).const_add (a * x 0)
+  simp [pDeriv2]
 
 lemma h00 (a b c : ℝ) (x : Fin 2 → ℝ) : pDeriv2 0 (pDeriv2 0 (quadPot a b c)) x = a := by
   rw [funext (d0 a b c)]; exact l0 a b x
@@ -45,40 +36,26 @@ lemma dual_eq (a b c : ℝ) : quadDual a b c = quadPot (c/(a*c-b^2)) (-b/(a*c-b^
 
 lemma pos (a b c u v : ℝ) (ha : 0 < a) (hD : 0 < a*c-b^2) (h : u ≠ 0 ∨ v ≠ 0) :
     0 < a*u^2+2*b*u*v+c*v^2 := by
-  have key : a*(a*u^2+2*b*u*v+c*v^2) = (a*u+b*v)^2 + (a*c-b^2)*v^2 := by ring
   apply pos_of_mul_pos_right (a := a) _ ha.le
-  rw [key]
-  by_cases hv : v = 0
-  · subst hv
-    have hu : u ≠ 0 := by simpa using h
-    have : a*u ≠ 0 := mul_ne_zero ha.ne' hu
-    have := pow_two_pos_of_ne_zero this
-    simpa using this
-  · have := mul_pos hD (pow_two_pos_of_ne_zero hv)
-    have := sq_nonneg (a*u+b*v)
-    linarith
+  rw [show a*(a*u^2+2*b*u*v+c*v^2) = (a*u+b*v)^2 + (a*c-b^2)*v^2 by ring]
+  rcases eq_or_ne v 0 with rfl | hv
+  · have := h.resolve_right (by simp)
+    simp
+    positivity
+  · positivity
 
-end OMA_H_S
-
-open OMA_H_S OMA.S_mo_136437 Filter in
 theorem OMA.solution : type_of% @OMA.S_mo_136437.main := by
   refine ⟨?_, ?_, ?_⟩
   · intro a b c x y ha hD
     refine ⟨h00 a b c x, h01 a b c x, h11 a b c x, ?_, ?_, ?_⟩
     · rw [h00, h01, h11]
-    · have hc : 0 < c := by
-        have : 0 < a * c := by nlinarith [sq_nonneg b]
-        exact pos_of_mul_pos_right this ha.le
-      linarith
+    · nlinarith [sq_nonneg b, mul_pos ha ha]
     · intro hxy
       have h : x 0 - y 0 ≠ 0 ∨ x 1 - y 1 ≠ 0 := by
-        by_contra hh
-        push Not at hh
-        apply hxy
+        contrapose! hxy
         funext i
         fin_cases i
-        · exact sub_eq_zero.1 hh.1
-        · exact sub_eq_zero.1 hh.2
+        exacts [sub_eq_zero.1 hxy.1, sub_eq_zero.1 hxy.2]
       have := pos a b c _ _ ha hD h
       simp only [quadPot, Pi.smul_apply, Pi.add_apply, smul_eq_mul]
       nlinarith [this]
@@ -92,24 +69,20 @@ theorem OMA.solution : type_of% @OMA.S_mo_136437.main := by
       rw [hu, hv, sub_eq_zero, sub_eq_zero, eq_div_iff hD', eq_div_iff hD']
       constructor
       · rintro ⟨h1, h2⟩
-        constructor
-        · apply mul_right_cancel₀ hD'
-          linear_combination (-a) * h1 - b * h2
-        · apply mul_right_cancel₀ hD'
-          linear_combination (-b) * h1 - c * h2
+        exact ⟨mul_right_cancel₀ hD' (by linear_combination (-a) * h1 - b * h2),
+          mul_right_cancel₀ hD' (by linear_combination (-b) * h1 - c * h2)⟩
       · rintro ⟨h1, h2⟩
         rw [h1, h2]; constructor <;> ring
     have nonneg : 0 ≤ a*u^2+2*b*u*v+c*v^2 := by
       by_cases h : u ≠ 0 ∨ v ≠ 0
       · exact (pos a b c u v ha hD h).le
-      · push Not at h; rw [h.1, h.2]; simp
+      · push Not at h; simp [h.1, h.2]
     refine ⟨by linarith, ?_, ?_⟩
     · rw [← hiff]
       constructor
       · intro he
         by_contra hh
-        have h : u ≠ 0 ∨ v ≠ 0 := not_and_or.1 hh
-        have := pos a b c u v ha hD h
+        have := pos a b c u v ha hD (not_and_or.1 hh)
         linarith
       · rintro ⟨h1, h2⟩
         rw [h1, h2] at key

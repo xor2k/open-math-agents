@@ -1,35 +1,42 @@
 import OMAStatements.S_mo_458928
-import Mathlib
+
+open OMA.S_mo_458928
 
 theorem OMA.solution : type_of% @OMA.S_mo_458928.main := by
   constructor
-  · intro K V G H _ _ _ _ _ I hI ρ
-    dsimp only
+  · intro K V G H _ _ _ _ _ I normal ρ
+    have act (a b : G × H) (v : V) : ρ (a * b) v = ρ a (ρ b v) := by
+      rw [map_mul]
+      rfl
     constructor
     · intro g h v hv i hi
-      have hconj : g⁻¹ * i * g ∈ I := by
-        simpa [mul_assoc] using hI.conj_mem i hi g⁻¹
-      have hprod : ((i, (1 : H)) : G × H) * (g, h) = (g, h) * (g⁻¹ * i * g, 1) := by
-        apply Prod.ext <;> simp [mul_assoc]
-      calc ρ (i, 1) (ρ (g, h) v) = ρ ((i, 1) * (g, h)) v := by rw [map_mul]; rfl
-        _ = ρ ((g, h) * (g⁻¹ * i * g, 1)) v := by rw [hprod]
-        _ = ρ (g, h) (ρ (g⁻¹ * i * g, 1) v) := by rw [map_mul]; rfl
-        _ = ρ (g, h) v := by rw [hv (g⁻¹ * i * g) hconj]
-    · intro g₁ g₂ h v heq hv
-      have hmem : g₁⁻¹ * g₂ ∈ I := QuotientGroup.eq.mp heq
-      have hprod : ((g₂, h) : G × H) = (g₁, h) * (g₁⁻¹ * g₂, 1) := by
-        apply Prod.ext <;> simp [mul_assoc]
-      calc ρ (g₁, h) v = ρ (g₁, h) (ρ (g₁⁻¹ * g₂, 1) v) := by rw [hv (g₁⁻¹ * g₂) hmem]
-        _ = ρ ((g₁, h) * (g₁⁻¹ * g₂, 1)) v := by rw [map_mul]; rfl
-        _ = ρ (g₂, h) v := by rw [← hprod]
-  · intro K U V W G _ _ _ _ _ _ _ _ I ρU ρV ρW f g hfinj hex hf hg
-    refine ⟨fun u₁ u₂ h ↦ hfinj h, fun v hv ↦ ⟨?_, ?_⟩⟩
-    · intro hgv
-      have hmem : v ∈ LinearMap.range f := by rw [hex]; exact hgv
-      obtain ⟨u, hu⟩ := hmem
-      refine ⟨u, fun i hi ↦ ?_, hu⟩
-      apply hfinj
-      rw [hf i hi u, hu, hv i hi]
+      change ∀ j : G, j ∈ I → ρ (j, 1) v = v at hv
+      change ρ (i, 1) (ρ (g, h) v) = ρ (g, h) v
+      have hj : g⁻¹ * i * g ∈ I := by
+        simpa using normal.conj_mem i hi g⁻¹
+      have hp : ((i, 1) : G × H) * (g, h) = (g, h) * (g⁻¹ * i * g, 1) := by
+        ext <;> simp [mul_assoc]
+      rw [← act, hp, act, hv _ hj]
+    · intro g₁ g₂ h v he hv
+      change ∀ j : G, j ∈ I → ρ (j, 1) v = v at hv
+      have hj : g₂⁻¹ * g₁ ∈ I := QuotientGroup.eq.mp he.symm
+      have hp : (g₂, h) * (g₂⁻¹ * g₁, 1) = (g₁, h) := by
+        ext <;> simp
+      rw [← hp, act, hv _ hj]
+  · intro K U V W G _ _ _ _ _ _ _ _ I ρU ρV ρW f g hf hex hfg _
+    refine ⟨fun _ _ h ↦ hf h, ?_⟩
+    intro v hv
+    constructor
+    · intro hz
+      have hm : v ∈ LinearMap.range f := by
+        rw [hex]
+        exact LinearMap.mem_ker.mpr hz
+      obtain ⟨u, hu⟩ := LinearMap.mem_range.mp hm
+      refine ⟨u, ?_, hu⟩
+      intro i hi
+      apply hf
+      rw [hfg i hi, hu, hv i hi]
     · rintro ⟨u, _, rfl⟩
-      have : f u ∈ LinearMap.ker g := by rw [← hex]; exact ⟨u, rfl⟩
-      exact this
+      have hm : f u ∈ LinearMap.range f := LinearMap.mem_range.mpr ⟨u, rfl⟩
+      rw [hex] at hm
+      exact LinearMap.mem_ker.mp hm

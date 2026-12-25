@@ -1,14 +1,15 @@
 import OMAStatements.S_mo_161533
-import Mathlib
 
 namespace OMA_H_S
 
 noncomputable def f (a b s : ℝ) : ℝ := 1 / (Real.pi * Real.sqrt (a * s ^ 2 + b))
 
+lemma hq (a b s : ℝ) : HasDerivAt (fun s => a * s ^ 2 + b) (a * (2 * s)) s := by
+  simpa using ((hasDerivAt_pow 2 s).const_mul a).add_const b
+
 lemma d1 (a b s : ℝ) (h : 0 < a * s ^ 2 + b) :
     HasDerivAt (f a b) (-(a * s) / (Real.pi * ((a * s ^ 2 + b) * Real.sqrt (a * s ^ 2 + b)))) s := by
-  have hq : HasDerivAt (fun s => a * s ^ 2 + b) (a * (2 * s)) s := by
-    simpa using ((hasDerivAt_pow 2 s).const_mul a).add_const b
+  have hq := hq a b s
   have hs := (hq.sqrt h.ne').const_mul Real.pi
   have hp := Real.pi_pos
   have h0 := Real.sqrt_pos.2 h
@@ -31,8 +32,7 @@ lemma d2 (a b s : ℝ) (h : 0 < a * s ^ 2 + b) :
     exact (d1 a b u hu).deriv
   rw [ev.deriv_eq]
   apply HasDerivAt.deriv
-  have hq : HasDerivAt (fun s => a * s ^ 2 + b) (a * (2 * s)) s := by
-    simpa using ((hasDerivAt_pow 2 s).const_mul a).add_const b
+  have hq := hq a b s
   have hp := Real.pi_pos
   have h0 := Real.sqrt_pos.2 h
   have hn : HasDerivAt (fun s => -(a * s)) (-a) s := by
@@ -109,25 +109,19 @@ theorem OMA.solution : type_of% @OMA.S_mo_161533.main := by
       show _ = lam⁻¹ * (1 / (Real.pi * Real.sqrt Q))
       simp only [one_div, mul_inv]; ring
   · obtain ⟨k1, k2, k3, k4⟩ := key 0 0 1 (by norm_num)
-    have a1 : deriv (fun s => aztecU 0 0 s) 1 = -1 / Real.pi := by
-      rw [k1]; norm_num
-    have a2 : (1 / 2 : ℝ) * (deriv (deriv (fun u => aztecU u 0 1)) 0 + deriv (deriv (fun v => aztecU 0 v 1)) 0) = 2 / Real.pi := by
-      rw [k3, k4]; norm_num; ring
-    refine ⟨a1, a2, ?_⟩
-    rw [a1, a2]
-    intro hc
-    have := Real.pi_pos
-    have h1 : -1 / Real.pi < 0 := div_neg_of_neg_of_pos (by norm_num) this
-    have h2 : 0 < 2 / Real.pi := by positivity
+    rw [k1, k3, k4]
+    have := inv_pos.2 Real.pi_pos
+    norm_num
+    refine ⟨by ring, fun hc => ?_⟩
+    simp only [div_eq_mul_inv] at hc
     linarith
   · intro H x y t ht h Hbar
-    have e : deriv (deriv (fun v => Hbar x v t)) y - deriv (deriv (fun u => Hbar u y t)) x = t⁻¹ * (deriv (deriv (fun v => H (x / t) v)) (y / t) - deriv (deriv (fun u => H u (y / t))) (x / t)) := by
-      simp only [Hbar]
-      rw [sc t y ht (fun v => H (x / t) v), sc t x ht (fun u => H u (y / t)), mul_sub]
-    refine ⟨e, fun hh => ?_⟩
-    rw [e, hh]
+    simp only [Hbar]
+    rw [sc t y ht (fun v => H (x / t) v), sc t x ht (fun u => H u (y / t)), ← mul_sub]
+    refine ⟨rfl, fun hh => ?_⟩
+    rw [hh]
     unfold aztecU
     have : t ^ 2 - 2 * x ^ 2 - 2 * y ^ 2 = t ^ 2 * (1 - 2 * (x / t) ^ 2 - 2 * (y / t) ^ 2) := by
       field_simp
     rw [this, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq ht.le]
-    simp only [one_div, div_eq_mul_inv, mul_inv]; ring
+    simp only [div_eq_mul_inv, mul_inv]; ring

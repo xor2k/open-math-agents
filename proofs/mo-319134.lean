@@ -1,7 +1,5 @@
 import OMAStatements.S_mo_319134
-import Mathlib
 
-namespace OMA_H_S
 open scoped Topology
 
 theorem key {G : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [CompactSpace G]
@@ -54,13 +52,13 @@ theorem key {G : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [C
     intro x y h e
     rw [QuotientGroup.eq] at e
     have := inv (Fin.cons x h) (Fin.cons (x⁻¹ * y) (fun _ => 1)) (fun i => by
-      refine Fin.cases ?_ (fun j => ?_) i
+      cases i using Fin.cases
       · simpa using e
       · simp)
     rw [← this]
     congr 1
     funext i
-    refine Fin.cases ?_ (fun j => ?_) i <;> simp
+    cases i using Fin.cases <;> simp
   refine ⟨W, w1, w2, w3, b, Nat.card_pos, ?_, ?_, ?_⟩
   · intro g h
     simp only [b]
@@ -70,20 +68,20 @@ theorem key {G : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [C
     rw [← eq]
     have e : (fun i => g * (Fin.cons q.out h : Fin (n+2) → G) i) = Fin.cons (g * q.out) (fun i => g * h i) := by
       funext i
-      refine Fin.cases ?_ (fun j => ?_) i <;> simp
+      cases i using Fin.cases <;> simp
     rw [e]
     apply rep
     rw [QuotientGroup.out_eq', MulAction.toPerm_apply, smul_eq_mul, QuotientGroup.mk_mul, QuotientGroup.out_eq']
   · intro h u hu
     refine Finset.sum_congr rfl (fun q _ => ?_)
     have := inv (Fin.cons q.out h) (Fin.cons 1 u) (fun i => by
-      refine Fin.cases ?_ (fun j => ?_) i
+      cases i using Fin.cases
       · simp
-      · simpa using hu j)
+      · simpa using hu _)
     rw [← this]
     congr 1
     funext i
-    refine Fin.cases ?_ (fun j => ?_) i <;> simp
+    cases i using Fin.cases <;> simp
   · intro h
     have step : ∀ x : G, f h = ∑ j : Fin (n+2), (-1 : ℤ) ^ j.val • f (Fin.cons x (j.removeNth h)) := by
       intro x
@@ -94,26 +92,18 @@ theorem key {G : Type*} [Group G] [TopologicalSpace G] [IsTopologicalGroup G] [C
       have es : ∀ j : Fin (n+2), (j.succ).removeNth (Fin.cons x h : Fin (n+3) → G) = Fin.cons x (j.removeNth h) := by
         intro j
         funext i
-        refine Fin.cases ?_ (fun l => ?_) i
-        · simp [Fin.removeNth]
-        · simp [Fin.removeNth, Fin.succ_succAbove_succ]
+        cases i using Fin.cases <;> simp [Fin.removeNth, Fin.succ_succAbove_succ]
       simp only [e0, es, Fin.val_zero, pow_zero, one_smul, Fin.val_succ, pow_succ, mul_neg, mul_one, neg_smul, Finset.sum_neg_distrib] at this
       exact add_neg_eq_zero.mp this
     simp only [b, Finset.smul_sum]
     rw [Finset.sum_comm, Finset.sum_congr rfl (fun (q : G ⧸ W) _ => (step q.out).symm), Finset.sum_const, Finset.card_univ, Nat.card_eq_fintype_card]
 
-end OMA_H_S
-
 theorem OMA.solution : type_of% @OMA.S_mo_319134.main := by
   intro G _ _ _ _ _ M _ _ isCocycle isCochain
-  have gen : ∀ (n : ℕ) (f : (Fin (n + 2) → G) → M), isCocycle (n + 1) f → ∃ (k : ℕ) (b : (Fin (n + 1) → G) → M), 0 < k ∧ isCochain n b ∧ ∀ h : Fin (n + 2) → G, ∑ i : Fin (n + 2), (-1 : ℤ) ^ i.val • b (i.removeNth h) = k • f h := by
-    intro n f hf
-    obtain ⟨N, -, hN, hO, b, hk, b1, b2, b3⟩ := OMA_H_S.key (fun _ => True) trivial (fun _ _ _ _ => trivial) n f hf.1
-      (fun h => by
-        obtain ⟨N, a, b, c⟩ := hf.2.1 h
-        exact ⟨N, trivial, a, b, c⟩) hf.2.2
+  refine (and_iff_left_of_imp fun gen => ⟨?_, ?_⟩).2 fun n f hf => ?_
+  · obtain ⟨N, -, hN, hO, b, hk, b1, b2, b3⟩ := key (fun _ => True) trivial (fun _ _ _ _ => trivial) n f hf.1
+      (fun h => (hf.2.1 h).imp fun N a => ⟨trivial, a⟩) hf.2.2
     exact ⟨_, b, hk, ⟨b1, fun h => ⟨N, hN, hO, b2 h⟩⟩, b3⟩
-  refine ⟨gen, ?_, ?_⟩
   · intro div n f hf
     obtain ⟨k, b, hk, hb, e⟩ := gen n f hf
     choose d hd hu using fun m => div k hk m
@@ -131,30 +121,22 @@ theorem OMA.solution : type_of% @OMA.S_mo_319134.main := by
   · intro K _ n f eq lc coc
     letI : DistribMulAction (SeparableClosure K ≃ₐ[K] SeparableClosure K) (Additive (SeparableClosure K)ˣ) :=
       { smul := fun g m => Additive.ofMul (Units.map g.toRingEquiv.toRingHom.toMonoidHom (Additive.toMul m))
-        one_smul := fun _ => by apply Additive.toMul.injective; ext; rfl
-        mul_smul := fun _ _ _ => by apply Additive.toMul.injective; ext; rfl
-        smul_zero := fun g => by
-          apply Additive.toMul.injective
-          exact map_one (Units.map g.toRingEquiv.toRingHom.toMonoidHom)
-        smul_add := fun g x y => by
-          apply Additive.toMul.injective
-          exact map_mul (Units.map g.toRingEquiv.toRingHom.toMonoidHom) x.toMul y.toMul }
-    obtain ⟨N, ⟨L, hL⟩, hN, hO, b, hk, b1, b2, b3⟩ := OMA_H_S.key (G := SeparableClosure K ≃ₐ[K] SeparableClosure K)
-      (M := Additive (SeparableClosure K)ˣ)
+        one_smul := fun _ => rfl
+        mul_smul := fun _ _ _ => rfl
+        smul_zero := fun g => map_one (Units.map g.toRingEquiv.toRingHom.toMonoidHom)
+        smul_add := fun g x y => map_mul (Units.map g.toRingEquiv.toRingHom.toMonoidHom) x.toMul y.toMul }
+    obtain ⟨N, ⟨L, hL⟩, hN, hO, b, hk, b1, b2, b3⟩ := key
       (fun N => ∃ L : FiniteGaloisIntermediateField K (SeparableClosure K), L.fixingSubgroup ≤ N)
       ⟨⊥, le_top⟩
       (fun a b ⟨L1, h1⟩ ⟨L2, h2⟩ => ⟨L1 ⊔ L2, le_inf
-        (le_trans (IntermediateField.fixingSubgroup_le (show L1.toIntermediateField ≤ (L1 ⊔ L2).toIntermediateField from (le_sup_left : L1 ≤ L1 ⊔ L2))) h1)
-        (le_trans (IntermediateField.fixingSubgroup_le (show L2.toIntermediateField ≤ (L1 ⊔ L2).toIntermediateField from (le_sup_right : L2 ≤ L1 ⊔ L2))) h2)⟩)
+        ((IntermediateField.fixingSubgroup_le (le_sup_left : L1 ≤ L1 ⊔ L2)).trans h1)
+        ((IntermediateField.fixingSubgroup_le (le_sup_right : L2 ≤ L1 ⊔ L2)).trans h2)⟩)
       n f eq
-      (fun h => by
-        obtain ⟨L, hL⟩ := lc h
-        exact ⟨L.fixingSubgroup, ⟨L, le_rfl⟩, inferInstance, IntermediateField.fixingSubgroup_isOpen L.toIntermediateField, hL⟩)
+      (fun h => (lc h).elim fun L hL => ⟨L.fixingSubgroup, ⟨L, le_rfl⟩, inferInstance, L.1.fixingSubgroup_isOpen, hL⟩)
       coc
     refine ⟨_, b, hk, b1, fun h => ⟨L, fun u hu => b2 h u (fun i => hL (hu i))⟩, b3, fun _ => ?_⟩
     have : Subsingleton (SeparableClosure K ≃ₐ[K] SeparableClosure K) := ⟨fun x y => by
       ext z
       obtain ⟨w, rfl⟩ := IsSepClosed.algebraMap_surjective K (SeparableClosure K) z
       simp⟩
-    have : Subsingleton ((SeparableClosure K ≃ₐ[K] SeparableClosure K) ⧸ N) := Quotient.instSubsingletonQuotient _
-    exact Nat.card_of_subsingleton (1 : (SeparableClosure K ≃ₐ[K] SeparableClosure K) ⧸ N)
+    exact Nat.card_of_subsingleton 1

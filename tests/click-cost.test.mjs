@@ -13,12 +13,12 @@ const source = readFileSync(new URL("../worker/entry.ts", import.meta.url), "utf
 const ORIGIN = "https://lefttosolve.com";
 
 /** One build of the Worker on a shared page cache. */
-function worker(stored, { id = "client-a", identity = "build-1", assets = { a: "x.js" }, answer = {}, on = "1", payload = () => "0:payload" } = {}) {
+function worker(stored, { id = "client-a", identity = "build-1", assets = { a: "x.js" }, answer = {}, on = "1", payload = () => "0:payload", html = () => "<html>" } = {}) {
   const renders = [], queued = [], module = { exports: {} };
   const handler = { fetch: (req) => {
     const rsc = req.headers.get("rsc") === "1";
     renders.push(`${rsc ? "data" : "page"} ${new URL(req.url).pathname}`);
-    return new Response(rsc ? payload() : "<html>", { status: 200, headers: { "Content-Type": rsc ? "text/x-component" : "text/html", "Cache-Control": "no-store, must-revalidate",
+    return new Response(rsc ? payload() : html(), { status: 200, headers: { "Content-Type": rsc ? "text/x-component" : "text/html", "Cache-Control": "no-store, must-revalidate",
       "x-vinext-cache": "MISS", ...(rsc ? { "x-vinext-rsc-compatibility-id": id } : {}), ...answer } });
   } };
   const cache = {
@@ -183,4 +183,17 @@ test("a click on a page that threw (a 200 whose payload has an error row) is not
   body = '1:E{"digest":"123"}\n';
   assert.equal((await w.click("/a/alice")).headers.get("x-page-cache"), "STALE");
   assert.equal(stored.get(k).body, "0:good");
+});
+
+test("a profile whose details are being prepared is never stored, opened or clicked, and a complete copy stays", async () => {
+  assert.match(readFileSync(new URL("../components/ProfileView.tsx", import.meta.url), "utf8"), /p\?\.partial && <p className="callout" data-partial="1" /);
+  let partial = true;
+  const stored = new Map(), w = worker(stored, { html: () => `<html>${partial ? '<p class="callout" data-partial="1">' : ""}`, payload: () => (partial ? '0:["$","p",null,{"className":"callout","data-partial":"1"}]' : "0:whole") });
+  await w.get("/a/someone"); await w.click("/a/someone");
+  assert.equal(stored.size, 0);
+  partial = false;
+  await w.get("/a/someone"); await w.click("/a/someone");
+  assert.equal(stored.size, 2);
+  assert.equal((await w.get("/a/someone")).headers.get("x-page-cache"), "HIT");
+  assert.equal((await w.click("/a/someone")).headers.get("x-page-cache"), "HIT");
 });

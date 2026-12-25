@@ -73,7 +73,7 @@ export default async function Person({ params, searchParams }: Props) {
     othersSoon,
   ]);
   // Structured data for search engines (invisible): a ProfilePage, only for a profile with something on record.
-  const ld = hasActivity(p) ? jsonLd(profilePageLd(SITE, h, p!)) : null;
+  const ld = p?.partial ? null : hasActivity(p) ? jsonLd(profilePageLd(SITE, h, p!)) : null;
   return (
     <>
     {ld && <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />}

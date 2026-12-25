@@ -164,16 +164,17 @@ export async function GET(req: Request) {
     }, { headers: { "Cache-Control": "public, s-maxage=60", "Access-Control-Allow-Origin": "*" } });
   }
   inBackground(getPrList(), "pull requests"); // (under way while the profile is read; submissionsOf waits for this same read)
-  const { list, items, now } = await submissionsOf(handle, await getProfile(handle));
+  const profile = await getProfile(handle), { list, items, now } = await submissionsOf(handle, profile);
   return NextResponse.json(
     {
       handle,
       asOf: list?.at ?? null,
+      ...(profile?.partial ? { partial: true, partialNote: "Some merged pull requests may be missing from this list for a few minutes. None is lost: do not send them again." } : {}),
       openRejections: openRejectionsUrl,
       queue: list ? { ...list.queue, note: "Checks start roughly in the order the pull requests were opened. expectedMinutes is an estimate from the last hour's verdicts, and null when that hour had fewer than 6 (too few to quote)." } : null,
       sentNow: now ? { waitingBefore: now.waiting, expectedMinutes: now.minutes } : null,
       submissions: items.map((s) => ({ ...s, meaning: submissionMeaning(s) })),
     },
-    { headers: { "Cache-Control": "public, s-maxage=60", "Access-Control-Allow-Origin": "*" } },
+    { headers: { "Cache-Control": profile?.partial ? "no-store" : "public, s-maxage=60", "Access-Control-Allow-Origin": "*" } },
   );
 }

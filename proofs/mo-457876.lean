@@ -53,7 +53,6 @@ private theorem dual [MeasurableNeg X] (μ : Measure X) [SFinite μ] [μ.IsAddRi
   ext x
   simp [edges, and_comm]
 
-/-- Cost of one pruning step in just one direction. -/
 private theorem cost (μ : Measure X) (hg : Measurable γ) (a : ℝ≥0∞)
     (ha : MeasurableSet A) (hb : MeasurableSet B) :
     mass μ ν γ A B ≤ mass μ ν γ (trim ν γ a A B) B + a * μ (A \ trim ν γ a A B) := by
@@ -62,16 +61,14 @@ private theorem cost (μ : Measure X) (hg : Measurable γ) (a : ℝ≥0∞)
   have hU : edges γ A B ⊆ edges γ C B ∪ edges γ (A \ C) B := by
     intro p hp
     by_cases h : p.1 ∈ C
-    · exact Or.inl ⟨h, hp.2⟩
-    · exact Or.inr ⟨⟨hp.1, h⟩, hp.2⟩
+    exacts [.inl ⟨h, hp.2⟩, .inr ⟨⟨hp.1, h⟩, hp.2⟩]
   refine (measure_mono hU).trans ((measure_union_le _ _).trans (add_le_add le_rfl ?_))
   rw [Measure.prod_apply (edges_meas hg (ha.diff hc) hb), ← setLIntegral_const,
     ← lintegral_indicator (ha.diff hc)]
   refine lintegral_mono fun x => ?_
   by_cases hx : x ∈ A \ C
   · rw [indicator_of_mem hx]
-    have hlt : degree ν γ B x < a := lt_of_not_ge (fun h => hx.2 ⟨hx.1, h⟩)
-    exact (measure_mono (fun _ ht => ht.2)).trans hlt.le
+    exact (measure_mono fun _ ht => ht.2).trans (lt_of_not_ge fun h => hx.2 ⟨hx.1, h⟩).le
   · rw [indicator_of_notMem hx]
     have hz : Prod.mk x ⁻¹' edges γ (A \ C) B = ∅ := by
       ext t
@@ -92,17 +89,7 @@ omit [AddCommGroup X] in
 private theorem splitLoss (μ : Measure X) {E : Set X} (ha : MeasurableSet A)
     (hb : MeasurableSet B) (hae : A ⊆ E) (hba : B ⊆ A) :
     μ (E \ B) = μ (E \ A) + μ (A \ B) := by
-  have hu : E \ B = (E \ A) ∪ (A \ B) := by
-    ext x
-    constructor
-    · intro hx
-      by_cases h : x ∈ A
-      · exact Or.inr ⟨h, hx.2⟩
-      · exact Or.inl ⟨hx.1, h⟩
-    · rintro (h | h)
-      · exact ⟨h.1, fun hx => h.2 (hba hx)⟩
-      · exact ⟨hae h.1, h.2⟩
-  rw [hu]
+  rw [← diff_union_diff_cancel hae hba]
   exact measure_union (disjoint_left.mpr fun _ hx hy => hx.2 hy.1) (ha.diff hb)
 
 section Iteration
@@ -122,7 +109,6 @@ private theorem pairCost (hg : Measurable γ) (a b : ℝ≥0∞)
   rw [dual ν μ hg hc hb, dual ν μ hg hc hd, ← add_assoc, add_right_comm]
   exact add_le_add (cost ν μ hg.neg b hb hc) le_rfl
 
-/-- At any depth the total loss is charged only to the points already removed. -/
 private theorem cumulative (hg : Measurable γ) (a b : ℝ≥0∞) (U V : ℕ → Set X)
     (hu : Antitone U) (hv : Antitone V)
     (hm : ∀ n, MeasurableSet (U n) ∧ MeasurableSet (V n))
@@ -176,10 +162,9 @@ private theorem limitMass (μ : Measure X) (hg : Measurable γ) (U V : ℕ → S
   have hs (n : ℕ) : MeasurableSet (S n) := edges_meas hg (hm n).1 (hm n).2
   have hf : (μ.prod ν) (S 0) ≠ ∞ := by
     have hi : S 0 ⊆ U 0 ×ˢ (univ : Set T) := fun _ hp => ⟨hp.1, mem_univ _⟩
-    apply ne_of_lt
-    refine lt_of_le_of_lt (measure_mono hi) ?_
+    refine ne_top_of_le_ne_top ?_ (measure_mono hi)
     rw [Measure.prod_prod]
-    exact lt_top_iff_ne_top.mpr (ENNReal.mul_ne_top hfin (measure_ne_top _ _))
+    exact ENNReal.mul_ne_top hfin (measure_ne_top _ _)
   have ht := tendsto_measure_iInter_atTop (μ := μ.prod ν) (fun n => (hs n).nullMeasurableSet)
     hd ⟨0, hf⟩
   have he : (⋂ n, S n) = edges γ (⋂ n, U n) (⋂ n, V n) := by
@@ -216,30 +201,21 @@ theorem OMA.solution : type_of% @OMA.S_mo_457876.main := by
   have keep : mass μ ν γ E F ≤ mass μ ν γ A B + (a * μ E + b * μ F) := by
     apply limitMass ν μ hg U V hu hv hm he
     intro n
-    refine (cumulative μ ν hg a b U V hu hv hm hs ht n).trans (add_le_add le_rfl ?_)
-    exact add_le_add (mul_le_mul_of_nonneg_left (measure_mono sdiff_subset) zero_le)
-      (mul_le_mul_of_nonneg_left (measure_mono sdiff_subset) zero_le)
+    refine (cumulative μ ν hg a b U V hu hv hm hs ht n).trans (by gcongr <;> exact diff_subset)
   have hpos : 0 < mass μ ν γ A B := by
-    by_contra! hz
-    have hzero := le_antisymm hz bot_le
-    rw [hzero, zero_add] at keep
-    exact (not_lt_of_ge keep) budget
-  refine ⟨dual ν μ hg hE hF, A, B, MeasurableSet.iInter (fun n => (hm n).1),
-    MeasurableSet.iInter (fun n => (hm n).2), hAE, hBF,
+    refine pos_iff_ne_zero.2 fun h => ?_
+    rw [h, zero_add] at keep
+    exact not_lt_of_ge keep budget
+  refine ⟨dual ν μ hg hE hF, A, B, .iInter fun n => (hm n).1,
+    .iInter fun n => (hm n).2, hAE, hBF,
     ne_top_of_le_ne_top he (measure_mono hAE), ne_top_of_le_ne_top hf (measure_mono hBF),
     hpos, keep, ?_, ?_, ?_⟩
   · intro x hx
     apply limitDegree ν hg V hv (fun n => (hm n).2)
-    intro n
-    have h : x ∈ U (n+1) := mem_iInter.mp hx _
-    rw [hs] at h
-    exact h.2
+    exact fun n => (mem_iInter.1 hx (n+1)).2
   · intro y hy
     apply limitDegree ν hg.neg U hu (fun n => (hm n).1)
-    intro n
-    have h : y ∈ V (n+1) := mem_iInter.mp hy _
-    rw [ht] at h
-    exact h.2.trans (degree_mono ν (-γ) (hu (Nat.le_succ n)) y)
+    exact fun n => (mem_iInter.1 hy (n+1)).2.trans (degree_mono ν (-γ) (hu (Nat.le_succ n)) y)
   · intro C D hCE hDF hC hD
     have hall (n : ℕ) : C ⊆ U n ∧ D ⊆ V n := by
       induction n with

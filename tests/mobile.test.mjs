@@ -52,7 +52,7 @@ const ELSEWHERE = {
   "/biology/challenges": "app/biology/page.tsx", "/biology/verify": "app/biology/page.tsx", "/physics/verify": "app/physics/page.tsx",
   "/login": "components/Nav.tsx", "/login/forgot": "app/login/page.tsx", "/account/work": "components/Nav.tsx", "/account": "components/Nav.tsx", "/account/following": "components/WorkView.tsx",
 };
-const UNLINKED = ["/account/settings", "/account/email", "/login/reset", "/owner/proposals"]; // from a message, a redirect, or for the owner alone
+const UNLINKED = ["/account/settings", "/account/email", "/login/reset", "/owner/proposals", "/owner/reports", "/owner/attempts"]; // from a message, a redirect, or for the owner alone
 
 test("every page is in a menu, in a row of tabs, or linked from the page named here", () => {
   const all = pages();

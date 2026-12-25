@@ -2,18 +2,19 @@ import { N } from "@/lib/i18n";
 
 /**
  * Votes for the next fields: the rules and the words. Pure and client-safe. The list is in lib/votefields.ts, the calls of the
- * database in lib/vote.ts, the storage in supabase/migrations/054_field_votes.sql (the numbers below are written there too).
+ * database in lib/vote.ts, the storage in supabase/migrations/054_field_votes.sql (the numbers below are written there too) and
+ * 060_vote_every_account.sql: every account counts at once.
  */
 export const VOTES_EACH = 3;
-/** Votes added by one account in an hour, new voters of one internet address in a day, and the age from which an account counts. */
-export const VOTE_HOUR = 60, VOTE_PLACE = 10, VOTE_AGE_H = 24;
+/** Votes added by one account in an hour, and new voters of one internet address in a day. */
+export const VOTE_HOUR = 60, VOTE_PLACE = 10;
 /** Fewer voters than this: the votes are counted on the page, without percentages. */
 export const VOTERS_MIN = 20;
 
 /** What everybody sees: votes by field and how many people voted. at: when it was counted (ms). Nothing says who. */
 export type VoteTotals = { votes: Record<string, number>; voters: number; at: number };
-/** What one person sees of their own. young: the account is less than a day old, its votes count after that. */
-export type MyVotes = { votes: string[]; young: boolean };
+/** What one person sees of their own. */
+export type MyVotes = { votes: string[] };
 
 export type VoteError = "not_signed_in" | "full" | "too_fast" | "crowded" | "unknown" | "unavailable" | "forbidden";
 export const VOTE_ERRORS: Record<VoteError, string> = {

@@ -116,7 +116,8 @@ function SubmissionRow({ h, s, proofs, snapshot }: { h: string; snapshot?: strin
   );
 }
 
-export function Submissions({ ctx, feed, proofs }: { ctx: Context; feed: SubmissionFeed; proofs: Proof[] }) {
+/** partial: only what is not merged yet, while the rest is being prepared: without totals. */
+export function Submissions({ ctx, feed, proofs, partial }: { ctx: Context; feed: SubmissionFeed; proofs: Proof[]; partial?: boolean }) {
   const { h, pages } = ctx;
   const { items, list, now, ledgerAvailable } = feed;
   const q = scalar(pages.q).trim().slice(0, 400);
@@ -141,9 +142,9 @@ export function Submissions({ ctx, feed, proofs }: { ctx: Context; feed: Submiss
           {q && <Link href={profileHref(h, pages, "submissions", { q: "", submissions: "", status: "" })} {...tx("Clear")} />}
         </form>
       </div>
-      <p className="sub" {...tx("{n} linked PRs · {rest} unmatched records · Each batch counts once. Totals cover the available history.", { n: prs, rest: items.length - prs })} />
+      {!partial && <p className="sub" {...tx("{n} linked PRs · {rest} unmatched records · Each batch counts once. Totals cover the available history.", { n: prs, rest: items.length - prs })} />}
       {(!list || !ledgerAvailable) && <p className="callout">Partial results. {!list && "Open PR snapshot unavailable. "}{!ledgerAvailable && "Merge ledger unavailable."}</p>}
-      {controls}
+      {!partial && controls}
       {filtered.some(s => s.state === "sent" && !s.pr) && <p className="sub">Sent · The checker has yet to link these desk records to a PR.</p>}
       {page.rows.map((s, i) => <SubmissionRow key={s.pr ?? s.id + s.at + i} h={h} s={s} proofs={credits} snapshot={snapshot} />)}
       <Pager ctx={ctx} section="submissions" page={page} />

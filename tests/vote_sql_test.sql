@@ -1,4 +1,4 @@
--- The rules of supabase/migrations/054_field_votes.sql through oma_api. Run by tests/test_vote_sql.sh.
+-- The rules of supabase/migrations/054_field_votes.sql, with 060_vote_every_account.sql, through oma_api. Every account here is new unless it says so. Run by tests/test_vote_sql.sh.
 \set ON_ERROR_STOP on
 insert into oma_private.config (key, value) values ('api_secret', repeat('k', 40)) on conflict (key) do update set value = excluded.value;
 create or replace function t_api(p_fn text, p_args json) returns json language sql as $$ select oma_api(repeat('k', 40), p_fn, p_args) $$;
@@ -9,9 +9,8 @@ begin
 end $$;
 create or replace function t_s(p text) returns text language sql as $$ select encode(sha256(convert_to(p, 'UTF8')), 'hex') $$;
 create or replace function t_known() returns json language sql as $$ select '["f1","f2","f3","f4","f5"]'::json $$;
-create or replace function t_in(p_new text, p_subject text, p_old boolean default true) returns void language plpgsql as $$ begin
+create or replace function t_in(p_new text, p_subject text) returns void language plpgsql as $$ begin
   perform t_api('auth_link', json_build_object('mode', 'login', 'session', null, 'new_session', t_s(p_new), 'ttl', 604800, 'provider', 'github', 'subject', p_subject, 'handle', 'u' || p_subject, 'name', null, 'avatar', null));
-  if p_old then update oma_accounts set created_at = now() - interval '25 hours' where id = (select account_id from oma_identities where subject = p_subject); end if;
 end $$;
 create or replace function t_say(r json) returns text language sql as $$ select coalesce(r->>'error', (select coalesce(string_agg(x, ' ' order by x), '') from json_array_elements_text(r->'votes') x)) $$;
 create or replace function t_vote(p_s text, p_field text, p_on boolean default true, p_place text default null, p_known json default t_known()) returns text language sql as $$
@@ -20,7 +19,7 @@ create or replace function t_mine(p_s text, p_known json default t_known()) retu
 create or replace function t_all(p_known json default t_known()) returns text language sql as $$
   select coalesce((select string_agg(key || '=' || value, ' ' order by key) from json_each_text(r->'votes')), '') || ' / ' || (r->>'voters') from t_api('vote_totals', json_build_object('known', p_known)) r $$;
 
-select t_in('a', '11'), t_in('b', '12'), t_in('new', '13', false);
+select t_in('a', '11'), t_in('b', '12'), t_in('new', '13');
 do $t$ begin
   perform t_eq(t_all(), ' / 0', 'no votes: nothing, and nobody');
   perform t_eq(t_vote('nobody', 'f1') || t_vote('nobody', 'f1', false) || (t_mine('nobody')->>'error'), repeat('not_signed_in', 3), 'no open session: nothing');
@@ -46,12 +45,13 @@ do $t$ begin
   perform t_vote('a', 'f5', false);
 end $t$;
 
--- a young account
+-- a new account counts at once, like an old one
 do $t$ begin
-  perform t_eq(t_vote('new', 'f5') || (t_mine('new')->>'young'), 'f5true', 'less than a day old: saved, and told');
-  perform t_eq(t_all(), 'f2=2 f3=1 f4=1 / 2', 'not counted yet');
-  update oma_accounts set created_at = now() - interval '24 hours 1 second' where id = (select account_id from oma_identities where subject = '13');
-  perform t_eq(t_all() || (t_mine('new')->>'young'), 'f2=2 f3=1 f4=1 f5=1 / 3false', 'counted a day later, without doing anything');
+  perform t_eq((select bool_and(created_at > now() - interval '1 hour')::text from oma_accounts), 'true', 'all of these accounts are new');
+  perform t_eq(t_vote('new', 'f5') || (t_mine('new')->>'young'), 'f5false', 'a new account votes, and is not called young');
+  perform t_eq(t_all(), 'f2=2 f3=1 f4=1 f5=1 / 3', 'counted at once');
+  update oma_accounts set created_at = now() - interval '40 days' where id = (select account_id from oma_identities where subject = '13');
+  perform t_eq(t_all() || (t_mine('new')->>'young'), 'f2=2 f3=1 f4=1 f5=1 / 3false', 'the same for an old account');
 end $t$;
 
 -- the limits

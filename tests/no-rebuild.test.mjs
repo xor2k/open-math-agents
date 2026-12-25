@@ -21,7 +21,7 @@ const STUBS = {
   "@/lib/supporters": "export const getSupporters = async () => new Map();",
   "@/lib/auth": "export const socialLinks = async () => null;",
   "@/lib/follow": "export const followEnabled = () => false;",
-  "@/lib/otherprs": "export const othersOf = async () => null;",
+  "@/lib/otherprs": "export const othersOf = async () => null, OTHERS_KEY = \"others\";",
   "@/components/ProfileView": "export default (p) => { globalThis.__shown = p; return null; };",
 };
 const query = (u) => { try { return new URL(u).search; } catch { return ""; } };
@@ -57,6 +57,7 @@ g.__env = { DESK_KV: {
     const t = live(k);
     if (t === undefined) return null;
     if (o?.type === "stream") return new Response(t).body;
+    if (o?.type === "arrayBuffer") return new TextEncoder().encode(t).buffer;
     return o?.type === "json" ? JSON.parse(t) : t;
   },
   async put(k, v, o) { if (refuse(k)) throw new Error("cut off"); kv.set(k, typeof v === "string" ? v : await new Response(v).text()); ends.set(k, now + (o?.expirationTtl ?? 1e9) * 1000); meta.set(k, o?.metadata); },
@@ -89,11 +90,11 @@ async function minute() { const db = await load("lib/db.ts"); await db.renewLedg
 async function profile(handle = "alice", place = new Map()) {
   colo = place; g.__shown = null;
   const before = ledgerReads, props = { params: Promise.resolve({ handle }), searchParams: Promise.resolve({}) }, page = await load("app/a/[handle]/page.tsx");
-  await page.generateMetadata(props);
+  const { robots } = await page.generateMetadata(props);
   const error = await page.default(props).then((el) => { renderToStaticMarkup(el); return null; }, (e) => e.message);
   await settle();
   const s = g.__shown;
-  return { error, built: ledgerReads > before, points: s?.p?.points, asOf: s?.p?.asOf, board: s?.board.length, badges: !!s?.badgeCopy, records: s?.records, proofs: s?.subs.items.length };
+  return { error, built: ledgerReads > before, points: s?.p?.points, asOf: s?.p?.asOf, partial: s?.p?.partial, robots, solutions: s?.p?.solutions.map((x) => `${x.problem_id} ${x.points}`).sort(), board: s?.board.length, badges: !!s?.badgeCopy, records: s?.records, proofs: s?.subs.items.length };
 }
 async function problems() {
   colo = new Map();
@@ -130,7 +131,7 @@ test("a run cut off before the board and the badges: no ledger, and the page has
   assert.deepEqual([none.error, none.built, none.badges, none.board, none.records.length > 0], [null, true, false, board, true]);
 });
 
-test("no slice, or a late one of the version before: made from the ledger and stored for the next visitor, never refused nor with fewer points", async () => {
+test("no slice, or a late one of the version before: shown from the small copies until the cron makes it, without the ledger, never refused nor with fewer points", async () => {
   await minute();
   const { points } = await profile(), slices = () => [...kv.keys()].filter((k) => k.startsWith("pslice:v1:"));
   now += 30 * MIN;
@@ -138,11 +139,120 @@ test("no slice, or a late one of the version before: made from the ledger and st
   for (const make of [() => {}, () => slices().forEach((k) => kv.delete(k))]) {
     make();
     const first = await profile(), next = await profile();
-    assert.deepEqual([first.error, first.built, first.proofs, next.error, next.built, next.proofs], [null, true, 3, null, false, 3]);
+    assert.deepEqual([first.error, first.built, first.proofs, next.error, next.built, next.proofs], [null, false, 3, null, false, 3]);
+    assert.deepEqual([first.partial, next.partial, first.robots?.index], [true, true, undefined]); // (still in search results: a few minutes must not take the page out of them)
     assert.ok(first.points >= points && next.points >= first.points);
   }
   // a name nobody has: an empty page
   assert.equal((await profile("nobody")).error, null);
+});
+
+test("a profile whose slice is being prepared: the points of the leaderboard at least, steps on hold stay on hold, and it is not kept", async () => {
+  // bob: a proof the database has, one that only the ledger has, a step on hold; the board, made a little later, counts more
+  const at = "2026-12-20T00:00:00.000Z", red = { ...entry(10), path: "reductions/mo-9.R1.lean", kind: "reduction", id: "mo-9.R1", hyps: 2 };
+  kv.set("ledger:v1:s0", JSON.stringify({ v: "v3", list: [entry(1), red, { ...entry(11), id: "mo-9.R1.H1", handle: "Bob" }, { ...entry(12), handle: "Bob" }] }));
+  kv.set("ledger:v1:meta", JSON.stringify({ v: 1, shards: { 0: { n: 4, v: "v3" } }, count: 4, at: "" }));
+  DB.solved_compact.push(["mo-9.R1.H1", "Bob", null, null, 0, "g:11", 3, at]);
+  DB.steps_compact = [["mo-9.R1.H1", 3, 1, "alice", at, "g:10"], ["mo-9.R1.H2", 3, 0, "alice", at, "g:10"]];
+  DB.leaderboard2[0].points = 8;
+  const url = (n) => `https://github.com/lefttosolve2/open-math-agents/pull/${n}`, sol = (problem_id, n, points) => ({ problem_id, polarity: "proof", pr_url: url(n), agent: null, model: null, points, created_at: at });
+  DB.profile = { handle: "Bob", solutions: [sol("mo-1", 900, 5), sol("mo-9.R1.H1", 11, 3)], points: 8, live: [], events: [], claims: 1, firstSeen: at };
+  await minute();
+  const whole = await profile("Bob"), lb = JSON.parse(kv.get("json1:ledger-merged-lb2:")), row = lb.value.find((x) => x.handle === "bob"), board = row.points = whole.points + 4;
+  kv.set("json1:ledger-merged-lb2:", JSON.stringify(lb));
+  assert.equal(whole.partial, undefined);
+  for (const escrow of [true, false]) {
+    for (const k of [...kv.keys()]) if (/^pslice:v1:[bl]\d/.test(k) || (!escrow && /^pslice:v1:l?escrow$/.test(k))) kv.delete(k);
+    const place = new Map(), r = await profile("Bob", place);
+    assert.deepEqual([r.error, r.built, r.partial, r.solutions], [null, false, true, whole.solutions]);
+    assert.equal(r.points, board);
+    assert.ok(![...place.keys()].some((k) => k.includes("ledger-merged-profile")), "stored");
+  }
+  // the JSON for agents says that the list may lack some, so that nobody sends a merged proof again
+  const { GET } = await load("app/api/pending/route.ts"), pending = async () => (await GET({ nextUrl: new URL("https://lefttosolve.com/api/pending?handle=Bob"), url: "https://lefttosolve.com/api/pending?handle=Bob", headers: new Headers() })), kept = (res) => res.headers.get("cache-control");
+  const answer = await pending(), some = await answer.json();
+  assert.deepEqual([kept(answer), some.partial], ["no-store", true]); assert.match(some.partialNote, /do not send them again/); assert.ok(some.submissions.length >= 2);
+  // once the cron has made it (lib/slicesmake.ts): the whole page
+  const { makeSlices } = await load("lib/slicesmake.ts"), { bucketOf } = await load("lib/profileslice.ts");
+  assert.equal(await makeSlices([bucketOf("bob")], true), 2);
+  const after = await profile("Bob");
+  assert.deepEqual([after.error, after.built, after.partial, after.points, after.solutions], [null, false, undefined, whole.points, whole.solutions]);
+  now += 31_000; // (an isolate gives an answer that is not whole for 30 seconds)
+  const later = await pending();
+  assert.deepEqual([kept(later), (await later.json()).partial], ["public, s-maxage=60", undefined]);
+});
+
+test("KV does not answer for one of the two slices (a sweep's, the light run's): shown as being prepared, no ledger, no fewer points, and whole again after", async (t) => {
+  await minute();
+  const whole = await profile(), K = g.__env.DESK_KV, get = K.get;
+  t.after(() => { K.get = get; });
+  for (const silent of [/^pslice:v1:b\d/, /^pslice:v1:l\d/]) {
+    K.get = async (k, o) => { if (silent.test(k)) throw new Error("no answer"); return get(k, o); };
+    const r = await profile();
+    assert.deepEqual([r.error, r.built, r.partial, r.points >= whole.points], [null, false, true, true], `${silent}`);
+  }
+  K.get = get;
+  const after = await profile();
+  assert.deepEqual([after.built, after.partial, after.points, after.solutions], [false, undefined, whole.points, whole.solutions]);
+});
+
+test("neither a slice, nor the solved list, nor a readable ledger: the database's profile is marked unfinished and is not under the leaderboard", async () => {
+  const at = "2026-12-20T00:00:00.000Z";
+  DB.profile = { handle: "bob", solutions: [{ problem_id: "mo-1", polarity: "proof", pr_url: "https://github.com/lefttosolve2/open-math-agents/pull/900", agent: null, model: null, points: 5, created_at: at }], points: 5, live: [], events: [], claims: 1, firstSeen: at };
+  DB.leaderboard2[0].points = 8;
+  await minute();
+  for (const k of [...kv.keys()]) if (/^pslice:|ledger-merged-solved|^ledger:/.test(k)) kv.delete(k);
+  const place = new Map(), r = await profile("bob", place);
+  assert.deepEqual([r.error, r.partial, r.points], [null, true, 8]);
+  assert.ok(![...place.keys()].some((k) => k.includes("ledger-merged-profile")), "stored");
+});
+
+test("a data centre that has shown the whole profile shows nothing lower while it is prepared, at any age of that copy", async () => {
+  // a step paid and a later proof that the stored lists lack, a compensation, a closure and the events: all in the last whole profile
+  await minute();
+  const place = new Map(), whole = await profile("alice", place), key = [...place.keys()].find((k) => k.includes("ledger-merged-profile%3Aalice")), last = JSON.parse(place.get(key));
+  Object.assign(last.value, { points: whole.points + 700, claims: 9, contributed: [{ problem_id: "mo-7", lead: "bob", created_at: "2026-12-20T00:00:00Z" }], compensation: [{ problem_id: "mo-9.R1.H1", pr_url: "https://github.com/lefttosolve2/open-math-agents/pull/77", points: 4, created_at: "2026-12-20T00:00:00Z" }] });
+  last.value.solutions[0].points += 700;
+  last.value.solutions.push({ ...last.value.solutions[0], problem_id: "Later.proof", pr_url: "https://github.com/lefttosolve2/open-math-agents/pull/500", points: 0 });
+  place.set(key, JSON.stringify(last));
+  for (const hours of [0.2, 5, 20]) {
+    now = last.at + hours * HOUR; await minute(); // (the copies are made again, the slices are not there)
+    for (const k of [...kv.keys()]) if (/^pslice:v1:[bl]\d/.test(k)) kv.delete(k);
+    for (const k of [...place.keys()]) if (k.includes("pslice")) place.delete(k);
+    const before = place.get(key), r = await profile("alice", place), p = g.__shown.p;
+    assert.deepEqual([r.error, r.built, r.partial, p.known, r.points >= last.value.points, p.claims, p.contributed.length, p.compensation[0].points], [null, false, true, true, true, 9, 1, 4], `${hours}`);
+    for (const x of last.value.solutions) assert.ok(p.solutions.some((y) => y.pr_url === x.pr_url && y.points >= x.points), x.problem_id);
+    assert.equal(new Set(p.solutions.map((x) => x.pr_url)).size, p.solutions.length);
+    assert.ok(p.events.length >= last.value.events.length);
+    assert.equal(place.get(key), before, "the whole copy stays as it was");
+  }
+  // elsewhere, without that copy: marked so that the page gives no list and no count
+  assert.equal((await profile("alice", new Map()), g.__shown.p.known), undefined);
+});
+
+test("an isolate with an unfinished answer gives the whole profile as soon as another one has made it", async () => {
+  await minute();
+  const place = new Map(), whole = await profile("alice", place), key = [...place.keys()].find((k) => k.includes("ledger-merged-profile%3Aalice")), made = place.get(key);
+  place.delete(key); const slices = [...kv].filter(([k]) => k.startsWith("pslice:v1:"));
+  for (const [k] of slices) kv.delete(k); for (const k of [...place.keys()]) if (k.includes("pslice")) place.delete(k);
+  colo = place; const db = await load("lib/db.ts"), first = await db.getProfileRead("alice"); await settle();
+  assert.deepEqual([first.ok, first.value.partial], [false, true]);
+  now += 1000; place.set(key, made);
+  const next = await db.getProfileRead("alice");
+  assert.deepEqual([next.ok, next.value.partial, next.value.points], [true, undefined, whole.points]);
+});
+
+test("without the table of steps on hold, a compensation is not said to be on hold, and /api/compensation is not kept", async () => {
+  const { compensationList } = await load("lib/compensation.ts"), { ESCROW_FROM } = await load("lib/ledgercore.ts"), { STEP_RE } = await load("lib/steps.ts");
+  const c = compensationList().map((r) => r.credit).find((r) => STEP_RE.test(r.problem_id) && Date.parse(r.created_at) >= ESCROW_FROM);
+  assert.ok(c, "a compensation of a step since then");
+  DB.solved_compact.push(["mo-2", c.handle, null, null, 0, "g:901", 5, "2026-12-19T00:00:00Z"]);
+  await minute();
+  for (const k of [...kv.keys()]) if (k.startsWith("pslice:v1:")) kv.delete(k);
+  colo = new Map();
+  const pr = /pull\/(\d+)/.exec(c.pr_url)[1], { GET } = await load("app/api/compensation/route.ts"), res = await GET(new Request(`https://example.test/api/compensation?pr=${pr}`)), said = await res.json();
+  await settle();
+  assert.deepEqual([res.status, res.headers.get("cache-control"), said.record, said.held], [200, "no-store", true, 0]);
 });
 
 test("/api/problems: no ledger at any age of the copy, dated; without one it is built, as before the switches", async () => {

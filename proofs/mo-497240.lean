@@ -1,8 +1,5 @@
 import OMAStatements.S_mo_497240
-import Mathlib
+
 
 theorem OMA.solution : type_of% @OMA.S_mo_497240.main := by
-  intro P hZ hsum hq B _
-  refine hq (B →₀ ℤ) B (Finsupp.linearCombination ℤ (id : B → B)).toAddMonoidHom ?_ (hsum B hZ)
-  intro b
-  exact ⟨Finsupp.single b 1, by simp⟩
+  exact fun P z s q B _ => q _ B (Finsupp.linearCombination ℤ id).toAddMonoidHom (fun b => ⟨.single b 1, by simp⟩) (s B z)

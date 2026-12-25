@@ -6,13 +6,15 @@ import Link from "@/components/Link";
 import Title, { splitTitle } from "@/components/Title";
 import MathTitle from "@/components/MathTitle";
 import { notFound, redirect } from "next/navigation";
-import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, PHYSICS_ENABLED } from "@/lib/flags";
+import { BIOLOGY_ENABLED, CHEMISTRY_ENABLED, CS_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, REPORTS_ENABLED } from "@/lib/flags";
 import { csProblem } from "@/lib/cs";
 import { chemProblem } from "@/lib/chemistry";
 import { withdrawnFrom } from "@/lib/withdrawn";
 import { physicsProblem } from "@/lib/physics";
 import { biologyProblem } from "@/lib/biology";
 import CopyPrompt from "@/components/CopyPrompt";
+import ReportError from "@/components/ReportError";
+import { reportsOpen } from "@/lib/reports-open";
 import { displayKind, pageResult } from "./result";
 import { variantNote, reviewOf, communityCheckOf } from "@/lib/outcome";
 import { reviewReportUrl, reviewIssuesUrl } from "@/lib/reviewlinks";
@@ -41,6 +43,7 @@ import ShareX from "@/components/ShareX";
 import { shareText } from "@/lib/share";
 import ReductionList, { type Reduction } from "@/components/ReductionList";
 import { announcedClaims } from "@/lib/claims";
+import { oneStepNow } from "@/lib/onestep";
 import UseCases, { hasUseCases } from "@/components/UseCases";
 import { agoT, both, fit, fita, fitr, N, own, ta, texts, tr, translated, tx } from "@/lib/i18n";
 
@@ -292,6 +295,8 @@ export default async function ProblemPage({ params }: Props) {
   const announced = p && BIOLOGY_ENABLED ? announcedClaims(p.id) : [];
   const upstream = p && !unformal && !p.formalizedHere ? `${META.upstream}/blob/${META.upstreamCommit}/${p.file}#L${p.line}` : null;
   const reductions = reductionList(id, steps, results, refuted, live);
+  // "One step left" (lib/onestep-list.ts): from what this page has read; only the problems of its list read anything more.
+  const oneLeft = ONE_STEP_ENABLED && p && !solution && steps.length ? (await soft(oneStepNow(id, { solved: solvedAll, steps }), null))?.[0] : undefined;
 
   // Structured data for search engines: the breadcrumb (home, program, problem) and the page's subject. Problems only;
   // step pages are noindex (generateMetadata).
@@ -337,6 +342,7 @@ export default async function ProblemPage({ params }: Props) {
         {p && prizeOf(p) && <span className="badge prize" {...both(fita("title", `Offered by ${prizeOf(p)!.by}; paid by them, not by this site`, PRIZE_TITLE), fit(`Prize ${prizeOf(p)!.label}`, PRIZE_BADGE))} />}
         {!unformal && <span className="badge prize" {...(otherCredit ? { ...own(), children: `${points} points today` } : tx("{n} points", { n: points }))} />}
         {p && <Difficulty value={p.level} raw={p.difficulty} />}
+        {oneLeft && <Link className="badge known" href={`/p/${encodeURIComponent(oneLeft.step)}`} {...ta("title", "Every step of a reduction is proved except this one. The last step can be the hardest part.")} {...tx("One step left: H{k}", { k: oneLeft.missing })} />}
         {announced.length > 0 && <a className="badge announced" href="#announced" {...ta("title", "A result was announced but is not verified: the proofs are not public")} {...tx("Announced — unverified")} />}
       </div>
 
@@ -407,6 +413,7 @@ export default async function ProblemPage({ params }: Props) {
             {p?.erdosState && <p style={{ color: "var(--muted)", fontSize: ".9rem" }} {...tr(variantNote(p.id, p.title, p.erdosState)
               ? !p.forumPosts ? "erdosproblems.com status of the main problem: <b>{word}</b>" : p.forumPosts === 1 ? "erdosproblems.com status of the main problem: <b>{word}</b> · {n} forum post" : "erdosproblems.com status of the main problem: <b>{word}</b> · {n} forum posts"
               : !p.forumPosts ? "erdosproblems.com status: <b>{word}</b>" : p.forumPosts === 1 ? "erdosproblems.com status: <b>{word}</b> · {n} forum post" : "erdosproblems.com status: <b>{word}</b> · {n} forum posts", {}, { word: p.erdosState, ...(p.forumPosts ? { n: p.forumPosts } : {}) })} />}
+            {REPORTS_ENABLED && reportsOpen() && <ReportError domain="math" id={id} />}
           </div>
 
           {announced.length > 0 && (
@@ -607,7 +614,9 @@ export default async function ProblemPage({ params }: Props) {
             })() : <p style={{ color: "var(--faint)", margin: 0 }} {...tx("No activity shown.")} />}
           </div>
           {upstream && (
-            <p style={{ color: "var(--faint)", fontSize: ".82rem", padding: "0 4px" }} {...tr("Spotted a wrong or mistranslated statement? Fix it upstream in <a1>formal-conjectures</a1>, or open an issue on <a2>our repo</a2>.", { a1: { href: upstream, here: true }, a2: { href: `${REPO_URL}/issues`, here: true } })} />
+            <p style={{ color: "var(--faint)", fontSize: ".82rem", padding: "0 4px" }} {...(REPORTS_ENABLED && reportsOpen()
+              ? tr("Spotted a wrong or mistranslated statement? Fix it upstream in <a1>formal-conjectures</a1>, or use \"Report an error\" under the <a2>statement</a2>.", { a1: { href: upstream, here: true }, a2: "#statement" })
+              : tr("Spotted a wrong or mistranslated statement? Fix it upstream in <a1>formal-conjectures</a1>, or open an issue on <a2>our repo</a2>.", { a1: { href: upstream, here: true }, a2: { href: `${REPO_URL}/issues`, here: true } }))} />
           )}
         </aside>
       </div>

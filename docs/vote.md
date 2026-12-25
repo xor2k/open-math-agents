@@ -4,7 +4,7 @@
 can move them at any time. Everybody sees the share of each field. A vote guides the choice and promises nothing: the page says so.
 
 - **Switch.** `NEXT_PUBLIC_VOTE=1` at build time. Off, `/vote`, `/api/votes` and `/api/account/votes` answer 404, nothing links to them, the home page is as it was, and the privacy page says that this is built but not on.
-- **To switch on, in this order.** 1. Apply `supabase/migrations/054_field_votes.sql`, alone, and check it. Without it the page says that the votes cannot be read.
+- **To switch on, in this order.** 1. Apply `supabase/migrations/054_field_votes.sql`, then `060_vote_every_account.sql`, and check them. Without the first the page says that the votes cannot be read; without the second an account less than a day old does not count yet.
   2. `NEXT_PUBLIC_VOTE: "1"` in the top `env` of `.github/workflows/deploy-cloudflare.yml` (the build makes the language files with it too), and the day in `updated` of `lib/legal.ts`: /privacy changes with the switch.
 - **To go back.** The switch out, and a deploy: no vote is lost. Only then, if the tables must go too, `supabase/operations/054_field_votes_rollback.sql`: it deletes all votes.
 - **The list** is `lib/votefields.ts`. An id is for ever: it is the address `/vote#id` and what the database keeps. To open a field, delete its line: its votes
@@ -17,12 +17,12 @@ can move them at any time. Everybody sees the share of each field. A vote guides
 ## Against many accounts
 
 - A vote needs a login, which needs a GitHub or Google account (or an identifier of this site).
-- The votes of an account less than 24 hours old are kept, and count once it is 24 hours old. The person is told.
+- Every account counts at once, also one made a minute ago (since migration 060; before it, an account had to be a day old).
 - At most 60 calls a minute for one login in one copy of the Worker (`app/api/account/votes/route.ts`).
 - At most 10 new voters a day from one internet address (for IPv6, one block of 64 bits), and 60 votes added in an hour by one account.
 - The address is not kept: a code of it that changes every day, not next to the account, and deleted the first time the votes are counted (or somebody votes) on a later day. Nobody opens the votes: it waits.
 
-This stops a quick script, not a patient person: a VPN gives new addresses, and accounts can be made in advance. A school or a mobile network where many people share one address
+This stops a quick script, not a patient person: a VPN gives new addresses, and new accounts count like the others. A school or a mobile network where many people share one address
 can reach the 10; they can vote the next day. If a field jumps, look at the table before relying on it.
 
 ## On the home page

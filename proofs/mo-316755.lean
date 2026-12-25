@@ -1,46 +1,46 @@
 import OMAStatements.S_mo_316755
-import Mathlib
+
+open OMA.S_mo_316755
 
 theorem OMA.solution : type_of% @OMA.S_mo_316755.main := by
   refine ⟨?_, ?_, ?_⟩
   · intro R _ A
     constructor
     · intro h
-      have h01 := congrArg (fun M : Matrix (Fin 2) (Fin 2) R ↦ M 0 1) h
-      simp [Matrix.mul_apply, Fin.sum_univ_two] at h01
+      have e := congrArg (fun M : Matrix (Fin 2) (Fin 2) R => M 0 1) h
+      simp [Matrix.mul_apply, Fin.sum_univ_two] at e
       rw [Matrix.det_fin_two]
-      linear_combination h01
-    · intro hdet
-      rw [Matrix.det_fin_two] at hdet
-      ext i j; fin_cases i <;> fin_cases j <;>
-        simp [Matrix.mul_apply, Fin.sum_univ_two]
-      · ring
-      · calc -(A 1 0 * A 0 1) + A 0 0 * A 1 1 = A 0 0 * A 1 1 - A 0 1 * A 1 0 := by ring
-          _ = 1 := hdet
-      · calc -(A 1 1 * A 0 0) + A 0 1 * A 1 0 = -(A 0 0 * A 1 1 - A 0 1 * A 1 0) := by ring
-          _ = -1 := by rw [hdet]
-      · ring
-  · intro F _ n c hn
-    dsimp only
-    set J : Matrix (Fin n ⊕ Fin n) (Fin n ⊕ Fin n) F := Matrix.fromBlocks 0 1 (-1) 0
-    have hlhs : (c • (1 : Matrix (Fin n ⊕ Fin n) (Fin n ⊕ Fin n) F)).transpose * J * (c • 1) =
-        (c ^ 2) • J := by
-      rw [Matrix.transpose_smul, Matrix.transpose_one, Matrix.smul_mul, Matrix.one_mul,
-        Matrix.mul_smul, Matrix.mul_one, smul_smul, sq]
-    rw [hlhs]
+      linear_combination e
+    · intro h
+      rw [Matrix.det_fin_two] at h
+      ext i j
+      fin_cases i <;> fin_cases j <;>
+        simp [Matrix.mul_apply, Fin.sum_univ_two] <;> first | (ring_nf; done) | linear_combination h | linear_combination -h
+  · intro F _ n c hn J
+    have e : (c • 1 : Matrix (Fin n ⊕ Fin n) (Fin n ⊕ Fin n) F).transpose *
+        J * (c • 1) = (c * c) • J := by
+      simp [Matrix.smul_mul, Matrix.mul_smul, smul_smul]
+    rw [e]
+    let i : Fin n := ⟨0, hn⟩
+    have hi : J (Sum.inl i) (Sum.inr i) = 1 := by simp [J]
     constructor
     · intro h
-      have h0 := congrArg (fun M : Matrix (Fin n ⊕ Fin n) (Fin n ⊕ Fin n) F ↦
-        M (Sum.inl ⟨0, hn⟩) (Sum.inr ⟨0, hn⟩)) h
-      simp [J, Matrix.fromBlocks_apply₁₂] at h0
-      exact h0
-    · intro hc
-      rw [sq_eq_one_iff.mpr hc, one_smul]
-  · intro F _ n h2
-    have hdet : (-(1 : Matrix (Fin (2 * n + 1)) (Fin (2 * n + 1)) F)).det = -1 := by
-      rw [Matrix.det_neg, Matrix.det_one, Fintype.card_fin, mul_one, pow_succ, pow_mul]
-      norm_num
-    refine ⟨hdet, ?_⟩
-    rw [hdet]
-    intro h
-    exact h2 (by linear_combination -h)
+      have hc := congrArg (fun M : Matrix (Fin n ⊕ Fin n) (Fin n ⊕ Fin n) F =>
+        M (Sum.inl i) (Sum.inr i)) h
+      have hs : c * c = 1 := by simpa [hi] using hc
+      have hz : (c - 1) * (c + 1) = 0 := by linear_combination hs
+      rcases mul_eq_zero.mp hz with h | h
+      · left
+        exact sub_eq_zero.mp h
+      · right
+        linear_combination h
+    · rintro (rfl | rfl) <;> simp
+  · intro F _ n h
+    have hd : (-(1 : Matrix (Fin (2 * n + 1)) (Fin (2 * n + 1)) F)).det = -1 := by
+      rw [Matrix.det_neg]
+      simp [pow_add, pow_mul]
+    refine ⟨hd, ?_⟩
+    rw [hd]
+    intro he
+    apply h
+    linear_combination -he

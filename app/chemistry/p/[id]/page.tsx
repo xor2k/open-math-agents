@@ -5,6 +5,9 @@ import { followEnabled } from "@/lib/follow";
 import { notFound } from "next/navigation";
 import Link from "@/components/Link";
 import CopyPrompt from "@/components/CopyPrompt";
+import ReportError from "@/components/ReportError";
+import { reportsOpen } from "@/lib/reports-open";
+import { REPORTS_ENABLED } from "@/lib/flags";
 import { csPlain } from "@/lib/cs";
 import { chemExtras, chemProblem, chemStatus } from "@/lib/chemistry";
 import { chemProvedOne } from "@/lib/chemistry-proved";
@@ -100,6 +103,7 @@ export default async function ChemistryProblemPage({ params }: Props) {
           <div className="panel" id="statement">
             <h4 {...tx("Statement")} />
             <Html className="statement" text={p.statement} />
+            {REPORTS_ENABLED && reportsOpen() && <ReportError domain="chemistry" id={p.id} />}
           </div>
 
           <div className="panel" id="known">

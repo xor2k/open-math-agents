@@ -1,10 +1,11 @@
 #!/usr/bin/env bash
 # The votes for the next fields (supabase/migrations/054_field_votes.sql) on a scratch PostgreSQL database: every migration of the repository
-# before it, 054 twice, what it may touch, then tests/vote_sql_test.sql through oma_api. Same needs as tests/test_auth_sql.sh.
+# before it, 054 twice, what it may touch, then 060_vote_every_account.sql after it, twice: a vote of a new account that 054 left out counts at
+# once. Then tests/vote_sql_test.sql through oma_api. Same needs as tests/test_auth_sql.sh.
 # Run: bash tests/test_vote_sql.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
-new=supabase/migrations/054_field_votes.sql; back=supabase/operations/054_field_votes_rollback.sql
+new=supabase/migrations/054_field_votes.sql; back=supabase/operations/054_field_votes_rollback.sql; every=supabase/migrations/060_vote_every_account.sql
 db="oma_vote_test_$$"
 createdb "$db"
 trap 'dropdb --if-exists "$db" >/dev/null 2>&1 || true' EXIT
@@ -31,16 +32,27 @@ q -f $new; once=$(api); q -f $new
 if diff <(echo "$before") <(echo "$once") | grep -q '^<'; then echo "FAIL: oma_api lost or changed a line"; exit 1; fi
 n=$(q -At -c "select count(*), count(distinct m[1]) from regexp_matches(pg_get_functiondef('public.oma_api(text,text,json)'::regprocedure), 'when ''(vote_[a-z]+)'' then', 'g') m")
 [ "$n" = "3|3" ] || { echo "FAIL: vote branches in oma_api, all and distinct: $n, not 3|3"; exit 1; }
-open=$(q -At -c "select string_agg(x, ', ') from (
+reach() { q -At -c "select string_agg(x, ', ') from (
   select r || ' ' || p.oid::regprocedure::text as x from pg_proc p, unnest(array['anon','authenticated']) r where p.proname ~ '^oma_vote' and has_function_privilege(r, p.oid, 'execute')
-  union all select r || ' ' || c.relname from pg_class c, unnest(array['anon','authenticated']) r where c.relkind = 'r' and c.relname ~ '^oma_(vote|field_vote)' and (has_table_privilege(r, c.oid, 'select,insert,update,delete') or not c.relrowsecurity)) s")
-[ -z "$open" ] || { echo "FAIL: reachable without the secret: $open"; exit 1; }
+  union all select r || ' ' || c.relname from pg_class c, unnest(array['anon','authenticated']) r where c.relkind = 'r' and c.relname ~ '^oma_(vote|field_vote)' and (has_table_privilege(r, c.oid, 'select,insert,update,delete') or not c.relrowsecurity)) s"; }
+open=$(reach); [ -z "$open" ] || { echo "FAIL: reachable without the secret: $open"; exit 1; }
 # the rollback, twice, gives oma_api back as it was; then 054 again
 for i in 1 2; do q -f $back; done
 [ "$before" = "$(api)" ] && [ "$was" = "$(seen)" ] || { echo "FAIL: the rollback did not give back what was there"; exit 1; }
 [ "$(left)" = 0 ] || { echo "FAIL: the rollback left something behind"; exit 1; }
 q -f $new
 [ "$once" = "$(api)" ] || { echo "FAIL: 054 after its rollback is different"; exit 1; }
+# 060: one new account and its vote, saved under 054 alone, not counted; the same row counts as soon as 060 is there, without another vote
+total() { q -At -c "select r->>'voters' || ' ' || (r->'votes')::text from oma_vote_totals('[\"f1\"]') r"; }
+rows() { q -At -c "select * from oma_field_votes order by 1, 2; select * from oma_vote_people order by 1; select * from oma_vote_places order by 1, 2"; }
+rights() { q -At -c "select p.oid::regprocedure, p.proacl::text, p.prosecdef, p.proconfig::text from pg_proc p where p.proname ~ '^oma_vote' order by 1::text"; }
+q -c "with a as (insert into oma_accounts default values returning id) insert into oma_field_votes (account_id, field) select id, 'f1' from a;"
+[ "$(total)" = "0 {}" ] || { echo "FAIL: 054 alone counts a new account: $(total)"; exit 1; }
+kept=$(rows); had=$(rights)
+for i in 1 2; do q -f $every; [ "$(total)" = '1 { "f1" : 1 }' ] || { echo "FAIL: after 060 a new account does not count at once: $(total)"; exit 1; }; done
+open=$(reach)
+[ "$kept" = "$(rows)" ] && [ "$had" = "$(rights)" ] && [ "$once" = "$(api)" ] && [ "$was" = "$(seen)" ] && [ -z "$open" ] || { echo "FAIL: 060 changed more than its two functions"; exit 1; }
+q -c "delete from oma_accounts;"
 out=$(psql -Xq -v ON_ERROR_STOP=1 -d "$db" -f tests/vote_sql_test.sql 2>&1) || { printf '%s\n' "$out" | grep -m1 ERROR; echo "FAIL: tests/vote_sql_test.sql"; exit 1; }
 ok=$(printf '%s\n' "$out" | grep -c 'NOTICE:  ok' || true)
 [ "$ok" -ge 33 ] || { echo "$out"; echo "FAIL: only $ok checks ran"; exit 1; }
@@ -52,4 +64,4 @@ for t in 2 3 4 5; do q -At -c "select t_vote('r1', 'f$t')" >/dev/null & done
 for t in $(seq 12); do q -At -c "select t_vote('s$t', 'f1', true, repeat('c', 32))" >/dev/null & done; wait
 n=$(q -At -c "select count(*) filter (where subject = '77'), count(*) filter (where subject::int between 201 and 212) from oma_field_votes join oma_identities using (account_id) where subject ~ '^[0-9]+$'")
 [ "$n" = "3|10" ] || { echo "FAIL: at once: $n, not 3 votes and 10 new voters"; exit 1; }
-echo "vote_sql_test: $ok checks passed; 054 applied twice, nothing else changed; 3 votes and 10 new voters are kept under requests at once; the rollback gives back what was there"
+echo "vote_sql_test: $ok checks passed; 054 applied twice, nothing else changed; 060 applied twice, a new account counts at once; 3 votes and 10 new voters are kept under requests at once; the rollback gives back what was there"

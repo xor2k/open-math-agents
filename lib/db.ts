@@ -663,8 +663,8 @@ export async function leaseInfo(lease: string): Promise<{ problem: string; handl
   }
 }
 
-/** Record one local Lean verification and, when an attempt ends, its optional provider token counts. */
-export const reportAttemptTelemetry = (args: {
+/** Attempt records (029 and 052; docs in 052): one local check, or the end of an attempt with its optional token counts. */
+export type AttemptRecord = {
   lease: string;
   lean_attempt_delta?: number;
   input_tokens?: number;
@@ -673,7 +673,37 @@ export const reportAttemptTelemetry = (args: {
   failure_category?: string;
   finish?: boolean;
   outcome?: "submitted" | "released";
-}) => api<{ ok?: boolean; error?: string }>("attempt_telemetry", args);
+};
+export const reportAttemptTelemetry = (args: AttemptRecord) => api<{ ok?: boolean; error?: string }>("attempt_telemetry", args);
+
+// The mathematics desk's attempt records never compete with claims, beats and releases: at most ATTEMPT_MAX in flight in
+// this instance, each given up after ATTEMPT_MS, outside the desk's breaker both ways (deskAside), and none for
+// ATTEMPT_PAUSE_MS after three failures in a row. A record that does not fit is lost, never retried and never queued.
+const ATTEMPT_MAX = 4;
+const ATTEMPT_MS = 3000;
+const ATTEMPT_PAUSE_MS = 300_000;
+const attempts = { flying: 0, fails: 0, until: 0 };
+/** Writes one attempt record if there is room. Never throws. */
+export async function recordAttemptAside(args: AttemptRecord): Promise<"stored" | "refused" | "dropped"> {
+  if (attempts.flying >= ATTEMPT_MAX || Date.now() < attempts.until) return "dropped";
+  attempts.flying++;
+  try {
+    const r = await deskAside<{ ok?: boolean }>("attempt_telemetry", args, ATTEMPT_MS);
+    attempts.fails = 0;
+    return r?.ok ? "stored" : "refused";
+  } catch {
+    if (++attempts.fails >= 3) { attempts.fails = 0; attempts.until = Date.now() + ATTEMPT_PAUSE_MS; }
+    return "dropped";
+  } finally {
+    attempts.flying--;
+  }
+}
+/** The owner's private count by model (app/owner/attempts), and the cron's removal of old records (worker/entry.ts). */
+export const attemptStats = (days: number) => deskAside<unknown>("attempt_stats", { days }, 5000);
+export const attemptPrune = () => deskAside<{ removed?: number }>("attempt_prune", {}, 8000);
+/** Attempt records are kept: the mathematics desk is on Postgres and OMA_SUPABASE_TELEMETRY is not "0". */
+export const attemptRecordsOn = () => SUPABASE && !postgresRouteOff("main", "TELEMETRY");
+
 export const verdict = (problem: string, handle: string, pr: string, v: string, polarity: string) =>
   api<{ ok?: boolean }>("verdict", { problem, handle, pr, verdict: v, polarity });
 
@@ -706,6 +736,10 @@ export type Profile = {
   firstSeen: string | null;
   /** Set when the ledger's part is older than usual (lib/profileslicekv.ts isLate): when it was made. */
   asOf?: string;
+  /** Set while the person's part of the ledger is still to be made (profileMeanwhile): later proofs, closures and history may be missing. */
+  partial?: true;
+  /** With partial: joined with the last whole profile this data centre showed (lastWhole), so its lists and counts are not under those. */
+  known?: true;
 };
 async function profileDb(handle: string): Promise<Profile | null> {
   if (!deskOnline) return null;
@@ -1234,32 +1268,90 @@ export async function getLeaderboardRead(minutes?: number): Promise<{ value: Lea
  * the Worker's 128 MB (Error 1102). The same merge (lib/ledgercore.ts applyProfileSlice); the whole ledger only when this
  * isolate has a recent one anyway, or when no slice recent enough can be read. */
 export const getProfile = (handle: string) => valueOf(getProfileRead(handle));
-export const getProfileRead = (handle: string) => {
-  const key = `ledger-merged-profile:${handle}`;
-  return cachedIfOk(key, 300, async () => {
+export const getProfileRead = async (handle: string): Promise<{ value: Profile | null; ok: boolean }> => {
+  const key = profileKey(handle), late = (await import("@/lib/profileslicekv")).slicesLateOn();
+  const read = await cachedIfOk<Profile | null>(key, 300, async () => {
     const { slicesLateOn, storeBucketOf } = await import("@/lib/profileslicekv");
     // (PROFILE_SLICES_LATE) never this isolate's own ledger: it may be newer than the stored slices, and a page made from them
     // later, in another isolate, would show fewer points
     const late = slicesLateOn();
+    let whole = !late; // (PROFILE_SLICES_LATE: whether the ledger below was read whole)
     const local = !late && BASE && Date.now() - BASE.at < MERGE_TTL;
     const sliced = local ? null : await profileFromSlice(handle).catch((e) => { console.error("profile slice", handle, e); return null; });
     if (sliced) return sliced;
     if (late) {
-      // no stored slice that may be shown (the first minutes after a deploy, or a minute job cut off before it): made from the ledger,
-      // stored for the next visitor, then read as any other. Never refused.
+      // no stored slice that may be shown (the first minutes after a deploy, or a minute job cut off before it): the cron makes it within
+      // minutes (lib/slicesmake.ts). Meanwhile what the small copies tell; not kept, since ok is false.
+      const meanwhile = await profileMeanwhile(handle).catch((e) => { console.error("profile meanwhile", handle, e); return null; });
+      if (meanwhile) return { value: meanwhile, ok: false };
+      // nobody by that name in them, or none at hand: made from the ledger, stored for the next visitor, then read as any other. Never refused.
       const stored = await (async () => {
         const b = await ledgerBase();
         const led = b?.read && b.solved.length ? await b.L.readLedger() : null;
         if (!b || !led?.list.length || led.version.includes(":-")) return null;
+        whole = true;
         await storeBucketOf(handle, b.world, b.solved, b.extra, led.list, b.read);
         return profileFromSlice(handle);
       })().catch((e) => { console.error("profile slice", handle, e); return null; });
       if (stored) return stored;
     }
-    return withLedger(key, () => profileDb(handle), (p, b) => b.L.mergeProfile(p, handle, b.world, b.solved, b.extra));
-  }, { global: false });
+    const merged = await withLedger(key, () => profileDb(handle), (p, b) => b.L.mergeProfile(p, handle, b.world, b.solved, b.extra));
+    // (nor a whole ledger: what only the ledger has is missing, so this is not given or kept as a whole profile)
+    return whole && (merged.ok || !late) ? merged : { value: merged.value && await unfinished(merged.value, handle), ok: false };
+  }, { global: false, ...(late ? { keepFor: WHOLE_FOR } : {}) });
+  if (read.ok || !read.value?.partial) return read;
+  // (this isolate gives an unfinished answer again for 30 seconds: not once another one has made the whole profile)
+  const now = await lastWhole(handle);
+  return now && Date.now() - now.at < 300_000 ? { value: now.value, ok: true } : read;
 };
+const profileKey = (handle: string) => `ledger-merged-profile:${handle}`;
+/** (PROFILE_SLICES_LATE) How long past its 5 minutes the data centre keeps a whole profile: only unfinished() reads it then. */
+const WHOLE_FOR = 86_400;
+async function lastWhole(handle: string): Promise<{ at: number; value: Profile } | null> {
+  const e = await edgeCache()?.match(jsonCacheRequest(profileKey(handle))).then((r) => (r ? r.json() : null)).catch(() => null) as { at?: unknown; value?: Profile | null } | null | undefined;
+  return e && typeof e.at === "number" && e.value && !e.value.partial ? { at: e.at, value: e.value } : null;
+}
 const noneHeld = () => false;
+/** (PROFILE_SLICES_LATE) A profile without its slice: the database's own, completed with the person's rows of the stored solved list, which has
+ * every first solve and its points as the leaderboard counts them. Never the ledger, which does not fit in the Worker (Error 1102). The points
+ * are never under the leaderboard's. Null when a slice is there (a late one that does not know the name), without that list, or when neither
+ * knows the person. */
+async function profileMeanwhile(handle: string): Promise<Profile | null> {
+  const K = await import("@/lib/profileslicekv"), k = handle.toLowerCase();
+  const [p, slice, rows] = await Promise.all([profileDb(handle), K.readProfileSlice(handle), getSolvedKept((_id, h) => h.toLowerCase() === k)]);
+  if (slice && await K.readEscrowHeld() || !rows || (!p && !rows.length)) return null;
+  const { applyProfileSlice, ESCROW_FROM, prKey } = await import("@/lib/ledgercore"), { STEP_RE } = await import("@/lib/steps"), { compensationList } = await import("@/lib/compensation");
+  // Without the escrow table: a step's points are on hold when the list gives it none, or does not have it yet.
+  const points = new Map(rows.map((s) => [s.problem_id, s.points]));
+  const table = await K.readEscrowHeld();
+  const held = table ?? ((s) => STEP_RE.test(s.problem_id) && Date.parse(s.created_at) >= ESCROW_FROM && !points.get(s.problem_id));
+  const value = applyProfileSlice(p, handle, slice?.slice ?? { name: rows[0]?.handle ?? null, events: [], closures: [], rows: rows.map((s) => ({ pk: prKey(s.pr_url),
+    row: { problem_id: s.problem_id, polarity: s.polarity, pr_url: s.pr_url, agent: s.agent, model: s.model, points: s.points, created_at: s.created_at } })) }, held, compensationList());
+  if (!value) return null;
+  // (a compensation's step is often somebody else's, which the person's own rows cannot tell: left out rather than said to be on hold)
+  return unfinished(table || !value.compensation ? value : { ...value, compensation: value.compensation.filter((c) => !c.held) }, handle);
+}
+/** A profile that may lack something: marked so, its points never under the leaderboard's, and nothing under what the last whole profile
+ * shown in this data centre had. */
+async function unfinished(p: Profile, handle: string): Promise<Profile> {
+  const k = handle.toLowerCase(), board = (await getLeaderboardKept().catch(() => [])).find((r) => r.handle.toLowerCase() === k);
+  const last = (await lastWhole(handle))?.value, sum = (x: Profile) => x.points ?? x.solutions.reduce((a, s) => a + s.points, 0);
+  const all = last ? joinProfiles(p, last, (await import("@/lib/ledgercore")).prKey) : p;
+  return { ...all, points: Math.max(sum(p), last ? sum(last) : 0, board?.points ?? 0), partial: true };
+}
+/** The profile with what only `last` has; of a proof or compensation in both, the row with more points. */
+function joinProfiles(p: Profile, last: Profile, prKey: (url: string) => string): Profile {
+  const join = <T extends { created_at: string }>(is: T[], was: T[], key: (x: T) => string, more: (old: T, x: T) => boolean = () => false): T[] => {
+    const had = new Map(was.map((x) => [key(x), x])), seen = new Set(is.map(key));
+    return [...is.map((x) => { const o = had.get(key(x)); return o && more(o, x) ? o : x; }), ...was.filter((x) => !seen.has(key(x)))]
+      .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
+  };
+  const proof = (s: { pr_url: string; problem_id: string }) => `${prKey(s.pr_url)} ${s.problem_id}`, more = (o: { points: number }, x: { points: number }) => o.points > x.points;
+  const compensation = join(p.compensation ?? [], last.compensation ?? [], proof, more);
+  return { ...p, known: true, solutions: join(p.solutions, last.solutions, proof, more), contributed: join(p.contributed ?? [], last.contributed ?? [], (c) => c.problem_id),
+    events: join(p.events, last.events, (e) => `${e.kind} ${e.problem_id} ${Date.parse(e.created_at)}`), claims: Math.max(p.claims, last.claims),
+    firstSeen: [p.firstSeen, last.firstSeen].filter((x): x is string => !!x).sort((a, b) => Date.parse(a) - Date.parse(b))[0] ?? null, ...(compensation.length ? { compensation } : {}) };
+}
 async function profileFromSlice(handle: string): Promise<{ value: Profile | null; ok: true } | null> {
   const K = await import("@/lib/profileslicekv");
   const [p, s] = await Promise.all([profileDb(handle), K.readProfileSlice(handle)]);
@@ -1453,6 +1545,13 @@ export async function getSolvedWhere(keep: (id: string, handle: string) => boole
   if (rows) return expandSolvedSnapshot(rows);
   const all = await getSolved();
   return all.length ? all.filter((s) => keep(s.problem_id, s.handle)) : null;
+}
+/** The steps whose id `keep` wants, the same way: only those are parsed and expanded. null: the list could not be read. */
+export async function getStepsWhere(keep: (id: string) => boolean): Promise<Step[] | null> {
+  const t = await stepsText(600), near = t && (pickRows(t, keep) as StepRow[] | null);
+  if (near) return near.map(expandStepRow);
+  const all = await getStepRows();
+  return all.length ? all.filter((r) => keep(Array.isArray(r) ? r[0] : r.id)).map((r) => (Array.isArray(r) ? expandStepRow(r) : r)) : null;
 }
 /** getStepsNear(), or null when the list could not be read (it is never empty). */
 export async function getStepsNearOrNull(id: string): Promise<Step[] | null> {

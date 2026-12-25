@@ -7,7 +7,7 @@ import { SITE } from "@/lib/site";
 import { OTHERS_KEY, PRS_KEY, snapshotPages, type PendingKv } from "@/lib/pending-snapshot";
 import { submitLiveStrict, submitStore } from "@/lib/submitenv";
 import type { D1Like } from "@/lib/submitstore";
-import { ALERTED, alertFor, assess, countsOf, dayOf, hourOf, mergerLine, newMerges, waiting, SAMPLE_MS, type Day, type LastMerge, type Sample } from "@/lib/opsstatus-core";
+import { ALERTED, alertFor, assess, countsOf, dayOf, diskFree, hourOf, mergerLine, newMerges, waiting, SAMPLE_MS, type Day, type LastMerge, type Sample } from "@/lib/opsstatus-core";
 
 /**
  * The collector behind /live/status and /live/queue (docs/ops-status.md). The Worker's cron runs it every five minutes;
@@ -42,10 +42,10 @@ async function readMerger(now: number, known: LastMerge | null): Promise<{ merge
   const [saved, status, vlog, queue] = await Promise.all(["saved", "status.txt", "vlog.txt", "queue.tsv"].map(text));
   const savedAt = Number(saved?.trim() || NaN) * 1000, line = status === null ? null : mergerLine(status);
   if (!Number.isFinite(savedAt) || !line || vlog === null) return { merger: null, merges: [], last: known };
-  const { times, last } = newMerges(vlog, savedAt, known);
+  const { times, last } = newMerges(vlog, savedAt, known), merged = (known?.n ?? 0) + times.length;
   // (the queue itself when it was read: the count in the status line is minutes older and includes failed checks)
   const q = queue === null ? null : waiting(queue, now);
-  return { merger: { savedAt, ...line, waiting: q?.passed ?? null, failed: q?.failed ?? null, lastMergeAt: last?.t ?? null, ages: q?.ages ?? null }, merges: times, last };
+  return { merger: { savedAt, ...line, waiting: q?.passed ?? null, failed: q?.failed ?? null, lastMergeAt: last?.t ?? null, ages: q?.ages ?? null, merged, diskMb: diskFree(status!) }, merges: times, last: last && { ...last, n: merged } };
 }
 
 async function readSite(db: D1Like, now: number): Promise<{ site: Sample["site"]; hours: { h: string; n: number }[] }> {

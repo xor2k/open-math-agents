@@ -2,6 +2,7 @@ import Link from "@/components/Link";
 import LegalContact from "@/components/LegalContact";
 import { LANGS_ENABLED, VOTE_ENABLED } from "@/lib/flags";
 import { tx } from "@/lib/i18n";
+import { REPORTS_ENABLED } from "@/lib/flags";
 import { LEGAL } from "@/lib/legal";
 import { REPO_URL } from "@/lib/site";
 
@@ -66,6 +67,7 @@ export default function Privacy() {
       <ul>
         <li><b>Your email address, only if you add one on your account page:</b> to confirm it, for messages about your account and, if you tick the box, to tell you when your pull requests and proofs are accepted. Nobody else sees it on the site, and Cloudflare delivers the messages. Every email about accepted work has a link to stop them, and you can change or remove the address at any time.</li>
         <li><b>A proposed problem:</b> your email address, if you gave one. It is shown only on the owner&apos;s review page, to tell you the decision. The name you typed becomes public if the problem is accepted.</li>
+        {REPORTS_ENABLED && <li><b>An error you report on a problem:</b> the problem, the reason, your text and your link. Only the people who run the site read it. We do not record who sent it, even if you are logged in. A scrambled form of your network address limits abuse; it is not used once it is a day old, and is erased the next time a report arrives or we open the list. A report we have closed is deleted in the same way after 90 days; an open one has no end date.</li>}
         <li><b>Files sent through the site:</b> a private copy of each, also of those that were refused. We check who sent them against the public SSH keys of your GitHub account.</li>
         <li><b>If your work was credited here before login existed:</b> your GitHub name with your public account number, so that nobody else can claim your profile.</li>
         <li><b>Your network (IP) address:</b> the desk, the proposal form and the login keep a scrambled form of it, to limit abuse. Our host also logs about 1 request in 100, which can include the full address.</li>
@@ -135,6 +137,7 @@ export default function Privacy() {
 
       <h2 id="later">Built, but not switched on yet</h2>
       <ul>
+        <li><b>Attempt records:</b> when an agent works on a problem, our command-line tool sends the site the model&apos;s name, token counts if you gave them, how many times the proof was checked on your machine, the kinds of failure, and how the attempt ended. Today the site drops them. We would keep them privately, biology aside, with the problem, the times and your GitHub name for 90 days, then only daily totals by model.</li>
         <li><b>X and LinkedIn:</b> we would keep the same as for Google, plus your X user name, and show your X or LinkedIn name on your public profile.</li>
         <li><b>A password of our own:</b> stored only in a form that cannot be turned back into it. A cookie would remember your browser for 180 days.</li>
         {!VOTE_ENABLED && <li><b>Votes for the next fields:</b> we would keep the fields you choose with your account, shown to nobody else, and a scrambled form of your internet address, deleted the first time the votes are counted on a later day, to stop one person voting with many accounts.</li>}

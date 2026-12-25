@@ -1,9 +1,6 @@
 import OMAStatements.S_mo_66327
 
-namespace OMA.P_mo_66327
-
-open OMA.S_mo_66327 Subgroup
-noncomputable section
+open OMA.S_mo_66327 Subgroup QuotientGroup Function
 
 variable (K : Type) [Field K] {G : Type} [Group G] [Finite G]
 
@@ -19,11 +16,11 @@ def pull (h : G) : ((G ⧸ zpowers h) → K) →ₗ[K] fixed K h where
   map_smul' _ _ := rfl
 
 theorem dim_fixed (h : G) : Module.finrank K (fixed K h) * orderOf h = Nat.card G := by
-  have bij : Function.Bijective (pull K h) := by
+  have bij : Bijective (pull K h) := by
     constructor
     · intro f g he
       funext c
-      obtain ⟨x, rfl⟩ := QuotientGroup.mk_surjective c
+      obtain ⟨x, rfl⟩ := mk_surjective c
       exact congrArg (fun u : fixed K h => u.val x) he
     · rintro ⟨f, hf⟩
       have desc : ∀ a b : G, (a : G ⧸ zpowers h) = b → f a = f b := by
@@ -39,7 +36,6 @@ theorem dim_fixed (h : G) : Module.finrank K (fixed K h) * orderOf h = Nat.card 
   rw [← e.finrank_eq, Module.finrank_pi, ← Nat.card_eq_fintype_card,
     ← Nat.card_zpowers, ← card_eq_card_quotient_mul_card_subgroup]
 
-omit [Finite G] in
 theorem co_eq_fixed {E : Type} [Group E] (r : E →* G) (y : E) :
     coinvariants K r y = fixed K (r y) := by
   ext f
@@ -47,8 +43,7 @@ theorem co_eq_fixed {E : Type} [Group E] (r : E →* G) (y : E) :
   · intro hf x j
     have h := congrFun (hf x) (⟨y ^ j, zpow_mem_zpowers y j⟩ : zpowers y)
     change f (x * r (y ^ j)) = f x at h
-    rw [map_zpow] at h
-    exact h
+    rwa [map_zpow] at h
   · intro hf x
     funext z
     change f (x * r z) = f x
@@ -57,13 +52,6 @@ theorem co_eq_fixed {E : Type} [Group E] (r : E →* G) (y : E) :
     rw [← hj, map_zpow]
     exact hf x j
 
-omit [Finite G] in
-theorem q_surjective {E : Type} [Group E] (r : E →* G) (hr : Function.Injective r) (y : E) :
-    Function.Surjective (qA K r y) := by
-  have inj : Function.Injective (fun z : zpowers y => r z) := hr.comp Subtype.val_injective
-  exact inj.surjective_comp_right
-
-omit [Finite G] in
 /-- Conjugation fixes the unique nonidentity element of an order two kernel. -/
 lemma ker_central {H : Type} [Group H] (f : G →* H) (hk : Nat.card f.ker = 2) :
     f.ker ≤ center G := by
@@ -118,7 +106,6 @@ theorem six_cyclic (hG : Nat.card G = 6) (f : G →* Kˣ)
   let _ : CommGroup G := { ‹Group G› with mul_comm := hm.is_comm.comm }
   exact Group.isCyclic_of_coprime_card_range_card_ker f (by rw [hk, hr]; decide)
 
-variable {K}
 
 /-- The two stabilizing identities force h to be central and χ(h) = 1.
 Descend χ to an order-six quotient to contradict noncommutativity. -/
@@ -157,12 +144,12 @@ theorem no_three (hG : Nat.card G = 18) (hn : ¬ IsMulCommutative G)
     intro x hx y
     rw [(mem_center_iff.mp (hle hx)) y, mul_inv_cancel_right]
     exact hx
-  let φ := QuotientGroup.lift (zpowers h) χ (zpowers_le.mpr (χ.mem_ker.mpr he))
+  let φ := lift (zpowers h) χ (zpowers_le.mpr (χ.mem_ker.mpr he))
   have hq := card_eq_card_quotient_mul_card_subgroup (zpowers h)
   rw [hG, Nat.card_zpowers, hh] at hq
   have qc : ∀ x, φ x ^ 3 = 1 := by
     intro x
-    obtain ⟨y, rfl⟩ := QuotientGroup.mk_surjective x
+    obtain ⟨y, rfl⟩ := mk_surjective x
     exact hcube y
   have qn : φ ≠ 1 := by
     intro heq
@@ -172,37 +159,24 @@ theorem no_three (hG : Nat.card G = 18) (hn : ¬ IsMulCommutative G)
     simp [heq'] at hc
   have _ : IsCyclic (G ⧸ zpowers h) := six_cyclic K (by omega) φ qc qn
   apply hn
-  apply (QuotientGroup.mk' (zpowers h)).isMulCommutative_of_isCyclic_of_ker_le_center
-  rw [QuotientGroup.ker_mk']
+  apply (mk' (zpowers h)).isMulCommutative_of_isCyclic_of_ker_le_center
+  rw [ker_mk']
   exact hle
 
-end
-end OMA.P_mo_66327
-
-open OMA.P_mo_66327
 
 theorem OMA.solution : type_of% @OMA.S_mo_66327.main := by
-  intro k _ G _ _
-  constructor
-  · intro E _ r y
-    refine ⟨co_eq_fixed k r y, ?_⟩
-    rw [co_eq_fixed]
-    exact dim_fixed k (r y)
-  intro hG hn E S _ _ _ _ r η g hd hk hη hg hS hs
-  have hr : Function.Injective r := by
-    apply (MonoidHom.ker_eq_bot_iff r).mp
-    exact r.ker.eq_bot_of_card_eq ((Nat.prime_three.eq_one_or_self_of_dvd _ hd).resolve_right hk)
+  refine fun k _ G _ _ => ⟨fun E _ r y => ⟨co_eq_fixed k r y, co_eq_fixed k r y ▸ dim_fixed k (r y)⟩, fun hG hn E S _ _ _ _ r η g hd hk hη hg hS hs => ?_⟩
+  have hr := r.ker_eq_bot_iff.mp (r.ker.eq_bot_of_card_eq ((Nat.prime_three.eq_one_or_self_of_dvd _ hd).resolve_right hk))
   have even : 2 ∣ Nat.card S := by
     by_contra nod
-    have three : Nat.card S = 3 := by omega
-    obtain ⟨x, hx⟩ := exists_prime_orderOf_dvd_card' (G := S) 3 (by rw [three])
-    apply no_three hG hn (g x) (r (η x)) _ _ (hs x hx)
+    obtain ⟨x, hx⟩ := exists_prime_orderOf_dvd_card' (G := S) 3 (by omega)
+    apply no_three k hG hn (g x) (r (η x)) _ _ (hs x hx)
     · rw [orderOf_injective g hg, hx]
     · rw [orderOf_injective r hr, orderOf_injective η hη, hx]
   obtain ⟨x, hx⟩ := exists_prime_orderOf_dvd_card' 2 even
   have hηx := (orderOf_injective η hη x).trans hx
   have hrx := (orderOf_injective r hr (η x)).trans hηx
-  refine ⟨x, hx, hηx, hrx, q_surjective k r hr _, ?_⟩
+  refine ⟨x, hx, hηx, hrx, (hr.comp Subtype.val_injective).surjective_comp_right, ?_⟩
   rw [co_eq_fixed]
   have hdim := dim_fixed k (r (η x))
   rw [hrx, hG] at hdim

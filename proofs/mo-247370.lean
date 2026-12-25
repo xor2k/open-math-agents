@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_247370
-import Mathlib
 
 namespace OMA_H_S
 open MvPolynomial OMA.S_mo_247370
@@ -24,15 +23,10 @@ lemma ker_chi : RingHom.ker (chi k) = linePrime k := by
         = Ideal.Quotient.mkₐ k (linePrime k) := by
       apply MvPolynomial.algHom_ext
       intro i
-      have h0 : Ideal.Quotient.mk (linePrime k) (X 0) = 0 :=
-        Ideal.Quotient.eq_zero_iff_mem.2 (Ideal.subset_span (by simp))
-      have h1 : Ideal.Quotient.mk (linePrime k) (X 1) = 0 :=
-        Ideal.Quotient.eq_zero_iff_mem.2 (Ideal.subset_span (by simp))
-      fin_cases i <;> simp [chi, h0, h1]
-    have := DFunLike.congr_fun h p
-    rw [RingHom.mem_ker] at hp
-    simp [hp] at this
-    exact Ideal.Quotient.eq_zero_iff_mem.1 this.symm
+      have h0 : ∀ j ∈ ({X 0, X 1} : Set (R3 k)), Ideal.Quotient.mk (linePrime k) j = 0 :=
+        fun j hj => Ideal.Quotient.eq_zero_iff_mem.2 (Ideal.subset_span hj)
+      fin_cases i <;> simp [chi, h0]
+    exact Ideal.Quotient.eq_zero_iff_mem.1 (by simpa [RingHom.mem_ker.1 hp] using DFunLike.congr_fun h.symm p)
   · rw [linePrime, Ideal.span_le]
     intro p hp
     rcases hp with rfl | rfl <;> simp [chi]
@@ -56,10 +50,7 @@ lemma ker_psi (c : k) : RingHom.ker (psi k c) = doubleLine k c := by
         simp only [f, Polynomial.aeval_C]
         exact (q.commutes c).symm
       fin_cases i <;> simp [g, psi, hC, hy, DualNumber.lift_apply_apply, f]
-    have := DFunLike.congr_fun h p
-    rw [RingHom.mem_ker] at hp
-    simp [hp] at this
-    exact Ideal.Quotient.eq_zero_iff_mem.1 this.symm
+    exact Ideal.Quotient.eq_zero_iff_mem.1 (by simpa [q, RingHom.mem_ker.1 hp] using DFunLike.congr_fun h.symm p)
   · rw [doubleLine, Ideal.span_le]
     intro p hp
     rcases hp with rfl | rfl
@@ -80,18 +71,14 @@ lemma surj (c : k) : Function.Surjective (psi k c) := by
       apply Polynomial.algHom_ext
       simp [psi]
     exact DFunLike.congr_fun this a
-  have hx : psi k c (X 0) = DualNumber.eps := by simp [psi]
-  rw [map_add, map_mul, h, h, hx]
-  ext <;> simp
+  rw [map_add, map_mul, h, h]
+  ext <;> simp [psi]
 
 end OMA_H_S
 
 open OMA_H_S OMA.S_mo_247370 MvPolynomial in
 theorem OMA.solution : type_of% @OMA.S_mo_247370.main := by
-  have hP : ∀ (k : Type) [Field k], (linePrime k).IsPrime := by
-    intro k _
-    rw [← ker_chi]
-    exact RingHom.ker_isPrime _
+  have hP : ∀ (k : Type) [Field k], (linePrime k).IsPrime := fun k _ => ker_chi k ▸ RingHom.ker_isPrime _
   refine ⟨hP, ?_, ?_, ?_, ?_⟩
   · intro k _ c
     have h2 : linePrime k ^ 2 ≤ doubleLine k c := by
@@ -102,8 +89,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_247370.main := by
       ext1 <;> simp [ha, hb]
     have hle : doubleLine k c ≤ linePrime k := by
       intro p hp
-      rw [mem_I] at hp
-      rw [mem_P, ← fst_psi k c, hp]
+      rw [mem_P, ← fst_psi k c, (mem_I k c p).1 hp]
       rfl
     have hx : (X 0 : R3 k) ∉ doubleLine k c := by
       rw [mem_I]
@@ -112,11 +98,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_247370.main := by
       simp [psi] at this
     have hxP : (X 0 : R3 k) ∈ linePrime k := Ideal.subset_span (by simp)
     have hx2 : (X 0 : R3 k) ^ 2 ∈ doubleLine k c := Ideal.subset_span (by simp)
-    have hrad : (doubleLine k c).radical = linePrime k := by
-      apply le_antisymm
-      · exact (hP k).radical_le_iff.2 hle
-      · intro p hp
-        exact ⟨2, h2 (Ideal.pow_mem_pow hp 2)⟩
+    have hrad : (doubleLine k c).radical = linePrime k :=
+      le_antisymm ((hP k).radical_le_iff.2 hle) fun p hp => ⟨2, h2 (Ideal.pow_mem_pow hp 2)⟩
     refine ⟨h2, lt_of_le_of_ne hle (fun h => hx (h ▸ hxP)), hrad, ?_, ?_, ?_⟩
     · rw [Ideal.isPrimary_iff]
       refine ⟨fun h => hx (h ▸ Submodule.mem_top), ?_⟩
@@ -128,13 +111,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_247370.main := by
       left
       have h0 := congrArg TrivSqZeroExt.fst hab
       have h1 := congrArg TrivSqZeroExt.snd hab
-      rw [TrivSqZeroExt.fst_mul, TrivSqZeroExt.fst_zero] at h0
-      have ha0 : (psi k c a).fst = 0 := (mul_eq_zero.1 h0).resolve_right hb
-      rw [DualNumber.snd_mul, TrivSqZeroExt.snd_zero, ha0, zero_mul, zero_add] at h1
-      have ha1 : (psi k c a).snd = 0 := (mul_eq_zero.1 h1).resolve_right hb
+      rw [TrivSqZeroExt.fst_mul] at h0
+      have ha0 := (mul_eq_zero.1 h0).resolve_right hb
+      rw [DualNumber.snd_mul, ha0, zero_mul, zero_add] at h1
       ext1
-      · simpa using ha0
-      · simpa using ha1
+      exacts [ha0, (mul_eq_zero.1 h1).resolve_right hb]
     · intro h
       exact hx (h.mem_of_pow_mem 2 hx2)
     · intro h
@@ -163,21 +144,16 @@ theorem OMA.solution : type_of% @OMA.S_mo_247370.main := by
     have hz : e1 (Ideal.Quotient.mk (doubleLine k c) (X 2)) = TrivSqZeroExt.inl Polynomial.X := by
       change psi k c (X 2) = _
       simp [psi]
-    have key : ∀ u, (e1.toLinearEquiv.trans e2) (Ideal.Quotient.mk (doubleLine k c) (X 2) * u)
-        = (Polynomial.X * ((e1.toLinearEquiv.trans e2) u).1, Polynomial.X * ((e1.toLinearEquiv.trans e2) u).2) := by
+    have key : ∀ u, e2 (e1 (Ideal.Quotient.mk (doubleLine k c) (X 2) * u))
+        = (Polynomial.X * (e1 u).fst, Polynomial.X * (e1 u).snd) := by
       intro u
-      change e2 (e1 (_ * u)) = (Polynomial.X * (e2 (e1 u)).1, Polynomial.X * (e2 (e1 u)).2)
       rw [map_mul, hz]
-      refine Prod.ext ?_ ?_
-      · exact TrivSqZeroExt.fst_mul _ _
-      · exact (DualNumber.snd_mul _ _).trans (by simp; rfl)
+      exact Prod.ext (TrivSqZeroExt.fst_mul _ _) ((DualNumber.snd_mul _ _).trans (by simp))
     refine ⟨e1.toLinearEquiv.trans e2, key, fun u hu => ?_⟩
     have h := key u
-    rw [hu, map_zero] at h
-    apply (e1.toLinearEquiv.trans e2).injective
-    rw [map_zero]
-    have h1 := (mul_eq_zero.1 (congrArg Prod.fst h).symm).resolve_left Polynomial.X_ne_zero
-    have h2 := (mul_eq_zero.1 (congrArg Prod.snd h).symm).resolve_left Polynomial.X_ne_zero
-    exact Prod.ext h1 h2
+    rw [hu, map_zero, map_zero] at h
+    exact (e1.toLinearEquiv.trans e2).map_eq_zero_iff.1 (Prod.ext
+      ((mul_eq_zero.1 (congrArg Prod.fst h).symm).resolve_left Polynomial.X_ne_zero)
+      ((mul_eq_zero.1 (congrArg Prod.snd h).symm).resolve_left Polynomial.X_ne_zero))
   · intro R _ I _ hr h
     rwa [h.radical] at hr

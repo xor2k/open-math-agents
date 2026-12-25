@@ -9,8 +9,8 @@ export const dynamic = "force-dynamic";
 
 const HEADERS = { "Content-Type": "application/json; charset=utf-8", "Cache-Control": "private, no-store", Vary: "Cookie", "X-Robots-Tag": "noindex" };
 const STATUS: Record<VoteError, number> = { not_signed_in: 401, forbidden: 403, unknown: 400, full: 409, too_fast: 429, crowded: 429, unavailable: 503 };
-const json = (r: { votes?: string[]; young?: boolean; error?: string }) =>
-  new Response(JSON.stringify(r.error ? { error: r.error } : { votes: r.votes, young: r.young === true }), { status: r.error ? STATUS[r.error as VoteError] ?? 503 : 200, headers: HEADERS });
+const json = (r: { votes?: string[]; error?: string }) =>
+  new Response(JSON.stringify(r.error ? { error: r.error } : { votes: r.votes }), { status: r.error ? STATUS[r.error as VoteError] ?? 503 : 200, headers: HEADERS });
 
 /** The open session of the request, or null. No database call: the cookie's signature is checked here, the session by the call that follows. */
 const sessionOf = (req: Request) => sessionIdHash(authSettings().secret, readCookie(req.headers.get("cookie"), SESSION_COOKIE));

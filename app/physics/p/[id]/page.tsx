@@ -9,6 +9,9 @@ import Link from "@/components/Link";
 import { physicsProblem, physicsProblems, physicsStatement } from "@/lib/physics";
 import { STATUS_LABEL, VERIFY, deliverables, physicsSkeletons, type PhysicsProblem, type Verify } from "@/lib/physics-core";
 import CopyPrompt from "@/components/CopyPrompt";
+import ReportError from "@/components/ReportError";
+import { reportsOpen } from "@/lib/reports-open";
+import { REPORTS_ENABLED } from "@/lib/flags";
 import ShareX from "@/components/ShareX";
 import { physicsReportUrl, physicsReportsUrl, physicsSourceUrl } from "@/lib/physics-links";
 import { renderStatement, renderTitle } from "@/lib/render";
@@ -133,6 +136,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
             <h4 {...tx("Statement")} />
             <div className="statement" {...own()} dangerouslySetInnerHTML={{ __html: renderStatement(p.statement) }} />
             {p.authors && p.authors.length > 0 && <p style={muted} {...trs([p.year ? ["Posed by {who} ({year}) ·", {}, { who: p.authors.join(", "), year: String(p.year) }] : ["Posed by {who} ·", {}, { who: p.authors.join(", ") }], fieldList(p.fields)])} />}
+            {REPORTS_ENABLED && reportsOpen() && <ReportError domain="physics" id={p.id} />}
           </div>
 
           {p.quantity && (

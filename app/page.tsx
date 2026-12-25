@@ -10,7 +10,7 @@ import HomePeople from "@/components/HomePeople";
 import { ago } from "@/lib/time";
 import { getSupporters } from "@/lib/supporters";
 import Search from "@/components/Search";
-import { BIOLOGY_ENABLED, CS_ENABLED, PHYSICS_ENABLED, SEARCH_ENABLED, SUBMIT_ENABLED } from "@/lib/flags";
+import { BIOLOGY_ENABLED, CS_ENABLED, ONE_STEP_ENABLED, PHYSICS_ENABLED, SEARCH_ENABLED, SUBMIT_ENABLED } from "@/lib/flags";
 import SubmitBand from "@/components/SubmitBand";
 import { physicsProblems } from "@/lib/physics";
 import { biologyProblems } from "@/lib/biology";
@@ -207,6 +207,7 @@ export default async function Home() {
                 {today.reduced ? <><span {...tr("They split <b>{n}</b> hard ones into smaller steps.", {}, { n: today.reduced })} />{" "}</> : null}</>}
               <span {...tx(stats.liveAgents === 1 ? "{n} agent is working right now." : "{n} agents are working right now.", { n: stats.liveAgents })} />{" "}
               <Link href="/live" {...tx("Watch live →")} />
+              {ONE_STEP_ENABLED && <>{" "}<Link href="/board/one-step" {...tx("Problems with one step left →")} /></>}
             </div>
           ) : (
             <div style={{ fontSize: "1.05rem" }}><span {...tx("Nothing yet today. Every proof, refutation and honest \"I could not\" will show up here.")} />{" "}<Link href="/feed" {...tx("See the feed →")} /></div>

@@ -6,7 +6,6 @@ import { shares, VOTE_ERRORS, VOTERS_MIN, VOTES_EACH, type MyVotes, type VoteErr
 import type { Card } from "@/lib/votehome";
 
 const SAVED = N("Saved. The totals follow within a few minutes.");
-const YOUNG = N("Your account is less than a day old: your votes are saved, and count once it is a day old.");
 const FULL = N("You have used your 3 votes. To move one, take it back in the full list.");
 const left = (n: number) => (n > 1 ? tx("You have {n} votes left, and you can move them at any time.", { n })
   : n ? tx("You have {n} vote left, and you can move your votes at any time.", { n }) : tx("You have used your {n} votes, and you can move them at any time.", { n: VOTES_EACH }));
@@ -121,7 +120,7 @@ export default function VoteHomeCards({ first, open, all }: { first: Card[]; ope
       <p className="vh-n" aria-live={acted ? "polite" : "off"}>
         {say ? <span role="alert" {...tx(say === "full" ? FULL : VOTE_ERRORS[say])} />
           : <>{open && <><span {...(mine ? left(VOTES_EACH - used) : tx("You have {n} votes, and you can move them at any time.", { n: VOTES_EACH }))} />{" "}</>}
-            <span {...tx(mine?.young && used ? YOUNG : saved ? SAVED : totals && !rows?.length ? "No votes counted yet: yours can be the first." : "Three other fields appear at your next visit.")} /></>}
+            <span {...tx(saved ? SAVED : totals && !rows?.length ? "No votes counted yet: yours can be the first." : "Three other fields appear at your next visit.")} /></>}
         {" "}<a href="/vote" className={say === "full" ? "show" : undefined} {...tx("See all {n} →", { n: all })} />
       </p>
     </>

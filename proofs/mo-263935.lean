@@ -1,484 +1,291 @@
 import OMAStatements.S_mo_263935
-import Mathlib
 
 open OMA.S_mo_263935
 
-namespace OMAMo263935Proof
+private theorem kks_apply {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
+    (x : L →ₗ[k] k) (X Y : L) : kksForm x X Y = x ⁅X, Y⁆ := rfl
 
-private lemma kks_alt {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
-    (x : L →ₗ[k] k) (X : L) : kksForm x X X = 0 := by
-  change x ⁅X, X⁆ = 0; simp
+private theorem stab_iff {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
+    (x : L →ₗ[k] k) (X : L) :
+    (∀ Y, kksForm x X Y = 0) ↔ X ∈ coadStab x := by
+  change (∀ Y, x ⁅X, Y⁆ = 0) ↔ coad X x = 0
+  rw [LinearMap.ext_iff]
+  simp [coad]
 
-private lemma kks_skew {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
+private theorem kks_skew {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
     (x : L →ₗ[k] k) (X Y : L) : kksForm x X Y = -kksForm x Y X := by
-  change x ⁅X, Y⁆ = -x ⁅Y, X⁆
-  rw [← lie_skew X Y, map_neg]
+  simp only [kks_apply, ← map_neg, lie_skew]
 
-private lemma kks_rad_iff {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
-    (x : L →ₗ[k] k) (X : L) : (∀ Y : L, kksForm x X Y = 0) ↔ X ∈ coadStab x := by
-  constructor
-  · intro h; ext Y; change -x ⁅X, Y⁆ = 0
-    have hY : x ⁅X, Y⁆ = 0 := h Y
-    simp [hY]
-  · intro h Y
-    have hY : -x ⁅X, Y⁆ = 0 := congr_arg (fun f : L →ₗ[k] k => f Y) h
-    change x ⁅X, Y⁆ = 0
-    exact neg_eq_zero.mp hY
+private def quotForm {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
+    (x : L →ₗ[k] k) : (L ⧸ coadStab x) →ₗ[k] (L ⧸ coadStab x) →ₗ[k] k :=
+  (coadStab x).liftQ
+    { toFun X := (coadStab x).liftQ (kksForm x X) (by
+        intro Y hY
+        change kksForm x X Y = 0
+        rw [kks_skew x X Y, (stab_iff x Y).2 hY X, neg_zero])
+      map_add' X Y := by
+        apply LinearMap.ext
+        intro v
+        obtain ⟨Z, rfl⟩ := Submodule.Quotient.mk_surjective _ v
+        simp
+      map_smul' c X := by
+        apply LinearMap.ext
+        intro v
+        obtain ⟨Z, rfl⟩ := Submodule.Quotient.mk_surjective _ v
+        simp }
+    (by
+      intro X hX
+      apply LinearMap.mem_ker.mpr
+      apply LinearMap.ext
+      intro v
+      obtain ⟨Y, rfl⟩ := Submodule.Quotient.mk_surjective _ v
+      exact (stab_iff x X).2 hX Y)
 
-private lemma kks_quot {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
-    (x : L →ₗ[k] k) :
-    ∃ ωq : (L ⧸ coadStab x) →ₗ[k] (L ⧸ coadStab x) →ₗ[k] k,
-      (∀ X Y : L, ωq (Submodule.Quotient.mk X) (Submodule.Quotient.mk Y) = kksForm x X Y) ∧
-      (∀ v : L ⧸ coadStab x, ωq v v = 0) ∧
-      (∀ v : L ⧸ coadStab x, (∀ w, ωq v w = 0) → v = 0) := by
-  let inner : L →ₗ[k] (L ⧸ coadStab x) →ₗ[k] k :=
-    { toFun := fun X =>
-        (coadStab x).liftQ (kksForm x X) fun Y hY => by
-          have h := (kks_rad_iff x Y).mpr hY X
-          change kksForm x X Y = 0
-          rw [kks_skew x X Y, h, neg_zero]
-      map_add' := fun X₁ X₂ => by
-        apply LinearMap.ext; intro w; induction w using Submodule.Quotient.induction_on with
-        | H Y => exact congr_arg (fun f : L →ₗ[k] k => f Y) (map_add (kksForm x) X₁ X₂)
-      map_smul' := fun c X => by
-        apply LinearMap.ext; intro w; induction w using Submodule.Quotient.induction_on with
-        | H Y => exact congr_arg (fun f : L →ₗ[k] k => f Y) (map_smul (kksForm x) c X) }
-  let ωq : (L ⧸ coadStab x) →ₗ[k] (L ⧸ coadStab x) →ₗ[k] k :=
-    (coadStab x).liftQ inner fun X hX => by
-      apply LinearMap.ext; intro w; induction w using Submodule.Quotient.induction_on with
-      | H Y => exact (kks_rad_iff x X).mpr hX Y
-  refine ⟨ωq, fun X Y => rfl, ?_, ?_⟩
-  · intro v; induction v using Submodule.Quotient.induction_on with
-    | H X => exact kks_alt x X
-  · intro v hv; induction v using Submodule.Quotient.induction_on with
-    | H X =>
-      rw [Submodule.Quotient.mk_eq_zero]
-      exact (kks_rad_iff x X).mp fun Y => hv (Submodule.Quotient.mk Y)
-
-private lemma coad_lie_module {k L : Type} [Field k] [LieRing L] [LieAlgebra k L]
-    (X Y : L) (φ : L →ₗ[k] k) :
-    coad ⁅X, Y⁆ φ = coad X (coad Y φ) - coad Y (coad X φ) := by
-  ext Z
-  simp only [LinearMap.sub_apply, coad, LinearMap.coe_mk, AddHom.coe_mk,
-    LinearMap.neg_apply, LinearMap.comp_apply]
-  have hj : ⁅X, ⁅Y, Z⁆⁆ + ⁅Y, ⁅Z, X⁆⁆ + ⁅Z, ⁅X, Y⁆⁆ = 0 := lie_jacobi X Y Z
-  have h1 : ⁅Z, ⁅X, Y⁆⁆ = -⁅⁅X, Y⁆, Z⁆ := by rw [← lie_skew Z ⁅X, Y⁆]
-  have h2 : ⁅Y, ⁅Z, X⁆⁆ = -⁅Y, ⁅X, Z⁆⁆ := by rw [← lie_skew Z X, lie_neg]
-  rw [h1, h2] at hj
-  have hsum := congr_arg φ hj
-  simp only [map_add, map_neg, map_zero] at hsum
-  linear_combination hsum
-
-private lemma coiso_theorem {k L : Type} [Field k] [LieRing L] [LieAlgebra k L] [Module.Finite k L]
-    (b : LieSubalgebra k L) (x : L →ₗ[k] k)
-    (hiso : ∀ X ∈ b, ∀ Y ∈ b, x ⁅X, Y⁆ = 0) :
+private theorem general (k L : Type) [Field k] [LieRing L] [LieAlgebra k L]
+    [Module.Finite k L] (b : LieSubalgebra k L) (x : L →ₗ[k] k)
+    (hb : ∀ X ∈ b, ∀ Y ∈ b, x ⁅X, Y⁆ = 0) :
     let W := bPerpPull b x
     let Bq := Submodule.map (coadStab x).mkQ b.toSubmodule
     let Wq := Submodule.map (coadStab x).mkQ W
     coadStab x ≤ W ∧ b.toSubmodule ≤ W ∧
-    (∀ v ∈ Bq, ∀ w ∈ Bq, ∀ X Y : L,
-      Submodule.Quotient.mk X = v → Submodule.Quotient.mk Y = w → kksForm x X Y = 0) ∧
+    (∀ v ∈ Bq, ∀ w ∈ Bq, ∀ X Y : L, Submodule.Quotient.mk X = v →
+      Submodule.Quotient.mk Y = w → kksForm x X Y = 0) ∧
     (∀ X : L, Submodule.Quotient.mk X ∈ Wq ↔ ∀ Y ∈ b, kksForm x X Y = 0) ∧
     Module.finrank k Wq + Module.finrank k Bq = Module.finrank k (L ⧸ coadStab x) ∧
     ((∀ X ∈ W, ∀ Y ∈ W, kksForm x X Y = 0) ↔ W ≤ b.toSubmodule ⊔ coadStab x) ∧
-    (W ≤ b.toSubmodule ⊔ coadStab x → 2 * Module.finrank k Wq = Module.finrank k (L ⧸ coadStab x)) := by
-  intro W Bq Wq
-  have hSW : coadStab x ≤ W := fun X hX Y _ => (kks_rad_iff x X).mpr hX Y
-  have hBW : b.toSubmodule ≤ W := fun X hX Y hY => hiso X hX Y hY
-  have hBq_iso : ∀ v ∈ Bq, ∀ w ∈ Bq, ∀ X Y : L,
-      Submodule.Quotient.mk X = v → Submodule.Quotient.mk Y = w → kksForm x X Y = 0 := by
-    intro v hv w hw X Y hXv hYw
-    obtain ⟨X₀, hX₀, hX₀eq⟩ := hv
-    obtain ⟨Y₀, hY₀, hY₀eq⟩ := hw
-    have hXsub : X - X₀ ∈ coadStab x := by
-      rw [← Submodule.Quotient.mk_eq_zero, ← Submodule.mkQ_apply, map_sub,
-        Submodule.mkQ_apply, Submodule.mkQ_apply]
-      exact sub_eq_zero.mpr (hXv.trans hX₀eq.symm)
-    have hYsub : Y - Y₀ ∈ coadStab x := by
-      rw [← Submodule.Quotient.mk_eq_zero, ← Submodule.mkQ_apply, map_sub,
-        Submodule.mkQ_apply, Submodule.mkQ_apply]
-      exact sub_eq_zero.mpr (hYw.trans hY₀eq.symm)
-    have h1 : kksForm x (X - X₀) Y = 0 := (kks_rad_iff x _).mpr hXsub Y
-    have h2 : kksForm x X₀ (Y - Y₀) = 0 := by
-      rw [kks_skew, (kks_rad_iff x _).mpr hYsub X₀, neg_zero]
-    have h3 : kksForm x X₀ Y₀ = 0 := hiso X₀ hX₀ Y₀ hY₀
-    have h4 : kksForm x X Y = kksForm x (X - X₀) Y + kksForm x X₀ (Y - Y₀) + kksForm x X₀ Y₀ := by
-      simp only [map_sub, LinearMap.sub_apply]; ring
-    rw [h4, h1, h2, h3]; ring
-  have hWq_iff : ∀ X : L, Submodule.Quotient.mk X ∈ Wq ↔ ∀ Y ∈ b, kksForm x X Y = 0 := by
-    intro X; constructor
-    · rintro ⟨X₀, hX₀, hX₀eq⟩ Y hY
-      have hsub : X - X₀ ∈ coadStab x := by
-        rw [← Submodule.Quotient.mk_eq_zero, ← Submodule.mkQ_apply, map_sub,
-          Submodule.mkQ_apply, Submodule.mkQ_apply]
-        exact sub_eq_zero.mpr hX₀eq.symm
-      have h1 : kksForm x (X - X₀) Y = 0 := (kks_rad_iff x _).mpr hsub Y
-      have h2 : kksForm x X₀ Y = 0 := hX₀ Y hY
-      have : kksForm x X Y = kksForm x (X - X₀) Y + kksForm x X₀ Y := by
-        simp only [map_sub, LinearMap.sub_apply]; ring
-      rw [this, h1, h2, add_zero]
-    · intro h; exact ⟨X, h, rfl⟩
-  obtain ⟨ωq, hωq, _, hωq_nd⟩ := kks_quot x
-  -- Nondegenerate map L/S →ₗ (L/S)* gives Bq^⊥ = Wq and finrank Wq + finrank Bq = finrank (L/S)
-  let Φ : (L ⧸ coadStab x) →ₗ[k] (Bq →ₗ[k] k) :=
-    { toFun := fun v => (ωq v).comp Bq.subtype
-      map_add' := fun v₁ v₂ => by ext w; simp
-      map_smul' := fun c v => by ext w; simp }
-  have hkerΦ : LinearMap.ker Φ = Wq := by
-    ext v; induction v using Submodule.Quotient.induction_on with
-    | H X =>
-      rw [LinearMap.mem_ker, hWq_iff X]
-      constructor
-      · intro h Y hY
-        have := congr_arg (fun f : Bq →ₗ[k] k => f ⟨Submodule.Quotient.mk Y, ⟨Y, hY, rfl⟩⟩) h
-        simpa [Φ, hωq] using this
-      · intro h; apply LinearMap.ext; rintro ⟨w, ⟨Y, hY, rfl⟩⟩
-        simpa [Φ, hωq] using h Y hY
-  have hΦ_surj : Function.Surjective Φ := by
-    let ψ : (L ⧸ coadStab x) →ₗ[k] Module.Dual k (L ⧸ coadStab x) := ωq
-    have hψ_inj : Function.Injective ψ := by
-      rw [injective_iff_map_eq_zero]
+    (W ≤ b.toSubmodule ⊔ coadStab x →
+      2 * Module.finrank k Wq = Module.finrank k (L ⧸ coadStab x)) := by
+  dsimp only
+  let R := coadStab x
+  let q := R.mkQ
+  let W := bPerpPull b x
+  let Bq := b.toSubmodule.map q
+  let Wq := W.map q
+  let F : LinearMap.BilinForm k (L ⧸ R) := quotForm x
+  have hF (X Y : L) : F (q X) (q Y) = kksForm x X Y := rfl
+  have hR : R ≤ W := fun X hX Y _ => (stab_iff x X).2 hX Y
+  have hBW : b.toSubmodule ≤ W := fun X hX Y hY => hb X hX Y hY
+  have hW (X : L) : q X ∈ Wq ↔ X ∈ W := by
+    change X ∈ Wq.comap q ↔ X ∈ W
+    rw [Submodule.comap_map_mkQ, sup_eq_right.mpr hR]
+  have hr : F.IsRefl := by
+    intro v w
+    obtain ⟨X, rfl⟩ := Submodule.Quotient.mk_surjective R v
+    obtain ⟨Y, rfl⟩ := Submodule.Quotient.mk_surjective R w
+    change F (q X) (q Y) = 0 → F (q Y) (q X) = 0
+    rw [hF, hF, kks_skew x Y X, neg_eq_zero]
+    exact id
+  have hn : F.Nondegenerate := by
+    change LinearMap.Nondegenerate F
+    rw [LinearMap.IsRefl.nondegenerate_iff_separatingLeft hr]
+    intro v hv
+    obtain ⟨X, rfl⟩ := Submodule.Quotient.mk_surjective R v
+    exact (Submodule.Quotient.mk_eq_zero (p := R)).2
+      ((stab_iff x X).1 (fun Y => hv (q Y)))
+  have ho : Wq = F.orthogonal Bq := by
+    apply Submodule.ext
+    intro v
+    obtain ⟨X, rfl⟩ := Submodule.Quotient.mk_surjective R v
+    change q X ∈ Wq ↔ q X ∈ F.orthogonal Bq
+    rw [hW, LinearMap.BilinForm.mem_orthogonal_iff]
+    constructor
+    · intro h w hw
+      obtain ⟨Y, hY, rfl⟩ := Submodule.mem_map.mp hw
+      exact hr _ _ ((hF X Y).trans (h Y hY))
+    · intro h Y hY
+      exact hF X Y ▸ hr _ _ (h (q Y) (Submodule.mem_map_of_mem hY))
+  have hoo : F.orthogonal Wq = Bq := by
+    rw [ho, LinearMap.BilinForm.orthogonal_orthogonal hn hr]
+  have hd : Module.finrank k Wq + Module.finrank k Bq = Module.finrank k (L ⧸ R) := by
+    rw [ho, add_comm]
+    have hk : LinearMap.ker F = ⊥ := by
+      apply (Submodule.eq_bot_iff _).mpr
       intro v hv
-      exact hωq_nd v fun w => congr_arg (fun f : Module.Dual k (L ⧸ coadStab x) => f w) hv
-    have hψ_bij : Function.Bijective ψ :=
-      ⟨hψ_inj, (LinearMap.injective_iff_surjective_of_finrank_eq_finrank
-        (Subspace.dual_finrank_eq (K := k) (V := L ⧸ coadStab x)).symm).mp hψ_inj⟩
-    intro g
-    obtain ⟨U, hU⟩ := Submodule.exists_isCompl Bq
-    let G : Module.Dual k (L ⧸ coadStab x) := g.comp (Submodule.projectionOnto Bq U hU)
-    have hG : ∀ (w : Bq), G w = g w := fun w => by
-      simp [G, Submodule.projectionOnto_apply_left hU w]
-    obtain ⟨v, hv⟩ := hψ_bij.2 G
-    refine ⟨v, ?_⟩
-    apply LinearMap.ext; rintro ⟨w, hw⟩
-    change ωq v w = g ⟨w, hw⟩
-    exact (congr_arg (fun f => f w) hv).trans (hG ⟨w, hw⟩)
-  have hdim : Module.finrank k Wq + Module.finrank k Bq = Module.finrank k (L ⧸ coadStab x) := by
-    have hrn := LinearMap.finrank_range_add_finrank_ker Φ
-    rw [LinearMap.range_eq_top.mpr hΦ_surj, finrank_top, hkerΦ,
-      Subspace.dual_finrank_eq (K := k) (V := Bq), add_comm] at hrn
-    exact hrn
-  -- Double orthogonal: Wq^⊥ = Bq since dim Wq + dim Bq = dim (L/S)
-  have hWq_orth : ∀ v : L ⧸ coadStab x, (∀ w ∈ Wq, ωq v w = 0) ↔ v ∈ Bq := by
-    let Ψ : (L ⧸ coadStab x) →ₗ[k] (Wq →ₗ[k] k) :=
-      { toFun := fun v => (ωq v).comp Wq.subtype
-        map_add' := fun _ _ => by ext _; simp
-        map_smul' := fun _ _ => by ext _; simp }
-    have hΨ_surj : Function.Surjective Ψ := by
-      have hψ_inj : Function.Injective ωq := by
-        rw [injective_iff_map_eq_zero]; intro v hv
-        exact hωq_nd v fun w => congr_arg (fun f => f w) hv
-      have hψ_bij : Function.Bijective ωq :=
-        ⟨hψ_inj, (LinearMap.injective_iff_surjective_of_finrank_eq_finrank
-          (Subspace.dual_finrank_eq (K := k) (V := L ⧸ coadStab x)).symm).mp hψ_inj⟩
-      intro g
-      obtain ⟨U, hU⟩ := Submodule.exists_isCompl Wq
-      let G : Module.Dual k (L ⧸ coadStab x) := g.comp (Submodule.projectionOnto Wq U hU)
-      have hG : ∀ (w : Wq), G w = g w := fun w => by
-        simp [G, Submodule.projectionOnto_apply_left hU w]
-      obtain ⟨v, hv⟩ := hψ_bij.2 G
-      refine ⟨v, ?_⟩
-      apply LinearMap.ext; rintro ⟨w, hw⟩
-      exact (congr_arg (fun f => f w) hv).trans (hG ⟨w, hw⟩)
-    have hBq_le : Bq ≤ LinearMap.ker Ψ := by
-      rintro v ⟨X, hX, rfl⟩
-      rw [LinearMap.mem_ker]; apply LinearMap.ext; rintro ⟨w, ⟨Y, hY, rfl⟩⟩
-      change ωq (Submodule.Quotient.mk X) (Submodule.Quotient.mk Y) = 0
-      rw [hωq, kks_skew]
-      have h0 : kksForm x Y X = 0 := hY X hX
-      rw [h0, neg_zero]
-    have hker_dim : Module.finrank k (LinearMap.ker Ψ) = Module.finrank k Bq := by
-      have hrn := LinearMap.finrank_range_add_finrank_ker Ψ
-      rw [LinearMap.range_eq_top.mpr hΨ_surj, finrank_top,
-        Subspace.dual_finrank_eq (K := k) (V := Wq)] at hrn
-      omega
-    have hEq : Bq = LinearMap.ker Ψ :=
-      Submodule.eq_of_le_of_finrank_eq hBq_le hker_dim.symm
-    intro v; rw [hEq, LinearMap.mem_ker]
+      exact (LinearMap.IsRefl.nondegenerate_iff_separatingLeft hr).mp hn v
+        (fun w => LinearMap.congr_fun (LinearMap.mem_ker.mp hv) w)
+    have hh := LinearMap.BilinForm.finrank_add_finrank_orthogonal' (B := F) Bq
+    rwa [hk, inf_bot_eq, finrank_bot, add_zero] at hh
+  have hm : Wq ≤ Bq ↔ W ≤ b.toSubmodule ⊔ R := by
+    change W.map q ≤ Bq ↔ _
+    rw [Submodule.map_le_iff_le_comap, Submodule.comap_map_mkQ, sup_comm]
+  refine ⟨hR, hBW, ?_, hW, hd, ?_, ?_⟩
+  · rintro v hv w hw X Y rfl rfl
+    have hx : q X ∈ F.orthogonal Bq := ho ▸ Submodule.map_mono hBW hv
+    exact (hF X Y).symm.trans (hr _ _ (hx _ hw))
+  · rw [← hm, ← hoo]
     constructor
-    · intro h; apply LinearMap.ext; rintro ⟨w, hw⟩; exact h w hw
-    · intro h w hw; exact congr_arg (fun f => f ⟨w, hw⟩) h
-  have hlag_iff : (∀ X ∈ W, ∀ Y ∈ W, kksForm x X Y = 0) ↔ W ≤ b.toSubmodule ⊔ coadStab x := by
-    constructor
-    · intro h X hX
-      have hv : Submodule.Quotient.mk X ∈ Bq := (hWq_orth _).mp fun w hw => by
-        obtain ⟨Y, hY, rfl⟩ := hw
-        rw [Submodule.mkQ_apply, hωq]; exact h X hX Y hY
-      obtain ⟨Y, hY, hYX⟩ := hv
-      have hsub : X - Y ∈ coadStab x := by
-        rw [← Submodule.Quotient.mk_eq_zero, ← Submodule.mkQ_apply, map_sub,
-          Submodule.mkQ_apply, Submodule.mkQ_apply]
-        exact sub_eq_zero.mpr hYX.symm
-      rw [show X = Y + (X - Y) by abel]
-      exact Submodule.add_mem_sup hY hsub
-    · intro hle X hX Y hY
-      have hXB : Submodule.Quotient.mk X ∈ Bq := by
-        have hsup := hle hX
-        obtain ⟨X₀, hX₀, Z, hZ, rfl⟩ := Submodule.mem_sup.mp hsup
-        refine ⟨X₀, hX₀, ?_⟩
-        change (coadStab x).mkQ X₀ = (coadStab x).mkQ (X₀ + Z)
-        rw [map_add, show (coadStab x).mkQ Z = 0 from (Submodule.Quotient.mk_eq_zero _).mpr hZ, add_zero]
-      have hYB : Submodule.Quotient.mk Y ∈ Bq := by
-        have hsup := hle hY
-        obtain ⟨Y₀, hY₀, Z, hZ, rfl⟩ := Submodule.mem_sup.mp hsup
-        refine ⟨Y₀, hY₀, ?_⟩
-        change (coadStab x).mkQ Y₀ = (coadStab x).mkQ (Y₀ + Z)
-        rw [map_add, show (coadStab x).mkQ Z = 0 from (Submodule.Quotient.mk_eq_zero _).mpr hZ, add_zero]
-      exact hBq_iso _ hXB _ hYB X Y rfl rfl
-  refine ⟨hSW, hBW, hBq_iso, hWq_iff, hdim, hlag_iff, fun hle => ?_⟩
-  have hWB : Wq ≤ Bq := by
-    rintro v ⟨X, hX, rfl⟩
-    obtain ⟨X₀, hX₀, Z, hZ, rfl⟩ := Submodule.mem_sup.mp (hle hX)
-    exact ⟨X₀, hX₀, by rw [map_add, Submodule.mkQ_apply, Submodule.mkQ_apply, (Submodule.Quotient.mk_eq_zero _).mpr hZ, add_zero]⟩
-  have hBWq : Bq ≤ Wq := Submodule.map_mono hBW
-  have heq : Wq = Bq := le_antisymm hWB hBWq
-  rw [← hdim, heq]; ring
-
-private lemma diagFunc_lie {n : ℕ} {k : Type} [Field k] (lam : Fin n → k)
-    (A B : Matrix (Fin n) (Fin n) k) (i j : Fin n) :
-    (A * B - B * A) i j = ∑ t : Fin n, (A i t * B t j - B i t * A t j) := by
-  simp [Matrix.sub_apply, Matrix.mul_apply, Finset.sum_sub_distrib]
-
-private lemma diagFunc_lie_single {n : ℕ} {k : Type} [Field k] (lam : Fin n → k)
-    (M : Matrix (Fin n) (Fin n) k) (i j : Fin n) :
-    letI : LieRing (Matrix (Fin n) (Fin n) k) := LieRing.ofAssociativeRing
-    diagFunc lam ⁅M, Matrix.single j i (1 : k)⁆ = (lam i - lam j) * M i j := by
-  letI : LieRing (Matrix (Fin n) (Fin n) k) := LieRing.ofAssociativeRing
-  show ∑ r : Fin n, lam r * ((M * Matrix.single j i (1 : k) - Matrix.single j i (1 : k) * M) r r) =
-    (lam i - lam j) * M i j
-  have h1 : ∀ r : Fin n, (M * Matrix.single j i (1 : k)) r r = if r = i then M i j else 0 := by
-    intro r
-    simp only [Matrix.mul_apply, Matrix.single_apply]
-    by_cases hr : r = i
-    · subst hr
-      rw [if_pos rfl, Finset.sum_eq_single j]
-      · simp
-      · intro t _ ht; simp [Ne.symm ht]
-      · intro h; exact absurd (Finset.mem_univ j) h
-    · rw [if_neg hr]
-      exact Finset.sum_eq_zero fun t _ => by simp [Ne.symm hr]
-  have h2 : ∀ r : Fin n, (Matrix.single j i (1 : k) * M) r r = if r = j then M i j else 0 := by
-    intro r
-    simp only [Matrix.mul_apply, Matrix.single_apply]
-    by_cases hr : r = j
-    · subst hr
-      rw [if_pos rfl, Finset.sum_eq_single i]
-      · simp
-      · intro t _ ht; simp [Ne.symm ht]
-      · intro h; exact absurd (Finset.mem_univ i) h
-    · rw [if_neg hr]
-      exact Finset.sum_eq_zero fun t _ => by simp [Ne.symm hr]
-  have hsum : ∑ r : Fin n, lam r * ((M * Matrix.single j i (1 : k) - Matrix.single j i (1 : k) * M) r r) =
-      (∑ r : Fin n, lam r * (if r = i then M i j else 0)) -
-      (∑ r : Fin n, lam r * (if r = j then M i j else 0)) := by
-    rw [← Finset.sum_sub_distrib]
-    exact Finset.sum_congr rfl fun r _ => by rw [Matrix.sub_apply, h1 r, h2 r, mul_sub]
-  rw [hsum]
-  simp only [mul_ite, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, if_true]
-  ring
-
-private lemma gln_reg_ss {k : Type} [Field k] (n : ℕ) (lam : Fin n → k)
-    (hlam : Function.Injective lam) :
-    letI : LieRing (Matrix (Fin n) (Fin n) k) := LieRing.ofAssociativeRing
-    letI : LieAlgebra k (Matrix (Fin n) (Fin n) k) := LieAlgebra.ofAssociativeAlgebra
-    (∀ A ∈ glBorel n k, ∀ B ∈ glBorel n k, diagFunc lam ⁅A, B⁆ = 0) ∧
-    bPerpPull (glBorel n k) (diagFunc lam) = (glBorel n k).toSubmodule ∧
-    (∀ M : Matrix (Fin n) (Fin n) k,
-      M ∈ coadStab (diagFunc lam) ↔ ∀ i j : Fin n, i ≠ j → M i j = 0) ∧
-    2 * Module.finrank k (Submodule.map (coadStab (diagFunc lam)).mkQ
-      (bPerpPull (glBorel n k) (diagFunc lam))) =
-      Module.finrank k (Matrix (Fin n) (Fin n) k ⧸ coadStab (diagFunc lam)) ∧
-    Module.finrank k (Matrix (Fin n) (Fin n) k ⧸ coadStab (diagFunc lam)) = n * (n - 1) := by
-  letI : LieRing (Matrix (Fin n) (Fin n) k) := LieRing.ofAssociativeRing
-  letI : LieAlgebra k (Matrix (Fin n) (Fin n) k) := LieAlgebra.ofAssociativeAlgebra
-  have hiso : ∀ A ∈ glBorel n k, ∀ B ∈ glBorel n k, diagFunc lam ⁅A, B⁆ = 0 := by
-    intro A hA B hB
-    have hAB := (glBorel n k).lie_mem hA hB
-    change ∑ i : Fin n, lam i * ((A * B - B * A) i i) = 0
-    refine Finset.sum_eq_zero fun i _ => ?_
-    have hdiag : (A * B - B * A) i i = 0 := by
-      simp only [Matrix.sub_apply, Matrix.mul_apply]
-      have hterm : ∀ t : Fin n, A i t * B t i = B i t * A t i := fun t => by
-        by_cases h1 : t < i
-        · rw [hA i t h1, hB i t h1, zero_mul, zero_mul]
-        · by_cases h2 : i < t
-          · rw [hB t i h2, hA t i h2, mul_zero, mul_zero]
-          · have heq : t = i := le_antisymm (le_of_not_gt h2) (le_of_not_gt h1)
-            subst heq; ring
-      rw [Finset.sum_congr rfl fun t _ => hterm t, sub_self]
-    rw [hdiag, mul_zero]
-  have hW_eq : bPerpPull (glBorel n k) (diagFunc lam) = (glBorel n k).toSubmodule := by
-    apply le_antisymm
-    · intro M hM i j hij
-      have hE_mem : Matrix.single j i (1 : k) ∈ glBorel n k := by
-        intro r s hrs; simp only [Matrix.single_apply]
-        by_cases h : j = r ∧ i = s
-        · exfalso; rcases h with ⟨rfl, rfl⟩; exact lt_asymm hij hrs
-        · simp [h]
-      have h0 := hM _ hE_mem
-      rw [diagFunc_lie_single] at h0
-      have hne : lam i - lam j ≠ 0 := sub_ne_zero.mpr (fun he => ne_of_gt hij (hlam he))
-      exact (mul_eq_zero.mp h0).resolve_left hne
-    · intro M hM N hN; exact hiso M hM N hN
-  have hstab_iff : ∀ M : Matrix (Fin n) (Fin n) k,
-      M ∈ coadStab (diagFunc lam) ↔ ∀ i j : Fin n, i ≠ j → M i j = 0 := by
-    intro M; rw [← kks_rad_iff (diagFunc lam) M]
-    constructor
-    · intro h i j hij
-      have h0 := h (Matrix.single j i (1 : k))
-      change diagFunc lam ⁅M, Matrix.single j i (1 : k)⁆ = 0 at h0
-      rw [diagFunc_lie_single] at h0
-      exact (mul_eq_zero.mp h0).resolve_left (sub_ne_zero.mpr fun he => hij (hlam he))
-    · intro hdiag N
-      change ∑ i : Fin n, lam i * ((M * N - N * M) i i) = 0
-      refine Finset.sum_eq_zero fun i _ => ?_
-      have hd : (M * N - N * M) i i = 0 := by
-        simp only [Matrix.sub_apply, Matrix.mul_apply]
-        have ht : ∀ t : Fin n, M i t * N t i = N i t * M t i := fun t => by
-          by_cases h : i = t
-          · subst h; ring
-          · rw [hdiag i t h, hdiag t i (Ne.symm h), zero_mul, mul_zero]
-        rw [Finset.sum_congr rfl fun t _ => ht t, sub_self]
-      rw [hd, mul_zero]
-  have hco := coiso_theorem (glBorel n k) (diagFunc lam) hiso
-  have hlag : 2 * Module.finrank k (Submodule.map (coadStab (diagFunc lam)).mkQ
-      (bPerpPull (glBorel n k) (diagFunc lam))) =
-      Module.finrank k (Matrix (Fin n) (Fin n) k ⧸ coadStab (diagFunc lam)) :=
-    hco.2.2.2.2.2.2 (by rw [hW_eq]; exact le_sup_left)
-  have hdim_mat : Module.finrank k (Matrix (Fin n) (Fin n) k) = n * n := by
-    let em : Matrix (Fin n) (Fin n) k ≃ₗ[k] (Fin n × Fin n → k) :=
-      { toFun := fun M p => M p.1 p.2
-        invFun := fun f i j => f (i, j)
-        map_add' := fun _ _ => rfl
-        map_smul' := fun _ _ => rfl
-        left_inv := fun _ => rfl
-        right_inv := fun _ => rfl }
-    rw [em.finrank_eq, Module.finrank_pi, Fintype.card_prod, Fintype.card_fin]
-  have hdim_stab : Module.finrank k (coadStab (diagFunc lam)) = n := by
-    let e : coadStab (diagFunc lam) ≃ₗ[k] (Fin n → k) :=
-      { toFun := fun M i => M.val i i
-        invFun := fun d => ⟨Matrix.diagonal d, (hstab_iff _).mpr fun i j hij =>
-          Matrix.diagonal_apply_ne d hij⟩
-        map_add' := fun _ _ => rfl
-        map_smul' := fun _ _ => rfl
-        left_inv := fun M => Subtype.ext <| by
-          ext i j
-          by_cases h : i = j
-          · subst h; simp
-          · simp [Matrix.diagonal_apply_ne _ h, (hstab_iff M.val).mp M.prop i j h]
-        right_inv := fun d => by ext i; simp }
-    rw [e.finrank_eq, Module.finrank_fin_fun]
-  have hdim_quot : Module.finrank k (Matrix (Fin n) (Fin n) k ⧸ coadStab (diagFunc lam)) =
-      n * (n - 1) := by
-    have hrn := Submodule.finrank_quotient_add_finrank (coadStab (diagFunc lam))
-    rw [hdim_stab, hdim_mat] at hrn
-    cases n with
-    | zero => simp at hrn; omega
-    | succ m =>
-      have : (m + 1) * (m + 1) = (m + 1) * m + (m + 1) := by ring
-      rw [Nat.add_sub_cancel]; omega
-  exact ⟨hiso, hW_eq, hstab_iff, hlag, hdim_quot⟩
-
-private lemma kksTrace3_adj {k : Type} [Field k] (A X Y : Matrix (Fin 3) (Fin 3) k) :
-    kksTrace3 A X Y = -Matrix.trace (matBracket X A * Y) := by
-  simp only [kksTrace3, matBracket, mul_sub, sub_mul, map_sub, map_neg]
-  have h1 : (A * (X * Y)).trace = (A * X * Y).trace := by rw [Matrix.mul_assoc]
-  have h2 : (A * (Y * X)).trace = (X * A * Y).trace := by
-    rw [← Matrix.mul_assoc, Matrix.trace_mul_comm (A * Y) X, Matrix.mul_assoc]
-  rw [Matrix.trace_sub, Matrix.trace_sub, h1, h2]; ring
-
-private lemma sl3_minimal_orbit {k : Type} [Field k] :
-    (∀ A : Matrix (Fin 3) (Fin 3) k,
-      (isStrictUpper3 A ∧ A ≠ 0 ∧ A * A = 0) ↔
-      ∃ a b c : k, A = !![0, a, c; 0, 0, b; 0, 0, 0] ∧ a * b = 0 ∧ (a ≠ 0 ∨ b ≠ 0 ∨ c ≠ 0)) ∧
-    (∀ a c : k, a ≠ 0 →
-      let A : Matrix (Fin 3) (Fin 3) k := !![0, a, c; 0, 0, 0; 0, 0, 0]
-      ∀ X Y : Matrix (Fin 3) (Fin 3) k,
-        (∃ u v : k, matBracket X A = u • E3 0 1 + v • E3 0 2) →
-        (∃ u v : k, matBracket Y A = u • E3 0 1 + v • E3 0 2) →
-        kksTrace3 A X Y = 0) ∧
-    (∀ b c : k, b ≠ 0 →
-      let A : Matrix (Fin 3) (Fin 3) k := !![0, 0, c; 0, 0, b; 0, 0, 0]
-      ∀ X Y : Matrix (Fin 3) (Fin 3) k,
-        (∃ u v : k, matBracket X A = u • E3 1 2 + v • E3 0 2) →
-        (∃ u v : k, matBracket Y A = u • E3 1 2 + v • E3 0 2) →
-        kksTrace3 A X Y = 0) ∧
-    (∀ X : Matrix (Fin 3) (Fin 3) k, (∀ i j : Fin 3, j < i → X i j = 0) →
-      isStrictUpper3 (matBracket X (E3 (k := k) 0 2))) ∧
-    kksTrace3 (E3 (k := k) 0 2) (E3 (k := k) 1 0) (E3 (k := k) 2 1) = -1 := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · intro A; constructor
-    · rintro ⟨hsu, hne, hsq⟩
-      refine ⟨A 0 1, A 1 2, A 0 2, ?_, ?_, ?_⟩
-      · ext i j; fin_cases i <;> fin_cases j <;>
-          simp [hsu 0 0 (le_refl _), hsu 1 0 (by decide), hsu 1 1 (le_refl _),
-            hsu 2 0 (by decide), hsu 2 1 (by decide), hsu 2 2 (le_refl _)]
-      · have h02 := congr_fun (congr_fun hsq 0) 2
-        simp [Matrix.mul_apply, Fin.sum_univ_three,
-          hsu 0 0 (le_refl _), hsu 1 1 (le_refl _), hsu 2 2 (le_refl _),
-          hsu 1 0 (by decide), hsu 2 0 (by decide), hsu 2 1 (by decide)] at h02
-        exact mul_eq_zero.mpr h02
-      · by_contra hall; push Not at hall
-        rcases hall with ⟨h1, h2, h3⟩
-        apply hne; ext i j; fin_cases i <;> fin_cases j <;>
-          simp [h1, h2, h3, hsu 0 0 (le_refl _), hsu 1 0 (by decide), hsu 1 1 (le_refl _),
-            hsu 2 0 (by decide), hsu 2 1 (by decide), hsu 2 2 (le_refl _)]
-    · rintro ⟨a, b, c, rfl, hab, hne⟩
-      refine ⟨fun i j hij => by fin_cases i <;> fin_cases j <;> simp_all, ?_, ?_⟩
-      · intro h0
-        rcases hne with ha | hb | hc
-        · exact ha (by simpa using congr_fun (congr_fun h0 0) 1)
-        · exact hb (by simpa using congr_fun (congr_fun h0 1) 2)
-        · exact hc (by simpa using congr_fun (congr_fun h0 0) 2)
-      · ext i j; fin_cases i <;> fin_cases j <;>
-          simp [Matrix.mul_apply, Fin.sum_univ_three, hab]
-  · intro a c ha A X Y ⟨u, v, hX⟩ ⟨u', v', hY⟩
-    have hY10 : Y 1 0 = 0 := by
-      have := congr_fun (congr_fun hY 1) 1
-      simp [matBracket, A, E3, Matrix.mul_apply, Fin.sum_univ_three, Matrix.single_apply,
-        Matrix.vecMul, dotProduct] at this
-      exact this.resolve_right ha
-    have hY20 : Y 2 0 = 0 := by
-      have := congr_fun (congr_fun hY 2) 1
-      simp [matBracket, A, E3, Matrix.mul_apply, Fin.sum_univ_three, Matrix.single_apply,
-        Matrix.vecMul, dotProduct] at this
-      exact this.resolve_right ha
-    rw [kksTrace3_adj, hX]
-    simp [E3, Matrix.trace, Matrix.diag, Fin.sum_univ_three, Matrix.mul_apply,
-      Matrix.single_apply, hY10, hY20]
-  · intro b c hb A X Y ⟨u, v, hX⟩ ⟨u', v', hY⟩
-    have hY20 : Y 2 0 = 0 := by
-      have := congr_fun (congr_fun hY 1) 0
-      simp [matBracket, A, E3, Matrix.mul_apply, Fin.sum_univ_three, Matrix.single_apply,
-        Matrix.vecMul, dotProduct] at this
-      exact this.resolve_left hb
-    have hY21 : Y 2 1 = 0 := by
-      have := congr_fun (congr_fun hY 1) 1
-      simp [matBracket, A, E3, Matrix.mul_apply, Fin.sum_univ_three, Matrix.single_apply,
-        Matrix.vecMul, dotProduct] at this
-      exact this.resolve_left hb
-    rw [kksTrace3_adj, hX]
-    simp [E3, Matrix.trace, Matrix.diag, Fin.sum_univ_three, Matrix.mul_apply,
-      Matrix.single_apply, hY20, hY21]
-  · intro X hX i j hij
-    have h10 := hX 1 0 (by decide)
-    have h20 := hX 2 0 (by decide)
-    have h21 := hX 2 1 (by decide)
-    fin_cases i <;> fin_cases j <;>
-      simp [matBracket, E3, Matrix.mul_apply, Fin.sum_univ_three, Matrix.single_apply, h10, h20, h21] at hij ⊢
-  · simp [kksTrace3, matBracket, E3, Matrix.trace, Matrix.diag, Fin.sum_univ_three,
-      Matrix.mul_apply, Matrix.single_apply]
-
-end OMAMo263935Proof
+    · intro hi v hv w hw
+      obtain ⟨X, hX, rfl⟩ := Submodule.mem_map.mp hv
+      obtain ⟨Y, hY, rfl⟩ := Submodule.mem_map.mp hw
+      exact (hF Y X).trans (hi Y hY X hX)
+    · intro hi X hX Y hY
+      exact (hF X Y).symm.trans (hi (Submodule.mem_map_of_mem hY) _ (Submodule.mem_map_of_mem hX))
+  · intro hi
+    have he : Wq = Bq := le_antisymm (hm.mpr hi) (Submodule.map_mono hBW)
+    rw [← he] at hd
+    change 2 * Module.finrank k Wq = Module.finrank k (L ⧸ R)
+    omega
 
 theorem OMA.solution : type_of% @OMA.S_mo_263935.main := by
-  refine ⟨?_, ?_, ?_, ?_⟩
+  refine ⟨?_, general, ?_, ?_⟩
   · intro k L _ _ _ x
-    exact ⟨OMAMo263935Proof.coad_lie_module, OMAMo263935Proof.kks_alt x,
-      OMAMo263935Proof.kks_rad_iff x, OMAMo263935Proof.kks_quot x⟩
-  · intro k L _ _ _ _ b x hiso
-    exact OMAMo263935Proof.coiso_theorem b x hiso
+    refine ⟨?_, fun X => by simp [kks_apply], stab_iff x, quotForm x,
+      fun X Y => rfl, ?_, ?_⟩
+    · intro X Y φ
+      ext Z
+      change -φ ⁅⁅X, Y⁆, Z⁆ = -(-φ ⁅Y, ⁅X, Z⁆⁆) - -(-φ ⁅X, ⁅Y, Z⁆⁆)
+      rw [lie_lie, map_sub]
+      ring
+    · intro v
+      obtain ⟨X, rfl⟩ := Submodule.Quotient.mk_surjective _ v
+      change kksForm x X X = 0
+      simp [kks_apply]
+    · intro v hv
+      obtain ⟨X, rfl⟩ := Submodule.Quotient.mk_surjective _ v
+      exact (Submodule.Quotient.mk_eq_zero (p := coadStab x)).2 ((stab_iff x X).1 (fun Y => hv (Submodule.Quotient.mk Y)))
   · intro k _ n lam hlam
-    exact OMAMo263935Proof.gln_reg_ss n lam hlam
+    letI : LieRing (Matrix (Fin n) (Fin n) k) := LieRing.ofAssociativeRing
+    letI : LieAlgebra k (Matrix (Fin n) (Fin n) k) := LieAlgebra.ofAssociativeAlgebra
+    let b := glBorel n k
+    let x := diagFunc lam
+    have hdiag (A B : Matrix (Fin n) (Fin n) k) (hA : A ∈ b) (hB : B ∈ b) (i : Fin n) :
+        (A * B) i i = A i i * B i i := by
+      rw [Matrix.mul_apply, Finset.sum_eq_single i]
+      · intro j _ hj
+        rcases lt_or_gt_of_ne hj with h | h
+        · rw [hA i j h, zero_mul]
+        · rw [hB j i h, mul_zero]
+      · simp
+    have hb (A : Matrix (Fin n) (Fin n) k) (hA : A ∈ b)
+        (B : Matrix (Fin n) (Fin n) k) (hB : B ∈ b) : x ⁅A, B⁆ = 0 := by
+      change (∑ i, lam i * ((A * B - B * A) i i)) = 0
+      apply Finset.sum_eq_zero
+      intro i _
+      rw [Matrix.sub_apply, hdiag A B hA hB, hdiag B A hB hA, mul_comm (B i i), sub_self, mul_zero]
+    have hsingle (M : Matrix (Fin n) (Fin n) k) (i j : Fin n) :
+        x ⁅M, Matrix.single j i 1⁆ = (lam i - lam j) * M i j := by
+      let U : Matrix (Fin n) (Fin n) k := Matrix.single j i 1
+      change (∑ t, lam t * ((M * U - U * M) t t)) = _
+      simp only [Matrix.sub_apply, mul_sub, Finset.sum_sub_distrib]
+      have h1 : (∑ t : Fin n, lam t * (M * U) t t) = lam i * M i j := by
+        rw [Finset.sum_eq_single i]
+        · simp [U]
+        · intro a _ ha
+          have hz : (M * U) a a = 0 := Matrix.mul_single_apply_of_ne _ _ _ _ _ ha M
+          rw [hz, mul_zero]
+        · simp
+      have h2 : (∑ t : Fin n, lam t * (U * M) t t) = lam j * M i j := by
+        rw [Finset.sum_eq_single j]
+        · simp [U]
+        · intro a _ ha
+          have hz : (U * M) a a = 0 := Matrix.single_mul_apply_of_ne _ _ _ _ _ ha M
+          rw [hz, mul_zero]
+        · simp
+      rw [h1, h2, sub_mul]
+    have he : bPerpPull b x = b.toSubmodule := by
+      apply le_antisymm _ (fun M hM B hB => hb M hM B hB)
+      intro M hM i j hij
+      have hu : Matrix.single j i (1 : k) ∈ b := by
+        intro r s hrs
+        apply Matrix.single_apply_of_ne
+        rintro ⟨rfl, rfl⟩
+        exact (not_lt_of_gt hij) hrs
+      have hh := hsingle M i j
+      rw [show x ⁅M, Matrix.single j i 1⁆ = 0 from hM _ hu] at hh
+      exact (mul_eq_zero.mp hh.symm).resolve_left (sub_ne_zero.mpr (hlam.ne hij.ne.symm))
+    let d := Matrix.diagonalLinearMap (Fin n) k k
+    have hs (M : Matrix (Fin n) (Fin n) k) :
+        M ∈ coadStab x ↔ ∀ i j : Fin n, i ≠ j → M i j = 0 := by
+      rw [← stab_iff]
+      constructor
+      · intro h i j hij
+        have hh := hsingle M i j
+        rw [show x ⁅M, Matrix.single j i 1⁆ = 0 from h _] at hh
+        exact (mul_eq_zero.mp hh.symm).resolve_left (sub_ne_zero.mpr (hlam.ne hij))
+      · intro h N
+        have hM : Matrix.diagonal (fun i => M i i) = M := by
+          ext i j
+          by_cases hij : i = j
+          · subst j; simp
+          · simp [Matrix.diagonal, hij, h i j hij]
+        rw [kks_apply]
+        change (∑ i, lam i * ((M * N - N * M) i i)) = 0
+        rw [← hM]
+        apply Finset.sum_eq_zero
+        intro i _
+        simp [Matrix.diagonal_mul, Matrix.mul_diagonal, mul_comm]
+    have hd : coadStab x = LinearMap.range d := by
+      ext M
+      rw [hs]
+      constructor
+      · intro h
+        refine ⟨fun i => M i i, ?_⟩
+        ext i j
+        by_cases hij : i = j
+        · subst j; simp [d]
+        · simp [d, Matrix.diagonal, hij, h i j hij]
+      · rintro ⟨v, rfl⟩ i j hij
+        simp [d, Matrix.diagonal, hij]
+    obtain ⟨_, _, _, _, _, _, hhalf⟩ := general k _ b x hb
+    refine ⟨hb, he, hs, hhalf (by rw [he]; exact le_sup_left), ?_⟩
+    have hr := (coadStab x).finrank_quotient_add_finrank
+    rw [hd, LinearMap.finrank_range_of_inj (f := d) Matrix.diagonal_injective,
+      Module.finrank_fintype_fun_eq_card, Module.finrank_matrix] at hr
+    simp only [Fintype.card_fin, Module.finrank_self, mul_one] at hr
+    change Module.finrank k (Matrix (Fin n) (Fin n) k ⧸ coadStab x) = _
+    rw [hd, Nat.mul_sub_left_distrib, Nat.mul_one]
+    exact Nat.eq_sub_of_add_eq hr
   · intro k _
-    exact OMAMo263935Proof.sl3_minimal_orbit
+    refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · intro A
+      constructor
+      · rintro ⟨hu, hz, hs⟩
+        have he : A = !![0, A 0 1, A 0 2; 0, 0, A 1 2; 0, 0, 0] := by
+          ext i j
+          fin_cases i <;> fin_cases j <;> first | rfl | exact hu _ _ (by decide)
+        rw [he] at hz hs
+        refine ⟨A 0 1, A 1 2, A 0 2, he, ?_, ?_⟩
+        · have h := congrArg (fun M : Matrix (Fin 3) (Fin 3) k => M 0 2) hs
+          simpa [Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three] using h
+        · by_contra! h
+          apply hz
+          ext i j
+          fin_cases i <;> fin_cases j <;> simp [h.1, h.2.1, h.2.2]
+      · rintro ⟨a, b, c, rfl, hab, hn⟩
+        refine ⟨?_, ?_, ?_⟩
+        · intro i j h
+          fin_cases i <;> fin_cases j <;> first | rfl | (exfalso; revert h; decide)
+        · intro hz
+          have h1 := congrArg (fun M : Matrix (Fin 3) (Fin 3) k => M 0 1) hz
+          have h2 := congrArg (fun M : Matrix (Fin 3) (Fin 3) k => M 1 2) hz
+          have h3 := congrArg (fun M : Matrix (Fin 3) (Fin 3) k => M 0 2) hz
+          exact hn.elim (fun h => h h1) (fun h => h.elim (fun h => h h2) (fun h => h h3))
+        · ext i j
+          fin_cases i <;> fin_cases j <;> simp [Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three, hab]
+    · intro a c ha A X Y ⟨u, v, hX⟩ ⟨s, t, hY⟩
+      have h (Z : Matrix (Fin 3) (Fin 3) k) (p q : k)
+          (hZ : matBracket Z A = p • E3 0 1 + q • E3 0 2) : Z 1 0 = 0 ∧ Z 2 0 = 0 := by
+        have h1 := congrArg (fun M : Matrix (Fin 3) (Fin 3) k => M 1 1) hZ
+        have h2 := congrArg (fun M : Matrix (Fin 3) (Fin 3) k => M 2 1) hZ
+        simp [A, matBracket, E3, Matrix.single_apply, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three] at h1 h2
+        exact ⟨h1.resolve_right ha, h2.resolve_right ha⟩
+      obtain ⟨hx1, hx2⟩ := h X u v hX
+      obtain ⟨hy1, hy2⟩ := h Y s t hY
+      simp [A, kksTrace3, matBracket, Matrix.trace, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three, hx1, hx2, hy1, hy2]
+    · intro b c hb A X Y ⟨u, v, hX⟩ ⟨s, t, hY⟩
+      have h (Z : Matrix (Fin 3) (Fin 3) k) (p q : k)
+          (hZ : matBracket Z A = p • E3 1 2 + q • E3 0 2) : Z 2 0 = 0 ∧ Z 2 1 = 0 := by
+        have h1 := congrArg (fun M : Matrix (Fin 3) (Fin 3) k => M 1 0) hZ
+        have h2 := congrArg (fun M : Matrix (Fin 3) (Fin 3) k => M 1 1) hZ
+        simp [A, matBracket, E3, Matrix.single_apply, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three] at h1 h2
+        exact ⟨h1.resolve_left hb, h2.resolve_left hb⟩
+      obtain ⟨hx1, hx2⟩ := h X u v hX
+      obtain ⟨hy1, hy2⟩ := h Y s t hY
+      simp [A, kksTrace3, matBracket, Matrix.trace, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three, hx1, hx2, hy1, hy2]
+    · intro X hx i j hij
+      have h10 := hx 1 0 (by decide)
+      have h20 := hx 2 0 (by decide)
+      have h21 := hx 2 1 (by decide)
+      fin_cases i <;> fin_cases j <;>
+        simp_all [matBracket, E3, Matrix.single_apply, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three]
+    · simp [kksTrace3, matBracket, E3, Matrix.trace, Matrix.single_apply, Matrix.mul_apply, Matrix.vecMul, dotProduct, Fin.sum_univ_three]

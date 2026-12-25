@@ -145,6 +145,12 @@ export default defineConfig({
       // sample every five minutes for /live/status and /live/queue; "0": nothing is read or stored and both pages say so.
       // Alerts are sent only when the Worker secret OPS_ALERT_WEBHOOK (a Discord webhook address) is set.
       OPS_SAMPLES: bindings.text("1"),
+      // One last copy of /live, /board and /solved for the whole network, in DESK_KV: a data centre that has none serves it at once and
+      // renders the page behind the answer (worker/entry.ts, tests/shared-pages.test.mjs). "1": on; "0": each data centre renders its own.
+      SHARED_PAGES: bindings.text("1"),
+      // An email to the owner alone when merges slow down or stop (lib/opsnotice.ts, docs/ops-notice.md): "1" only once 053 is applied and
+      // the Worker secrets OPS_NOTICE_GITHUB_ID and OPS_NOTICE_EMAIL are set; "0": nothing is read, stored or sent.
+      OPS_NOTICE: bindings.text("0"),
       // The live view, first screen of /live (lib/livefeed.ts, docs/live-view.md); "0": the ranking and the lists only.
       LIVE_VIEW: bindings.text("1"),
       // The state of the system part by part on /live/status (lib/parts-core.ts, docs/ops-status.md); "0": the page as before.

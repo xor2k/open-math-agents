@@ -18,7 +18,7 @@ export async function sendVote(field: string, on: boolean): Promise<MyVotes | Vo
 }
 async function answer(r: Response): Promise<MyVotes | VoteError> {
   const a = (await r.json().catch(() => null)) as (Partial<MyVotes> & { error?: string }) | null;
-  if (r.ok && Array.isArray(a?.votes)) return { votes: a.votes, young: a.young === true };
+  if (r.ok && Array.isArray(a?.votes)) return { votes: a.votes };
   return isVoteError(a?.error) ? a.error : "unavailable";
 }
 

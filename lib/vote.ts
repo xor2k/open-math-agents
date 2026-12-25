@@ -9,7 +9,8 @@ import { isVoteError, type MyVotes, type VoteError, type VoteTotals } from "@/li
 import { VOTE_IDS } from "@/lib/votefields";
 
 /**
- * Votes for the next fields, the Worker side (rules in lib/votecore.ts, storage in supabase/migrations/054_field_votes.sql).
+ * Votes for the next fields, the Worker side (rules in lib/votecore.ts, storage in supabase/migrations/054_field_votes.sql and
+ * 060_vote_every_account.sql).
  * Who votes for what is private: every call about a person names the open session and nothing else; the public one gives sums.
  *
  * Calls of the accounts' database: 1 to read one's own votes, 1 to change one. The totals are one call at most about once a minute for

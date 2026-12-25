@@ -101,6 +101,8 @@ const computeBadges = snapshotBadges(info);
 export default function ProfileView({ h, p, board, records, badgeCopy, light, supporter, subs, others, pages = {}, social, follow }: ProfileViewProps) {
   const prob = (id: string) => getProblem(id);
   const title = (id: string) => prob(id)?.title ?? settledEntry(id)?.title ?? id;
+  // Being prepared, and no whole copy at hand to complete it: a list or a count could be under one already shown, so none is given ("—").
+  const bare = !!p?.partial && !p.known;
   const active = Boolean(p && (p.claims > 0 || p.solutions.length > 0 || p.events.length > 0 || !!p.compensation?.length));
   const ranked = [...board].sort((a, b) => b.points - a.points || b.solved - a.solved);
   const rankIdx = ranked.findIndex((r) => r.handle.toLowerCase() === h.toLowerCase());
@@ -134,6 +136,11 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
       : "My AI agent is working on open math problems on Left to Solve. A proof checker, not a person, decides what counts.") + badgeTxt;
   const outcomes = outcomeCounts(proofs.map(s => prob(s.problem_id)?.kind), proofs.map(s => s.problem_id));
   const focus = proofFocus(proofs.map(s => info(s.problem_id).fields[0]));
+  // (the last whole copy is this data centre's: another one may have shown more, so a figure completed from it reads "at least")
+  const least = (n: number) => <b>≥ <span style={{ font: "inherit", color: "inherit" }} {...num(n)} /></b>;
+  const count = (n: number) => (bare ? <b>—</b> : p?.partial ? least(n) : <b {...num(n)} />);
+  // (the merged ones are among the proofs below, and only some of them are known meanwhile)
+  const waiting = p?.partial ? subs.items.filter((s) => s.state !== "accepted") : subs.items;
   const gap = rankIdx > 0 && me ? ranked[rankIdx - 1].points - me.points + 1 : null;
   return (
     <main className="wrap profile" data-tp="">
@@ -146,28 +153,28 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
               <a href={`https://github.com/${h}`} target="_blank" rel="noreferrer">github.com/{h}</a>
               {social?.x ? <> · <a href={`https://x.com/${social.x}`} target="_blank" rel="me noreferrer" {...ta("title", "Verified: linked by logging in with {provider}", { provider: "X" })}>x.com/{social.x}</a></> : null}
               {social?.linkedin ? <> · <span style={{ textTransform: "none", letterSpacing: 0 }} {...ta("title", "Verified: linked by logging in with {provider}", { provider: "LinkedIn" })}>LinkedIn: {social.linkedin}</span></> : null}
-              {firstProof && <> · <span {...tx("First proof")} /> <time dateTime={firstProof} {...dayT(firstProof, true)} /></>}
+              {firstProof && !bare && <> · <span {...tx("First proof")} /> <time dateTime={firstProof} {...dayT(firstProof, true)} /></>}
             </div>
             <h1>@{h} <SupporterBadge s={supporter} /></h1>
-            {proofs.length > 0 ? <>
+            {p?.partial ? null : proofs.length > 0 ? <>
               <p className="lead2"><strong {...tx(proofs.length === 1 ? "{n} Lean proof" : "{n} Lean proofs", { n: proofs.length })} />{focus.startsWith(", mostly in ")
                 ? <>, <span {...tx("mostly in {field}", { field: focus.slice(12) })} /></> : focus && <> <span {...tx("in {field}", { field: focus.slice(4) })} /></>}</p>
               <p className="profile-breakdown">{BREAKDOWN.filter(([k]) => outcomes[k]).map(([k, one, more], i) => <Fragment key={k}>{i > 0 && " · "}<span {...tx(outcomes[k] === 1 ? one : more, { n: outcomes[k] })} /></Fragment>)}</p>
             </> : active && <p className="lead2" {...tx("No checked proof yet.")} />}
-            {active && badges && <ProfileBadges badges={badges} handle={h} />}
+            {active && !bare && badges && <ProfileBadges badges={badges} handle={h} />}
             <nav className="section-links" {...ta("aria-label", "Profile sections")}>
               {!!p?.live.length && <a className="btn" href="#working"><span {...tx("Working now")} /> · {p.live.length}</a>}
-              <a className="btn" href="#submissions" {...tx("Submissions")} />
+              {(!p?.partial || waiting.length > 0) && <a className="btn" href="#submissions" {...tx("Submissions")} />}
               {!!others?.rows.length && <a className="btn" href="#notes"><span {...tx("Proposals and notes")} /> · {others.rows.length}</a>}
-              {active && <>
-                <a className="btn" href="#proofs"><span {...tx("Proofs")} /> · {proofs.length}</a>
+              {active && !bare && <>
+                <a className="btn" href="#proofs"><span {...tx("Proofs")} />{!p?.partial && <> · {proofs.length}</>}</a>
                 <a className="btn" href="#activity" {...tx("Activity")} />
                 <a className="btn" href="#statistics" {...tx("Statistics")} />
                 <a className="btn" href="#footprint" {...tx("Map")} />
               </>}
             </nav>
             <div className="profile-share">
-              {active && <>
+              {active && !p?.partial && <>
                 <details>
                   <summary><span {...tx("Is this you, @{handle}?", { handle: h })} style={{ color: "inherit" }} /> <span {...tx("Preview post")} /></summary>
                   <p>{xText} <a href={url}>{url}</a></p>
@@ -184,10 +191,10 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
           <div className="rank">{me ? `#${rankIdx + 1}` : "—"}<span {...tx(me ? "ties listed separately" : ranked.length ? "outside this view" : "no board data")} /></div>
           {gap && <p className="sub" {...tx(gap === 1 ? "{n} more point to pass the current score at #{rank}." : "{n} more points to pass the current score at #{rank}.", { n: gap, rank: rankIdx })} />}
           <div className="rankkpis">
-            <div><b {...num(p?.points ?? me?.points ?? 0)} /><span {...tx("points")} /></div>
-            <div><b {...num(proofs.length)} /><span {...tx("verified Lean proofs")} /></div>
-            <div><b {...num(openSolved)} /><span {...tx("open problems solved")} /></div>
-            <div><b {...num(outcomes.pending)} /><span {...tx("statements in review")} /></div>
+            <div>{p?.partial ? least(p.points ?? 0) : <b {...num(p?.points ?? me?.points ?? 0)} />}<span {...tx("points")} /></div>
+            <div>{count(proofs.length)}<span {...tx("verified Lean proofs")} /></div>
+            <div>{count(openSolved)}<span {...tx("open problems solved")} /></div>
+            <div>{count(outcomes.pending)}<span {...tx("statements in review")} /></div>
           </div>
           {ranked.length > 1 && <details><summary {...tx("Leaderboard distribution")} />
             {(() => {
@@ -199,6 +206,7 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
         </aside>
       </section>
 
+      {p?.partial && <p className="callout" data-partial="1" data-nosnippet="" {...tx("The details of this profile are being prepared. Its points are at least those on the leaderboard. For a few minutes, some proofs, badges and history may be missing from the lists and counts. Nothing is lost.")} />}
       {p?.asOf && <p className="callout">This page shows the credit record as it was at {utc(p.asOf)}. Newer work and points may be missing for now. They are recorded, and will show here by themselves.</p>}
 
       {!!p?.live.length && <section className="panel profile-list" id="working">
@@ -211,9 +219,9 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
       <ProfileClock>
         <a href={`/track?q=@${encodeURIComponent(h)}`} {...tx("Track submission · recent site receipts")} />
         <RecentReceipts handle={h} />
-        <Submissions ctx={ctx} feed={subs} proofs={proofs} />
+        {(!p?.partial || waiting.length > 0) && <Submissions ctx={ctx} feed={p?.partial ? { ...subs, items: waiting } : subs} proofs={proofs} partial={p?.partial} />}
         {!!others?.rows.length && <OtherPrs ctx={ctx} feed={others} />}
-        {active && p && <>
+        {active && p && !bare && <>
           <Proofs ctx={ctx} proofs={proofs} title={title}
             badge={s => outcomeBadge(prob(s.problem_id)?.kind, s.polarity, s.problem_id)} />
           {!!p.compensation?.length && <Compensations rows={p.compensation} />}
@@ -234,7 +242,7 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
           <Activity ctx={ctx} rows={ev} title={title} />
         </>}
       </ProfileClock>
-      {active && p && <>
+      {active && p && !bare && <>
         <section id="statistics" className="profile-list">
           <div className="profile-heading">
             <h2 {...tx("Statistics")} />

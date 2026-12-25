@@ -6,6 +6,8 @@ import { outcomeOf } from "@/lib/outcome";
 import { getLiveMap, getStats, getGraveyard, getStepRows } from "@/lib/db";
 import { refutedReductions, stepOnRefutedBranch, stepPicks } from "@/lib/steps";
 import { N, num, ta, tr, tx } from "@/lib/i18n";
+import { oneStepNow } from "@/lib/onestep";
+import { OneStepBlock } from "@/components/OneStep";
 
 export const revalidate = 120;
 export const metadata = { title: "Board", description: "Every open math problem on Left to Solve by front and status: how many are open, live, split into steps or solved, from Erdős to the Millennium Prize." };
@@ -49,6 +51,7 @@ export default async function Board() {
   const sum = (k: keyof (typeof rows)[number]) => rows.reduce((n, r) => n + (r[k] as number), 0);
   // As on the home page: an open problem counts as solved once its formal statement has been checked (lib/outcome.ts).
   const confirmed = stats.solved.filter((s) => outcomeOf(getProblem(s.problem_id)?.kind, s.problem_id) === "open").length;
+  const oneStep = await oneStepNow();   // (nothing while NEXT_PUBLIC_ONE_STEP is off)
   return (
     <main className="wrap prose" style={{ maxWidth: 1100 }}>
       <h1 {...tx("Board")} />
@@ -84,6 +87,7 @@ export default async function Board() {
           </tbody>
         </table>
       </div>
+      <OneStepBlock items={oneStep} />
     </main>
   );
 }

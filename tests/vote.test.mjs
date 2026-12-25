@@ -84,9 +84,9 @@ const post = async (body, headers = {}, signed = true) => {
 };
 
 test("the route: this site only, a signed session only, a field of the list only", async () => {
-  T.answer = () => ({ votes: ["music"], young: true, account: "secret" });
+  T.answer = () => ({ votes: ["music"], young: false, account: "secret" }); // (young: still in the database's answer, always false)
   const [status, body, r] = await post({ do: "vote", field: "music" });
-  assert.deepEqual([status, body], [200, { votes: ["music"], young: true }], "nothing but the two");
+  assert.deepEqual([status, body], [200, { votes: ["music"] }], "nothing but the votes");
   assert.match(r.headers.get("cache-control"), /private, no-store/);
   assert.equal(r.headers.get("vary"), "Cookie");
   const [[fn, args]] = T.calls;
@@ -108,7 +108,7 @@ test("the route: this site only, a signed session only, a field of the list only
   const log = console.error; let said = ""; console.error = (...a) => { said += a.join(" "); };
   try { assert.deepEqual((await post({ do: "vote", field: "music" })).slice(0, 2), [503, { error: "unavailable" }]); } finally { console.error = log; }
   assert.ok(said && !said.includes("music"), "the log does not say what somebody chose");
-  T.answer = () => ({ votes: [], young: false }); T.calls.length = 0;
+  T.answer = () => ({ votes: [] }); T.calls.length = 0;
   assert.equal((await route.GET(new Request("https://lefttosolve.com/api/account/votes"))).status, 401);
   assert.equal(T.calls.length, 0);
   assert.equal((await route.GET(new Request("https://lefttosolve.com/api/account/votes", { headers: { cookie: await cookie() } }))).status, 200);
@@ -116,7 +116,7 @@ test("the route: this site only, a signed session only, a field of the list only
 });
 
 test("a login that calls without end is stopped before the database, and only that login", async () => {
-  T.answer = () => ({ votes: [], young: false }); T.calls.length = 0;
+  T.answer = () => ({ votes: [] }); T.calls.length = 0;
   const as = async (c) => ({ cookie: `${auth.SESSION_COOKIE}=${await auth.sign(SECRET, "session", c.repeat(43))}` }), get = async (c) => (await route.GET(new Request("https://lefttosolve.com/api/account/votes", { headers: await as(c) }))).status;
   const got = []; for (let i = 0; i < 70; i++) got.push(await get("F"));
   assert.deepEqual([got.filter((s) => s === 200).length, got.at(-1), T.calls.length], [60, 429, 60]);
@@ -251,6 +251,12 @@ test("the edge: the page is stored a minute, never served older, and apart when 
   assert.match(w, /const noStale = .*path === "\/vote"/);
   assert.match(w, /NEXT_PUBLIC_VOTE === "1" \? "\|vote=1" : ""/);
   const sql = read("supabase/migrations/054_field_votes.sql");
-  assert.ok(sql.includes(`>= ${core.VOTES_EACH} then`) && sql.includes(`v.added >= ${core.VOTE_HOUR}`) && sql.includes(`p.people < ${core.VOTE_PLACE};`) && sql.includes(`interval '${core.VOTE_AGE_H} hours'`), "the numbers of lib/votecore.ts");
+  assert.ok(sql.includes(`>= ${core.VOTES_EACH} then`) && sql.includes(`v.added >= ${core.VOTE_HOUR}`) && sql.includes(`p.people < ${core.VOTE_PLACE};`), "the numbers of lib/votecore.ts");
+  // Every account counts at once, and nobody is told that theirs does not (060 replaces the two functions of 054 that had the rule).
+  const now = read("supabase/migrations/060_vote_every_account.sql").replace(/^--.*$/gm, "");
+  assert.deepEqual([...now.matchAll(/create or replace function (\w+)/g)].map((m) => m[1]), ["oma_vote_state", "oma_vote_totals"]);
+  assert.ok(!/interval|created_at [<>]|oma_accounts/.test(now), "no age");
+  for (const f of ["components/VoteBoard.tsx", "components/VoteHomeCards.tsx", "lib/votecore.ts", "lib/voteclient.ts", "app/api/account/votes/route.ts", ...["es", "fr", "hi", "pt", "zh"].map((l) => `content/i18n/${l}.json`)])
+    assert.ok(!/\byoung\b|VOTE_AGE|less than a day old/i.test(read(f)), f);
   assert.match(read("lib/backto.ts"), /location\.search \+ location\.hash/, "back to the field after the login");
 });

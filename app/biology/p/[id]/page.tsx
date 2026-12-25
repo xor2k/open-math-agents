@@ -9,6 +9,9 @@ import Link from "@/components/Link";
 import { biologyProblem, biologyProblems, biologyStatement, refreshBiology } from "@/lib/biology";
 import { STATUS_LABEL, VERIFY, deliverables, biologySkeletons, settlingResult, type BiologyProblem, type Verify } from "@/lib/biology-core";
 import CopyPrompt from "@/components/CopyPrompt";
+import ReportError from "@/components/ReportError";
+import { reportsOpen } from "@/lib/reports-open";
+import { REPORTS_ENABLED } from "@/lib/flags";
 import ShareX from "@/components/ShareX";
 import BiologyTeam from "@/components/BiologyTeam";
 import { ROLES } from "@/lib/biology-roles";
@@ -145,6 +148,7 @@ export default async function BiologyProblemPage({ params }: Props) {
             {plain && <p className="plain-st" id="plain"><b {...tx("In plain words:")} /> <span {...own()}>{plain}</span></p>}
             <div className="statement" {...own()} dangerouslySetInnerHTML={{ __html: renderStatement(p.statement) }} />
             {p.authors && p.authors.length > 0 && <p style={muted} {...trs([p.year ? ["Posed by {who} ({year}) ·", {}, { who: p.authors.join(", "), year: String(p.year) }] : ["Posed by {who} ·", {}, { who: p.authors.join(", ") }], fieldList(p.fields)])} />}
+            {REPORTS_ENABLED && reportsOpen() && <ReportError domain="biology" id={p.id} />}
           </div>
 
           {p.quantity && (
