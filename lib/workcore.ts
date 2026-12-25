@@ -8,6 +8,7 @@ import type { StoredIdentity } from "@/lib/authcore";
 import { recentQueue } from "@/lib/queueplace";
 import { above, factsOf, KEEP_OPEN, pathOf, plain, provedSay, reductionOf, saysFile, saysPr, spanText, type Say, type WaitCtx } from "@/lib/waitcore";
 import { SITE } from "@/lib/site";
+import { refusal, whyOn } from "@/lib/refusal";
 import { fieldWorkId } from "@/lib/otherprs-core";
 import type { Stays } from "@/lib/withdrawcore";
 
@@ -74,7 +75,7 @@ export type Waiting = { group: Group; s: Submission; wait: Wait; say: Say };
 /** The group of an open pull request, or null for one that is not waiting (merged, closed, sent without a number). */
 export function groupOf(s: Submission): Group | null {
   if (!s.pr) return null;
-  if (s.state === "rejected") return isFinal(s.reason) ? "close" : "fix";
+  if (s.state === "rejected") return isFinal(s.reason) || (whyOn() && refusal(s.reason).key === "twin") ? "close" : "fix";
   if (s.state !== "queued" && s.state !== "checking" && s.state !== "verdict" && s.state !== "review" && s.state !== "sent") return null;
   if (s.blocker) return "blocked";
   if (s.state === "verdict") return "turn";
@@ -199,6 +200,8 @@ export type ProofRow = {
   when: "Merged" | "Rejected" | "Withdrawn" | "Opened" | "Received";
   state: string; url: string | null; pr: number | null; note: string | null;
   points: number | null; held: number; place: number | null; of: number | null; wait: string | null;
+  /** Rejected, with nothing else to say of it: the reason as recorded ("": none), for lib/refusal.ts. It is in the note too. */
+  refused?: string;
 };
 /**
  * One line per file sent: the credited ones, every other file merged by pull request or through the site, whatever became
@@ -227,6 +230,7 @@ export function proofRows(a: {
   }
   for (const { s, group, wait, say } of a.waiting) out.push({
     ...none, key: `p${s.pr} ${s.id}`, show: group === "fix" || group === "close" ? "rejected" : "waiting", id: s.id, at: s.at, when: "Opened", state: GROUPS[group].label, url: s.url ?? null, pr: s.pr ?? null,
+    ...((group === "fix" || group === "close") && !say.why.length && !s.blocker ? { refused: s.reason ?? "" } : {}),
     note: plain(say.why) || (s.blocker ?? s.reason ?? null), place: s.place ?? null, of: s.queueSize ?? null, wait: wait ? waitText(wait, a.listed, a.now) : say.time,
   });
   const prs = new Set(out.map((r) => r.pr));
@@ -241,7 +245,7 @@ export function proofRows(a: {
     const say = a.ctx ? saysFile(f, a.ctx) : null;
     out.push({ ...file(f), show: "waiting", when: "Received", state: "Site file, waiting", place: a.line ? sitePlace(a.line, f.seq) : null, of: a.line?.total ?? null, ...(say ? { note: plain(say.why), wait: say.time } : {}) });
   }
-  for (const f of a.site?.rejected ?? []) out.push({ ...file(f), show: "rejected", at: f.decided || f.at, when: f.decided ? "Rejected" : "Received", state: isFinal(f.reason ?? "") ? "Site file, rejected, nothing to fix" : "Site file, rejected", note: f.reason ?? "No reason recorded" });
+  for (const f of a.site?.rejected ?? []) out.push({ ...file(f), show: "rejected", at: f.decided || f.at, when: f.decided ? "Rejected" : "Received", state: isFinal(f.reason ?? "") ? "Site file, rejected, nothing to fix" : "Site file, rejected", note: f.reason ?? "No reason recorded", refused: f.reason ?? "" });
   for (const f of a.site?.withdrawn ?? []) out.push({ ...file(f), show: "withdrawn", at: f.decided || f.at, when: "Withdrawn", state: "Site file, withdrawn by you", note: "You can send it again" });
   for (const f of a.site?.parked ?? []) out.push({ ...file(f), show: "waiting", when: "Received", state: "Site file, set aside" });
   for (const f of a.site?.landed ?? []) if (!receipts.has(f.seq)) out.push({ ...file(f), show: "merged", when: "Merged", state: "Merged", note: creditNote(f, a.known) });
@@ -386,10 +390,10 @@ export function pointsBy<T extends { points: number }>(rows: T[], label: (r: T) 
 export const isFinal = (reason: string | undefined) => /^(accept lane: rejected: )?(already on main(: |$)|already_on_main\b|a shorter proof was merged first)|\bidentical file is on main|\badds nothing\b/.test(reason ?? "");
 
 /** The rejection reasons, most frequent first, each without the name of its file. */
-export function reasonCounts(reasons: string[]): { reason: string; n: number }[] {
+export function reasonCounts(reasons: string[], name: (r: string) => string = shortReason): { reason: string; n: number }[] {
   const m = new Map<string, number>();
   for (const r of reasons) {
-    const k = shortReason(r);
+    const k = name(r);
     m.set(k, (m.get(k) ?? 0) + 1);
   }
   return [...m].map(([reason, n]) => ({ reason, n })).sort((a, b) => b.n - a.n || a.reason.localeCompare(b.reason));

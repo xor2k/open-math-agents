@@ -1,56 +1,44 @@
 import OMAStatements.S_mo_324566
 import Mathlib
 
-open OMA.S_mo_324566
+namespace OMA_Helpers
+
+theorem eqvGen_map {α β : Type*} {r : α → α → Prop} {s : β → β → Prop} (f : α → β)
+    (h : ∀ a b, r a b → s (f a) (f b)) {a b : α} (hab : Relation.EqvGen r a b) :
+    Relation.EqvGen s (f a) (f b) := by
+  induction hab with
+  | rel x y hxy => exact .rel _ _ (h _ _ hxy)
+  | refl x => exact .refl _
+  | symm x y _ ih => exact .symm _ _ ih
+  | trans x y z _ _ ih1 ih2 => exact .trans _ _ _ ih1 ih2
+
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_324566.main := by
-  refine ⟨?_, ?_, ?_⟩
-  · -- (1) Euler characteristics of C, M = dC, and glued 4-manifold
-    refine ⟨by decide, fun b h03 h12 => by unfold chi3; linarith, fun χX χC χM hC hM => by linarith⟩
-  · -- (2) Involution property of Stein cork twist
-    intro B t hinv
-    refine ⟨?_, fun b => hinv b⟩
+  refine ⟨⟨by decide, ?_, ?_⟩, ?_, ?_⟩
+  · intro b h1 h2
+    unfold OMA.S_mo_324566.chi3
+    omega
+  · intro a b c h1 h2
+    omega
+  · intro B t h
+    refine ⟨?_, fun b => h b⟩
     ext b
-    exact t.symm_apply_eq.mpr (hinv b).symm
-  · -- (3) Extending t to T : C ~= C induces a bijection between glued spaces fixing X
-    intro X C B i j t T hext
-    have hTsymm : ∀ b : B, T.symm (j (t b)) = j b := fun b =>
-      T.symm_apply_eq.mpr (hext b).symm
-    let fwd : X ⊕ C → Quotient (glueRel i j t) := fun p =>
-      Quotient.mk (glueRel i j t) (Sum.map id T p)
-    let bwd : X ⊕ C → Quotient (glueRel i j (Equiv.refl B)) := fun p =>
-      Quotient.mk (glueRel i j (Equiv.refl B)) (Sum.map id T.symm p)
-    have hfwd_resp : ∀ p q : X ⊕ C, (glueRel i j (Equiv.refl B)).r p q → fwd p = fwd q := by
-      intro p q hrel
-      induction hrel with
-      | rel a b hab =>
-        obtain ⟨x, rfl, rfl⟩ := hab
-        refine Quotient.sound (Relation.EqvGen.rel _ _ ⟨x, rfl, ?_⟩)
-        simp [hext x]
-      | refl _ => rfl
-      | symm _ _ _ ih => exact ih.symm
-      | trans _ _ _ _ _ ih1 ih2 => exact ih1.trans ih2
-    have hbwd_resp : ∀ p q : X ⊕ C, (glueRel i j t).r p q → bwd p = bwd q := by
-      intro p q hrel
-      induction hrel with
-      | rel a b hab =>
-        obtain ⟨x, rfl, rfl⟩ := hab
-        refine Quotient.sound (Relation.EqvGen.rel _ _ ⟨x, rfl, ?_⟩)
-        simp [hTsymm x]
-      | refl _ => rfl
-      | symm _ _ _ ih => exact ih.symm
-      | trans _ _ _ _ _ ih1 ih2 => exact ih1.trans ih2
-    refine ⟨{
-      toFun := Quotient.lift fwd hfwd_resp
-      invFun := Quotient.lift bwd hbwd_resp
-      left_inv := fun q => by
-        induction q using Quotient.inductionOn with | _ p
-        cases p with
-        | inl x => rfl
-        | inr c => change Quotient.mk _ (Sum.inr (T.symm (T c))) = _; simp
-      right_inv := fun q => by
-        induction q using Quotient.inductionOn with | _ p
-        cases p with
-        | inl x => rfl
-        | inr c => change Quotient.mk _ (Sum.inr (T (T.symm c))) = _; simp
-    }, fun x => rfl⟩
+    rw [Equiv.symm_apply_eq]
+    exact (h b).symm
+  · intro X C B i j t T hT
+    refine ⟨Quotient.congr (Equiv.sumCongr (Equiv.refl X) T) ?_, fun x => rfl⟩
+    intro p q
+    constructor
+    · intro h
+      refine OMA_Helpers.eqvGen_map (Equiv.sumCongr (Equiv.refl X) T) ?_ h
+      rintro _ _ ⟨b, rfl, rfl⟩
+      exact ⟨b, rfl, congrArg Sum.inr (hT b)⟩
+    · intro h
+      have h2 := OMA_Helpers.eqvGen_map
+        (s := fun p q => ∃ b : B, (p = Sum.inl (i b) ∧ q = Sum.inr (j ((Equiv.refl B) b))))
+        (Equiv.sumCongr (Equiv.refl X) T).symm ?_ h
+      · rw [Equiv.symm_apply_apply, Equiv.symm_apply_apply] at h2
+        exact h2
+      · rintro _ _ ⟨b, rfl, rfl⟩
+        exact ⟨b, rfl, congrArg Sum.inr ((Equiv.symm_apply_eq T).2 (hT b).symm)⟩

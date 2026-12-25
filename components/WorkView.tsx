@@ -19,6 +19,8 @@ import { REPO_URL } from "@/lib/site";
 import { parseStep } from "@/lib/steps";
 import { plain, PLANNED_ROUND, saysFile, type Bit } from "@/lib/waitcore";
 import WithdrawFile from "@/components/WithdrawFile";
+import Refused from "@/components/Refused";
+import { refusal, whyOn } from "@/lib/refusal";
 import { isLate, type Work } from "@/lib/work";
 import { isSaid, SAID } from "@/lib/withdrawcore";
 import { withdrawOn } from "@/lib/workflag";
@@ -113,7 +115,7 @@ function WaitingRow({ w, listed, now }: { w: Waiting; listed: string; now: numbe
         <Link href={`/p/${encodeURIComponent(s.id)}`}>{s.id}</Link>
         {s.url && <a href={s.url} target="_blank" rel="noreferrer">PR #{s.pr}</a>}
         {title(s.id)}
-        <Why time={time} bits={note ? [note] : say.why} />
+        {rejected && !say.why.length && !s.blocker && whyOn() ? <Refused reason={s.reason} /> : <Why time={time} bits={note ? [note] : say.why} />}
       </div>
       <time dateTime={s.at} title={utc(s.at)}>{open ? <span {...fit(`Open ${open.replace(/^pending (for )?/i, "")}`, [N("Open {dur}")])} /> : <><span {...tx("Opened")} /> <span {...dayT(s.at)} /></>}</time>
       <span className="profile-points">
@@ -220,7 +222,7 @@ function ProofLine({ r, h, f }: { r: ProofRow; h: string; f?: SiteFile }) {
         {r.url && !r.pr && /^\/r\/\d+$/.test(r.url) && <a href={r.url} {...tx("Receipt #{q}", { q: r.url.slice(3) })} />}
         {r.show === "merged" && (r.key.startsWith("c") || /\.R\d{1,2}$/.test(r.id)) && certPdf(r.id, h)}
         {title(r.id)}
-        {(r.state !== "Merged" || r.note || r.wait) && <span className="queue-note">{r.state !== "Merged" && <span {...fit(r.state, STATE)} />}{r.note && <>{r.state !== "Merged" && ". "}<Said text={r.note.slice(0, 400)} /></>}{r.wait && <>{/[.!?]$/.test(r.note ?? "") ? " " : ". "}<b {...fit(`${r.wait}.`, TIMES)} /></>}</span>}
+        {r.refused !== undefined && whyOn() ? <Refused reason={r.refused} pr={!!r.pr} /> : (r.state !== "Merged" || r.note || r.wait) && <span className="queue-note">{r.state !== "Merged" && <span {...fit(r.state, STATE)} />}{r.note && <>{r.state !== "Merged" && ". "}<Said text={r.note.slice(0, 400)} /></>}{r.wait && <>{/[.!?]$/.test(r.note ?? "") ? " " : ". "}<b {...fit(`${r.wait}.`, TIMES)} /></>}</span>}
         {f && <TakeBack f={f} />}
       </div>
       <time dateTime={r.at} title={r.at && utc(r.at)}><span {...fit(r.when, STATE)} /> {r.at && <span {...dayT(r.at)} />}</time>
@@ -241,6 +243,15 @@ const openings = new WeakMap<object, [number, number][]>();
 function openingRows(prs: PublishedPr[]) {
   let r = openings.get(prs);
   if (!r) openings.set(prs, r = prs.map((p): [number, number] => [p.pr, Date.parse(p.since)]).filter((p) => Number.isFinite(p[1])).sort((a, b) => a[0] - b[0]));
+  return r;
+}
+
+const inWords = (reason: string) => refusal(reason).title;
+const everyones = new WeakMap<object, ReturnType<typeof reasonCounts>>();
+/** Why the open pull requests of everyone were refused, for those with a reason on record (counted once per copy of the list). */
+function everyonesReasons(prs: PublishedPr[]) {
+  let r = everyones.get(prs);
+  if (!r) everyones.set(prs, r = reasonCounts(prs.flatMap((p) => (p.st === "rejected" && p.reason ? [p.reason] : [])), inWords));
   return r;
 }
 
@@ -285,7 +296,8 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
   const took = accepted.map((s) => { const o = openedAt(open, s.pr!); return o === null ? -1 : (Date.parse(s.at) - o) / 60_000; }).filter((m) => m >= 0);
   const siteTook = mine?.landedMinutes ?? [];
   const fix = [...by("fix"), ...by("close")];
-  const reasons = reasonCounts([...fix.map((x) => x.s.reason ?? ""), ...(mine?.rejected ?? []).map((r) => r.reason ?? "")]);
+  const reasons = reasonCounts([...fix.map((x) => x.s.reason ?? ""), ...(mine?.rejected ?? []).map((r) => r.reason ?? "")], whyOn() ? inWords : undefined);
+  const everyone = whyOn() && list ? everyonesReasons(list.prs) : [];
   const byField = topBars(pointsBy(proofs, (s) => info(s.problem_id).fields[0] ?? N("No field listed")), 7, N("Other fields"));
   const KIND: Record<string, string> = { step: N("Reduction steps"), known: N("Known results"), warmup: N("Warm-ups"), open: N("Open problems"), pending: N("Open, statement in review"), misstated: N("Mis-stated formal versions") };
   const byKind = topBars(pointsBy(proofs, (s) => KIND[info(s.problem_id).outcome] ?? N("Other")), 7);
@@ -366,6 +378,10 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
           <figure className="pchart">
             <figcaption><h3 className="ph" {...tx("Why work was rejected")} /><p className="sub"><span {...(list && w.subs.ok ? tx(fix.length === 1 ? "{n} open pull request" : "{n} open pull requests", { n: fix.length }) : tx("Open pull requests unavailable"))} /> · <span {...(mine ? tx(mine.rejected.length === 1 ? "{n} rejected site file" : "{n} rejected site files", { n: mine.rejected.length }) : tx("site files unavailable"))} />. <span {...tx("Closed pull requests are not kept in the list.")} /></p></figcaption>
             {reasons.length ? <HBars bars={topBars(new Map(reasons.map((r) => [r.reason, r.n])), 7, N("Other reasons"))} unit="file" /> : <p {...tx(list && w.subs.ok && mine ? "Nothing rejected in these records." : "Unavailable just now.")} />}
+            {everyone.length > 0 && <details><summary {...tx("How often each reason occurs, for everyone")} />
+              <p className="sub" {...tx("{n} open pull requests refused with a reason on record.", { n: everyone.reduce((a, r) => a + r.n, 0) })} />
+              <HBars bars={topBars(new Map(everyone.map((r) => [r.reason, r.n])), 7, N("Other reasons"))} unit="pull request" />
+            </details>}
           </figure>
           <figure className="pchart">
             <figcaption><h3 className="ph" {...tx("Points by field")} /><p className="sub" {...tx("Primary field of each problem.")} /></figcaption>

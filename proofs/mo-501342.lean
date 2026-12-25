@@ -1,61 +1,46 @@
 import OMAStatements.S_mo_501342
 import Mathlib
 
-open OMA.S_mo_501342
-
+open OMA.S_mo_501342 in
 theorem OMA.solution : type_of% @OMA.S_mo_501342.main := by
-  refine ⟨⟨?_, ?_, ?_, ?_, by norm_num⟩, ?_, ?_, ?_, ?_⟩
-  · funext i; fin_cases i <;> simp [p2Ray]
-  · simp [det2, p2Ray]
-  · simp [det2, p2Ray]
-  · simp [det2, p2Ray]
+  refine ⟨by decide, ?_, ?_, ?_, ?_⟩
   · intro k _ t x y hx hy
-    unfold dWdx dWdy
-    have hx2y : x ^ 2 * y ≠ 0 := mul_ne_zero (pow_ne_zero 2 hx) hy
-    have hxy2 : x * y ^ 2 ≠ 0 := mul_ne_zero hx (pow_ne_zero 2 hy)
+    have h1 : dWdx t x y = 0 ↔ x ^ 2 * y = t := by
+      unfold dWdx
+      rw [sub_eq_zero, eq_div_iff (by positivity), one_mul]
+    have h2 : dWdy t x y = 0 ↔ x * y ^ 2 = t := by
+      unfold dWdy
+      rw [sub_eq_zero, eq_div_iff (by positivity), one_mul]
+    rw [h1, h2]
     constructor
-    · rintro ⟨h1, h2⟩
-      have heq1 : x ^ 2 * y = t := by
-        have h := sub_eq_zero.mp h1
-        rw [eq_div_iff hx2y, one_mul] at h
-        exact h
-      have heq2 : x * y ^ 2 = t := by
-        have h := sub_eq_zero.mp h2
-        rw [eq_div_iff hxy2, one_mul] at h
-        exact h
-      have hxy_eq : x = y := by
-        have hsub : x * y * (x - y) = 0 := by linear_combination heq1 - heq2
-        have hxy_ne : x * y ≠ 0 := mul_ne_zero hx hy
-        exact sub_eq_zero.mp ((mul_eq_zero.mp hsub).resolve_left hxy_ne)
-      refine ⟨hxy_eq, ?_⟩
-      rw [← hxy_eq] at heq1
-      linear_combination heq1
-    · rintro ⟨rfl, ht⟩
-      have hx3 : x ^ 2 * x = t := by linear_combination ht
-      have hx3' : x * x ^ 2 = t := by linear_combination ht
-      exact ⟨by rw [hx3, div_self (by rwa [← hx3] : t ≠ 0), sub_self],
-        by rw [hx3', div_self (by rwa [← hx3'] : t ≠ 0), sub_self]⟩
+    · rintro ⟨a, b⟩
+      have hxy : x = y := by
+        apply mul_left_cancel₀ (mul_ne_zero hx hy)
+        linear_combination a - b
+      subst hxy
+      exact ⟨rfl, by linear_combination a⟩
+    · rintro ⟨rfl, b⟩
+      exact ⟨by linear_combination b, by linear_combination b⟩
   · intro k _ t s hs ht
-    have hW : lgW t s s = 3 * s := by
-      unfold lgW; rw [← ht]; field_simp [hs]; ring
-    have hW3 : (lgW t s s) ^ 3 = 27 * t := by
-      rw [hW, ← ht]; ring
-    have hdet : (hessW t s s).det = 3 / s ^ 2 := by
+    subst ht
+    have hW : lgW (s ^ 3) s s = 3 * s := by
+      unfold lgW
+      field_simp
+      ring
+    have hd : (hessW (s ^ 3) s s).det = 3 / s ^ 2 := by
       rw [Matrix.det_fin_two]
-      change (2 * t / (s ^ 3 * s)) * (2 * t / (s * s ^ 3)) -
-        (t / (s ^ 2 * s ^ 2)) * (t / (s ^ 2 * s ^ 2)) = 3 / s ^ 2
-      rw [← ht]; field_simp [hs]; ring
-    exact ⟨hW, hW3, hdet, fun h3 => by rw [hdet]; exact div_ne_zero h3 (pow_ne_zero 2 hs)⟩
+      simp only [hessW, Matrix.of_apply]
+      field_simp
+      ring
+    refine ⟨hW, by rw [hW]; ring, hd, fun h3 => ?_⟩
+    rw [hd]
+    exact div_ne_zero h3 (pow_ne_zero 2 hs)
   · intro k _ t c x y hx hy
-    unfold lgW fiberHomog
-    have hxy : x * y ≠ 0 := mul_ne_zero hx hy
-    constructor
-    · intro h
-      have := congrArg (fun z => z * (x * y)) h
-      field_simp [hxy] at this
-      linear_combination this
-    · intro h
-      field_simp [hxy]
-      linear_combination h
+    have hxy := mul_ne_zero hx hy
+    have key : fiberHomog t c x y 1 = (lgW t x y - c) * (x * y) := by
+      unfold fiberHomog lgW
+      field_simp
+      ring
+    rw [key, mul_eq_zero, or_iff_left hxy, sub_eq_zero]
   · intro k _ t c
-    simp [fiberHomog]
+    refine ⟨?_, ?_, ?_⟩ <;> unfold fiberHomog <;> ring

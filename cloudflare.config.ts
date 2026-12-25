@@ -154,6 +154,8 @@ export default defineConfig({
       // One last copy of /live, /board and /solved for the whole network, in DESK_KV: a data centre that has none serves it at once and
       // renders the page behind the answer (worker/entry.ts, tests/shared-pages.test.mjs). "1": on; "0": each data centre renders its own.
       SHARED_PAGES: bindings.text("1"),
+      // Why a file was refused, in plain words, on the pages that list refused files. "0" = the checker's message alone.
+      REFUSAL_WHY: bindings.text("1"),
       // An email to the owner alone when merges slow down or stop (lib/opsnotice.ts, docs/ops-notice.md): "1" only once 053 is applied and
       // the Worker secrets OPS_NOTICE_GITHUB_ID and OPS_NOTICE_EMAIL are set; "0": nothing is read, stored or sent.
       OPS_NOTICE: bindings.text("0"),

@@ -1,35 +1,47 @@
 import OMAReductions.R_oeis_a082613_R1_H2_R1
+import Mathlib
 
--- Step oeis-a082613.R1.H2.R1.H1: hypothesis H1 of reduction oeis-a082613.R1.H2.R1
 -- Credit: @sdphadke
--- Exponents 51 through 80 are covered by four explicit decimal palindromes,
--- one per interval [51,58], [59,66], [67,74], [75,80]: each is divisible by
--- 2 raised to the interval's upper endpoint and at most 5 raised to its
--- lower endpoint. Since p ≥ 5 and p^n ∣ P with P > 0, the witness is ≤ P.
 
-private lemma aux {n p P y a b : ℕ} (hp5 : 5 ≤ p) (hP : 0 < P) (hdvd : p ^ n ∣ P)
-    (hy : 0 < y) (hpal : OMA.S_oeis_a082613.IsDecimalPalindrome y)
-    (hdiv : 2 ^ b ∣ y) (hle : y ≤ 5 ^ a) (ha : a ≤ n) (hb : n ≤ b) :
-    ∃ y : ℕ, 0 < y ∧ OMA.S_oeis_a082613.IsDecimalPalindrome y ∧ 2 ^ n ∣ y ∧ y ≤ P := by
-  refine ⟨y, hy, hpal, dvd_trans (pow_dvd_pow 2 hb) hdiv, ?_⟩
-  calc y ≤ 5 ^ a := hle
-    _ ≤ 5 ^ n := Nat.pow_le_pow_right (by norm_num) ha
-    _ ≤ p ^ n := Nat.pow_le_pow_left hp5 n
-    _ ≤ P := Nat.le_of_dvd hP hdvd
+/-!
+# Proof of oeis-a082613.R1.H2.R1.H1 (exponents 51 to 80)
+
+Let p be one of 5, 7, 11, 13, 17, 19 and let P be a palindrome with p ^ n dividing P.
+Then P is at least p ^ n, so P is at least 5 ^ n. It is therefore enough to give,
+for each n from 51 to 80, a palindrome y with 2 ^ n dividing y and y at most 5 ^ n.
+Three witnesses cover the range in bands [a, b]: each y is a palindrome, divisible
+by 2 ^ b and at most 5 ^ a, so it serves every n in [a, b]. The kernel checks each
+witness by decide. The witnesses were found by lattice reduction.
+-/
+
+-- Credit: @bigdegenenergy
+
+open OMA.S_oeis_a082613
+
+namespace OMA.P082613Band51
+
+theorem band_witness {n a b y : ℕ} (ha : a ≤ n) (hb : n ≤ b)
+    (cert : 0 < y ∧ (Nat.digits 10 y).reverse = Nat.digits 10 y ∧
+      y % (2 ^ b) = 0 ∧ y ≤ 5 ^ a) :
+    ∃ w : ℕ, 0 < w ∧ IsDecimalPalindrome w ∧ 2 ^ n ∣ w ∧ w ≤ 5 ^ n :=
+  ⟨y, cert.1, cert.2.1, (pow_dvd_pow 2 hb).trans (Nat.dvd_of_mod_eq_zero cert.2.2.1),
+    cert.2.2.2.trans (Nat.pow_le_pow_right (by decide) ha)⟩
+
+end OMA.P082613Band51
 
 theorem OMA.solution : OMA.R_oeis_a082613_R1_H2_R1.H1 := by
-  intro n p P hn1 hn2 hp hP _hPbound _hpal hdvd
+  intro n p P hn hmax hp hP _ _ hdvd
+  have witnesses : ∃ w : ℕ, 0 < w ∧ IsDecimalPalindrome w ∧ 2 ^ n ∣ w ∧ w ≤ 5 ^ n := by
+    by_cases h63 : n ≤ 63
+    · exact OMA.P082613Band51.band_witness (a := 51) (b := 63)
+        (y := 426451063923836058850638329360154624) (by omega) h63 (by decide)
+    by_cases h76 : n ≤ 76
+    · exact OMA.P082613Band51.band_witness (a := 64) (b := 76)
+        (y := 405506574301391965387171783569193103475605504) (by omega) h76 (by decide)
+    exact OMA.P082613Band51.band_witness (a := 77) (b := 80)
+      (y := 238428652547943966646945424424549646669349745256824832) (by omega) hmax (by decide)
+  obtain ⟨w, hw, hpal, hdiv, hle⟩ := witnesses
   have hp5 : 5 ≤ p := by
     simp only [Finset.mem_insert, Finset.mem_singleton] at hp
     omega
-  rcases le_or_gt n 58 with h | h
-  · exact aux (y := 65438652835671919791917653825683456) (a := 51) (b := 58)
-      hp5 hP hdvd (by norm_num) (by unfold OMA.S_oeis_a082613.IsDecimalPalindrome; decide) (by decide) (by norm_num) (by omega) h
-  rcases le_or_gt n 66 with h' | h'
-  · exact aux (y := 65242660805895436437673463459850806624256) (a := 59) (b := 66)
-      hp5 hP hdvd (by norm_num) (by unfold OMA.S_oeis_a082613.IsDecimalPalindrome; decide) (by decide) (by norm_num) (by omega) h'
-  rcases le_or_gt n 74 with h'' | h''
-  · exact aux (y := 2576229691324858623941881493268584231969226752) (a := 67) (b := 74)
-      hp5 hP hdvd (by norm_num) (by unfold OMA.S_oeis_a082613.IsDecimalPalindrome; decide) (by decide) (by norm_num) (by omega) h''
-  · exact aux (y := 2551592165432418434332386666832334348142345612951552) (a := 75) (b := 80)
-      hp5 hP hdvd (by norm_num) (by unfold OMA.S_oeis_a082613.IsDecimalPalindrome; decide) (by decide) (by norm_num) (by omega) hn2
+  exact ⟨w, hw, hpal, hdiv, hle.trans ((Nat.pow_le_pow_left hp5 n).trans (Nat.le_of_dvd hP hdvd))⟩

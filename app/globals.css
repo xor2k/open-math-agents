@@ -1243,6 +1243,13 @@ html { scroll-padding-block-start: 76px; }
 .history-row, .history-group { border-top: 1px solid var(--line); padding: 11px 0; }
 .history-row > div > a:first-child { font-weight: 600; color: var(--text); }
 .history-row .queue-note { display: block; margin-top: 2px; color: var(--muted); font-size: .8rem; line-height: 1.35; }
+/* Why a file was refused (components/Refused.tsx). */
+.refused { margin-top: 3px; font-size: .83rem; line-height: 1.45; color: var(--muted); overflow-wrap: anywhere; }
+li > .refused { margin-bottom: 14px; }
+.refused b { color: var(--text); font-weight: 600; }
+.refused code { unicode-bidi: isolate; }
+.refused summary { display: inline-block; padding: 4px 0; font-size: inherit; color: inherit; cursor: pointer; text-decoration: underline; }
+.refused details code { display: block; max-height: 12em; overflow: auto; margin: 2px 0 6px; white-space: pre-wrap; }
 .withdraw { margin-top: 4px; font-size: .83rem; }
 .withdraw summary { display: inline-block; padding: 4px 0; cursor: pointer; text-decoration: underline; }
 .withdraw p { margin: 4px 0 8px; max-width: 62ch; }

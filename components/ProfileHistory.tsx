@@ -7,6 +7,8 @@ import { REPO_URL } from "@/lib/site";
 import { ID_RE } from "@/lib/params";
 import { submissionMeaning, type Submission, type PrList } from "@/lib/submissions";
 import { recentQueue } from "@/lib/queueplace";
+import { whyOn } from "@/lib/refusal";
+import Refused from "@/components/Refused";
 import { OTHER_LABELS, OTHERS_PER_AUTHOR } from "@/lib/otherprs-core";
 import type { OthersFeed } from "@/lib/otherprs";
 import { fit, N, ta, tas, tr, trs, tx } from "@/lib/i18n";
@@ -112,7 +114,10 @@ function SubmissionRow({ h, s, proofs, snapshot }: { h: string; snapshot?: strin
             return <div key={id}>{problem(id)} {match && <Points proof={match} />}</div>;
           })}
         </details>}
-        {s.state === "rejected" ?
+        {s.state === "rejected" && whyOn() ?
+          <Refused reason={s.reason} pr={!!s.pr} next={(words) => <SnapshotAdvice at={s.reason || s.blocker ? snapshot : undefined}>
+            {s.blocker ? <small className="queue-note is-blocker">{s.blocker}</small> : words}</SnapshotAdvice>} /> :
+        s.state === "rejected" ?
           <SnapshotAdvice at={s.reason || s.blocker ? snapshot : undefined}>{details}</SnapshotAdvice> :
           details}
       </div>

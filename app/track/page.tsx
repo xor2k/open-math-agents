@@ -11,6 +11,8 @@ import { outcomeOf } from "@/lib/outcome";
 import { REPO_URL } from "@/lib/site";
 import { submitStore } from "@/lib/submitenv";
 import { isWithdrawn } from "@/lib/withdrawcore";
+import { whyOn } from "@/lib/refusal";
+import Refused from "@/components/Refused";
 import { redirect } from "next/navigation";
 import { fit, N, own, tr, tx } from "@/lib/i18n";
 import { receiptState } from "@/lib/receiptwords";
@@ -50,7 +52,9 @@ async function pull(pr: number) {
         <p {...tx("Statement accuracy still awaits confirmation.")} />}
     </> : <>
       <p {...tx(credit === undefined ? "Credit lookup unavailable." : "No ledger entry found. Check GitHub for merge status.")} />
-      {s && !other && (s.state === "rejected" ?
+      {s && !other && (s.state === "rejected" && whyOn() ?
+        <Refused reason={s.reason} pr next={(words) => <SnapshotAdvice at={!stale && credit !== undefined && (s.reason || s.blocker) ? at : undefined}>
+          {s.blocker ? <p {...own()}>{s.blocker}</p> : words}</SnapshotAdvice>} /> : s.state === "rejected" ?
         <SnapshotAdvice at={!stale && credit !== undefined && (s.reason || s.blocker) ? at : undefined}>
           {s.reason && <p {...own()}>{s.blocker ? <>The original rejection said <q>{s.reason}</q></> : s.reason}</p>}
           <p {...own()}>{s.blocker ?? submissionMeaning(s)}</p>
@@ -87,7 +91,8 @@ async function result(q: string) {
     {!sub.receipts.length && <p {...tx("No files received a receipt. Review intake exclusions below.")} />}
     <ol>{sub.receipts.filter(x => !r || r.seq === x.seq).map(x => <li key={x.seq}>
       <span {...tr("<a>Receipt {seq}</a> · {path} by @{who}", { a: `/r/${x.seq}` }, { seq: String(x.seq), path: x.path, who: x.handle })} />
-      <p><span {...tx("Received {date}", { date: utc(x.receivedAt) })} /> · {isWithdrawn(x.reason) ? <span {...fit(x.reason!, TAKEN_BACK)} /> : <><span {...receiptState(x.state ?? "received")} /> <span {...own()}>{x.reason}</span></>}</p>
+      <p><span {...tx("Received {date}", { date: utc(x.receivedAt) })} /> · {isWithdrawn(x.reason) ? <span {...fit(x.reason!, TAKEN_BACK)} /> : <><span {...receiptState(x.state ?? "received")} />{!(whyOn() && x.state === "rejected") && <> <span {...own()}>{x.reason}</span></>}</>}</p>
+      {whyOn() && x.state === "rejected" && !isWithdrawn(x.reason) && <Refused reason={x.reason} />}
       {x.landed && <a href={`${REPO_URL}/commit/${x.landed}`} {...tx("View landing commit")} />}
       {x.state === "queued" && <p {...tx("Filed {dur} ago. Wait for processing. No verdict time is available.", { dur: pendingFor(x.receivedAt, Date.now()) ?? "" })} />}
     </li>)}</ol>
