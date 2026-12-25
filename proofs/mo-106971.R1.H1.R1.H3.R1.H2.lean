@@ -9,354 +9,158 @@ of `TOP`.
 
 -- Credit: @GusEllerm
 
+noncomputable section
+
 open OMA.S_mo_106971
 open scoped Topology unitInterval
 
-namespace OMA.P_mo_106971_R1_H1_R1_H3_R1_H2
-
-noncomputable section
-
 local instance : TopologicalSpace TOP := OMA.S_mo_106971.instTopologicalSpaceTOP
-
-private lemma stdSimplex_coord_le_one {k : ℕ} (w : Delta k) (i : Fin (k + 1)) :
-    w.val i ≤ 1 := by
-  have hle : w.val i ≤ ∑ j : Fin (k + 1), w.val j :=
-    Finset.single_le_sum (fun j _ => w.property.1 j) (Finset.mem_univ i)
-  linarith [w.property.2]
-
-private lemma sum_castSucc_eq {n : ℕ} (w : Delta (n + 1)) :
-    (∑ i : Fin (n + 1), w.val i.castSucc) = 1 - w.val (Fin.last (n + 1)) := by
-  have h := w.property.2
-  rw [Fin.sum_univ_castSucc] at h
-  linarith
 
 private lemma stdSimplex_map_apply_eq {m k : ℕ} (f : Fin (m + 1) →o Fin (k + 1))
     (s : Delta m) (j : Fin (k + 1)) :
-    (stdSimplex.map f s).val j = ∑ i ∈ Finset.univ.filter (fun i => f i = j), s.val i := by
-  change (Finsupp.mapDomain f (Finsupp.equivFunOnFinite.symm s.val)) j = _
-  rw [Finsupp.mapDomain, Finsupp.sum_fintype _ _ (fun _ => by simp)]
-  rw [Finset.sum_filter]
-  simp [Finsupp.finsetSum_apply, Finsupp.single_apply, Finsupp.equivFunOnFinite]
-  rfl
+    (stdSimplex.map f s).val j = ∑ i ∈ Finset.univ.filter (fun i => f i = j), s.val i :=
+  FunOnFinite.linearMap_apply_apply ℝ ℝ f s.val j
 
 private lemma stdSimplex_map_apply_of_inj {m k : ℕ} (f : Fin (m + 1) →o Fin (k + 1))
     (hf : Function.Injective f) (s : Delta m) (i : Fin (m + 1)) :
     (stdSimplex.map f s).val (f i) = s.val i := by
-  rw [stdSimplex_map_apply_eq]
-  have hfilt : Finset.univ.filter (fun x => f x = f i) = {i} := by
-    ext x
-    simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton]
-    exact ⟨fun hx => hf hx, fun hx => hx ▸ rfl⟩
-  rw [hfilt, Finset.sum_singleton]
+  rw [stdSimplex_map_apply_eq, Finset.sum_filter]
+  simp [hf.eq_iff]
 
 private lemma stdSimplex_map_apply_zero {m k : ℕ} (f : Fin (m + 1) →o Fin (k + 1))
     (s : Delta m) (j : Fin (k + 1)) (hj : ∀ i, f i ≠ j) :
     (stdSimplex.map f s).val j = 0 := by
   rw [stdSimplex_map_apply_eq]
-  have hfilt : Finset.univ.filter (fun x => f x = j) = ∅ := by
-    ext x
-    simp [hj x]
-  rw [hfilt, Finset.sum_empty]
-
-private lemma stdSimplex_map_const_zero {n : ℕ} (s : Delta n) :
-    stdSimplex.map (OrderHom.const (Fin (n + 1)) (0 : Fin 1)) s =
-      (⟨fun _ => 1, fun _ => zero_le_one, by simp⟩ : Delta 0) := by
-  apply Subtype.ext
-  funext j
-  fin_cases j
-  rw [stdSimplex_map_apply_eq]
-  simpa using s.property.2
+  simp [hj]
 
 private def conePoint {n : ℕ} (τ : I) (s : Delta n) : Delta (n + 1) :=
-  ⟨Fin.snoc (fun i : Fin (n + 1) => (1 - (τ : ℝ)) * s.val i) (τ : ℝ), by
-    intro j
-    refine Fin.lastCases ?_ ?_ j
-    · simpa only [Fin.snoc_last] using τ.property.1
-    · intro i
-      simpa only [Fin.snoc_castSucc] using mul_nonneg (sub_nonneg.mpr τ.property.2) (s.property.1 i), by
+  ⟨Fin.snoc (fun i : Fin (n + 1) => (1 - (τ : ℝ)) * s.val i) (τ : ℝ), fun j => by
+    refine Fin.lastCases ?_ (fun i => ?_) j
+    · simpa only [Fin.snoc_last] using τ.2.1
+    · simpa only [Fin.snoc_castSucc] using mul_nonneg (sub_nonneg.2 τ.2.2) (s.2.1 i), by
     rw [Fin.sum_univ_castSucc]
-    simp only [Fin.snoc_castSucc, Fin.snoc_last, ← Finset.mul_sum, s.property.2]
+    simp only [Fin.snoc_castSucc, Fin.snoc_last, ← Finset.mul_sum, s.2.2]
     ring⟩
 
 private lemma continuous_conePoint {n : ℕ} :
     Continuous (fun p : I × Delta n => conePoint p.1 p.2) := by
   refine Continuous.subtype_mk (continuous_pi fun j => ?_) _
-  refine Fin.lastCases ?_ ?_ j
-  · simp only [Fin.snoc_last]
-    exact continuous_subtype_val.comp continuous_fst
-  · intro i
-    simp only [Fin.snoc_castSucc]
-    exact (continuous_const.sub (continuous_subtype_val.comp continuous_fst)).mul
+  refine Fin.lastCases ?_ (fun i => ?_) j <;> simp only [Fin.snoc_last, Fin.snoc_castSucc]
+  · fun_prop
+  · exact Continuous.mul (by fun_prop)
       ((continuous_apply i).comp (continuous_subtype_val.comp continuous_snd))
 
 private lemma conePoint_zero {n : ℕ} (s : Delta n) :
     conePoint 0 s = stdSimplex.map Fin.castSuccOrderEmb.toOrderHom s := by
-  apply Subtype.ext
-  funext j
-  refine Fin.lastCases ?_ ?_ j
+  refine Subtype.ext (funext fun j => Fin.lastCases ?_ (fun i => ?_) j)
   · rw [stdSimplex_map_apply_zero]
     · simp [conePoint]
-    · intro i; exact Fin.castSucc_ne_last i
-  · intro i
-    have h := stdSimplex_map_apply_of_inj Fin.castSuccOrderEmb.toOrderHom
-      (Fin.castSucc_injective (n + 1)) s i
-    simpa [conePoint] using h.symm
+    · exact fun i => Fin.castSucc_ne_last i
+  · simpa [conePoint] using (stdSimplex_map_apply_of_inj Fin.castSuccOrderEmb.toOrderHom
+      (Fin.castSucc_injective (n + 1)) s i).symm
 
-private lemma conePoint_one {n : ℕ} (s : Delta n) :
-    conePoint 1 s =
-      stdSimplex.map (OrderHom.const (Fin 1) (Fin.last (n + 1)))
-        (⟨fun _ => 1, fun _ => zero_le_one, by simp⟩ : Delta 0) := by
-  apply Subtype.ext
-  funext j
-  rw [stdSimplex_map_apply_eq]
-  refine Fin.lastCases ?_ ?_ j
-  · simp [conePoint]
-  · intro i
-    have hne : Fin.last (n + 1) ≠ i.castSucc := (Fin.castSucc_ne_last i).symm
-    simp [conePoint, hne]
-
-private lemma conePoint_mem_face {n : ℕ} (τ : I) (s : Delta n) (j : Fin (n + 1))
-    (hj : s.val j = 0) :
-    ∃ s' : Delta n,
-      conePoint τ s = stdSimplex.map (Fin.succAboveOrderEmb j.castSucc).toOrderHom s' := by
-  let f : Fin (n + 1) →o Fin (n + 2) := (Fin.succAboveOrderEmb j.castSucc).toOrderHom
-  let w := conePoint τ s
-  have hwj : w.val j.castSucc = 0 := by
-    simp [w, conePoint, hj]
-  let s' : Delta n :=
-    ⟨fun i => w.val (j.castSucc.succAbove i),
-      fun i => w.property.1 _, by
-        have hsum := w.property.2
-        rw [Fin.sum_univ_succAbove w.val j.castSucc, hwj, zero_add] at hsum
-        exact hsum⟩
-  refine ⟨s', ?_⟩
-  apply Subtype.ext
-  funext k
+private lemma mem_face {n : ℕ} (w : Delta (n + 1)) (j : Fin (n + 1))
+    (hj : w.val j.castSucc = 0) :
+    ∃ s, w = stdSimplex.map (Fin.succAboveOrderEmb j.castSucc).toOrderHom s := by
+  let s : Delta n := ⟨fun i => w.val (j.castSucc.succAbove i), fun i => w.2.1 _, by
+    rw [← w.2.2, Fin.sum_univ_succAbove _ j.castSucc, hj, zero_add]⟩
+  refine ⟨s, Subtype.ext (funext fun k => ?_)⟩
   by_cases hk : k = j.castSucc
   · subst hk
     rw [stdSimplex_map_apply_zero]
-    · exact hwj
-    · intro i; exact Fin.succAbove_ne j.castSucc i
+    · exact hj
+    · exact Fin.succAbove_ne j.castSucc
   · obtain ⟨i, rfl⟩ := Fin.exists_succAbove_eq hk
-    have h := stdSimplex_map_apply_of_inj f Fin.succAbove_right_injective s' i
-    exact h.symm
-
-end
-
-end OMA.P_mo_106971_R1_H1_R1_H3_R1_H2
+    exact (stdSimplex_map_apply_of_inj (Fin.succAboveOrderEmb j.castSucc).toOrderHom
+      Fin.succAbove_right_injective s i).symm
 
 theorem OMA.solution : OMA.R_mo_106971_R1_H1_R1_H3_R1.H2 := by
-  let _ : TopologicalSpace TOP := OMA.S_mo_106971.instTopologicalSpaceTOP
   unfold OMA.R_mo_106971_R1_H1_R1_H3_R1.H2
-  dsimp only
-  intro n _ u ψ hbd hu hnull
-  let r : Cells → Cells → Prop := fun a b =>
-    ∃ (m k : ℕ) (f : Fin (m + 1) →o Fin (k + 1)) (u : Family k) (t : Delta m),
-      a = ⟨m, ⟨fun s => u (stdSimplex.map f s), u.continuous.comp (stdSimplex.continuous_map f)⟩, t⟩ ∧
-      b = ⟨k, u, stdSimplex.map f t⟩
-  let T := Quot r
-  let e0 : Delta 0 := ⟨fun _ => 1, fun _ => zero_le_one, by simp⟩
-  let y0 : T := Quot.mk r ⟨0, ContinuousMap.const _ (Homeomorph.refl E), e0⟩
-  obtain ⟨F⟩ := hnull
-  let K : C(I × Delta n, TOP) :=
-    ⟨fun p => F.toHomotopy (p.1, ψ.symm p.2),
-      F.toHomotopy.continuous.comp (continuous_fst.prodMk (ψ.symm.continuous.comp continuous_snd))⟩
-  have hK0 : ∀ s : Delta n, K (0, s) = u s := fun s => by
-    change F.toHomotopy (0, ψ.symm s) = u s
-    rw [F.toHomotopy.apply_zero]
-    change u (ψ (ψ.symm s)) = u s
-    rw [ψ.apply_symm_apply]
-  have hK1 : ∀ s : Delta n, K (1, s) = Homeomorph.refl E := fun s => by
-    change F.toHomotopy (1, ψ.symm s) = Homeomorph.refl E
-    exact F.toHomotopy.apply_one (ψ.symm s)
-  have hKbd : ∀ (τ : I) (s : Delta n), (∃ j : Fin (n + 1), s.val j = 0) →
-      K (τ, s) = Homeomorph.refl E := by
-    intro τ s hs
-    have hmem : ψ.symm s ∈ Cube.boundary (Fin n) := by
-      rw [hbd]
-      simpa only [Homeomorph.apply_symm_apply] using hs
-    have hp : F.toHomotopy (τ, ψ.symm s) = (u.comp ⟨ψ, ψ.continuous⟩) (ψ.symm s) :=
-      F.prop' τ (ψ.symm s) hmem
-    change F.toHomotopy (τ, ψ.symm s) = Homeomorph.refl E
-    rw [hp]
-    change u (ψ (ψ.symm s)) = Homeomorph.refl E
-    rw [ψ.apply_symm_apply]
-    exact hu s hs
-  let toUnit (w : Delta (n + 1)) : I :=
-    ⟨w.val (Fin.last (n + 1)), w.property.1 _,
-      OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.stdSimplex_coord_le_one w _⟩
+  intro r T y0 n _ u ψ hbd hu ⟨F⟩
+  have key : ∀ {m k : ℕ} (f : Fin (m + 1) →o Fin (k + 1)) (V : Family k) (v : Family m) t,
+      (∀ s, v s = V (stdSimplex.map f s)) →
+        Quot.mk r ⟨m, v, t⟩ = Quot.mk r ⟨k, V, stdSimplex.map f t⟩ := by
+    intro m k f V v t h
+    obtain rfl : v = ⟨_, V.continuous.comp (stdSimplex.continuous_map f)⟩ := ContinuousMap.ext h
+    exact Quot.sound ⟨_, _, f, V, t, rfl, rfl⟩
+  let K : C(I × Delta n, TOP) := ⟨fun p => F (p.1, ψ.symm p.2), by fun_prop⟩
+  have hK0 : ∀ s, K (0, s) = u s := fun s => by simp [K]
+  have hK1 : ∀ s, K (1, s) = Homeomorph.refl E := fun s => by simp [K]
+  have hKbd : ∀ τ (s : Delta n), (∃ j, s.val j = 0) → K (τ, s) = Homeomorph.refl E :=
+    fun τ s hs => by
+      simpa [K, hu s hs] using F.eq_fst τ ((hbd (ψ.symm s)).2 (by simpa using hs))
+  let toUnit (w : Delta (n + 1)) : I := ⟨w.val (Fin.last _), mem_Icc_of_mem_stdSimplex w.2 _⟩
   let proj (w : Delta (n + 1)) (hw : w.val (Fin.last (n + 1)) ≠ 1) : Delta n :=
-    have hden_pos : 0 < 1 - w.val (Fin.last (n + 1)) :=
-      sub_pos.mpr (lt_of_le_of_ne (OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.stdSimplex_coord_le_one w _) hw)
+    have h : 0 < 1 - w.val (Fin.last (n + 1)) :=
+      sub_pos.2 (lt_of_le_of_ne (stdSimplex.le_one w _) hw)
     ⟨fun i => w.val i.castSucc / (1 - w.val (Fin.last (n + 1))),
-      fun i => div_nonneg (w.property.1 _) hden_pos.le, by
+      fun i => div_nonneg (w.2.1 _) h.le, by
         simp_rw [div_eq_mul_inv]
-        rw [← Finset.sum_mul, OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.sum_castSucc_eq,
-          mul_inv_cancel₀ hden_pos.ne']⟩
+        rw [← Finset.sum_mul, mul_inv_eq_one₀ h.ne']
+        linarith [w.2.2, Fin.sum_univ_castSucc w.val]⟩
   let Ufun : Delta (n + 1) → TOP := fun w =>
-    if hw : w.val (Fin.last (n + 1)) = 1 then
-      Homeomorph.refl E
-    else
-      K (toUnit w, proj w hw)
+    if hw : w.val (Fin.last (n + 1)) = 1 then Homeomorph.refl E else K (toUnit w, proj w hw)
   have hU_cont : Continuous Ufun := by
-    rw [continuous_iff_continuousAt]
-    intro w₀
+    have hc : ∀ i, Continuous fun w : Delta (n + 1) => w.val i :=
+      fun i => (continuous_apply i).comp continuous_subtype_val
+    have htu : Continuous toUnit := Continuous.subtype_mk (hc _) _
+    refine continuous_iff_continuousAt.2 fun w₀ => ?_
     by_cases hw₀ : w₀.val (Fin.last (n + 1)) = 1
-    · rw [ContinuousAt]
-      simp only [Ufun, dif_pos hw₀]
-      intro V hV
-      rw [Filter.mem_map]
-      obtain ⟨V', hV'sub, hV'open, hV'mem⟩ := mem_nhds_iff.mp hV
-      have hKV_open : IsOpen (K ⁻¹' V') := hV'open.preimage K.continuous
-      have htube_cov : ({(1 : I)} : Set I) ×ˢ (Set.univ : Set (Delta n)) ⊆ K ⁻¹' V' := by
-        rintro ⟨τ, s⟩ ⟨hτ, _⟩
-        rw [Set.mem_singleton_iff] at hτ
-        subst hτ
-        simpa [hK1 s] using hV'mem
-      obtain ⟨W, U_del, hWopen, _, h1W, hUsub, hWsub⟩ :=
-        generalized_tube_lemma isCompact_singleton isCompact_univ hKV_open htube_cov
-      have hW_mem : (1 : I) ∈ W := h1W rfl
-      have htoUnit_cont : Continuous toUnit :=
-        Continuous.subtype_mk ((continuous_apply (Fin.last (n + 1))).comp continuous_subtype_val) _
-      have hpre_open : IsOpen (toUnit ⁻¹' W) := hWopen.preimage htoUnit_cont
-      have hpre_mem : w₀ ∈ toUnit ⁻¹' W := by
-        change toUnit w₀ ∈ W
-        have : toUnit w₀ = 1 := Subtype.ext hw₀
-        rw [this]; exact hW_mem
-      refine Filter.mem_of_superset (hpre_open.mem_nhds hpre_mem) ?_
-      intro w hw
-      by_cases h1 : w.val (Fin.last (n + 1)) = 1
-      · simp only [Set.mem_preimage, dif_pos h1]
-        exact hV'sub hV'mem
-      · simp only [Set.mem_preimage, dif_neg h1]
-        exact hV'sub (hWsub (Set.mk_mem_prod hw (hUsub (Set.mem_univ (proj w h1)))))
+    · have h0 : toUnit w₀ = 1 := Subtype.ext hw₀
+      rw [ContinuousAt, show Ufun w₀ = _ from dif_pos hw₀]
+      refine Filter.tendsto_iff_forall_eventually_mem.2 fun V hV =>
+        ((htu.tendsto w₀).eventually (isCompact_univ.eventually_forall_of_forall_eventually
+          (P := fun τ s => K (τ, s) ∈ V) fun s _ =>
+            K.continuous.continuousAt.eventually_mem (by rwa [h0, hK1]))).mono fun w hw => ?_
+      dsimp only [Ufun]
+      split
+      exacts [mem_of_mem_nhds hV, hw _ trivial]
     · have hopen : IsOpen {w : Delta (n + 1) | w.val (Fin.last (n + 1)) ≠ 1} :=
-        isOpen_ne.preimage ((continuous_apply (Fin.last (n + 1))).comp continuous_subtype_val)
-      have htoUnit_cont : Continuous toUnit :=
-        Continuous.subtype_mk ((continuous_apply (Fin.last (n + 1))).comp continuous_subtype_val) _
-      have hcont_on : ContinuousOn Ufun {w : Delta (n + 1) | w.val (Fin.last (n + 1)) ≠ 1} := by
-        let proj' : {w : Delta (n + 1) | w.val (Fin.last (n + 1)) ≠ 1} → Delta n :=
-          fun w => proj w.1 w.2
-        have hproj'_cont : Continuous proj' := by
-          refine Continuous.subtype_mk (continuous_pi fun i => ?_) _
-          have hnum : Continuous fun w : {w : Delta (n + 1) | w.val (Fin.last (n + 1)) ≠ 1} =>
-              w.1.val i.castSucc :=
-            (continuous_apply i.castSucc).comp (continuous_subtype_val.comp continuous_subtype_val)
-          have hden : Continuous fun w : {w : Delta (n + 1) | w.val (Fin.last (n + 1)) ≠ 1} =>
-              1 - w.1.val (Fin.last (n + 1)) :=
-            continuous_const.sub ((continuous_apply (Fin.last (n + 1))).comp
-              (continuous_subtype_val.comp continuous_subtype_val))
-          refine hnum.div hden fun w => sub_ne_zero.mpr (Ne.symm w.2)
-        rw [continuousOn_iff_continuous_domRestrict]
-        have hcomp : Continuous fun w : {w : Delta (n + 1) | w.val (Fin.last (n + 1)) ≠ 1} =>
-            K (toUnit w.1, proj' w) :=
-          K.continuous.comp ((htoUnit_cont.comp continuous_subtype_val).prodMk hproj'_cont)
-        refine hcomp.congr fun w => ?_
-        simp only [Set.domRestrict_apply, Ufun, dif_neg w.2, proj']
-      exact hcont_on.continuousAt (hopen.mem_nhds hw₀)
+        isOpen_ne.preimage (hc _)
+      refine ContinuousOn.continuousAt ?_ (hopen.mem_nhds hw₀)
+      rw [continuousOn_iff_continuous_domRestrict]
+      refine Continuous.congr (f := fun w : {w : Delta (n + 1) | w.val (Fin.last (n + 1)) ≠ 1} =>
+        K (toUnit w, proj w w.2)) ?_ fun w => by simp only [Set.domRestrict_apply, Ufun, dif_neg w.2]
+      refine K.continuous.comp ((htu.comp continuous_subtype_val).prodMk
+        (Continuous.subtype_mk (continuous_pi fun i => ?_) _))
+      exact Continuous.div₀ ((hc _).comp continuous_subtype_val)
+        (continuous_const.sub ((hc _).comp continuous_subtype_val)) fun w => sub_ne_zero.2 (Ne.symm w.2)
   let U : Family (n + 1) := ⟨Ufun, hU_cont⟩
-  have hU_cone : ∀ (τ : I) (s : Delta n),
-      U (OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint τ s) = K (τ, s) := by
-    intro τ s
-    change Ufun (OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint τ s) = K (τ, s)
-    by_cases h1 : (OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint τ s).val (Fin.last (n + 1)) = 1
-    · simp only [Ufun, dif_pos h1]
-      have hτ1 : τ = 1 :=
-        Subtype.ext (by simpa [OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint] using h1)
-      rw [hτ1, hK1 s]
-    · simp only [Ufun, dif_neg h1]
-      congr 1
-      apply Prod.ext
-      · apply Subtype.ext
-        simp [toUnit, OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint]
-      · apply Subtype.ext
-        funext i
-        have hden : (1 : ℝ) - (τ : ℝ) ≠ 0 := by
-          intro h0
-          apply h1
-          simp only [OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint, Fin.snoc_last]
-          linarith
-        simp [proj, OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint, mul_div_cancel_left₀ _ hden]
+  have hU0 : ∀ s, U (conePoint 0 s) = u s := fun s => by
+    have h1 : (conePoint 0 s).val (Fin.last (n + 1)) ≠ 1 := by simp [conePoint]
+    rw [← hK0]
+    change Ufun (conePoint 0 s) = K (0, s)
+    simp only [Ufun, dif_neg h1]
+    congr 1
+    refine Prod.ext (Subtype.ext ?_) (Subtype.ext (funext fun i => ?_)) <;>
+      simp [toUnit, proj, conePoint]
+  have hUf : ∀ (j : Fin (n + 1)) s,
+      U (stdSimplex.map (Fin.succAboveOrderEmb j.castSucc).toOrderHom s) = Homeomorph.refl E :=
+    fun j s => by
+      change dite _ _ _ = _
+      split
+      · rfl
+      · exact hKbd _ _ ⟨j, div_eq_zero_iff.2 (.inl (by
+          rw [stdSimplex_map_apply_zero]; exact Fin.succAbove_ne j.castSucc))⟩
+  have hface : ∀ (w : Delta (n + 1)) j, w.val (Fin.castSucc j) = 0 →
+      Quot.mk r ⟨n + 1, U, w⟩ = y0 := by
+    intro w j hj
+    obtain ⟨s, rfl⟩ := mem_face w j hj
+    rw [← key _ U (.const _ (.refl E)) s fun s => (hUf j s).symm]
+    exact Quot.sound ⟨n, 0, OrderHom.const _ 0, .const _ (.refl E), s, rfl, by congr!; exact @Subsingleton.elim (stdSimplex ℝ (Fin 1)) _ _ _⟩
   let G : C(I × (I^Fin n), T) :=
-    ⟨fun p => Quot.mk r ⟨n + 1, U, OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint p.1 (ψ p.2)⟩,
-      continuous_quot_mk.comp (continuous_sigmaMk.comp
-        ((continuous_sigmaMk (i := U)).comp
-          (OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.continuous_conePoint.comp
-            (continuous_fst.prodMk (ψ.continuous.comp continuous_snd)))))⟩
-  have hG0 : ∀ t : I^Fin n,
-      G (0, t) = Quot.mk r ⟨n, u, ψ t⟩ := by
-    intro t
-    change Quot.mk r ⟨n + 1, U, OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint 0 (ψ t)⟩ =
-      Quot.mk r ⟨n, u, ψ t⟩
-    rw [OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint_zero]
-    have hpull : (⟨fun s => U (stdSimplex.map Fin.castSuccOrderEmb.toOrderHom s),
-        U.continuous.comp (stdSimplex.continuous_map Fin.castSuccOrderEmb.toOrderHom)⟩ : Family n) = u := by
-      refine ContinuousMap.ext fun s => ?_
-      change U (stdSimplex.map Fin.castSuccOrderEmb.toOrderHom s) = u s
-      rw [← OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint_zero, hU_cone 0 s, hK0 s]
-    symm
-    refine Quot.sound ?_
-    refine ⟨n, n + 1, Fin.castSuccOrderEmb.toOrderHom, U, ψ t, ?_, rfl⟩
-    rw [hpull]
-  have hG1 : ∀ t : I^Fin n, G (1, t) = y0 := by
-    intro t
-    change Quot.mk r ⟨n + 1, U, OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint 1 (ψ t)⟩ = y0
-    rw [OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint_one]
-    let fLast : Fin 1 →o Fin (n + 2) := OrderHom.const (Fin 1) (Fin.last (n + 1))
-    have hpull : (⟨fun s => U (stdSimplex.map fLast s),
-        U.continuous.comp (stdSimplex.continuous_map fLast)⟩ : Family 0) =
-        ContinuousMap.const _ (Homeomorph.refl E) := by
-      refine ContinuousMap.ext fun s => ?_
-      have hs : s = e0 := by
-        apply Subtype.ext; funext j; fin_cases j; simpa [e0] using s.property.2
-      subst hs
-      change Ufun (stdSimplex.map fLast e0) = Homeomorph.refl E
-      have hlast : (stdSimplex.map fLast e0).val (Fin.last (n + 1)) = 1 := by
-        rw [OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.stdSimplex_map_apply_eq]
-        simp [fLast, e0]
-      simp [Ufun, hlast]
-    symm
-    refine Quot.sound ?_
-    refine ⟨0, n + 1, fLast, U, e0, ?_, rfl⟩
-    rw [hpull]
-  have hGbd : ∀ (τ : I) (t : I^Fin n), t ∈ Cube.boundary (Fin n) → G (τ, t) = y0 := by
-    intro τ t ht
-    obtain ⟨j, hj⟩ := (hbd t).mp ht
-    obtain ⟨s', hs'⟩ := OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint_mem_face τ (ψ t) j hj
-    let fFace : Fin (n + 1) →o Fin (n + 2) := (Fin.succAboveOrderEmb j.castSucc).toOrderHom
-    have hpull : (⟨fun s => U (stdSimplex.map fFace s),
-        U.continuous.comp (stdSimplex.continuous_map fFace)⟩ : Family n) =
-        ContinuousMap.const _ (Homeomorph.refl E) := by
-      refine ContinuousMap.ext fun s => ?_
-      change Ufun (stdSimplex.map fFace s) = Homeomorph.refl E
-      by_cases h1 : (stdSimplex.map fFace s).val (Fin.last (n + 1)) = 1
-      · simp [Ufun, h1]
-      · simp only [Ufun, dif_neg h1]
-        apply hKbd
-        refine ⟨j, ?_⟩
-        change (stdSimplex.map fFace s).val j.castSucc /
-            (1 - (stdSimplex.map fFace s).val (Fin.last (n + 1))) = 0
-        have hzero : (stdSimplex.map fFace s).val j.castSucc = 0 :=
-          OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.stdSimplex_map_apply_zero fFace s j.castSucc
-            (fun i => Fin.succAbove_ne j.castSucc i)
-        rw [hzero, zero_div]
-    have hstep1 : G (τ, t) = Quot.mk r ⟨n, ContinuousMap.const _ (Homeomorph.refl E), s'⟩ := by
-      change Quot.mk r ⟨n + 1, U, OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.conePoint τ (ψ t)⟩ = _
-      rw [hs']
-      symm
-      refine Quot.sound ?_
-      refine ⟨n, n + 1, fFace, U, s', ?_, rfl⟩
-      rw [hpull]
-    have hstep2 : Quot.mk r ⟨n, ContinuousMap.const _ (Homeomorph.refl E), s'⟩ = y0 := by
-      let fCol : Fin (n + 1) →o Fin 1 := OrderHom.const (Fin (n + 1)) (0 : Fin 1)
-      have he0 : stdSimplex.map fCol s' = e0 :=
-        OMA.P_mo_106971_R1_H1_R1_H3_R1_H2.stdSimplex_map_const_zero s'
-      rw [show y0 = Quot.mk r ⟨0, ContinuousMap.const _ (Homeomorph.refl E), stdSimplex.map fCol s'⟩
-        by rw [he0]]
-      refine Quot.sound ?_
-      refine ⟨n, 0, fCol, ContinuousMap.const _ (Homeomorph.refl E), s', rfl, rfl⟩
-    exact hstep1.trans hstep2
-  refine ⟨{
-    toHomotopy := ⟨G, hG0, hG1⟩
-    prop' := fun τ t ht => (hGbd τ t ht).trans ((hGbd 0 t ht).symm.trans (hG0 t))
-  }⟩
+    ⟨fun p => Quot.mk r ⟨n + 1, U, conePoint p.1 (ψ p.2)⟩,
+      continuous_quot_mk.comp (continuous_sigmaMk.comp ((continuous_sigmaMk (i := U)).comp
+        (continuous_conePoint.comp (continuous_fst.prodMk (ψ.continuous.comp continuous_snd)))))⟩
+  have hG0 : ∀ t, G (0, t) = Quot.mk r ⟨n, u, ψ t⟩ := fun t => by
+    show Quot.mk r ⟨n + 1, U, conePoint 0 (ψ t)⟩ = _
+    rw [conePoint_zero]
+    exact (key _ U u _ fun s => by rw [← conePoint_zero, hU0]).symm
+  have hGbd : ∀ τ t, t ∈ Cube.boundary (Fin n) → G (τ, t) = y0 := fun τ t ht => by
+    obtain ⟨j, hj⟩ := (hbd t).1 ht
+    exact hface _ j (by simp [conePoint, hj])
+  exact ⟨{
+    toHomotopy := ⟨G, hG0, fun t => hface _ 0 (by simp only [conePoint, Fin.snoc_castSucc]; simp)⟩
+    prop' := fun τ t ht => (hGbd τ t ht).trans ((hGbd 0 t ht).symm.trans (hG0 t)) }⟩
+
+end
