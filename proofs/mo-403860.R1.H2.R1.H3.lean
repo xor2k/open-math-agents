@@ -1,52 +1,40 @@
 import OMAReductions.R_mo_403860_R1_H2_R1
+import Mathlib
 
+-- Credit: @bigdegenenergy
 /-!
-# Proof of `mo-403860.R1.H2.R1.H3`
-
-We prove that `Turing.TM2ComputableInPolyTime id id` on `List Bool → List Bool` is closed under
-1-bit tagged conditional composition: given polynomial-time TM2 machines for `prep` and `step`, we
-construct a combined `FinTM2` that simulates `prep` on its disjoint stack space, pops the leading
-tag bit of `prep s`, halts with empty output on `[]`, reverses twice to copy the tail directly to
-the output stack on `false :: rest`, and reverses twice onto the input stack of `step` before
-simulating `step` on `true :: rest`.
-
-A static bound on the maximum number of `push` instructions per statement bounds `(prep s).length`
-by a polynomial `L` in `s.length`, yielding a polynomial total runtime `P + 2 * L + 3 + Q ∘ L`.
+Proof of OMA.R_mo_403860_R1_H2_R1.H3: closure of TM2ComputableInPolyTime under
+1-bit tagged conditional composition.
 -/
-
-namespace MO403860H3Proof
 
 open Turing StateTransition
 
-private lemma iterate_bind_none {α : Type*} (f : α → Option α) :
-    ∀ n : ℕ, (flip bind f)^[n] none = none
-  | 0 => rfl
-  | n + 1 => by
-    rw [Function.iterate_succ_apply]
-    exact iterate_bind_none f n
+namespace OMA.P_mo_403860_R1_H2_R1_H3
 
-private lemma polynomial_eval_mono (p : Polynomial ℕ) {a b : ℕ} (hab : a ≤ b) :
-    p.eval a ≤ p.eval b := by
-  rw [Polynomial.eval_eq_sum_range, Polynomial.eval_eq_sum_range]
-  refine Finset.sum_le_sum fun i _ => ?_
-  exact Nat.mul_le_mul_left _ (Nat.pow_le_pow_left hab i)
+noncomputable section
 
-private def pushCount {K : Type*} {Γ : K → Type*} {Λ σ : Type*} :
+section Helpers
+
+lemma cfg_ext {K : Type} {Γ : K → Type} {Λ σ : Type} {c₁ c₂ : TM2.Cfg Γ Λ σ}
+    (hl : c₁.l = c₂.l) (hv : c₁.var = c₂.var) (hs : c₁.stk = c₂.stk) : c₁ = c₂ := by
+  cases c₁; cases c₂; cases hl; cases hv; cases hs; rfl
+
+def stmtPushBound {K : Type} {Γ : K → Type} {Λ σ : Type} :
     TM2.Stmt Γ Λ σ → ℕ
-  | .push _ _ q => 1 + pushCount q
-  | .peek _ _ q => pushCount q
-  | .pop _ _ q => pushCount q
-  | .load _ q => pushCount q
-  | .branch _ q₁ q₂ => max (pushCount q₁) (pushCount q₂)
+  | .push _ _ q => stmtPushBound q + 1
+  | .peek _ _ q => stmtPushBound q
+  | .pop _ _ q => stmtPushBound q
+  | .load _ q => stmtPushBound q
+  | .branch _ q₁ q₂ => max (stmtPushBound q₁) (stmtPushBound q₂)
   | .goto _ => 0
   | .halt => 0
 
-private lemma stepAux_stk_length_le {K : Type*} [DecidableEq K] {Γ : K → Type*} {Λ σ : Type*}
+lemma stepAux_stk_length_le {K : Type} [DecidableEq K] {Γ : K → Type} {Λ σ : Type}
     (q : TM2.Stmt Γ Λ σ) (v : σ) (S : ∀ k, List (Γ k)) (k : K) :
-    ((TM2.stepAux q v S).stk k).length ≤ (S k).length + pushCount q := by
+    ((TM2.stepAux q v S).stk k).length ≤ (S k).length + stmtPushBound q := by
   induction q generalizing v S with
   | push k' f q ih =>
-    simp only [TM2.stepAux, pushCount]
+    simp only [TM2.stepAux, stmtPushBound]
     have h1 := ih v (Function.update S k' (f v :: S k'))
     have h2 : (Function.update S k' (f v :: S k') k).length ≤ (S k).length + 1 := by
       by_cases hk : k = k'
@@ -54,1096 +42,872 @@ private lemma stepAux_stk_length_le {K : Type*} [DecidableEq K] {Γ : K → Type
       · simp [Function.update_of_ne hk]
     omega
   | peek k' f q ih =>
-    simp only [TM2.stepAux, pushCount]
+    simp only [TM2.stepAux, stmtPushBound]
     exact ih (f v (S k').head?) S
   | pop k' f q ih =>
-    simp only [TM2.stepAux, pushCount]
+    simp only [TM2.stepAux, stmtPushBound]
     have h1 := ih (f v (S k').head?) (Function.update S k' (S k').tail)
     have h2 : (Function.update S k' (S k').tail k).length ≤ (S k).length := by
       by_cases hk : k = k'
       · subst hk; simp
       · simp [Function.update_of_ne hk]
     omega
-  | load a q ih =>
-    simp only [TM2.stepAux, pushCount]
-    exact ih (a v) S
+  | load f q ih =>
+    simp only [TM2.stepAux, stmtPushBound]
+    exact ih (f v) S
   | branch f q₁ q₂ ih₁ ih₂ =>
-    simp only [TM2.stepAux, pushCount]
+    simp only [TM2.stepAux, stmtPushBound]
     cases f v
     · simp only [Bool.cond_false]
-      exact (ih₂ v S).trans (Nat.add_le_add_left (le_max_right _ _) _)
+      have h := ih₂ v S
+      have hm : stmtPushBound q₂ ≤ max (stmtPushBound q₁) (stmtPushBound q₂) := le_max_right _ _
+      omega
     · simp only [Bool.cond_true]
-      exact (ih₁ v S).trans (Nat.add_le_add_left (le_max_left _ _) _)
+      have h := ih₁ v S
+      have hm : stmtPushBound q₁ ≤ max (stmtPushBound q₁) (stmtPushBound q₂) := le_max_left _ _
+      omega
   | goto f =>
-    simp [TM2.stepAux, pushCount]
+    simp [TM2.stepAux, stmtPushBound]
   | halt =>
-    simp [TM2.stepAux, pushCount]
+    simp [TM2.stepAux, stmtPushBound]
 
-private def maxPush (M : FinTM2) : ℕ :=
-  letI : Fintype M.Λ := M.ΛFin
-  Finset.univ.sup fun l : M.Λ => pushCount (M.m l)
+def tmPushBound (tm : FinTM2) : ℕ :=
+  letI := tm.ΛFin
+  Finset.univ.sup (fun l : tm.Λ => stmtPushBound (tm.m l))
 
-private lemma pushCount_le_maxPush (M : FinTM2) (l : M.Λ) :
-    pushCount (M.m l) ≤ maxPush M := by
-  exact @Finset.le_sup ℕ M.Λ _ _ (@Finset.univ M.Λ M.ΛFin) (fun l : M.Λ => pushCount (M.m l)) l
-    (@Finset.mem_univ M.Λ M.ΛFin l)
-
-private lemma iterate_step_stk_length_le (M : FinTM2) (k : M.K) :
-    ∀ (n : ℕ) (c c' : M.Cfg),
-      (flip bind M.step)^[n] (some c) = some c' →
-      (c'.stk k).length ≤ (c.stk k).length + maxPush M * n
-  | 0, c, c', h => by
-    simp only [Function.iterate_zero, id_eq, Option.some.injEq] at h
-    subst h; simp
-  | n + 1, ⟨cl, cv, cs⟩, c', h => by
-    rw [Function.iterate_succ_apply] at h
-    cases cl with
-    | none =>
-      change (flip bind M.step)^[n] none = some c' at h
-      rw [iterate_bind_none] at h
-      exact absurd h (by simp)
+lemma step_stk_length_le (tm : FinTM2) (c c' : tm.Cfg) (h : tm.step c = some c') (k : tm.K) :
+    (c'.stk k).length ≤ (c.stk k).length + tmPushBound tm := by
+  cases c with
+  | mk l v S =>
+    cases l with
+    | none => simp [FinTM2.step, TM2.step] at h
     | some l =>
-      change (flip bind M.step)^[n] (some (TM2.stepAux (M.m l) cv cs)) = some c' at h
-      have ih := iterate_step_stk_length_le M k n (TM2.stepAux (M.m l) cv cs) c' h
-      have h1 := stepAux_stk_length_le (M.m l) cv cs k
-      have h2 := pushCount_le_maxPush M l
-      have hmul : maxPush M * (n + 1) = maxPush M * n + maxPush M := by ring
+      simp only [FinTM2.step, TM2.step] at h
+      cases h
+      have h1 := stepAux_stk_length_le (tm.m l) v S k
+      have h2 : stmtPushBound (tm.m l) ≤ tmPushBound tm := by
+        let := tm.ΛFin
+        exact Finset.le_sup (f := fun l : tm.Λ => stmtPushBound (tm.m l)) (Finset.mem_univ l)
       dsimp only
       omega
 
-private abbrev CombK (M₁ M₂ : FinTM2) : Type := M₁.K ⊕ M₂.K ⊕ Unit
+lemma iterate_step_stk_length_le (tm : FinTM2) (t : ℕ) (c c' : tm.Cfg)
+    (h : (flip bind tm.step)^[t] (some c) = some c') (k : tm.K) :
+    (c'.stk k).length ≤ (c.stk k).length + tmPushBound tm * t := by
+  induction t generalizing c' with
+  | zero =>
+    simp only [Function.iterate_zero_apply, Option.some.injEq] at h
+    subst h
+    simp
+  | succ t ih =>
+    rw [Function.iterate_succ_apply'] at h
+    cases ht : (flip bind tm.step)^[t] (some c) with
+    | none =>
+      rw [ht] at h
+      dsimp only [flip, bind, Option.bind] at h
+      cases h
+    | some cm =>
+      rw [ht] at h
+      dsimp only [flip, bind, Option.bind] at h
+      have h1 := ih cm ht
+      have h2 := step_stk_length_le tm cm c' h k
+      have hm : tmPushBound tm * (t + 1) = tmPushBound tm * t + tmPushBound tm := by ring
+      omega
 
-private def combΓ (M₁ M₂ : FinTM2) : CombK M₁ M₂ → Type
-  | Sum.inl k => M₁.Γ k
-  | Sum.inr (Sum.inl k) => M₂.Γ k
-  | Sum.inr (Sum.inr ()) => Bool
+lemma initList_stk_length_le (tm : FinTM2) (s : List (tm.Γ tm.k₀)) (k : tm.K) :
+    ((initList tm s).stk k).length ≤ s.length := by
+  let := tm.kDecidableEq
+  simp only [initList]
+  split_ifs with hk
+  · subst hk; simp
+  · simp
 
-private abbrev CombΛ (M₁ M₂ : FinTM2) : Type := M₁.Λ ⊕ M₂.Λ ⊕ Fin 5
+lemma poly_eval_mono (p : Polynomial ℕ) {a b : ℕ} (h : a ≤ b) : p.eval a ≤ p.eval b := by
+  rw [Polynomial.eval_eq_sum, Polynomial.eval_eq_sum]
+  exact Finset.sum_le_sum fun e _ => Nat.mul_le_mul_left _ (Nat.pow_le_pow_left h e)
 
-private abbrev Combσ (M₁ M₂ : FinTM2) : Type := M₁.σ × M₂.σ × Option Bool
+inductive GlueLabel
+  | head
+  | revFalse
+  | moveFalse
+  | revTrue
+  | moveTrue
+  deriving DecidableEq
 
-private abbrev lblDispatch : Fin 5 := 0
-private abbrev lblRevFalse : Fin 5 := 1
-private abbrev lblCopyToOut : Fin 5 := 2
-private abbrev lblRevTrue : Fin 5 := 3
-private abbrev lblCopyToIn2 : Fin 5 := 4
+instance : Fintype GlueLabel where
+  elems := {.head, .revFalse, .moveFalse, .revTrue, .moveTrue}
+  complete x := by cases x <;> simp
 
-private def lift1 (M₁ M₂ : FinTM2) :
-    TM2.Stmt M₁.Γ M₁.Λ M₁.σ → TM2.Stmt (combΓ M₁ M₂) (CombΛ M₁ M₂) (Combσ M₁ M₂)
-  | .push k f q => .push (Sum.inl k) (fun st => f st.1) (lift1 M₁ M₂ q)
-  | .peek k f q => .peek (Sum.inl k) (fun st o => (f st.1 o, st.2.1, st.2.2)) (lift1 M₁ M₂ q)
-  | .pop k f q => .pop (Sum.inl k) (fun st o => (f st.1 o, st.2.1, st.2.2)) (lift1 M₁ M₂ q)
-  | .load a q => .load (fun st => (a st.1, st.2.1, st.2.2)) (lift1 M₁ M₂ q)
-  | .branch f q₁ q₂ => .branch (fun st => f st.1) (lift1 M₁ M₂ q₁) (lift1 M₁ M₂ q₂)
-  | .goto f => .goto (fun st => Sum.inl (f st.1))
-  | .halt => .goto (fun _ => Sum.inr (Sum.inr lblDispatch))
+end Helpers
 
-private def lift2 (M₁ M₂ : FinTM2) :
-    TM2.Stmt M₂.Γ M₂.Λ M₂.σ → TM2.Stmt (combΓ M₁ M₂) (CombΛ M₁ M₂) (Combσ M₁ M₂)
-  | .push k f q => .push (Sum.inr (Sum.inl k)) (fun st => f st.2.1) (lift2 M₁ M₂ q)
-  | .peek k f q => .peek (Sum.inr (Sum.inl k)) (fun st o => (st.1, f st.2.1 o, st.2.2)) (lift2 M₁ M₂ q)
-  | .pop k f q => .pop (Sum.inr (Sum.inl k)) (fun st o => (st.1, f st.2.1 o, st.2.2)) (lift2 M₁ M₂ q)
-  | .load a q => .load (fun st => (st.1, a st.2.1, st.2.2)) (lift2 M₁ M₂ q)
-  | .branch f q₁ q₂ => .branch (fun st => f st.2.1) (lift2 M₁ M₂ q₁) (lift2 M₁ M₂ q₂)
-  | .goto f => .goto (fun st => Sum.inr (Sum.inl (f st.2.1)))
+section DispatchMachine
+
+variable {norm step : List Bool → List Bool}
+
+abbrev DK (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step) : Type :=
+  h1.tm.K ⊕ h2.tm.K ⊕ Unit
+
+abbrev DΓ (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step) :
+    DK h1 h2 → Type
+  | .inl k => h1.tm.Γ k
+  | .inr (.inl k) => h2.tm.Γ k
+  | .inr (.inr ()) => Bool
+
+abbrev DΛ (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step) : Type :=
+  h1.tm.Λ ⊕ h2.tm.Λ ⊕ GlueLabel
+
+abbrev Dσ (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step) : Type :=
+  h1.tm.σ × h2.tm.σ × Option Bool
+
+def liftStmt1 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step) :
+    TM2.Stmt h1.tm.Γ h1.tm.Λ h1.tm.σ → TM2.Stmt (DΓ h1 h2) (DΛ h1 h2) (Dσ h1 h2)
+  | .push k f q => .push (.inl k) (fun s => f s.1) (liftStmt1 h1 h2 q)
+  | .peek k f q => .peek (.inl k) (fun s o => (f s.1 o, s.2)) (liftStmt1 h1 h2 q)
+  | .pop k f q => .pop (.inl k) (fun s o => (f s.1 o, s.2)) (liftStmt1 h1 h2 q)
+  | .load f q => .load (fun s => (f s.1, s.2)) (liftStmt1 h1 h2 q)
+  | .branch f q₁ q₂ => .branch (fun s => f s.1) (liftStmt1 h1 h2 q₁) (liftStmt1 h1 h2 q₂)
+  | .goto f => .goto (fun s => .inl (f s.1))
+  | .halt => .goto (fun _ => .inr (.inr .head))
+
+def liftStmt2 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step) :
+    TM2.Stmt h2.tm.Γ h2.tm.Λ h2.tm.σ → TM2.Stmt (DΓ h1 h2) (DΛ h1 h2) (Dσ h1 h2)
+  | .push k f q => .push (.inr (.inl k)) (fun s => f s.2.1) (liftStmt2 h1 h2 q)
+  | .peek k f q => .peek (.inr (.inl k)) (fun s o => (s.1, f s.2.1 o, s.2.2)) (liftStmt2 h1 h2 q)
+  | .pop k f q => .pop (.inr (.inl k)) (fun s o => (s.1, f s.2.1 o, s.2.2)) (liftStmt2 h1 h2 q)
+  | .load f q => .load (fun s => (s.1, f s.2.1, s.2.2)) (liftStmt2 h1 h2 q)
+  | .branch f q₁ q₂ => .branch (fun s => f s.2.1) (liftStmt2 h1 h2 q₁) (liftStmt2 h1 h2 q₂)
+  | .goto f => .goto (fun s => .inr (.inl (f s.2.1)))
   | .halt => .halt
 
-private def combProg {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step) :
-    CombΛ P.tm Q.tm → TM2.Stmt (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-  | Sum.inl l => lift1 P.tm Q.tm (P.tm.m l)
-  | Sum.inr (Sum.inl l) => lift2 P.tm Q.tm (Q.tm.m l)
-  | Sum.inr (Sum.inr ⟨0, _⟩) =>
-    .pop (Sum.inl P.tm.k₁) (fun st o => (st.1, st.2.1, o.map P.outputAlphabet))
-      (.branch (fun st => st.2.2.isSome)
-        (.branch (fun st => st.2.2.getD false)
-          (.load (fun st => (st.1, st.2.1, none))
-            (.goto (fun _ => Sum.inr (Sum.inr lblRevTrue))))
-          (.load (fun st => (st.1, st.2.1, none))
-            (.goto (fun _ => Sum.inr (Sum.inr lblRevFalse)))))
-        .halt)
-  | Sum.inr (Sum.inr ⟨1, _⟩) =>
-    .pop (Sum.inl P.tm.k₁) (fun st o => (st.1, st.2.1, o.map P.outputAlphabet))
-      (.branch (fun st => st.2.2.isSome)
-        (.push (Sum.inr (Sum.inr ())) (fun st => st.2.2.getD false)
-          (.load (fun st => (st.1, st.2.1, none))
-            (.goto (fun _ => Sum.inr (Sum.inr lblRevFalse)))))
-        (.goto (fun _ => Sum.inr (Sum.inr lblCopyToOut))))
-  | Sum.inr (Sum.inr ⟨2, _⟩) =>
-    .pop (Sum.inr (Sum.inr ())) (fun st o => (st.1, st.2.1, o))
-      (.branch (fun st => st.2.2.isSome)
-        (.push (Sum.inr (Sum.inl Q.tm.k₁))
-          (fun st => Q.outputAlphabet.invFun (st.2.2.getD false))
-          (.load (fun st => (st.1, st.2.1, none))
-            (.goto (fun _ => Sum.inr (Sum.inr lblCopyToOut)))))
-        .halt)
-  | Sum.inr (Sum.inr ⟨3, _⟩) =>
-    .pop (Sum.inl P.tm.k₁) (fun st o => (st.1, st.2.1, o.map P.outputAlphabet))
-      (.branch (fun st => st.2.2.isSome)
-        (.push (Sum.inr (Sum.inr ())) (fun st => st.2.2.getD false)
-          (.load (fun st => (st.1, st.2.1, none))
-            (.goto (fun _ => Sum.inr (Sum.inr lblRevTrue)))))
-        (.goto (fun _ => Sum.inr (Sum.inr lblCopyToIn2))))
-  | Sum.inr (Sum.inr ⟨4, _⟩) =>
-    .pop (Sum.inr (Sum.inr ())) (fun st o => (st.1, st.2.1, o))
-      (.branch (fun st => st.2.2.isSome)
-        (.push (Sum.inr (Sum.inl Q.tm.k₀))
-          (fun st => Q.inputAlphabet.invFun (st.2.2.getD false))
-          (.load (fun st => (st.1, st.2.1, none))
-            (.goto (fun _ => Sum.inr (Sum.inr lblCopyToIn2)))))
-        (.goto (fun _ => Sum.inr (Sum.inl Q.tm.main))))
+def prog (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step) :
+    DΛ h1 h2 → TM2.Stmt (DΓ h1 h2) (DΛ h1 h2) (Dσ h1 h2)
+  | .inl l => liftStmt1 h1 h2 (h1.tm.m l)
+  | .inr (.inl l) => liftStmt2 h1 h2 (h2.tm.m l)
+  | .inr (.inr .head) =>
+      .pop (.inl h1.tm.k₁) (fun s o => (s.1, s.2.1, o.map h1.outputAlphabet))
+        (.branch (fun s => s.2.2.isNone)
+          (.load (fun s => (s.1, s.2.1, none)) .halt)
+          (.branch (fun s => s.2.2.getD false)
+            (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inr .revTrue))))
+            (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inr .revFalse))))))
+  | .inr (.inr .revFalse) =>
+      .pop (.inl h1.tm.k₁) (fun s o => (s.1, s.2.1, o.map h1.outputAlphabet))
+        (.branch (fun s => s.2.2.isSome)
+          (.push (.inr (.inr ())) (fun s => s.2.2.getD false)
+            (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inr .revFalse)))))
+          (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inr .moveFalse)))))
+  | .inr (.inr .moveFalse) =>
+      .pop (.inr (.inr ())) (fun s o => (s.1, s.2.1, o))
+        (.branch (fun s => s.2.2.isSome)
+          (.push (.inr (.inl h2.tm.k₁)) (fun s => h2.outputAlphabet.invFun (s.2.2.getD false))
+            (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inr .moveFalse)))))
+          (.load (fun s => (s.1, s.2.1, none)) .halt))
+  | .inr (.inr .revTrue) =>
+      .pop (.inl h1.tm.k₁) (fun s o => (s.1, s.2.1, o.map h1.outputAlphabet))
+        (.branch (fun s => s.2.2.isSome)
+          (.push (.inr (.inr ())) (fun s => s.2.2.getD false)
+            (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inr .revTrue)))))
+          (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inr .moveTrue)))))
+  | .inr (.inr .moveTrue) =>
+      .pop (.inr (.inr ())) (fun s o => (s.1, s.2.1, o))
+        (.branch (fun s => s.2.2.isSome)
+          (.push (.inr (.inl h2.tm.k₀)) (fun s => h2.inputAlphabet.invFun (s.2.2.getD false))
+            (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inr .moveTrue)))))
+          (.load (fun s => (s.1, s.2.1, none)) (.goto (fun _ => .inr (.inl h2.tm.main)))))
 
-private abbrev combTM {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step) : FinTM2 where
-  K := CombK P.tm Q.tm
-  kDecidableEq := @instDecidableEqSum _ _ P.tm.kDecidableEq
-    (@instDecidableEqSum _ _ Q.tm.kDecidableEq inferInstance)
-  kFin := @instFintypeSum _ _ P.tm.kFin (@instFintypeSum _ _ Q.tm.kFin inferInstance)
-  k₀ := Sum.inl P.tm.k₀
-  k₁ := Sum.inr (Sum.inl Q.tm.k₁)
-  Γ := combΓ P.tm Q.tm
-  Λ := CombΛ P.tm Q.tm
-  main := Sum.inl P.tm.main
-  ΛFin := @instFintypeSum _ _ P.tm.ΛFin (@instFintypeSum _ _ Q.tm.ΛFin inferInstance)
-  σ := Combσ P.tm Q.tm
-  initialState := (P.tm.initialState, Q.tm.initialState, none)
-  σFin := @instFintypeProd _ _ P.tm.σFin (@instFintypeProd _ _ Q.tm.σFin inferInstance)
-  Γk₀Fin := P.tm.Γk₀Fin
-  m := combProg P Q
+abbrev dispatchTM (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step) :
+    FinTM2 where
+  K := DK h1 h2
+  kDecidableEq :=
+    letI := h1.tm.kDecidableEq
+    letI := h2.tm.kDecidableEq
+    inferInstance
+  kFin :=
+    letI := h1.tm.kFin
+    letI := h2.tm.kFin
+    inferInstance
+  k₀ := .inl h1.tm.k₀
+  k₁ := .inr (.inl h2.tm.k₁)
+  Γ := DΓ h1 h2
+  Λ := DΛ h1 h2
+  main := .inl h1.tm.main
+  ΛFin :=
+    letI := h1.tm.ΛFin
+    letI := h2.tm.ΛFin
+    inferInstance
+  σ := Dσ h1 h2
+  initialState := (h1.tm.initialState, h2.tm.initialState, none)
+  σFin :=
+    letI := h1.tm.σFin
+    letI := h2.tm.σFin
+    inferInstance
+  Γk₀Fin := h1.tm.Γk₀Fin
+  m := prog h1 h2
 
-private def embedStk1 (M₁ M₂ : FinTM2) (S : ∀ k, List (M₁.Γ k)) :
-    ∀ k : CombK M₁ M₂, List (combΓ M₁ M₂ k)
-  | Sum.inl k => S k
-  | Sum.inr (Sum.inl _) => []
-  | Sum.inr (Sum.inr ()) => []
+def embedStk1 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (S1 : ∀ k, List (h1.tm.Γ k)) : ∀ k, List (DΓ h1 h2 k)
+  | .inl k => S1 k
+  | .inr (.inl _) => []
+  | .inr (.inr ()) => []
 
-private def embed1 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (c : P.tm.Cfg) : (combTM P Q).Cfg where
+def embedStk2 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (S2 : ∀ k, List (h2.tm.Γ k)) : ∀ k, List (DΓ h1 h2 k)
+  | .inl _ => []
+  | .inr (.inl k) => S2 k
+  | .inr (.inr ()) => []
+
+def embedCfg1 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (c : h1.tm.Cfg) : (dispatchTM h1 h2).Cfg where
   l := match c.l with
-    | some l => some (Sum.inl l)
-    | none => some (Sum.inr (Sum.inr lblDispatch))
-  var := (c.var, Q.tm.initialState, none)
-  stk := embedStk1 P.tm Q.tm c.stk
+       | some l => some (.inl l)
+       | none => some (.inr (.inr .head))
+  var := (c.var, h2.tm.initialState, none)
+  stk := embedStk1 h1 h2 c.stk
 
-private def embedStk2 (M₁ M₂ : FinTM2) (S : ∀ k, List (M₂.Γ k)) :
-    ∀ k : CombK M₁ M₂, List (combΓ M₁ M₂ k)
-  | Sum.inl _ => []
-  | Sum.inr (Sum.inl k) => S k
-  | Sum.inr (Sum.inr ()) => []
+def embedCfg2 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (c : h2.tm.Cfg) : (dispatchTM h1 h2).Cfg where
+  l := c.l.map (fun l => .inr (.inl l))
+  var := (h1.tm.initialState, c.var, none)
+  stk := embedStk2 h1 h2 c.stk
 
-private def embed2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (c : Q.tm.Cfg) : (combTM P Q).Cfg where
-  l := c.l.map (fun l => Sum.inr (Sum.inl l))
-  var := (P.tm.initialState, c.var, none)
-  stk := embedStk2 P.tm Q.tm c.stk
+lemma update_embedStk1 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (S1 : ∀ k, List (h1.tm.Γ k)) (k : h1.tm.K) (val : List (h1.tm.Γ k)) :
+    letI := (dispatchTM h1 h2).kDecidableEq
+    letI := h1.tm.kDecidableEq
+    Function.update (embedStk1 h1 h2 S1) (.inl k) val = embedStk1 h1 h2 (Function.update S1 k val) := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  funext k'
+  cases k' with
+  | inl k1 =>
+    by_cases hk : k1 = k
+    · subst hk; simp [embedStk1]
+    · simp [embedStk1, Function.update_of_ne hk,
+        Function.update_of_ne (show (Sum.inl k1 : DK h1 h2) ≠ Sum.inl k by intro h; exact hk (Sum.inl.inj h))]
+  | inr k2 =>
+    cases k2 <;> simp [embedStk1]
 
-private lemma update_embedStk1 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (S : ∀ k, List (P.tm.Γ k)) (k : P.tm.K) (xs : List (P.tm.Γ k)) :
-    @Function.update (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x)) (combTM P Q).kDecidableEq
-      (embedStk1 P.tm Q.tm S) (Sum.inl k) xs =
-    embedStk1 P.tm Q.tm
-      (@Function.update P.tm.K (fun x => List (P.tm.Γ x)) P.tm.kDecidableEq S k xs) := by
-  funext x
-  rcases x with k' | k' | ⟨⟩
-  · by_cases hk : k' = k
-    · subst hk
-      exact (@Function.update_self (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-        (combTM P Q).kDecidableEq (Sum.inl k') xs (embedStk1 P.tm Q.tm S)).trans
-        (@Function.update_self P.tm.K (fun x => List (P.tm.Γ x)) P.tm.kDecidableEq k' xs S).symm
-    · exact (@Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-        (combTM P Q).kDecidableEq (Sum.inl k') (Sum.inl k) (by simp [hk]) xs (embedStk1 P.tm Q.tm S)).trans
-        (@Function.update_of_ne P.tm.K (fun x => List (P.tm.Γ x)) P.tm.kDecidableEq k' k hk xs S).symm
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inl k')) (Sum.inl k) (by simp) xs (embedStk1 P.tm Q.tm S)
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inr ())) (Sum.inl k) (by simp) xs (embedStk1 P.tm Q.tm S)
+lemma update_embedStk2 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (S2 : ∀ k, List (h2.tm.Γ k)) (k : h2.tm.K) (val : List (h2.tm.Γ k)) :
+    letI := (dispatchTM h1 h2).kDecidableEq
+    letI := h2.tm.kDecidableEq
+    Function.update (embedStk2 h1 h2 S2) (.inr (.inl k)) val = embedStk2 h1 h2 (Function.update S2 k val) := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  funext k'
+  cases k' with
+  | inl k1 => simp [embedStk2]
+  | inr k2 =>
+    cases k2 with
+    | inl k2' =>
+      by_cases hk : k2' = k
+      · subst hk; simp [embedStk2]
+      · simp [embedStk2, Function.update_of_ne hk,
+          Function.update_of_ne (show (Sum.inr (Sum.inl k2') : DK h1 h2) ≠ Sum.inr (Sum.inl k) by intro h; exact hk (Sum.inl.inj (Sum.inr.inj h)))]
+    | inr u => cases u; simp [embedStk2]
 
-private lemma update_embedStk2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (S : ∀ k, List (Q.tm.Γ k)) (k : Q.tm.K) (xs : List (Q.tm.Γ k)) :
-    @Function.update (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x)) (combTM P Q).kDecidableEq
-      (embedStk2 P.tm Q.tm S) (Sum.inr (Sum.inl k)) xs =
-    embedStk2 P.tm Q.tm
-      (@Function.update Q.tm.K (fun x => List (Q.tm.Γ x)) Q.tm.kDecidableEq S k xs) := by
-  funext x
-  rcases x with k' | k' | ⟨⟩
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inl k') (Sum.inr (Sum.inl k)) (by simp) xs (embedStk2 P.tm Q.tm S)
-  · by_cases hk : k' = k
-    · subst hk
-      exact (@Function.update_self (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-        (combTM P Q).kDecidableEq (Sum.inr (Sum.inl k')) xs (embedStk2 P.tm Q.tm S)).trans
-        (@Function.update_self Q.tm.K (fun x => List (Q.tm.Γ x)) Q.tm.kDecidableEq k' xs S).symm
-    · exact (@Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-        (combTM P Q).kDecidableEq (Sum.inr (Sum.inl k')) (Sum.inr (Sum.inl k)) (by simp [hk])
-        xs (embedStk2 P.tm Q.tm S)).trans
-        (@Function.update_of_ne Q.tm.K (fun x => List (Q.tm.Γ x)) Q.tm.kDecidableEq k' k hk xs S).symm
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inr ())) (Sum.inr (Sum.inl k)) (by simp)
-      xs (embedStk2 P.tm Q.tm S)
-
-private lemma stepAux_lift1 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (q : TM2.Stmt P.tm.Γ P.tm.Λ P.tm.σ)
-    (v : P.tm.σ) (S : ∀ k, List (P.tm.Γ k)) :
-    @TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-      (combTM P Q).kDecidableEq (lift1 P.tm Q.tm q) (v, Q.tm.initialState, none)
-      (embedStk1 P.tm Q.tm S) =
-    embed1 P Q (@TM2.stepAux P.tm.K P.tm.Γ P.tm.Λ P.tm.σ P.tm.kDecidableEq q v S) := by
-  induction q generalizing v S with
+lemma stepAux_liftStmt1 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (q : TM2.Stmt h1.tm.Γ h1.tm.Λ h1.tm.σ) (v : h1.tm.σ) (S1 : ∀ k, List (h1.tm.Γ k)) :
+    letI := (dispatchTM h1 h2).kDecidableEq
+    letI := h1.tm.kDecidableEq
+    TM2.stepAux (liftStmt1 h1 h2 q) (v, h2.tm.initialState, none) (embedStk1 h1 h2 S1) =
+      embedCfg1 h1 h2 (TM2.stepAux q v S1) := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  induction q generalizing v S1 with
   | push k f q ih =>
-    exact (congrArg
-      (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-        (combTM P Q).kDecidableEq (lift1 P.tm Q.tm q) (v, Q.tm.initialState, none))
-      (update_embedStk1 P Q S k (f v :: S k))).trans
-      (ih v (@Function.update P.tm.K (fun x => List (P.tm.Γ x)) P.tm.kDecidableEq S k (f v :: S k)))
+    simp only [liftStmt1, TM2.stepAux]
+    change TM2.stepAux (liftStmt1 h1 h2 q) (v, h2.tm.initialState, none)
+      (Function.update (embedStk1 h1 h2 S1) (.inl k) (f v :: S1 k)) = _
+    rw [update_embedStk1 h1 h2 S1 k (f v :: S1 k)]
+    exact ih v (Function.update S1 k (f v :: S1 k))
   | peek k f q ih =>
-    exact ih (f v (S k).head?) S
+    simp only [liftStmt1, TM2.stepAux]
+    exact ih (f v (S1 k).head?) S1
   | pop k f q ih =>
-    exact (congrArg
-      (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-        (combTM P Q).kDecidableEq (lift1 P.tm Q.tm q) (f v (S k).head?, Q.tm.initialState, none))
-      (update_embedStk1 P Q S k (S k).tail)).trans
-      (ih (f v (S k).head?)
-        (@Function.update P.tm.K (fun x => List (P.tm.Γ x)) P.tm.kDecidableEq S k (S k).tail))
-  | load a q ih =>
-    exact ih (a v) S
+    simp only [liftStmt1, TM2.stepAux]
+    change TM2.stepAux (liftStmt1 h1 h2 q) (f v (S1 k).head?, h2.tm.initialState, none)
+      (Function.update (embedStk1 h1 h2 S1) (.inl k) (S1 k).tail) = _
+    rw [update_embedStk1 h1 h2 S1 k (S1 k).tail]
+    exact ih (f v (S1 k).head?) (Function.update S1 k (S1 k).tail)
+  | load f q ih =>
+    simp only [liftStmt1, TM2.stepAux]
+    exact ih (f v) S1
   | branch f q₁ q₂ ih₁ ih₂ =>
-    simp only [lift1, TM2.stepAux]
-    cases f v
-    · simp only [Bool.cond_false]; exact ih₂ v S
-    · simp only [Bool.cond_true]; exact ih₁ v S
-  | goto f => rfl
-  | halt => rfl
+    simp only [liftStmt1, TM2.stepAux]
+    cases f v <;> simp [ih₁, ih₂] <;> rfl
+  | goto f =>
+    simp [liftStmt1, TM2.stepAux, embedCfg1]
+  | halt =>
+    simp [liftStmt1, TM2.stepAux, embedCfg1]
 
-private lemma stepAux_lift2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (q : TM2.Stmt Q.tm.Γ Q.tm.Λ Q.tm.σ)
-    (v : Q.tm.σ) (S : ∀ k, List (Q.tm.Γ k)) :
-    @TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-      (combTM P Q).kDecidableEq (lift2 P.tm Q.tm q) (P.tm.initialState, v, none)
-      (embedStk2 P.tm Q.tm S) =
-    embed2 P Q (@TM2.stepAux Q.tm.K Q.tm.Γ Q.tm.Λ Q.tm.σ Q.tm.kDecidableEq q v S) := by
-  induction q generalizing v S with
+lemma stepAux_liftStmt2 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (q : TM2.Stmt h2.tm.Γ h2.tm.Λ h2.tm.σ) (v : h2.tm.σ) (S2 : ∀ k, List (h2.tm.Γ k)) :
+    letI := (dispatchTM h1 h2).kDecidableEq
+    letI := h2.tm.kDecidableEq
+    TM2.stepAux (liftStmt2 h1 h2 q) (h1.tm.initialState, v, none) (embedStk2 h1 h2 S2) =
+      embedCfg2 h1 h2 (TM2.stepAux q v S2) := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  induction q generalizing v S2 with
   | push k f q ih =>
-    exact (congrArg
-      (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-        (combTM P Q).kDecidableEq (lift2 P.tm Q.tm q) (P.tm.initialState, v, none))
-      (update_embedStk2 P Q S k (f v :: S k))).trans
-      (ih v (@Function.update Q.tm.K (fun x => List (Q.tm.Γ x)) Q.tm.kDecidableEq S k (f v :: S k)))
+    simp only [liftStmt2, TM2.stepAux]
+    change TM2.stepAux (liftStmt2 h1 h2 q) (h1.tm.initialState, v, none)
+      (Function.update (embedStk2 h1 h2 S2) (.inr (.inl k)) (f v :: S2 k)) = _
+    rw [update_embedStk2 h1 h2 S2 k (f v :: S2 k)]
+    exact ih v (Function.update S2 k (f v :: S2 k))
   | peek k f q ih =>
-    exact ih (f v (S k).head?) S
+    simp only [liftStmt2, TM2.stepAux]
+    exact ih (f v (S2 k).head?) S2
   | pop k f q ih =>
-    exact (congrArg
-      (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-        (combTM P Q).kDecidableEq (lift2 P.tm Q.tm q) (P.tm.initialState, f v (S k).head?, none))
-      (update_embedStk2 P Q S k (S k).tail)).trans
-      (ih (f v (S k).head?)
-        (@Function.update Q.tm.K (fun x => List (Q.tm.Γ x)) Q.tm.kDecidableEq S k (S k).tail))
-  | load a q ih =>
-    exact ih (a v) S
+    simp only [liftStmt2, TM2.stepAux]
+    change TM2.stepAux (liftStmt2 h1 h2 q) (h1.tm.initialState, f v (S2 k).head?, none)
+      (Function.update (embedStk2 h1 h2 S2) (.inr (.inl k)) (S2 k).tail) = _
+    rw [update_embedStk2 h1 h2 S2 k (S2 k).tail]
+    exact ih (f v (S2 k).head?) (Function.update S2 k (S2 k).tail)
+  | load f q ih =>
+    simp only [liftStmt2, TM2.stepAux]
+    exact ih (f v) S2
   | branch f q₁ q₂ ih₁ ih₂ =>
-    simp only [lift2, TM2.stepAux]
-    cases f v
-    · simp only [Bool.cond_false]; exact ih₂ v S
-    · simp only [Bool.cond_true]; exact ih₁ v S
-  | goto f => rfl
-  | halt => rfl
+    simp only [liftStmt2, TM2.stepAux]
+    cases f v <;> simp [ih₁, ih₂] <;> rfl
+  | goto f =>
+    simp [liftStmt2, TM2.stepAux, embedCfg2]
+  | halt =>
+    simp [liftStmt2, TM2.stepAux, embedCfg2]
 
-private lemma sim1 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step) :
-    ∀ (n : ℕ) (c c' : P.tm.Cfg),
-      (flip bind P.tm.step)^[n] (some c) = some c' →
-      (flip bind (combTM P Q).step)^[n] (some (embed1 P Q c)) = some (embed1 P Q c')
-  | 0, c, c', h => by
-    simp only [Function.iterate_zero, id_eq, Option.some.injEq] at h
+lemma sim1_iterate (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (t : ℕ) (c c' : h1.tm.Cfg)
+    (h : (flip bind h1.tm.step)^[t] (some c) = some c') :
+    (flip bind (dispatchTM h1 h2).step)^[t] (some (embedCfg1 h1 h2 c)) =
+      some (embedCfg1 h1 h2 c') := by
+  induction t generalizing c' with
+  | zero =>
+    simp only [Function.iterate_zero_apply, Option.some.injEq] at h
     subst h; rfl
-  | n + 1, ⟨cl, cv, cs⟩, c', h => by
-    rw [Function.iterate_succ_apply] at h ⊢
-    cases cl with
+  | succ t ih =>
+    rw [Function.iterate_succ_apply'] at h ⊢
+    cases ht : (flip bind h1.tm.step)^[t] (some c) with
     | none =>
-      change (flip bind P.tm.step)^[n] none = some c' at h
-      rw [iterate_bind_none] at h
-      exact absurd h (by simp)
-    | some l =>
-      change (flip bind P.tm.step)^[n]
-        (some (@TM2.stepAux P.tm.K P.tm.Γ P.tm.Λ P.tm.σ P.tm.kDecidableEq (P.tm.m l) cv cs)) =
-        some c' at h
-      have hstepC : flip bind (combTM P Q).step (some (embed1 P Q ⟨some l, cv, cs⟩)) =
-          some (embed1 P Q (@TM2.stepAux P.tm.K P.tm.Γ P.tm.Λ P.tm.σ P.tm.kDecidableEq (P.tm.m l) cv cs)) :=
-        congrArg some (stepAux_lift1 P Q (P.tm.m l) cv cs)
-      rw [hstepC]
-      exact sim1 P Q n _ c' h
+      rw [ht] at h
+      dsimp only [flip, bind, Option.bind] at h
+      cases h
+    | some cm =>
+      rw [ht] at h
+      dsimp only [flip, bind, Option.bind] at h
+      rw [ih cm ht]
+      dsimp only [flip, bind, Option.bind]
+      cases cm with
+      | mk l v S =>
+        cases l with
+        | none => simp [FinTM2.step, TM2.step] at h
+        | some l =>
+          simp only [FinTM2.step, TM2.step] at h
+          cases h
+          change some (TM2.stepAux (liftStmt1 h1 h2 (h1.tm.m l)) (v, h2.tm.initialState, none) (embedStk1 h1 h2 S)) = _
+          rw [stepAux_liftStmt1 h1 h2 (h1.tm.m l) v S]
+          rfl
 
-private lemma sim2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step) :
-    ∀ (n : ℕ) (c c' : Q.tm.Cfg),
-      (flip bind Q.tm.step)^[n] (some c) = some c' →
-      (flip bind (combTM P Q).step)^[n] (some (embed2 P Q c)) = some (embed2 P Q c')
-  | 0, c, c', h => by
-    simp only [Function.iterate_zero, id_eq, Option.some.injEq] at h
+lemma sim2_iterate (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (t : ℕ) (c c' : h2.tm.Cfg)
+    (h : (flip bind h2.tm.step)^[t] (some c) = some c') :
+    (flip bind (dispatchTM h1 h2).step)^[t] (some (embedCfg2 h1 h2 c)) =
+      some (embedCfg2 h1 h2 c') := by
+  induction t generalizing c' with
+  | zero =>
+    simp only [Function.iterate_zero_apply, Option.some.injEq] at h
     subst h; rfl
-  | n + 1, ⟨cl, cv, cs⟩, c', h => by
-    rw [Function.iterate_succ_apply] at h ⊢
-    cases cl with
+  | succ t ih =>
+    rw [Function.iterate_succ_apply'] at h ⊢
+    cases ht : (flip bind h2.tm.step)^[t] (some c) with
     | none =>
-      change (flip bind Q.tm.step)^[n] none = some c' at h
-      rw [iterate_bind_none] at h
-      exact absurd h (by simp)
-    | some l =>
-      change (flip bind Q.tm.step)^[n]
-        (some (@TM2.stepAux Q.tm.K Q.tm.Γ Q.tm.Λ Q.tm.σ Q.tm.kDecidableEq (Q.tm.m l) cv cs)) =
-        some c' at h
-      have hstepC : flip bind (combTM P Q).step (some (embed2 P Q ⟨some l, cv, cs⟩)) =
-          some (embed2 P Q (@TM2.stepAux Q.tm.K Q.tm.Γ Q.tm.Λ Q.tm.σ Q.tm.kDecidableEq (Q.tm.m l) cv cs)) :=
-        congrArg some (stepAux_lift2 P Q (Q.tm.m l) cv cs)
-      rw [hstepC]
-      exact sim2 P Q n _ c' h
+      rw [ht] at h
+      dsimp only [flip, bind, Option.bind] at h
+      cases h
+    | some cm =>
+      rw [ht] at h
+      dsimp only [flip, bind, Option.bind] at h
+      rw [ih cm ht]
+      dsimp only [flip, bind, Option.bind]
+      cases cm with
+      | mk l v S =>
+        cases l with
+        | none => simp [FinTM2.step, TM2.step] at h
+        | some l =>
+          simp only [FinTM2.step, TM2.step] at h
+          cases h
+          change some (TM2.stepAux (liftStmt2 h1 h2 (h2.tm.m l)) (h1.tm.initialState, v, none) (embedStk2 h1 h2 S)) = _
+          rw [stepAux_liftStmt2 h1 h2 (h2.tm.m l) v S]
+          rfl
 
-private def stk1Tmp {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (P.tm.Γ P.tm.k₁)) (tmp : List Bool) :
-    ∀ k : CombK P.tm Q.tm, List (combΓ P.tm Q.tm k)
-  | Sum.inl k =>
-    @dite (List (P.tm.Γ k)) (k = P.tm.k₁) (P.tm.kDecidableEq k P.tm.k₁)
-      (fun h => by rw [h]; exact xs) (fun _ => [])
-  | Sum.inr (Sum.inl _) => []
-  | Sum.inr (Sum.inr ()) => tmp
+def glueStk (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (s1 : List (h1.tm.Γ h1.tm.k₁)) (saux : List Bool)
+    (k2 : h2.tm.K) (s2 : List (h2.tm.Γ k2)) : ∀ k, List (DΓ h1 h2 k) :=
+  letI := h1.tm.kDecidableEq
+  letI := h2.tm.kDecidableEq
+  fun k =>
+    match k with
+    | .inl k' => if hk : k' = h1.tm.k₁ then by rw [hk]; exact s1 else []
+    | .inr (.inl k') => if hk : k' = k2 then by rw [hk]; exact s2 else []
+    | .inr (.inr ()) => saux
 
-private def stkTmp2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (k₂ : Q.tm.K) (zs : List (Q.tm.Γ k₂)) (tmp : List Bool) :
-    ∀ k : CombK P.tm Q.tm, List (combΓ P.tm Q.tm k)
-  | Sum.inl _ => []
-  | Sum.inr (Sum.inl k) =>
-    @dite (List (Q.tm.Γ k)) (k = k₂) (Q.tm.kDecidableEq k k₂)
-      (fun h => by rw [h]; exact zs) (fun _ => [])
-  | Sum.inr (Sum.inr ()) => tmp
+def glueCfg (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (lbl : Option (DΛ h1 h2)) (s1 : List (h1.tm.Γ h1.tm.k₁)) (saux : List Bool)
+    (k2 : h2.tm.K) (s2 : List (h2.tm.Γ k2)) : (dispatchTM h1 h2).Cfg where
+  l := lbl
+  var := (h1.tm.initialState, h2.tm.initialState, none)
+  stk := glueStk h1 h2 s1 saux k2 s2
 
-private lemma stk1Tmp_k1 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (P.tm.Γ P.tm.k₁)) (tmp : List Bool) :
-    stk1Tmp P Q xs tmp (Sum.inl P.tm.k₁) = xs :=
-  dif_pos rfl
+lemma glueStk_inl_k1 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (s1 : List (h1.tm.Γ h1.tm.k₁)) (saux : List Bool)
+    (k2 : h2.tm.K) (s2 : List (h2.tm.Γ k2)) :
+    glueStk h1 h2 s1 saux k2 s2 (.inl h1.tm.k₁) = s1 := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  simp [glueStk]
 
-private lemma stkTmp2_k2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (k₂ : Q.tm.K) (zs : List (Q.tm.Γ k₂)) (tmp : List Bool) :
-    stkTmp2 P Q k₂ zs tmp (Sum.inr (Sum.inl k₂)) = zs :=
-  dif_pos rfl
+lemma glueStk_aux (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (s1 : List (h1.tm.Γ h1.tm.k₁)) (saux : List Bool)
+    (k2 : h2.tm.K) (s2 : List (h2.tm.Γ k2)) :
+    glueStk h1 h2 s1 saux k2 s2 (.inr (.inr ())) = saux := rfl
 
-private lemma stepAux_pop_eq {K : Type*} [DecidableEq K] {Γ : K → Type*} {Λ σ : Type*}
-    (k : K) (f : σ → Option (Γ k) → σ) (q : TM2.Stmt Γ Λ σ) (v : σ)
-    (S : ∀ j, List (Γ j)) {L : List (Γ k)} (hL : S k = L) :
-    TM2.stepAux (.pop k f q) v S =
-      TM2.stepAux q (f v L.head?) (Function.update S k L.tail) := by
-  simp only [TM2.stepAux, hL]
+lemma glueStk_inr_inl (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (s1 : List (h1.tm.Γ h1.tm.k₁)) (saux : List Bool)
+    (k2 : h2.tm.K) (s2 : List (h2.tm.Γ k2)) :
+    glueStk h1 h2 s1 saux k2 s2 (.inr (.inl k2)) = s2 := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  simp [glueStk]
 
-private lemma update_stk1Tmp_inl {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs xs' : List (P.tm.Γ P.tm.k₁)) (tmp : List Bool) :
-    @Function.update (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x)) (combTM P Q).kDecidableEq
-      (stk1Tmp P Q xs tmp) (Sum.inl P.tm.k₁) xs' = stk1Tmp P Q xs' tmp := by
-  funext x
-  rcases x with k | k | ⟨⟩
-  · by_cases hk : k = P.tm.k₁
-    · subst hk
-      exact (@Function.update_self (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-        (combTM P Q).kDecidableEq (Sum.inl P.tm.k₁) xs' (stk1Tmp P Q xs tmp)).trans
-        (stk1Tmp_k1 P Q xs' tmp).symm
-    · have h1 := @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-        (combTM P Q).kDecidableEq (Sum.inl k) (Sum.inl P.tm.k₁) (by simp [hk]) xs'
-        (stk1Tmp P Q xs tmp)
-      have h2 : stk1Tmp P Q xs tmp (Sum.inl k) = [] := dif_neg hk
-      have h3 : stk1Tmp P Q xs' tmp (Sum.inl k) = [] := dif_neg hk
-      exact h1.trans (h2.trans h3.symm)
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inl k)) (Sum.inl P.tm.k₁) (by simp) xs'
-      (stk1Tmp P Q xs tmp)
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inr ())) (Sum.inl P.tm.k₁) (by simp) xs'
-      (stk1Tmp P Q xs tmp)
+lemma update_glueStk_inl (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (s1 s1' : List (h1.tm.Γ h1.tm.k₁)) (saux : List Bool)
+    (k2 : h2.tm.K) (s2 : List (h2.tm.Γ k2)) :
+    letI := (dispatchTM h1 h2).kDecidableEq
+    Function.update (glueStk h1 h2 s1 saux k2 s2) (.inl h1.tm.k₁) s1' =
+      glueStk h1 h2 s1' saux k2 s2 := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  funext k
+  cases k with
+  | inl k' =>
+    by_cases hk : k' = h1.tm.k₁
+    · subst hk; simp [glueStk]
+    · simp [glueStk, hk]
+  | inr k' => cases k' <;> simp [glueStk]
 
-private lemma update_stk1Tmp_tmp {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (P.tm.Γ P.tm.k₁)) (tmp tmp' : List Bool) :
-    @Function.update (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x)) (combTM P Q).kDecidableEq
-      (stk1Tmp P Q xs tmp) (Sum.inr (Sum.inr ())) tmp' = stk1Tmp P Q xs tmp' := by
-  funext x
-  rcases x with k | k | ⟨⟩
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inl k) (Sum.inr (Sum.inr ())) (by simp) tmp'
-      (stk1Tmp P Q xs tmp)
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inl k)) (Sum.inr (Sum.inr ())) (by simp) tmp'
-      (stk1Tmp P Q xs tmp)
-  · exact @Function.update_self (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inr ())) tmp' (stk1Tmp P Q xs tmp)
+lemma update_glueStk_aux (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (s1 : List (h1.tm.Γ h1.tm.k₁)) (saux saux' : List Bool)
+    (k2 : h2.tm.K) (s2 : List (h2.tm.Γ k2)) :
+    letI := (dispatchTM h1 h2).kDecidableEq
+    Function.update (glueStk h1 h2 s1 saux k2 s2) (.inr (.inr ())) saux' =
+      glueStk h1 h2 s1 saux' k2 s2 := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  funext k
+  cases k with
+  | inl k' => simp [glueStk]
+  | inr k' =>
+    cases k' with
+    | inl k'' => simp [glueStk]
+    | inr u => cases u; simp [glueStk]
 
-private lemma update_stkTmp2_tmp {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (k₂ : Q.tm.K) (zs : List (Q.tm.Γ k₂)) (tmp tmp' : List Bool) :
-    @Function.update (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x)) (combTM P Q).kDecidableEq
-      (stkTmp2 P Q k₂ zs tmp) (Sum.inr (Sum.inr ())) tmp' = stkTmp2 P Q k₂ zs tmp' := by
-  funext x
-  rcases x with k | k | ⟨⟩
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inl k) (Sum.inr (Sum.inr ())) (by simp) tmp'
-      (stkTmp2 P Q k₂ zs tmp)
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inl k)) (Sum.inr (Sum.inr ())) (by simp) tmp'
-      (stkTmp2 P Q k₂ zs tmp)
-  · exact @Function.update_self (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inr ())) tmp' (stkTmp2 P Q k₂ zs tmp)
+lemma update_glueStk_inr_inl (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (s1 : List (h1.tm.Γ h1.tm.k₁)) (saux : List Bool)
+    (k2 : h2.tm.K) (s2 s2' : List (h2.tm.Γ k2)) :
+    letI := (dispatchTM h1 h2).kDecidableEq
+    Function.update (glueStk h1 h2 s1 saux k2 s2) (.inr (.inl k2)) s2' =
+      glueStk h1 h2 s1 saux k2 s2' := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  funext k
+  cases k with
+  | inl k' => simp [glueStk]
+  | inr k' =>
+    cases k' with
+    | inl k'' =>
+      by_cases hk : k'' = k2
+      · subst hk; simp [glueStk]
+      · simp [glueStk, hk]
+    | inr u => cases u; simp [glueStk]
 
-private lemma update_stkTmp2_inr {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (k₂ : Q.tm.K) (zs zs' : List (Q.tm.Γ k₂)) (tmp : List Bool) :
-    @Function.update (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x)) (combTM P Q).kDecidableEq
-      (stkTmp2 P Q k₂ zs tmp) (Sum.inr (Sum.inl k₂)) zs' = stkTmp2 P Q k₂ zs' tmp := by
-  funext x
-  rcases x with k | k | ⟨⟩
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inl k) (Sum.inr (Sum.inl k₂)) (by simp) zs'
-      (stkTmp2 P Q k₂ zs tmp)
-  · by_cases hk : k = k₂
-    · subst hk
-      exact (@Function.update_self (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-        (combTM P Q).kDecidableEq (Sum.inr (Sum.inl k)) zs' (stkTmp2 P Q k zs tmp)).trans
-        (stkTmp2_k2 P Q k zs' tmp).symm
-    · have h1 := @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-        (combTM P Q).kDecidableEq (Sum.inr (Sum.inl k)) (Sum.inr (Sum.inl k₂)) (by simp [hk]) zs'
-        (stkTmp2 P Q k₂ zs tmp)
-      have h2 : stkTmp2 P Q k₂ zs tmp (Sum.inr (Sum.inl k)) = [] := dif_neg hk
-      have h3 : stkTmp2 P Q k₂ zs' tmp (Sum.inr (Sum.inl k)) = [] := dif_neg hk
-      exact h1.trans (h2.trans h3.symm)
-  · exact @Function.update_of_ne (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-      (combTM P Q).kDecidableEq (Sum.inr (Sum.inr ())) (Sum.inr (Sum.inl k₂)) (by simp) zs'
-      (stkTmp2 P Q k₂ zs tmp)
-
-private lemma stk1Tmp_nil_eq_stkTmp2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (k₂ : Q.tm.K) (tmp : List Bool) :
-    stk1Tmp P Q [] tmp = stkTmp2 P Q k₂ [] tmp := by
-  funext x
-  rcases x with k | k | ⟨⟩
-  · by_cases hk : k = P.tm.k₁
-    · subst hk; exact stk1Tmp_k1 P Q [] tmp
-    · exact dif_neg hk
-  · by_cases hk : k = k₂
-    · subst hk; exact (stkTmp2_k2 P Q k [] tmp).symm
-    · have h : stkTmp2 P Q k₂ [] tmp (Sum.inr (Sum.inl k)) = [] := dif_neg hk
-      exact h.symm
-  · rfl
-
-private lemma embed1_initList {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (P.tm.Γ P.tm.k₀)) :
-    embed1 P Q (initList P.tm xs) = initList (combTM P Q) xs := by
-  simp only [embed1, initList]
-  congr 1
-  funext x
-  rcases x with k | k | ⟨⟩
-  · by_cases hk : k = P.tm.k₀
-    · subst hk
-      have h1 : @dite (List (P.tm.Γ P.tm.k₀)) (P.tm.k₀ = P.tm.k₀) (P.tm.kDecidableEq P.tm.k₀ P.tm.k₀)
-          (fun h => by rw [h]; exact xs) (fun _ => []) = xs := dif_pos rfl
-      have h2 : @dite (List (combΓ P.tm Q.tm (Sum.inl P.tm.k₀))) (Sum.inl P.tm.k₀ = Sum.inl P.tm.k₀)
-          ((combTM P Q).kDecidableEq (Sum.inl P.tm.k₀) (Sum.inl P.tm.k₀))
-          (fun h => by rw [h]; exact xs) (fun _ => []) = xs := dif_pos rfl
-      exact h1.trans h2.symm
-    · have h1 : @dite (List (P.tm.Γ k)) (k = P.tm.k₀) (P.tm.kDecidableEq k P.tm.k₀)
-          (fun h => by rw [h]; exact xs) (fun _ => []) = [] := dif_neg hk
-      have h2 : @dite (List (combΓ P.tm Q.tm (Sum.inl k))) (Sum.inl k = Sum.inl P.tm.k₀)
-          ((combTM P Q).kDecidableEq (Sum.inl k) (Sum.inl P.tm.k₀))
-          (fun h => by rw [h]; exact xs) (fun _ => []) = [] := dif_neg (by simp [hk])
-      exact h1.trans h2.symm
-  · have h2 : @dite (List (combΓ P.tm Q.tm (Sum.inr (Sum.inl k))))
-        (Sum.inr (Sum.inl k) = Sum.inl P.tm.k₀)
-        ((combTM P Q).kDecidableEq (Sum.inr (Sum.inl k)) (Sum.inl P.tm.k₀))
-        (fun h => by rw [h]; exact xs) (fun _ => []) = [] := dif_neg (by simp)
-    exact h2.symm
-  · have h2 : @dite (List (combΓ P.tm Q.tm (Sum.inr (Sum.inr ()))))
-        (Sum.inr (Sum.inr ()) = Sum.inl P.tm.k₀)
-        ((combTM P Q).kDecidableEq (Sum.inr (Sum.inr ())) (Sum.inl P.tm.k₀))
-        (fun h => by rw [h]; exact xs) (fun _ => []) = [] := dif_neg (by simp)
-    exact h2.symm
-
-private lemma embed1_haltList {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (P.tm.Γ P.tm.k₁)) :
-    embed1 P Q (haltList P.tm xs) =
-      ⟨some (Sum.inr (Sum.inr lblDispatch)), (P.tm.initialState, Q.tm.initialState, none),
-        stk1Tmp P Q xs []⟩ := by
-  simp only [embed1, haltList]
-  congr 1
-  funext x
-  rcases x with k | k | ⟨⟩
-  · rfl
-  · rfl
-  · rfl
-
-private lemma embed2_initList {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (Q.tm.Γ Q.tm.k₀)) :
-    embed2 P Q (initList Q.tm xs) =
-      ⟨some (Sum.inr (Sum.inl Q.tm.main)), (P.tm.initialState, Q.tm.initialState, none),
-        stkTmp2 P Q Q.tm.k₀ xs []⟩ := by
-  simp only [embed2, initList]
-  congr 1
-  funext x
-  rcases x with k | k | ⟨⟩
-  · rfl
-  · rfl
-  · rfl
-
-private lemma embed2_haltList {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (Q.tm.Γ Q.tm.k₁)) :
-    embed2 P Q (haltList Q.tm xs) = haltList (combTM P Q) xs := by
-  simp only [embed2, haltList, Option.map_none]
-  congr 1
-  funext x
-  rcases x with k | k | ⟨⟩
-  · have h2 : @dite (List (combΓ P.tm Q.tm (Sum.inl k)))
-        (Sum.inl k = Sum.inr (Sum.inl Q.tm.k₁))
-        ((combTM P Q).kDecidableEq (Sum.inl k) (Sum.inr (Sum.inl Q.tm.k₁)))
-        (fun h => by rw [h]; exact xs) (fun _ => []) = [] := dif_neg (by simp)
-    exact h2.symm
-  · by_cases hk : k = Q.tm.k₁
-    · subst hk
-      have h1 : @dite (List (Q.tm.Γ Q.tm.k₁)) (Q.tm.k₁ = Q.tm.k₁) (Q.tm.kDecidableEq Q.tm.k₁ Q.tm.k₁)
-          (fun h => by rw [h]; exact xs) (fun _ => []) = xs := dif_pos rfl
-      have h2 : @dite (List (combΓ P.tm Q.tm (Sum.inr (Sum.inl Q.tm.k₁))))
-          (Sum.inr (Sum.inl Q.tm.k₁) = Sum.inr (Sum.inl Q.tm.k₁))
-          ((combTM P Q).kDecidableEq (Sum.inr (Sum.inl Q.tm.k₁)) (Sum.inr (Sum.inl Q.tm.k₁)))
-          (fun h => by rw [h]; exact xs) (fun _ => []) = xs := dif_pos rfl
-      exact h1.trans h2.symm
-    · have h1 : @dite (List (Q.tm.Γ k)) (k = Q.tm.k₁) (Q.tm.kDecidableEq k Q.tm.k₁)
-          (fun h => by rw [h]; exact xs) (fun _ => []) = [] := dif_neg hk
-      have h2 : @dite (List (combΓ P.tm Q.tm (Sum.inr (Sum.inl k))))
-          (Sum.inr (Sum.inl k) = Sum.inr (Sum.inl Q.tm.k₁))
-          ((combTM P Q).kDecidableEq (Sum.inr (Sum.inl k)) (Sum.inr (Sum.inl Q.tm.k₁)))
-          (fun h => by rw [h]; exact xs) (fun _ => []) = [] := dif_neg (by simp [hk])
-      exact h1.trans h2.symm
-  · have h2 : @dite (List (combΓ P.tm Q.tm (Sum.inr (Sum.inr ()))))
-        (Sum.inr (Sum.inr ()) = Sum.inr (Sum.inl Q.tm.k₁))
-        ((combTM P Q).kDecidableEq (Sum.inr (Sum.inr ())) (Sum.inr (Sum.inl Q.tm.k₁)))
-        (fun h => by rw [h]; exact xs) (fun _ => []) = [] := dif_neg (by simp)
-    exact h2.symm
-
-private lemma haltList_eq_stkTmp2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (Q.tm.Γ Q.tm.k₁)) :
-    (⟨none, (P.tm.initialState, Q.tm.initialState, none), stkTmp2 P Q Q.tm.k₁ xs []⟩ : (combTM P Q).Cfg) =
-      haltList (combTM P Q) xs := by
-  rw [← embed2_haltList P Q xs]
-  simp only [embed2, haltList, Option.map_none]
-  congr 1
-  funext x
-  rcases x with k | k | ⟨⟩
-  · rfl
-  · rfl
-  · rfl
-
-private lemma step_revFalse_nil {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (tmp : List Bool) :
-    flip bind (combTM P Q).step
-      (some ⟨some (Sum.inr (Sum.inr lblRevFalse)),
-        (P.tm.initialState, Q.tm.initialState, none), stk1Tmp P Q [] tmp⟩) =
-    some ⟨some (Sum.inr (Sum.inr lblCopyToOut)),
-      (P.tm.initialState, Q.tm.initialState, none), stk1Tmp P Q [] tmp⟩ := by
-  change some (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-    (combTM P Q).kDecidableEq (combProg P Q (Sum.inr (Sum.inr lblRevFalse)))
-    (P.tm.initialState, Q.tm.initialState, none) (stk1Tmp P Q [] tmp)) = _
-  dsimp only [combProg, lblRevFalse]
-  rw [@stepAux_pop_eq (CombK P.tm Q.tm) (combTM P Q).kDecidableEq (combΓ P.tm Q.tm)
-    (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm) (Sum.inl P.tm.k₁) _ _ _ _ ([] : List (P.tm.Γ P.tm.k₁))
-    (stk1Tmp_k1 P Q [] tmp)]
-  exact congrArg (fun S => (some ⟨some (Sum.inr (Sum.inr lblCopyToOut)),
-    (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg))
-    (update_stk1Tmp_inl P Q [] [] tmp)
-
-private lemma step_revFalse_cons {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (x : P.tm.Γ P.tm.k₁) (xs : List (P.tm.Γ P.tm.k₁)) (tmp : List Bool) :
-    flip bind (combTM P Q).step
-      (some ⟨some (Sum.inr (Sum.inr lblRevFalse)),
-        (P.tm.initialState, Q.tm.initialState, none), stk1Tmp P Q (x :: xs) tmp⟩) =
-    some ⟨some (Sum.inr (Sum.inr lblRevFalse)),
-      (P.tm.initialState, Q.tm.initialState, none),
-      stk1Tmp P Q xs (P.outputAlphabet x :: tmp)⟩ := by
-  change some (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-    (combTM P Q).kDecidableEq (combProg P Q (Sum.inr (Sum.inr lblRevFalse)))
-    (P.tm.initialState, Q.tm.initialState, none) (stk1Tmp P Q (x :: xs) tmp)) = _
-  dsimp only [combProg, lblRevFalse]
-  rw [@stepAux_pop_eq (CombK P.tm Q.tm) (combTM P Q).kDecidableEq (combΓ P.tm Q.tm)
-    (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm) (Sum.inl P.tm.k₁) _ _ _ _ (x :: xs)
-    (stk1Tmp_k1 P Q (x :: xs) tmp)]
-  have h1 := update_stk1Tmp_inl P Q (x :: xs) xs tmp
-  have h2 : @Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-      (combTM P Q).kDecidableEq
-      (@Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-        (combTM P Q).kDecidableEq (stk1Tmp P Q (x :: xs) tmp) (Sum.inl P.tm.k₁) xs)
-      (Sum.inr (Sum.inr ()))
-      (P.outputAlphabet x ::
-        (@Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-          (combTM P Q).kDecidableEq (stk1Tmp P Q (x :: xs) tmp) (Sum.inl P.tm.k₁) xs)
-          (Sum.inr (Sum.inr ()))) =
-      stk1Tmp P Q xs (P.outputAlphabet x :: tmp) := by
-    rw [h1]
-    exact update_stk1Tmp_tmp P Q xs tmp (P.outputAlphabet x :: tmp)
-  exact congrArg (fun S => (some ⟨some (Sum.inr (Sum.inr lblRevFalse)),
-    (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg)) h2
-
-private lemma eval_revFalse {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (P.tm.Γ P.tm.k₁)) :
-    ∀ tmp : List Bool,
-      (flip bind (combTM P Q).step)^[xs.length + 1]
-        (some ⟨some (Sum.inr (Sum.inr lblRevFalse)),
-          (P.tm.initialState, Q.tm.initialState, none), stk1Tmp P Q xs tmp⟩) =
-      some ⟨some (Sum.inr (Sum.inr lblCopyToOut)),
-        (P.tm.initialState, Q.tm.initialState, none),
-        stk1Tmp P Q [] ((xs.map P.outputAlphabet).reverse ++ tmp)⟩ := by
-  induction xs with
+lemma revFalse_loop (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (xs acc : List Bool) :
+    (flip bind (dispatchTM h1 h2).step)^[xs.length + 1]
+      (some (glueCfg h1 h2 (some (.inr (.inr .revFalse))) (xs.map h1.outputAlphabet.invFun) acc h2.tm.k₁ [])) =
+    some (glueCfg h1 h2 (some (.inr (.inr .moveFalse))) [] (xs.reverse ++ acc) h2.tm.k₁ []) := by
+  induction xs generalizing acc with
   | nil =>
-    intro tmp
-    simpa only [List.length_nil, zero_add, Function.iterate_one, List.map_nil, List.reverse_nil,
-      List.nil_append] using step_revFalse_nil P Q tmp
-  | cons x xs ih =>
-    intro tmp
-    rw [List.length_cons, show xs.length + 1 + 1 = (xs.length + 1) + 1 by omega,
-      Function.iterate_succ_apply, step_revFalse_cons P Q x xs tmp, ih (P.outputAlphabet x :: tmp)]
-    simp [List.map_cons, List.reverse_cons, List.append_assoc]
+    simp only [List.length_nil, zero_add, Function.iterate_one]
+    dsimp only [flip, bind, Option.bind]
+    simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux,
+      glueStk_inl_k1, List.map_nil, List.head?_nil, Option.map_none, Option.isSome_none,
+      Bool.cond_false, List.tail_nil, update_glueStk_inl, List.reverse_nil, List.nil_append]
+    rfl
+  | cons b tl ih =>
+    rw [List.length_cons, Nat.add_right_comm, Function.iterate_succ_apply]
+    have hstep :
+        flip bind (dispatchTM h1 h2).step
+          (some (glueCfg h1 h2 (some (.inr (.inr .revFalse))) ((b :: tl).map h1.outputAlphabet.invFun) acc h2.tm.k₁ [])) =
+        some (glueCfg h1 h2 (some (.inr (.inr .revFalse))) (tl.map h1.outputAlphabet.invFun) (b :: acc) h2.tm.k₁ []) := by
+      have hr : h1.outputAlphabet (h1.outputAlphabet.invFun b) = b :=
+        h1.outputAlphabet.right_inv b
+      dsimp only [flip, bind, Option.bind]
+      simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux, glueStk_inl_k1, List.map_cons,
+        List.head?_cons, Option.map_some, hr, Option.isSome_some,
+        Bool.cond_true, List.tail_cons, Option.getD_some, update_glueStk_inl, glueStk_aux,
+        update_glueStk_aux]
+      rfl
+    rw [hstep]
+    have hih := ih (b :: acc)
+    simpa [List.reverse_cons, List.append_assoc] using hih
 
-private lemma step_revTrue_nil {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (tmp : List Bool) :
-    flip bind (combTM P Q).step
-      (some ⟨some (Sum.inr (Sum.inr lblRevTrue)),
-        (P.tm.initialState, Q.tm.initialState, none), stk1Tmp P Q [] tmp⟩) =
-    some ⟨some (Sum.inr (Sum.inr lblCopyToIn2)),
-      (P.tm.initialState, Q.tm.initialState, none), stk1Tmp P Q [] tmp⟩ := by
-  change some (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-    (combTM P Q).kDecidableEq (combProg P Q (Sum.inr (Sum.inr lblRevTrue)))
-    (P.tm.initialState, Q.tm.initialState, none) (stk1Tmp P Q [] tmp)) = _
-  dsimp only [combProg, lblRevTrue]
-  rw [@stepAux_pop_eq (CombK P.tm Q.tm) (combTM P Q).kDecidableEq (combΓ P.tm Q.tm)
-    (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm) (Sum.inl P.tm.k₁) _ _ _ _ ([] : List (P.tm.Γ P.tm.k₁))
-    (stk1Tmp_k1 P Q [] tmp)]
-  exact congrArg (fun S => (some ⟨some (Sum.inr (Sum.inr lblCopyToIn2)),
-    (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg))
-    (update_stk1Tmp_inl P Q [] [] tmp)
-
-private lemma step_revTrue_cons {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (x : P.tm.Γ P.tm.k₁) (xs : List (P.tm.Γ P.tm.k₁)) (tmp : List Bool) :
-    flip bind (combTM P Q).step
-      (some ⟨some (Sum.inr (Sum.inr lblRevTrue)),
-        (P.tm.initialState, Q.tm.initialState, none), stk1Tmp P Q (x :: xs) tmp⟩) =
-    some ⟨some (Sum.inr (Sum.inr lblRevTrue)),
-      (P.tm.initialState, Q.tm.initialState, none),
-      stk1Tmp P Q xs (P.outputAlphabet x :: tmp)⟩ := by
-  change some (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm)
-    (combTM P Q).kDecidableEq (combProg P Q (Sum.inr (Sum.inr lblRevTrue)))
-    (P.tm.initialState, Q.tm.initialState, none) (stk1Tmp P Q (x :: xs) tmp)) = _
-  dsimp only [combProg, lblRevTrue]
-  rw [@stepAux_pop_eq (CombK P.tm Q.tm) (combTM P Q).kDecidableEq (combΓ P.tm Q.tm)
-    (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm) (Sum.inl P.tm.k₁) _ _ _ _ (x :: xs)
-    (stk1Tmp_k1 P Q (x :: xs) tmp)]
-  have h1 := update_stk1Tmp_inl P Q (x :: xs) xs tmp
-  have h2 : @Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-      (combTM P Q).kDecidableEq
-      (@Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-        (combTM P Q).kDecidableEq (stk1Tmp P Q (x :: xs) tmp) (Sum.inl P.tm.k₁) xs)
-      (Sum.inr (Sum.inr ()))
-      (P.outputAlphabet x ::
-        (@Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-          (combTM P Q).kDecidableEq (stk1Tmp P Q (x :: xs) tmp) (Sum.inl P.tm.k₁) xs)
-          (Sum.inr (Sum.inr ()))) =
-      stk1Tmp P Q xs (P.outputAlphabet x :: tmp) := by
-    rw [h1]
-    exact update_stk1Tmp_tmp P Q xs tmp (P.outputAlphabet x :: tmp)
-  exact congrArg (fun S => (some ⟨some (Sum.inr (Sum.inr lblRevTrue)),
-    (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg)) h2
-
-private lemma eval_revTrue {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (xs : List (P.tm.Γ P.tm.k₁)) :
-    ∀ tmp : List Bool,
-      (flip bind (combTM P Q).step)^[xs.length + 1]
-        (some ⟨some (Sum.inr (Sum.inr lblRevTrue)),
-          (P.tm.initialState, Q.tm.initialState, none), stk1Tmp P Q xs tmp⟩) =
-      some ⟨some (Sum.inr (Sum.inr lblCopyToIn2)),
-        (P.tm.initialState, Q.tm.initialState, none),
-        stk1Tmp P Q [] ((xs.map P.outputAlphabet).reverse ++ tmp)⟩ := by
-  induction xs with
+lemma moveFalse_loop (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (ys acc : List Bool) :
+    (flip bind (dispatchTM h1 h2).step)^[ys.length + 1]
+      (some (glueCfg h1 h2 (some (.inr (.inr .moveFalse))) [] ys h2.tm.k₁ (acc.map h2.outputAlphabet.invFun))) =
+    some (glueCfg h1 h2 none [] [] h2.tm.k₁ ((ys.reverse ++ acc).map h2.outputAlphabet.invFun)) := by
+  induction ys generalizing acc with
   | nil =>
-    intro tmp
-    simpa only [List.length_nil, zero_add, Function.iterate_one, List.map_nil, List.reverse_nil,
-      List.nil_append] using step_revTrue_nil P Q tmp
-  | cons x xs ih =>
-    intro tmp
-    rw [List.length_cons, show xs.length + 1 + 1 = (xs.length + 1) + 1 by omega,
-      Function.iterate_succ_apply, step_revTrue_cons P Q x xs tmp, ih (P.outputAlphabet x :: tmp)]
-    simp [List.map_cons, List.reverse_cons, List.append_assoc]
+    simp only [List.length_nil, zero_add, Function.iterate_one]
+    dsimp only [flip, bind, Option.bind]
+    simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux,
+      glueStk_aux, List.head?_nil, Option.isSome_none, Bool.cond_false, List.tail_nil,
+      update_glueStk_aux, List.reverse_nil, List.nil_append]
+    rfl
+  | cons b tl ih =>
+    rw [List.length_cons, Nat.add_right_comm, Function.iterate_succ_apply]
+    have hstep :
+        flip bind (dispatchTM h1 h2).step
+          (some (glueCfg h1 h2 (some (.inr (.inr .moveFalse))) [] (b :: tl) h2.tm.k₁ (acc.map h2.outputAlphabet.invFun))) =
+        some (glueCfg h1 h2 (some (.inr (.inr .moveFalse))) [] tl h2.tm.k₁ ((b :: acc).map h2.outputAlphabet.invFun)) := by
+      dsimp only [flip, bind, Option.bind]
+      simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux, glueStk_aux, List.head?_cons,
+        Option.isSome_some, Bool.cond_true, List.tail_cons, Option.getD_some, List.map_cons,
+        update_glueStk_aux, glueStk_inr_inl, update_glueStk_inr_inl]
+      rfl
+    rw [hstep]
+    have hih := ih (b :: acc)
+    simpa [List.reverse_cons, List.append_assoc] using hih
 
-private lemma step_copyToOut_nil {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (acc : List (Q.tm.Γ Q.tm.k₁)) :
-    flip bind (combTM P Q).step
-      (some ⟨some (Sum.inr (Sum.inr lblCopyToOut)),
-        (P.tm.initialState, Q.tm.initialState, none), stkTmp2 P Q Q.tm.k₁ acc []⟩) =
-    some ⟨none, (P.tm.initialState, Q.tm.initialState, none), stkTmp2 P Q Q.tm.k₁ acc []⟩ := by
-  exact congrArg (fun S => (some ⟨none, (P.tm.initialState, Q.tm.initialState, none), S⟩ :
-    Option (combTM P Q).Cfg)) (update_stkTmp2_tmp P Q Q.tm.k₁ acc [] [])
-
-private lemma step_copyToOut_cons {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (b : Bool) (tmp : List Bool) (acc : List (Q.tm.Γ Q.tm.k₁)) :
-    flip bind (combTM P Q).step
-      (some ⟨some (Sum.inr (Sum.inr lblCopyToOut)),
-        (P.tm.initialState, Q.tm.initialState, none), stkTmp2 P Q Q.tm.k₁ acc (b :: tmp)⟩) =
-    some ⟨some (Sum.inr (Sum.inr lblCopyToOut)),
-      (P.tm.initialState, Q.tm.initialState, none),
-      stkTmp2 P Q Q.tm.k₁ (Q.outputAlphabet.invFun b :: acc) tmp⟩ := by
-  have h1 := update_stkTmp2_tmp P Q Q.tm.k₁ acc (b :: tmp) tmp
-  have h2 : @Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-      (combTM P Q).kDecidableEq
-      (@Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-        (combTM P Q).kDecidableEq (stkTmp2 P Q Q.tm.k₁ acc (b :: tmp)) (Sum.inr (Sum.inr ())) tmp)
-      (Sum.inr (Sum.inl Q.tm.k₁))
-      (Q.outputAlphabet.invFun b ::
-        (@Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-          (combTM P Q).kDecidableEq (stkTmp2 P Q Q.tm.k₁ acc (b :: tmp)) (Sum.inr (Sum.inr ())) tmp)
-          (Sum.inr (Sum.inl Q.tm.k₁))) =
-      stkTmp2 P Q Q.tm.k₁ (Q.outputAlphabet.invFun b :: acc) tmp := by
-    rw [h1, stkTmp2_k2 P Q Q.tm.k₁ acc tmp]
-    exact update_stkTmp2_inr P Q Q.tm.k₁ acc (Q.outputAlphabet.invFun b :: acc) tmp
-  exact congrArg (fun S => (some ⟨some (Sum.inr (Sum.inr lblCopyToOut)),
-    (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg)) h2
-
-private lemma eval_copyToOut {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (tmp : List Bool) :
-    ∀ acc : List (Q.tm.Γ Q.tm.k₁),
-      (flip bind (combTM P Q).step)^[tmp.length + 1]
-        (some ⟨some (Sum.inr (Sum.inr lblCopyToOut)),
-          (P.tm.initialState, Q.tm.initialState, none), stkTmp2 P Q Q.tm.k₁ acc tmp⟩) =
-      some ⟨none, (P.tm.initialState, Q.tm.initialState, none),
-        stkTmp2 P Q Q.tm.k₁ ((tmp.map Q.outputAlphabet.invFun).reverse ++ acc) []⟩ := by
-  induction tmp with
+lemma revTrue_loop (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (xs acc : List Bool) :
+    (flip bind (dispatchTM h1 h2).step)^[xs.length + 1]
+      (some (glueCfg h1 h2 (some (.inr (.inr .revTrue))) (xs.map h1.outputAlphabet.invFun) acc h2.tm.k₀ [])) =
+    some (glueCfg h1 h2 (some (.inr (.inr .moveTrue))) [] (xs.reverse ++ acc) h2.tm.k₀ []) := by
+  induction xs generalizing acc with
   | nil =>
-    intro acc
-    simpa only [List.length_nil, zero_add, Function.iterate_one, List.map_nil, List.reverse_nil,
-      List.nil_append] using step_copyToOut_nil P Q acc
-  | cons b tmp ih =>
-    intro acc
-    rw [List.length_cons, show tmp.length + 1 + 1 = (tmp.length + 1) + 1 by omega,
-      Function.iterate_succ_apply, step_copyToOut_cons P Q b tmp acc,
-      ih (Q.outputAlphabet.invFun b :: acc)]
-    simp [List.map_cons, List.reverse_cons, List.append_assoc]
+    simp only [List.length_nil, zero_add, Function.iterate_one]
+    dsimp only [flip, bind, Option.bind]
+    simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux,
+      glueStk_inl_k1, List.map_nil, List.head?_nil, Option.map_none, Option.isSome_none,
+      Bool.cond_false, List.tail_nil, update_glueStk_inl, List.reverse_nil, List.nil_append]
+    rfl
+  | cons b tl ih =>
+    rw [List.length_cons, Nat.add_right_comm, Function.iterate_succ_apply]
+    have hstep :
+        flip bind (dispatchTM h1 h2).step
+          (some (glueCfg h1 h2 (some (.inr (.inr .revTrue))) ((b :: tl).map h1.outputAlphabet.invFun) acc h2.tm.k₀ [])) =
+        some (glueCfg h1 h2 (some (.inr (.inr .revTrue))) (tl.map h1.outputAlphabet.invFun) (b :: acc) h2.tm.k₀ []) := by
+      have hr : h1.outputAlphabet (h1.outputAlphabet.invFun b) = b :=
+        h1.outputAlphabet.right_inv b
+      dsimp only [flip, bind, Option.bind]
+      simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux, glueStk_inl_k1, List.map_cons,
+        List.head?_cons, Option.map_some, hr, Option.isSome_some,
+        Bool.cond_true, List.tail_cons, Option.getD_some, update_glueStk_inl, glueStk_aux,
+        update_glueStk_aux]
+      rfl
+    rw [hstep]
+    have hih := ih (b :: acc)
+    simpa [List.reverse_cons, List.append_assoc] using hih
 
-private lemma step_copyToIn2_nil {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (acc : List (Q.tm.Γ Q.tm.k₀)) :
-    flip bind (combTM P Q).step
-      (some ⟨some (Sum.inr (Sum.inr lblCopyToIn2)),
-        (P.tm.initialState, Q.tm.initialState, none), stkTmp2 P Q Q.tm.k₀ acc []⟩) =
-    some ⟨some (Sum.inr (Sum.inl Q.tm.main)), (P.tm.initialState, Q.tm.initialState, none),
-      stkTmp2 P Q Q.tm.k₀ acc []⟩ := by
-  exact congrArg (fun S => (some ⟨some (Sum.inr (Sum.inl Q.tm.main)),
-    (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg))
-    (update_stkTmp2_tmp P Q Q.tm.k₀ acc [] [])
-
-private lemma step_copyToIn2_cons {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (b : Bool) (tmp : List Bool) (acc : List (Q.tm.Γ Q.tm.k₀)) :
-    flip bind (combTM P Q).step
-      (some ⟨some (Sum.inr (Sum.inr lblCopyToIn2)),
-        (P.tm.initialState, Q.tm.initialState, none), stkTmp2 P Q Q.tm.k₀ acc (b :: tmp)⟩) =
-    some ⟨some (Sum.inr (Sum.inr lblCopyToIn2)),
-      (P.tm.initialState, Q.tm.initialState, none),
-      stkTmp2 P Q Q.tm.k₀ (Q.inputAlphabet.invFun b :: acc) tmp⟩ := by
-  have h1 := update_stkTmp2_tmp P Q Q.tm.k₀ acc (b :: tmp) tmp
-  have h2 : @Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-      (combTM P Q).kDecidableEq
-      (@Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-        (combTM P Q).kDecidableEq (stkTmp2 P Q Q.tm.k₀ acc (b :: tmp)) (Sum.inr (Sum.inr ())) tmp)
-      (Sum.inr (Sum.inl Q.tm.k₀))
-      (Q.inputAlphabet.invFun b ::
-        (@Function.update (CombK P.tm Q.tm) (fun k => List (combΓ P.tm Q.tm k))
-          (combTM P Q).kDecidableEq (stkTmp2 P Q Q.tm.k₀ acc (b :: tmp)) (Sum.inr (Sum.inr ())) tmp)
-          (Sum.inr (Sum.inl Q.tm.k₀))) =
-      stkTmp2 P Q Q.tm.k₀ (Q.inputAlphabet.invFun b :: acc) tmp := by
-    rw [h1, stkTmp2_k2 P Q Q.tm.k₀ acc tmp]
-    exact update_stkTmp2_inr P Q Q.tm.k₀ acc (Q.inputAlphabet.invFun b :: acc) tmp
-  exact congrArg (fun S => (some ⟨some (Sum.inr (Sum.inr lblCopyToIn2)),
-    (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg)) h2
-
-private lemma eval_copyToIn2 {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step)
-    (tmp : List Bool) :
-    ∀ acc : List (Q.tm.Γ Q.tm.k₀),
-      (flip bind (combTM P Q).step)^[tmp.length + 1]
-        (some ⟨some (Sum.inr (Sum.inr lblCopyToIn2)),
-          (P.tm.initialState, Q.tm.initialState, none), stkTmp2 P Q Q.tm.k₀ acc tmp⟩) =
-      some ⟨some (Sum.inr (Sum.inl Q.tm.main)), (P.tm.initialState, Q.tm.initialState, none),
-        stkTmp2 P Q Q.tm.k₀ ((tmp.map Q.inputAlphabet.invFun).reverse ++ acc) []⟩ := by
-  induction tmp with
+lemma moveTrue_loop (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (ys acc : List Bool) :
+    (flip bind (dispatchTM h1 h2).step)^[ys.length + 1]
+      (some (glueCfg h1 h2 (some (.inr (.inr .moveTrue))) [] ys h2.tm.k₀ (acc.map h2.inputAlphabet.invFun))) =
+    some (glueCfg h1 h2 (some (.inr (.inl h2.tm.main))) [] [] h2.tm.k₀ ((ys.reverse ++ acc).map h2.inputAlphabet.invFun)) := by
+  induction ys generalizing acc with
   | nil =>
-    intro acc
-    simpa only [List.length_nil, zero_add, Function.iterate_one, List.map_nil, List.reverse_nil,
-      List.nil_append] using step_copyToIn2_nil P Q acc
-  | cons b tmp ih =>
-    intro acc
-    rw [List.length_cons, show tmp.length + 1 + 1 = (tmp.length + 1) + 1 by omega,
-      Function.iterate_succ_apply, step_copyToIn2_cons P Q b tmp acc,
-      ih (Q.inputAlphabet.invFun b :: acc)]
-    simp [List.map_cons, List.reverse_cons, List.append_assoc]
+    simp only [List.length_nil, zero_add, Function.iterate_one]
+    dsimp only [flip, bind, Option.bind]
+    simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux,
+      glueStk_aux, List.head?_nil, Option.isSome_none, Bool.cond_false, List.tail_nil,
+      update_glueStk_aux, List.reverse_nil, List.nil_append]
+    rfl
+  | cons b tl ih =>
+    rw [List.length_cons, Nat.add_right_comm, Function.iterate_succ_apply]
+    have hstep :
+        flip bind (dispatchTM h1 h2).step
+          (some (glueCfg h1 h2 (some (.inr (.inr .moveTrue))) [] (b :: tl) h2.tm.k₀ (acc.map h2.inputAlphabet.invFun))) =
+        some (glueCfg h1 h2 (some (.inr (.inr .moveTrue))) [] tl h2.tm.k₀ ((b :: acc).map h2.inputAlphabet.invFun)) := by
+      dsimp only [flip, bind, Option.bind]
+      simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux, glueStk_aux, List.head?_cons,
+        Option.isSome_some, Bool.cond_true, List.tail_cons, Option.getD_some, List.map_cons,
+        update_glueStk_aux, glueStk_inr_inl, update_glueStk_inr_inl]
+      rfl
+    rw [hstep]
+    have hih := ih (b :: acc)
+    simpa [List.reverse_cons, List.append_assoc] using hih
 
-private lemma map_output_inv_cancel {prep : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (L : List Bool) :
-    (L.map P.outputAlphabet.invFun).map P.outputAlphabet = L := by
-  rw [List.map_map]
-  have : (P.outputAlphabet : P.tm.Γ P.tm.k₁ → Bool) ∘ P.outputAlphabet.invFun = id := by
-    funext b; exact P.outputAlphabet.right_inv b
-  rw [this, List.map_id]
+lemma embedCfg1_init (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (s : List Bool) :
+    embedCfg1 h1 h2 (initList h1.tm (s.map h1.inputAlphabet.invFun)) =
+      initList (dispatchTM h1 h2) (s.map h1.inputAlphabet.invFun) := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  refine cfg_ext (by simp [embedCfg1, initList]) rfl ?_
+  funext k
+  cases k with
+  | inl k1 =>
+    by_cases hk : k1 = h1.tm.k₀
+    · subst hk; simp [embedCfg1, embedStk1, initList]
+    · simp [embedCfg1, embedStk1, initList, hk,
+        show (Sum.inl k1 : DK h1 h2) ≠ Sum.inl h1.tm.k₀ by intro he; exact hk (Sum.inl.inj he)]
+  | inr k2 => cases k2 <;> simp [embedCfg1, embedStk1, initList]
 
-private lemma initList_stk_length_le (M : FinTM2) (xs : List (M.Γ M.k₀)) (k : M.K) :
-    ((initList M xs).stk k).length ≤ xs.length := by
-  simp only [initList]
-  by_cases hk : k = M.k₀
-  · subst hk; simp
-  · rw [dif_neg hk]; simp
+lemma embedCfg1_halt (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (out : List Bool) (k2 : h2.tm.K) :
+    embedCfg1 h1 h2 (haltList h1.tm (out.map h1.outputAlphabet.invFun)) =
+      glueCfg h1 h2 (some (.inr (.inr .head))) (out.map h1.outputAlphabet.invFun) [] k2 [] := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  refine cfg_ext (by simp [embedCfg1, haltList, glueCfg]) rfl ?_
+  funext k
+  cases k with
+  | inl k1 =>
+    by_cases hk : k1 = h1.tm.k₁
+    · subst hk; simp [embedCfg1, embedStk1, haltList, glueCfg, glueStk]
+    · simp [embedCfg1, embedStk1, haltList, glueCfg, glueStk, hk]
+  | inr k2' =>
+    cases k2' with
+    | inl k2'' =>
+      by_cases hk : k2'' = k2
+      · subst hk; simp [embedCfg1, embedStk1, glueCfg, glueStk]
+      · simp [embedCfg1, embedStk1, glueCfg, glueStk, hk]
+    | inr u => cases u; rfl
 
-private noncomputable def combComputable {prep step : List Bool → List Bool}
-    (P : TM2ComputableInPolyTime id id prep) (Q : TM2ComputableInPolyTime id id step) :
+lemma glueCfg_halt (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (out : List Bool) :
+    glueCfg h1 h2 none [] [] h2.tm.k₁ (out.map h2.outputAlphabet.invFun) =
+      haltList (dispatchTM h1 h2) (out.map h2.outputAlphabet.invFun) := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  refine cfg_ext rfl rfl ?_
+  funext k
+  cases k with
+  | inl k1 =>
+    by_cases hk : k1 = h1.tm.k₁
+    · subst hk; simp [haltList, glueCfg, glueStk]
+    · simp [haltList, glueCfg, glueStk, hk]
+  | inr k2 =>
+    cases k2 with
+    | inl k2' =>
+      by_cases hk : k2' = h2.tm.k₁
+      · subst hk; simp [haltList, glueCfg, glueStk]
+      · simp [haltList, glueCfg, glueStk, hk,
+          show (Sum.inr (Sum.inl k2') : DK h1 h2) ≠ Sum.inr (Sum.inl h2.tm.k₁) by intro he; exact hk (Sum.inl.inj (Sum.inr.inj he))]
+    | inr u => cases u; simp [haltList, glueCfg, glueStk]
+
+lemma glueCfg_init2 (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (inp : List Bool) :
+    glueCfg h1 h2 (some (.inr (.inl h2.tm.main))) [] [] h2.tm.k₀ (inp.map h2.inputAlphabet.invFun) =
+      embedCfg2 h1 h2 (initList h2.tm (inp.map h2.inputAlphabet.invFun)) := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  refine cfg_ext (by simp [embedCfg2, initList, glueCfg]) rfl ?_
+  funext k
+  cases k with
+  | inl k1 =>
+    by_cases hk : k1 = h1.tm.k₁
+    · subst hk; simp [embedCfg2, embedStk2, glueCfg, glueStk]
+    · simp [embedCfg2, embedStk2, glueCfg, glueStk, hk]
+  | inr k2 =>
+    cases k2 with
+    | inl k2' =>
+      by_cases hk : k2' = h2.tm.k₀
+      · subst hk; simp [embedCfg2, embedStk2, initList, glueCfg, glueStk]
+      · simp [embedCfg2, embedStk2, initList, glueCfg, glueStk, hk]
+    | inr u => cases u; rfl
+
+lemma embedCfg2_halt (h1 : TM2ComputableInPolyTime id id norm) (h2 : TM2ComputableInPolyTime id id step)
+    (out : List Bool) :
+    embedCfg2 h1 h2 (haltList h2.tm (out.map h2.outputAlphabet.invFun)) =
+      haltList (dispatchTM h1 h2) (out.map h2.outputAlphabet.invFun) := by
+  let := h1.tm.kDecidableEq
+  let := h2.tm.kDecidableEq
+  refine cfg_ext (by simp [embedCfg2, haltList]) rfl ?_
+  funext k
+  cases k with
+  | inl k1 => simp [embedCfg2, embedStk2, haltList]
+  | inr k2 =>
+    cases k2 with
+    | inl k2' =>
+      by_cases hk : k2' = h2.tm.k₁
+      · subst hk; simp [embedCfg2, embedStk2, haltList]
+      · simp [embedCfg2, embedStk2, haltList, hk,
+          show (Sum.inr (Sum.inl k2') : DK h1 h2) ≠ Sum.inr (Sum.inl h2.tm.k₁) by intro he; exact hk (Sum.inl.inj (Sum.inr.inj he))]
+    | inr u => cases u; simp [embedCfg2, embedStk2, haltList]
+
+noncomputable def dispatchPoly (h1 : TM2ComputableInPolyTime id id norm)
+    (h2 : TM2ComputableInPolyTime id id step) : Polynomial ℕ :=
+  let B : Polynomial ℕ := Polynomial.X + Polynomial.C (tmPushBound h1.tm) * h1.time
+  h1.time + Polynomial.C 3 + Polynomial.C 2 * B + h2.time.comp B
+
+noncomputable def dispatchComputable (h1 : TM2ComputableInPolyTime id id norm)
+    (h2 : TM2ComputableInPolyTime id id step) :
     TM2ComputableInPolyTime id id
       (fun s : List Bool =>
-        match prep s with
+        match norm s with
         | false :: rest => rest
         | true :: rest => step rest
-        | [] => []) := by
-  let Lpoly : Polynomial ℕ := Polynomial.X + Polynomial.C (maxPush P.tm) * P.time
-  let totalTime : Polynomial ℕ :=
-    P.time + Polynomial.C 2 * Lpoly + Polynomial.C 3 + Q.time.comp Lpoly
-  refine
-    { tm := combTM P Q
-      inputAlphabet := P.inputAlphabet
-      outputAlphabet := Q.outputAlphabet
-      time := totalTime
-      outputsFun := fun s => ?_ }
-  have hp := P.outputsFun s
-  have hsim1 :
-      (flip bind (combTM P Q).step)^[hp.steps]
-        (some (initList (combTM P Q) (s.map P.inputAlphabet.invFun))) =
-      some ⟨some (Sum.inr (Sum.inr lblDispatch)),
-        (P.tm.initialState, Q.tm.initialState, none),
-        stk1Tmp P Q ((prep s).map P.outputAlphabet.invFun) []⟩ := by
-    have h := sim1 P Q hp.steps _ _ hp.evals_in_steps
-    rwa [embed1_initList, embed1_haltList] at h
-  have hlen_prep : (prep s).length ≤ Lpoly.eval s.length := by
-    have hstk := iterate_step_stk_length_le P.tm P.tm.k₁ hp.steps _ _ hp.evals_in_steps
-    simp only [id_eq] at hstk
-    have hleft : ((haltList P.tm ((prep s).map P.outputAlphabet.invFun)).stk P.tm.k₁).length =
-        (prep s).length := by
-      simp [haltList]
-    have hinit : ((initList P.tm (s.map P.inputAlphabet.invFun)).stk P.tm.k₁).length ≤ s.length := by
-      simpa using initList_stk_length_le P.tm (s.map P.inputAlphabet.invFun) P.tm.k₁
-    have hsteps : hp.steps ≤ P.time.eval s.length := hp.steps_le_m
-    have hmul : maxPush P.tm * hp.steps ≤ maxPush P.tm * P.time.eval s.length :=
-      Nat.mul_le_mul_left _ hsteps
-    have hL : Lpoly.eval s.length = s.length + maxPush P.tm * P.time.eval s.length := by
-      simp [Lpoly]
-    omega
-  have hT_eval :
-      totalTime.eval s.length =
-        P.time.eval s.length + 2 * Lpoly.eval s.length + 3 + Q.time.eval (Lpoly.eval s.length) := by
-    simp [totalTime, Polynomial.eval_comp]
-  have h1_le : hp.steps ≤ P.time.eval s.length := hp.steps_le_m
-  cases hps : prep s with
-  | nil =>
-    have hdisp :
-        (flip bind (combTM P Q).step)^[1]
-          (some ⟨some (Sum.inr (Sum.inr lblDispatch)),
-            (P.tm.initialState, Q.tm.initialState, none),
-            stk1Tmp P Q [] []⟩) =
-        some (haltList (combTM P Q) []) := by
-      have hpop := @stepAux_pop_eq (CombK P.tm Q.tm) (combTM P Q).kDecidableEq (combΓ P.tm Q.tm)
-        (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm) (Sum.inl P.tm.k₁)
-        (fun st o => (st.1, st.2.1, o.map P.outputAlphabet))
-        (.branch (fun st => st.2.2.isSome)
-          (.branch (fun st => st.2.2.getD false)
-            (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevTrue))))
-            (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevFalse)))))
-          .halt)
-        (P.tm.initialState, Q.tm.initialState, none)
-        (stk1Tmp P Q [] [])
-        ([] : List (P.tm.Γ P.tm.k₁))
-        (stk1Tmp_k1 P Q [] [])
-      refine (congrArg some hpop).trans ?_
-      refine (congrArg (fun S => (some ⟨none, (P.tm.initialState, Q.tm.initialState, none), S⟩ :
-        Option (combTM P Q).Cfg)) (update_stk1Tmp_inl P Q [] [] [])).trans ?_
-      refine (congrArg (fun S => (some ⟨none, (P.tm.initialState, Q.tm.initialState, none), S⟩ :
-        Option (combTM P Q).Cfg)) (stk1Tmp_nil_eq_stkTmp2 P Q Q.tm.k₁ [])).trans ?_
-      exact congrArg some (haltList_eq_stkTmp2 P Q [])
-    let heval : EvalsTo (combTM P Q).step
-        (initList (combTM P Q) (s.map P.inputAlphabet.invFun))
-        (some (haltList (combTM P Q) [])) :=
-      EvalsTo.trans (combTM P Q).step _ _ _
-        ⟨hp.steps, by simpa [hps] using hsim1⟩
-        ⟨1, hdisp⟩
-    refine
-      { steps := heval.steps
-        evals_in_steps := by
-          simp only [hps]
-          exact heval.evals_in_steps
-        steps_le_m := by
-          change 1 + hp.steps ≤ totalTime.eval s.length
-          omega }
-  | cons b rest =>
-    have hrest_le : rest.length ≤ Lpoly.eval s.length := by
-      rw [hps, List.length_cons] at hlen_prep; omega
-    cases b with
-    | false =>
-      have hdisp :
-          (flip bind (combTM P Q).step)^[1]
-            (some ⟨some (Sum.inr (Sum.inr lblDispatch)),
-              (P.tm.initialState, Q.tm.initialState, none),
-              stk1Tmp P Q ((false :: rest).map P.outputAlphabet.invFun) []⟩) =
-          some ⟨some (Sum.inr (Sum.inr lblRevFalse)),
-            (P.tm.initialState, Q.tm.initialState, none),
-            stk1Tmp P Q (rest.map P.outputAlphabet.invFun) []⟩ := by
-        have hpop := @stepAux_pop_eq (CombK P.tm Q.tm) (combTM P Q).kDecidableEq (combΓ P.tm Q.tm)
-          (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm) (Sum.inl P.tm.k₁)
-          (fun st o => (st.1, st.2.1, o.map P.outputAlphabet))
-          (.branch (fun st => st.2.2.isSome)
-            (.branch (fun st => st.2.2.getD false)
-              (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevTrue))))
-              (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevFalse)))))
-            .halt)
-          (P.tm.initialState, Q.tm.initialState, none)
-          (stk1Tmp P Q (P.outputAlphabet.invFun false :: rest.map P.outputAlphabet.invFun) [])
-          (P.outputAlphabet.invFun false :: rest.map P.outputAlphabet.invFun)
-          (stk1Tmp_k1 P Q _ [])
-        refine (congrArg some hpop).trans ?_
-        have hbr := congrArg
-          (fun b : Bool => some (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm)
-            (Combσ P.tm Q.tm) (combTM P Q).kDecidableEq
-            (.branch (fun st => st.2.2.getD false)
-              (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevTrue))))
-              (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevFalse)))))
-            (P.tm.initialState, Q.tm.initialState, some b)
-            (@Function.update (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-              (combTM P Q).kDecidableEq
-              (stk1Tmp P Q (P.outputAlphabet.invFun false :: rest.map P.outputAlphabet.invFun) [])
-              (Sum.inl P.tm.k₁) (rest.map P.outputAlphabet.invFun))))
-          (P.outputAlphabet.right_inv false)
-        exact hbr.trans (congrArg (fun S => (some ⟨some (Sum.inr (Sum.inr lblRevFalse)),
-          (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg))
-          (update_stk1Tmp_inl P Q _ _ []))
-      have hrev := eval_revFalse P Q (rest.map P.outputAlphabet.invFun) []
-      rw [List.length_map, map_output_inv_cancel P rest, List.append_nil,
-        stk1Tmp_nil_eq_stkTmp2 P Q Q.tm.k₁ rest.reverse] at hrev
-      have hcopy := eval_copyToOut P Q rest.reverse []
-      rw [List.length_reverse, List.map_reverse, List.reverse_reverse, List.append_nil,
-        haltList_eq_stkTmp2 P Q (rest.map Q.outputAlphabet.invFun)] at hcopy
-      let heval : EvalsTo (combTM P Q).step
-          (initList (combTM P Q) (s.map P.inputAlphabet.invFun))
-          (some (haltList (combTM P Q) (rest.map Q.outputAlphabet.invFun))) :=
-        EvalsTo.trans (combTM P Q).step _ _ _
-          (EvalsTo.trans (combTM P Q).step _ _ _
-            (EvalsTo.trans (combTM P Q).step _ _ _
-              ⟨hp.steps, by simpa [hps] using hsim1⟩
-              ⟨1, hdisp⟩)
-            ⟨rest.length + 1, hrev⟩)
-          ⟨rest.length + 1, hcopy⟩
-      refine
-        { steps := heval.steps
-          evals_in_steps := by simpa [id_eq, hps] using heval.evals_in_steps
-          steps_le_m := by
-            change (rest.length + 1) + ((rest.length + 1) + (1 + hp.steps)) ≤ totalTime.eval s.length
-            omega }
-    | true =>
-      have hdisp :
-          (flip bind (combTM P Q).step)^[1]
-            (some ⟨some (Sum.inr (Sum.inr lblDispatch)),
-              (P.tm.initialState, Q.tm.initialState, none),
-              stk1Tmp P Q ((true :: rest).map P.outputAlphabet.invFun) []⟩) =
-          some ⟨some (Sum.inr (Sum.inr lblRevTrue)),
-            (P.tm.initialState, Q.tm.initialState, none),
-            stk1Tmp P Q (rest.map P.outputAlphabet.invFun) []⟩ := by
-        have hpop := @stepAux_pop_eq (CombK P.tm Q.tm) (combTM P Q).kDecidableEq (combΓ P.tm Q.tm)
-          (CombΛ P.tm Q.tm) (Combσ P.tm Q.tm) (Sum.inl P.tm.k₁)
-          (fun st o => (st.1, st.2.1, o.map P.outputAlphabet))
-          (.branch (fun st => st.2.2.isSome)
-            (.branch (fun st => st.2.2.getD false)
-              (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevTrue))))
-              (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevFalse)))))
-            .halt)
-          (P.tm.initialState, Q.tm.initialState, none)
-          (stk1Tmp P Q (P.outputAlphabet.invFun true :: rest.map P.outputAlphabet.invFun) [])
-          (P.outputAlphabet.invFun true :: rest.map P.outputAlphabet.invFun)
-          (stk1Tmp_k1 P Q _ [])
-        refine (congrArg some hpop).trans ?_
-        have hbr := congrArg
-          (fun b : Bool => some (@TM2.stepAux (CombK P.tm Q.tm) (combΓ P.tm Q.tm) (CombΛ P.tm Q.tm)
-            (Combσ P.tm Q.tm) (combTM P Q).kDecidableEq
-            (.branch (fun st => st.2.2.getD false)
-              (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevTrue))))
-              (.load (fun st => (st.1, st.2.1, none)) (.goto (fun _ => Sum.inr (Sum.inr lblRevFalse)))))
-            (P.tm.initialState, Q.tm.initialState, some b)
-            (@Function.update (CombK P.tm Q.tm) (fun x => List (combΓ P.tm Q.tm x))
-              (combTM P Q).kDecidableEq
-              (stk1Tmp P Q (P.outputAlphabet.invFun true :: rest.map P.outputAlphabet.invFun) [])
-              (Sum.inl P.tm.k₁) (rest.map P.outputAlphabet.invFun))))
-          (P.outputAlphabet.right_inv true)
-        exact hbr.trans (congrArg (fun S => (some ⟨some (Sum.inr (Sum.inr lblRevTrue)),
-          (P.tm.initialState, Q.tm.initialState, none), S⟩ : Option (combTM P Q).Cfg))
-          (update_stk1Tmp_inl P Q _ _ []))
-      have hrev := eval_revTrue P Q (rest.map P.outputAlphabet.invFun) []
-      rw [List.length_map, map_output_inv_cancel P rest, List.append_nil,
-        stk1Tmp_nil_eq_stkTmp2 P Q Q.tm.k₀ rest.reverse] at hrev
-      have hcopy := eval_copyToIn2 P Q rest.reverse []
-      rw [List.length_reverse, List.map_reverse, List.reverse_reverse, List.append_nil,
-        ← embed2_initList P Q (rest.map Q.inputAlphabet.invFun)] at hcopy
-      have hq := Q.outputsFun rest
-      have hsim2 :
-          (flip bind (combTM P Q).step)^[hq.steps]
-            (some (embed2 P Q (initList Q.tm (rest.map Q.inputAlphabet.invFun)))) =
-          some (haltList (combTM P Q) ((step rest).map Q.outputAlphabet.invFun)) := by
-        have h := sim2 P Q hq.steps _ _ hq.evals_in_steps
-        rwa [embed2_haltList] at h
-      have h2_le : hq.steps ≤ Q.time.eval (Lpoly.eval s.length) :=
-        hq.steps_le_m.trans (polynomial_eval_mono Q.time hrest_le)
-      let heval : EvalsTo (combTM P Q).step
-          (initList (combTM P Q) (s.map P.inputAlphabet.invFun))
-          (some (haltList (combTM P Q) ((step rest).map Q.outputAlphabet.invFun))) :=
-        EvalsTo.trans (combTM P Q).step _ _ _
-          (EvalsTo.trans (combTM P Q).step _ _ _
-            (EvalsTo.trans (combTM P Q).step _ _ _
-              (EvalsTo.trans (combTM P Q).step _ _ _
-                ⟨hp.steps, by simpa [hps] using hsim1⟩
-                ⟨1, hdisp⟩)
-              ⟨rest.length + 1, hrev⟩)
-            ⟨rest.length + 1, hcopy⟩)
-          ⟨hq.steps, hsim2⟩
-      refine
-        { steps := heval.steps
-          evals_in_steps := by simpa [id_eq, hps] using heval.evals_in_steps
-          steps_le_m := by
-            change hq.steps + ((rest.length + 1) + ((rest.length + 1) + (1 + hp.steps))) ≤
-              totalTime.eval s.length
-            omega }
+        | [] => []) where
+  tm := dispatchTM h1 h2
+  inputAlphabet := h1.inputAlphabet
+  outputAlphabet := h2.outputAlphabet
+  time := dispatchPoly h1 h2
+  outputsFun s := by
+    have hout1 := h1.outputsFun s
+    let t1 : ℕ := hout1.steps
+    have ht1_eval : (flip bind h1.tm.step)^[t1] (some (initList h1.tm (s.map h1.inputAlphabet.invFun))) =
+        some (haltList h1.tm ((norm s).map h1.outputAlphabet.invFun)) := hout1.evals_in_steps
+    have ht1_le : t1 ≤ h1.time.eval s.length := hout1.steps_le_m
+    have hsim1 := sim1_iterate h1 h2 t1
+      (initList h1.tm (s.map h1.inputAlphabet.invFun))
+      (haltList h1.tm ((norm s).map h1.outputAlphabet.invFun))
+      ht1_eval
+    rw [embedCfg1_init h1 h2 s] at hsim1
+    have hlen_norm : (norm s).length ≤ s.length + tmPushBound h1.tm * h1.time.eval s.length := by
+      have hstk := iterate_step_stk_length_le h1.tm t1
+        (initList h1.tm (s.map h1.inputAlphabet.invFun))
+        (haltList h1.tm ((norm s).map h1.outputAlphabet.invFun))
+        ht1_eval h1.tm.k₁
+      have hinit_le : ((initList h1.tm (s.map h1.inputAlphabet.invFun)).stk h1.tm.k₁).length ≤ s.length := by
+        simpa using initList_stk_length_le h1.tm (s.map h1.inputAlphabet.invFun) h1.tm.k₁
+      have hhalt_eq : ((haltList h1.tm ((norm s).map h1.outputAlphabet.invFun)).stk h1.tm.k₁).length = (norm s).length := by
+        let := h1.tm.kDecidableEq
+        simp [haltList]
+      rw [hhalt_eq] at hstk
+      have hmul : tmPushBound h1.tm * t1 ≤ tmPushBound h1.tm * h1.time.eval s.length :=
+        Nat.mul_le_mul_left _ ht1_le
+      omega
+    have hB_eval :
+        (Polynomial.X + Polynomial.C (tmPushBound h1.tm) * h1.time).eval s.length =
+          s.length + tmPushBound h1.tm * h1.time.eval s.length := by
+      simp [Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_X]
+    have hpoly_eval :
+        (dispatchPoly h1 h2).eval s.length =
+          h1.time.eval s.length + 3 + 2 * (s.length + tmPushBound h1.tm * h1.time.eval s.length) +
+            h2.time.eval (s.length + tmPushBound h1.tm * h1.time.eval s.length) := by
+      simp only [dispatchPoly, Polynomial.eval_add, Polynomial.eval_mul, Polynomial.eval_C,
+        Polynomial.eval_comp, hB_eval]
+    cases hns : norm s with
+    | nil =>
+      rw [hns] at hsim1
+      rw [embedCfg1_halt h1 h2 [] h2.tm.k₁] at hsim1
+      have hstep0 :
+          flip bind (dispatchTM h1 h2).step
+            (some (glueCfg h1 h2 (some (.inr (.inr .head))) ([].map h1.outputAlphabet.invFun) [] h2.tm.k₁ [])) =
+          some (haltList (dispatchTM h1 h2) ([].map h2.outputAlphabet.invFun)) := by
+        dsimp only [flip, bind, Option.bind]
+        simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux,
+          glueStk_inl_k1, List.map_nil, List.head?_nil, Option.map_none, Option.isNone_none,
+          Bool.cond_true, List.tail_nil, update_glueStk_inl]
+        have hh := glueCfg_halt h1 h2 []
+        simp only [List.map_nil] at hh
+        exact congrArg some hh
+      refine ⟨⟨1 + t1, ?_⟩, ?_⟩
+      · change (flip bind (dispatchTM h1 h2).step)^[1 + t1]
+            (some (initList (dispatchTM h1 h2) (s.map h1.inputAlphabet.invFun))) =
+          some (haltList (dispatchTM h1 h2) ([].map h2.outputAlphabet.invFun))
+        rw [Function.iterate_add_apply (m := 1), hsim1, Function.iterate_one]
+        exact hstep0
+      · dsimp only [id]
+        rw [hpoly_eval]
+        omega
+    | cons b rest =>
+      cases b with
+      | false =>
+        rw [hns] at hsim1 hlen_norm
+        rw [embedCfg1_halt h1 h2 (false :: rest) h2.tm.k₁] at hsim1
+        have hstep0 :
+            flip bind (dispatchTM h1 h2).step
+              (some (glueCfg h1 h2 (some (.inr (.inr .head))) ((false :: rest).map h1.outputAlphabet.invFun) [] h2.tm.k₁ [])) =
+            some (glueCfg h1 h2 (some (.inr (.inr .revFalse))) (rest.map h1.outputAlphabet.invFun) [] h2.tm.k₁ []) := by
+          have hr : h1.outputAlphabet (h1.outputAlphabet.invFun false) = false :=
+            h1.outputAlphabet.right_inv false
+          dsimp only [flip, bind, Option.bind]
+          simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux,
+            glueStk_inl_k1, List.map_cons, List.head?_cons, Option.map_some, hr,
+            Option.isNone_some, Option.getD_some, Bool.cond_false, List.tail_cons, update_glueStk_inl]
+          rfl
+        have hrev := revFalse_loop h1 h2 rest []
+        simp only [List.append_nil] at hrev
+        have hmov := moveFalse_loop h1 h2 rest.reverse []
+        simp only [List.reverse_reverse, List.append_nil, List.map_nil, List.length_reverse] at hmov
+        rw [glueCfg_halt h1 h2 rest] at hmov
+        refine ⟨⟨(rest.length + 1) + ((rest.length + 1) + (1 + t1)), ?_⟩, ?_⟩
+        · change (flip bind (dispatchTM h1 h2).step)^[(rest.length + 1) + ((rest.length + 1) + (1 + t1))]
+              (some (initList (dispatchTM h1 h2) (s.map h1.inputAlphabet.invFun))) =
+            some (haltList (dispatchTM h1 h2) (rest.map h2.outputAlphabet.invFun))
+          rw [Function.iterate_add_apply (m := rest.length + 1),
+              Function.iterate_add_apply (m := rest.length + 1),
+              Function.iterate_add_apply (m := 1),
+              hsim1, Function.iterate_one, hstep0, hrev]
+          exact hmov
+        · dsimp only [id]
+          rw [hpoly_eval]
+          simp only [List.length_cons] at hlen_norm
+          omega
+      | true =>
+        rw [hns] at hsim1 hlen_norm
+        rw [embedCfg1_halt h1 h2 (true :: rest) h2.tm.k₀] at hsim1
+        have hstep0 :
+            flip bind (dispatchTM h1 h2).step
+              (some (glueCfg h1 h2 (some (.inr (.inr .head))) ((true :: rest).map h1.outputAlphabet.invFun) [] h2.tm.k₀ [])) =
+            some (glueCfg h1 h2 (some (.inr (.inr .revTrue))) (rest.map h1.outputAlphabet.invFun) [] h2.tm.k₀ []) := by
+          have hr : h1.outputAlphabet (h1.outputAlphabet.invFun true) = true :=
+            h1.outputAlphabet.right_inv true
+          dsimp only [flip, bind, Option.bind]
+          simp only [FinTM2.step, TM2.step, prog, glueCfg, TM2.stepAux,
+            glueStk_inl_k1, List.map_cons, List.head?_cons, Option.map_some, hr,
+            Option.isNone_some, Option.getD_some, Bool.cond_false, Bool.cond_true, List.tail_cons,
+            update_glueStk_inl]
+          rfl
+        have hrev := revTrue_loop h1 h2 rest []
+        simp only [List.append_nil] at hrev
+        have hmov := moveTrue_loop h1 h2 rest.reverse []
+        simp only [List.reverse_reverse, List.append_nil, List.map_nil, List.length_reverse] at hmov
+        rw [glueCfg_init2 h1 h2 rest] at hmov
+        have hout2 := h2.outputsFun rest
+        let t2 : ℕ := hout2.steps
+        have hsim2 := sim2_iterate h1 h2 t2
+          (initList h2.tm (rest.map h2.inputAlphabet.invFun))
+          (haltList h2.tm ((step rest).map h2.outputAlphabet.invFun))
+          hout2.evals_in_steps
+        rw [embedCfg2_halt h1 h2 (step rest)] at hsim2
+        refine ⟨⟨t2 + ((rest.length + 1) + ((rest.length + 1) + (1 + t1))), ?_⟩, ?_⟩
+        · change (flip bind (dispatchTM h1 h2).step)^[t2 + ((rest.length + 1) + ((rest.length + 1) + (1 + t1)))]
+              (some (initList (dispatchTM h1 h2) (s.map h1.inputAlphabet.invFun))) =
+            some (haltList (dispatchTM h1 h2) ((step rest).map h2.outputAlphabet.invFun))
+          rw [Function.iterate_add_apply (m := t2),
+              Function.iterate_add_apply (m := rest.length + 1),
+              Function.iterate_add_apply (m := rest.length + 1),
+              Function.iterate_add_apply (m := 1),
+              hsim1, Function.iterate_one, hstep0, hrev, hmov]
+          exact hsim2
+        · dsimp only [id]
+          rw [hpoly_eval]
+          simp only [List.length_cons] at hlen_norm
+          have hrest_le : rest.length ≤ s.length + tmPushBound h1.tm * h1.time.eval s.length := by omega
+          have h2le : t2 ≤ h2.time.eval (s.length + tmPushBound h1.tm * h1.time.eval s.length) :=
+            le_trans hout2.steps_le_m (poly_eval_mono h2.time hrest_le)
+          omega
 
-end MO403860H3Proof
+end DispatchMachine
+
+end
+
+end OMA.P_mo_403860_R1_H2_R1_H3
 
 theorem OMA.solution : OMA.R_mo_403860_R1_H2_R1.H3 := by
-  intro prep step ⟨P⟩ ⟨Q⟩
-  exact ⟨MO403860H3Proof.combComputable P Q⟩
+  rintro norm step ⟨h1⟩ ⟨h2⟩
+  exact ⟨OMA.P_mo_403860_R1_H2_R1_H3.dispatchComputable h1 h2⟩
