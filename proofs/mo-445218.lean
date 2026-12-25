@@ -1,175 +1,101 @@
 import OMAStatements.S_mo_445218
-
-open OMA.S_mo_445218
-
+import Mathlib
 open Cardinal
+namespace OMA_Helpers
 
-namespace OMA.P_mo_445218
+theorem card_le {A X : Type} [MetricSpace X] (f : A → X) (hf : DenseRange f) (hA : #A ≤ 𝔠) :
+    #X ≤ 𝔠 := by
+  have h (x : X) : ∃ u : ℕ → A, Filter.Tendsto (fun n => f (u n)) Filter.atTop (nhds x) := by
+    obtain ⟨u, hu, hx⟩ := mem_closure_iff_seq_limit.1 (hf x)
+    choose g hg using hu
+    exact ⟨g, by simpa [hg] using hx⟩
+  choose u hu using h
+  have hinj : Function.Injective u := by
+    intro x y hxy
+    have hx := hu x
+    rw [hxy] at hx
+    exact tendsto_nhds_unique hx (hu y)
+  refine (mk_le_of_injective hinj).trans ?_
+  rw [← power_def, mk_nat, ← continuum_power_aleph0]
+  exact power_le_power_right hA
 
-/-- In an algebraically closed field of characteristic zero any two elements transcendental over ℚ
-are exchanged by a field automorphism. -/
-theorem exists_aut {K : Type} [Field K] [CharZero K] [IsAlgClosed K] (j₁ j₂ : K)
-    (h₁ : Transcendental ℚ j₁) (h₂ : Transcendental ℚ j₂) :
-    ∃ σ : K ≃+* K, σ j₁ = j₂ := by
+theorem card_Cp (p : ℕ) [Fact p.Prime] : #ℂ_[p] = 𝔠 := by
+  apply le_antisymm
+  · refine card_le _ (UniformSpace.Completion.denseRange_coe (α := PadicAlgCl p)) ?_
+    refine (Algebra.IsAlgebraic.cardinalMk_le_max ℚ_[p] (PadicAlgCl p)).trans ?_
+    refine max_le ?_ aleph0_le_continuum
+    refine card_le (fun q : ℚ => (q : ℚ_[p])) (Padic.denseRange_ratCast p) ?_
+    simpa using aleph0_le_continuum
+  · exact continuum_le_cardinal_of_nontriviallyNormedField ℂ_[p]
+
+theorem exists_equiv {K : Type} [Field K] [CharZero K] [IsAlgClosed K] (hK : ℵ₀ < #K) (a b : K)
+    (ha : Transcendental ℚ a) (hb : Transcendental ℚ b) : ∃ σ : K ≃+* K, σ a = b := by
+  have key : ∀ a : K, Transcendental ℚ a →
+      ∃ s : Set K, a ∈ s ∧ IsTranscendenceBasis ℚ ((↑) : s → K) ∧ #s = #K := by
+    intro a ha
+    obtain ⟨t, h1, h2⟩ := exists_isTranscendenceBasis_superset (R := ℚ) (s := {a})
+      (algebraicIndependent_unique_type_iff.mpr ha)
+    refine ⟨t, by simpa using h1, h2, ?_⟩
+    exact (IsAlgClosed.cardinal_eq_cardinal_transcendence_basis_of_aleph0_lt' _ h2
+      (by simp) hK).symm
+  obtain ⟨s, has, hs, cs⟩ := key a ha
+  obtain ⟨t, hbt, ht, ct⟩ := key b hb
+  obtain ⟨e0⟩ := Cardinal.eq.1 (cs.trans ct.symm)
   classical
-  have a₁ : AlgebraicIndepOn ℚ (id : K → K) ({j₁} : Set K) :=
-    (algebraicIndependent_singleton_iff (⟨j₁, rfl⟩ : ({j₁} : Set K))).mpr h₁
-  have a₂ : AlgebraicIndepOn ℚ (id : K → K) ({j₂} : Set K) :=
-    (algebraicIndependent_singleton_iff (⟨j₂, rfl⟩ : ({j₂} : Set K))).mpr h₂
-  obtain ⟨s, hs₁, hs⟩ := exists_isTranscendenceBasis_superset a₁
-  obtain ⟨t, ht₁, ht⟩ := exists_isTranscendenceBasis_superset a₂
-  have m₁ : j₁ ∈ s := hs₁ (Set.mem_singleton j₁)
-  have m₂ : j₂ ∈ t := ht₁ (Set.mem_singleton j₂)
-  obtain ⟨e₀⟩ := Cardinal.eq.1 (hs.cardinalMk_eq ht)
-  let e : s ≃ t := e₀.trans (Equiv.swap (e₀ ⟨j₁, m₁⟩) ⟨j₂, m₂⟩)
-  have he : e ⟨j₁, m₁⟩ = ⟨j₂, m₂⟩ := by
-    show Equiv.swap (e₀ ⟨j₁, m₁⟩) ⟨j₂, m₂⟩ (e₀ ⟨j₁, m₁⟩) = _
-    exact Equiv.swap_apply_left _ _
-  haveI := IsAlgClosed.isAlgClosure_of_transcendence_basis _ hs
-  haveI := IsAlgClosed.isAlgClosure_of_transcendence_basis _ ht
+  let e : s ≃ t := e0.trans (Equiv.swap (e0 ⟨a, has⟩) ⟨b, hbt⟩)
+  have he : e ⟨a, has⟩ = ⟨b, hbt⟩ := by simp [e]
+  letI := IsAlgClosed.isAlgClosure_of_transcendence_basis _ hs
+  letI := IsAlgClosed.isAlgClosure_of_transcendence_basis _ ht
   let E : Algebra.adjoin ℚ (Set.range ((↑) : s → K)) ≃+*
       Algebra.adjoin ℚ (Set.range ((↑) : t → K)) :=
-    (hs.1.aevalEquiv.symm.trans ((MvPolynomial.renameEquiv ℚ e).trans ht.1.aevalEquiv)).toRingEquiv
-  have k₁ : algebraMap (Algebra.adjoin ℚ (Set.range ((↑) : s → K))) K
-      (hs.1.aevalEquiv (MvPolynomial.X ⟨j₁, m₁⟩)) = j₁ := by
-    rw [AlgebraicIndependent.algebraMap_aevalEquiv]
-    simp
-  have k₂ : algebraMap (Algebra.adjoin ℚ (Set.range ((↑) : t → K))) K
-      (ht.1.aevalEquiv (MvPolynomial.X ⟨j₂, m₂⟩)) = j₂ := by
-    rw [AlgebraicIndependent.algebraMap_aevalEquiv]
-    simp
-  have k₃ : E (hs.1.aevalEquiv (MvPolynomial.X ⟨j₁, m₁⟩)) =
-      ht.1.aevalEquiv (MvPolynomial.X ⟨j₂, m₂⟩) := by
-    show ht.1.aevalEquiv (MvPolynomial.renameEquiv ℚ e
-      (hs.1.aevalEquiv.symm (hs.1.aevalEquiv (MvPolynomial.X ⟨j₁, m₁⟩)))) = _
-    rw [AlgEquiv.symm_apply_apply, MvPolynomial.renameEquiv_apply, MvPolynomial.rename_X, he]
+    (hs.1.aevalEquiv.symm.trans
+      ((MvPolynomial.renameEquiv ℚ e).trans ht.1.aevalEquiv)).toRingEquiv
+  have h1 := IsAlgClosure.equivOfEquiv_algebraMap K K E
+    (hs.1.aevalEquiv (MvPolynomial.X ⟨a, has⟩))
   refine ⟨IsAlgClosure.equivOfEquiv K K E, ?_⟩
-  calc IsAlgClosure.equivOfEquiv K K E j₁
-      = IsAlgClosure.equivOfEquiv K K E (algebraMap _ K
-          (hs.1.aevalEquiv (MvPolynomial.X ⟨j₁, m₁⟩))) := by rw [k₁]
-    _ = algebraMap _ K (E (hs.1.aevalEquiv (MvPolynomial.X ⟨j₁, m₁⟩))) :=
-        IsAlgClosure.equivOfEquiv_algebraMap K K E _
-    _ = j₂ := by rw [k₃, k₂]
+  simpa [E, he] using h1
 
-/-- A Hausdorff first countable space with a dense image of X has at most as many points as there are
-sequences in X. -/
-theorem card_le_seq {X Y : Type} [TopologicalSpace Y] [T2Space Y] [FrechetUrysohnSpace Y]
-    (f : X → Y) (hf : DenseRange f) : #Y ≤ #X ^ ℵ₀ := by
-  classical
-  rcases isEmpty_or_nonempty Y with hY | ⟨⟨y₀⟩⟩
-  · rw [Cardinal.mk_eq_zero Y]
-    exact zero_le
-  let g : (ℕ → X) → Y := fun u =>
-    if h : ∃ y, Filter.Tendsto (fun n => f (u n)) Filter.atTop (nhds y) then h.choose else y₀
-  have hg : Function.Surjective g := by
-    intro y
-    have hy : y ∈ closure (Set.range f) := hf y
-    obtain ⟨x, hx, hlim⟩ := mem_closure_iff_seq_limit.mp hy
-    choose u hu using hx
-    refine ⟨u, ?_⟩
-    have hlim' : Filter.Tendsto (fun n => f (u n)) Filter.atTop (nhds y) := by
-      have hfu : (fun n => f (u n)) = x := funext hu
-      rw [hfu]
-      exact hlim
-    have h : ∃ y, Filter.Tendsto (fun n => f (u n)) Filter.atTop (nhds y) := ⟨y, hlim'⟩
-    show (if h : ∃ y, Filter.Tendsto (fun n => f (u n)) Filter.atTop (nhds y)
-      then h.choose else y₀) = y
-    rw [dif_pos h]
-    exact tendsto_nhds_unique h.choose_spec hlim'
-  calc #Y ≤ #(ℕ → X) := Cardinal.mk_le_of_surjective hg
-    _ = #X ^ ℵ₀ := by rw [← Cardinal.power_def X ℕ, Cardinal.mk_nat]
+theorem exists_two (p : ℕ) [Fact p.Prime] : ∃ j₁ j₂ : ℂ_[p],
+    Transcendental ℚ j₁ ∧ Transcendental ℚ j₂ ∧ ‖j₁‖ ≤ 1 ∧ 1 < ‖j₂‖ := by
+  obtain ⟨t, ht⟩ : ∃ t : ℂ_[p], Transcendental ℚ t := by
+    by_contra h
+    simp only [Transcendental, not_exists, not_not] at h
+    have h1 := Algebraic.cardinalMk_le_max ℚ ℂ_[p]
+    rw [Cardinal.mk_congr (Equiv.subtypeUnivEquiv h), card_Cp] at h1
+    simp only [mk_eq_aleph0, max_self] at h1
+    exact absurd h1 (not_le.2 aleph0_lt_continuum)
+  rcases le_or_gt ‖t‖ 1 with h | h
+  · refine ⟨t, t + ((p : ℂ_[p]) ^ 2)⁻¹, ht, fun h' => ht ?_, h, ?_⟩
+    · have h2 : IsAlgebraic ℚ (((p : ℂ_[p]) ^ 2)⁻¹) := ((isAlgebraic_natCast p).pow 2).inv
+      simpa using h'.sub h2
+    · have hp : ‖(p : ℂ_[p])‖ = (p : ℝ)⁻¹ := by
+        have := PadicComplex.norm_extends' p (p : ℚ_[p])
+        rw [Padic.norm_p] at this
+        rw [← this]
+        simp
+      have h2 : ‖((p : ℂ_[p]) ^ 2)⁻¹‖ = (p : ℝ) ^ 2 := by simp [hp]
+      have h3 : (2 : ℝ) ≤ p := by exact_mod_cast (Fact.out : p.Prime).two_le
+      have h4 := norm_sub_le (t + ((p : ℂ_[p]) ^ 2)⁻¹) t
+      rw [add_sub_cancel_left, h2] at h4
+      nlinarith
+  · refine ⟨t⁻¹, t, fun h' => ht ?_, ht, ?_, h⟩
+    · simpa using h'.inv
+    · rw [norm_inv]
+      exact inv_le_one_of_one_le₀ h.le
 
-theorem mk_padic_le (p : ℕ) [Fact p.Prime] : #ℚ_[p] ≤ 𝔠 := by
-  have hd : DenseRange (fun r : ℚ => (r : ℚ_[p])) := by
-    rw [Metric.denseRange_iff]
-    intro x r hr
-    obtain ⟨q, hq⟩ := Padic.rat_dense p x hr
-    exact ⟨q, by rw [dist_eq_norm]; exact hq⟩
-  have hQ : #ℚ = ℵ₀ := Cardinal.mk_eq_aleph0 ℚ
-  calc #ℚ_[p] ≤ #ℚ ^ ℵ₀ := card_le_seq _ hd
-    _ = 𝔠 := by rw [hQ, Cardinal.aleph0_power_aleph0]
-
-theorem mk_padicAlgCl_le (p : ℕ) [Fact p.Prime] : #(PadicAlgCl p) ≤ 𝔠 := by
-  have h := Algebra.IsAlgebraic.cardinalMk_le_max ℚ_[p] (PadicAlgCl p)
-  exact h.trans (max_le (mk_padic_le p) Cardinal.aleph0_le_continuum)
-
-theorem mk_padicComplex (p : ℕ) [Fact p.Prime] : #(PadicComplex p) = 𝔠 := by
-  apply le_antisymm
-  · calc #(PadicComplex p) ≤ #(PadicAlgCl p) ^ ℵ₀ :=
-        card_le_seq _ UniformSpace.Completion.denseRange_coe
-      _ ≤ 𝔠 ^ ℵ₀ := Cardinal.power_le_power_right (mk_padicAlgCl_le p)
-      _ = 𝔠 := Cardinal.continuum_power_aleph0
-  · exact continuum_le_cardinal_of_nontriviallyNormedField (PadicComplex p)
-
-theorem exists_transcendental (p : ℕ) [Fact p.Prime] :
-    ∃ t : PadicComplex p, Transcendental ℚ t := by
-  by_contra h
-  have hc : (Set.univ : Set (PadicComplex p)).Countable := by
-    refine (Algebraic.countable ℚ (PadicComplex p)).mono ?_
-    intro x _
-    by_contra hx
-    exact h ⟨x, hx⟩
-  have : Countable (PadicComplex p) := Set.countable_univ_iff.mp hc
-  have h1 : #(PadicComplex p) ≤ ℵ₀ := Cardinal.mk_le_aleph0
-  rw [mk_padicComplex] at h1
-  exact absurd h1 (not_le.mpr Cardinal.aleph0_lt_continuum)
-
-theorem norm_p_lt_one (p : ℕ) [Fact p.Prime] : ‖(p : PadicComplex p)‖ < 1 := by
-  have h1 : ‖(p : PadicComplex p)‖ = ‖(p : ℚ_[p])‖ := by
-    rw [← map_natCast (algebraMap ℚ_[p] (PadicComplex p)) p, norm_algebraMap']
-  rw [h1]
-  exact Padic.norm_p_lt_one
-
-end OMA.P_mo_445218
-
-open OMA.P_mo_445218
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_445218.main := by
   intro p _
-  have hp : p.Prime := Fact.out
-  have hA : ∀ j₁ j₂ : PadicComplex p, Transcendental ℚ j₁ → Transcendental ℚ j₂ →
-      ∃ σ : PadicComplex p ≃+* PadicComplex p, σ j₁ = j₂ :=
-    fun j₁ j₂ h₁ h₂ => exists_aut j₁ j₂ h₁ h₂
-  obtain ⟨t, ht⟩ := exists_transcendental p
-  have hp1 : ‖(p : PadicComplex p)‖ < 1 := norm_p_lt_one p
-  have hp0 : (p : PadicComplex p) ≠ 0 := Nat.cast_ne_zero.mpr hp.ne_zero
-  obtain ⟨j₁, hj₁, hn₁⟩ : ∃ j : PadicComplex p, Transcendental ℚ j ∧ ‖j‖ ≤ 1 := by
-    rcases le_total ‖t‖ 1 with h | h
-    · exact ⟨t, ht, h⟩
-    · refine ⟨t⁻¹, ?_, ?_⟩
-      · intro ha
-        exact ht (IsAlgebraic.inv_iff.mp ha)
-      · rw [norm_inv]
-        exact inv_le_one_of_one_le₀ h
-  have hj0 : j₁ ≠ 0 := by
-    rintro rfl
-    exact hj₁ isAlgebraic_zero
-  obtain ⟨j₂, hj₂, hn₂⟩ : ∃ j : PadicComplex p, Transcendental ℚ j ∧ 1 < ‖j‖ := by
-    have hu : Transcendental ℚ j₁⁻¹ := fun ha => hj₁ (IsAlgebraic.inv_iff.mp ha)
-    have hq : ((p : ℚ)⁻¹) ≠ 0 := inv_ne_zero (Nat.cast_ne_zero.mpr hp.ne_zero)
-    have hdeg : (Polynomial.C ((p : ℚ)⁻¹) * Polynomial.X).natDegree = 1 :=
-      Polynomial.natDegree_C_mul_X _ hq
-    have hne : Polynomial.C ((p : ℚ)⁻¹) * Polynomial.X ≠ 0 := by
-      intro h0
-      rw [h0] at hdeg
-      simp at hdeg
-    have hf := hu.aeval (Polynomial.C ((p : ℚ)⁻¹) * Polynomial.X)
-      (by rw [hdeg]; exact one_ne_zero)
-      (mem_nonZeroDivisors_of_ne_zero (Polynomial.leadingCoeff_ne_zero.mpr hne))
-    have e1 : Polynomial.aeval j₁⁻¹ (Polynomial.C ((p : ℚ)⁻¹) * Polynomial.X)
-        = (p : PadicComplex p)⁻¹ * j₁⁻¹ := by
-      simp
-    rw [e1] at hf
-    refine ⟨_, hf, ?_⟩
-    rw [norm_mul, norm_inv, norm_inv]
-    have a1 : 1 < ‖(p : PadicComplex p)‖⁻¹ := (one_lt_inv₀ (norm_pos_iff.mpr hp0)).mpr hp1
-    have a2 : 1 ≤ ‖j₁‖⁻¹ := (one_le_inv₀ (norm_pos_iff.mpr hj0)).mpr hn₁
-    nlinarith [mul_nonneg (sub_nonneg.mpr a1.le) (sub_nonneg.mpr a2)]
-  refine ⟨hA, ⟨j₁, j₂, hj₁, hj₂, hn₁, hn₂⟩, ?_, ?_⟩
-  · intro j hj
-    obtain ⟨σ₁, hσ₁⟩ := hA j j₁ hj hj₁
-    obtain ⟨σ₂, hσ₂⟩ := hA j j₂ hj hj₂
-    exact ⟨⟨σ₁, by rw [hσ₁]; exact hn₁⟩, ⟨σ₂, by rw [hσ₂]; exact hn₂⟩⟩
-  · have hc : #(PadicComplex p) = #ℂ := by rw [mk_padicComplex, Cardinal.mk_complex]
-    exact IsAlgClosed.ringEquiv_of_equiv_of_charZero
-      (by rw [mk_padicComplex]; exact Cardinal.aleph0_lt_continuum) (Cardinal.eq.1 hc)
+  have hK : ℵ₀ < #ℂ_[p] := by
+    rw [OMA_Helpers.card_Cp]
+    exact aleph0_lt_continuum
+  have ha := OMA_Helpers.exists_equiv hK
+  obtain ⟨j₁, j₂, h1, h2, h3, h4⟩ := OMA_Helpers.exists_two p
+  refine ⟨ha, ⟨j₁, j₂, h1, h2, h3, h4⟩, fun j hj => ⟨?_, ?_⟩, ?_⟩
+  · obtain ⟨σ, hσ⟩ := ha j j₁ hj h1
+    exact ⟨σ, hσ ▸ h3⟩
+  · obtain ⟨σ, hσ⟩ := ha j j₂ hj h2
+    exact ⟨σ, hσ ▸ h4⟩
+  · refine IsAlgClosed.ringEquiv_of_equiv_of_charZero hK (Cardinal.eq.1 ?_)
+    rw [OMA_Helpers.card_Cp, Cardinal.mk_complex]

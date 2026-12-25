@@ -1,158 +1,115 @@
 import OMAStatements.S_mo_187353
+import Mathlib
 
-open OMA.S_mo_187353
+namespace OMA_Helpers
 
-namespace OMA.P187353
+open CategoryTheory Limits Pretriangulated OMA.S_mo_187353
+open scoped ZeroObject
 
-open CategoryTheory Limits Pretriangulated ZeroObject
-
-universe v u
-
-section
-variable {C : Type u} [Category.{v} C] [HasZeroObject C] [HasShift C ℤ] [Preadditive C]
-    [∀ n : ℤ, (shiftFunctor C n).Additive] [Pretriangulated C]
-
-theorem assoc_aux {P Q R : C} (a : P ⟶ Q) (b : Q ⟶ R) (c : R ⟶ P) (h : (a ≫ b) ≫ (c ≫ a) = a) :
-    a ≫ (b ≫ c) ≫ a = a := by
-  simpa only [Category.assoc] using h
-
-theorem cone_zero (F : FunctorialCone C) {f g : Arrow C} (φ : f ⟶ g) (h1 : φ.left = 0) (h2 : φ.right = 0) :
-    F.cone.map φ = 0 := by
-  let z : Arrow C := Arrow.mk (0 : (0 : C) ⟶ (0 : C))
-  have hz : IsZero (F.cone.obj z) :=
-    (Triangle.isZero₃_iff_isIso₁ _ (F.dist z)).2
-      (by
-        change IsIso (0 : (0 : C) ⟶ (0 : C))
-        exact ⟨0, (isZero_zero C).eq_of_src _ _, (isZero_zero C).eq_of_src _ _⟩)
-  let a : f ⟶ z := Arrow.homMk (0 : f.left ⟶ (0 : C)) (0 : f.right ⟶ (0 : C)) (by simp [z])
-  let b : z ⟶ g := Arrow.homMk (0 : (0 : C) ⟶ g.left) (0 : (0 : C) ⟶ g.right) (by simp [z])
-  have e : φ = a ≫ b := by
+theorem regular {C : Type*} [Category C] [HasZeroObject C] [HasShift C ℤ] [Preadditive C]
+    [∀ n : ℤ, (shiftFunctor C n).Additive] [Pretriangulated C] (F : FunctorialCone C)
+    {X Y : C} (f : X ⟶ Y) : ∃ r : Y ⟶ X, f ≫ r ≫ f = f := by
+  obtain ⟨Z, w, h, hT⟩ := distinguished_cocone_triangle₁ f
+  have hwf : w ≫ f = 0 := comp_distTriang_mor_zero₁₂ _ hT
+  have hfh : f ≫ h = 0 := comp_distTriang_mor_zero₂₃ _ hT
+  let aY : Arrow C := Arrow.mk (0 : (0 : C) ⟶ Y)
+  let aW : Arrow C := Arrow.mk (0 : (0 : C) ⟶ Z⟦(1 : ℤ)⟧)
+  let a0 : Arrow C := Arrow.mk (0 : (0 : C) ⟶ (0 : C))
+  let aw : Arrow C := Arrow.mk w
+  let α : aw ⟶ aY := Arrow.homMk (0 : Z ⟶ 0) f (by simp [aw, aY, hwf])
+  let β : aY ⟶ aW := Arrow.homMk (0 : (0 : C) ⟶ 0) h (by simp [aY, aW])
+  let p : aw ⟶ a0 := Arrow.homMk (0 : Z ⟶ 0) (0 : X ⟶ 0) (by simp [aw, a0])
+  let q : a0 ⟶ aW := Arrow.homMk (0 : (0 : C) ⟶ 0) (0 : (0 : C) ⟶ _) (by simp [a0, aW])
+  have hpq : α ≫ β = p ≫ q := by
     ext
-    · rw [h1]; simp [a, b]
-    · rw [h2]; simp [a, b]
-  rw [e, F.cone.map_comp, hz.eq_of_tgt (F.cone.map a) 0, zero_comp]
+    · simp [α, β, p, q]
+    · simp [α, β, p, q, hfh]
+  have iY : IsIso (F.incl.app aY) :=
+    (Triangle.isZero₁_iff_isIso₂ _ (F.dist aY)).1 (isZero_zero C)
+  have iW : IsIso (F.incl.app aW) :=
+    (Triangle.isZero₁_iff_isIso₂ _ (F.dist aW)).1 (isZero_zero C)
+  have i0 : IsIso (F.incl.app a0) :=
+    (Triangle.isZero₁_iff_isIso₂ _ (F.dist a0)).1 (isZero_zero C)
+  have z0 : IsZero (F.cone.obj a0) :=
+    (isZero_zero C).of_iso (asIso (F.incl.app a0)).symm
+  have hz : F.cone.map α ≫ F.cone.map β = 0 := by
+    rw [← F.cone.map_comp, hpq, F.cone.map_comp, z0.eq_of_tgt (F.cone.map p) 0, zero_comp]
+  have nα : f ≫ F.incl.app aY = F.incl.app aw ≫ F.cone.map α := F.incl.naturality α
+  have nβ : h ≫ F.incl.app aW = F.incl.app aY ≫ F.cone.map β := F.incl.naturality β
+  let j : Y ⟶ F.cone.obj aY := F.incl.app aY
+  have ij : IsIso j := iY
+  let i : X ⟶ F.cone.obj aw := F.incl.app aw
+  let ρ : F.cone.obj aw ⟶ Y := F.cone.map α ≫ inv j
+  have hiρ : i ≫ ρ = f := by
+    have : i ≫ F.cone.map α = f ≫ j := nα.symm
+    simp only [ρ]
+    rw [← Category.assoc, this]
+    simp
+  have hρh : ρ ≫ h = 0 := by
+    let jW : Z⟦(1 : ℤ)⟧ ⟶ F.cone.obj aW := F.incl.app aW
+    have ijW : IsIso jW := iW
+    have e : h ≫ jW = j ≫ F.cone.map β := nβ
+    rw [← cancel_mono jW]
+    simp only [ρ, Category.assoc, zero_comp, e]
+    simp [hz]
+  obtain ⟨s, hs⟩ : ∃ s : F.cone.obj aw ⟶ X, ρ = s ≫ f :=
+    Triangle.coyoneda_exact₂ _ (rot_of_distTriang _ hT) ρ hρh
+  have hwi : w ≫ i = 0 := comp_distTriang_mor_zero₁₂ _ (F.dist aw)
+  obtain ⟨t, ht⟩ : ∃ t : Y ⟶ F.cone.obj aw, i = f ≫ t := Triangle.yoneda_exact₂ _ hT i hwi
+  refine ⟨t ≫ s, ?_⟩
+  rw [Category.assoc, ← hs, ← Category.assoc, ← ht, hiρ]
 
-theorem regular (F : FunctorialCone C) {W X : C} (w : W ⟶ X) : ∃ r : X ⟶ W, w ≫ r ≫ w = w := by
-  obtain ⟨Z, g, δ, hT⟩ := distinguished_cocone_triangle w
-  obtain ⟨K, u, ε, hK⟩ := distinguished_cocone_triangle₁ w
-  have hwg : w ≫ g = 0 := comp_distTriang_mor_zero₁₂ _ hT
-  have huw : u ≫ w = 0 := comp_distTriang_mor_zero₁₂ _ hK
-  let zW : Arrow C := Arrow.mk (0 : W ⟶ (0 : C))
-  let zK : Arrow C := Arrow.mk (0 : K ⟶ (0 : C))
-  let G : Arrow C := Arrow.mk g
-  let α : zW ⟶ G := Arrow.homMk w (0 : (0 : C) ⟶ Z) (by simp [zW, G, hwg])
-  let β : zK ⟶ zW := Arrow.homMk u (0 : (0 : C) ⟶ (0 : C)) (by simp [zW, zK])
-  have iso : ∀ A : C, IsIso (F.conn.app (Arrow.mk (0 : A ⟶ (0 : C)))) := fun A =>
-    (Triangle.isZero₂_iff_isIso₃ _ (F.dist (Arrow.mk (0 : A ⟶ (0 : C))))).1 (isZero_zero C)
-  let cW : F.cone.obj zW ⟶ W⟦(1 : ℤ)⟧ := F.conn.app zW
-  let cK : F.cone.obj zK ⟶ K⟦(1 : ℤ)⟧ := F.conn.app zK
-  let cG : F.cone.obj G ⟶ X⟦(1 : ℤ)⟧ := F.conn.app G
-  obtain ⟨iW, hW1, hW2⟩ : ∃ i : W⟦(1 : ℤ)⟧ ⟶ F.cone.obj zW, cW ≫ i = 𝟙 _ ∧ i ≫ cW = 𝟙 _ := (iso W).out
-  obtain ⟨iK, hK1, hK2⟩ : ∃ i : K⟦(1 : ℤ)⟧ ⟶ F.cone.obj zK, cK ≫ i = 𝟙 _ ∧ i ≫ cK = 𝟙 _ := (iso K).out
-  have nα : F.cone.map α ≫ cG = cW ≫ w⟦(1 : ℤ)⟧' := F.conn.naturality α
-  have nβ : F.cone.map β ≫ cW = cK ≫ u⟦(1 : ℤ)⟧' := F.conn.naturality β
-  have hβα : F.cone.map β ≫ F.cone.map α = 0 := by
-    rw [← F.cone.map_comp]
-    exact cone_zero F _ (by simp [α, β, huw]) (by simp [α, β])
-  let m : W⟦(1 : ℤ)⟧ ⟶ F.cone.obj G := iW ≫ F.cone.map α
-  have hm : m ≫ cG = w⟦(1 : ℤ)⟧' := by
-    simp only [m, Category.assoc, nα]
-    rw [← Category.assoc, hW2, Category.id_comp]
-  have hum : u⟦(1 : ℤ)⟧' ≫ m = 0 := by
-    have e : u⟦(1 : ℤ)⟧' = iK ≫ F.cone.map β ≫ cW := by
-      rw [nβ, ← Category.assoc, hK2, Category.id_comp]
-    rw [e]
-    simp only [m, Category.assoc]
-    rw [← Category.assoc cW, hW1, Category.id_comp, hβα, comp_zero]
-  obtain ⟨r1, hr1⟩ := Triangle.yoneda_exact₃ _ (rot_of_distTriang _ (rot_of_distTriang _ hK)) m
-    (by
-      change (-(u⟦(1 : ℤ)⟧')) ≫ m = 0
-      rw [Preadditive.neg_comp, hum, neg_zero])
-  have hr1' : m = w⟦(1 : ℤ)⟧' ≫ (-r1) :=
-    hr1.trans ((Preadditive.neg_comp _ _).trans (Preadditive.comp_neg _ _).symm)
-  have hd : cG ≫ g⟦(1 : ℤ)⟧' = 0 := comp_distTriang_mor_zero₃₁ _ (F.dist G)
-  obtain ⟨n, hn⟩ := Triangle.coyoneda_exact₁ _ (rot_of_distTriang _ hT) cG hd
-  have hn' : cG = (-n) ≫ w⟦(1 : ℤ)⟧' :=
-    hn.trans ((Preadditive.comp_neg _ _).trans (Preadditive.neg_comp _ _).symm)
-  obtain ⟨r, hr⟩ := (shiftFunctor C (1 : ℤ)).map_surjective ((-r1) ≫ (-n))
-  refine ⟨r, (shiftFunctor C (1 : ℤ)).map_injective ?_⟩
-  refine ((shiftFunctor C (1 : ℤ)).map_comp w (r ≫ w)).trans ?_
-  refine (congrArg (fun t => (shiftFunctor C (1 : ℤ)).map w ≫ t)
-    ((shiftFunctor C (1 : ℤ)).map_comp r w)).trans ?_
-  rw [hr]
-  have := hm
-  rw [hr1', hn'] at this
-  exact assoc_aux _ _ _ this
-
-theorem noInt (U : C) (e : End U ≃+* ℤ) : IsEmpty (FunctorialCone C) := by
-  refine ⟨fun F => ?_⟩
-  obtain ⟨r, hr⟩ := regular F (e.symm 2 : End U)
-  let r' : End U := r
-  have h : (e.symm 2) * (r' * e.symm 2) = e.symm 2 := (Category.assoc _ _ _).trans hr
-  have h2 := congrArg e h
-  rw [map_mul, map_mul, RingEquiv.apply_symm_apply] at h2
-  omega
-
-theorem noExt {X Y : C} (f : X ⟶ Y) (hf : f ≠ 0) (h : ∀ g : Y ⟶ X, g = 0) : IsEmpty (FunctorialCone C) := by
-  refine ⟨fun F => hf ?_⟩
-  obtain ⟨r, hr⟩ := regular F f
-  rw [← hr, h r, zero_comp, comp_zero]
-
-end
-
-theorem derivedInt [HasDerivedCategory.{1} (ModuleCat.{0} ℤ)] :
-    IsEmpty (FunctorialCone (DerivedCategory (ModuleCat.{0} ℤ))) := by
-  refine ⟨fun F => ?_⟩
-  let S := DerivedCategory.singleFunctor (ModuleCat.{0} ℤ) 0
-  let t : ModuleCat.of ℤ ℤ ⟶ ModuleCat.of ℤ ℤ := ModuleCat.ofHom ((2 : ℤ) • LinearMap.id)
-  obtain ⟨r, hr⟩ := regular F (S.map t)
-  obtain ⟨r0, rfl⟩ := S.map_surjective r
-  rw [← S.map_comp, ← S.map_comp] at hr
-  have h := S.map_injective hr
-  have h1 : (t ≫ r0 ≫ t).hom (1 : ℤ) = t.hom (1 : ℤ) := by rw [h]
-  have h2 : (2 : ℤ) * r0.hom ((2 : ℤ) * 1) = (2 : ℤ) * 1 := h1
-  have h3 : r0.hom ((2 : ℤ) * 1) = (2 : ℤ) * r0.hom (1 : ℤ) := r0.hom.map_smul (2 : ℤ) (1 : ℤ)
-  rw [h3] at h2
-  generalize (r0.hom (1 : ℤ) : ℤ) = k at h2
-  have h4 : (2 : ℤ) * (2 * k) = 2 * 1 := h2
-  omega
-
-noncomputable def coneTriangle (A : Type 1) [Category.{0} A] [Abelian A] :
+noncomputable def coneTri (A : Type*) [Category A] [Abelian A] :
     Arrow (CochainComplex A ℤ) ⥤ Triangle (CochainComplex A ℤ) where
   obj φ := CochainComplex.mappingCone.triangle φ.hom
-  map {φ ψ} a := CochainComplex.mappingCone.triangleMap φ.hom ψ.hom a.left a.right a.w.symm
+  map {φ ψ} u := CochainComplex.mappingCone.triangleMap φ.hom ψ.hom u.left u.right u.w.symm
   map_id φ := by
     ext1
     · rfl
     · rfl
     · exact CochainComplex.mappingCone.map_id φ.hom
-  map_comp {φ ψ χ} a b := by
+  map_comp {φ ψ χ} u v := by
     ext1
     · rfl
     · rfl
-    · exact CochainComplex.mappingCone.map_comp φ.hom ψ.hom χ.hom a.left a.right a.w.symm b.left b.right b.w.symm
+    · exact CochainComplex.mappingCone.map_comp φ.hom ψ.hom χ.hom u.left u.right u.w.symm
+        v.left v.right v.w.symm
 
-theorem coherent (A : Type 1) [Category.{0} A] [Abelian A] [HasDerivedCategory.{1} A] :
-      ∃ G : Arrow (CochainComplex A ℤ) ⥤ Triangle (DerivedCategory A),
-        (∀ φ, G.obj φ ∈ distTriang (DerivedCategory A)) ∧
-        Nonempty (G ⋙ firstArrow (DerivedCategory A) ≅ (DerivedCategory.Q (C := A)).mapArrow) := by
-  refine ⟨coneTriangle A ⋙ DerivedCategory.Q.mapTriangle, fun φ => ?_, ⟨?_⟩⟩
-  · exact DerivedCategory.mappingCone_triangle_distinguished φ.hom
-  · refine NatIso.ofComponents (fun φ => Arrow.isoMk (Iso.refl _) (Iso.refl _) ?_) ?_
-    · exact (Category.id_comp _).trans (Category.comp_id _).symm
-    · intro φ ψ a
-      ext
-      · exact (Category.comp_id _).trans (Category.id_comp _).symm
-      · exact (Category.comp_id _).trans (Category.id_comp _).symm
+end OMA_Helpers
 
-end OMA.P187353
-
-open OMA.P187353 in
+open CategoryTheory Limits Pretriangulated OMA.S_mo_187353 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_187353.main := by
   refine ⟨?_, ?_, ?_⟩
   · intro C _ _ _ _ _ _
-    exact ⟨fun ⟨F⟩ X Y f => regular F f, fun U ⟨e⟩ => noInt U e, fun X Y f hf h => noExt f hf h⟩
+    refine ⟨fun ⟨F⟩ X Y f => regular F f, fun U ⟨e⟩ => ⟨fun F => ?_⟩, fun X Y f hf h => ⟨fun F => ?_⟩⟩
+    · obtain ⟨r, hr⟩ := regular F (e.symm 2 : End U)
+      let r' : End U := r
+      have h2 : (e.symm 2 : End U) * r' * (e.symm 2 : End U) = e.symm 2 := hr
+      have h3 := congrArg e h2
+      simp only [map_mul, RingEquiv.apply_symm_apply] at h3
+      omega
+    · obtain ⟨r, hr⟩ := regular F f
+      rw [h r] at hr
+      simp at hr
+      exact hf hr.symm
   · intro _
-    exact derivedInt
+    refine ⟨fun F => ?_⟩
+    let S := DerivedCategory.singleFunctor (ModuleCat.{0} ℤ) 0
+    let g : ModuleCat.of ℤ ℤ ⟶ ModuleCat.of ℤ ℤ := ModuleCat.ofHom ((2 : ℤ) • LinearMap.id)
+    obtain ⟨r, hr⟩ := regular F (S.map g)
+    obtain ⟨r', rfl⟩ := S.map_surjective r
+    rw [← S.map_comp, ← S.map_comp] at hr
+    have h1 := S.map_injective hr
+    have h2 : (2 : ℤ) * r'.hom ((2 : ℤ) * 1) = 2 * 1 :=
+      congrArg (fun k : ModuleCat.of ℤ ℤ ⟶ ModuleCat.of ℤ ℤ => k.hom (1 : ℤ)) h1
+    have h3 : r'.hom ((2 : ℤ) * 1) = (2 : ℤ) * r'.hom (1 : ℤ) := r'.hom.map_smul (2 : ℤ) (1 : ℤ)
+    rw [h3] at h2
+    generalize (r'.hom (1 : ℤ)) = m at h2
+    change ℤ at m
+    change (2 : ℤ) * ((2 : ℤ) * m) = 2 * 1 at h2
+    omega
   · intro A _ _ _
-    exact coherent A
+    refine ⟨coneTri A ⋙ DerivedCategory.Q.mapTriangle, fun φ =>
+      DerivedCategory.mappingCone_triangle_distinguished φ.hom, ⟨?_⟩⟩
+    exact NatIso.ofComponents (fun φ => Iso.refl _) (fun {φ ψ} u =>
+      (Category.comp_id _).trans (Category.id_comp _).symm)

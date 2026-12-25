@@ -1,261 +1,258 @@
 import OMAStatements.S_mo_262296
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_262296
+open scoped Pointwise
 
-namespace OMA.P262296
+variable {A : Type} [CommRing A] {ι : Type} [Fintype ι] [DecidableEq ι]
 
-section abstract_part
+/-- class in the ring of D -/
+def cl (t : A) (I : ι → Ideal A) : A →+* OD t I :=
+  (Ideal.Quotient.mk _).comp (Ideal.Quotient.mk _)
 
-variable {A : Type} [CommRing A] {ι : Type} [Fintype ι] {t : A} {I : ι → Ideal A}
+/-- class in the conormal module -/
+def mk (t : A) (I : ι → Ideal A) (i : ι) (x : I i) : Conormal t I i :=
+  Submodule.Quotient.mk ⟨Ideal.Quotient.mk _ (x : A), Ideal.mem_map_of_mem _ x.2⟩
 
-theorem cancel (ht : t ∈ nonZeroDivisors A) {x y : A} (h : x * t = y * t) : x = y :=
-  (mul_cancel_right_mem_nonZeroDivisors ht).1 h
+lemma cl_surj (t : A) (I : ι → Ideal A) : Function.Surjective (cl t I) :=
+  Ideal.Quotient.mk_surjective.comp Ideal.Quotient.mk_surjective
 
-theorem exists_quot (hI : ∏ i, I i = Ideal.span {t}) (a : ∀ i, I i) : ∃ c, ∏ i, (a i : A) = c * t := by
-  have h : ∏ i, (a i : A) ∈ ∏ i, I i := Ideal.prod_mem_prod fun i _ => (a i).2
-  rw [hI, Ideal.mem_span_singleton'] at h
-  obtain ⟨c, hc⟩ := h
-  exact ⟨c, hc.symm⟩
+lemma cl_zero (t : A) (I : ι → Ideal A) {d : A} (h : d ∈ doubleIdeal I) : cl t I d = 0 :=
+  Ideal.Quotient.eq_zero_iff_mem.2 (Ideal.mem_map_of_mem _ h)
 
-noncomputable def quot (hI : ∏ i, I i = Ideal.span {t}) (a : ∀ i, I i) : A := (exists_quot hI a).choose
-
-theorem quot_spec (hI : ∏ i, I i = Ideal.span {t}) (a : ∀ i, I i) : ∏ i, (a i : A) = quot hI a * t :=
-  (exists_quot hI a).choose_spec
-
-theorem prod_sub_mem (J : Ideal A) (a b : ∀ i, I i) (h : ∀ i, (a i : A) - b i ∈ I i * J) (s : Finset ι) :
-    ∏ i ∈ s, (a i : A) - ∏ i ∈ s, (b i : A) ∈ (∏ i ∈ s, I i) * J := by
-  classical
-  induction s using Finset.induction_on with
-  | empty => simp
-  | insert k s hk ih =>
-    rw [Finset.prod_insert hk, Finset.prod_insert hk, Finset.prod_insert hk]
-    have h1 : (a k : A) * ∏ i ∈ s, (a i : A) - (b k : A) * ∏ i ∈ s, (b i : A) =
-        ((a k : A) - b k) * ∏ i ∈ s, (a i : A) + (b k : A) * (∏ i ∈ s, (a i : A) - ∏ i ∈ s, (b i : A)) := by ring
-    rw [h1]
-    apply Ideal.add_mem
-    · have h2 := Ideal.mul_mem_mul (h k) (Ideal.prod_mem_prod (s := s) fun i _ => (a i).2)
-      rwa [mul_right_comm] at h2
-    · have h2 := Ideal.mul_mem_mul (b k).2 ih
-      rwa [← mul_assoc] at h2
-
-theorem prod_update [DecidableEq ι] (a : ∀ i, I i) (k : ι) (b : I k) :
-    ∏ i, (Function.update a k b i : A) = b * ∏ i ∈ Finset.univ \ {k}, (a i : A) := by
-  have h : (fun i => (Function.update a k b i : A)) = Function.update (fun i => (a i : A)) k (b : A) := by
-    funext i
-    by_cases hi : i = k
-    · subst hi
-      rw [Function.update_self, Function.update_self]
-    · rw [Function.update_of_ne hi, Function.update_of_ne hi]
-  rw [h, Finset.prod_update_of_mem (Finset.mem_univ k)]
-
-/-- A finite dual basis for an invertible ideal. -/
-theorem dual_basis (ht : t ∈ nonZeroDivisors A) (P K : Ideal A) (h : P * K = Ideal.span {t}) :
-    ∃ (κ : Type) (_ : Fintype κ) (u : κ → P) (v : κ → A) (f : κ → P → A),
-      (∀ l a, f l a * t = a * v l) ∧ ∀ a, a = ∑ l, f l a • u l := by
-  have h1 : ∀ x ∈ P * K, ∃ (κ : Type) (_ : Fintype κ) (u : κ → P) (v : κ → K), x = ∑ l, (u l : A) * v l := by
-    intro x hx
-    induction hx using Submodule.mul_induction_on' with
-    | mem_mul_mem m hm n hn => exact ⟨Unit, inferInstance, fun _ => ⟨m, hm⟩, fun _ => ⟨n, hn⟩, by simp⟩
-    | add x _ y _ hx hy =>
-      obtain ⟨κ, _, u, v, h1⟩ := hx
-      obtain ⟨κ', _, u', v', h2⟩ := hy
-      exact ⟨κ ⊕ κ', inferInstance, Sum.elim u u', Sum.elim v v', by rw [Fintype.sum_sum_type, h1, h2]; rfl⟩
-  obtain ⟨κ, hκ, u, v, huv⟩ := h1 t (by rw [h]; exact Ideal.mem_span_singleton_self t)
-  have h2 : ∀ (l : κ) (a : P), ∃ c, c * t = a * v l := by
-    intro l a
-    have h3 := Ideal.mul_mem_mul a.2 (v l).2
-    rw [h, Ideal.mem_span_singleton'] at h3
-    exact h3
-  choose f hf using h2
-  refine ⟨κ, hκ, u, fun l => v l, f, hf, fun a => Subtype.ext (cancel ht ?_)⟩
-  rw [AddSubmonoidClass.coe_finsetSum, Finset.sum_mul]
-  conv_lhs => rw [huv, Finset.mul_sum]
-  refine Finset.sum_congr rfl fun l _ => ?_
-  rw [Submodule.coe_smul, smul_eq_mul, mul_right_comm, hf]
-  ring
-
-variable {O : Type} [CommRing O] {N : ι → Type} [∀ i, AddCommGroup (N i)] [∀ i, Module O (N i)]
-
-open Pointwise in
-theorem abstract_main [DecidableEq ι] (ht : t ∈ nonZeroDivisors A) (hI : ∏ i, I i = Ideal.span {t}) (J : Ideal A)
-    (q : A →+* O) (hq : Function.Surjective q) (hqJ : ∀ x ∈ J, q x = 0)
-    (π : ∀ i, I i →+ N i) (hπ : ∀ i, Function.Surjective (π i)) (hs : ∀ i (c : A) (x : I i), π i (c • x) = q c • π i x)
-    (hker : ∀ i (x : I i), π i x = 0 → (x : A) ∈ I i * J) :
-    Nonempty (PiTensorProduct O N ≃ₗ[O] O) := by
-  -- the multiplication map
-  have wd : ∀ a b : ∀ i, I i, (∀ i, π i (a i) = π i (b i)) → q (quot hI a) = q (quot hI b) := by
-    intro a b hab
-    have h1 := prod_sub_mem J a b (fun i => by
-      have h2 := hker i (a i - b i) (by rw [map_sub, hab i, sub_self])
-      exact h2) Finset.univ
-    rw [hI, quot_spec hI a, quot_spec hI b, Ideal.mem_span_singleton_mul] at h1
-    obtain ⟨j, hj, h2⟩ := h1
-    have h3 : quot hI a - quot hI b = j := cancel ht (by rw [sub_mul, ← h2, mul_comm])
-    rw [← sub_eq_zero, ← map_sub, h3]
-    exact hqJ j hj
-  choose r hr using hπ
-  have rep : ∀ (x : ∀ i, N i) (a : ∀ i, I i), (∀ i, π i (a i) = x i) →
-      q (quot hI fun i => r i (x i)) = q (quot hI a) :=
-    fun x a h => wd _ _ fun i => by rw [hr, h]
-  have hup : ∀ [DecidableEq ι] (x : ∀ i, N i) (k : ι) (n : N k) (b : I k), π k b = n → ∀ i,
-      π i (Function.update (fun i => r i (x i)) k b i) = Function.update x k n i := by
-    intro _ x k n b hb i
-    by_cases hi : i = k
-    · subst hi
-      rw [Function.update_self, Function.update_self, hb]
-    · rw [Function.update_of_ne hi, Function.update_of_ne hi, hr]
-  let μ : MultilinearMap O N O :=
-    { toFun := fun x => q (quot hI fun i => r i (x i))
-      map_update_add' := by
-        intro _ x k m n
-        rw [rep _ _ (hup x k (m + n) (r k m + r k n) (by rw [map_add, hr, hr])),
-          rep _ _ (hup x k m (r k m) (hr _ _)), rep _ _ (hup x k n (r k n) (hr _ _)), ← map_add]
-        congr 1
-        apply cancel ht
-        rw [add_mul, ← quot_spec, ← quot_spec, ← quot_spec, prod_update, prod_update, prod_update,
-          Submodule.coe_add, add_mul]
-      map_update_smul' := by
-        intro _ x k c m
-        obtain ⟨c, rfl⟩ := hq c
-        rw [rep _ _ (hup x k (q c • m) (c • r k m) (by rw [hs, hr])), rep _ _ (hup x k m (r k m) (hr _ _)),
-          smul_eq_mul, ← map_mul]
-        congr 1
-        apply cancel ht
-        rw [mul_assoc, ← quot_spec, ← quot_spec, prod_update, prod_update, Submodule.coe_smul, smul_eq_mul, mul_assoc] }
-  have hμ : ∀ a : ∀ i, I i, μ (fun i => π i (a i)) = q (quot hI a) := fun a => rep _ a fun _ => rfl
-  -- the exchange property
-  have hbasis : ∀ i, ∃ (κ : Type) (_ : Fintype κ) (u : κ → I i) (v : κ → A) (f : κ → I i → A),
-      (∀ l a, f l a * t = a * v l) ∧ ∀ a, a = ∑ l, f l a • u l := by
-    intro i
-    refine dual_basis ht (I i) (∏ j ∈ Finset.univ.erase i, I j) ?_
-    rw [Finset.mul_prod_erase _ _ (Finset.mem_univ i), hI]
-  choose κ hκ u v f hf hu using hbasis
-  have expand : ∀ b : ∀ i, I i, PiTensorProduct.tprod O (fun i => π i (b i)) =
-      ∑ l : ∀ i, κ i, q (∏ i, f i (l i) (b i)) • PiTensorProduct.tprod O (fun i => π i (u i (l i))) := by
-    intro b
-    have h1 : (fun i => π i (b i)) = fun i => ∑ l, q (f i l (b i)) • π i (u i l) := by
-      funext i
-      conv_lhs => rw [hu i (b i), map_sum]
-      exact Finset.sum_congr rfl fun l _ => hs _ _ _
-    rw [h1, MultilinearMap.map_sum]
-    refine Finset.sum_congr rfl fun l _ => ?_
-    rw [MultilinearMap.map_smul_univ, map_prod]
-  have key : ∀ (a b : ∀ i, I i) (l : ∀ i, κ i),
-      quot hI a * ∏ i, f i (l i) (b i) = quot hI b * ∏ i, f i (l i) (a i) := by
-    intro a b l
-    have h1 : ∀ c : ∀ i, I i, (∏ i, f i (l i) (c i)) * t ^ Fintype.card ι = (∏ i, (c i : A)) * ∏ i, v i (l i) := by
-      intro c
-      rw [← Finset.card_univ, ← Finset.prod_const, ← Finset.prod_mul_distrib, ← Finset.prod_mul_distrib]
-      exact Finset.prod_congr rfl fun i _ => hf i _ _
-    have h2 : t ^ (Fintype.card ι + 1) ∈ nonZeroDivisors A := pow_mem ht _
-    apply (mul_cancel_right_mem_nonZeroDivisors h2).1
-    calc quot hI a * (∏ i, f i (l i) (b i)) * t ^ (Fintype.card ι + 1)
-        = (quot hI a * t) * ((∏ i, f i (l i) (b i)) * t ^ Fintype.card ι) := by ring
-      _ = (quot hI b * t) * ((∏ i, f i (l i) (a i)) * t ^ Fintype.card ι) := by
-          rw [h1, h1, ← quot_spec, ← quot_spec]; ring
-      _ = quot hI b * (∏ i, f i (l i) (a i)) * t ^ (Fintype.card ι + 1) := by ring
-  have swap : ∀ a b : ∀ i, I i, q (quot hI a) • PiTensorProduct.tprod O (fun i => π i (b i)) =
-      q (quot hI b) • PiTensorProduct.tprod O (fun i => π i (a i)) := by
-    intro a b
-    rw [expand b, expand a, Finset.smul_sum, Finset.smul_sum]
-    refine Finset.sum_congr rfl fun l _ => ?_
-    rw [smul_smul, smul_smul, ← map_mul, ← map_mul, key a b l]
-  let m : PiTensorProduct O N →ₗ[O] O := PiTensorProduct.lift μ
-  have hm : ∀ a : ∀ i, I i, m (PiTensorProduct.tprod O fun i => π i (a i)) = q (quot hI a) :=
-    fun a => (PiTensorProduct.lift.tprod _).trans (hμ a)
-  have hrep : ∀ x : ∀ i, N i, x = fun i => π i (r i (x i)) := fun x => funext fun i => (hr i (x i)).symm
-  have swap1 : ∀ (a : ∀ i, I i) (w : PiTensorProduct O N),
-      m w • PiTensorProduct.tprod O (fun i => π i (a i)) = q (quot hI a) • w := by
-    intro a w
-    induction w using PiTensorProduct.induction_on with
-    | smul_tprod c x =>
-      rw [hrep x, map_smul, hm, smul_assoc, swap _ a, smul_comm]
-    | add x y hx hy => rw [map_add, add_smul, hx, hy, smul_add]
-  have swap2 : ∀ w w' : PiTensorProduct O N, m w • w' = m w' • w := by
-    intro w w'
-    induction w' using PiTensorProduct.induction_on with
-    | smul_tprod c x =>
-      rw [hrep x, map_smul, hm, smul_comm, swap1, smul_assoc]
-    | add x y hx hy => rw [map_add, add_smul, ← hx, ← hy, smul_add]
-  -- an element with value one
-  have hone : ∃ e, m e = 1 := by
-    have h1 : ∀ z ∈ Ideal.span (∏ i, (I i : Set A)), ∃ (w : PiTensorProduct O N) (c : A), z = c * t ∧ m w = q c := by
-      intro z hz
-      induction hz using Submodule.span_induction with
-      | mem z hz =>
-        obtain ⟨g, hg, rfl⟩ := (Set.mem_finsetProd _ _ _).1 hz
-        let a : ∀ i, I i := fun i => ⟨g i, hg (Finset.mem_univ i)⟩
-        exact ⟨PiTensorProduct.tprod O fun i => π i (a i), quot hI a, quot_spec hI a, hm a⟩
-      | zero => exact ⟨0, 0, by rw [zero_mul], by rw [map_zero, map_zero]⟩
-      | add x y _ _ hx hy =>
-        obtain ⟨w, c, h1, h2⟩ := hx
-        obtain ⟨w', c', h3, h4⟩ := hy
-        exact ⟨w + w', c + c', by rw [h1, h3, add_mul], by rw [map_add, map_add, h2, h4]⟩
-      | smul a x _ hx =>
-        obtain ⟨w, c, h1, h2⟩ := hx
-        exact ⟨q a • w, a * c, by rw [h1, smul_eq_mul, mul_assoc], by rw [map_smul, map_mul, h2, smul_eq_mul]⟩
-    have h2 : Ideal.span (∏ i, (I i : Set A)) = Ideal.span {t} := by
-      rw [← Ideal.prod_span, ← hI]
-      exact Finset.prod_congr rfl fun i _ => Ideal.span_eq _
-    obtain ⟨w, c, h3, h4⟩ := h1 t (by rw [h2]; exact Ideal.mem_span_singleton_self t)
-    have h5 : c = 1 := cancel ht (by rw [← h3, one_mul])
-    exact ⟨w, by rw [h4, h5, map_one]⟩
-  obtain ⟨e, he⟩ := hone
-  refine ⟨LinearEquiv.ofBijective m ⟨?_, fun c => ⟨c • e, by rw [map_smul, he, smul_eq_mul, mul_one]⟩⟩⟩
-  rw [injective_iff_map_eq_zero]
-  intro w hw
-  have h1 := swap2 e w
-  rwa [he, hw, one_smul, zero_smul] at h1
-
-end abstract_part
-
-section instance_part
-
-variable {A : Type} [CommRing A] {ι : Type} [Fintype ι] [DecidableEq ι] {t : A} {I : ι → Ideal A}
-
-theorem mul_double (hI : ∏ i, I i = Ideal.span {t}) (i : ι) : Ideal.span {t} ≤ I i * doubleIdeal I := by
-  rw [← hI, ← Finset.mul_prod_erase _ _ (Finset.mem_univ i)]
-  exact Ideal.mul_mono_right (le_iSup (fun i => ∏ j ∈ Finset.univ.erase i, I j) i)
-
-/-- The projection from the ideal I i to the conormal module. -/
-def proj (t : A) (I : ι → Ideal A) (i : ι) : I i →+ Conormal t I i :=
-  AddMonoidHom.mk' (fun x => Submodule.Quotient.mk ⟨Ideal.Quotient.mk _ (x : A), Ideal.mem_map_of_mem _ x.2⟩)
-    fun x y => by
-      rw [← Submodule.Quotient.mk_add]
-      congr 1
-
-theorem proj_surjective (i : ι) : Function.Surjective (proj t I i) := by
-  intro y
-  obtain ⟨⟨y, hy⟩, rfl⟩ := Submodule.Quotient.mk_surjective _ y
+lemma mk_surj (t : A) (I : ι → Ideal A) (i : ι) : Function.Surjective (mk t I i) := by
+  intro z
+  obtain ⟨⟨y, hy⟩, rfl⟩ := Submodule.Quotient.mk_surjective _ z
   obtain ⟨x, hx, rfl⟩ := (Ideal.mem_map_iff_of_surjective _ Ideal.Quotient.mk_surjective).1 hy
   exact ⟨⟨x, hx⟩, rfl⟩
 
-theorem proj_ker (hI : ∏ i, I i = Ideal.span {t}) (i : ι) (x : I i) (hx : proj t I i x = 0) :
-    (x : A) ∈ I i * doubleIdeal I := by
-  have h1 := (Submodule.Quotient.mk_eq_zero _).1 hx
+lemma mk_add (t : A) (I : ι → Ideal A) (i : ι) (x y : I i) :
+    mk t I i (x + y) = mk t I i x + mk t I i y := rfl
+
+lemma mk_smul (t : A) (I : ι → Ideal A) (i : ι) (r : A) (x : I i) :
+    mk t I i (r • x) = cl t I r • mk t I i x := rfl
+
+lemma t_mem (t : A) (I : ι → Ideal A) (hI : ∏ i, I i = Ideal.span {t}) (i : ι) :
+    t ∈ doubleIdeal I * I i := by
+  have h : t ∈ ∏ i, I i := hI ▸ Ideal.mem_span_singleton_self t
+  rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i), mul_comm] at h
+  exact Ideal.mul_mono_left (le_iSup (fun i => ∏ j ∈ Finset.univ.erase i, I j) i) h
+
+lemma mk_eq (t : A) (I : ι → Ideal A) (hI : ∏ i, I i = Ideal.span {t}) (i : ι) (x y : I i)
+    (h : mk t I i x = mk t I i y) : (x : A) - y ∈ doubleIdeal I * I i := by
+  have h1 := (Submodule.Quotient.eq _).1 h
   have h2 := Submodule.mem_map_of_mem (f := (ideal t (I i)).subtype) h1
-  rw [Submodule.map_smul'', Submodule.map_top, Submodule.range_subtype, smul_eq_mul, ← Ideal.map_mul,
-    mul_comm] at h2
-  obtain ⟨y, hy, h3⟩ := (Ideal.mem_map_iff_of_surjective _ Ideal.Quotient.mk_surjective).1 h2
-  have h4 : (x : A) - y ∈ Ideal.span {t} := Ideal.Quotient.eq.1 h3.symm
-  have h5 := Ideal.add_mem _ (mul_double hI i h4) hy
-  rwa [sub_add_cancel] at h5
+  rw [Submodule.map_smul'', Submodule.map_top, Submodule.range_subtype, smul_eq_mul,
+    ← Ideal.map_mul] at h2
+  obtain ⟨z, hz, hz2⟩ := (Ideal.mem_map_iff_of_surjective _ Ideal.Quotient.mk_surjective).1 h2
+  have h3 : Ideal.Quotient.mk (Ideal.span {t}) z = Ideal.Quotient.mk _ ((x : A) - y) := hz2
+  have h4 := Ideal.Quotient.eq.1 h3
+  have h5 : z - ((x : A) - y) ∈ doubleIdeal I * I i :=
+    (Ideal.span_singleton_le_iff_mem _).2 (t_mem t I hI i) h4
+  have := sub_mem hz h5
+  simpa using this
 
-theorem trivial_neg [Nonempty ι] (ht : t ∈ nonZeroDivisors A) (hI : ∏ i, I i = Ideal.span {t}) :
-    Nonempty (ODneg t I ≃ₗ[OD t I] OD t I) := by
-  refine abstract_main ht hI (doubleIdeal I)
-    ((Ideal.Quotient.mk (ideal t (doubleIdeal I))).comp (Ideal.Quotient.mk (Ideal.span {t})))
-    (Ideal.Quotient.mk_surjective.comp Ideal.Quotient.mk_surjective) ?_ (proj t I) proj_surjective ?_ (proj_ker hI)
-  · intro x hx
-    exact Ideal.Quotient.eq_zero_iff_mem.2 (Ideal.mem_map_of_mem _ hx)
-  · intro i c x
+lemma prod_sub (I : ι → Ideal A) (D : Ideal A) (x y : ∀ i, I i)
+    (h : ∀ i, (x i : A) - y i ∈ D * I i) (s : Finset ι) :
+    ∏ i ∈ s, (x i : A) - ∏ i ∈ s, (y i : A) ∈ D * ∏ i ∈ s, I i := by
+  induction s using Finset.induction_on with
+  | empty => simp
+  | insert i s hi ih =>
+    rw [Finset.prod_insert hi, Finset.prod_insert hi, Finset.prod_insert hi]
+    have e : (x i : A) * ∏ i ∈ s, (x i : A) - y i * ∏ i ∈ s, (y i : A)
+      = ((x i : A) - y i) * ∏ i ∈ s, (x i : A)
+        + y i * (∏ i ∈ s, (x i : A) - ∏ i ∈ s, (y i : A)) := by ring
+    rw [e]
+    refine add_mem ?_ ?_
+    · rw [← mul_assoc]
+      exact Ideal.mul_mem_mul (h i) (Ideal.prod_mem_prod fun j _ => (x j).2)
+    · rw [mul_left_comm]
+      exact Ideal.mul_mem_mul (y i).2 ih
+
+lemma ex_g (t : A) (I : ι → Ideal A) (hI : ∏ i, I i = Ideal.span {t}) (x : ∀ i, I i) :
+    ∃ c, ∏ i, (x i : A) = c * t := by
+  have h : ∏ i, (x i : A) ∈ ∏ i, I i := Ideal.prod_mem_prod fun j _ => (x j).2
+  rw [hI] at h
+  obtain ⟨c, hc⟩ := Ideal.mem_span_singleton'.1 h
+  exact ⟨c, hc.symm⟩
+
+lemma g_wd (t : A) (I : ι → Ideal A) (ht : t ∈ nonZeroDivisors A)
+    (hI : ∏ i, I i = Ideal.span {t}) (x y : ∀ i, I i)
+    (h : ∀ i, mk t I i (x i) = mk t I i (y i)) (c d : A)
+    (hc : ∏ i, (x i : A) = c * t) (hd : ∏ i, (y i : A) = d * t) : cl t I c = cl t I d := by
+  have h1 := prod_sub I (doubleIdeal I) x y (fun i => mk_eq t I hI i _ _ (h i)) Finset.univ
+  rw [hI, hc, hd, ← sub_mul] at h1
+  obtain ⟨z, hz, hz2⟩ := Ideal.mem_mul_span_singleton.1 h1
+  have : z = c - d := (mul_cancel_right_mem_nonZeroDivisors ht).1 hz2
+  rw [← sub_eq_zero, ← map_sub, ← this]
+  exact cl_zero t I hz
+
+lemma prod_upd (I : ι → Ideal A) (u : ∀ i, I i) (i : ι) (w : I i) :
+    ∏ j, (Function.update u i w j : A) = w * ∏ j ∈ Finset.univ.erase i, (u j : A) := by
+  rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i), Function.update_self]
+  congr 1
+  refine Finset.prod_congr rfl fun j hj => ?_
+  rw [Function.update_of_ne (Finset.ne_of_mem_erase hj)]
+
+lemma mk_upd (t : A) (I : ι → Ideal A) (u : ∀ i, I i) (i : ι) (w : I i) :
+    Function.update (fun j => mk t I j (u j)) i (mk t I i w)
+      = fun j => mk t I j (Function.update u i w j) := by
+  funext j
+  by_cases h : j = i
+  · subst h; simp
+  · simp [h]
+
+lemma ex_phi (t : A) (I : ι → Ideal A) (ht : t ∈ nonZeroDivisors A)
+    (hI : ∏ i, I i = Ideal.span {t}) :
+    ∃ φ : MultilinearMap (OD t I) (fun i => Conormal t I i) (OD t I),
+      ∀ (x : ∀ i, I i) (c : A), ∏ i, (x i : A) = c * t →
+        φ (fun i => mk t I i (x i)) = cl t I c := by
+  choose s hs using mk_surj t I
+  choose g hg using ex_g t I hI
+  have key : ∀ (x : ∀ i, I i) (c : A), ∏ i, (x i : A) = c * t →
+      cl t I (g fun i => s i (mk t I i (x i))) = cl t I c := fun x c hc =>
+    g_wd t I ht hI _ x (fun i => hs i _) _ _ (hg _) hc
+  refine ⟨MultilinearMap.mk' (fun m => cl t I (g fun i => s i (m i))) ?_ ?_, key⟩
+  · intro m i x y
+    obtain ⟨u, rfl⟩ : ∃ u : ∀ i, I i, m = fun i => mk t I i (u i) :=
+      ⟨fun i => s i (m i), funext fun i => (hs i _).symm⟩
+    obtain ⟨x, rfl⟩ := mk_surj t I i x
+    obtain ⟨y, rfl⟩ := mk_surj t I i y
+    rw [← mk_add, mk_upd, mk_upd, mk_upd]
+    rw [key (Function.update u i x) _ (hg _), key (Function.update u i y) _ (hg _), ← map_add]
+    refine key _ _ ?_
+    rw [add_mul, ← hg, ← hg, prod_upd, prod_upd, prod_upd, Submodule.coe_add, add_mul]
+  · intro m i r x
+    obtain ⟨u, rfl⟩ : ∃ u : ∀ i, I i, m = fun i => mk t I i (u i) :=
+      ⟨fun i => s i (m i), funext fun i => (hs i _).symm⟩
+    obtain ⟨x, rfl⟩ := mk_surj t I i x
+    obtain ⟨r, rfl⟩ := cl_surj t I r
+    rw [← mk_smul, mk_upd, mk_upd]
+    rw [key (Function.update u i x) _ (hg _), smul_eq_mul, ← map_mul]
+    refine key _ _ ?_
+    rw [mul_assoc, ← hg, prod_upd, prod_upd, Submodule.coe_smul, smul_eq_mul, mul_assoc]
+
+/-- pure tensors -/
+def T (t : A) (I : ι → Ideal A) (x : ∀ i, I i) : ODneg t I :=
+  PiTensorProduct.tprod (OD t I) fun i => mk t I i (x i)
+
+lemma step (t : A) (I : ι → Ideal A) (ht : t ∈ nonZeroDivisors A) (u v : ∀ i, I i) (i : ι)
+    (c c' : A) (hc : ∏ j, (u j : A) = c * t)
+    (hc' : ∏ j, (Function.update u i (v i) j : A) = c' * t) :
+    cl t I c • T t I v = cl t I c' • T t I (Function.update v i (u i)) := by
+  have e : c • v i = c' • u i := by
+    apply Subtype.ext
+    rw [prod_upd] at hc'
+    rw [← Finset.mul_prod_erase _ _ (Finset.mem_univ i)] at hc
+    apply (mul_cancel_right_mem_nonZeroDivisors ht).1
+    simp only [Submodule.coe_smul, smul_eq_mul]
+    linear_combination (u i : A) * hc' - (v i : A) * hc
+  have e1 : T t I v = T t I (Function.update v i (v i)) := by rw [Function.update_eq_self]
+  rw [e1]
+  unfold T
+  rw [← mk_upd, ← mk_upd, ← MultilinearMap.map_update_smul, ← MultilinearMap.map_update_smul,
+    ← mk_smul, ← mk_smul, e]
+
+lemma exch (t : A) (I : ι → Ideal A) (ht : t ∈ nonZeroDivisors A)
+    (hI : ∏ i, I i = Ideal.span {t}) (x a : ∀ i, I i) (c d : A)
+    (hc : ∏ j, (x j : A) = c * t) (hd : ∏ j, (a j : A) = d * t) :
+    cl t I c • T t I a = cl t I d • T t I x := by
+  have P : ∀ s : Finset ι, ∀ c', ∏ j, (s.piecewise a x j : A) = c' * t →
+      cl t I c • T t I a = cl t I c' • T t I (s.piecewise x a) := by
+    intro s
+    induction s using Finset.induction_on with
+    | empty =>
+      intro c' h
+      rw [Finset.piecewise_empty] at h ⊢
+      rw [hc] at h
+      rw [(mul_cancel_right_mem_nonZeroDivisors ht).1 h]
+    | insert i s hi ih =>
+      intro c' h
+      obtain ⟨b, hb⟩ := ex_g t I hI (s.piecewise a x)
+      rw [ih b hb]
+      rw [Finset.piecewise_insert] at h ⊢
+      have := step t I ht (s.piecewise a x) (s.piecewise x a) i b c' hb
+        (by rw [Finset.piecewise_eq_of_notMem s x a hi]; exact h)
+      rw [this, Finset.piecewise_eq_of_notMem s a x hi]
+  have := P Finset.univ d (by rw [Finset.piecewise_univ]; exact hd)
+  rw [Finset.piecewise_univ] at this
+  exact this
+
+lemma ex_e (t : A) (I : ι → Ideal A) (hI : ∏ i, I i = Ideal.span {t})
+    {R M : Type} [CommRing R] [AddCommGroup M] [Module R M] (cl : A →+* R)
+    (T : (∀ i, I i) → M)
+    (hT : ∀ (x a : ∀ i, I i) (c d : A), ∏ j, (x j : A) = c * t → ∏ j, (a j : A) = d * t →
+      cl c • T a = cl d • T x)
+    (φ : M →ₗ[R] R)
+    (hφ : ∀ (x : ∀ i, I i) (c : A), ∏ i, (x i : A) = c * t → φ (T x) = cl c)
+    (y : A) (hy : y ∈ ∏ i, I i) :
+    ∃ (d : A) (e : M), y = d * t ∧ φ e = cl d ∧
+      ∀ (x : ∀ i, I i) (c : A), ∏ i, (x i : A) = c * t → cl c • e = cl d • T x := by
+  have h0 : ∏ i, I i = Ideal.span (∏ i, (I i : Set A)) := by
+    rw [← Ideal.prod_span]
+    simp
+  rw [h0] at hy
+  induction hy using Submodule.span_induction with
+  | mem y hy =>
+    obtain ⟨a, ha, rfl⟩ := Set.mem_fintype_prod _ _ |>.1 hy
+    obtain ⟨d, hd⟩ := ex_g t I hI (fun i => ⟨a i, ha i⟩)
+    exact ⟨d, T (fun i => ⟨a i, ha i⟩), hd, hφ _ _ hd, fun x c hc => hT x _ c d hc hd⟩
+  | zero => exact ⟨0, 0, by simp, by simp, by simp⟩
+  | add y z _ _ h1 h2 =>
+    obtain ⟨d, e, h, h', h''⟩ := h1
+    obtain ⟨d2, e2, k, k', k''⟩ := h2
+    refine ⟨d + d2, e + e2, by rw [h, k, add_mul], by rw [map_add, map_add, h', k'], ?_⟩
+    intro x c hc
+    rw [smul_add, h'' x c hc, k'' x c hc, map_add, add_smul]
+  | smul r y _ h1 =>
+    obtain ⟨d, e, h, h', h''⟩ := h1
+    refine ⟨r * d, cl r • e, by rw [h, smul_eq_mul, mul_assoc],
+      by rw [map_smul, h', map_mul, smul_eq_mul], ?_⟩
+    intro x c hc
+    rw [smul_comm, h'' x c hc, map_mul, mul_smul]
+
+lemma ex_one (t : A) (I : ι → Ideal A) (ht : t ∈ nonZeroDivisors A)
+    (hI : ∏ i, I i = Ideal.span {t})
+    {R M : Type} [CommRing R] [AddCommGroup M] [Module R M] (cl : A →+* R)
+    (T : (∀ i, I i) → M)
+    (hT : ∀ (x a : ∀ i, I i) (c d : A), ∏ j, (x j : A) = c * t → ∏ j, (a j : A) = d * t →
+      cl c • T a = cl d • T x)
+    (φ : M →ₗ[R] R)
+    (hφ : ∀ (x : ∀ i, I i) (c : A), ∏ i, (x i : A) = c * t → φ (T x) = cl c) :
+    ∃ e : M, φ e = 1 ∧ ∀ x, φ (T x) • e = T x := by
+  obtain ⟨d, e, h, h', h''⟩ := ex_e t I hI cl T hT φ hφ t (hI ▸ Ideal.mem_span_singleton_self t)
+  have hd : d = 1 := (mul_cancel_right_mem_nonZeroDivisors ht).1 (by rw [← h, one_mul])
+  subst hd
+  refine ⟨e, by rw [h', map_one], fun x => ?_⟩
+  obtain ⟨c, hc⟩ := ex_g t I hI x
+  rw [hφ x c hc, h'' x c hc, map_one, one_smul]
+
+lemma equiv (t : A) (I : ι → Ideal A) (ht : t ∈ nonZeroDivisors A)
+    (hI : ∏ i, I i = Ideal.span {t}) : Nonempty (ODneg t I ≃ₗ[OD t I] OD t I) := by
+  obtain ⟨φ, hφ⟩ := ex_phi t I ht hI
+  have hL : ∀ (x : ∀ i, I i) (c : A), ∏ i, (x i : A) = c * t →
+      PiTensorProduct.lift φ (T t I x) = cl t I c := fun x c hc => by
+    unfold T
+    rw [PiTensorProduct.lift.tprod, hφ x c hc]
+  obtain ⟨e, h1, h2⟩ := ex_one t I ht hI (cl t I) (T t I) (exch t I ht hI)
+    (PiTensorProduct.lift φ) hL
+  refine ⟨LinearEquiv.ofLinear (PiTensorProduct.lift φ)
+    (LinearMap.toSpanSingleton (OD t I) _ e) ?_ ?_⟩
+  · apply LinearMap.ext_ring
+    rw [LinearMap.comp_apply, LinearMap.toSpanSingleton_apply_one, h1]
     rfl
+  · apply PiTensorProduct.ext
+    apply MultilinearMap.ext
+    intro m
+    obtain ⟨u, rfl⟩ : ∃ u : ∀ i, I i, m = fun i => mk t I i (u i) := by
+      choose s hs using mk_surj t I
+      exact ⟨fun i => s i (m i), funext fun i => (hs i _).symm⟩
+    exact h2 u
 
-end instance_part
-
-end OMA.P262296
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_262296.main := by
   intro A _ ι _ _ _ t I ht hI
-  obtain ⟨e⟩ := OMA.P262296.trivial_neg ht hI
-  exact ⟨⟨e⟩, ⟨e.dualMap.symm.trans (LinearMap.ringLmapEquivSelf _ _ _)⟩⟩
+  obtain ⟨e⟩ := OMA_Helpers.equiv t I ht hI
+  exact ⟨⟨e⟩, ⟨e.symm.dualMap.trans (LinearMap.ringLmapEquivSelf _ _ _)⟩⟩

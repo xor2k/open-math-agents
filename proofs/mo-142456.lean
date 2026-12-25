@@ -1,545 +1,416 @@
 import OMAStatements.S_mo_142456
+import Mathlib
 
-open OMA.S_mo_142456
-
-namespace OMA.P142456
-
-open CategoryTheory MonoidalCategory TensorProduct DirectSum
-
+namespace OMA_Helpers
+open CategoryTheory MonoidalCategory TensorProduct DirectSum OMA.S_mo_142456
 universe w u v
 
-section one
+lemma basis_single {ι : Type} [DecidableEq ι] {R : Type*} [Semiring R] {M : ι → Type*} [∀ i, AddCommMonoid (M i)]
+    [∀ i, Module R (M i)] {η : ι → Type} (b : ∀ i, Module.Basis (η i) R (M i)) (i : ι) (j : η i) :
+    DFinsupp.basis b ⟨i, j⟩ = DFinsupp.single i (b i j) := by
+  apply (DFinsupp.basis b).repr.injective
+  rw [Module.Basis.repr_self]
+  change _ = (sigmaFinsuppLequivDFinsupp R).symm (DFinsupp.mapRange.linearEquiv (fun i => (b i).repr) (DFinsupp.single i (b i j)))
+  rw [LinearEquiv.eq_symm_apply]
+  simp
 
-variable {k : Type w} [Field k] {C : Type u} [Category.{v} C] [Preadditive C] [Linear k C]
-  [MonoidalCategory C] [MonoidalPreadditive C] [MonoidalLinear k C]
+section
+variable (k : Type w) [Field k] {C : Type u} [Category.{v} C] [Preadditive C] [Linear k C]
+variable [MonoidalCategory C]
+variable {V E L : Type}
 
-theorem smul_tensor' {W X Y Z : C} (c : k) (f : W ⟶ X) (g : Y ⟶ Z) : (c • f) ⊗ₘ g = c • (f ⊗ₘ g) := by
+omit [Preadditive C] in
+lemma tmap_comp (B : L → C) {O O' O'' : E × Bool → C} (φ : ∀ h, O h ⟶ O' h) (ψ : ∀ h, O' h ⟶ O'' h) :
+    ∀ s, tmap B (fun h => φ h ≫ ψ h) s = tmap B φ s ≫ tmap B ψ s
+  | [] => by simp [tmap, Tens]
+  | h :: s => by
+      have : move B (fun h => φ h ≫ ψ h) h = move B φ h ≫ move B ψ h := by
+        cases h <;> simp [move, Obj]
+      simp only [tmap]
+      rw [tmap_comp B φ ψ s, this]
+      exact (tensorHom_comp_tensorHom _ _ _ _).symm
+
+omit [Preadditive C] in
+lemma tmap_id (B : L → C) (O : E × Bool → C) :
+    ∀ s, tmap B (fun h => 𝟙 (O h)) s = 𝟙 (Tens B O s)
+  | [] => rfl
+  | h :: s => by
+      have : move B (fun h => 𝟙 (O h)) h = 𝟙 (Obj B O h) := by
+        cases h <;> rfl
+      simp only [tmap]
+      rw [tmap_id B O s, this]
+      exact id_tensorHom_id _ _
+
+omit [Preadditive C] in
+open Classical in
+lemma tmap_zero (B : L → C) {O O' : E × Bool → C} (φ : ∀ h, O h ⟶ O' h) (h : E × Bool) (a : O h ⟶ O' h) :
+    ∀ s : List ((E × Bool) ⊕ L), s.countP (fun x => x = Sum.inl h) = 0 →
+      tmap B (Function.update φ h a) s = tmap B φ s
+  | [], _ => rfl
+  | x :: s, hs => by
+      rw [List.countP_cons] at hs
+      have h1 : ¬ x = Sum.inl h := by
+        intro hx
+        simp [hx] at hs
+      have : move B (Function.update φ h a) x = move B φ x := by
+        cases x with
+        | inr l => rfl
+        | inl h' =>
+          have : h' ≠ h := fun e => h1 (by rw [e])
+          exact Function.update_of_ne this _ _
+      simp only [tmap]
+      rw [tmap_zero B φ h a s (by omega), this]
+
+section
+variable [MonoidalPreadditive C] [MonoidalLinear k C]
+
+lemma smul_tens {W X Y Z : C} (c : k) (f : W ⟶ X) (g : Y ⟶ Z) : (c • f) ⊗ₘ g = c • (f ⊗ₘ g) := by
   simp [MonoidalCategory.tensorHom_def]
 
-theorem tensor_smul' {W X Y Z : C} (c : k) (f : W ⟶ X) (g : Y ⟶ Z) : f ⊗ₘ (c • g) = c • (f ⊗ₘ g) := by
+lemma tens_smul {W X Y Z : C} (c : k) (f : W ⟶ X) (g : Y ⟶ Z) : f ⊗ₘ (c • g) = c • (f ⊗ₘ g) := by
   simp [MonoidalCategory.tensorHom_def]
 
-theorem mate_add [RightRigidCategory C] {X Y : C} (f g : X ⟶ Y) : (f + g)ᘁ = fᘁ + gᘁ := by
-  simp only [rightAdjointMate, MonoidalPreadditive.add_whiskerRight, MonoidalPreadditive.whiskerLeft_add,
-    Preadditive.add_comp, Preadditive.comp_add]
+open Classical in
+lemma tmap_one (B : L → C) {O O' : E × Bool → C} (φ : ∀ h, O h ⟶ O' h) (h : E × Bool) :
+    ∀ s : List ((E × Bool) ⊕ L), s.countP (fun x => x = Sum.inl h) = 1 →
+      ∃ T : (O h ⟶ O' h) →ₗ[k] (Tens B O s ⟶ Tens B O' s), ∀ a, tmap B (Function.update φ h a) s = T a
+  | [], hs => by simp at hs
+  | x :: s, hs => by
+      rw [List.countP_cons] at hs
+      by_cases hx : x = Sum.inl h
+      · subst hx
+        refine ⟨{ toFun := fun a => (show Obj B O (Sum.inl h) ⟶ Obj B O' (Sum.inl h) from a) ⊗ₘ tmap B φ s
+                  map_add' := fun a b => MonoidalPreadditive.add_tensor _ _ _
+                  map_smul' := fun c a => smul_tens k c _ _ }, fun a => ?_⟩
+        have h2 : move B (Function.update φ h a) (Sum.inl h) = a := Function.update_self _ _ _
+        simp only [tmap]
+        rw [tmap_zero B φ h a s (by simpa using hs), h2]
+        rfl
+      · obtain ⟨T, hT⟩ := tmap_one B φ h s (by simpa [hx] using hs)
+        have : ∀ a, move B (Function.update φ h a) x = move B φ x := by
+          intro a
+          cases x with
+          | inr l => rfl
+          | inl h' =>
+            have : h' ≠ h := fun e => hx (by rw [e])
+            exact Function.update_of_ne this _ _
+        refine ⟨{ toFun := fun a => move B φ x ⊗ₘ T a
+                  map_add' := fun a b => by
+                    rw [map_add]; exact MonoidalPreadditive.tensor_add _ _ _
+                  map_smul' := fun c a => by
+                    rw [map_smul]; exact tens_smul k c _ _ }, fun a => ?_⟩
+        simp only [tmap]
+        rw [hT, this]
+        rfl
 
-theorem mate_smul [RightRigidCategory C] {X Y : C} (c : k) (f : X ⟶ Y) : (c • f)ᘁ = c • fᘁ := by
-  simp only [rightAdjointMate, MonoidalLinear.smul_whiskerRight, MonoidalLinear.whiskerLeft_smul,
-    Linear.smul_comp, Linear.comp_smul]
-
-variable {V E L : Type} (B : L → C) {O O' O'' : E × Bool → C}
-
-omit [Preadditive C] [MonoidalPreadditive C] in
-theorem tmap_id (s : List ((E × Bool) ⊕ L)) : tmap B (fun h => 𝟙 (O h)) s = 𝟙 (Tens B O s) := by
-  induction s with
-  | nil => rfl
-  | cons h s ih =>
-    have e : move B (fun h => 𝟙 (O h)) h = 𝟙 (Obj B O h) := by
-      rcases h with h | l <;> rfl
-    show move B (fun h => 𝟙 (O h)) h ⊗ₘ tmap B (fun h => 𝟙 (O h)) s = 𝟙 (Obj B O h ⊗ Tens B O s)
-    rw [e, ih, id_tensorHom_id]
-
-omit [Preadditive C] [MonoidalPreadditive C] in
-theorem tmap_comp (φ : ∀ h, O h ⟶ O' h) (ψ : ∀ h, O' h ⟶ O'' h) (s : List ((E × Bool) ⊕ L)) :
-    tmap B (fun h => φ h ≫ ψ h) s = tmap B φ s ≫ tmap B ψ s := by
-  induction s with
-  | nil => exact (Category.comp_id _).symm
-  | cons h s ih =>
-    have e : move B (fun h => φ h ≫ ψ h) h = move B φ h ≫ move B ψ h := by
-      rcases h with h | l
-      · rfl
-      · exact (Category.comp_id _).symm
-    show move B (fun h => φ h ≫ ψ h) h ⊗ₘ tmap B (fun h => φ h ≫ ψ h) s =
-      (move B φ h ⊗ₘ tmap B φ s) ≫ (move B ψ h ⊗ₘ tmap B ψ s)
-    rw [e, ih, tensorHom_comp_tensorHom]
-
-/-- x occurs exactly once in a list -/
-def One {T : Type} (x : T) : List T → Prop
-  | [] => False
-  | y :: s => (y = x ∧ x ∉ s) ∨ (y ≠ x ∧ One x s)
-
-theorem one_of_count {T : Type} (x : T) (I : ∀ y : T, Decidable (y = x)) (s : List T)
-    (h : s.countP (fun y => @decide (y = x) (I y)) = 1) : One x s := by
-  induction s with
-  | nil => exact absurd h (by simp)
-  | cons y s ih =>
-    by_cases hy : y = x
-    · rw [List.countP_cons_of_pos (by simpa using hy)] at h
-      refine Or.inl ⟨hy, fun hx => ?_⟩
-      have h0 : s.countP (fun y => @decide (y = x) (I y)) = 0 := by omega
-      exact List.countP_eq_zero.1 h0 x hx (by simp)
-    · rw [List.countP_cons_of_neg (by simpa using hy)] at h
-      exact Or.inr ⟨hy, ih h⟩
-
-section lin
-
-variable [DecidableEq (E × Bool)]
-
-omit [Preadditive C] [MonoidalCategory C] [MonoidalPreadditive C] in
-theorem move_other (φ : ∀ h, O h ⟶ O' h) (h : E × Bool) (a : O h ⟶ O' h) (h' : (E × Bool) ⊕ L) (hh : h' ≠ Sum.inl h) :
-    move B (Function.update φ h a) h' = move B φ h' := by
-  rcases h' with h' | l
-  · exact Function.update_of_ne (fun h1 => hh (congrArg Sum.inl h1)) _ _
-  · rfl
-
-omit [Preadditive C] [MonoidalCategory C] [MonoidalPreadditive C] in
-theorem move_same (φ : ∀ h, O h ⟶ O' h) (h : E × Bool) (a : O h ⟶ O' h) :
-    move B (Function.update φ h a) (Sum.inl h) = a := Function.update_self _ _ _
-
-omit [Preadditive C] [MonoidalPreadditive C] in
-theorem tmap_other (φ : ∀ h, O h ⟶ O' h) (h : E × Bool) (a : O h ⟶ O' h) (s : List ((E × Bool) ⊕ L))
-    (hs : Sum.inl h ∉ s) : tmap B (Function.update φ h a) s = tmap B φ s := by
-  induction s with
-  | nil => rfl
-  | cons h' s ih =>
-    rw [List.mem_cons, not_or] at hs
-    show move B (Function.update φ h a) h' ⊗ₘ tmap B (Function.update φ h a) s = move B φ h' ⊗ₘ tmap B φ s
-    rw [ih hs.2, move_other B φ h a h' (Ne.symm hs.1)]
-
-theorem tmap_add (φ : ∀ h, O h ⟶ O' h) (h : E × Bool) (a a' : O h ⟶ O' h)
-    (s : List ((E × Bool) ⊕ L)) (hs : One (Sum.inl h) s) : tmap B (Function.update φ h (a + a')) s =
-      tmap B (Function.update φ h a) s + tmap B (Function.update φ h a') s := by
-  induction s with
-  | nil => exact hs.elim
-  | cons h' s ih =>
-    show move B (Function.update φ h (a + a')) h' ⊗ₘ tmap B (Function.update φ h (a + a')) s =
-      move B (Function.update φ h a) h' ⊗ₘ tmap B (Function.update φ h a) s +
-      move B (Function.update φ h a') h' ⊗ₘ tmap B (Function.update φ h a') s
-    rcases hs with ⟨hh, h0⟩ | ⟨hh, hs⟩
-    · subst hh
-      rw [tmap_other B φ h _ s h0, tmap_other B φ h _ s h0, tmap_other B φ h _ s h0, move_same, move_same, move_same]
-      exact MonoidalPreadditive.add_tensor _ _ _
-    · rw [ih hs, move_other B φ h _ h' hh, move_other B φ h _ h' hh, move_other B φ h _ h' hh]
-      exact MonoidalPreadditive.tensor_add _ _ _
-
-theorem tmap_smul (φ : ∀ h, O h ⟶ O' h) (h : E × Bool) (c : k) (a : O h ⟶ O' h)
-    (s : List ((E × Bool) ⊕ L)) (hs : One (Sum.inl h) s) : tmap B (Function.update φ h (c • a)) s =
-      c • tmap B (Function.update φ h a) s := by
-  induction s with
-  | nil => exact hs.elim
-  | cons h' s ih =>
-    show move B (Function.update φ h (c • a)) h' ⊗ₘ tmap B (Function.update φ h (c • a)) s =
-      c • (move B (Function.update φ h a) h' ⊗ₘ tmap B (Function.update φ h a) s)
-    rcases hs with ⟨hh, h0⟩ | ⟨hh, hs⟩
-    · subst hh
-      rw [tmap_other B φ h _ s h0, tmap_other B φ h _ s h0, move_same, move_same]
-      exact smul_tensor' _ _ _
-    · rw [ih hs, move_other B φ h _ h' hh, move_other B φ h _ h' hh]
-      exact tensor_smul' _ _ _
-
-end lin
-
-/-! ### The action on all vertices -/
-
-variable (k) (star : V → List ((E × Bool) ⊕ L))
-
-/-- the action of arbitrary morphisms at the half-edges -/
-noncomputable def vact (φ : ∀ h, O h ⟶ O' h) :
-    (⨂[k] v : V, (𝟙_ C ⟶ Tens B O (star v))) →ₗ[k] (⨂[k] v : V, (𝟙_ C ⟶ Tens B O' (star v))) :=
-  PiTensorProduct.map (fun v => Linear.rightComp k (𝟙_ C) (tmap B φ (star v)))
-
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem vact_id : vact k B star (fun h => 𝟙 (O h)) = LinearMap.id := by
-  unfold vact
-  rw [← PiTensorProduct.map_id]
-  congr 1
-  funext v
-  ext x
-  show x ≫ tmap B (fun h => 𝟙 (O h)) (star v) = x
-  rw [tmap_id, Category.comp_id]
-
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem vact_comp (φ : ∀ h, O h ⟶ O' h) (ψ : ∀ h, O' h ⟶ O'' h) :
-    vact k B star (fun h => φ h ≫ ψ h) = vact k B star ψ ∘ₗ vact k B star φ := by
-  unfold vact
-  rw [← PiTensorProduct.map_comp]
-  congr 1
-  funext v
-  ext x
-  show x ≫ tmap B (fun h => φ h ≫ ψ h) (star v) = (x ≫ tmap B φ (star v)) ≫ tmap B ψ (star v)
-  rw [tmap_comp, Category.assoc]
-
-theorem once_split [Fintype V] {star : V → List ((E × Bool) ⊕ L)} (hs : Once star) (h : E × Bool) :
-    ∃ v₀, One (Sum.inl h) (star v₀) ∧ ∀ v ≠ v₀, Sum.inl h ∉ star v := by
-  classical
-  have h1 := hs h
-  obtain ⟨v₀, _, h2⟩ := Finset.exists_ne_zero_of_sum_ne_zero (h1.trans_ne one_ne_zero)
-  rw [← Finset.add_sum_erase _ _ (Finset.mem_univ v₀)] at h1
-  refine ⟨v₀, one_of_count _ _ _ (by omega), fun v hv hx => ?_⟩
-  have h4 := Finset.single_le_sum (f := fun v => (star v).countP (fun x => x = Sum.inl h)) (fun _ _ => Nat.zero_le _)
-    (Finset.mem_erase.2 ⟨hv, Finset.mem_univ v⟩)
-  have h3 : (star v).countP (fun x => x = Sum.inl h) = 0 := by
-    have h5 : (star v).countP (fun x => x = Sum.inl h) ≤
-        ∑ v ∈ Finset.univ.erase v₀, (star v).countP (fun x => x = Sum.inl h) := h4
-    omega
-  exact List.countP_eq_zero.1 h3 _ hx (by simp)
-
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-/-- the family of vertex maps after a change at one half-edge -/
-theorem family_update [DecidableEq V] [DecidableEq (E × Bool)] (φ : ∀ h, O h ⟶ O' h) (h : E × Bool) (a₀ a : O h ⟶ O' h)
-    (v₀ : V) (hv : ∀ v ≠ v₀, Sum.inl h ∉ star v) :
-    (fun v => Linear.rightComp k (𝟙_ C) (tmap B (Function.update φ h a) (star v))) =
-    Function.update (fun v => Linear.rightComp k (𝟙_ C) (tmap B (Function.update φ h a₀) (star v))) v₀
-      (Linear.rightComp k (𝟙_ C) (tmap B (Function.update φ h a) (star v₀))) := by
-  funext v
-  by_cases h1 : v = v₀
-  · subst h1
-    rw [Function.update_self]
-  · rw [Function.update_of_ne h1, tmap_other B φ h _ _ (hv v h1), tmap_other B φ h _ _ (hv v h1)]
-
-omit [MonoidalLinear k C] in
-theorem vact_add [Fintype V] [DecidableEq (E × Bool)] (hs : Once star) (φ : ∀ h, O h ⟶ O' h) (h : E × Bool)
-    (a a' : O h ⟶ O' h) : vact k B star (Function.update φ h (a + a')) =
-      vact k B star (Function.update φ h a) + vact k B star (Function.update φ h a') := by
-  classical
-  obtain ⟨v₀, h1, h2⟩ := once_split hs h
-  unfold vact
-  rw [family_update k B star φ h a (a + a') v₀ h2, family_update k B star φ h a a' v₀ h2, tmap_add B φ h a a' _ h1]
-  have e : Linear.rightComp k (𝟙_ C) (tmap B (Function.update φ h a) (star v₀) + tmap B (Function.update φ h a') (star v₀)) =
-      Linear.rightComp k (𝟙_ C) (tmap B (Function.update φ h a) (star v₀)) +
-      Linear.rightComp k (𝟙_ C) (tmap B (Function.update φ h a') (star v₀)) := by
-    ext x
-    exact Preadditive.comp_add _ _ _ _ _ _
-  rw [e, PiTensorProduct.map_update_add, Function.update_eq_self]
-
-theorem vact_smul [Fintype V] [DecidableEq (E × Bool)] (hs : Once star) (φ : ∀ h, O h ⟶ O' h) (h : E × Bool)
-    (c : k) (a : O h ⟶ O' h) : vact k B star (Function.update φ h (c • a)) =
-      c • vact k B star (Function.update φ h a) := by
-  classical
-  obtain ⟨v₀, h1, h2⟩ := once_split hs h
-  unfold vact
-  rw [family_update k B star φ h a (c • a) v₀ h2, tmap_smul B φ h c a _ h1]
-  have e : Linear.rightComp k (𝟙_ C) (c • tmap B (Function.update φ h a) (star v₀)) =
-      c • Linear.rightComp k (𝟙_ C) (tmap B (Function.update φ h a) (star v₀)) := by
-    ext x
-    exact Linear.comp_smul _ _ _ _ _ _
-  rw [e, PiTensorProduct.map_update_smul, Function.update_eq_self]
-
-/-! ### Morphisms on the edges -/
+open Classical in
+/-- multilinear action on half-edges -/
+noncomputable def H [Fintype V] (star : V → List ((E × Bool) ⊕ L)) (hs : Once star) (B : L → C) (O O' : E × Bool → C) :
+    MultilinearMap k (fun h => O h ⟶ O' h)
+      ((⨂[k] v : V, (𝟙_ C ⟶ Tens B O (star v))) →ₗ[k] (⨂[k] v : V, (𝟙_ C ⟶ Tens B O' (star v)))) :=
+  have key : ∀ (φ : ∀ h, O h ⟶ O' h) (h : E × Bool), ∃ T : (O h ⟶ O' h) →ₗ[k] 
+      ((⨂[k] v : V, (𝟙_ C ⟶ Tens B O (star v))) →ₗ[k] (⨂[k] v : V, (𝟙_ C ⟶ Tens B O' (star v)))),
+      ∀ a, PiTensorProduct.map (fun v => Linear.rightComp k (𝟙_ C) (tmap B (Function.update φ h a) (star v))) = T a := by
+    intro φ h
+    have h1 := hs h
+    obtain ⟨v, hv, hv'⟩ : ∃ v, (star v).countP (fun x => x = Sum.inl h) = 1 ∧
+        ∀ v' ≠ v, (star v').countP (fun x => x = Sum.inl h) = 0 := by
+      obtain ⟨v, -, hv⟩ := Finset.exists_ne_zero_of_sum_ne_zero (by rw [h1]; exact one_ne_zero)
+      rw [← Finset.add_sum_erase _ _ (Finset.mem_univ v)] at h1
+      refine ⟨v, by omega, fun v' hv' => ?_⟩
+      have h2 : ∑ x ∈ Finset.univ.erase v, (star x).countP (fun x => x = Sum.inl h) = 0 := by omega
+      exact Finset.sum_eq_zero_iff.1 h2 v' (by simp [hv'])
+    obtain ⟨T, hT⟩ := tmap_one k B φ h (star v) hv
+    refine ⟨((PiTensorProduct.mapMultilinear k (fun v => (𝟙_ C ⟶ Tens B O (star v))) (fun v => (𝟙_ C ⟶ Tens B O' (star v)))).toLinearMap 
+      (fun v => Linear.rightComp k (𝟙_ C) (tmap B φ (star v))) v) ∘ₗ 
+      ({ toFun := fun t => Linear.rightComp k (𝟙_ C) t
+         map_add' := fun a b => by ext; simp
+         map_smul' := fun a b => by ext; simp } : (Tens B O (star v) ⟶ Tens B O' (star v)) →ₗ[k] _) ∘ₗ T, fun a => ?_⟩
+    simp only [LinearMap.comp_apply, MultilinearMap.toLinearMap_apply, PiTensorProduct.mapMultilinear_apply]
+    congr 1
+    funext v'
+    by_cases hvv : v' = v
+    · subst hvv
+      simp [hT]
+    · simp [hvv, tmap_zero B φ h a _ (hv' v' hvv)]
+  { toFun := fun φ => PiTensorProduct.map (fun v => Linear.rightComp k (𝟙_ C) (tmap B φ (star v)))
+    map_update_add' := by
+      intro _ φ h a b
+      obtain ⟨T, hT⟩ := key φ h
+      have := (hT (a + b)).trans ((map_add T a b).trans (by rw [← hT, ← hT]))
+      convert this
+    map_update_smul' := by
+      intro _ φ h c a
+      obtain ⟨T, hT⟩ := key φ h
+      have := (hT (c • a)).trans ((map_smul T c a).trans (by rw [← hT]))
+      convert this }
+end
 
 variable [RightRigidCategory C]
-variable {X X' X'' Y Y' Y'' : E → C}
 
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem act_eq (f : ∀ e, X' e ⟶ X e) (g : ∀ e, Y e ⟶ Y' e) : act k B star f g = vact k B star (slide f g) := rfl
-
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem act_id (m : Cut k B star X Y) : act k B star (fun e => 𝟙 (X e)) (fun e => 𝟙 (Y e)) m = m := by
-  have e : slide (fun e => 𝟙 (X e)) (fun e => 𝟙 (Y e)) = fun h => 𝟙 (ends X Y h) := by
-    funext h
-    rcases h with ⟨e, _ | _⟩
-    · exact rightAdjointMate_id
-    · rfl
-  rw [act_eq, e, vact_id]
-  rfl
-
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem act_act (f : ∀ e, X' e ⟶ X e) (g : ∀ e, Y e ⟶ Y' e) (f' : ∀ e, X'' e ⟶ X' e) (g' : ∀ e, Y' e ⟶ Y'' e)
-    (m : Cut k B star X Y) :
+lemma act_act (B : L → C) (star : V → List ((E × Bool) ⊕ L)) {X X' X'' Y Y' Y'' : E → C} (f : ∀ e, X' e ⟶ X e)
+    (g : ∀ e, Y e ⟶ Y' e) (f' : ∀ e, X'' e ⟶ X' e) (g' : ∀ e, Y' e ⟶ Y'' e) (m : Cut k B star X Y) :
     act k B star f' g' (act k B star f g m) = act k B star (fun e => f' e ≫ f e) (fun e => g e ≫ g' e) m := by
-  have e : slide (fun e => f' e ≫ f e) (fun e => g e ≫ g' e) = fun h => slide f g h ≫ slide f' g' h := by
-    funext h
-    rcases h with ⟨e, _ | _⟩
+  unfold act
+  rw [← LinearMap.comp_apply, ← PiTensorProduct.map_comp]
+  congr 2
+  funext v
+  have : slide (fun e => f' e ≫ f e) (fun e => g e ≫ g' e) = fun h => slide f g h ≫ slide f' g' h := by
+    funext ⟨e, t⟩
+    cases t
     · exact comp_rightAdjointMate
     · rfl
-  rw [act_eq k B star (fun e => f' e ≫ f e), e, vact_comp]
+  rw [this, tmap_comp]
+  ext x
+  simp
+
+lemma act_id (B : L → C) (star : V → List ((E × Bool) ⊕ L)) (X Y : E → C) (m : Cut k B star X Y) :
+    act k B star (fun e => 𝟙 (X e)) (fun e => 𝟙 (Y e)) m = m := by
+  have : slide (fun e => 𝟙 (X e)) (fun e => 𝟙 (Y e)) = fun h => 𝟙 (ends X Y h) := by
+    funext ⟨e, t⟩
+    cases t
+    · exact rightAdjointMate_id
+    · rfl
+  unfold act
+  rw [this]
+  have h2 : (fun v => Linear.rightComp k (𝟙_ C) (tmap B (fun h => 𝟙 (ends X Y h)) (star v))) = fun v => LinearMap.id := by
+    funext v
+    rw [tmap_id]
+    ext x
+    simp
+  rw [h2, PiTensorProduct.map_id]
   rfl
 
-omit [Preadditive C] [MonoidalPreadditive C] in
-theorem slide_g [DecidableEq E] (f : ∀ e, X' e ⟶ X e) (g : ∀ e, Y e ⟶ Y' e) (e : E) (a : Y e ⟶ Y' e) :
-    slide f (Function.update g e a) = (open Classical in Function.update (slide f g) (e, true) a) := by
-  classical
-  funext h
-  rcases h with ⟨e', _ | _⟩
-  · refine Eq.trans ?_ (Eq.symm (Function.update_of_ne (by simp) _ _))
-    rfl
-  · by_cases h1 : e' = e
-    · subst h1
-      refine Eq.trans ?_ (Eq.symm (Function.update_self _ _ _))
-      exact Function.update_self _ _ _
-    · have h2 : ((e', true) : E × Bool) ≠ (e, true) := fun h3 => h1 (congrArg Prod.fst h3)
-      refine Eq.trans ?_ (Eq.symm (Function.update_of_ne h2 _ _))
-      exact Function.update_of_ne h1 _ _
+omit [Preadditive C] in
+lemma slide_f [DecidableEq E] {X X' Y Y' : E → C} (f : ∀ e, X' e ⟶ X e) (g : ∀ e, Y e ⟶ Y' e) (e : E) (a : X' e ⟶ X e) :
+    slide (Function.update f e a) g =
+      Function.update (β := fun h => ends X Y h ⟶ ends X' Y' h) (slide f g) (e, false) (aᘁ) := by
+  funext ⟨e', t⟩
+  cases t
+  · by_cases he : e' = e
+    · subst he
+      refine Eq.trans ?_ (Function.update_self (β := fun h => ends X Y h ⟶ ends X' Y' h) (e', false) (aᘁ) (slide f g)).symm
+      exact congrArg (fun z => rightAdjointMate z) (Function.update_self e' a f)
+    · refine Eq.trans ?_ (Function.update_of_ne (β := fun h => ends X Y h ⟶ ends X' Y' h) (a := (e', false))
+        (a' := (e, false)) (by simp [he]) (aᘁ) (slide f g)).symm
+      exact congrArg (fun z => rightAdjointMate z) (Function.update_of_ne he a f)
+  · exact (Function.update_of_ne (β := fun h => ends X Y h ⟶ ends X' Y' h) (a := (e', true))
+        (a' := (e, false)) (by simp) (aᘁ) (slide f g)).symm
 
-omit [Preadditive C] [MonoidalPreadditive C] in
-theorem slide_f [DecidableEq E] (f : ∀ e, X' e ⟶ X e) (g : ∀ e, Y e ⟶ Y' e) (e : E) (a : X' e ⟶ X e) :
-    slide (Function.update f e a) g = (open Classical in Function.update (slide f g) (e, false) (aᘁ)) := by
-  classical
-  funext h
-  rcases h with ⟨e', _ | _⟩
-  · by_cases h1 : e' = e
-    · subst h1
-      refine Eq.trans ?_ (Eq.symm (Function.update_self _ _ _))
-      exact congrArg rightAdjointMate (Function.update_self _ _ _)
-    · have h2 : ((e', false) : E × Bool) ≠ (e, false) := fun h3 => h1 (congrArg Prod.fst h3)
-      refine Eq.trans ?_ (Eq.symm (Function.update_of_ne h2 _ _))
-      exact congrArg rightAdjointMate (Function.update_of_ne h1 _ _)
-  · refine Eq.trans ?_ (Eq.symm (Function.update_of_ne (by simp) _ _))
-    rfl
+omit [Preadditive C] in
+lemma slide_g [DecidableEq E] {X X' Y Y' : E → C} (f : ∀ e, X' e ⟶ X e) (g : ∀ e, Y e ⟶ Y' e) (e : E) (a : Y e ⟶ Y' e) :
+    slide f (Function.update g e a) =
+      Function.update (β := fun h => ends X Y h ⟶ ends X' Y' h) (slide f g) (e, true) a := by
+  funext ⟨e', t⟩
+  cases t
+  · exact (Function.update_of_ne (β := fun h => ends X Y h ⟶ ends X' Y' h) (a := (e', false))
+        (a' := (e, true)) (by simp) a (slide f g)).symm
+  · by_cases he : e' = e
+    · subst he
+      refine Eq.trans ?_ (Function.update_self (β := fun h => ends X Y h ⟶ ends X' Y' h) (e', true) a (slide f g)).symm
+      exact Function.update_self e' a g
+    · refine Eq.trans ?_ (Function.update_of_ne (β := fun h => ends X Y h ⟶ ends X' Y' h) (a := (e', true))
+        (a' := (e, true)) (by simp [he]) a (slide f g)).symm
+      exact Function.update_of_ne he a g
 
-/-- the action at the starts is multilinear -/
-noncomputable def cov [Fintype V] (hs : Once star) (f : ∀ e, X' e ⟶ X e) :
-    MultilinearMap k (fun e => Y e ⟶ Y' e) (Cut k B star X Y →ₗ[k] Cut k B star X' Y') where
-  toFun g := act k B star f g
-  map_update_add' g e a a' := by
-    simp only [act_eq, slide_g]
-    exact vact_add k B star hs _ _ _ _
-  map_update_smul' g e c a := by
-    simp only [act_eq, slide_g]
-    exact vact_smul k B star hs _ _ _ _
+variable [MonoidalPreadditive C] [MonoidalLinear k C]
 
-/-- the action at the ends is multilinear -/
-noncomputable def con [Fintype V] (hs : Once star) (g : ∀ e, Y e ⟶ Y' e) :
+lemma mate_add {X Y : C} (f g : X ⟶ Y) : (f + g)ᘁ = fᘁ + gᘁ := by
+  simp [rightAdjointMate, MonoidalPreadditive.whiskerLeft_add, MonoidalPreadditive.add_whiskerRight]
+
+lemma mate_smul {X Y : C} (c : k) (f : X ⟶ Y) : (c • f)ᘁ = c • fᘁ := by
+  simp [rightAdjointMate]
+
+/-- f-multilinearity -/
+noncomputable def F [Fintype V] (star : V → List ((E × Bool) ⊕ L)) (hs : Once star) (B : L → C) {X X' Y Y' : E → C}
+    (g : ∀ e, Y e ⟶ Y' e) :
     MultilinearMap k (fun e => X' e ⟶ X e) (Cut k B star X Y →ₗ[k] Cut k B star X' Y') where
   toFun f := act k B star f g
-  map_update_add' f e a a' := by
-    simp only [act_eq, slide_f, mate_add]
-    exact vact_add k B star hs _ _ _ _
-  map_update_smul' f e c a := by
-    simp only [act_eq, slide_f, mate_smul]
-    exact vact_smul k B star hs _ _ _ _
+  map_update_add' := by
+    intro _ f e a b
+    have h1 := (H k star hs B (ends X Y) (ends X' Y')).map_update_add (slide f g) (e, false) (aᘁ) (bᘁ)
+    have h2 := (slide_f f g e (a + b)).trans (congrArg (Function.update (β := fun h => ends X Y h ⟶ ends X' Y' h)
+      (slide f g) (e, false)) (mate_add a b))
+    exact (congrArg (H k star hs B _ _) h2).trans (h1.trans (congrArg₂ (· + ·)
+      (congrArg (H k star hs B _ _) (slide_f f g e a).symm) (congrArg (H k star hs B _ _) (slide_f f g e b).symm)))
+  map_update_smul' := by
+    intro _ f e c a
+    have h1 := (H k star hs B (ends X Y) (ends X' Y')).map_update_smul (slide f g) (e, false) c (aᘁ)
+    have h2 := (slide_f f g e (c • a)).trans (congrArg (Function.update (β := fun h => ends X Y h ⟶ ends X' Y' h)
+      (slide f g) (e, false)) (mate_smul k c a))
+    exact (congrArg (H k star hs B _ _) h2).trans (h1.trans (congrArg (c • ·)
+      (congrArg (H k star hs B _ _) (slide_f f g e a).symm)))
 
-end one
+/-- g-multilinearity -/
+noncomputable def G [Fintype V] (star : V → List ((E × Bool) ⊕ L)) (hs : Once star) (B : L → C) {X X' Y Y' : E → C}
+    (f : ∀ e, X' e ⟶ X e) :
+    MultilinearMap k (fun e => Y e ⟶ Y' e) (Cut k B star X Y →ₗ[k] Cut k B star X' Y') where
+  toFun g := act k B star f g
+  map_update_add' := by
+    intro _ g e a b
+    have h1 := (H k star hs B (ends X Y) (ends X' Y')).map_update_add (slide f g) (e, true) a b
+    exact (congrArg (H k star hs B _ _) (slide_g f g e (a + b))).trans (h1.trans (congrArg₂ (· + ·)
+      (congrArg (H k star hs B _ _) (slide_g f g e a).symm) (congrArg (H k star hs B _ _) (slide_g f g e b).symm)))
+  map_update_smul' := by
+    intro _ g e c a
+    have h1 := (H k star hs B (ends X Y) (ends X' Y')).map_update_smul (slide f g) (e, true) c a
+    exact (congrArg (H k star hs B _ _) (slide_g f g e (c • a))).trans (h1.trans (congrArg (c • ·)
+      (congrArg (H k star hs B _ _) (slide_g f g e a).symm)))
 
-/-! ### The basis -/
+variable [Fintype V] [Fintype E] (star : V → List ((E × Bool) ⊕ L)) (hs : Once star) (B : L → C)
 
-theorem dbasis {R : Type*} [Semiring R] {ι : Type*} [DecidableEq ι] {M : ι → Type*} [∀ i, AddCommMonoid (M i)]
-    [∀ i, Module R (M i)] {η : ι → Type*} (b : ∀ i, Module.Basis (η i) R (M i)) (i : ι) (j : η i) :
-    DFinsupp.basis b ⟨i, j⟩ = DFinsupp.single i (b i j) := by
+section
+include hs
+
+lemma sum_f {X X' Y Y' : E → C} {α : E → Type} [∀ e, Fintype (α e)] (f : ∀ e, α e → (X' e ⟶ X e))
+    (g : ∀ e, Y e ⟶ Y' e) (m : Cut k B star X Y) [Fintype (∀ e, α e)] :
+    act k B star (fun e => ∑ j, f e j) g m = ∑ r : ∀ e, α e, act k B star (fun e => f e (r e)) g m := by
   classical
-  rw [Module.Basis.apply_eq_iff]
-  show (sigmaFinsuppLequivDFinsupp R).symm
-    (DFinsupp.mapRange.linearEquiv (fun i => (b i).repr) (DFinsupp.single i (b i j))) = _
-  rw [LinearEquiv.symm_apply_eq]
-  have e1 : DFinsupp.mapRange.linearEquiv (fun i => (b i).repr) (DFinsupp.single i (b i j)) =
-      DFinsupp.single i ((b i).repr (b i j)) :=
-    DFinsupp.mapRange_single (hf := fun i => map_zero (b i).repr)
-  rw [e1, Module.Basis.repr_self]
-  exact (sigmaFinsuppEquivDFinsupp_single ⟨i, j⟩ 1).symm
+  have := congrArg (fun T => T m) ((F k star hs B (X := X) (X' := X') g).map_sum f)
+  simp only [LinearMap.sum_apply] at this
+  refine Eq.trans this ?_
+  convert rfl <;> rfl
 
-section two
+lemma sum_g {X X' Y Y' : E → C} {α : E → Type} [∀ e, Fintype (α e)] (f : ∀ e, X' e ⟶ X e)
+    (g : ∀ e, α e → (Y e ⟶ Y' e)) (m : Cut k B star X Y) [Fintype (∀ e, α e)] :
+    act k B star f (fun e => ∑ j, g e j) m = ∑ r : ∀ e, α e, act k B star f (fun e => g e (r e)) m := by
+  classical
+  have := congrArg (fun T => T m) ((G k star hs B (Y := Y) (Y' := Y') f).map_sum g)
+  simp only [LinearMap.sum_apply] at this
+  refine Eq.trans this ?_
+  convert rfl <;> rfl
+end
 
-variable (k : Type w) [Field k] {C : Type u} [Category.{v} C] [Preadditive C] [Linear k C] [MonoidalCategory C]
-  [MonoidalPreadditive C] [MonoidalLinear k C] [RightRigidCategory C] {I : Type} (S : I → C)
-  {V E L : Type} (star : V → List ((E × Bool) ⊕ L)) (B : L → C)
+variable {I : Type} (S : I → C)
 
-/-- the direct sum over the simple labellings -/
-abbrev D : Type (max v w) := ⨁ x : E → I, Cut k B star (fun e => S (x e)) (fun e => S (x e))
+/-- the simple summand -/
+abbrev Wt (x : E → I) : Type (max w v) := Cut k B star (fun e => S (x e)) (fun e => S (x e))
 
 open Classical in
-/-- the inclusion of one simple labelling -/
-noncomputable def inc (x : E → I) : Cut k B star (fun e => S (x e)) (fun e => S (x e)) →ₗ[k] D k S star B :=
-  DirectSum.lof k (E → I) (fun x => Cut k B star (fun e => S (x e)) (fun e => S (x e))) x
+/-- inclusion of a simple summand -/
+noncomputable def inc (x : E → I) : Wt k star B S x →ₗ[k] ⨁ x : E → I, Wt k star B S x :=
+  DirectSum.lof k (E → I) (fun x => Wt k star B S x) x
 
 open Classical in
-/-- maps out of the sum over the simple labellings -/
-noncomputable def outD {N : Type*} [AddCommGroup N] [Module k N]
-    (F : ∀ x : E → I, Cut k B star (fun e => S (x e)) (fun e => S (x e)) →ₗ[k] N) : D k S star B →ₗ[k] N :=
-  DirectSum.toModule k (E → I) N F
-
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem outD_inc {N : Type*} [AddCommGroup N] [Module k N]
-    (F : ∀ x : E → I, Cut k B star (fun e => S (x e)) (fun e => S (x e)) →ₗ[k] N) (x : E → I)
-    (m : Cut k B star (fun e => S (x e)) (fun e => S (x e))) : outD k S star B F (inc k S star B x m) = F x m := by
-  classical
-  exact DirectSum.toModule_lof k (M := fun x : E → I => Cut k B star (fun e => S (x e)) (fun e => S (x e))) x m
-
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem extD {N : Type*} [AddCommGroup N] [Module k N] (F G : D k S star B →ₗ[k] N)
-    (h : ∀ x m, F (inc k S star B x m) = G (inc k S star B x m)) : F = G := by
-  classical
-  exact DirectSum.linearMap_ext k (fun x => LinearMap.ext (h x))
+lemma ext_inc {N : Type*} [AddCommMonoid N] [Module k N] (f g : (⨁ x : E → I, Wt k star B S x) →ₗ[k] N)
+    (h : ∀ x m, f (inc k star B S x m) = g (inc k star B S x m)) : f = g :=
+  DirectSum.linearMap_ext k fun x => LinearMap.ext fun m => h x m
 
 open Classical in
-/-- maps out of the sum over all labellings -/
-noncomputable def outG {N : Type*} [AddCommGroup N] [Module k N] (F : ∀ X : E → C, Cut k B star X X →ₗ[k] N) :
-    (⨁ X : E → C, Cut k B star X X) →ₗ[k] N :=
-  DirectSum.toModule k (E → C) N F
+lemma basis_inc {η : (E → I) → Type} (b : ∀ x, Module.Basis (η x) k (Wt k star B S x)) (x : E → I) (j : η x) :
+    (DFinsupp.basis b : Module.Basis _ k (⨁ x : E → I, Wt k star B S x)) ⟨x, j⟩ = inc k star B S x (b x j) :=
+  basis_single b x j
 
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem outG_graph {N : Type*} [AddCommGroup N] [Module k N] (F : ∀ X : E → C, Cut k B star X X →ₗ[k] N) (X : E → C)
-    (m : Cut k B star X X) : outG k star B F (graph k B star X m) = F X m := by
-  classical
-  exact DirectSum.toModule_lof k (M := fun X : E → C => Cut k B star X X) X m
-
-omit [MonoidalPreadditive C] [MonoidalLinear k C] in
-theorem extG {N : Type*} [AddCommGroup N] [Module k N] (F G : (⨁ X : E → C, Cut k B star X X) →ₗ[k] N)
-    (h : ∀ X m, F (graph k B star X m) = G (graph k B star X m)) : F = G := by
-  classical
-  exact DirectSum.linearMap_ext k (fun X => LinearMap.ext (h X))
-
-variable [Fintype V] [Fintype E]
-
-theorem key (hS : IsSemisimple k S) (hs : Once star) (x y : E → I) (g : ∀ e, S (x e) ⟶ S (y e))
-    (m : Cut k B star (fun e => S (y e)) (fun e => S (x e))) :
-    inc k S star B x (act k B star g (fun e => 𝟙 (S (x e))) m) =
-      inc k S star B y (act k B star (fun e => 𝟙 (S (y e))) g m) := by
+include hs in
+lemma swap (hS : IsSemisimple k S) (x y : E → I) (c : ∀ e, S (x e) ⟶ S (y e)) {X Y : E → C} (q : ∀ e, S (y e) ⟶ Y e)
+    (p : ∀ e, X e ⟶ S (x e)) (m : Cut k B star Y X) :
+    inc k star B S x (act k B star (fun e => c e ≫ q e) p m) = inc k star B S y (act k B star q (fun e => p e ≫ c e) m) := by
   by_cases hxy : x = y
   · subst hxy
-    choose c hc using fun e => hS.2.1 (x e) (g e)
-    have e : g = fun e => c e • 𝟙 (S (x e)) := funext hc
-    have h1 := (con k B star hs (X := fun e => S (x e)) (X' := fun e => S (x e)) (fun e => 𝟙 (S (x e)))).map_smul_univ c
-      (fun e => 𝟙 (S (x e)))
-    have h2 := (cov k B star hs (Y := fun e => S (x e)) (Y' := fun e => S (x e)) (fun e => 𝟙 (S (x e)))).map_smul_univ c
-      (fun e => 𝟙 (S (x e)))
-    rw [e]
-    exact congrArg _ (LinearMap.congr_fun (h1.trans h2.symm) m)
+    choose t ht using fun e => hS.2.1 (x e) (c e)
+    have h1 : (fun e => c e ≫ q e) = fun e => t e • q e := by
+      funext e; rw [ht e]; simp
+    have h2 : (fun e => p e ≫ c e) = fun e => t e • p e := by
+      funext e; rw [ht e]; simp
+    rw [h1, h2]
+    have h3 := congrArg (fun T => T m) ((F k star hs B (X := Y) p).map_smul_univ t q)
+    have h4 := congrArg (fun T => T m) ((G k star hs B (Y := X) q).map_smul_univ t p)
+    exact congrArg _ (h3.trans h4.symm)
   · obtain ⟨e, he⟩ := Function.ne_iff.1 hxy
-    have h0 := hS.1 _ _ he (g e)
-    have h1 := (con k B star hs (Y := fun e => S (x e)) (Y' := fun e => S (x e)) (X := fun e => S (y e))
-      (fun e => 𝟙 (S (x e)))).map_coord_zero (m := g) e h0
-    have h2 := (cov k B star hs (X := fun e => S (y e)) (X' := fun e => S (y e)) (Y := fun e => S (x e))
-      (fun e => 𝟙 (S (y e)))).map_coord_zero (m := g) e h0
-    have h3 : act k B star g (fun e => 𝟙 (S (x e))) m = 0 := LinearMap.congr_fun h1 m
-    have h4 : act k B star (fun e => 𝟙 (S (y e))) g m = 0 := LinearMap.congr_fun h2 m
-    rw [h3, h4, map_zero, map_zero]
+    have h0 := hS.1 _ _ he (c e)
+    have h3 := congrArg (fun T => T m) ((F k star hs B (X := Y) p).map_coord_zero (m := fun e => c e ≫ q e) e (by simp [h0]))
+    have h4 := congrArg (fun T => T m) ((G k star hs B (Y := X) q).map_coord_zero (m := fun e => p e ≫ c e) e (by simp [h0]))
+    exact (congrArg (inc k star B S x) h3).trans ((map_zero _).trans ((map_zero _).symm.trans (congrArg (inc k star B S y) h4.symm)))
 
-set_option maxHeartbeats 2000000 in
-theorem basis_exists (hS : IsSemisimple k S) (hs : Once star) : ∃ Φ : D k S star B ≃ₗ[k] Skein k B star,
-    ∀ x m, Φ (inc k S star B x m) = (relations k B star).mkQ (graph k B star (fun e => S (x e)) m) := by
+end
+end OMA_Helpers
+
+open CategoryTheory MonoidalCategory TensorProduct DirectSum OMA.S_mo_142456 OMA_Helpers in
+set_option maxHeartbeats 1000000 in
+theorem OMA.solution : type_of% @OMA.S_mo_142456.main := by
   classical
-  choose n x i p hip using hS.2.2
-  -- the pieces of a family of objects
-  let A : (E → C) → Type := fun X => ∀ e, Fin (n (X e))
-  let xx : ∀ X : E → C, A X → E → I := fun X a e => x (X e) (a e)
-  let ii : ∀ (X : E → C) (a : A X) (e : E), S (xx X a e) ⟶ X e := fun X a e => i (X e) (a e)
-  let pp : ∀ (X : E → C) (a : A X) (e : E), X e ⟶ S (xx X a e) := fun X a e => p (X e) (a e)
-  have expcov : ∀ (X X' Y Y' Z : E → C) (f : ∀ e, X' e ⟶ X e) (q : ∀ e, Y e ⟶ Z e) (u : ∀ e, Z e ⟶ Y' e)
-      (m : Cut k B star X Y), ∑ a : A Z, act k B star f (fun e => (q e ≫ pp Z a e) ≫ (ii Z a e ≫ u e)) m =
-        act k B star f (fun e => q e ≫ u e) m := by
-    intro X X' Y Y' Z f q u m
-    have h := (cov k B star hs (Y := Y) (Y' := Y') f).map_sum
-      (fun e (j : Fin (n (Z e))) => (q e ≫ p (Z e) j) ≫ (i (Z e) j ≫ u e))
-    have e1 : (fun e => ∑ j : Fin (n (Z e)), (q e ≫ p (Z e) j) ≫ (i (Z e) j ≫ u e)) = fun e => q e ≫ u e := by
-      funext e
-      have h2 : ∀ j : Fin (n (Z e)), (q e ≫ p (Z e) j) ≫ (i (Z e) j ≫ u e) = q e ≫ (p (Z e) j ≫ i (Z e) j) ≫ u e := by
-        intro j
-        simp only [Category.assoc]
-      rw [Finset.sum_congr rfl (fun j _ => h2 j), ← Preadditive.comp_sum, ← Preadditive.sum_comp, hip, Category.id_comp]
-    rw [e1] at h
-    have h3 := LinearMap.congr_fun h m
-    rw [LinearMap.sum_apply] at h3
-    exact h3.symm
-  have expcon : ∀ (X X' Y Y' Z : E → C) (q : ∀ e, X' e ⟶ Z e) (u : ∀ e, Z e ⟶ X e) (g : ∀ e, Y e ⟶ Y' e)
-      (m : Cut k B star X Y), ∑ a : A Z, act k B star (fun e => (q e ≫ pp Z a e) ≫ (ii Z a e ≫ u e)) g m =
-        act k B star (fun e => q e ≫ u e) g m := by
-    intro X X' Y Y' Z q u g m
-    have h := (con k B star hs (X := X) (X' := X') g).map_sum
-      (fun e (j : Fin (n (Z e))) => (q e ≫ p (Z e) j) ≫ (i (Z e) j ≫ u e))
-    have e1 : (fun e => ∑ j : Fin (n (Z e)), (q e ≫ p (Z e) j) ≫ (i (Z e) j ≫ u e)) = fun e => q e ≫ u e := by
-      funext e
-      have h2 : ∀ j : Fin (n (Z e)), (q e ≫ p (Z e) j) ≫ (i (Z e) j ≫ u e) = q e ≫ (p (Z e) j ≫ i (Z e) j) ≫ u e := by
-        intro j
-        simp only [Category.assoc]
-      rw [Finset.sum_congr rfl (fun j _ => h2 j), ← Preadditive.comp_sum, ← Preadditive.sum_comp, hip, Category.id_comp]
-    rw [e1] at h
-    have h3 := LinearMap.congr_fun h m
-    rw [LinearMap.sum_apply] at h3
-    exact h3.symm
-  -- the two maps
-  let Φ : D k S star B →ₗ[k] Skein k B star := outD k S star B
-    (fun x => (relations k B star).mkQ ∘ₗ graph k B star (fun e => S (x e)))
-  have hΦ : ∀ x m, Φ (inc k S star B x m) = (relations k B star).mkQ (graph k B star (fun e => S (x e)) m) :=
-    fun x m => outD_inc k S star B _ x m
-  let Ψ₀ : (⨁ X : E → C, Cut k B star X X) →ₗ[k] D k S star B := outG k star B
-    (fun X => ∑ a : A X, inc k S star B (xx X a) ∘ₗ act k B star (ii X a) (pp X a))
-  have hΨ₀ : ∀ X m, Ψ₀ (graph k B star X m) = ∑ a : A X, inc k S star B (xx X a) (act k B star (ii X a) (pp X a) m) := by
+  intro k _ C _ _ _ _ _ _ _ I S hS V E L _ _ star hs B J b
+  choose n idx i p hip using hS.2.2
+  let Φ₀ : ∀ X : E → C, Cut k B star X X →ₗ[k] ⨁ x : E → I, Wt k star B S x := fun X =>
+    ∑ a : ∀ e, Fin (n (X e)), inc k star B S (fun e => idx (X e) (a e)) ∘ₗ
+      act k B star (fun e => i (X e) (a e)) (fun e => p (X e) (a e))
+  have hΦ₀ : ∀ X m, Φ₀ X m = ∑ a : ∀ e, Fin (n (X e)), inc k star B S (fun e => idx (X e) (a e))
+      (act k B star (fun e => i (X e) (a e)) (fun e => p (X e) (a e)) m) := by
     intro X m
-    refine (outG_graph k star B _ X m).trans ?_
-    rw [LinearMap.sum_apply]
-    rfl
-  have hrel : relations k B star ≤ LinearMap.ker Ψ₀ := by
+    simp only [Φ₀, LinearMap.sum_apply, LinearMap.comp_apply]
+  let Φ₁ : (⨁ X : E → C, Cut k B star X X) →ₗ[k] ⨁ x : E → I, Wt k star B S x :=
+    DirectSum.toModule k _ _ Φ₀
+  have hΦ₁ : ∀ X m, Φ₁ (graph k B star X m) = Φ₀ X m := by
+    intro X m
+    unfold graph
+    convert DirectSum.toModule_lof k (φ := Φ₀) X m
+  have hrel : relations k B star ≤ LinearMap.ker Φ₁ := by
     refine Submodule.span_le.2 ?_
     rintro _ ⟨X, Y, f, m, rfl⟩
-    rw [SetLike.mem_coe, LinearMap.mem_ker, map_sub, hΨ₀, hΨ₀, sub_eq_zero]
-    have e1 : ∀ a : A X, inc k S star B (xx X a) (act k B star (ii X a) (pp X a) (act k B star f (fun e => 𝟙 (X e)) m)) =
-        ∑ b : A Y, inc k S star B (xx X a) (act k B star (fun e => (ii X a e ≫ f e) ≫ pp Y b e)
-          (fun e => 𝟙 (S (xx X a e))) (act k B star (ii Y b) (pp X a) m)) := by
+    rw [SetLike.mem_coe, LinearMap.mem_ker, map_sub, hΦ₁, hΦ₁, hΦ₀, hΦ₀, sub_eq_zero]
+    simp only [act_act, Category.id_comp, Category.comp_id]
+    have h1 : ∀ a : ∀ e, Fin (n (X e)), (fun e => i (X e) (a e) ≫ f e) =
+        fun e => ∑ b, (i (X e) (a e) ≫ f e ≫ p (Y e) b) ≫ i (Y e) b := by
       intro a
-      rw [← map_sum, act_act]
-      congr 1
-      have h := expcon Y (fun e => S (xx X a e)) X (fun e => S (xx X a e)) Y (fun e => ii X a e ≫ f e) (fun e => 𝟙 (Y e))
-        (pp X a) m
-      simp only [Category.comp_id] at h
-      simp only [Category.id_comp]
-      rw [← h]
-      refine Finset.sum_congr rfl (fun b _ => ?_)
-      rw [act_act]
-      simp only [Category.comp_id]
-    have e2 : ∀ b : A Y, inc k S star B (xx Y b) (act k B star (ii Y b) (pp Y b) (act k B star (fun e => 𝟙 (Y e)) f m)) =
-        ∑ a : A X, inc k S star B (xx Y b) (act k B star (fun e => 𝟙 (S (xx Y b e)))
-          (fun e => (ii X a e ≫ f e) ≫ pp Y b e) (act k B star (ii Y b) (pp X a) m)) := by
+      funext e
+      simp only [Category.assoc]
+      rw [← Preadditive.comp_sum, ← Preadditive.comp_sum, hip, Category.comp_id]
+    have h2 : ∀ b : ∀ e, Fin (n (Y e)), (fun e => f e ≫ p (Y e) (b e)) =
+        fun e => ∑ a, p (X e) a ≫ (i (X e) a ≫ f e ≫ p (Y e) (b e)) := by
       intro b
-      rw [← map_sum, act_act]
-      congr 1
-      have h := expcov Y (fun e => S (xx Y b e)) X (fun e => S (xx Y b e)) X (ii Y b) (fun e => 𝟙 (X e))
-        (fun e => f e ≫ pp Y b e) m
-      simp only [Category.id_comp] at h
-      simp only [Category.comp_id]
-      rw [← h]
-      refine Finset.sum_congr rfl (fun a _ => ?_)
-      rw [act_act]
-      simp only [Category.id_comp, Category.assoc]
-    rw [Finset.sum_congr rfl (fun a _ => e1 a), Finset.sum_congr rfl (fun b _ => e2 b), Finset.sum_comm]
-    exact Finset.sum_congr rfl (fun b _ => Finset.sum_congr rfl (fun a _ => key k S star B hS hs _ _ _ _))
-  let Ψ : Skein k B star →ₗ[k] D k S star B := (relations k B star).liftQ Ψ₀ hrel
-  have hΨ : ∀ r, Ψ ((relations k B star).mkQ r) = Ψ₀ r := fun r => Submodule.liftQ_apply _ _ _
-  have hΨΦ : Ψ ∘ₗ Φ = LinearMap.id := by
-    refine extD k S star B _ _ (fun x m => ?_)
-    show Ψ (Φ (inc k S star B x m)) = inc k S star B x m
-    rw [hΦ, hΨ, hΨ₀]
-    have e1 : ∀ a : A (fun e => S (x e)), inc k S star B (xx (fun e => S (x e)) a)
-        (act k B star (ii (fun e => S (x e)) a) (pp (fun e => S (x e)) a) m) =
-        inc k S star B x (act k B star (fun e => 𝟙 (S (x e)))
-          (fun e => pp (fun e => S (x e)) a e ≫ ii (fun e => S (x e)) a e) m) := by
-      intro a
-      have h := key k S star B hS hs _ x (ii (fun e => S (x e)) a)
-        (act k B star (fun e => 𝟙 (S (x e))) (pp (fun e => S (x e)) a) m)
-      rw [act_act, act_act] at h
-      simp only [Category.comp_id] at h
-      exact h
-    rw [Finset.sum_congr rfl (fun a _ => e1 a), ← map_sum]
-    have h := expcov (fun e => S (x e)) (fun e => S (x e)) (fun e => S (x e)) (fun e => S (x e)) (fun e => S (x e))
-      (fun e => 𝟙 (S (x e))) (fun e => 𝟙 (S (x e))) (fun e => 𝟙 (S (x e))) m
-    simp only [Category.id_comp, Category.comp_id] at h
-    rw [h, act_id]
-  have hΦΨ : Φ ∘ₗ Ψ = LinearMap.id := by
-    refine Submodule.linearMap_qext _ (extG k star B _ _ (fun X m => ?_))
-    show Φ (Ψ ((relations k B star).mkQ (graph k B star X m))) = (relations k B star).mkQ (graph k B star X m)
-    rw [hΨ, hΨ₀, map_sum]
-    have e1 : ∀ a : A X, Φ (inc k S star B (xx X a) (act k B star (ii X a) (pp X a) m)) =
-        (relations k B star).mkQ (graph k B star X (act k B star (fun e => 𝟙 (X e)) (fun e => pp X a e ≫ ii X a e) m)) := by
-      intro a
-      rw [hΦ]
-      have h : graph k B star (fun e => S (xx X a e)) (act k B star (ii X a) (fun e => 𝟙 (S (xx X a e)))
-            (act k B star (fun e => 𝟙 (X e)) (pp X a) m)) -
-          graph k B star X (act k B star (fun e => 𝟙 (X e)) (ii X a) (act k B star (fun e => 𝟙 (X e)) (pp X a) m)) ∈
-          relations k B star := Submodule.subset_span ⟨_, _, ii X a, _, rfl⟩
-      rw [act_act, act_act] at h
-      simp only [Category.comp_id] at h
-      exact (Submodule.Quotient.eq _).2 h
-    rw [Finset.sum_congr rfl (fun a _ => e1 a), ← map_sum, ← map_sum]
-    have h := expcov X X X X X (fun e => 𝟙 (X e)) (fun e => 𝟙 (X e)) (fun e => 𝟙 (X e)) m
-    simp only [Category.id_comp, Category.comp_id] at h
-    rw [h, act_id]
-  exact ⟨LinearEquiv.ofLinearMap Φ Ψ hΦΨ hΨΦ, hΦ⟩
-
-end two
-
-end OMA.P142456
-
-theorem OMA.P142456.inc_basis {k : Type*} [Field k] {ι : Type*} {M : ι → Type*} [∀ i, AddCommGroup (M i)] [∀ i, Module k (M i)]
-    {η : ι → Type*} (b : ∀ i, Module.Basis (η i) k (M i)) :
-    ∃ β : Module.Basis (Σ i, η i) k (DirectSum ι M), ∀ i j,
-      β ⟨i, j⟩ = (open Classical in DirectSum.lof k ι M i (b i j)) := by
-  classical
-  refine ⟨DFinsupp.basis b, fun i j => ?_⟩
-  exact OMA.P142456.dbasis b i j
-
-theorem OMA.solution : type_of% @OMA.S_mo_142456.main := by
-  intro k _ C _ _ _ _ _ _ _ I S hS V E L _ _ star hs B J b
-  obtain ⟨Φ, hΦ⟩ := OMA.P142456.basis_exists k S star B hS hs
-  obtain ⟨β₀, hβ⟩ := OMA.P142456.inc_basis (fun x => Basis.piTensorProduct (b x))
-  refine ⟨β₀.map Φ, fun x j => ?_⟩
-  rw [Module.Basis.map_apply, ← hΦ, hβ, Basis.piTensorProduct_apply (b x) j]
-  rfl
+      funext e
+      simp only [← Category.assoc]
+      rw [← Preadditive.sum_comp, ← Preadditive.sum_comp, hip, Category.id_comp]
+    simp only [h1, h2]
+    simp only [sum_f k star hs, sum_g k star hs, map_sum]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun b _ => Finset.sum_congr rfl fun a _ => ?_
+    exact swap k star hs B S hS _ _ (fun e => i (X e) (a e) ≫ f e ≫ p (Y e) (b e)) _ _ m
+  let Φ : Skein k B star →ₗ[k] ⨁ x : E → I, Wt k star B S x := (relations k B star).liftQ Φ₁ hrel
+  have hΦ : ∀ z, Φ ((relations k B star).mkQ z) = Φ₁ z := fun z => Submodule.liftQ_apply _ _ _
+  let Ψ : (⨁ x : E → I, Wt k star B S x) →ₗ[k] Skein k B star :=
+    DirectSum.toModule k _ _ fun x => (relations k B star).mkQ ∘ₗ graph k B star (fun e => S (x e))
+  have hΨ : ∀ x m, Ψ (inc k star B S x m) = (relations k B star).mkQ (graph k B star (fun e => S (x e)) m) := by
+    intro x m
+    unfold inc
+    convert DirectSum.toModule_lof k (φ := fun x : E → I => (relations k B star).mkQ ∘ₗ graph k B star (fun e => S (x e))) x m <;> rfl
+  have hrel' : ∀ (X Y : E → C) (f : ∀ e, X e ⟶ Y e) (m : Cut k B star Y X),
+      (relations k B star).mkQ (graph k B star X (act k B star f (fun e => 𝟙 (X e)) m)) =
+      (relations k B star).mkQ (graph k B star Y (act k B star (fun e => 𝟙 (Y e)) f m)) := by
+    intro X Y f m
+    rw [← sub_eq_zero, ← map_sub]
+    exact (Submodule.Quotient.mk_eq_zero _).2 (Submodule.subset_span ⟨X, Y, f, m, rfl⟩)
+  have hid : ∀ X : E → C, (fun e => 𝟙 (X e)) = fun e => ∑ a, p (X e) a ≫ i (X e) a := by
+    intro X
+    funext e
+    rw [hip]
+  have h12 : Φ ∘ₗ Ψ = LinearMap.id := by
+    refine ext_inc k star B S _ _ fun x m => ?_
+    rw [LinearMap.comp_apply, LinearMap.id_apply, hΨ, hΦ, hΦ₁, hΦ₀]
+    conv_rhs => rw [← act_id k B star _ _ m]
+    have := sum_f k star hs B (fun e a => p (S (x e)) a ≫ i (S (x e)) a) (fun e => 𝟙 (S (x e))) m
+    rw [← hid (fun e => S (x e))] at this
+    rw [this, map_sum]
+    refine Finset.sum_congr rfl fun a _ => ?_
+    rw [swap k star hs B S hS]
+    simp only [Category.id_comp]
+  have h21 : Ψ ∘ₗ Φ = LinearMap.id := by
+    letI : DecidableEq (E → C) := fun a b => Classical.propDecidable (a = b)
+    refine Submodule.linearMap_qext _ (DirectSum.linearMap_ext k fun X => LinearMap.ext fun m => ?_)
+    have h1 : Ψ (Φ ((relations k B star).mkQ (graph k B star X m))) = (relations k B star).mkQ (graph k B star X m) := by
+      rw [hΦ, hΦ₁, hΦ₀, map_sum]
+      conv_rhs => rw [← act_id k B star _ _ m]
+      have := sum_f k star hs B (fun e a => p (X e) a ≫ i (X e) a) (fun e => 𝟙 (X e)) m
+      rw [← hid X] at this
+      rw [this, map_sum, map_sum]
+      refine Finset.sum_congr rfl fun a _ => ?_
+      rw [hΨ]
+      have h3 := hrel' X _ (fun e => p (X e) (a e)) (act k B star (fun e => i (X e) (a e)) (fun e => 𝟙 (X e)) m)
+      simp only [act_act, Category.id_comp, Category.comp_id] at h3
+      exact h3.symm
+    exact h1
+  refine ⟨(DFinsupp.basis fun x => _root_.Basis.piTensorProduct (b x) :
+    Module.Basis (Σ x : E → I, ∀ v, J x v) k (⨁ x : E → I, Wt k star B S x)).map
+      (LinearEquiv.ofLinear Ψ Φ h21 h12), fun x j => ?_⟩
+  rw [Module.Basis.map_apply, basis_inc, _root_.Basis.piTensorProduct_apply]
+  exact hΨ _ _

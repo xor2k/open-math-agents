@@ -1,243 +1,206 @@
 import OMAStatements.S_mo_423043
+import Mathlib
 
-/-!
-# What genuine equivariant K-theory sees and Borel equivariant K-theory does not
+namespace OMA_Helpers
+open Polynomial OMA.S_mo_423043
 
-Source: https://mathoverflow.net/questions/423043
-Credit: @Kay0k1
--/
+lemma lb_val (K : Type) [CommRing K] : ((lineBundle K : (PowerSeries K)ˣ) : PowerSeries K) = 1 + PowerSeries.X := rfl
 
-namespace Mo423043
-
-open OMA.S_mo_423043 Polynomial
-
-section
-
-variable (K : Type) [CommRing K]
-
-lemma lineBundle_val : (lineBundle K : PowerSeries K) = 1 + PowerSeries.X := IsUnit.unit_spec _
-
-lemma toBorel_poly (p : K[X]) : toBorel K (toLaurent p) = ((taylor 1 p : K[X]) : PowerSeries K) := by
-  rw [toBorel, LaurentPolynomial.eval₂_toLaurent, lineBundle_val, ← eval₂_C_X_eq_coe, taylor_apply,
-    eval₂_comp]
-  simp [add_comm]
-
-lemma toBorel_T (n : ℤ) : toBorel K (LaurentPolynomial.T n) = ((lineBundle K ^ n : (PowerSeries K)ˣ) :
-    PowerSeries K) := by
-  rw [toBorel, LaurentPolynomial.eval₂_T]
-
-lemma toBorel_inj : Function.Injective (toBorel K) := by
+lemma toBorel_inj : Function.Injective (toBorel ℤ) := by
   rw [injective_iff_map_eq_zero]
   intro f hf
-  obtain ⟨n, g, hg⟩ := f.exists_T_pow
-  have h1 : toBorel K (toLaurent g) = 0 := by rw [hg, map_mul, hf, zero_mul]
-  rw [toBorel_poly] at h1
-  have h2 : taylor 1 g = 0 := by
-    apply Polynomial.coe_injective K
-    simpa using h1
-  have h3 : g = 0 := taylor_injective 1 (by simpa using h2)
-  rw [h3, map_zero] at hg
-  have h4 : f * LaurentPolynomial.T n * LaurentPolynomial.T (-n) = 0 := by rw [← hg, zero_mul]
-  rwa [mul_assoc, ← LaurentPolynomial.T_add, add_neg_cancel, LaurentPolynomial.T_zero, mul_one] at h4
+  obtain ⟨n, p, hp⟩ := LaurentPolynomial.exists_T_pow f
+  have h1 : toBorel ℤ (toLaurent p) = 0 := by rw [hp, map_mul, hf, zero_mul]
+  have h2 : ((p.comp (1 + X) : ℤ[X]) : PowerSeries ℤ) = 0 := by
+    rw [← h1, toBorel, LaurentPolynomial.eval₂_toLaurent, lb_val]
+    have := Polynomial.hom_eval₂ p (C : ℤ →+* ℤ[X]) (coeToPowerSeries.ringHom) (1 + X)
+    simp only [coeToPowerSeries.ringHom_apply] at this
+    rw [Polynomial.comp, this]
+    congr 1
+    · ext; simp
+    · simp
+  have h3 : p.comp (1 + X) = 0 := by exact_mod_cast h2
+  have h4 : p = 0 := by
+    have := congrArg (fun q : ℤ[X] => q.comp (X - 1)) h3
+    simpa [Polynomial.comp_assoc] using this
+  rw [h4, map_zero] at hp
+  exact ((LaurentPolynomial.isUnit_T (R := ℤ) n).mul_left_eq_zero).1 hp.symm
 
-lemma toBorel_C (a : K) : toBorel K (LaurentPolynomial.C a) = PowerSeries.C a := by
-  rw [toBorel, LaurentPolynomial.eval₂_C]
-
-end
-
-lemma not_surj : ¬ Function.Surjective (toBorel ℤ) := by
-  intro h
-  have hu : IsUnit (1 + PowerSeries.X ^ 2 : PowerSeries ℤ) :=
+lemma toBorel_not_surj : ¬ Function.Surjective (toBorel ℤ) := by
+  intro hs
+  have hu : IsUnit (1 + 2 * PowerSeries.X : PowerSeries ℤ) :=
     PowerSeries.isUnit_iff_constantCoeff.2 (by simp)
-  obtain ⟨s, hs⟩ := hu.exists_right_inv
-  obtain ⟨f, hf⟩ := h s
-  have h1 : toBorel ℤ ((1 + (LaurentPolynomial.T 1 - 1) ^ 2) * f) = toBorel ℤ 1 := by
-    rw [map_mul, hf, map_one, map_add, map_pow, map_sub, map_one, toBorel_T, zpow_one, lineBundle_val,
-      add_sub_cancel_left, hs]
-  have h2 := toBorel_inj ℤ h1
-  have hne : (1 + Complex.I) ≠ 0 := by
-    intro h
-    have := congrArg Complex.re h
-    simp at this
-  have h3 := congrArg (LaurentPolynomial.eval₂ (Int.castRingHom ℂ) (Units.mk0 _ hne)) h2
-  rw [map_mul, map_one, map_add, map_pow, map_sub, map_one, LaurentPolynomial.eval₂_T, zpow_one,
-    Units.val_mk0, add_sub_cancel_left, Complex.I_sq] at h3
-  simp at h3
-
-lemma euler_neg (K : Type) [CommRing K] (n : ℤ) : Associated (euler K (-n)) (euler K n) := by
-  have hT : LaurentPolynomial.T n * LaurentPolynomial.T (-n) = (1 : LaurentPolynomial K) := by
-    rw [← LaurentPolynomial.T_add, add_neg_cancel, LaurentPolynomial.T_zero]
-  have hu : IsUnit (-LaurentPolynomial.T n : LaurentPolynomial K) :=
-    (IsUnit.of_mul_eq_one _ hT).neg
-  refine ⟨hu.unit, ?_⟩
-  rw [IsUnit.unit_spec, euler, euler]
-  linear_combination -hT
-
-lemma borel_euler_nat (n : ℕ) (hn : n ≠ 0) :
-    Associated (toBorel ℂ (euler ℂ n)) PowerSeries.X := by
-  have h1 : toBorel ℂ (euler ℂ n) =
-      (∑ i ∈ Finset.range n, (1 + PowerSeries.X : PowerSeries ℂ) ^ i) * PowerSeries.X := by
-    have h := geom_sum_mul (1 + PowerSeries.X : PowerSeries ℂ) n
-    rw [add_sub_cancel_left] at h
-    rw [h, euler, map_sub, map_one, toBorel_T, zpow_natCast, Units.val_pow_eq_pow_val, lineBundle_val]
-  have hu : IsUnit (∑ i ∈ Finset.range n, (1 + PowerSeries.X : PowerSeries ℂ) ^ i) :=
-    PowerSeries.isUnit_iff_constantCoeff.2 (by simp [hn])
-  rw [h1]
-  exact associated_unit_mul_left _ _ hu
-
-lemma borel_euler (n : ℤ) (hn : n ≠ 0) : Associated (toBorel ℂ (euler ℂ n)) PowerSeries.X := by
-  rcases Int.natAbs_eq n with h | h
-  · rw [h]
-    exact borel_euler_nat _ (Int.natAbs_ne_zero.2 hn)
-  · rw [h]
-    exact ((euler_neg ℂ _).map (toBorel ℂ)).trans (borel_euler_nat _ (Int.natAbs_ne_zero.2 hn))
-
-lemma dvd_of_dvd {m n : ℤ} (h : euler ℂ m ∣ euler ℂ n) : m ∣ n := by
-  by_cases hm : m = 0
-  · subst hm
-    have h0 : euler ℂ 0 = 0 := by simp [euler]
-    rw [h0, zero_dvd_iff] at h
-    by_contra hn
-    have h1 := borel_euler n (fun h => hn (h ▸ dvd_refl _))
-    rw [h, map_zero] at h1
-    exact PowerSeries.X_ne_zero ((associated_zero_iff_eq_zero _).1 h1.symm)
-  · have hm' : m.natAbs ≠ 0 := Int.natAbs_ne_zero.2 hm
-    have hz := Complex.isPrimitiveRoot_exp m.natAbs hm'
-    set z := Complex.exp (2 * Real.pi * Complex.I / (m.natAbs : ℂ)) with hzdef
-    have hz0 : z ≠ 0 := Complex.exp_ne_zero _
-    have h1 := map_dvd (LaurentPolynomial.eval₂ (RingHom.id ℂ) (Units.mk0 z hz0)) h
-    have ev : ∀ k : ℤ, LaurentPolynomial.eval₂ (RingHom.id ℂ) (Units.mk0 z hz0) (euler ℂ k)
-        = z ^ k - 1 := by
-      intro k
-      rw [euler, map_sub, map_one, LaurentPolynomial.eval₂_T, Units.val_zpow_eq_zpow_val, Units.val_mk0]
-    rw [ev, ev, (hz.zpow_eq_one_iff_dvd m).2 (Int.natAbs_dvd.2 (dvd_refl m)), sub_self,
-      zero_dvd_iff, sub_eq_zero, hz.zpow_eq_one_iff_dvd] at h1
-    exact Int.natAbs_dvd.1 h1
-
-lemma euler_iff (m n : ℤ) : Associated (euler ℂ m) (euler ℂ n) ↔ m = n ∨ m = -n := by
-  constructor
-  · intro h
-    exact Int.natAbs_eq_natAbs_iff.1
-      (Int.natAbs_eq_of_dvd_dvd (dvd_of_dvd h.dvd) (dvd_of_dvd h.symm.dvd))
-  · rintro (rfl | rfl)
-    · exact Associated.refl _
-    · exact euler_neg ℂ n
-
-section
-
-variable {n : ℕ}
-
-lemma monic (hn : 0 < n) : (X ^ n - 1 : ℤ[X]).Monic := monic_X_pow_sub_C 1 hn.ne'
-
-lemma mem_pow_iff (k : ℕ) (x : RepCyclic n) : x ≡ 0 [SMOD (augmentation n ^ k • ⊤ :
-    Submodule (RepCyclic n) (RepCyclic n))] ↔ (AdjoinRoot.root (X ^ n - 1 : ℤ[X]) - 1) ^ k ∣ x := by
-  rw [SModEq.zero, smul_eq_mul, Ideal.mul_top, augmentation, Ideal.span_singleton_pow,
-    Ideal.mem_span_singleton]
-
-lemma not_haus (hn : 0 < n) (h : ∀ {p : ℕ}, p.Prime → ∀ k : ℕ, p ^ k ≠ n) :
-    ¬ IsHausdorff (augmentation n) (RepCyclic n) := by
-  intro H
-  have h1 : eval 1 (cyclotomic n ℤ) = 1 := eval_one_cyclotomic_not_prime_pow h
-  obtain ⟨q, hq⟩ := cyclotomic.dvd_X_pow_sub_one n ℤ
-  have h2 : (X - C 1 : ℤ[X]) ∣ 1 - cyclotomic n ℤ := by
-    rw [dvd_iff_isRoot, IsRoot, eval_sub, h1, eval_one, sub_self]
-  obtain ⟨r, hr⟩ := h2
-  have hz : AdjoinRoot.mk (X ^ n - 1 : ℤ[X]) q = 0 := by
-    apply H.haus'
-    intro k
-    rw [mem_pow_iff]
-    refine ⟨AdjoinRoot.mk _ (r ^ k * q), ?_⟩
-    have e1 : AdjoinRoot.root (X ^ n - 1 : ℤ[X]) - 1 = AdjoinRoot.mk (X ^ n - 1 : ℤ[X]) (X - C 1) := by
-      simp
-    have e2 : AdjoinRoot.mk (X ^ n - 1 : ℤ[X]) (cyclotomic n ℤ) * AdjoinRoot.mk _ q = 0 := by
-      rw [← map_mul, ← hq, AdjoinRoot.mk_self]
-    have e3 : AdjoinRoot.mk (X ^ n - 1 : ℤ[X]) ((X - C 1) * r) * AdjoinRoot.mk _ q
-        = AdjoinRoot.mk _ q := by
-      rw [← hr, map_sub, map_one, sub_mul, e2, one_mul, sub_zero]
-    rw [e1, map_mul, map_pow, ← mul_assoc, ← mul_pow, ← map_mul]
-    clear e1
-    induction k with
-    | zero => simp
-    | succ k ih => rw [pow_succ, mul_assoc, e3, ← ih]
-  rw [AdjoinRoot.mk_eq_zero, hq] at hz
-  have hq0 : q ≠ 0 := by
-    rintro rfl
-    exact (monic hn).ne_zero (by rw [hq, mul_zero])
-  have h3 := natDegree_le_of_dvd hz hq0
-  rw [natDegree_mul (cyclotomic_ne_zero n ℤ) hq0, natDegree_cyclotomic] at h3
-  have := Nat.totient_pos.2 hn
+  obtain ⟨u, hu⟩ := hu.exists_right_inv
+  obtain ⟨g, rfl⟩ := hs u
+  have h1 : (2 * LaurentPolynomial.T 1 - 1) * g = 1 := by
+    apply toBorel_inj
+    rw [map_mul, map_one, ← hu]
+    congr 1
+    rw [map_sub, map_mul, map_one, map_ofNat]
+    have : toBorel ℤ (LaurentPolynomial.T 1) = 1 + PowerSeries.X := by
+      rw [toBorel, LaurentPolynomial.eval₂_T, zpow_one, lb_val]
+    rw [this]; ring
+  have h2 := congrArg (LaurentPolynomial.eval₂ (RingHom.id ℤ) (-1 : ℤˣ)) h1
+  rw [map_mul, map_one, map_sub, map_mul, map_one, map_ofNat, LaurentPolynomial.eval₂_T] at h2
+  simp at h2
   omega
 
-lemma haus {p a : ℕ} (hp : p.Prime) (hn : p ^ a = n) : IsHausdorff (augmentation n) (RepCyclic n) := by
-  have hn0 : 0 < n := hn ▸ pow_pos hp.pos a
-  refine ⟨fun x hx => ?_⟩
-  set t : RepCyclic n := AdjoinRoot.root (X ^ n - 1 : ℤ[X]) with ht
-  have h1 : t ^ n = 1 := by
-    have h := AdjoinRoot.mk_self (f := (X ^ n - 1 : ℤ[X]))
-    rw [map_sub, map_pow, AdjoinRoot.mk_X, map_one, sub_eq_zero] at h
-    exact h
-  have h2 : (p : RepCyclic n) ∣ (t - 1) ^ n := by
-    obtain ⟨r, hr⟩ := exists_add_pow_prime_pow_eq hp t (-1) a
-    rw [hn, h1, ← sub_eq_add_neg] at hr
-    have h3 : (p : RepCyclic n) ∣ 1 + (-1) ^ n := by
-      rcases Nat.even_or_odd n with he | ho
-      · have h4 : p = 2 := by
-          have h5 : 2 ∣ p ^ a := hn ▸ he.two_dvd
-          exact ((Nat.prime_dvd_prime_iff_eq Nat.prime_two hp).1
-            (Nat.prime_two.dvd_of_dvd_pow h5)).symm
-        rw [he.neg_one_pow, h4]
-        exact ⟨1, by norm_num⟩
-      · rw [ho.neg_one_pow, add_neg_cancel]
-        exact dvd_zero _
-    rw [hr]
-    exact dvd_add h3 ⟨t * -1 * r, by ring⟩
-  have h3 : ∀ k : ℕ, (p : RepCyclic n) ^ k ∣ x := by
-    intro k
-    have h4 := (mem_pow_iff (n * k) x).1 (hx (n * k))
-    rw [pow_mul] at h4
-    exact (pow_dvd_pow_of_dvd h2 k).trans h4
-  let b := (AdjoinRoot.powerBasis' (monic hn0)).basis
+lemma toBorel_C (a : ℤ) : toBorel ℤ (LaurentPolynomial.C a) = PowerSeries.C a := by
+  simp [toBorel]
+
+lemma assoc_nat (n : ℕ) (hn : n ≠ 0) :
+    Associated ((1 + PowerSeries.X : PowerSeries ℂ) ^ n - 1) PowerSeries.X := by
+  have h := mul_geom_sum (1 + PowerSeries.X : PowerSeries ℂ) n
+  have hu : IsUnit (∑ i ∈ Finset.range n, (1 + PowerSeries.X : PowerSeries ℂ) ^ i) := by
+    rw [PowerSeries.isUnit_iff_constantCoeff]
+    simp [hn]
+  rw [← h, add_sub_cancel_left]
+  exact (associated_mul_unit_left _ _ hu)
+
+lemma euler_neg (n : ℤ) : Associated (euler ℂ n) (euler ℂ (-n)) := by
+  have hu : IsUnit (-LaurentPolynomial.T (-n) : LaurentPolynomial ℂ) :=
+    (LaurentPolynomial.isUnit_T _).neg
+  have : euler ℂ (-n) = euler ℂ n * (-LaurentPolynomial.T (-n)) := by
+    unfold euler
+    have : (LaurentPolynomial.T n * LaurentPolynomial.T (-n) : LaurentPolynomial ℂ) = 1 := by
+      rw [← LaurentPolynomial.T_add]; simp
+    linear_combination this
+  rw [this]
+  exact (associated_mul_unit_left _ _ hu).symm
+
+lemma euler_nat (n : ℕ) (hn : n ≠ 0) :
+    Associated (toBorel ℂ (euler ℂ n)) PowerSeries.X := by
+  have : toBorel ℂ (euler ℂ n) = (1 + PowerSeries.X : PowerSeries ℂ) ^ n - 1 := by
+    rw [euler, map_sub, map_one, toBorel, LaurentPolynomial.eval₂_T_n, lb_val]
+  rw [this]; exact assoc_nat n hn
+
+lemma euler_borel (n : ℤ) (hn : n ≠ 0) :
+    Associated (toBorel ℂ (euler ℂ n)) PowerSeries.X := by
+  obtain ⟨k, rfl | rfl⟩ := n.eq_nat_or_neg
+  · exact euler_nat k (by simpa using hn)
+  · exact ((euler_neg k).symm.map (toBorel ℂ)).trans (euler_nat k (by simpa using hn))
+
+lemma dvd_of_dvd (m n : ℤ) (h : euler ℂ m ∣ euler ℂ n) : m ∣ n := by
+  have key : ∃ z : ℂˣ, ∀ l : ℤ, z ^ l = 1 ↔ m ∣ l := by
+    by_cases hm : m = 0
+    · subst hm
+      refine ⟨Units.mk0 2 two_ne_zero, fun l => ?_⟩
+      rw [zero_dvd_iff]
+      constructor
+      · intro hl
+        have h1 : ((2:ℂ)) ^ l = 1 := by simpa using congrArg Units.val hl
+        have h2 : ((2:ℝ)) ^ l = 1 := by
+          have := congrArg norm h1
+          simpa using this
+        exact (zpow_eq_one_iff_right₀ (by norm_num) (by norm_num)).1 h2
+      · rintro rfl; simp
+    · have hz := Complex.isPrimitiveRoot_exp m.natAbs (by simpa using hm)
+      obtain ⟨u, hu⟩ := hz.isUnit (by simpa using hm)
+      rw [← hu, IsPrimitiveRoot.coe_units_iff] at hz
+      refine ⟨u, fun l => ?_⟩
+      rw [hz.zpow_eq_one_iff_dvd, Int.natAbs_dvd]
+  obtain ⟨z, hz⟩ := key
+  have h2 := map_dvd (LaurentPolynomial.eval₂ (RingHom.id ℂ) z) h
+  simp only [euler, map_sub, map_one, LaurentPolynomial.eval₂_T] at h2
+  rw [(hz m).2 dvd_rfl, Units.val_one, sub_self, zero_dvd_iff, sub_eq_zero] at h2
+  exact (hz n).1 (Units.ext h2)
+
+lemma root_pow (n : ℕ) : (AdjoinRoot.root (X ^ n - 1 : ℤ[X])) ^ n = 1 := by
+  have := AdjoinRoot.mk_self (f := (X ^ n - 1 : ℤ[X]))
+  rw [map_sub, map_pow, AdjoinRoot.mk_X, map_one, sub_eq_zero] at this
+  exact this
+
+lemma haus (p k : ℕ) (hp : p.Prime) :
+    IsHausdorff (augmentation (p ^ k)) (RepCyclic (p ^ k)) := by
+  constructor
+  intro x hx
+  have hn : p ^ k ≠ 0 := pow_ne_zero _ hp.ne_zero
+  obtain ⟨r, hr⟩ : ∃ r, (AdjoinRoot.root (X ^ (p ^ k) - 1 : ℤ[X]) - 1) ^ (p ^ k) = (p : RepCyclic (p ^ k)) * r := by
+    obtain ⟨r, hr⟩ := exists_add_pow_prime_pow_eq hp
+      (AdjoinRoot.root (X ^ (p ^ k) - 1 : ℤ[X]) - 1) 1 k
+    rw [sub_add_cancel, root_pow, one_pow] at hr
+    refine ⟨-((AdjoinRoot.root (X ^ (p ^ k) - 1 : ℤ[X]) - 1) * 1 * r), ?_⟩
+    linear_combination -hr
+  have hd : ∀ j : ℕ, ∃ y : RepCyclic (p ^ k), x = ((p:ℤ) ^ j) • y := by
+    intro j
+    have h := hx (p ^ k * j)
+    rw [SModEq.zero, smul_eq_mul, Ideal.mul_top, augmentation, Ideal.span_singleton_pow,
+      Ideal.mem_span_singleton, pow_mul, hr, mul_pow] at h
+    obtain ⟨c, rfl⟩ := h
+    exact ⟨r ^ j * c, by rw [zsmul_eq_mul]; push_cast; ring⟩
+  have hm : (X ^ (p ^ k) - 1 : ℤ[X]).Monic := monic_X_pow_sub_C 1 hn
+  let b := (AdjoinRoot.powerBasis' hm).basis
   apply b.repr.injective
-  rw [map_zero]
   ext i
-  have h4 : ∀ k : ℕ, ((p : ℤ) ^ k) ∣ b.repr x i := by
-    intro k
-    obtain ⟨y, hy⟩ := h3 k
-    have h5 : x = ((p : ℤ) ^ k) • y := by
-      rw [hy, zsmul_eq_mul]
-      push_cast
-      rfl
-    rw [h5, map_smul, Finsupp.smul_apply, smul_eq_mul]
-    exact dvd_mul_right _ _
-  apply Int.eq_zero_of_abs_lt_dvd (h4 (b.repr x i).natAbs)
+  rw [map_zero, Finsupp.zero_apply]
+  obtain ⟨y, hy⟩ := hd (b.repr x i).natAbs
+  have h1 : (p:ℤ) ^ (b.repr x i).natAbs ∣ b.repr x i := by
+    refine ⟨b.repr y i, ?_⟩
+    conv_lhs => rw [hy]
+    rw [map_zsmul, Finsupp.smul_apply, smul_eq_mul]
+  apply Int.eq_zero_of_abs_lt_dvd h1
   rw [Int.abs_eq_natAbs]
   exact_mod_cast Nat.lt_pow_self hp.one_lt
 
-lemma cyclic_iff (hn : 0 < n) :
-    Function.Injective (AdicCompletion.of (augmentation n) (RepCyclic n)) ↔ n = 1 ∨ IsPrimePow n := by
-  rw [AdicCompletion.of_injective_iff]
-  constructor
-  · intro H
-    by_contra h
-    push Not at h
-    refine not_haus hn (fun {p} hp k hk => ?_) H
-    rcases Nat.eq_zero_or_pos k with rfl | hk0
-    · exact h.1 (by simpa using hk.symm)
-    · exact h.2 ((isPrimePow_nat_iff n).2 ⟨p, k, hp, hk0, hk⟩)
-  · rintro (h | h)
-    · exact haus Nat.prime_two (a := 0) (by simpa using h.symm)
-    · obtain ⟨p, k, hp, -, hk⟩ := (isPrimePow_nat_iff n).1 h
-      exact haus hp hk
+lemma not_haus (n : ℕ) (hn : 0 < n) (h : IsHausdorff (augmentation n) (RepCyclic n))
+    (hc : (cyclotomic n ℤ).eval 1 = 1) : False := by
+  obtain ⟨q, hq⟩ : (X - 1 : ℤ[X]) ∣ cyclotomic n ℤ - 1 := by
+    have := (dvd_iff_isRoot (p := cyclotomic n ℤ - 1) (a := 1)).2 (by simp [hc])
+    simpa using this
+  obtain ⟨g, hg⟩ := cyclotomic.dvd_X_pow_sub_one n ℤ
+  have hm : (X ^ n - 1 : ℤ[X]).Monic := monic_X_pow_sub_C 1 hn.ne'
+  have hg0 : g ≠ 0 := by
+    rintro rfl
+    exact hm.ne_zero (by rw [hg, mul_zero])
+  set φ := AdjoinRoot.mk (X ^ n - 1 : ℤ[X]) with hφ
+  have e1 : φ g = (AdjoinRoot.root (X ^ n - 1 : ℤ[X]) - 1) * (- φ q) * φ g := by
+    have h1 : φ (cyclotomic n ℤ * g) = 0 := by rw [← hg]; exact AdjoinRoot.mk_self
+    have h2 : cyclotomic n ℤ = 1 + (X - 1) * q := by rw [← hq]; ring
+    rw [h2, map_mul, map_add, map_mul, map_sub, map_one, hφ, AdjoinRoot.mk_X, ← hφ] at h1
+    linear_combination h1
+  have e2 : ∀ j : ℕ, φ g ∈ augmentation n ^ j := by
+    intro j
+    induction j with
+    | zero => simp
+    | succ j ih =>
+      rw [e1, pow_succ']
+      exact Ideal.mul_mem_mul (Ideal.mul_mem_right _ _ (Ideal.mem_span_singleton_self _)) ih
+  have e3 : φ g = 0 := by
+    apply h.haus
+    intro j
+    rw [SModEq.zero, smul_eq_mul, Ideal.mul_top]
+    exact e2 j
+  rw [hφ, AdjoinRoot.mk_eq_zero] at e3
+  have h3 := natDegree_le_of_dvd e3 hg0
+  have h4 := congrArg natDegree hg
+  rw [natDegree_mul (cyclotomic_ne_zero n ℤ) hg0, natDegree_cyclotomic] at h4
+  have := Nat.totient_pos.2 hn
+  omega
 
-end
+end OMA_Helpers
 
-end Mo423043
-
-open OMA.S_mo_423043 Mo423043 in
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_423043.main := by
-  refine ⟨⟨toBorel_inj ℤ, not_surj, fun f => ⟨?_, ?_⟩⟩, ⟨borel_euler, euler_iff⟩,
-    fun n hn => cyclic_iff hn⟩
-  · rintro ⟨a, ha⟩
-    exact ⟨a, toBorel_inj ℤ (by rw [ha, toBorel_C])⟩
-  · rintro ⟨a, rfl⟩
-    exact ⟨a, toBorel_C ℤ a⟩
+  refine ⟨⟨toBorel_inj, toBorel_not_surj, fun f => ?_⟩, ⟨euler_borel, fun m n => ?_⟩, fun n hn => ?_⟩
+  · exact exists_congr fun a => by rw [← toBorel_C, toBorel_inj.eq_iff]
+  · constructor
+    · intro h
+      exact Int.natAbs_eq_natAbs_iff.1
+        (Int.natAbs_eq_of_dvd_dvd (dvd_of_dvd _ _ h.dvd) (dvd_of_dvd _ _ h.symm.dvd))
+    · rintro (rfl | rfl)
+      · exact Associated.refl _
+      · exact (euler_neg n).symm
+  · rw [AdicCompletion.of_injective_iff]
+    constructor
+    · intro h
+      by_contra hc
+      push Not at hc
+      refine not_haus n hn h (Polynomial.eval_one_cyclotomic_not_prime_pow ?_)
+      intro p hp k hk
+      rcases Nat.eq_zero_or_pos k with rfl | hk0
+      · exact hc.1 (by simpa using hk.symm)
+      · exact hc.2 ((isPrimePow_nat_iff n).2 ⟨p, k, hp, hk0, hk⟩)
+    · rintro (rfl | h)
+      · exact haus 2 0 Nat.prime_two
+      · obtain ⟨p, k, hp, -, rfl⟩ := (isPrimePow_nat_iff n).1 h
+        exact haus p k hp

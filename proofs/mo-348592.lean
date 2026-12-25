@@ -1,659 +1,577 @@
 import OMAStatements.S_mo_348592
+import Mathlib
 
-open OMA.S_mo_348592
+namespace OMA_Helpers
+open Equiv OMA.S_mo_348592
 
-namespace OMA.P348592
+theorem card_orb_le {α : Type} [Fintype α] (σ : Perm α) : Nat.card (Orb σ) ≤ Fintype.card α := by
+  rw [← Nat.card_eq_fintype_card]
+  exact Nat.card_le_card_of_surjective (Quotient.mk _) Quotient.mk_surjective
 
-open Equiv
+noncomputable def qe {α Q : Type} (σ : Perm α) (p : α → Q) (hp : Function.Surjective p)
+    (h : ∀ x y, p x = p y ↔ σ.SameCycle x y) : Orb σ ≃ Q :=
+  Equiv.ofBijective (Quotient.lift p (fun x y hxy => (h x y).2 hxy)) (by
+    constructor
+    · intro a b
+      induction a using Quotient.inductionOn
+      induction b using Quotient.inductionOn
+      intro hab
+      exact Quotient.sound ((h _ _).1 hab)
+    · intro q
+      obtain ⟨x, rfl⟩ := hp q
+      exact ⟨Quotient.mk _ x, rfl⟩)
 
-variable {α β : Type} {R : Type} [CommRing R]
-
-/-! ### Transport of cycles along maps -/
-
-theorem app_inv {γ : Type} (σ : Perm γ) (x : γ) : σ (σ⁻¹ x) = x := by
-  rw [← Perm.mul_apply, mul_inv_cancel, Perm.one_apply]
-
-theorem semi_zpow {γ δ : Type} (f : γ → δ) (σ : Perm γ) (τ : Perm δ) (h : ∀ x, f (σ x) = τ (f x)) (i : ℤ) :
-    ∀ x, f ((σ ^ i) x) = (τ ^ i) (f x) := by
-  have h' : ∀ x, f (σ⁻¹ x) = τ⁻¹ (f x) := by
-    intro x
-    rw [eq_comm, Perm.inv_eq_iff_eq, ← h, app_inv]
-  induction i using Int.induction_on with
-  | zero => intro x; simp
-  | succ i ih =>
-    intro x
-    rw [zpow_add_one, zpow_add_one, Perm.mul_apply, Perm.mul_apply, ih, h]
-  | pred i ih =>
-    intro x
-    rw [zpow_sub_one, zpow_sub_one, Perm.mul_apply, Perm.mul_apply, ih, h']
-
-theorem sc_map {γ δ : Type} (f : γ → δ) (σ : Perm γ) (τ : Perm δ) (h : ∀ x, f (σ x) = τ (f x)) {x y : γ}
-    (hxy : σ.SameCycle x y) : τ.SameCycle (f x) (f y) := by
-  obtain ⟨i, hi⟩ := hxy
-  exact ⟨i, by rw [← semi_zpow f σ τ h i x, hi]⟩
-
-theorem sc_inj {γ δ : Type} (f : γ → δ) (hf : Function.Injective f) (σ : Perm γ) (τ : Perm δ)
-    (h : ∀ x, f (σ x) = τ (f x)) {x y : γ} (hxy : τ.SameCycle (f x) (f y)) : σ.SameCycle x y := by
-  obtain ⟨i, hi⟩ := hxy
-  exact ⟨i, hf (by rw [semi_zpow f σ τ h i x, hi])⟩
-
-theorem mk_eq (σ : Perm α) (x y : α) : (Quotient.mk _ x : Orb σ) = Quotient.mk _ y ↔ σ.SameCycle x y := Quotient.eq
-
-/-- the cycles of conjugate permutations -/
-def orbEquiv (e : α ≃ β) {σ : Perm α} {τ : Perm β} (h : ∀ x, e (σ x) = τ (e x)) : Orb σ ≃ Orb τ :=
-  Quotient.congr e (fun _ _ => ⟨fun h1 => sc_map e σ τ h h1, fun h1 => sc_inj e e.injective σ τ h h1⟩)
-
-theorem mult_equiv [Fintype α] [Fintype β] (f : ℕ → R) (e : α ≃ β) {σ : Perm α} {τ : Perm β}
-    (h : ∀ x, e (σ x) = τ (e x)) : mult f σ = mult f τ := by
+theorem mult_eq {R : Type} [CommRing R] (f : ℕ → R) {α Q : Type} [Fintype α] [Fintype Q] (σ : Perm α)
+    (p : α → Q) (hp : Function.Surjective p) (h : ∀ x y, p x = p y ↔ σ.SameCycle x y) :
+    mult f σ = ∏ q : Q, f (Nat.card {x : α // p x = q}) := by
   classical
   unfold mult
-  refine Fintype.prod_equiv (orbEquiv e h) _ _ (fun q => ?_)
+  refine Fintype.prod_equiv (qe σ p hp h) _ _ ?_
+  intro q
   congr 1
-  refine Nat.card_congr (e.subtypeEquiv (fun x => ?_))
-  exact (orbEquiv e h).injective.eq_iff.symm
+  refine Nat.card_congr (Equiv.subtypeEquivRight ?_)
+  intro x
+  rw [← (qe σ p hp h).apply_eq_iff_eq]
+  rfl
 
-theorem len_equiv [Fintype α] [Fintype β] (e : α ≃ β) {σ : Perm α} {τ : Perm β}
-    (h : ∀ x, e (σ x) = τ (e x)) : len σ = len τ := by
-  unfold len
-  rw [Fintype.card_congr e, Nat.card_congr (orbEquiv e h)]
+theorem card_orb_eq {α Q : Type} (σ : Perm α)
+    (p : α → Q) (hp : Function.Surjective p) (h : ∀ x y, p x = p y ↔ σ.SameCycle x y) :
+    Nat.card (Orb σ) = Nat.card Q := Nat.card_congr (qe σ p hp h)
 
-theorem conv_equiv [Fintype α] [Fintype β] (f g : ℕ → R) (e : α ≃ β) {σ : Perm α} {τ : Perm β}
-    (h : ∀ x, e (σ x) = τ (e x)) : conv (mult f) (mult g) σ = conv (mult f) (mult g) τ := by
-  classical
-  unfold conv
-  refine Fintype.sum_equiv e.permCongr _ _ (fun π => ?_)
-  have h1 : ∀ x, e (π x) = e.permCongr π (e x) := by
-    intro x
-    simp
-  have h2 : ∀ x, e ((π⁻¹ * σ) x) = ((e.permCongr π)⁻¹ * τ) (e x) := by
-    intro x
-    rw [Perm.mul_apply, Perm.mul_apply, eq_comm, Perm.inv_eq_iff_eq, ← h, ← h1, app_inv]
-  rw [len_equiv e h1, len_equiv e h2, len_equiv e h, mult_equiv f e h1, mult_equiv g e h2]
-
-/-! ### The length and the space of invariant functions -/
-
-variable [Fintype α] [Fintype β]
-
-theorem orb_le (σ : Perm α) : Nat.card (Orb σ) ≤ Fintype.card α := by
-  rw [← Nat.card_eq_fintype_card]
-  exact Nat.card_le_card_of_surjective (Quotient.mk _ : α → Orb σ) Quotient.mk_surjective
-
-theorem len_add (σ : Perm α) : len σ + Nat.card (Orb σ) = Fintype.card α := Nat.sub_add_cancel (orb_le σ)
-
-/-- the functions that are constant on the cycles -/
-noncomputable def Fix (σ : Perm α) : Submodule ℚ (α → ℚ) :=
+noncomputable def Fix {α : Type} (σ : Perm α) : Submodule ℚ (α → ℚ) :=
   LinearMap.range (LinearMap.funLeft ℚ ℚ (Quotient.mk _ : α → Orb σ))
 
-omit [Fintype α] in
-theorem mem_fix (σ : Perm α) (f : α → ℚ) : f ∈ Fix σ ↔ ∀ x, f (σ x) = f x := by
+theorem mem_fix {α : Type} (σ : Perm α) (v : α → ℚ) : v ∈ Fix σ ↔ ∀ x, v (σ x) = v x := by
   constructor
-  · rintro ⟨g, rfl⟩ x
-    show g (Quotient.mk _ (σ x)) = g (Quotient.mk _ x)
-    congr 1
-    rw [mk_eq]
-    exact Perm.sameCycle_apply_left.2 (Perm.SameCycle.refl σ x)
+  · rintro ⟨w, rfl⟩ x
+    have : (Quotient.mk _ (σ x) : Orb σ) = Quotient.mk _ x :=
+      Quotient.sound (Perm.sameCycle_apply_left.2 (Perm.SameCycle.refl σ x))
+    simp only [LinearMap.funLeft_apply, this]
   · intro h
-    have h1 : ∀ x y, σ.SameCycle x y → f x = f y := by
-      rintro x y ⟨i, rfl⟩
-      rw [semi_zpow f σ 1 (fun x => by rw [h, Perm.one_apply]) i x, one_zpow, Perm.one_apply]
-    exact ⟨Quotient.lift f h1, rfl⟩
+    have key : ∀ (k : ℤ) x, v ((σ ^ k) x) = v x := by
+      intro k
+      induction k using Int.induction_on with
+      | zero => intro x; simp
+      | succ i ih => intro x; rw [zpow_add_one, Perm.mul_apply, ih, h]
+      | pred i ih =>
+        intro x
+        rw [zpow_sub_one, Perm.mul_apply, ih]
+        have := h (σ⁻¹ x)
+        rw [← this]; simp
+    refine ⟨Quotient.lift v ?_, ?_⟩
+    · rintro x y ⟨k, rfl⟩
+      exact (key k x).symm
+    · ext x; rfl
 
-theorem fix_rank (σ : Perm α) : Module.finrank ℚ (Fix σ) = Nat.card (Orb σ) := by
+theorem finrank_fix {α : Type} [Fintype α] (σ : Perm α) :
+    Module.finrank ℚ (Fix σ) = Nat.card (Orb σ) := by
   classical
   unfold Fix
-  rw [LinearMap.finrank_range_of_inj (LinearMap.funLeft_injective_of_surjective _ _ _ Quotient.mk_surjective),
-    Module.finrank_fintype_fun_eq_card, Nat.card_eq_fintype_card]
+  rw [LinearMap.finrank_range_of_inj (LinearMap.funLeft_injective_of_surjective _ _ _ Quotient.mk_surjective)]
+  rw [Module.finrank_fintype_fun_eq_card, Nat.card_eq_fintype_card]
 
-omit [Fintype α] in
-theorem inf_le (π σ : Perm α) : Fix π ⊓ Fix (π⁻¹ * σ) ≤ Fix σ := by
-  intro f hf
-  obtain ⟨h1, h2⟩ := Submodule.mem_inf.1 hf
-  rw [mem_fix] at h1 h2 ⊢
+theorem inf_le {α : Type} (σ τ : Perm α) : Fix σ ⊓ Fix τ ≤ Fix (σ * τ) := by
+  rintro v ⟨h1, h2⟩
+  rw [SetLike.mem_coe, mem_fix] at h1 h2
+  rw [mem_fix]
   intro x
-  have h3 := h1 ((π⁻¹ * σ) x)
-  rw [← Perm.mul_apply, mul_inv_cancel_left, h2] at h3
-  exact h3
+  rw [Perm.mul_apply, h1, h2]
 
-theorem ranks (π σ : Perm α) : Nat.card (Orb π) + Nat.card (Orb (π⁻¹ * σ)) ≤
-    Fintype.card α + Module.finrank ℚ ↥(Fix π ⊓ Fix (π⁻¹ * σ)) := by
-  have h1 := Submodule.finrank_sup_add_finrank_inf_eq (Fix π) (Fix (π⁻¹ * σ))
-  have h2 := Submodule.finrank_le (Fix π ⊔ Fix (π⁻¹ * σ))
+theorem dim_ineq {α : Type} [Fintype α] (σ τ : Perm α) :
+    Nat.card (Orb σ) + Nat.card (Orb τ) ≤ Fintype.card α + Module.finrank ℚ (Fix σ ⊓ Fix τ : Submodule ℚ (α → ℚ)) := by
+  have h := Submodule.finrank_sup_add_finrank_inf_eq (Fix σ) (Fix τ)
+  have h2 := Submodule.finrank_le (Fix σ ⊔ Fix τ)
   rw [Module.finrank_fintype_fun_eq_card] at h2
-  rw [fix_rank, fix_rank] at h1
+  rw [finrank_fix, finrank_fix] at h
   omega
 
-theorem len_tri (π σ : Perm α) : len σ ≤ len π + len (π⁻¹ * σ) := by
-  have h1 := ranks π σ
-  have h2 := Submodule.finrank_mono (inf_le π σ)
-  rw [fix_rank] at h2
-  have := len_add π
-  have := len_add σ
-  have := len_add (π⁻¹ * σ)
-  omega
-
-theorem geodesic {π σ : Perm α} (h : len π + len (π⁻¹ * σ) = len σ) : Fix σ ≤ Fix π := by
-  have h1 := ranks π σ
-  have := len_add π
-  have := len_add σ
-  have := len_add (π⁻¹ * σ)
-  have h3 : Fix π ⊓ Fix (π⁻¹ * σ) = Fix σ :=
-    Submodule.eq_of_le_of_finrank_le (inf_le π σ) (by rw [fix_rank]; omega)
-  rw [← h3]
-  exact inf_le_left
-
-theorem len_one : len (1 : Perm α) = 0 := by
-  have h1 : Function.Injective (Quotient.mk _ : α → Orb (1 : Perm α)) := by
-    intro x y hxy
-    rw [mk_eq] at hxy
-    exact Perm.sameCycle_one.1 hxy
-  have h2 : Nat.card α = Nat.card (Orb (1 : Perm α)) :=
-    Nat.card_congr (Equiv.ofBijective _ ⟨h1, Quotient.mk_surjective⟩)
+theorem len_mul_le {α : Type} [Fintype α] (σ τ : Perm α) : len (σ * τ) ≤ len σ + len τ := by
+  have h := dim_ineq σ τ
+  have h2 := Submodule.finrank_mono (inf_le σ τ)
+  rw [finrank_fix] at h2
+  have := card_orb_le σ
+  have := card_orb_le τ
+  have := card_orb_le (σ * τ)
   unfold len
-  rw [← Nat.card_eq_fintype_card, h2]
-  exact Nat.sub_self _
-
-theorem eq_one_of_len {π : Perm α} (h : len π = 0) : π = 1 := by
-  classical
-  have h1 := len_add π
-  have h2 : Fix π = ⊤ := Submodule.eq_top_of_finrank_eq (by
-    rw [fix_rank, Module.finrank_fintype_fun_eq_card]
-    omega)
-  ext x
-  have h3 : (Pi.single x 1 : α → ℚ) ∈ Fix π := h2 ▸ Submodule.mem_top
-  rw [mem_fix] at h3
-  have h4 := h3 x
-  rw [Pi.single_eq_same] at h4
-  by_contra h6
-  have h5 : π x ≠ x := h6
-  rw [Pi.single_eq_of_ne h5] at h4
-  exact zero_ne_one h4
-
-/-! ### Disjoint sums -/
-
-section sums
-
-variable (σ : Perm α) (τ : Perm β)
-
-omit [Fintype α] [Fintype β] in
-theorem inl_semi (x : α) : (Sum.inl (σ x) : α ⊕ β) = Perm.sumCongr σ τ (Sum.inl x) := rfl
-
-omit [Fintype α] [Fintype β] in
-theorem inr_semi (x : β) : (Sum.inr (τ x) : α ⊕ β) = Perm.sumCongr σ τ (Sum.inr x) := rfl
-
-/-- the cycles of a disjoint sum -/
-def sumMap : Orb σ ⊕ Orb τ → Orb (Perm.sumCongr σ τ) :=
-  Sum.elim (Quotient.map Sum.inl (fun _ _ h => sc_map _ σ _ (inl_semi σ τ) h))
-    (Quotient.map Sum.inr (fun _ _ h => sc_map _ τ _ (inr_semi σ τ) h))
-
-omit [Fintype α] [Fintype β] in
-theorem not_mixed (x : α) (y : β) : ¬ (Perm.sumCongr σ τ).SameCycle (Sum.inl x) (Sum.inr y) := by
-  rintro ⟨i, hi⟩
-  rw [← semi_zpow _ σ _ (inl_semi σ τ) i x] at hi
-  exact absurd hi Sum.inl_ne_inr
-
-omit [Fintype α] [Fintype β] in
-theorem sumMap_bij : Function.Bijective (sumMap σ τ) := by
-  constructor
-  · rintro (p | p) (q | q) h
-    · induction p using Quotient.inductionOn with | _ x
-      induction q using Quotient.inductionOn with | _ y
-      have h1 := (mk_eq _ (Sum.inl x) (Sum.inl y)).1 h
-      exact congrArg Sum.inl ((mk_eq _ _ _).2 (sc_inj _ Sum.inl_injective σ _ (inl_semi σ τ) h1))
-    · induction p using Quotient.inductionOn with | _ x
-      induction q using Quotient.inductionOn with | _ y
-      exact absurd ((mk_eq _ (Sum.inl x) (Sum.inr y)).1 h) (not_mixed σ τ x y)
-    · induction p using Quotient.inductionOn with | _ x
-      induction q using Quotient.inductionOn with | _ y
-      exact absurd ((mk_eq _ (Sum.inr x) (Sum.inl y)).1 h).symm (not_mixed σ τ y x)
-    · induction p using Quotient.inductionOn with | _ x
-      induction q using Quotient.inductionOn with | _ y
-      have h1 := (mk_eq _ (Sum.inr x) (Sum.inr y)).1 h
-      exact congrArg Sum.inr ((mk_eq _ _ _).2 (sc_inj _ Sum.inr_injective τ _ (inr_semi σ τ) h1))
-  · intro q
-    induction q using Quotient.inductionOn with | _ x
-    rcases x with x | x
-    · exact ⟨Sum.inl (Quotient.mk _ x), rfl⟩
-    · exact ⟨Sum.inr (Quotient.mk _ x), rfl⟩
-
-theorem card_inl (q : Orb σ) : Nat.card {x : α // (Quotient.mk _ x : Orb σ) = q} =
-    Nat.card {x : α ⊕ β // (Quotient.mk _ x : Orb (Perm.sumCongr σ τ)) = sumMap σ τ (Sum.inl q)} := by
-  have h0 : ∀ x : α, (Quotient.mk _ (Sum.inl x) : Orb (Perm.sumCongr σ τ)) = sumMap σ τ (Sum.inl (Quotient.mk _ x)) :=
-    fun _ => rfl
-  have h1 : ∀ x : β, (Quotient.mk _ (Sum.inr x) : Orb (Perm.sumCongr σ τ)) = sumMap σ τ (Sum.inr (Quotient.mk _ x)) :=
-    fun _ => rfl
-  refine Nat.card_congr (Equiv.ofBijective (fun x => ⟨Sum.inl x.1, by rw [h0, x.2]⟩) ⟨?_, ?_⟩)
-  · intro x y hxy
-    exact Subtype.ext (Sum.inl_injective (congrArg Subtype.val hxy))
-  · rintro ⟨x | x, hx⟩
-    · rw [h0] at hx
-      exact ⟨⟨x, Sum.inl_injective ((sumMap_bij σ τ).1 hx)⟩, rfl⟩
-    · rw [h1] at hx
-      exact absurd ((sumMap_bij σ τ).1 hx) Sum.inr_ne_inl
-
-theorem card_inr (q : Orb τ) : Nat.card {x : β // (Quotient.mk _ x : Orb τ) = q} =
-    Nat.card {x : α ⊕ β // (Quotient.mk _ x : Orb (Perm.sumCongr σ τ)) = sumMap σ τ (Sum.inr q)} := by
-  have h0 : ∀ x : α, (Quotient.mk _ (Sum.inl x) : Orb (Perm.sumCongr σ τ)) = sumMap σ τ (Sum.inl (Quotient.mk _ x)) :=
-    fun _ => rfl
-  have h1 : ∀ x : β, (Quotient.mk _ (Sum.inr x) : Orb (Perm.sumCongr σ τ)) = sumMap σ τ (Sum.inr (Quotient.mk _ x)) :=
-    fun _ => rfl
-  refine Nat.card_congr (Equiv.ofBijective (fun x => ⟨Sum.inr x.1, by rw [h1, x.2]⟩) ⟨?_, ?_⟩)
-  · intro x y hxy
-    exact Subtype.ext (Sum.inr_injective (congrArg Subtype.val hxy))
-  · rintro ⟨x | x, hx⟩
-    · rw [h0] at hx
-      exact absurd ((sumMap_bij σ τ).1 hx) Sum.inl_ne_inr
-    · rw [h1] at hx
-      exact ⟨⟨x, Sum.inr_injective ((sumMap_bij σ τ).1 hx)⟩, rfl⟩
-
-theorem mult_sum (f : ℕ → R) : mult f (Perm.sumCongr σ τ) = mult f σ * mult f τ := by
-  classical
-  unfold mult
-  rw [← Fintype.prod_equiv (Equiv.ofBijective _ (sumMap_bij σ τ))
-    (fun q => f (Nat.card {x : α ⊕ β // (Quotient.mk _ x : Orb (Perm.sumCongr σ τ)) = sumMap σ τ q})) _ (fun q => rfl),
-    Fintype.prod_sum_type]
-  congr 1
-  · exact Finset.prod_congr rfl (fun q _ => by rw [card_inl σ τ q])
-  · exact Finset.prod_congr rfl (fun q _ => by rw [card_inr σ τ q])
-
-theorem len_sum : len (Perm.sumCongr σ τ) = len σ + len τ := by
-  have h1 := Nat.card_congr (Equiv.ofBijective _ (sumMap_bij σ τ))
-  rw [Nat.card_sum] at h1
-  have h2 := len_add (Perm.sumCongr σ τ)
-  have h3 := len_add σ
-  have h4 := len_add τ
-  rw [Fintype.card_sum] at h2
   omega
 
-theorem conv_def {γ : Type} [Fintype γ] [I : Fintype (Perm γ)] (F G : Perm γ → R) (ρ : Perm γ) :
-    conv F G ρ = ∑ π ∈ @Finset.univ (Perm γ) I, if len π + len (π⁻¹ * ρ) = len ρ then F π * G (π⁻¹ * ρ) else 0 := by
-  unfold conv
-  exact Finset.sum_congr (Finset.ext (fun x => by simp only [Finset.mem_univ])) (fun π _ => rfl)
+theorem len_le {α : Type} [Fintype α] (π σ : Perm α) : len σ ≤ len π + len (π⁻¹ * σ) := by
+  have := len_mul_le π (π⁻¹ * σ)
+  rwa [mul_inv_cancel_left] at this
 
-theorem conv_sum (f g : ℕ → R) : conv (mult f) (mult g) (Perm.sumCongr σ τ) =
-    conv (mult f) (mult g) σ * conv (mult f) (mult g) τ := by
+theorem geo {α : Type} [Fintype α] (π σ : Perm α) (h : len π + len (π⁻¹ * σ) = len σ) (x : α) :
+    σ.SameCycle x (π x) := by
   classical
-  rw [conv_def _ _ (Perm.sumCongr σ τ), conv_def _ _ σ, conv_def _ _ τ]
-  rw [Fintype.sum_mul_sum, ← Fintype.sum_prod_type']
-  symm
-  refine Fintype.sum_of_injective (Perm.sumCongrHom α β) Perm.sumCongrHom_injective _ _ (fun π hπ => ?_) (fun p => ?_)
-  · rw [if_neg]
-    intro h
-    apply hπ
-    have h1 := geodesic h
-    have h2 : (Sum.elim (fun _ => 1) (fun _ => 0) : α ⊕ β → ℚ) ∈ Fix (Perm.sumCongr σ τ) := by
-      rw [mem_fix]
-      rintro (x | x) <;> rfl
-    have h3 := (mem_fix _ _).1 (h1 h2)
-    have h4 : Set.MapsTo π (Set.range Sum.inl) (Set.range Sum.inl) := by
-      rintro _ ⟨x, rfl⟩
-      have h5 := h3 (Sum.inl x)
-      rcases h6 : π (Sum.inl x) with y | y
-      · exact ⟨y, rfl⟩
-      · rw [h6] at h5
-        exact absurd h5 (by simp)
-    exact Perm.mem_sumCongrHom_range_of_perm_mapsTo_inl h4
-  · obtain ⟨p, q⟩ := p
-    have e : (Perm.sumCongr p q)⁻¹ * Perm.sumCongr σ τ = Perm.sumCongr (p⁻¹ * σ) (q⁻¹ * τ) := by
-      rw [Perm.sumCongr_inv, Perm.sumCongr_mul]
-    show _ = if len (Perm.sumCongr p q) + len ((Perm.sumCongr p q)⁻¹ * Perm.sumCongr σ τ) = len (Perm.sumCongr σ τ) then
-      mult f (Perm.sumCongr p q) * mult g ((Perm.sumCongr p q)⁻¹ * Perm.sumCongr σ τ) else 0
-    rw [e, len_sum, len_sum, len_sum, mult_sum, mult_sum]
-    have h1 := len_tri p σ
-    have h2 := len_tri q τ
-    by_cases c1 : len p + len (p⁻¹ * σ) = len σ
-    · by_cases c2 : len q + len (q⁻¹ * τ) = len τ
-      · have c : len p + len q + (len (p⁻¹ * σ) + len (q⁻¹ * τ)) = len σ + len τ := by omega
-        rw [if_pos c1, if_pos c2, if_pos c]
-        ring
-      · have c : ¬ (len p + len q + (len (p⁻¹ * σ) + len (q⁻¹ * τ)) = len σ + len τ) := by omega
-        rw [if_neg c2, if_neg c, mul_zero]
-    · have c : ¬ (len p + len q + (len (p⁻¹ * σ) + len (q⁻¹ * τ)) = len σ + len τ) := by omega
-      rw [if_neg c1, if_neg c, zero_mul]
+  have h1 := dim_ineq π (π⁻¹ * σ)
+  have h2 := inf_le π (π⁻¹ * σ)
+  rw [mul_inv_cancel_left] at h2
+  have h3 : Fix π ⊓ Fix (π⁻¹ * σ) = Fix σ := by
+    refine Submodule.eq_of_le_of_finrank_le h2 ?_
+    rw [finrank_fix]
+    have := card_orb_le π
+    have := card_orb_le (π⁻¹ * σ)
+    have := card_orb_le σ
+    unfold len at h
+    omega
+  have h4 : (fun y => if σ.SameCycle x y then (1:ℚ) else 0) ∈ Fix σ := by
+    rw [mem_fix]
+    intro y
+    simp only [Perm.sameCycle_apply_right]
+  rw [← h3] at h4
+  have h5 := (mem_fix _ _).1 h4.1 x
+  by_contra hc
+  simp [hc, Perm.SameCycle.refl] at h5
 
-end sums
+/-! transport -/
 
-/-! ### Transitive permutations -/
+theorem sc_permCongr {α β : Type} (e : α ≃ β) (σ : Perm α) (x y : β) :
+    (e.permCongr σ).SameCycle x y ↔ σ.SameCycle (e.symm x) (e.symm y) := by
+  have : ∀ k : ℤ, (e.permCongr σ) ^ k = e.permCongr (σ ^ k) := fun k =>
+    (map_zpow (e.permCongrHom) σ k).symm
+  unfold Perm.SameCycle
+  simp only [this, Equiv.permCongr_apply, Equiv.apply_eq_iff_eq_symm_apply]
 
-theorem mult_trans (f : ℕ → R) (τ : Perm α) (x : α) (h : ∀ y, τ.SameCycle x y) : mult f τ = f (Fintype.card α) := by
+theorem mult_congr {R : Type} [CommRing R] (f : ℕ → R) {α β : Type} [Fintype α] [Fintype β]
+    (e : α ≃ β) (σ : Perm α) : mult f (e.permCongr σ) = mult f σ := by
   classical
-  have h1 : ∀ q : Orb τ, q = Quotient.mk _ x := by
-    intro q
-    induction q using Quotient.inductionOn with | _ y
-    exact (mk_eq _ _ _).2 (h y).symm
-  have hs : Subsingleton (Orb τ) := ⟨fun p q => (h1 p).trans (h1 q).symm⟩
+  rw [mult_eq f (e.permCongr σ) (fun x => (Quotient.mk _ (e.symm x) : Orb σ))
+    (Quotient.mk_surjective.comp e.symm.surjective)
+    (fun x y => by rw [sc_permCongr]; exact Quotient.eq)]
   unfold mult
-  rw [Fintype.prod_subsingleton _ (Quotient.mk _ x), Nat.card_congr (Equiv.subtypeUnivEquiv (fun y => h1 _)),
-    Nat.card_eq_fintype_card]
+  refine Finset.prod_congr (by ext; simp) ?_
+  intro q _
+  congr 1
+  exact Nat.card_congr (e.symm.subtypeEquiv (fun x => Iff.rfl))
 
-theorem rot_trans {n : ℕ} (x y : Fin n) : (finRotate n).SameCycle x y := by
-  rcases n with _ | _ | n
-  · exact x.elim0
-  · have h1 : Subsingleton (Fin (0 + 1)) := inferInstanceAs (Subsingleton (Fin 1))
-    rw [Subsingleton.elim x y]
-  · have hs : ∀ z : Fin (n + 2), finRotate (n + 2) z ≠ z := by
-      intro z
-      rw [← Perm.mem_support, support_finRotate]
-      exact Finset.mem_univ z
-    exact isCycle_finRotate.sameCycle (hs x) (hs y)
+theorem len_congr {α β : Type} [Fintype α] [Fintype β]
+    (e : α ≃ β) (σ : Perm α) : len (e.permCongr σ) = len σ := by
+  unfold len
+  rw [card_orb_eq (e.permCongr σ) (fun x => (Quotient.mk _ (e.symm x) : Orb σ))
+    (Quotient.mk_surjective.comp e.symm.surjective)
+    (fun x y => by rw [sc_permCongr]; exact Quotient.eq), Fintype.card_congr e]
 
-theorem mult_rot (f : ℕ → R) {n : ℕ} (hn : 0 < n) : mult f (finRotate n) = f n := by
-  rw [mult_trans f _ (⟨0, hn⟩ : Fin n) (rot_trans _), Fintype.card_fin]
-
-theorem rot_conj (n : ℕ) (t : Perm (Fin n)) (ht : ∀ x y, t.SameCycle x y) : IsConj (finRotate n) t := by
-  classical
-  rcases n with _ | _ | n
-  · rw [Subsingleton.elim t (finRotate 0)]
-  · have h1 : Subsingleton (Fin (0 + 1)) := inferInstanceAs (Subsingleton (Fin 1))
-    have h2 : t = finRotate (0 + 1) := Equiv.ext (fun x => Subsingleton.elim _ _)
-    rw [h2]
-  · have hs : ∀ z, t z ≠ z := by
-      intro z hz
-      have h1 : ∀ y, y = z := by
-        intro y
-        obtain ⟨i, hi⟩ := ht z y
-        rw [Perm.zpow_apply_eq_self_of_apply_eq_self hz] at hi
-        exact hi.symm
-      have h2 := (h1 0).trans (h1 1).symm
-      exact absurd h2 (by simp)
-    have hcy : t.IsCycle := ⟨0, hs 0, fun y _ => ht 0 y⟩
-    have hsu : t.support = Finset.univ := by
-      ext z
-      simp [hs z]
-    rw [Perm.isConj_iff_cycleType_eq, cycleType_finRotate, hcy.cycleType, hsu, Finset.card_univ, Fintype.card_fin]
-
-theorem conj_rot (τ : Perm α) (h : ∀ x y, τ.SameCycle x y) :
-    ∃ e : Fin (Fintype.card α) ≃ α, ∀ x, e (finRotate _ x) = τ (e x) := by
-  classical
-  obtain ⟨t, h0⟩ : ∃ t : Perm (Fin (Fintype.card α)), ∀ x, (Fintype.equivFin α).symm (t x) =
-      τ ((Fintype.equivFin α).symm x) := ⟨(Fintype.equivFin α).permCongr τ, fun x => by simp⟩
-  have ht : ∀ x y, t.SameCycle x y :=
-    fun x y => sc_inj (Fintype.equivFin α).symm (Fintype.equivFin α).symm.injective t τ h0 (h _ _)
-  obtain ⟨c, hc⟩ := isConj_iff.1 (rot_conj _ t ht)
-  refine ⟨c.trans (Fintype.equivFin α).symm, fun x => ?_⟩
-  have h1 : c * finRotate _ = t * c := by
-    rw [← hc, inv_mul_cancel_right]
-  have h2 : c (finRotate _ x) = t (c x) := congrArg (fun u : Perm (Fin (Fintype.card α)) => u x) h1
-  rw [Equiv.trans_apply, Equiv.trans_apply, ← h0, h2]
-
-/-! ### The convolution is multiplicative -/
-
-theorem conv_pt (F G : Perm α → R) (σ : Perm α) (h : ∀ π : Perm α, π = σ) : conv F G σ = F σ * G 1 := by
+theorem conv_congr {R : Type} [CommRing R] (f g : ℕ → R) {α β : Type} [Fintype α] [Fintype β]
+    (e : α ≃ β) (σ : Perm α) :
+    conv (mult f) (mult g) (e.permCongr σ) = conv (mult f) (mult g) σ := by
   classical
   unfold conv
-  rw [Fintype.sum_eq_single σ (fun π hπ => absurd (h π) hπ), inv_mul_cancel, len_one, add_zero, if_pos rfl]
+  symm
+  refine Fintype.sum_equiv e.permCongr _ _ ?_
+  intro π
+  have : (e.permCongr π)⁻¹ * e.permCongr σ = e.permCongr (π⁻¹ * σ) := by
+    have := map_mul e.permCongrHom π⁻¹ σ
+    rw [map_inv] at this
+    exact this.symm
+  rw [this]
+  simp only [len_congr, mult_congr]
 
-theorem conv_mult (f g : ℕ → R) (N : ℕ) : ∀ (α : Type) [Fintype α] (σ : Perm α), Fintype.card α = N →
-    conv (mult f) (mult g) σ = mult (OMA.S_mo_348592.star f g) σ := by
+/-! sigma types -/
+
+theorem sc_sigma {ι : Type} {A : ι → Type} (s : ∀ i, Perm (A i)) (i j : ι) (x : A i) (y : A j) :
+    (Perm.sigmaCongrRight s).SameCycle ⟨i, x⟩ ⟨j, y⟩ ↔
+      (⟨i, Quotient.mk _ x⟩ : Σ i, Orb (s i)) = ⟨j, Quotient.mk _ y⟩ := by
+  have : ∀ k : ℤ, (Perm.sigmaCongrRight s) ^ k = Perm.sigmaCongrRight (s ^ k) := fun k =>
+    (map_zpow (Perm.sigmaCongrRightHom A) s k).symm
+  unfold Perm.SameCycle
+  simp only [this]
+  constructor
+  · rintro ⟨k, hk⟩
+    change (⟨i, (s i ^ k) x⟩ : Σ i, A i) = ⟨j, y⟩ at hk
+    obtain rfl : i = j := congrArg Sigma.fst hk
+    have hk := eq_of_heq (Sigma.mk.inj hk).2
+    rw [Sigma.mk.injEq]
+    exact ⟨rfl, heq_of_eq (Quotient.sound ⟨k, hk⟩)⟩
+  · intro h
+    obtain rfl : i = j := congrArg Sigma.fst h
+    obtain ⟨k, hk⟩ := Quotient.exact (eq_of_heq (Sigma.mk.inj h).2)
+    refine ⟨k, ?_⟩
+    change (⟨i, (s i ^ k) x⟩ : Σ i, A i) = ⟨i, y⟩
+    rw [hk]
+
+def sp {ι : Type} {A : ι → Type} (s : ∀ i, Perm (A i)) (x : Σ i, A i) : Σ i, Orb (s i) :=
+  ⟨x.1, Quotient.mk _ x.2⟩
+
+theorem sp_surj {ι : Type} {A : ι → Type} (s : ∀ i, Perm (A i)) : Function.Surjective (sp s) := by
+  rintro ⟨i, q⟩
+  obtain ⟨x, rfl⟩ := Quotient.mk_surjective q
+  exact ⟨⟨i, x⟩, rfl⟩
+
+theorem mult_sigma {R : Type} [CommRing R] (f : ℕ → R) {ι : Type} [Fintype ι] {A : ι → Type}
+    [∀ i, Fintype (A i)] (s : ∀ i, Perm (A i)) :
+    mult f (Perm.sigmaCongrRight s) = ∏ i, mult f (s i) := by
   classical
-  induction N using Nat.strong_induction_on with
-  | _ N ih =>
-    intro α _ σ hN
-    rcases isEmpty_or_nonempty α with he | ⟨⟨a⟩⟩
-    · have h1 : ∀ (k : ℕ → R) (π : Perm α), mult k π = 1 := by
-        intro k π
-        unfold mult
-        refine Finset.prod_eq_one (fun q _ => ?_)
-        induction q using Quotient.inductionOn with | _ x
-        exact isEmptyElim x
-      rw [conv_pt _ _ σ (fun π => Equiv.ext (fun x => isEmptyElim x)), h1, h1, h1, mul_one]
-    · let p : α → Prop := fun x => σ.SameCycle a x
-      have hp : ∀ x, p (σ x) ↔ p x := fun x => Perm.sameCycle_apply_right
-      have hp' : ∀ x, ¬ p (σ x) ↔ ¬ p x := fun x => not_congr (hp x)
-      let s1 : Perm {x // p x} := σ.subtypePerm hp
-      let s2 : Perm {x // ¬ p x} := σ.subtypePerm hp'
-      have h1 : ∀ x, Equiv.sumCompl p (Perm.sumCongr s1 s2 x) = σ (Equiv.sumCompl p x) := by
-        rintro (x | x) <;> rfl
-      rw [← conv_equiv f g (Equiv.sumCompl p) h1, ← mult_equiv (OMA.S_mo_348592.star f g) (Equiv.sumCompl p) h1, conv_sum, mult_sum]
-      have hlt : Fintype.card {x // ¬ p x} < N := by
-        rw [← hN]
-        exact Fintype.card_subtype_lt (x := a) (fun h => h (Perm.SameCycle.refl σ a))
-      rw [ih _ hlt _ s2 rfl]
-      congr 1
-      have h2 : ∀ x y : {x // p x}, s1.SameCycle x y := by
-        intro x y
-        exact sc_inj Subtype.val Subtype.val_injective s1 σ (fun _ => rfl) (x.2.symm.trans y.2)
-      obtain ⟨e, he⟩ := conj_rot s1 h2
-      rw [← conv_equiv f g e he, mult_trans (OMA.S_mo_348592.star f g) s1 ⟨a, Perm.SameCycle.refl σ a⟩ (h2 _)]
-      rfl
+  rw [mult_eq f _ (sp s) (sp_surj s) (fun x y => (sc_sigma s x.1 y.1 x.2 y.2).symm),
+    Fintype.prod_sigma]
+  unfold mult
+  refine Finset.prod_congr rfl fun i _ => ?_
+  refine Finset.prod_congr (by ext; simp) fun q _ => ?_
+  congr 1
+  symm
+  refine Nat.card_eq_of_bijective
+    (fun a : {x : A i // (Quotient.mk _ x : Orb (s i)) = q} =>
+      (⟨⟨i, a.1⟩, by unfold sp; rw [a.2]⟩ : {x : Σ i, A i // sp s x = ⟨i, q⟩})) ⟨?_, ?_⟩
+  · rintro ⟨a, ha⟩ ⟨b, hb⟩ h
+    have h := congrArg Subtype.val h
+    exact Subtype.ext (eq_of_heq (Sigma.mk.inj h).2)
+  · rintro ⟨⟨j, b⟩, hb⟩
+    obtain rfl : j = i := congrArg Sigma.fst hb
+    exact ⟨⟨b, eq_of_heq (Sigma.mk.inj hb).2⟩, rfl⟩
 
-/-! ### The laws -/
-
-theorem conv_assoc (F G H : Perm α → R) (σ : Perm α) : conv (conv F G) H σ = conv F (conv G H) σ := by
+theorem len_sigma {ι : Type} [Fintype ι] {A : ι → Type}
+    [∀ i, Fintype (A i)] (s : ∀ i, Perm (A i)) :
+    len (Perm.sigmaCongrRight s) = ∑ i, len (s i) := by
   classical
-  have e1 : conv (conv F G) H σ = ∑ π : Perm α, ∑ κ : Perm α,
-      if len κ + len (κ⁻¹ * π) + len (π⁻¹ * σ) = len σ then F κ * G (κ⁻¹ * π) * H (π⁻¹ * σ) else 0 := by
+  unfold len
+  rw [card_orb_eq _ (sp s) (sp_surj s) (fun x y => (sc_sigma s x.1 y.1 x.2 y.2).symm),
+    Nat.card_sigma, Fintype.card_sigma, Finset.sum_tsub_distrib]
+  intro i _
+  exact card_orb_le _
+
+theorem exists_sigma {ι : Type} {A : ι → Type} [∀ i, Fintype (A i)]
+    (π : Perm (Σ i, A i)) (h : ∀ x, (π x).1 = x.1) :
+    ∃ s : ∀ i, Perm (A i), Perm.sigmaCongrRight s = π := by
+  have : ∀ i (a : A i), ∃ b : A i, π ⟨i, a⟩ = ⟨i, b⟩ := by
+    intro i a
+    have := h ⟨i, a⟩
+    generalize π ⟨i, a⟩ = z at this
+    obtain ⟨j, b⟩ := z
+    obtain rfl : j = i := this
+    exact ⟨b, rfl⟩
+  choose t ht using this
+  have inj : ∀ i, Function.Injective (t i) := by
+    intro i a b hab
+    have : π ⟨i, a⟩ = π ⟨i, b⟩ := by rw [ht, ht, hab]
+    exact eq_of_heq (Sigma.mk.inj (π.injective this)).2
+  refine ⟨fun i => Equiv.ofBijective (t i) (Finite.injective_iff_bijective.1 (inj i)), ?_⟩
+  ext1 ⟨i, a⟩
+  rw [ht]
+  rfl
+
+theorem conv_sigma {R : Type} [CommRing R] (f g : ℕ → R) {ι : Type} [Fintype ι] {A : ι → Type}
+    [∀ i, Fintype (A i)] (s : ∀ i, Perm (A i)) :
+    conv (mult f) (mult g) (Perm.sigmaCongrRight s) = ∏ i, conv (mult f) (mult g) (s i) := by
+  classical
+  unfold conv
+  rw [Finset.prod_univ_sum, Fintype.piFinset_univ]
+  symm
+  refine Eq.trans ?_ (Eq.trans (Fintype.sum_of_injective (fun t : ∀ i, Perm (A i) => Perm.sigmaCongrRight t)
+    (Perm.sigmaCongrRightHom_injective (β := A)) (fun t => ∏ i, if len (t i) + len ((t i)⁻¹ * s i) = len (s i) then
+      mult f (t i) * mult g ((t i)⁻¹ * s i) else 0)
+    (fun π => if len π + len (π⁻¹ * Perm.sigmaCongrRight s) = len (Perm.sigmaCongrRight s) then
+      mult f π * mult g (π⁻¹ * Perm.sigmaCongrRight s) else 0) ?_ ?_) ?_)
+  · refine Finset.sum_congr (by ext; simp) fun t _ => ?_
+    rfl
+  · intro π hπ
+    rw [if_neg]
+    intro hl
+    apply hπ
+    obtain ⟨t, ht⟩ := exists_sigma π (fun x => by
+      have := geo π _ hl x
+      have := (sc_sigma s x.1 (π x).1 x.2 (π x).2).1 this
+      exact (congrArg Sigma.fst this).symm)
+    exact ⟨t, ht⟩
+  · intro t
+    have e : (Perm.sigmaCongrRight t)⁻¹ * Perm.sigmaCongrRight s
+        = Perm.sigmaCongrRight (fun i => (t i)⁻¹ * s i) := rfl
+    rw [e, len_sigma, len_sigma, len_sigma, mult_sigma, mult_sigma, ← Finset.sum_add_distrib,
+      ← Finset.prod_mul_distrib]
+    by_cases h : ∀ i, len (t i) + len ((t i)⁻¹ * s i) = len (s i)
+    · rw [if_pos (Finset.sum_congr rfl fun i _ => h i)]
+      exact Finset.prod_congr rfl fun i _ => if_pos (h i)
+    · rw [if_neg]
+      · obtain ⟨i, hi⟩ := not_forall.1 h
+        exact Finset.prod_eq_zero (Finset.mem_univ i) (if_neg hi)
+      · intro hs
+        apply h
+        intro i
+        exact ((Finset.sum_eq_sum_iff_of_le (fun i _ => len_le (t i) (s i))).1 hs.symm i
+          (Finset.mem_univ i)).symm
+  · refine Finset.sum_congr (by ext; simp) fun t _ => rfl
+
+/-! transitive permutations -/
+
+theorem trans_conj {β : Type} [Fintype β] [Nonempty β] (σ : Perm β) (h : ∀ x y, σ.SameCycle x y) :
+    ∃ e : β ≃ Fin (Fintype.card β), e.permCongr σ = finRotate _ := by
+  classical
+  let e0 := Fintype.equivFin β
+  have h0 : ∀ x y, (e0.permCongr σ).SameCycle x y := fun x y => (sc_permCongr _ _ _ _).2 (h _ _)
+  have hpos : 0 < Fintype.card β := Fintype.card_pos
+  suffices H : ∀ n, 0 < n → ∀ τ : Perm (Fin n), (∀ x y, τ.SameCycle x y) → IsConj τ (finRotate n) by
+    obtain ⟨c, hc⟩ := isConj_iff.1 (H _ hpos _ h0)
+    refine ⟨e0.trans c, ?_⟩
+    rw [← hc]
+    ext x
+    simp [Equiv.permCongr_apply]
+  intro n hn τ hτ
+  obtain _ | _ | n := n
+  · omega
+  · haveI : Subsingleton (Fin (0 + 1)) := Fin.subsingleton_iff_le_one.2 (by omega)
+    rw [Subsingleton.elim τ (finRotate _)]
+  · have hne : ∀ x, τ x ≠ x := by
+      intro x hx
+      obtain ⟨y, hy⟩ := exists_ne x
+      exact hy ((hτ x y).eq_of_left hx).symm
+    have hc : τ.IsCycle := ⟨0, hne 0, fun y _ => hτ 0 y⟩
+    rw [Perm.isConj_iff_cycleType_eq, hc.cycleType, cycleType_finRotate]
+    have : τ.support = Finset.univ := by ext x; simp [hne x]
+    rw [this]; simp
+
+theorem conv_trans {R : Type} [CommRing R] (f g : ℕ → R) {β : Type} [Fintype β] [Nonempty β]
+    (σ : Perm β) (h : ∀ x y, σ.SameCycle x y) :
+    conv (mult f) (mult g) σ = star f g (Nat.card β) := by
+  obtain ⟨e, he⟩ := trans_conj σ h
+  rw [← conv_congr f g e σ, he, Nat.card_eq_fintype_card]
+  rfl
+
+theorem conv_mult {R : Type} [CommRing R] (f g : ℕ → R) {α : Type} [Fintype α] (σ : Perm α) :
+    conv (mult f) (mult g) σ = mult (star f g) σ := by
+  classical
+  let e := (Equiv.sigmaFiberEquiv (Quotient.mk _ : α → Orb σ)).symm
+  have he : ∀ x, (e.symm x) = x.2.1 := fun x => rfl
+  have he1 : ∀ a, (e a).1 = Quotient.mk _ a := fun x => rfl
+  obtain ⟨s, hs⟩ := exists_sigma (e.permCongr σ) (fun x => by
+    rw [Equiv.permCongr_apply, he1, he]
+    exact (Quotient.sound (Perm.sameCycle_apply_left.2 (Perm.SameCycle.refl σ _))).trans x.2.2)
+  rw [← conv_congr f g e σ, ← hs, conv_sigma]
+  unfold mult
+  refine Finset.prod_congr (by ext; simp) fun q _ => ?_
+  obtain ⟨a, ha⟩ := Quotient.mk_surjective q
+  haveI : Nonempty {x : α // (Quotient.mk _ x : Orb σ) = q} := ⟨⟨a, ha⟩⟩
+  refine conv_trans f g (s q) ?_
+  intro x y
+  have h1 : (e.permCongr σ).SameCycle ⟨q, x⟩ ⟨q, y⟩ := by
+    rw [sc_permCongr, he, he]
+    exact Quotient.exact (x.2.trans y.2.symm)
+  rw [← hs, sc_sigma] at h1
+  exact Quotient.exact (eq_of_heq (Sigma.mk.inj h1).2)
+
+theorem conv_assoc {R : Type} [CommRing R] {α : Type} [Fintype α] (F G H : Perm α → R) (σ : Perm α) :
+    conv (conv F G) H σ = conv F (conv G H) σ := by
+  classical
+  have L : conv (conv F G) H σ = ∑ π : Perm α, ∑ ρ : Perm α,
+      if len ρ + len (ρ⁻¹ * π) + len (π⁻¹ * σ) = len σ then F ρ * G (ρ⁻¹ * π) * H (π⁻¹ * σ) else 0 := by
     unfold conv
-    refine Finset.sum_congr rfl (fun π _ => ?_)
-    have h1 := len_tri π σ
+    refine Finset.sum_congr (by ext; simp) fun π _ => ?_
+    have h1 := len_le π σ
     split_ifs with h
     · rw [Finset.sum_mul]
-      refine Finset.sum_congr rfl (fun κ _ => ?_)
-      have h2 := len_tri κ π
-      by_cases h3 : len κ + len (κ⁻¹ * π) = len π
-      · rw [if_pos h3, if_pos (by omega)]
-      · rw [if_neg h3, if_neg (by omega), zero_mul]
+      refine Finset.sum_congr (by ext; simp) fun ρ _ => ?_
+      rw [ite_mul, zero_mul]
+      refine if_congr ?_ rfl rfl
+      omega
     · symm
-      refine Finset.sum_eq_zero (fun κ _ => ?_)
-      have h2 := len_tri κ π
-      rw [if_neg (by omega)]
-  have e2 : conv F (conv G H) σ = ∑ κ : Perm α, ∑ μ : Perm α,
-      if len κ + len μ + len (μ⁻¹ * (κ⁻¹ * σ)) = len σ then F κ * G μ * H (μ⁻¹ * (κ⁻¹ * σ)) else 0 := by
+      refine Finset.sum_eq_zero fun ρ _ => if_neg ?_
+      have h2 := len_le ρ π
+      omega
+  have M : conv F (conv G H) σ = ∑ ρ : Perm α, ∑ π : Perm α,
+      if len ρ + len (ρ⁻¹ * π) + len (π⁻¹ * σ) = len σ then F ρ * G (ρ⁻¹ * π) * H (π⁻¹ * σ) else 0 := by
     unfold conv
-    refine Finset.sum_congr rfl (fun κ _ => ?_)
-    have h1 := len_tri κ σ
+    refine Finset.sum_congr (by ext; simp) fun ρ _ => ?_
+    have h1 := len_le ρ σ
+    have e : ∀ π : Perm α, (ρ⁻¹ * π)⁻¹ * (ρ⁻¹ * σ) = π⁻¹ * σ := fun π => by group
     split_ifs with h
     · rw [Finset.mul_sum]
-      refine Finset.sum_congr rfl (fun μ _ => ?_)
-      have h2 := len_tri μ (κ⁻¹ * σ)
-      by_cases h3 : len μ + len (μ⁻¹ * (κ⁻¹ * σ)) = len (κ⁻¹ * σ)
-      · rw [if_pos h3, if_pos (by omega), mul_assoc]
-      · rw [if_neg h3, if_neg (by omega), mul_zero]
+      symm
+      refine Fintype.sum_equiv (Equiv.mulLeft ρ⁻¹) _ _ fun π => ?_
+      change _ = F ρ * (if len (ρ⁻¹ * π) + len ((ρ⁻¹ * π)⁻¹ * (ρ⁻¹ * σ)) = len (ρ⁻¹ * σ) then
+        G (ρ⁻¹ * π) * H ((ρ⁻¹ * π)⁻¹ * (ρ⁻¹ * σ)) else 0)
+      rw [e, mul_ite, mul_zero, mul_assoc]
+      refine if_congr ?_ rfl rfl
+      omega
     · symm
-      refine Finset.sum_eq_zero (fun μ _ => ?_)
-      have h2 := len_tri μ (κ⁻¹ * σ)
-      rw [if_neg (by omega)]
-  rw [e1, e2, Finset.sum_comm]
-  refine Finset.sum_congr rfl (fun κ _ => ?_)
-  refine (Fintype.sum_equiv (Equiv.mulLeft κ) _ _ (fun μ => ?_)).symm
-  rw [Equiv.coe_mulLeft, inv_mul_cancel_left, mul_inv_rev, mul_assoc μ⁻¹ κ⁻¹ σ]
+      refine Finset.sum_eq_zero fun π _ => if_neg ?_
+      have h2 := len_le (ρ⁻¹ * π) (ρ⁻¹ * σ)
+      rw [e] at h2
+      omega
+  rw [L, M, Finset.sum_comm]
 
-theorem conv_comm (f g : ℕ → R) (σ : Perm α) : conv (mult f) (mult g) σ = conv (mult g) (mult f) σ := by
+theorem conv_comm {R : Type} [CommRing R] (f g : ℕ → R) {α : Type} [Fintype α] (σ : Perm α) :
+    conv (mult f) (mult g) σ = conv (mult g) (mult f) σ := by
   classical
   unfold conv
-  refine Fintype.sum_equiv (Equiv.divLeft σ) _ _ (fun π => ?_)
-  have e1 : (Equiv.divLeft σ π)⁻¹ * σ = π := by
-    rw [Equiv.divLeft_apply, div_eq_mul_inv, mul_inv_rev, inv_inv, mul_assoc, inv_mul_cancel, mul_one]
-  have e2 : ∀ x, π ((π⁻¹ * σ) x) = (Equiv.divLeft σ π) (π x) := by
-    intro x
-    rw [Equiv.divLeft_apply, div_eq_mul_inv, ← Perm.mul_apply, ← Perm.mul_apply, mul_inv_cancel_left,
-      inv_mul_cancel_right]
-  rw [e1, len_equiv π e2, mult_equiv g π e2, mul_comm (mult f π), add_comm (len π)]
+  refine Fintype.sum_equiv ((Equiv.inv (Perm α)).trans (Equiv.mulRight σ)) _ _ fun π => ?_
+  have e : (π⁻¹ * σ)⁻¹ * σ = (σ⁻¹ : Perm α).permCongr π := by
+    ext x; simp [Equiv.permCongr_apply, Perm.mul_apply]
+  change _ = if len (π⁻¹ * σ) + len ((π⁻¹ * σ)⁻¹ * σ) = _ then mult g (π⁻¹ * σ) * mult f ((π⁻¹ * σ)⁻¹ * σ) else 0
+  rw [e, len_congr, mult_congr, add_comm, mul_comm]
 
-theorem star_zero (f g : ℕ → R) : OMA.S_mo_348592.star f g 0 = 1 := by
-  have h := conv_mult f g 0 (Fin 0) (finRotate 0) (Fintype.card_fin 0)
-  unfold OMA.S_mo_348592.star
-  rw [h]
-  unfold mult
-  refine Finset.prod_eq_one (fun q _ => ?_)
-  induction q using Quotient.inductionOn with | _ x
-  exact x.elim0
+/-! values -/
 
-theorem star_one (f g : ℕ → R) : OMA.S_mo_348592.star f g 1 = f 1 * g 1 := by
-  have h3 : ∀ (k : ℕ → R) (π : Perm (Fin 1)), mult k π = k 1 := by
-    intro k π
-    rw [Subsingleton.elim π (finRotate 1), mult_rot k one_pos]
-  unfold OMA.S_mo_348592.star
-  rw [conv_pt _ _ _ (fun π => Subsingleton.elim _ _), h3, h3]
-
-theorem mult_zero_pts (f : ℕ → R) (σ : Perm (Fin 0)) : mult f σ = 1 := by
-  unfold mult
-  refine Finset.prod_eq_one (fun q _ => ?_)
-  induction q using Quotient.inductionOn with | _ x
-  exact x.elim0
-
-/-- the value of a multiplicative function at the identity -/
-theorem mult_one (f : ℕ → R) (hf : f 1 = 1) : mult f (1 : Perm α) = 1 := by
+theorem mult_one {R : Type} [CommRing R] (f : ℕ → R) {α : Type} [Fintype α] :
+    mult f (1 : Perm α) = f 1 ^ Fintype.card α := by
   classical
-  unfold mult
-  refine Finset.prod_eq_one (fun q _ => ?_)
-  induction q using Quotient.inductionOn with | _ x
-  have h1 : Nat.card {y : α // (Quotient.mk _ y : Orb (1 : Perm α)) = Quotient.mk _ x} = 1 := by
-    rw [Nat.card_eq_one_iff_unique]
-    refine ⟨⟨fun y z => ?_⟩, ⟨⟨x, rfl⟩⟩⟩
-    have hy := Perm.sameCycle_one.1 ((mk_eq _ _ _).1 y.2)
-    have hz := Perm.sameCycle_one.1 ((mk_eq _ _ _).1 z.2)
-    exact Subtype.ext (hy.trans hz.symm)
-  rw [h1, hf]
+  rw [mult_eq f 1 id Function.surjective_id (fun x y => by simp)]
+  simp
 
-theorem mult_unit {ρ : Perm α} (h : ρ ≠ 1) : mult (unit R) ρ = 0 := by
+theorem len_one {α : Type} [Fintype α] : len (1 : Perm α) = 0 := by
+  unfold len
+  rw [card_orb_eq 1 id Function.surjective_id (fun x y => by simp)]
+  simp
+
+theorem finRotate_trans (n : ℕ) (x y : Fin n) : (finRotate n).SameCycle x y := by
+  obtain _ | _ | n := n
+  · exact x.elim0
+  · haveI : Subsingleton (Fin (0 + 1)) := Fin.subsingleton_iff_le_one.2 (by omega)
+    rw [Subsingleton.elim x y]
+  · refine isCycle_finRotate.sameCycle ?_ ?_ <;>
+    · rw [← Perm.mem_support, support_finRotate]; simp
+
+theorem mult_rot {R : Type} [CommRing R] (f : ℕ → R) (hf : f 0 = 1) (n : ℕ) :
+    mult f (finRotate n) = f n := by
+  obtain _ | n := n
+  · rw [Subsingleton.elim (finRotate 0) 1, mult_one, hf]; simp
+  · rw [mult_eq f (finRotate (n+1)) (fun _ => ()) (fun _ => ⟨0, rfl⟩)
+      (fun x y => by simp [finRotate_trans])]
+    simp
+
+theorem small {α : Type} [Fintype α] (σ : Perm α) (h : ∀ x : α, Nat.card {y : α // (Quotient.mk _ y : Orb σ) = Quotient.mk _ x} ≤ 1) : σ = 1 := by
+  ext x
+  have := (Finite.card_le_one_iff_subsingleton).1 (h x)
+  have := @Subsingleton.elim _ this ⟨σ x, Quotient.sound (Perm.sameCycle_apply_left.2 (Perm.SameCycle.refl σ _))⟩ ⟨x, rfl⟩
+  exact congrArg Subtype.val this
+
+theorem mult_unit {R : Type} [CommRing R] {α : Type} [Fintype α] (σ : Perm α) (h : σ ≠ 1) :
+    mult (unit R) σ = 0 := by
   classical
-  obtain ⟨x, hx⟩ : ∃ x, ρ x ≠ x := by
-    by_contra h1
-    push Not at h1
-    exact h (Equiv.ext h1)
+  have : ∃ x : α, ¬ Nat.card {y : α // (Quotient.mk _ y : Orb σ) = Quotient.mk _ x} ≤ 1 := by
+    by_contra hc
+    exact h (small σ fun x => not_not.1 fun hx => hc ⟨x, hx⟩)
+  obtain ⟨x, hx⟩ := this
   unfold mult
-  refine Finset.prod_eq_zero (Finset.mem_univ (Quotient.mk _ x)) ?_
-  unfold unit
-  rw [if_neg]
-  intro h1
-  rw [Finite.card_le_one_iff_subsingleton] at h1
-  have h2 : (Quotient.mk _ (ρ x) : Orb ρ) = Quotient.mk _ x :=
-    (mk_eq _ _ _).2 (Perm.sameCycle_apply_left.2 (Perm.SameCycle.refl ρ x))
-  exact hx (congrArg Subtype.val (Subsingleton.elim (⟨ρ x, h2⟩ : {y : α // (Quotient.mk _ y : Orb ρ) = Quotient.mk _ x})
-    ⟨x, rfl⟩))
+  exact Finset.prod_eq_zero (Finset.mem_univ (Quotient.mk _ x)) (if_neg hx)
 
-theorem unit_char : IsChar (unit R) := by
-  constructor <;> simp [unit]
-
-theorem conv_unit (f : ℕ → R) (σ : Perm α) : conv (mult f) (mult (unit R)) σ = mult f σ := by
+theorem star_unit {R : Type} [CommRing R] (f : ℕ → R) (hf : f 0 = 1) : star f (unit R) = f := by
   classical
-  unfold conv
-  rw [Fintype.sum_eq_single σ, inv_mul_cancel, len_one, add_zero, if_pos rfl, mult_one _ unit_char.2, mul_one]
-  intro π hπ
-  have h1 : π⁻¹ * σ ≠ 1 := by
-    intro h2
-    exact hπ (inv_mul_eq_one.1 h2)
-  rw [mult_unit h1, mul_zero, ite_self]
-
-theorem star_unit (f : ℕ → R) (hf : IsChar f) : OMA.S_mo_348592.star f (unit R) = f := by
   funext n
-  unfold OMA.S_mo_348592.star
-  rw [conv_unit]
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · rw [mult_zero_pts, hf.1]
-  · exact mult_rot f hn
+  unfold OMA.S_mo_348592.star conv
+  rw [Finset.sum_eq_single (finRotate n)]
+  · rw [inv_mul_cancel, len_one, if_pos (by simp), mult_rot f hf, mult_one]
+    simp [unit]
+  · intro π _ hπ
+    rw [mult_unit, mul_zero, ite_self]
+    intro h
+    exact hπ (inv_mul_eq_one.1 h)
+  · simp
 
-/-! ### Inverses -/
+theorem star_sub {R : Type} [CommRing R] (f g : ℕ → R) (n : ℕ) (hn : n ≤ 1) :
+    star f g n = f 1 ^ n * g 1 ^ n := by
+  classical
+  have : Subsingleton (Fin n) := Fin.subsingleton_iff_le_one.2 hn
+  unfold OMA.S_mo_348592.star conv
+  rw [Finset.sum_eq_single 1 (fun π _ h => (h (Subsingleton.elim _ _)).elim) (by simp),
+    Subsingleton.elim (1⁻¹ * finRotate n) 1, Subsingleton.elim (finRotate n) 1, len_one, if_pos rfl,
+    mult_one, mult_one]
+  simp
+
+/-- an orbit of full size forces maximal length -/
+theorem mult_lt {R : Type} [CommRing R] (g g' : ℕ → R) (n : ℕ) (h : ∀ k < n, g k = g' k)
+    (π : Perm (Fin n)) (hπ : π ≠ 1) (hl : len π + len (π⁻¹ * finRotate n) = len (finRotate n)) :
+    mult g (π⁻¹ * finRotate n) = mult g' (π⁻¹ * finRotate n) := by
+  classical
+  unfold mult
+  refine Finset.prod_congr rfl fun q _ => ?_
+  apply h
+  by_contra hc
+  have hc := not_lt.1 hc
+  generalize π⁻¹ * finRotate n = τ at *
+  obtain ⟨a, ha⟩ := Quotient.mk_surjective q
+  have hall : ∀ x : Fin n, (Quotient.mk _ x : Orb τ) = q := by
+    intro x
+    by_contra hx
+    have := Fintype.card_subtype_lt (p := fun x : Fin n => (Quotient.mk _ x : Orb τ) = q) hx
+    rw [Nat.card_eq_fintype_card] at hc
+    simp only [Fintype.card_fin] at this
+    omega
+  have h1 : Nat.card (Orb τ) = 1 := by
+    rw [card_orb_eq τ (fun _ => ()) (fun _ => ⟨a, rfl⟩)
+      (fun x y => by simp only [true_iff]; exact Quotient.exact ((hall x).trans (hall y).symm))]
+    simp
+  have h2 : Nat.card (Orb (finRotate n)) = 1 := by
+    rw [card_orb_eq (finRotate n) (fun _ => ()) (fun _ => ⟨a, rfl⟩)
+      (fun x y => by simp [finRotate_trans])]
+    simp
+  have h3 : len π = 0 := by
+    unfold len at hl ⊢
+    omega
+  apply hπ
+  apply small
+  intro x
+  have h4 : Fintype.card (Fin n) = Nat.card (Orb π) := by
+    have := card_orb_le π
+    unfold len at h3
+    omega
+  have hb : Function.Bijective (Quotient.mk _ : Fin n → Orb π) := by
+    rw [Fintype.bijective_iff_surjective_and_card]
+    exact ⟨Quotient.mk_surjective, by rw [h4, Nat.card_eq_fintype_card]⟩
+  rw [Finite.card_le_one_iff_subsingleton]
+  exact ⟨fun u v => Subtype.ext (hb.1 (u.2.trans v.2.symm))⟩
 
 open Classical in
-/-- the part of the convolution without the identity -/
-noncomputable def rest (F G : Perm α → R) (σ : Perm α) : R :=
-  ∑ π : Perm α, if π ≠ 1 ∧ len π + len (π⁻¹ * σ) = len σ then F π * G (π⁻¹ * σ) else 0
-
-theorem conv_rest (F G : Perm α → R) (σ : Perm α) : conv F G σ = F 1 * G σ + rest F G σ := by
-  classical
-  have h1 : ∀ π : Perm α, (if len π + len (π⁻¹ * σ) = len σ then F π * G (π⁻¹ * σ) else 0) =
-      (if π = 1 then F 1 * G σ else 0) +
-      (if π ≠ 1 ∧ len π + len (π⁻¹ * σ) = len σ then F π * G (π⁻¹ * σ) else 0) := by
-    intro π
-    by_cases hπ : π = 1
-    · subst hπ
-      rw [inv_one, one_mul, len_one, zero_add, if_pos rfl, if_pos rfl, if_neg (fun h => h.1 rfl), add_zero]
-    · rw [if_neg hπ, zero_add]
-      by_cases hc : len π + len (π⁻¹ * σ) = len σ
-      · rw [if_pos hc, if_pos ⟨hπ, hc⟩]
-      · rw [if_neg hc, if_neg (fun h => hc h.2)]
-  unfold conv rest
-  rw [Finset.sum_congr rfl (fun π _ => h1 π), Finset.sum_add_distrib, Finset.sum_ite_eq', if_pos (Finset.mem_univ _)]
-
-theorem rest_congr (F G G' : Perm α → R) (σ : Perm α)
-    (h : ∀ π : Perm α, π ≠ 1 → len π + len (π⁻¹ * σ) = len σ → G (π⁻¹ * σ) = G' (π⁻¹ * σ)) :
-    rest F G σ = rest F G' σ := by
-  classical
-  unfold rest
-  refine Finset.sum_congr rfl (fun π _ => ?_)
-  split_ifs with h1
-  · rw [h π h1.1 h1.2]
-  · rfl
-
-theorem rest_sub (F G : Perm α → R) (σ : Perm α) (h : ∀ π : Perm α, π = 1) : rest F G σ = 0 := by
-  classical
-  unfold rest
-  exact Finset.sum_eq_zero (fun π _ => if_neg (fun h1 => h1.1 (h π)))
-
-open Classical in
-/-- the inverse sequence, by recursion -/
-noncomputable def inv (f : ℕ → R) (n : ℕ) : R :=
-  unit R n - rest (mult f) (mult (fun k => if _h : k < n then inv f k else 0)) (finRotate n)
+noncomputable def invc {R : Type} [CommRing R] (f : ℕ → R) (n : ℕ) : R :=
+  unit R n - ∑ π : Perm (Fin n), if π ≠ 1 ∧ len π + len (π⁻¹ * finRotate n) = len (finRotate n) then
+    mult f π * mult (fun k => if h : k < n then invc f k else 0) (π⁻¹ * finRotate n) else 0
 termination_by n
 
-theorem inv_eq (f : ℕ → R) (n : ℕ) : inv f n =
-    unit R n - rest (mult f) (mult (fun k => if k < n then inv f k else 0)) (finRotate n) := by
-  rw [inv]
-  simp only [dite_eq_ite]
-
-theorem size_lt {n : ℕ} {π : Perm (Fin n)} (hπ : π ≠ 1)
-    (h : len π + len (π⁻¹ * finRotate n) = len (finRotate n)) (q : Orb (π⁻¹ * finRotate n)) :
-    Nat.card {x : Fin n // (Quotient.mk _ x : Orb (π⁻¹ * finRotate n)) = q} < n := by
+theorem inv_ex {R : Type} [CommRing R] (f : ℕ → R) (hf : IsChar f) :
+    ∃ g : ℕ → R, IsChar g ∧ star f g = unit R := by
   classical
-  by_contra h1
-  have h2 : ∀ x : Fin n, (Quotient.mk _ x : Orb (π⁻¹ * finRotate n)) = q := by
-    intro x
-    by_contra h3
-    have h4 := Fintype.card_subtype_lt (p := fun x : Fin n => (Quotient.mk _ x : Orb (π⁻¹ * finRotate n)) = q) h3
-    rw [Fintype.card_fin, ← Nat.card_eq_fintype_card] at h4
-    exact h1 h4
-  have h3 : Subsingleton (Orb (π⁻¹ * finRotate n)) := by
-    refine ⟨fun a b => ?_⟩
-    induction a using Quotient.inductionOn with | _ x
-    induction b using Quotient.inductionOn with | _ y
-    exact (h2 x).trans (h2 y).symm
-  have h4 : Nat.card (Orb (π⁻¹ * finRotate n)) ≤ 1 := Finite.card_le_one_iff_subsingleton.2 h3
-  have h5 : 0 < Nat.card (Orb (finRotate n)) := by
-    induction q using Quotient.inductionOn with | _ x
-    have : Nonempty (Orb (finRotate n)) := ⟨Quotient.mk _ x⟩
-    exact Nat.card_pos
-  have h6 := len_add (π⁻¹ * finRotate n)
-  have h7 := len_add (finRotate n)
-  exact hπ (eq_one_of_len (by omega))
-
-theorem inv_char (f : ℕ → R) : IsChar (inv f) := by
-  have h : ∀ n ≤ 1, inv f n = 1 := by
+  have small1 : ∀ n ≤ 1, invc f n = 1 := by
     intro n hn
-    have hs : Subsingleton (Fin n) := by
-      rw [← Fintype.card_le_one_iff_subsingleton, Fintype.card_fin]
-      exact hn
-    rw [inv_eq, rest_sub _ _ _ (fun π => Subsingleton.elim _ _), sub_zero, unit, if_pos hn]
-  exact ⟨h 0 zero_le_one, h 1 le_rfl⟩
-
-theorem star_inv (f : ℕ → R) (hf : IsChar f) : OMA.S_mo_348592.star f (inv f) = unit R := by
+    have : Subsingleton (Fin n) := Fin.subsingleton_iff_le_one.2 hn
+    rw [invc, Finset.sum_eq_zero]
+    · simp [unit, hn]
+    · intro π _
+      rw [if_neg]
+      intro h
+      exact h.1 (Subsingleton.elim _ _)
+  have h0 := small1 0 (by omega)
+  refine ⟨invc f, ⟨h0, small1 1 le_rfl⟩, ?_⟩
   funext n
-  rcases Nat.eq_zero_or_pos n with rfl | hn
-  · rw [star_zero]
-    simp [unit]
-  · have h1 : rest (mult f) (mult (inv f)) (finRotate n) =
-        rest (mult f) (mult (fun k => if k < n then inv f k else 0)) (finRotate n) := by
-      refine rest_congr _ _ _ _ (fun π hπ hc => ?_)
-      unfold mult
-      refine Finset.prod_congr rfl (fun q _ => ?_)
-      beta_reduce
-      rw [if_pos (size_lt hπ hc q)]
-    unfold OMA.S_mo_348592.star
-    rw [conv_rest, mult_one f hf.2, one_mul, mult_rot _ hn, h1]
-    linear_combination inv_eq f n
+  have key := invc.eq_1 f n
+  have split : ∀ F : Perm (Fin n) → R, ∑ π, F π = F 1 + ∑ π ∈ Finset.univ.erase 1, F π :=
+    fun F => (Finset.add_sum_erase _ _ (Finset.mem_univ _)).symm
+  have : star f (invc f) n = invc f n + ∑ π : Perm (Fin n), if π ≠ 1 ∧ len π + len (π⁻¹ * finRotate n) = len (finRotate n) then
+    mult f π * mult (fun k => if h : k < n then invc f k else 0) (π⁻¹ * finRotate n) else 0 := by
+    unfold OMA.S_mo_348592.star conv
+    refine Eq.trans ?_ ((split (fun π => if len π + len (π⁻¹ * finRotate n) = len (finRotate n) then
+      mult f π * mult (invc f) (π⁻¹ * finRotate n) else 0)).trans ?_)
+    · exact Finset.sum_congr (by ext; simp) fun _ _ => rfl
+    refine congrArg₂ (fun a b : R => a + b) ?_ ?_
+    · beta_reduce
+      rw [inv_one, one_mul, len_one, if_pos (by simp), mult_one, mult_rot _ h0, hf.2]
+      simp
+    · refine Eq.trans ?_ (Finset.sum_erase Finset.univ (a := (1 : Perm (Fin n))) ?_)
+      · refine Finset.sum_congr rfl fun π hπ => ?_
+        have hπ : π ≠ 1 := (Finset.mem_erase.1 hπ).1
+        by_cases hl : len π + len (π⁻¹ * finRotate n) = len (finRotate n)
+        · rw [if_pos hl, if_pos ⟨hπ, hl⟩, mult_lt _ _ n _ π hπ hl]
+          intro k hk
+          simp [hk]
+        · rw [if_neg hl, if_neg (fun h => hl h.2)]
+      · exact if_neg (fun h => h.1 rfl)
+  rw [this]
+  nth_rewrite 1 [key]
+  convert sub_add_cancel _ _
 
-end OMA.P348592
+end OMA_Helpers
 
+open OMA.S_mo_348592 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_348592.main := by
   intro R _
-  have key : ∀ (f g : ℕ → R) (n : ℕ), conv (mult f) (mult g) = (mult (OMA.S_mo_348592.star f g) : Equiv.Perm (Fin n) → R) :=
-    fun f g n => funext fun σ => OMA.P348592.conv_mult f g _ (Fin n) σ rfl
-  refine ⟨fun f g α _ σ => OMA.P348592.conv_mult f g _ α σ rfl, fun f g h => ?_, fun f g => ?_, fun f g hf hg => ?_,
-    ⟨OMA.P348592.unit_char, OMA.P348592.star_unit⟩,
-    fun f hf => ⟨OMA.P348592.inv f, OMA.P348592.inv_char f, OMA.P348592.star_inv f hf⟩⟩
-  · funext n
-    show conv (mult (OMA.S_mo_348592.star f g)) (mult h) (finRotate n) = conv (mult f) (mult (OMA.S_mo_348592.star g h)) (finRotate n)
-    rw [← key, ← key, OMA.P348592.conv_assoc]
-  · funext n
-    exact OMA.P348592.conv_comm f g (finRotate n)
-  · exact ⟨OMA.P348592.star_zero f g, by rw [OMA.P348592.star_one, hf.2, hg.2, mul_one]⟩
+  refine ⟨fun f g α _ σ => conv_mult f g σ, ?_, ?_, ?_, ⟨⟨by simp [unit], by simp [unit]⟩, fun f hf => star_unit f hf.1⟩,
+    fun f hf => inv_ex f hf⟩
+  · intro f g h
+    funext n
+    have e1 : (mult (star f g) : Equiv.Perm (Fin n) → R) = conv (mult f) (mult g) :=
+      funext fun σ => (conv_mult f g σ).symm
+    have e2 : (mult (star g h) : Equiv.Perm (Fin n) → R) = conv (mult g) (mult h) :=
+      funext fun σ => (conv_mult g h σ).symm
+    change conv (mult (star f g)) (mult h) (finRotate n) = conv (mult f) (mult (star g h)) (finRotate n)
+    rw [e1, e2, conv_assoc]
+  · intro f g
+    funext n
+    exact conv_comm f g _
+  · intro f g hf hg
+    constructor
+    · rw [star_sub f g 0 (by omega)]; simp
+    · rw [star_sub f g 1 le_rfl, hf.2, hg.2]; simp

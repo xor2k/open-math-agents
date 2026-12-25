@@ -1,237 +1,186 @@
 import OMAStatements.S_mo_348443
+import Mathlib
 
+namespace OMA_Helpers
 open OMA.S_mo_348443
 
-namespace OMA.P348443
+/-- Pairs of a group element and a commuting tuple centralised by it. -/
+abbrev Q (p n : ℕ) (G : Type) [Group G] : Type :=
+  {x : G × (Fin n → G) // x.2 ∈ PTuple p n G ∧ ∀ i, Commute x.1 (x.2 i)}
 
-section
-variable (p n : ℕ) (G : Type) [Group G]
+lemma conj_mem {p n : ℕ} {G : Type} [Group G] (g : G) {t : Fin n → G} (ht : t ∈ PTuple p n G) :
+    (fun i => g * t i * g⁻¹) ∈ PTuple p n G := by
+  refine ⟨fun i j => ?_, fun i => ?_⟩
+  · have h := (ht.1 i j).map (MulAut.conj g).toMonoidHom
+    simpa using h
+  · obtain ⟨k, hk⟩ := ht.2 i
+    exact ⟨k, by rw [conj_pow, hk]; simp⟩
 
-instance act : MulAction G (PTuple p n G) where
-  smul g t := ⟨fun i => g * t.1 i * g⁻¹, by
-    refine ⟨fun i j => ?_, fun i => ?_⟩
-    · have h := (t.2.1 i j).eq
-      change g * t.1 i * g⁻¹ * (g * t.1 j * g⁻¹) = g * t.1 j * g⁻¹ * (g * t.1 i * g⁻¹)
-      calc _ = g * (t.1 i * t.1 j) * g⁻¹ := by group
-        _ = g * (t.1 j * t.1 i) * g⁻¹ := by rw [h]
-        _ = _ := by group
-    · obtain ⟨k, hk⟩ := t.2.2 i
-      refine ⟨k, ?_⟩
-      change (g * t.1 i * g⁻¹) ^ p ^ k = 1
-      rw [conj_pow, hk]; group⟩
-  one_smul t := Subtype.ext (funext fun i => by change 1 * t.1 i * 1⁻¹ = t.1 i; group)
+/-- Conjugation action. -/
+def act (p n : ℕ) (G : Type) [Group G] : MulAction G (PTuple p n G) where
+  smul g t := ⟨fun i => g * t.1 i * g⁻¹, conj_mem g t.2⟩
+  one_smul t := Subtype.ext (funext fun i => by
+    show 1 * t.1 i * 1⁻¹ = t.1 i
+    simp)
   mul_smul g h t := Subtype.ext (funext fun i => by
-    change g * h * t.1 i * (g * h)⁻¹ = g * (h * t.1 i * h⁻¹) * g⁻¹; group)
+    show (g * h) * t.1 i * (g * h)⁻¹ = g * (h * t.1 i * h⁻¹) * g⁻¹
+    group)
 
-theorem smul_val (g : G) (t : PTuple p n G) (i : Fin n) : (g • t).1 i = g * t.1 i * g⁻¹ := rfl
+lemma chi_mul (p n : ℕ) (G : Type) [Group G] :
+    chi p n G * Nat.card G = Nat.card (Q p n G) := by
+  letI := act p n G
+  have e := MulAction.sigmaFixedByEquivOrbitsProdGroup G (PTuple p n G)
+  have h1 : chi p n G = Nat.card (Quotient (MulAction.orbitRel G (PTuple p n G))) := by
+    refine Nat.card_congr (Quotient.congr (Equiv.refl _) fun a b => ?_)
+    constructor
+    · rintro ⟨g, hg⟩
+      refine (MulAction.orbitRel G (PTuple p n G)).symm ?_
+      exact ⟨g, Subtype.ext (funext fun i => (hg i).symm)⟩
+    · intro h
+      obtain ⟨g, hg⟩ := (MulAction.orbitRel G (PTuple p n G)).symm h
+      exact ⟨g, fun i => (congrFun (congrArg Subtype.val hg) i).symm⟩
+  rw [h1, ← Nat.card_prod, ← Nat.card_congr e]
+  have key : ∀ (g : G) (t : PTuple p n G), g • t = t ↔ ∀ i, Commute g (t.1 i) := by
+    intro g t
+    constructor
+    · intro h i
+      have := congrFun (congrArg Subtype.val h) i
+      exact mul_inv_eq_iff_eq_mul.1 this
+    · intro h
+      exact Subtype.ext (funext fun i => mul_inv_eq_iff_eq_mul.2 (h i))
+  exact Nat.card_congr
+    { toFun := fun x => ⟨(x.1, x.2.1.1), x.2.1.2, (key _ _).1 x.2.2⟩
+      invFun := fun x => ⟨x.1.1, ⟨⟨x.1.2, x.2.1⟩, (key _ _).2 x.2.2⟩⟩
+      left_inv := fun _ => rfl
+      right_inv := fun _ => rfl }
 
-/-- pairs of a commuting `p`-power tuple and an element commuting with it -/
-abbrev Pairs : Type := {q : G × PTuple p n G // ∀ i, Commute q.1 (q.2.1 i)}
+lemma cons_mem {p n : ℕ} {G : Type} [Group G] {g : G} {t : Fin n → G}
+    (hg : ∃ k : ℕ, g ^ p ^ k = 1) (ht : t ∈ PTuple p n G) (hc : ∀ i, Commute g (t i)) :
+    (Fin.cons g t : Fin (n + 1) → G) ∈ PTuple p (n + 1) G := by
+  refine ⟨fun i j => ?_, fun i => ?_⟩
+  · refine Fin.cases ?_ (fun i => ?_) i <;> refine Fin.cases ?_ (fun j => ?_) j
+    · exact Commute.refl _
+    · simpa using hc j
+    · simpa using (hc i).symm
+    · simpa using ht.1 i j
+  · refine Fin.cases ?_ (fun i => ?_) i
+    · simpa using hg
+    · simpa using ht.2 i
 
-theorem chi_eq : chi p n G = Nat.card (MulAction.orbitRel.Quotient G (PTuple p n G)) := by
-  refine Nat.card_congr (Quotient.congr (Equiv.refl _) fun s t => ?_)
-  change (∃ g : G, ∀ i, t.1 i = g * s.1 i * g⁻¹) ↔ (MulAction.orbitRel G (PTuple p n G)) s t
-  rw [MulAction.orbitRel_apply]
+lemma card_Q_pgroup (p n : ℕ) (G : Type) [Group G] (hG : IsPGroup p G) :
+    Nat.card (Q p n G) = Nat.card (PTuple p (n + 1) G) :=
+  Nat.card_congr
+    { toFun := fun x => ⟨Fin.cons x.1.1 x.1.2, cons_mem (hG _) x.2.1 x.2.2⟩
+      invFun := fun t => ⟨(t.1 0, fun i => t.1 i.succ),
+        ⟨fun i j => t.2.1 _ _, fun i => t.2.2 _⟩, fun i => t.2.1 _ _⟩
+      left_inv := fun x => by simp
+      right_inv := fun t => Subtype.ext (Fin.cons_self_tail t.1) }
+
+/-- Reduction on a circle. -/
+def redEquiv (p n : ℕ) (G : Type) [Group G] :
+    (Σ g : {g : G // ∃ k : ℕ, g ^ p ^ k = 1}, Q p n (Subgroup.centralizer ({g.1} : Set G))) ≃
+      Q p (n + 1) G where
+  toFun x := ⟨(x.2.1.1.1, Fin.cons x.1.1 fun i => (x.2.1.2 i).1),
+    cons_mem x.1.2 ⟨fun i j => congrArg Subtype.val (x.2.2.1.1 i j), fun i => by
+      obtain ⟨k, hk⟩ := x.2.2.1.2 i
+      exact ⟨k, congrArg Subtype.val hk⟩⟩
+      (fun i => (Subgroup.mem_centralizer_singleton_iff.1 (x.2.1.2 i).2).symm), fun i => by
+      refine Fin.cases ?_ (fun i => ?_) i
+      · exact Subgroup.mem_centralizer_singleton_iff.1 x.2.1.1.2
+      · exact congrArg Subtype.val (x.2.2.2 i)⟩
+  invFun y := ⟨⟨y.1.2 0, y.2.1.2 0⟩,
+    ⟨(⟨y.1.1, Subgroup.mem_centralizer_singleton_iff.2 (y.2.2 0)⟩,
+      fun i => ⟨y.1.2 i.succ, Subgroup.mem_centralizer_singleton_iff.2 (y.2.1.1 i.succ 0)⟩),
+      ⟨fun i j => Subtype.ext (y.2.1.1 _ _), fun i => by
+        obtain ⟨k, hk⟩ := y.2.1.2 i.succ
+        exact ⟨k, Subtype.ext hk⟩⟩, fun i => Subtype.ext (y.2.2 i.succ)⟩⟩
+  left_inv x := rfl
+  right_inv y := Subtype.ext (Prod.ext rfl (Fin.cons_self_tail y.1.2))
+
+/-- Holonomies. -/
+def hol {p d : ℕ} {G : Type} [Group G] (hG : IsPGroup p G) (f : Flat d G) : PTuple p d G :=
+  ⟨fun i => f (Pi.mulSingle i (Multiplicative.ofAdd 1)),
+    fun _ _ => (Commute.all _ _).map f, fun _ => hG _⟩
+
+lemma hol_bij {p d : ℕ} {G : Type} [Group G] (hG : IsPGroup p G) :
+    Function.Bijective (hol (d := d) hG) := by
   constructor
-  · rintro ⟨g, h⟩
-    refine ⟨g⁻¹, Subtype.ext (funext fun i => ?_)⟩
-    change g⁻¹ * t.1 i * g⁻¹⁻¹ = s.1 i
-    rw [h i]; group
-  · rintro ⟨g, h⟩
-    refine ⟨g⁻¹, fun i => ?_⟩
-    have : g * t.1 i * g⁻¹ = s.1 i := congrFun (congrArg Subtype.val h) i
-    rw [← this]; group
-
-theorem burn : chi p n G * Nat.card G = Nat.card (Pairs p n G) := by
-  rw [chi_eq, ← Nat.card_prod]
-  refine Nat.card_congr ((MulAction.sigmaFixedByEquivOrbitsProdGroup G (PTuple p n G)).symm.trans ?_)
-  refine (Equiv.subtypeProdEquivSigmaSubtype
-    (fun (g : G) (t : PTuple p n G) => t ∈ MulAction.fixedBy (PTuple p n G) g)).symm.trans ?_
-  refine Equiv.subtypeEquivRight fun q => ?_
-  rw [MulAction.mem_fixedBy]
-  constructor
-  · intro h i
-    have : q.1 * q.2.1 i * q.1⁻¹ = q.2.1 i := congrFun (congrArg Subtype.val h) i
-    exact mul_inv_eq_iff_eq_mul.1 this
-  · intro h
-    refine Subtype.ext (funext fun i => ?_)
-    exact mul_inv_eq_iff_eq_mul.2 (h i)
-
-/-- the holonomies along the coordinate circles -/
-def hol {d : ℕ} (f : Flat d G) : Fin d → G := fun i => f (Pi.mulSingle i (Multiplicative.ofAdd 1))
-
-theorem hol_comm {d : ℕ} (f : Flat d G) (i j : Fin d) : Commute (hol G f i) (hol G f j) :=
-  (Commute.all (Pi.mulSingle i (Multiplicative.ofAdd (1 : ℤ)) : Fin d → Multiplicative ℤ) _).map f
-
-theorem hol_inj {d : ℕ} : Function.Injective (hol G (d := d)) := by
-  intro f f' h
-  refine MonoidHom.pi_ext fun i x => ?_
-  have e : (f.comp (MonoidHom.mulSingle (fun _ : Fin d => Multiplicative ℤ) i))
-      = (f'.comp (MonoidHom.mulSingle (fun _ : Fin d => Multiplicative ℤ) i)) :=
-    MonoidHom.ext_mint (congrFun h i)
-  exact DFunLike.congr_fun e x
-
-theorem hol_surj {d : ℕ} (t : Fin d → G) (ht : ∀ i j, Commute (t i) (t j)) : ∃ f : Flat d G, hol G f = t := by
-  refine ⟨MonoidHom.noncommPiCoprod (fun i => zpowersHom G (t i)) ?_, funext fun i => ?_⟩
-  · intro i j _ x y
-    exact (ht i j).zpow_zpow _ _
-  · unfold hol
-    refine (MonoidHom.noncommPiCoprod_mulSingle (N := fun _ : Fin d => Multiplicative ℤ) _ i _).trans ?_
+  · intro f g h
+    refine MonoidHom.pi_ext fun i x => ?_
+    have h1 : (f.comp (MonoidHom.mulSingle (fun _ : Fin d => Multiplicative ℤ) i)) =
+        g.comp (MonoidHom.mulSingle (fun _ : Fin d => Multiplicative ℤ) i) :=
+      MonoidHom.ext_mint (congrFun (congrArg Subtype.val h) i)
+    exact DFunLike.congr_fun h1 x
+  · intro t
+    have hc : Pairwise fun i j => ∀ x y, Commute (zpowersHom G (t.1 i) x) (zpowersHom G (t.1 j) y) :=
+      fun i j _ x y => by
+        simp only [zpowersHom_apply]
+        exact (t.2.1 i j).zpow_zpow _ _
+    refine ⟨MonoidHom.noncommPiCoprod (fun i => zpowersHom G (t.1 i)) hc, Subtype.ext (funext fun i => ?_)⟩
+    show MonoidHom.noncommPiCoprod (fun i => zpowersHom G (t.1 i)) hc (Pi.mulSingle i _) = _
+    rw [MonoidHom.noncommPiCoprod_mulSingle]
     simp
 
-variable {p n G}
+lemma finrank_states (p n : ℕ) (G : Type) [Group G] [Finite G] (hG : IsPGroup p G) :
+    Module.finrank ℂ (States n G) = chi p n G := by
+  classical
+  let q : Flat n G → Quotient (conjSetoid p n G) := fun f => Quotient.mk _ (hol hG f)
+  have hq : Function.Surjective q := Quotient.mk_surjective.comp (hol_bij hG).2
+  have hr : States n G = LinearMap.range (LinearMap.funLeft ℂ ℂ q) := by
+    ext ψ
+    constructor
+    · intro h
+      have hf : ∀ a b, q a = q b → ψ a = ψ b := by
+        intro a b hab
+        obtain ⟨g, hg⟩ := Quotient.exact hab
+        have : b = (MulAut.conj g).toMonoidHom.comp a :=
+          (hol_bij hG).1 (Subtype.ext (funext hg))
+        rw [this]
+        exact (h g a).symm
+      refine ⟨fun x => ψ (Function.surjInv hq x), funext fun f => ?_⟩
+      exact hf _ _ (Function.surjInv_eq hq _)
+    · rintro ⟨φ, rfl⟩ g f
+      have hs : (conjSetoid p n G).r (hol hG f)
+          (hol hG ((MulAut.conj g).toMonoidHom.comp f)) := ⟨g, fun i => rfl⟩
+      have hs' : q f = q ((MulAut.conj g).toMonoidHom.comp f) :=
+        Quotient.sound (s := conjSetoid p n G) hs
+      exact (congrArg φ hs').symm
+  haveI : Finite (Quotient (conjSetoid p n G)) := inferInstance
+  letI := Fintype.ofFinite (Quotient (conjSetoid p n G))
+  rw [hr, LinearMap.finrank_range_of_inj (LinearMap.funLeft_injective_of_surjective ℂ ℂ q hq),
+    Module.finrank_fintype_fun_eq_card, chi, Nat.card_eq_fintype_card]
 
-/-- for a `p`-group gauge fields are the same as commuting tuples -/
-noncomputable def flatEquiv (hG : IsPGroup p G) (d : ℕ) : Flat d G ≃ PTuple p d G :=
-  Equiv.ofBijective (fun f => ⟨hol G f, hol_comm G f, fun i => hG _⟩)
-    ⟨fun _ _ h => hol_inj G (congrArg Subtype.val h), fun t => by
-      obtain ⟨f, hf⟩ := hol_surj G t.1 t.2.1
-      exact ⟨f, Subtype.ext hf⟩⟩
+end OMA_Helpers
 
-theorem flatEquiv_val (hG : IsPGroup p G) (d : ℕ) (f : Flat d G) : (flatEquiv hG d f).1 = hol G f := rfl
-
-/-- a tuple of length `n + 1` is an element commuting with a tuple of length `n` -/
-def consEquiv (hG : IsPGroup p G) : Pairs p n G ≃ PTuple p (n + 1) G where
-  toFun q := ⟨Fin.cons q.1.1 q.1.2.1, by
-    refine ⟨fun i j => ?_, fun i => hG _⟩
-    refine Fin.cases ?_ (fun i => ?_) i <;> refine Fin.cases ?_ (fun j => ?_) j
-    · exact Commute.refl _
-    · exact q.2 j
-    · exact (q.2 i).symm
-    · exact q.1.2.2.1 i j⟩
-  invFun t := ⟨(t.1 0, ⟨fun i => t.1 i.succ, fun i j => t.2.1 _ _, fun i => t.2.2 _⟩), fun i => t.2.1 _ _⟩
-  left_inv q := rfl
-  right_inv t := Subtype.ext (funext fun i => by refine Fin.cases ?_ (fun i => ?_) i <;> rfl)
-
-theorem partition [Finite G] (hG : IsPGroup p G) : (chi p n G : ℚ) = Z (n + 1) G := by
-  have h := burn p n G
-  rw [Nat.card_congr ((consEquiv hG).trans (flatEquiv hG (n + 1)).symm)] at h
-  have h0 : (Nat.card G : ℚ) ≠ 0 := by exact_mod_cast Nat.card_pos.ne'
-  rw [Z, eq_div_iff h0]
-  exact_mod_cast h
-
-/-- gauge equivalence of framed gauge fields -/
-def flatSetoid (d : ℕ) (G : Type) [Group G] : Setoid (Flat d G) where
-  r f f' := ∃ g : G, f' = (MulAut.conj g).toMonoidHom.comp f
-  iseqv := by
-    refine ⟨fun f => ⟨1, ?_⟩, ?_, ?_⟩
-    · ext x; simp
-    · rintro f _ ⟨g, rfl⟩
-      refine ⟨g⁻¹, ?_⟩
-      ext x; simp [mul_assoc]
-    · rintro f _ _ ⟨g, rfl⟩ ⟨g', rfl⟩
-      refine ⟨g' * g, ?_⟩
-      ext x; simp [mul_assoc]
-
-noncomputable def statesEquiv (d : ℕ) (G : Type) [Group G] :
-    (Quotient (flatSetoid d G) → ℂ) ≃ₗ[ℂ] States d G where
-  toFun φ := ⟨fun f => φ (Quotient.mk (flatSetoid d G) f), fun g f =>
-    congrArg φ (Quotient.sound (s := flatSetoid d G) ((flatSetoid d G).symm ⟨g, rfl⟩))⟩
-  map_add' _ _ := rfl
-  map_smul' _ _ := rfl
-  invFun ψ := Quotient.lift (s := flatSetoid d G) ψ.1 (by
-    rintro f _ ⟨g, rfl⟩
-    exact (ψ.2 g f).symm)
-  left_inv φ := funext fun q => Quotient.inductionOn q fun _ => rfl
-  right_inv _ := rfl
-
-theorem states [Finite G] (hG : IsPGroup p G) : Module.finrank ℂ (States n G) = chi p n G := by
-  haveI : Finite (Flat n G) := Finite.of_equiv _ (flatEquiv hG n).symm
-  haveI : Finite (Quotient (flatSetoid n G)) := inferInstance
-  haveI := Fintype.ofFinite (Quotient (flatSetoid n G))
-  rw [← (statesEquiv n G).finrank_eq, Module.finrank_fintype_fun_eq_card, ← Nat.card_eq_fintype_card]
-  refine Nat.card_congr (Quotient.congr (flatEquiv hG n) fun f f' => ?_)
-  change (∃ g : G, f' = (MulAut.conj g).toMonoidHom.comp f) ↔ ∃ g : G, ∀ i, hol G f' i = g * hol G f i * g⁻¹
-  refine exists_congr fun g => ⟨?_, fun h => hol_inj G (funext h)⟩
-  rintro rfl i
-  rfl
-
-theorem abel [Finite G] (hG : IsPGroup p G) (hc : ∀ a b : G, a * b = b * a) : chi p n G = Nat.card G ^ n := by
-  have e : Nat.card (Fin n → G) = Nat.card G ^ n := by rw [Nat.card_fun, Nat.card_eq_fintype_card (α := Fin n), Fintype.card_fin]
-  rw [← e]
-  symm
-  refine Nat.card_congr (Equiv.ofBijective
-    (fun t : Fin n → G => Quotient.mk (conjSetoid p n G) ⟨t, fun i j => hc _ _, fun i => hG _⟩) ⟨?_, ?_⟩)
-  · intro s t h
-    obtain ⟨g, hg⟩ := Quotient.exact h
-    funext i
-    have : t i = g * s i * g⁻¹ := hg i
-    rw [this, hc g, mul_assoc, mul_inv_cancel, mul_one]
-  · intro q
-    refine Quotient.inductionOn q fun t => ⟨t.1, rfl⟩
-
-theorem zero : chi p 0 G = 1 := by
-  haveI : Subsingleton (PTuple p 0 G) := ⟨fun a b => Subtype.ext (Subsingleton.elim _ _)⟩
-  haveI : Nonempty (PTuple p 0 G) := ⟨⟨fun i => i.elim0, fun i => i.elim0, fun i => i.elim0⟩⟩
-  exact Nat.card_eq_one_iff_unique.2 ⟨inferInstance, Nonempty.map (Quotient.mk _) inferInstance⟩
-
-theorem mem_c {g h : G} : h ∈ Subgroup.centralizer ({g} : Set G) ↔ g * h = h * g := by
-  rw [Subgroup.mem_centralizer_iff]
-  simp
-
-variable (p n G) in
-/-- cutting along a circle with holonomy `g` -/
-def glue : (Σ g : {g : G // ∃ k : ℕ, g ^ p ^ k = 1}, Pairs p n (Subgroup.centralizer ({g.1} : Set G))) →
-    Pairs p (n + 1) G := fun q =>
-  ⟨(q.2.1.1.1, ⟨Fin.cons q.1.1 (fun i => (q.2.1.2.1 i).1), by
-    refine ⟨fun i j => ?_, fun i => ?_⟩
-    · refine Fin.cases ?_ (fun i => ?_) i <;> refine Fin.cases ?_ (fun j => ?_) j
-      · exact Commute.refl _
-      · exact mem_c.1 (q.2.1.2.1 j).2
-      · exact (mem_c.1 (q.2.1.2.1 i).2).symm
-      · exact congrArg Subtype.val (q.2.1.2.2.1 i j).eq
-    · refine Fin.cases ?_ (fun i => ?_) i
-      · exact q.1.2
-      · obtain ⟨k, hk⟩ := q.2.1.2.2.2 i
-        exact ⟨k, congrArg Subtype.val hk⟩⟩), fun i => by
-    refine Fin.cases ?_ (fun i => ?_) i
-    · exact (mem_c.1 q.2.1.1.2).symm
-    · exact congrArg Subtype.val (q.2.2 i).eq⟩
-
-theorem glue_bij : Function.Bijective (glue p n G) := by
-  constructor
-  · rintro ⟨⟨g, hg⟩, ⟨⟨⟨h, hh⟩, ⟨t, ht⟩⟩, hq⟩⟩ ⟨⟨g', hg'⟩, ⟨⟨⟨h', hh'⟩, ⟨t', ht'⟩⟩, hq'⟩⟩ e
-    have e1 := congrArg Subtype.val e
-    have eh : h = h' := congrArg Prod.fst e1
-    have et : (Fin.cons g (fun i => (t i).1) : Fin (n + 1) → G) = Fin.cons g' (fun i => (t' i).1) :=
-      congrArg Subtype.val (congrArg Prod.snd e1)
-    have eg : g = g' := congrFun et 0
-    subst eg
-    subst eh
-    have et' : t = t' := funext fun i => Subtype.ext (congrFun et i.succ)
-    subst et'
-    rfl
-  · rintro ⟨⟨h, t⟩, hq⟩
-    refine ⟨⟨⟨t.1 0, t.2.2 0⟩, ⟨(⟨h, mem_c.2 (hq 0).eq.symm⟩,
-      ⟨fun i => ⟨t.1 i.succ, mem_c.2 (t.2.1 0 i.succ).eq⟩, fun i j => ?_, fun i => ?_⟩), fun i => ?_⟩⟩, ?_⟩
-    · exact Subtype.ext (t.2.1 i.succ j.succ).eq
-    · obtain ⟨k, hk⟩ := t.2.2 i.succ
-      exact ⟨k, Subtype.ext hk⟩
-    · exact Subtype.ext (hq i.succ).eq
-    · refine Subtype.ext (Prod.ext rfl (Subtype.ext (funext fun i => ?_)))
-      refine Fin.cases ?_ (fun i => ?_) i <;> rfl
-
-theorem recursion [Finite G] : (chi p (n + 1) G : ℚ) = ∑ᶠ g : {g : G // ∃ k : ℕ, g ^ p ^ k = 1},
-      ((Nat.card (Subgroup.centralizer ({g.1} : Set G)) : ℚ) / Nat.card G) *
-        chi p n (Subgroup.centralizer ({g.1} : Set G)) := by
-  haveI := Fintype.ofFinite {g : G // ∃ k : ℕ, g ^ p ^ k = 1}
-  have h0 : (Nat.card G : ℚ) ≠ 0 := by exact_mod_cast Nat.card_pos.ne'
-  have h := burn p (n + 1) G
-  rw [← Nat.card_congr (Equiv.ofBijective _ (glue_bij (p := p) (n := n) (G := G))), Nat.card_sigma] at h
-  rw [finsum_eq_sum_of_fintype]
-  have h' : (chi p (n + 1) G : ℚ) * Nat.card G = ∑ g : {g : G // ∃ k : ℕ, g ^ p ^ k = 1},
-      (Nat.card (Pairs p n (Subgroup.centralizer ({g.1} : Set G))) : ℚ) := by exact_mod_cast h
-  rw [← mul_left_inj' h0, h', Finset.sum_mul]
-  refine Finset.sum_congr rfl fun g _ => ?_
-  rw [← burn]
-  push_cast
-  field_simp
-
-end
-
-end OMA.P348443
-
-open OMA.P348443 in
+open OMA.S_mo_348443 OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_348443.main := by
   intro p _ G _ _ n
-  exact ⟨fun hG => ⟨partition hG, states hG⟩, recursion, fun hG hc => abel hG hc, zero⟩
+  have h0 : (Nat.card G : ℚ) ≠ 0 := Nat.cast_ne_zero.2 Nat.card_pos.ne'
+  refine ⟨fun hG => ⟨?_, finrank_states p n G hG⟩, ?_, fun hG hc => ?_, ?_⟩
+  · rw [Z, eq_div_iff h0, Nat.card_congr (Equiv.ofBijective _ (hol_bij (d := n + 1) hG)),
+      ← card_Q_pgroup p n G hG, ← chi_mul]
+    push_cast
+    rfl
+  · classical
+    letI := Fintype.ofFinite {g : G // ∃ k : ℕ, g ^ p ^ k = 1}
+    have h := chi_mul p (n + 1) G
+    rw [← Nat.card_congr (redEquiv p n G), Nat.card_sigma] at h
+    simp only [← chi_mul] at h
+    rw [finsum_eq_sum_of_fintype, ← mul_left_inj' h0, Finset.sum_mul]
+    have h' := congrArg (Nat.cast : ℕ → ℚ) h
+    push_cast at h'
+    rw [h']
+    refine Finset.sum_congr rfl fun g _ => ?_
+    field_simp
+  · have h := chi_mul p n G
+    have e : Nat.card (Q p n G) = Nat.card (G × (Fin n → G)) :=
+      Nat.card_congr (Equiv.subtypeUnivEquiv fun x =>
+        ⟨⟨fun _ _ => hc _ _, fun _ => hG _⟩, fun _ => hc _ _⟩)
+    rw [e, Nat.card_prod, Nat.card_fun, Nat.card_fin, mul_comm] at h
+    exact Nat.eq_of_mul_eq_mul_left Nat.card_pos h
+  · have h := chi_mul p 0 G
+    have e : Nat.card (Q p 0 G) = Nat.card (G × (Fin 0 → G)) :=
+      Nat.card_congr (Equiv.subtypeUnivEquiv fun x =>
+        ⟨⟨fun i => i.elim0, fun i => i.elim0⟩, fun i => i.elim0⟩)
+    rw [e, Nat.card_prod, Nat.card_fun, Nat.card_fin, mul_comm] at h
+    simpa using Nat.eq_of_mul_eq_mul_left Nat.card_pos h

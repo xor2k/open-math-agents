@@ -1,384 +1,282 @@
 import OMAStatements.S_mo_85774
+import Mathlib
 
-/-!
-# The quantum dilogarithm in the canonical cocycle of a quantum Borel subalgebra
+open TensorProduct Module OMA.S_mo_85774
 
-Source: https://mathoverflow.net/questions/85774
-Credit: @Kay0k1
--/
+namespace OMA_Helpers
 
-namespace Mo85774
-
-open OMA.S_mo_85774 TensorProduct Module
-
-section
-
+section one
 variable {K : Type} [Field K]
 
-lemma one_sub_ne {q : K} (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (n : ℕ) : 1 - q ^ (n + 1) ≠ 0 :=
-  sub_ne_zero.2 (hq n).symm
+theorem D_ne {q : K} (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (n : ℕ) :
+    (∏ i ∈ Finset.range n, (1 - q ^ (i + 1))) ≠ 0 :=
+  Finset.prod_ne_zero_iff.mpr fun i _ => sub_ne_zero.mpr (hq i).symm
 
-lemma coeff_dilog (q : K) (n : ℕ) :
-    PowerSeries.coeff n (dilog q) = (∏ i ∈ Finset.range n, (1 - q ^ (i + 1)))⁻¹ := by
-  rw [dilog, PowerSeries.coeff_mk]
-
-lemma coeff_dilog_succ {q : K} (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (n : ℕ) :
-    PowerSeries.coeff (n + 1) (dilog q) * (1 - q ^ (n + 1)) = PowerSeries.coeff n (dilog q) := by
-  rw [coeff_dilog, coeff_dilog, Finset.prod_range_succ, mul_inv, mul_assoc,
-    inv_mul_cancel₀ (one_sub_ne hq n), mul_one]
-
-lemma dilog_iff {q : K} (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (f : PowerSeries K) :
-    (PowerSeries.constantCoeff f = 1 ∧ (1 - PowerSeries.X) * f = PowerSeries.rescale q f) ↔
-      f = dilog q := by
+theorem part1 {q : K} (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (f : PowerSeries K) :
+    (PowerSeries.constantCoeff f = 1 ∧
+      (1 - PowerSeries.X) * f = PowerSeries.rescale q f) ↔ f = dilog q := by
   have key : ∀ f : PowerSeries K, (1 - PowerSeries.X) * f = PowerSeries.rescale q f ↔
-      ∀ n, PowerSeries.coeff (n + 1) f * (1 - q ^ (n + 1)) = PowerSeries.coeff n f := by
+      ∀ n, PowerSeries.coeff (n+1) f * (1 - q ^ (n+1)) = PowerSeries.coeff n f := by
     intro f
     rw [PowerSeries.ext_iff]
     constructor
     · intro h n
-      have h1 := h (n + 1)
-      rw [sub_mul, one_mul, map_sub, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_rescale] at h1
-      linear_combination h1
+      have := h (n+1)
+      rw [sub_mul, one_mul, map_sub, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_rescale] at this
+      linear_combination this
     · intro h n
-      rcases n with _ | n
-      · simp [PowerSeries.coeff_rescale, sub_mul]
-      · rw [sub_mul, one_mul, map_sub, PowerSeries.coeff_succ_X_mul, PowerSeries.coeff_rescale]
+      rw [sub_mul, one_mul, map_sub, PowerSeries.coeff_rescale]
+      cases n with
+      | zero => simp
+      | succ n =>
+        rw [PowerSeries.coeff_succ_X_mul]
         linear_combination h n
+  rw [key]
   constructor
-  · rintro ⟨h0, h1⟩
-    rw [key] at h1
+  · rintro ⟨h0, h⟩
     ext n
     induction n with
-    | zero => simpa [coeff_dilog] using h0
+    | zero => simpa [dilog] using h0
     | succ n ih =>
-      apply mul_right_cancel₀ (one_sub_ne hq n)
-      rw [h1, coeff_dilog_succ hq, ih]
+      have h1 : (1 - q ^ (n+1)) ≠ 0 := sub_ne_zero.mpr (hq n).symm
+      apply mul_right_cancel₀ h1
+      rw [h n, ih]
+      simp only [dilog, PowerSeries.coeff_mk, Finset.prod_range_succ, mul_inv]
+      rw [mul_assoc, inv_mul_cancel₀ h1, mul_one]
   · rintro rfl
-    refine ⟨?_, (key _).2 (coeff_dilog_succ hq)⟩
-    rw [← PowerSeries.coeff_zero_eq_constantCoeff_apply, coeff_dilog]
-    simp
+    refine ⟨by rw [← PowerSeries.coeff_zero_eq_constantCoeff_apply]; simp [dilog], fun n => ?_⟩
+    have h1 : (1 - q ^ (n+1)) ≠ 0 := sub_ne_zero.mpr (hq n).symm
+    simp only [dilog, PowerSeries.coeff_mk, Finset.prod_range_succ, mul_inv]
+    rw [mul_assoc, inv_mul_cancel₀ h1, mul_one]
+end one
 
-end
+section two
+variable (K : Type) [Field K] (H : Type) [Ring H] [Bialgebra K H]
 
-/-! ### The pentagon equation -/
+theorem fusion_tmul (a b : H) :
+    fusion K H (a ⊗ₜ b) = Coalgebra.comul (R := K) a * ((1 : H) ⊗ₜ[K] b) := by
+  simp [fusion]
 
-section
-
-variable {K : Type} [Field K] {H : Type} [Ring H] [Bialgebra K H]
-
-lemma fusion_tmul (a b : H) :
-    fusion K H (a ⊗ₜ b) = Coalgebra.comul (R := K) a * ((1 : H) ⊗ₜ[K] b) := rfl
-
-/-- `u ⊗ v ↦ u ⊗ v z`, as a linear map in `u ⊗ v`. -/
-noncomputable def rmul (z : H) : H ⊗[K] H →ₗ[K] H ⊗[K] H := (LinearMap.mulRight K z).lTensor H
-
-lemma fusion_eq (a b : H) : fusion K H (a ⊗ₜ b) = rmul b (Coalgebra.comul (R := K) a) := by
-  rw [fusion_tmul]
-  induction Coalgebra.comul (R := K) a using TensorProduct.induction_on with
+theorem L1 (u : H ⊗[K] H) (b c : H) :
+    V₂₃ K H (TensorProduct.assoc K H H H ((u * ((1 : H) ⊗ₜ[K] b)) ⊗ₜ c)) =
+      (Coalgebra.comul (R := K) (A := H)).lTensor H u * ((1 : H) ⊗ₜ[K] fusion K H (b ⊗ₜ c)) := by
+  induction u with
   | zero => simp
-  | tmul u v => simp [rmul]
-  | add s t hs ht => rw [add_mul, hs, ht, map_add]
+  | add u v hu hv => simp only [add_mul, add_tmul, map_add, hu, hv]
+  | tmul a d =>
+    simp [V₂₃, fusion_tmul, Algebra.TensorProduct.tmul_mul_tmul, mul_assoc]
 
-lemma V12_tmul (a b c : H) : V₁₂ K H (a ⊗ₜ (b ⊗ₜ c)) =
-    TensorProduct.assoc K H H H (fusion K H (a ⊗ₜ b) ⊗ₜ c) := rfl
+theorem L2a (v : H ⊗[K] H) (b c d : H) :
+    TensorProduct.assoc K H H H ((v * ((1 : H) ⊗ₜ[K] b)) ⊗ₜ (d * c)) =
+      TensorProduct.assoc K H H H (v ⊗ₜ d) * ((1 : H) ⊗ₜ[K] (b ⊗ₜ[K] c)) := by
+  induction v with
+  | zero => simp
+  | add u v hu hv => simp only [add_mul, add_tmul, map_add, hu, hv]
+  | tmul a e => simp [Algebra.TensorProduct.tmul_mul_tmul]
 
-lemma V23_tmul (a : H) (t : H ⊗[K] H) : V₂₃ K H (a ⊗ₜ t) = a ⊗ₜ fusion K H t := rfl
+theorem L2 (u : H ⊗[K] H) (b c : H) :
+    V₁₂ K H (swap₂₃ K H (TensorProduct.assoc K H H H ((u * ((1 : H) ⊗ₜ[K] c)) ⊗ₜ b))) =
+      TensorProduct.assoc K H H H ((Coalgebra.comul (R := K) (A := H)).rTensor H u) *
+        ((1 : H) ⊗ₜ[K] (b ⊗ₜ[K] c)) := by
+  induction u with
+  | zero => simp
+  | add u v hu hv => simp only [add_mul, add_tmul, map_add, hu, hv]
+  | tmul a d =>
+    simp [V₁₂, swap₂₃, fusion_tmul, Algebra.TensorProduct.tmul_mul_tmul, L2a]
 
-lemma pentagon : V₂₃ K H ∘ₗ V₁₂ K H = V₁₂ K H ∘ₗ V₁₃ K H ∘ₗ V₂₃ K H := by
-  apply TensorProduct.ext_threefold'
-  intro a b c
-  -- both sides are linear in the coproducts of `a` and `b`
-  let M := H ⊗[K] (H ⊗[K] H)
-  -- multiplication on the right by `1 ⊗ s`
-  have hL : ∀ s : H ⊗[K] H, V₂₃ K H (TensorProduct.assoc K H H H ((s * ((1 : H) ⊗ₜ[K] b)) ⊗ₜ[K] c)) =
-      (Coalgebra.comul (R := K) (A := H)).lTensor H s * ((1 : H) ⊗ₜ[K] fusion K H (b ⊗ₜ c)) := by
-    intro s
-    induction s using TensorProduct.induction_on with
-    | zero => simp
-    | tmul u v =>
-      rw [Algebra.TensorProduct.tmul_mul_tmul, mul_one, TensorProduct.assoc_tmul, V23_tmul,
-        fusion_tmul, fusion_tmul, LinearMap.lTensor_tmul, Algebra.TensorProduct.tmul_mul_tmul, mul_one,
-        Bialgebra.comul_mul, mul_assoc]
-    | add s t hs ht => simp only [add_mul, TensorProduct.add_tmul, map_add, hs, ht]
-  have hR : ∀ t : H ⊗[K] H, V₁₂ K H (V₁₃ K H (a ⊗ₜ t)) =
-      TensorProduct.assoc K H H H ((Coalgebra.comul (R := K) (A := H)).rTensor H (Coalgebra.comul a)) *
-        ((1 : H) ⊗ₜ[K] t) := by
-    intro t
-    induction t using TensorProduct.induction_on with
-    | zero => simp
-    | add s t hs ht => simp only [TensorProduct.tmul_add, map_add, mul_add, hs, ht]
-    | tmul b c =>
-      have h1 : V₁₃ K H (a ⊗ₜ (b ⊗ₜ c)) =
-          swap₂₃ K H (TensorProduct.assoc K H H H (fusion K H (a ⊗ₜ c) ⊗ₜ b)) := rfl
-      rw [h1, fusion_tmul]
-      induction Coalgebra.comul (R := K) a using TensorProduct.induction_on with
-      | zero => simp
-      | add s t hs ht => simp only [add_mul, TensorProduct.add_tmul, map_add, hs, ht]
-      | tmul u v =>
-        have h2 : swap₂₃ K H (TensorProduct.assoc K H H H
-            ((u ⊗ₜ[K] v * ((1 : H) ⊗ₜ[K] c)) ⊗ₜ b)) = u ⊗ₜ (b ⊗ₜ (v * c)) := by
-          rw [Algebra.TensorProduct.tmul_mul_tmul, mul_one]
-          rfl
-        rw [h2, V12_tmul, fusion_tmul, LinearMap.rTensor_tmul]
-        induction Coalgebra.comul (R := K) u using TensorProduct.induction_on with
-        | zero => simp
-        | add s t hs ht => simp only [add_mul, TensorProduct.add_tmul, map_add, hs, ht]
-        | tmul p r =>
-          simp only [Algebra.TensorProduct.tmul_mul_tmul, mul_one, TensorProduct.assoc_tmul]
-  rw [LinearMap.comp_apply, LinearMap.comp_apply, LinearMap.comp_apply, V12_tmul, fusion_tmul, hL,
-    V23_tmul, hR, Coalgebra.coassoc_apply]
+theorem L3 (a : H) (w : H ⊗[K] H) :
+    V₁₂ K H (V₁₃ K H (a ⊗ₜ w)) =
+      TensorProduct.assoc K H H H ((Coalgebra.comul (R := K) (A := H)).rTensor H
+        (Coalgebra.comul (R := K) a)) * ((1 : H) ⊗ₜ[K] w) := by
+  induction w with
+  | zero => simp
+  | add u v hu hv => simp only [tmul_add, mul_add, map_add, hu, hv]
+  | tmul b c =>
+    rw [← L2]
+    simp [V₁₃, V₁₂, swap₂₃, fusion_tmul]
 
-end
+theorem part2 : V₂₃ K H ∘ₗ V₁₂ K H = V₁₂ K H ∘ₗ V₁₃ K H ∘ₗ V₂₃ K H := by
+  apply TensorProduct.ext'
+  intro a w
+  induction w with
+  | zero => simp
+  | add u v hu hv => simp only [tmul_add, map_add, hu, hv]
+  | tmul b c =>
+    have h1 : V₁₂ K H (a ⊗ₜ (b ⊗ₜ c)) = TensorProduct.assoc K H H H
+        ((Coalgebra.comul (R := K) a * ((1 : H) ⊗ₜ[K] b)) ⊗ₜ c) := by
+      simp [V₁₂, fusion_tmul]
+    have h2 : V₂₃ K H (a ⊗ₜ (b ⊗ₜ c)) = a ⊗ₜ fusion K H (b ⊗ₜ c) := by simp [V₂₃]
+    simp only [LinearMap.comp_apply]
+    rw [h1, h2, L1, L3, Coalgebra.coassoc_apply]
+end two
 
-/-! ### The formula in the quantum Borel bialgebra -/
-
-section
-
+section four
 variable {K : Type} [Field K] {q : K} {H : Type} [Ring H] [Bialgebra K H] (B : QuantumBorel q H)
 
-omit B in
-lemma tm (a b c d : H) : (a ⊗ₜ[K] b) * (c ⊗ₜ[K] d) = (a * c) ⊗ₜ[K] (b * d) :=
-  Algebra.TensorProduct.tmul_mul_tmul a c b d
+theorem comul_zpow (j : ℤ) : Coalgebra.comul (R := K) ((B.g ^ j : Hˣ) : H) =
+    ((B.g ^ j : Hˣ) : H) ⊗ₜ[K] ((B.g ^ j : Hˣ) : H) := by
+  let f2 : Hˣ →* (H ⊗[K] H)ˣ :=
+    { toFun := fun u => ⟨(u : H) ⊗ₜ (u : H), ((u⁻¹ : Hˣ) : H) ⊗ₜ ((u⁻¹ : Hˣ) : H),
+        by simp [Algebra.TensorProduct.one_def], by simp [Algebra.TensorProduct.one_def]⟩
+      map_one' := by ext; simp [Algebra.TensorProduct.one_def]
+      map_mul' := fun u v => by ext; simp }
+  have h : Units.map (Bialgebra.comulAlgHom K H : H →* H ⊗[K] H) B.g = f2 B.g := by
+    ext; exact B.comul_g
+  have h2 : Units.map (Bialgebra.comulAlgHom K H : H →* H ⊗[K] H) (B.g ^ j) = f2 (B.g ^ j) := by
+    rw [map_zpow, map_zpow, h]
+  exact congrArg Units.val h2
 
-lemma tm_smul (r : K) (a b c d : H) :
-    (a ⊗ₜ[K] b) * (r • (c ⊗ₜ[K] d)) = r • ((a * c) ⊗ₜ[K] (b * d)) :=
-  (mul_smul_comm r _ _).trans (congrArg (r • ·) (tm a b c d))
+/-- coefficient -/
+noncomputable def c (q : K) (m n : ℕ) : K :=
+  (∏ i ∈ Finset.range n, (1 - q ^ (i + 1)))⁻¹ * ∏ i ∈ Finset.range n, (1 - q ^ (m - i))
 
-lemma smul_tm (r : K) (a b c d : H) :
-    (r • (a ⊗ₜ[K] b)) * (c ⊗ₜ[K] d) = r • ((a * c) ⊗ₜ[K] (b * d)) :=
-  (smul_mul_assoc r _ _).trans (congrArg (r • ·) (tm a b c d))
+theorem P_zero {m n : ℕ} (h : m < n) : ∏ i ∈ Finset.range n, (1 - q ^ (m - i)) = 0 :=
+  Finset.prod_eq_zero (Finset.mem_range.mpr h) (by simp)
 
-/-- The products `(1 - q ^ m) (1 - q ^ (m - 1)) ⋯` with `n` factors. -/
-def fall (q : K) (m n : ℕ) : K := ∏ i ∈ Finset.range n, (1 - q ^ (m - i))
+theorem c_zero {m n : ℕ} (h : m < n) : c q m n = 0 := by
+  rw [c, P_zero h, mul_zero]
 
-lemma fall_zero_of_lt {m n : ℕ} (h : m < n) : fall q m n = 0 :=
-  Finset.prod_eq_zero (Finset.mem_range.2 h) (by simp)
-
-lemma der_basis (m : ℕ) (j : ℤ) :
-    B.der (B.basis (m, j)) = (1 - q ^ m) • B.basis (m - 1, j + 1) := by
-  rw [QuantumBorel.der, Basis.constr_basis]
-
-lemma der_pow (m n : ℕ) (j : ℤ) :
-    (B.der ^ n) (B.basis (m, j)) = fall q m n • B.basis (m - n, j + n) := by
-  induction n with
-  | zero => simp [fall]
-  | succ n ih =>
-    rw [pow_succ', Module.End.mul_apply, ih, map_smul, der_basis, smul_smul, fall, fall,
-      Finset.prod_range_succ, Nat.sub_sub]
-    push_cast
-    rw [add_assoc]
-
-lemma arg_pow (n : ℕ) (a b : H) :
-    (B.arg ^ n) (a ⊗ₜ[K] b) = (B.der ^ n) a ⊗ₜ[K] (B.x ^ n * b) := by
-  induction n with
-  | zero => simp
-  | succ n ih =>
-    rw [pow_succ', Module.End.mul_apply, ih, QuantumBorel.arg, TensorProduct.map_tmul,
-      LinearMap.mulLeft_apply, pow_succ', Module.End.mul_apply, pow_succ', mul_assoc]
-
-lemma gauss_basis (m : ℕ) (j : ℤ) (b : H) : B.gauss (B.basis (m, j) ⊗ₜ b) =
-    B.basis (m, j) ⊗ₜ (((B.g ^ j : Hˣ) : H) * b) := by
-  rw [QuantumBorel.gauss, TensorProduct.lift.tmul, Basis.constr_basis]
-  rfl
-
-/-- The `q`-binomial coefficient. -/
-noncomputable def binom (q : K) (m n : ℕ) : K := PowerSeries.coeff n (dilog q) * fall q m n
-
-lemma binom_zero (m : ℕ) : binom q m 0 = 1 := by simp [binom, fall, coeff_dilog]
-
-lemma binom_succ (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) {m n : ℕ} (h : n ≤ m) :
-    binom q (m + 1) (n + 1) = binom q m (n + 1) + q ^ (m - n) * binom q m n := by
-  have h1 : fall q (m + 1) (n + 1) = (1 - q ^ (m + 1)) * fall q m n := by
-    rw [fall, Finset.prod_range_succ', mul_comm]
-    simp only [Nat.sub_zero, Nat.add_sub_add_right, fall]
-  have h2 : fall q m (n + 1) = fall q m n * (1 - q ^ (m - n)) := by
-    rw [fall, Finset.prod_range_succ, fall]
-  have h3 : q ^ (m + 1) = q ^ (m - n) * q ^ (n + 1) := by
-    rw [← pow_add]
-    congr 1
-    omega
-  rw [binom, binom, binom, h1, h2, ← coeff_dilog_succ hq n, h3]
+theorem pascal (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (m n : ℕ) (h : n ≤ m) :
+    c q (m+1) (n+1) = c q m (n+1) + q ^ (m - n) * c q m n := by
+  have h1 : (1 - q ^ (n+1)) ≠ 0 := sub_ne_zero.mpr (hq n).symm
+  have h2 := D_ne hq n
+  have h3 : ∏ i ∈ Finset.range (n+1), (1 - q ^ (m + 1 - i)) =
+      (∏ i ∈ Finset.range n, (1 - q ^ (m - i))) * (1 - q ^ (m+1)) := by
+    rw [Finset.prod_range_succ']; simp
+  have h4 : q ^ (m+1) = q ^ (m-n) * q ^ (n+1) := by rw [← pow_add]; congr 1; omega
+  unfold c
+  rw [h3, Finset.prod_range_succ, Finset.prod_range_succ, h4]
+  field_simp
   ring
 
-lemma g_mul_pow (m : ℕ) : (B.g : H) * B.x ^ m = q ^ m • (B.x ^ m * B.g) := by
-  induction m with
+theorem g_mul_pow (k : ℕ) : (B.g : H) * B.x ^ k = q ^ k • (B.x ^ k * B.g) := by
+  induction k with
   | zero => simp
-  | succ m ih =>
+  | succ k ih =>
     rw [pow_succ, ← mul_assoc, ih, smul_mul_assoc, mul_assoc, B.rel, mul_smul_comm, smul_smul,
-      ← mul_assoc, pow_succ]
+      mul_assoc, pow_succ]
 
-lemma comul_pow (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (m : ℕ) :
-    Coalgebra.comul (R := K) (B.x ^ m) = ∑ n ∈ Finset.range (m + 1),
-      binom q m n • ((B.x ^ (m - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n)) := by
+theorem comul_pow (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (m : ℕ) :
+    Coalgebra.comul (R := K) (B.x ^ m) = ∑ n ∈ Finset.range (m+1),
+      c q m n • ((B.x ^ (m - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n)) := by
   induction m with
-  | zero => simp [binom_zero, Algebra.TensorProduct.one_def]
+  | zero => simp [c, Algebra.TensorProduct.one_def]
   | succ m ih =>
-    rw [pow_succ', Bialgebra.comul_mul, ih, B.comul_x, add_mul, Finset.mul_sum, Finset.mul_sum]
-    have h1 : ∀ n ∈ Finset.range (m + 1), (B.x ⊗ₜ[K] (1 : H)) *
-        (binom q m n • ((B.x ^ (m - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n))) =
-        binom q m n • ((B.x ^ (m + 1 - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n)) := by
-      intro n hn
-      have hn' : m + 1 - n = (m - n) + 1 := by
-        have := Finset.mem_range.1 hn
-        omega
-      refine (tm_smul (K := K) (H := H) _ _ _ _ _).trans ?_
-      rw [one_mul, ← mul_assoc, ← pow_succ', hn']
-    have h2 : ∀ n ∈ Finset.range (m + 1), ((B.g : H) ⊗ₜ[K] B.x) *
-        (binom q m n • ((B.x ^ (m - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n))) =
-        (q ^ (m - n) * binom q m n) • ((B.x ^ (m - n) * (B.g : H) ^ (n + 1)) ⊗ₜ[K] (B.x ^ (n + 1))) := by
-      intro n _
-      refine (tm_smul (K := K) (H := H) _ _ _ _ _).trans ?_
-      rw [← mul_assoc, g_mul_pow, smul_mul_assoc,
-        mul_assoc, ← pow_succ', ← pow_succ', ← TensorProduct.smul_tmul', smul_smul, mul_comm]
-    rw [Finset.sum_congr rfl h1, Finset.sum_congr rfl h2, Finset.sum_range_succ' _ (m + 1)]
-    have h3 : ∀ n ∈ Finset.range (m + 1),
-        binom q (m + 1) (n + 1) •
-          ((B.x ^ (m + 1 - (n + 1)) * (B.g : H) ^ (n + 1)) ⊗ₜ[K] (B.x ^ (n + 1))) =
-        binom q m (n + 1) • ((B.x ^ (m + 1 - (n + 1)) * (B.g : H) ^ (n + 1)) ⊗ₜ[K] (B.x ^ (n + 1))) +
-        (q ^ (m - n) * binom q m n) •
-          ((B.x ^ (m - n) * (B.g : H) ^ (n + 1)) ⊗ₜ[K] (B.x ^ (n + 1))) := by
-      intro n hn
-      rw [binom_succ hq (Nat.lt_succ_iff.1 (Finset.mem_range.1 hn)), add_smul, Nat.add_sub_add_right]
-    rw [Finset.sum_congr rfl h3, Finset.sum_add_distrib]
-    have h4 : ∑ n ∈ Finset.range (m + 1),
-        binom q m n • ((B.x ^ (m + 1 - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n)) =
-        ∑ n ∈ Finset.range (m + 1), binom q m (n + 1) •
-          ((B.x ^ (m + 1 - (n + 1)) * (B.g : H) ^ (n + 1)) ⊗ₜ[K] (B.x ^ (n + 1))) +
-        binom q (m + 1) 0 • ((B.x ^ (m + 1 - 0) * (B.g : H) ^ 0) ⊗ₜ[K] (B.x ^ 0)) := by
-      have h5 : binom q m (m + 1) = 0 := by
-        rw [binom, fall_zero_of_lt (Nat.lt_succ_self m), mul_zero]
-      rw [binom_zero, ← binom_zero (q := q) m, ← Finset.sum_range_succ' (fun n =>
-        binom q m n • ((B.x ^ (m + 1 - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n))) (m + 1),
-        Finset.sum_range_succ _ (m + 1), h5, zero_smul, add_zero]
-    rw [h4]
-    abel
+    rw [pow_succ', Bialgebra.comul_mul, ih, B.comul_x, add_mul, Finset.sum_range_succ' _ (m+1),
+      Finset.mul_sum, Finset.mul_sum]
+    have e1 : ∑ n ∈ Finset.range (m+1), (B.x ⊗ₜ[K] (1:H)) *
+        c q m n • ((B.x ^ (m - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n)) =
+        ∑ n ∈ Finset.range (m+1+1),
+          c q m n • ((B.x ^ (m + 1 - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n)) := by
+      rw [Finset.sum_range_succ _ (m+1), c_zero (Nat.lt_succ_self m), zero_smul, add_zero]
+      refine Finset.sum_congr rfl fun n hn => ?_
+      have : m + 1 - n = (m - n) + 1 := by have := Finset.mem_range.mp hn; omega
+      rw [this, pow_succ', mul_smul_comm, Algebra.TensorProduct.tmul_mul_tmul, one_mul, mul_assoc]
+    have e2 : ∀ n, ((B.g : H) ⊗ₜ[K] B.x) *
+        c q m n • ((B.x ^ (m - n) * (B.g : H) ^ n) ⊗ₜ[K] (B.x ^ n)) =
+        (q ^ (m-n) * c q m n) • ((B.x ^ (m - n) * (B.g : H) ^ (n+1)) ⊗ₜ[K] (B.x ^ (n+1))) := by
+      intro n
+      rw [mul_smul_comm, Algebra.TensorProduct.tmul_mul_tmul, ← mul_assoc, g_mul_pow,
+        smul_mul_assoc, mul_assoc, ← pow_succ', ← pow_succ', ← smul_tmul', smul_smul, mul_comm]
+    rw [e1, Finset.sum_range_succ' _ (m+1), add_right_comm, Finset.sum_congr rfl fun n _ => e2 n,
+      ← Finset.sum_add_distrib]
+    congr 1
+    refine Finset.sum_congr rfl fun n hn => ?_
+    rw [pascal hq m n (by have := Finset.mem_range.mp hn; omega), add_smul,
+      Nat.add_sub_add_right]
 
-/-- The unit `u ⊗ u`. -/
-def dbl : Hˣ →* (H ⊗[K] H)ˣ where
-  toFun u := ⟨(u : H) ⊗ₜ (u : H), ((u⁻¹ : Hˣ) : H) ⊗ₜ ((u⁻¹ : Hˣ) : H), by
-    rw [tm (K := K), Units.mul_inv, Algebra.TensorProduct.one_def], by
-    rw [tm (K := K), Units.inv_mul, Algebra.TensorProduct.one_def]⟩
-  map_one' := Units.ext Algebra.TensorProduct.one_def.symm
-  map_mul' u v := Units.ext (tm _ _ _ _).symm
+theorem arg_pow (m n : ℕ) (j : ℤ) (b : H) :
+    (B.arg ^ n) (B.gauss (B.basis (m, j) ⊗ₜ b)) =
+      (∏ i ∈ Finset.range n, (1 - q ^ (m - i))) •
+        (B.basis (m - n, j + n) ⊗ₜ[K] (B.x ^ n * (((B.g ^ j : Hˣ) : H) * b))) := by
+  induction n with
+  | zero => simp [QuantumBorel.gauss]
+  | succ n ih =>
+    rw [pow_succ', Module.End.mul_apply, ih, map_smul, QuantumBorel.arg, map_tmul,
+      QuantumBorel.der, Basis.constr_basis, ← smul_tmul', smul_smul, Finset.prod_range_succ,
+      LinearMap.mulLeft_apply, ← mul_assoc, ← pow_succ']
+    simp [Nat.sub_sub, add_assoc]
 
-lemma comul_zpow (j : ℤ) : Coalgebra.comul (R := K) ((B.g ^ j : Hˣ) : H) =
-    ((B.g ^ j : Hˣ) : H) ⊗ₜ[K] ((B.g ^ j : Hˣ) : H) := by
-  have h : Units.map ((Bialgebra.comulAlgHom K H : H →ₐ[K] H ⊗[K] H) : H →* H ⊗[K] H) B.g =
-      dbl (K := K) B.g := Units.ext B.comul_g
-  have h1 := congrArg (fun u : (H ⊗[K] H)ˣ => u ^ j) h
-  simp only [← map_zpow] at h1
-  exact congrArg Units.val h1
-
-lemma fusion_basis (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (m : ℕ) (j : ℤ) (b : H) (N : ℕ) (hN : m + 1 ≤ N) :
-    fusion K H (B.basis (m, j) ⊗ₜ b) = ∑ n ∈ Finset.range N,
-      PowerSeries.coeff n (dilog q) • (B.arg ^ n) (B.gauss (B.basis (m, j) ⊗ₜ b)) := by
-  have h1 : ∀ n, PowerSeries.coeff n (dilog q) • (B.arg ^ n) (B.gauss (B.basis (m, j) ⊗ₜ b)) =
-      binom q m n • (B.basis (m - n, j + n) ⊗ₜ[K] (B.x ^ n * (((B.g ^ j : Hˣ) : H) * b))) := by
-    intro n
-    rw [gauss_basis, arg_pow, der_pow, ← TensorProduct.smul_tmul', smul_smul, binom]
-  rw [Finset.sum_congr rfl fun n _ => h1 n,
-    ← Finset.sum_subset (Finset.range_mono hN) (fun n _ hn => by
-      rw [binom, fall_zero_of_lt (by simpa using hn), mul_zero, zero_smul])]
-  rw [fusion_tmul, B.basis_eq, Bialgebra.comul_mul, comul_pow B hq, comul_zpow, Finset.sum_mul,
-    Finset.sum_mul]
-  refine Finset.sum_congr rfl fun n _ => ?_
-  refine ((congrArg (fun z : H ⊗[K] H => z * ((1 : H) ⊗ₜ[K] b))
-    (smul_tm (K := K) (H := H) _ _ _ _ _)).trans (smul_tm (K := K) (H := H) _ _ _ _ _)).trans ?_
-  rw [mul_one, B.basis_eq, mul_assoc, mul_assoc, add_comm j,
-    zpow_add, zpow_natCast, Units.val_mul, Units.val_pow_eq_pow_val]
-
-lemma formula (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (t : H ⊗[K] H) :
-    ∃ N₀ : ℕ, ∀ N ≥ N₀, fusion K H t =
-      ∑ n ∈ Finset.range N, PowerSeries.coeff n (dilog q) • (B.arg ^ n) (B.gauss t) := by
-  have hadd : ∀ s t : H ⊗[K] H,
-      (∃ N₀ : ℕ, ∀ N ≥ N₀, fusion K H s =
+theorem part4 (hq : ∀ n : ℕ, q ^ (n + 1) ≠ 1) (t : H ⊗[K] H) :
+      ∃ N₀ : ℕ, ∀ N ≥ N₀, fusion K H t =
+        ∑ n ∈ Finset.range N, PowerSeries.coeff n (dilog q) • (B.arg ^ n) (B.gauss t) := by
+  have hadd : ∀ s t : H ⊗[K] H, (∃ N₀ : ℕ, ∀ N ≥ N₀, fusion K H s =
         ∑ n ∈ Finset.range N, PowerSeries.coeff n (dilog q) • (B.arg ^ n) (B.gauss s)) →
       (∃ N₀ : ℕ, ∀ N ≥ N₀, fusion K H t =
         ∑ n ∈ Finset.range N, PowerSeries.coeff n (dilog q) • (B.arg ^ n) (B.gauss t)) →
-      ∃ N₀ : ℕ, ∀ N ≥ N₀, fusion K H (s + t) =
-        ∑ n ∈ Finset.range N, PowerSeries.coeff n (dilog q) • (B.arg ^ n) (B.gauss (s + t)) := by
-    rintro s t ⟨N₁, h₁⟩ ⟨N₂, h₂⟩
-    refine ⟨max N₁ N₂, fun N hN => ?_⟩
+      (∃ N₀ : ℕ, ∀ N ≥ N₀, fusion K H (s + t) =
+        ∑ n ∈ Finset.range N, PowerSeries.coeff n (dilog q) • (B.arg ^ n) (B.gauss (s + t))) := by
+    rintro s t ⟨N1, h1⟩ ⟨N2, h2⟩
+    refine ⟨max N1 N2, fun N hN => ?_⟩
     simp only [map_add, smul_add, Finset.sum_add_distrib]
-    rw [← h₁ N (le_trans (le_max_left _ _) hN), ← h₂ N (le_trans (le_max_right _ _) hN)]
-  induction t using TensorProduct.induction_on with
+    rw [h1 N (le_trans (le_max_left _ _) hN), h2 N (le_trans (le_max_right _ _) hN)]
+  induction t with
   | zero => exact ⟨0, fun N _ => by simp⟩
   | add s t hs ht => exact hadd s t hs ht
   | tmul a b =>
-    have ha : a ∈ Submodule.span K (Set.range B.basis) := B.basis.mem_span a
+    have ha := B.basis.mem_span a
     induction ha using Submodule.span_induction with
+    | zero => exact ⟨0, fun N _ => by simp⟩
+    | add s t _ _ hs ht => rw [add_tmul]; exact hadd _ _ hs ht
+    | smul r a _ h =>
+      obtain ⟨N0, h⟩ := h
+      refine ⟨N0, fun N hN => ?_⟩
+      simp only [← smul_tmul', map_smul]
+      rw [h N hN, Finset.smul_sum]
+      exact Finset.sum_congr rfl fun n _ => smul_comm _ _ _
     | mem y hy =>
       obtain ⟨⟨m, j⟩, rfl⟩ := hy
-      exact ⟨m + 1, fun N hN => fusion_basis B hq m j b N hN⟩
-    | zero => exact ⟨0, fun N _ => by simp⟩
-    | add u v _ _ hu hv =>
-      rw [TensorProduct.add_tmul]
-      exact hadd _ _ hu hv
-    | smul c u _ hu =>
-      obtain ⟨N₀, h⟩ := hu
-      refine ⟨N₀, fun N hN => ?_⟩
-      rw [← TensorProduct.smul_tmul', map_smul, h N hN, Finset.smul_sum]
-      refine Finset.sum_congr rfl fun n _ => ?_
-      rw [map_smul, map_smul, smul_comm]
+      refine ⟨m+1, fun N hN => ?_⟩
+      rw [← Finset.sum_subset (Finset.range_mono hN)]
+      · rw [fusion_tmul, B.basis_eq, Bialgebra.comul_mul, comul_pow B hq, comul_zpow,
+          Finset.sum_mul, Finset.sum_mul]
+        refine Finset.sum_congr rfl fun n _ => ?_
+        rw [← B.basis_eq, arg_pow, smul_smul, B.basis_eq, smul_mul_assoc, smul_mul_assoc,
+          Algebra.TensorProduct.tmul_mul_tmul, Algebra.TensorProduct.tmul_mul_tmul, mul_one,
+          mul_assoc, mul_assoc, add_comm j, zpow_add, zpow_natCast, Units.val_mul,
+          Units.val_pow_eq_pow_val]
+        simp [c, dilog]
+      · intro n _ hn
+        rw [arg_pow, P_zero (by simpa using hn), zero_smul, smul_zero]
+end four
 
-end
-
-/-! ### Existence -/
-
-section
-
+section three
 variable {K : Type} [Field K] (q : K)
 
-/-- The generators `x`, `g`, `g⁻¹` are numbered `0`, `1`, `2`. -/
-abbrev Free (K : Type) [Field K] : Type := FreeAlgebra K (Fin 3)
+/-- relations -/
+inductive Rel : FreeAlgebra K (Fin 3) → FreeAlgebra K (Fin 3) → Prop
+  | a : Rel (FreeAlgebra.ι K 1 * FreeAlgebra.ι K 2) 1
+  | b : Rel (FreeAlgebra.ι K 2 * FreeAlgebra.ι K 1) 1
+  | c : Rel (FreeAlgebra.ι K 1 * FreeAlgebra.ι K 0) (q • (FreeAlgebra.ι K 0 * FreeAlgebra.ι K 1))
 
-/-- The defining relations. -/
-inductive Rel : Free K → Free K → Prop
-  | gh : Rel (FreeAlgebra.ι K 1 * FreeAlgebra.ι K 2) 1
-  | hg : Rel (FreeAlgebra.ι K 2 * FreeAlgebra.ι K 1) 1
-  | gx : Rel (FreeAlgebra.ι K 1 * FreeAlgebra.ι K 0) (q • (FreeAlgebra.ι K 0 * FreeAlgebra.ι K 1))
+/-- the algebra -/
+abbrev QB : Type := RingQuot (Rel q)
 
-/-- The quantum Borel algebra. -/
-abbrev Borel : Type := RingQuot (Rel q)
+/-- generators -/
+noncomputable def gen (i : Fin 3) : QB q := RingQuot.mkAlgHom K (Rel q) (FreeAlgebra.ι K i)
 
-/-- The generators in the quotient. -/
-noncomputable def gen (i : Fin 3) : Borel q := RingQuot.mkAlgHom K (Rel q) (FreeAlgebra.ι K i)
+theorem r1 : gen q 1 * gen q 2 = 1 := by
+  simpa [gen] using RingQuot.mkAlgHom_rel K (Rel.a (q := q))
+theorem r2 : gen q 2 * gen q 1 = 1 := by
+  simpa [gen] using RingQuot.mkAlgHom_rel K (Rel.b (q := q))
+theorem r3 : gen q 1 * gen q 0 = q • (gen q 0 * gen q 1) := by
+  simpa [gen] using RingQuot.mkAlgHom_rel K (Rel.c (q := q))
 
-lemma rel_gh : gen q 1 * gen q 2 = 1 := by
-  have h := RingQuot.mkAlgHom_rel K (Rel.gh (q := q))
-  rwa [map_mul, map_one] at h
+/-- universal property -/
+noncomputable def lft {A : Type} [Ring A] [Algebra K A] (x g g' : A) (h1 : g * g' = 1)
+    (h2 : g' * g = 1) (h3 : g * x = q • (x * g)) : QB q →ₐ[K] A :=
+  RingQuot.liftAlgHom K ⟨FreeAlgebra.lift K ![x, g, g'], by
+    intro a b h
+    cases h <;> simp [h1, h2, h3]⟩
 
-lemma rel_hg : gen q 2 * gen q 1 = 1 := by
-  have h := RingQuot.mkAlgHom_rel K (Rel.hg (q := q))
-  rwa [map_mul, map_one] at h
+theorem lft_gen {A : Type} [Ring A] [Algebra K A] (x g g' : A) (h1 : g * g' = 1)
+    (h2 : g' * g = 1) (h3 : g * x = q • (x * g)) (i : Fin 3) :
+    lft q x g g' h1 h2 h3 (gen q i) = ![x, g, g'] i := by
+  simp [lft, gen]
 
-lemma rel_gx : gen q 1 * gen q 0 = q • (gen q 0 * gen q 1) := by
-  have h := RingQuot.mkAlgHom_rel K (Rel.gx (q := q))
-  rwa [map_mul, map_smul, map_mul] at h
-
-section
-
-variable {A : Type} [Semiring A] [Algebra K A]
-
-/-- The universal property. -/
-noncomputable def univ (x g h : A) (h1 : g * h = 1) (h2 : h * g = 1) (h3 : g * x = q • (x * g)) :
-    Borel q →ₐ[K] A :=
-  RingQuot.liftAlgHom K ⟨FreeAlgebra.lift K ![x, g, h], by
-    intro a b hab
-    cases hab with
-    | gh => simpa using h1
-    | hg => simpa using h2
-    | gx => simpa using h3⟩
-
-variable (x g h : A) (h1 : g * h = 1) (h2 : h * g = 1) (h3 : g * x = q • (x * g))
-
-lemma univ_gen (i : Fin 3) : univ q x g h h1 h2 h3 (gen q i) = ![x, g, h] i := by
-  rw [univ, gen, RingQuot.liftAlgHom_mkAlgHom_apply, FreeAlgebra.lift_ι_apply]
-
-variable {q}
-
-lemma borel_ext {φ ψ : Borel q →ₐ[K] A} (h0 : φ (gen q 0) = ψ (gen q 0))
-    (h1 : φ (gen q 1) = ψ (gen q 1)) (h2 : φ (gen q 2) = ψ (gen q 2)) : φ = ψ := by
+theorem hext {A : Type} [Semiring A] [Algebra K A] {f f' : QB q →ₐ[K] A}
+    (h0 : f (gen q 0) = f' (gen q 0)) (h1 : f (gen q 1) = f' (gen q 1))
+    (h2 : f (gen q 2) = f' (gen q 2)) : f = f' := by
   apply RingQuot.ringQuot_ext'
   apply FreeAlgebra.hom_ext
   funext i
@@ -387,222 +285,167 @@ lemma borel_ext {φ ψ : Borel q →ₐ[K] A} (h0 : φ (gen q 0) = ψ (gen q 0))
   · exact h1
   · exact h2
 
-end
-
-/-- The coproduct. -/
-noncomputable def cop : Borel q →ₐ[K] Borel q ⊗[K] Borel q :=
-  univ q (gen q 0 ⊗ₜ 1 + gen q 1 ⊗ₜ gen q 0) (gen q 1 ⊗ₜ gen q 1) (gen q 2 ⊗ₜ gen q 2)
-    (by rw [Algebra.TensorProduct.tmul_mul_tmul, rel_gh, Algebra.TensorProduct.one_def])
-    (by rw [Algebra.TensorProduct.tmul_mul_tmul, rel_hg, Algebra.TensorProduct.one_def])
+/-- comultiplication -/
+noncomputable def cm : QB q →ₐ[K] QB q ⊗[K] QB q :=
+  lft q (gen q 0 ⊗ₜ[K] 1 + gen q 1 ⊗ₜ[K] gen q 0) (gen q 1 ⊗ₜ[K] gen q 1)
+    (gen q 2 ⊗ₜ[K] gen q 2)
+    (by rw [Algebra.TensorProduct.tmul_mul_tmul, r1, Algebra.TensorProduct.one_def])
+    (by rw [Algebra.TensorProduct.tmul_mul_tmul, r2, Algebra.TensorProduct.one_def])
     (by
-      simp only [mul_add, add_mul, Algebra.TensorProduct.tmul_mul_tmul, rel_gx, mul_one, one_mul,
-        smul_add, TensorProduct.tmul_smul, TensorProduct.smul_tmul'])
+      simp only [mul_add, add_mul, Algebra.TensorProduct.tmul_mul_tmul, r3, one_mul, mul_one,
+        smul_add, tmul_smul, smul_tmul'])
 
-/-- The counit. -/
-noncomputable def cou : Borel q →ₐ[K] K := univ q 0 1 1 (by simp) (by simp) (by simp)
+/-- counit -/
+noncomputable def cu : QB q →ₐ[K] K :=
+  lft q 0 1 1 (by simp) (by simp) (by simp)
 
-lemma cop_x : cop q (gen q 0) = gen q 0 ⊗ₜ 1 + gen q 1 ⊗ₜ gen q 0 := univ_gen q _ _ _ _ _ _ 0
+theorem cm0 : cm q (gen q 0) = gen q 0 ⊗ₜ 1 + gen q 1 ⊗ₜ gen q 0 := by simp [cm, lft_gen]
+theorem cm1 : cm q (gen q 1) = gen q 1 ⊗ₜ gen q 1 := by simp [cm, lft_gen]
+theorem cm2 : cm q (gen q 2) = gen q 2 ⊗ₜ gen q 2 := by simp [cm, lft_gen]
+theorem cu0 : cu q (gen q 0) = 0 := by simp [cu, lft_gen]
+theorem cu1 : cu q (gen q 1) = 1 := by simp [cu, lft_gen]
+theorem cu2 : cu q (gen q 2) = 1 := by simp [cu, lft_gen]
 
-lemma cop_g : cop q (gen q 1) = gen q 1 ⊗ₜ gen q 1 := univ_gen q _ _ _ _ _ _ 1
+/-- bialgebra -/
+noncomputable def bi : Bialgebra K (QB q) :=
+  Bialgebra.ofAlgHom (cm q) (cu q)
+    (by apply hext <;> simp [cm0, cm1, cm2, tmul_add, add_tmul, Algebra.TensorProduct.one_def, add_assoc])
+    (by apply hext <;> simp [cm0, cm1, cm2, cu0, cu1, cu2])
+    (by apply hext <;> simp [cm0, cm1, cm2, cu0, cu1, cu2])
 
-lemma cop_h : cop q (gen q 2) = gen q 2 ⊗ₜ gen q 2 := univ_gen q _ _ _ _ _ _ 2
+/-- unit g -/
+noncomputable def gu : (QB q)ˣ := ⟨gen q 1, gen q 2, r1 q, r2 q⟩
 
-lemma cou_x : cou q (gen q 0) = 0 := univ_gen q _ _ _ _ _ _ 0
+/-- action -/
+noncomputable def act (f : ℕ → K) (s : ℕ) (d : ℤ) : Module.End K (ℕ × ℤ →₀ K) :=
+  Finsupp.lift _ K _ fun i => Finsupp.single (i.1 + s, i.2 + d) (f i.1)
 
-lemma cou_g : cou q (gen q 1) = 1 := univ_gen q _ _ _ _ _ _ 1
+theorem act_single (f : ℕ → K) (s : ℕ) (d : ℤ) (m : ℕ) (j : ℤ) (r : K) :
+    act f s d (Finsupp.single (m, j) r) = Finsupp.single (m + s, j + d) (r * f m) := by
+  simp [act]
 
-lemma cou_h : cou q (gen q 2) = 1 := univ_gen q _ _ _ _ _ _ 2
-
-/-- The bialgebra structure. -/
-noncomputable instance bialg : Bialgebra K (Borel q) :=
-  Bialgebra.ofAlgHom (cop q) (cou q)
+/-- representation -/
+noncomputable def rho (h0 : q ≠ 0) : QB q →ₐ[K] Module.End K (ℕ × ℤ →₀ K) :=
+  lft q (act (fun _ => 1) 1 0) (act (fun m => q ^ m) 0 1) (act (fun m => (q ^ m)⁻¹) 0 (-1))
     (by
-      apply borel_ext <;>
-        simp [cop_x, cop_g, cop_h, TensorProduct.add_tmul, TensorProduct.tmul_add,
-          Algebra.TensorProduct.one_def, add_assoc])
-    (by apply borel_ext <;> simp [cop_x, cop_g, cop_h, cou_x, cou_g, cou_h])
-    (by apply borel_ext <;> simp [cop_x, cop_g, cop_h, cou_x, cou_g, cou_h])
-
-/-- The unit `g`. -/
-noncomputable def gu : (Borel q)ˣ := ⟨gen q 1, gen q 2, rel_gh q, rel_hg q⟩
-
-/-- The ordered monomials. -/
-noncomputable def mono (i : ℕ × ℤ) : Borel q := gen q 0 ^ i.1 * ((gu q ^ i.2 : (Borel q)ˣ) : Borel q)
-
-/-- The space on which the algebra is represented. -/
-abbrev Rep (K : Type) [Field K] : Type := (ℕ × ℤ) →₀ K
-
-/-- The action of `x`. -/
-noncomputable def ax : Module.End K (Rep K) :=
-  Finsupp.lift _ K _ fun i => Finsupp.single (i.1 + 1, i.2) 1
-
-/-- The action of `g`. -/
-noncomputable def ag : Module.End K (Rep K) :=
-  Finsupp.lift _ K _ fun i => Finsupp.single (i.1, i.2 + 1) (q ^ i.1)
-
-/-- The action of `g⁻¹`. -/
-noncomputable def ah : Module.End K (Rep K) :=
-  Finsupp.lift _ K _ fun i => Finsupp.single (i.1, i.2 - 1) ((q ^ i.1)⁻¹)
-
-lemma ax_single (m : ℕ) (j : ℤ) (c : K) :
-    ax (Finsupp.single (m, j) c) = Finsupp.single (m + 1, j) c := by
-  simp [ax]
-
-lemma ag_single (m : ℕ) (j : ℤ) (c : K) :
-    ag q (Finsupp.single (m, j) c) = Finsupp.single (m, j + 1) (c * q ^ m) := by
-  simp [ag]
-
-lemma ah_single (m : ℕ) (j : ℤ) (c : K) :
-    ah q (Finsupp.single (m, j) c) = Finsupp.single (m, j - 1) (c * (q ^ m)⁻¹) := by
-  simp [ah]
-
-variable {q}
-
-/-- The representation of the quantum Borel algebra. -/
-noncomputable def rep (hq0 : q ≠ 0) : Borel q →ₐ[K] Module.End K (Rep K) :=
-  univ q ax (ag q) (ah q)
+      apply Finsupp.lhom_ext; rintro ⟨m, j⟩ r
+      simp [act_single, h0, -Finsupp.single_mul])
     (by
-      apply Finsupp.lhom_ext
-      rintro ⟨m, j⟩ c
-      rw [Module.End.mul_apply, ah_single, ag_single, sub_add_cancel, mul_assoc,
-        inv_mul_cancel₀ (pow_ne_zero m hq0), mul_one, Module.End.one_apply])
+      apply Finsupp.lhom_ext; rintro ⟨m, j⟩ r
+      simp [act_single, h0, -Finsupp.single_mul])
     (by
-      apply Finsupp.lhom_ext
-      rintro ⟨m, j⟩ c
-      rw [Module.End.mul_apply, ag_single, ah_single, add_sub_cancel_right, mul_assoc,
-        mul_inv_cancel₀ (pow_ne_zero m hq0), mul_one, Module.End.one_apply])
-    (by
-      apply Finsupp.lhom_ext
-      rintro ⟨m, j⟩ c
-      rw [Module.End.mul_apply, ax_single, ag_single, LinearMap.smul_apply, Module.End.mul_apply,
-        ag_single, ax_single, Finsupp.smul_single, smul_eq_mul, pow_succ]
-      congr 1
-      ring)
+      apply Finsupp.lhom_ext; rintro ⟨m, j⟩ r
+      simp [act_single, pow_succ, mul_assoc, mul_comm, mul_left_comm, -Finsupp.single_mul])
 
-lemma rep_x (hq0 : q ≠ 0) : rep hq0 (gen q 0) = ax := univ_gen q _ _ _ _ _ _ 0
+/-- the monomial map -/
+noncomputable def phi : (ℕ × ℤ →₀ K) →ₗ[K] QB q :=
+  Finsupp.lift _ K _ fun i => gen q 0 ^ i.1 * ((gu q ^ i.2 : (QB q)ˣ) : QB q)
 
-lemma rep_g (hq0 : q ≠ 0) : rep hq0 (gen q 1) = ag q := univ_gen q _ _ _ _ _ _ 1
+theorem phi_single (m : ℕ) (j : ℤ) (r : K) :
+    phi q (Finsupp.single (m, j) r) = r • (gen q 0 ^ m * ((gu q ^ j : (QB q)ˣ) : QB q)) := by
+  simp [phi]
 
-lemma rep_h (hq0 : q ≠ 0) : rep hq0 (gen q 2) = ah q := univ_gen q _ _ _ _ _ _ 2
+theorem g_pow (k : ℕ) : gen q 1 * gen q 0 ^ k = q ^ k • (gen q 0 ^ k * gen q 1) := by
+  induction k with
+  | zero => simp
+  | succ k ih =>
+    rw [pow_succ, ← mul_assoc, ih, smul_mul_assoc, mul_assoc, r3, mul_smul_comm, smul_smul,
+      mul_assoc, pow_succ]
 
-lemma rep_zpow (hq0 : q ≠ 0) (j : ℤ) :
-    rep hq0 ((gu q ^ j : (Borel q)ˣ) : Borel q) (Finsupp.single (0, 0) 1) =
-      Finsupp.single (0, j) 1 := by
+theorem g'_pow (h0 : q ≠ 0) (k : ℕ) :
+    gen q 2 * gen q 0 ^ k = (q ^ k)⁻¹ • (gen q 0 ^ k * gen q 2) := by
+  have h : gen q 2 * (gen q 1 * gen q 0 ^ k) * gen q 2 = gen q 0 ^ k * gen q 2 := by
+    rw [← mul_assoc, r2, one_mul]
+  rw [g_pow, mul_smul_comm, smul_mul_assoc, mul_assoc, mul_assoc, r1, mul_one] at h
+  rw [← h, smul_smul, inv_mul_cancel₀ (pow_ne_zero _ h0), one_smul]
+
+theorem inter (h0 : q ≠ 0) (h : QB q) : ∀ v, phi q (rho q h0 h v) = h * phi q v := by
+  obtain ⟨a, rfl⟩ := RingQuot.mkAlgHom_surjective K (Rel q) h
+  induction a using FreeAlgebra.induction with
+  | grade0 r => intro v; simp [Algebra.smul_def]
+  | mul a b ha hb => intro v; simp only [map_mul, Module.End.mul_apply, ha, hb, mul_assoc]
+  | add a b ha hb => intro v; simp only [map_add, LinearMap.add_apply, ha, hb, add_mul]
+  | grade1 i =>
+    intro v
+    change phi q (rho q h0 (gen q i) v) = gen q i * phi q v
+    have : phi q ∘ₗ rho q h0 (gen q i) = LinearMap.mulLeft K (gen q i) ∘ₗ phi q := by
+      apply Finsupp.lhom_ext; rintro ⟨m, j⟩ r
+      simp only [LinearMap.comp_apply, LinearMap.mulLeft_apply, rho, lft_gen]
+      have e1 : gen q 1 = (gu q : QB q) := rfl
+      have e2 : gen q 2 = ((gu q ^ (-1 : ℤ) : (QB q)ˣ) : QB q) := by rw [zpow_neg_one]; rfl
+      fin_cases i
+      · simp [act_single, phi_single, pow_succ', mul_assoc]
+      · simp only [Fin.mk_one, Matrix.cons_val_one, Matrix.cons_val_zero, act_single, phi_single,
+          mul_smul_comm]
+        rw [← mul_assoc, g_pow, smul_mul_assoc, smul_smul, mul_assoc, add_comm j, zpow_add,
+          zpow_one, Units.val_mul, ← e1, add_zero]
+      · change phi q (act (fun m => (q ^ m)⁻¹) 0 (-1) _) = gen q 2 * _
+        simp only [act_single, phi_single, mul_smul_comm]
+        rw [← mul_assoc, g'_pow q h0, smul_mul_assoc, smul_smul, mul_assoc, add_comm j, zpow_add,
+          Units.val_mul, ← e2, add_zero]
+    exact LinearMap.congr_fun this v
+
+theorem phi_one : phi q (Finsupp.single (0, 0) 1) = 1 := by simp [phi_single]
+
+theorem rho_g (h0 : q ≠ 0) (j : ℤ) : rho q h0 ((gu q ^ j : (QB q)ˣ) : QB q)
+    (Finsupp.single (0, 0) 1) = Finsupp.single (0, j) 1 := by
+  have e1 : ∀ j : ℤ, rho q h0 (gen q 1) (Finsupp.single (0, j) 1) = Finsupp.single (0, j+1) 1 := by
+    intro j; simp [rho, lft_gen, act_single]
+  have e2 : ∀ j : ℤ, rho q h0 (gen q 2) (Finsupp.single (0, j) 1) = Finsupp.single (0, j-1) 1 := by
+    intro j; simp [rho, lft_gen, act_single, sub_eq_add_neg]
   induction j using Int.induction_on with
   | zero => simp
-  | succ j ih =>
-    rw [add_comm, zpow_add, zpow_one, Units.val_mul, map_mul, Module.End.mul_apply, ih]
-    change rep hq0 (gen q 1) _ = _
-    rw [rep_g, ag_single, pow_zero, mul_one, add_comm]
-  | pred j ih =>
-    rw [sub_eq_add_neg, add_comm, zpow_add, zpow_neg_one, Units.val_mul, map_mul, Module.End.mul_apply,
-      ih]
-    change rep hq0 (gen q 2) _ = _
-    rw [rep_h, ah_single, pow_zero, inv_one, mul_one, add_comm, sub_eq_add_neg]
+  | succ n ih =>
+    rw [add_comm, zpow_add, zpow_one, Units.val_mul, map_mul, Module.End.mul_apply, ih, add_comm]
+    exact e1 _
+  | pred n ih =>
+    rw [sub_eq_neg_add, zpow_add, zpow_neg_one, Units.val_mul, map_mul, Module.End.mul_apply, ih,
+      ← sub_eq_neg_add]
+    exact e2 _
 
-lemma rep_mono (hq0 : q ≠ 0) (i : ℕ × ℤ) :
-    rep hq0 (mono q i) (Finsupp.single (0, 0) 1) = Finsupp.single i 1 := by
-  obtain ⟨m, j⟩ := i
-  rw [mono, map_mul, Module.End.mul_apply, rep_zpow, map_pow, rep_x]
+theorem rho_mon (h0 : q ≠ 0) (m : ℕ) (j : ℤ) :
+    rho q h0 (gen q 0 ^ m * ((gu q ^ j : (QB q)ˣ) : QB q))
+    (Finsupp.single (0, 0) 1) = Finsupp.single (m, j) 1 := by
   induction m with
-  | zero => simp
-  | succ m ih => rw [pow_succ', Module.End.mul_apply, ih, ax_single]
-
-lemma mono_indep (hq0 : q ≠ 0) : LinearIndependent K (mono q) := by
-  let L : Borel q →ₗ[K] Rep K :=
-    (LinearMap.applyₗ (Finsupp.single ((0 : ℕ), (0 : ℤ)) (1 : K))) ∘ₗ (rep hq0).toLinearMap
-  apply LinearIndependent.of_comp L
-  have h : L ∘ mono q = fun i => Finsupp.single i (1 : K) := funext fun i => rep_mono hq0 i
-  rw [h]
-  have h1 := (Finsupp.basisSingleOne (R := K) (ι := ℕ × ℤ)).linearIndependent
-  rwa [Finsupp.coe_basisSingleOne] at h1
-
-lemma g_pow (m : ℕ) : gen q 1 * gen q 0 ^ m = q ^ m • (gen q 0 ^ m * gen q 1) := by
-  induction m with
-  | zero => simp
+  | zero => rw [pow_zero, one_mul, rho_g]
   | succ m ih =>
-    rw [pow_succ, ← mul_assoc, ih, smul_mul_assoc, mul_assoc, rel_gx, mul_smul_comm, smul_smul,
-      ← mul_assoc, pow_succ]
+    rw [pow_succ', mul_assoc, map_mul, Module.End.mul_apply, ih]
+    simp [rho, lft_gen, act_single]
 
-lemma h_pow (hq0 : q ≠ 0) (m : ℕ) :
-    gen q 2 * gen q 0 ^ m = (q ^ m)⁻¹ • (gen q 0 ^ m * gen q 2) := by
-  have h1 : gen q 0 ^ m = q ^ m • (gen q 2 * (gen q 0 ^ m * gen q 1)) := by
-    rw [← mul_smul_comm, ← g_pow, ← mul_assoc, rel_hg, one_mul]
-  have h2 : gen q 0 ^ m * gen q 2 = q ^ m • (gen q 2 * gen q 0 ^ m) := by
-    conv_lhs => rw [h1]
-    rw [smul_mul_assoc, mul_assoc, mul_assoc, rel_gh, mul_one]
-  rw [h2, smul_smul, inv_mul_cancel₀ (pow_ne_zero m hq0), one_smul]
+/-- equivalence -/
+noncomputable def eqv (h0 : q ≠ 0) : QB q ≃ₗ[K] (ℕ × ℤ →₀ K) :=
+  LinearEquiv.ofLinear ((LinearMap.applyₗ (Finsupp.single (0, 0) 1)) ∘ₗ (rho q h0).toLinearMap)
+    (phi q)
+    (by
+      apply Finsupp.lhom_ext; rintro ⟨m, j⟩ r
+      simp only [LinearMap.comp_apply, phi_single, map_smul, LinearMap.applyₗ_apply_apply,
+        AlgHom.toLinearMap_apply, rho_mon]
+      simp)
+    (by
+      apply LinearMap.ext; intro h
+      simp only [LinearMap.comp_apply, LinearMap.applyₗ_apply_apply, AlgHom.toLinearMap_apply,
+        inter, phi_one, mul_one]
+      rfl)
 
-lemma gen_mul_mono (hq0 : q ≠ 0) (k : Fin 3) (i : ℕ × ℤ) :
-    gen q k * mono q i ∈ Submodule.span K (Set.range (mono q)) := by
-  obtain ⟨m, j⟩ := i
-  have h0 : k = 0 ∨ k = 1 ∨ k = 2 := by
-    fin_cases k <;> simp
-  rcases h0 with rfl | rfl | rfl
-  · apply Submodule.subset_span
-    exact ⟨(m + 1, j), by simp only [mono]; rw [pow_succ', mul_assoc]⟩
-  · have h1 : gen q 1 * mono q (m, j) = q ^ m • mono q (m, 1 + j) := by
-      simp only [mono]
-      rw [← mul_assoc, g_pow, smul_mul_assoc, mul_assoc, zpow_add, zpow_one, Units.val_mul]
-      rfl
-    rw [h1]
-    exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨_, rfl⟩)
-  · have h1 : gen q 2 * mono q (m, j) = (q ^ m)⁻¹ • mono q (m, -1 + j) := by
-      simp only [mono]
-      rw [← mul_assoc, h_pow hq0, smul_mul_assoc, mul_assoc, zpow_add, zpow_neg_one, Units.val_mul]
-      rfl
-    rw [h1]
-    exact Submodule.smul_mem _ _ (Submodule.subset_span ⟨_, rfl⟩)
+theorem part3 (h0 : q ≠ 0) :
+    ∃ (H : Type) (_ : Ring H) (_ : Bialgebra K H), Nonempty (QuantumBorel q H) := by
+  refine ⟨QB q, inferInstance, bi q, ⟨?_⟩⟩
+  letI := bi q
+  exact
+    { g := gu q
+      x := gen q 0
+      rel := r3 q
+      comul_g := cm1 q
+      comul_x := cm0 q
+      basis := Basis.ofRepr (eqv q h0)
+      basis_eq := fun m j => by
+        change phi q (Finsupp.single (m, j) 1) = _
+        rw [phi_single, one_smul] }
+end three
 
-lemma mono_span (hq0 : q ≠ 0) : ⊤ ≤ Submodule.span K (Set.range (mono q)) := by
-  have key : ∀ (f : Free K) (s : Borel q), s ∈ Submodule.span K (Set.range (mono q)) →
-      RingQuot.mkAlgHom K (Rel q) f * s ∈ Submodule.span K (Set.range (mono q)) := by
-    intro f
-    induction f using FreeAlgebra.induction with
-    | grade0 r =>
-      intro s hs
-      rw [AlgHom.commutes, ← Algebra.smul_def]
-      exact Submodule.smul_mem _ _ hs
-    | grade1 k =>
-      intro s hs
-      induction hs using Submodule.span_induction with
-      | mem y hy =>
-        obtain ⟨i, rfl⟩ := hy
-        exact gen_mul_mono hq0 k i
-      | zero => rw [mul_zero]; exact Submodule.zero_mem _
-      | add a b _ _ iha ihb => rw [mul_add]; exact Submodule.add_mem _ iha ihb
-      | smul c a _ ih => rw [mul_smul_comm]; exact Submodule.smul_mem _ _ ih
-    | mul a b iha ihb =>
-      intro s hs
-      rw [map_mul, mul_assoc]
-      exact iha _ (ihb _ hs)
-    | add a b iha ihb =>
-      intro s hs
-      rw [map_add, add_mul]
-      exact Submodule.add_mem _ (iha _ hs) (ihb _ hs)
-  intro a _
-  obtain ⟨f, rfl⟩ := RingQuot.mkAlgHom_surjective K (Rel q) a
-  have h1 : (1 : Borel q) ∈ Submodule.span K (Set.range (mono q)) :=
-    Submodule.subset_span ⟨(0, 0), by simp [mono]⟩
-  have h2 := key f 1 h1
-  rwa [mul_one] at h2
+end OMA_Helpers
 
-/-- The quantum Borel bialgebra. -/
-noncomputable def borel (hq0 : q ≠ 0) : QuantumBorel q (Borel q) where
-  g := gu q
-  x := gen q 0
-  rel := rel_gx q
-  comul_g := cop_g q
-  comul_x := cop_x q
-  basis := Basis.mk (mono_indep hq0) (mono_span hq0)
-  basis_eq m j := by rw [Basis.mk_apply, mono]
-
-end
-
-end Mo85774
-
-open OMA.S_mo_85774 Mo85774 in
 theorem OMA.solution : type_of% @OMA.S_mo_85774.main := by
-  intro K _ q hq0 hq
-  exact ⟨dilog_iff hq, fun H _ _ => pentagon, ⟨Borel q, inferInstance, bialg q, ⟨borel hq0⟩⟩,
-    fun H _ _ B t => formula B hq t⟩
+  intro K _ q h0 hq
+  exact ⟨OMA_Helpers.part1 hq, fun H _ _ => OMA_Helpers.part2 K H, OMA_Helpers.part3 q h0,
+    fun H _ _ B t => OMA_Helpers.part4 B hq t⟩

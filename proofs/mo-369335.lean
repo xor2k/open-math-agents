@@ -1,253 +1,174 @@
 import OMAStatements.S_mo_369335
+import Mathlib
 
-/-!
-# Openness, irreducible components and tangent spaces for Hilbert schemes
+namespace OMA_Helpers
 
-Source: https://mathoverflow.net/questions/369335
-Credit: @Kay0k1
--/
+open MvPolynomial OMA.S_mo_369335
 
-namespace Mo369335
+lemma taylor {d : ℕ} {k : Type} [Field k] (a : Fin d → k) (f : MvPolynomial (Fin d) k) :
+    ∃ g : Fin d → MvPolynomial (Fin d) k,
+      f = C (eval a f) + ∑ j, g j * (X j - C (a j)) := by
+  induction f using MvPolynomial.induction_on with
+  | C c => exact ⟨0, by simp⟩
+  | add p q hp hq =>
+    obtain ⟨g, hg⟩ := hp
+    obtain ⟨h, hh⟩ := hq
+    refine ⟨g + h, ?_⟩
+    simp only [Pi.add_apply, add_mul, Finset.sum_add_distrib, map_add]
+    linear_combination hg + hh
+  | mul_X p l hp =>
+    obtain ⟨g, hg⟩ := hp
+    refine ⟨fun j => g j * X l + if j = l then C (eval a p) else 0, ?_⟩
+    have h1 : ∑ j, g j * X l * (X j - C (a j)) = (∑ j, g j * (X j - C (a j))) * X l := by
+      rw [Finset.sum_mul]
+      exact Finset.sum_congr rfl fun j _ => by ring
+    simp only [add_mul, Finset.sum_add_distrib, h1, ite_mul, zero_mul, Finset.sum_ite_eq',
+      Finset.mem_univ, if_true, map_mul, eval_X]
+    linear_combination X l * hg
 
-open OMA.S_mo_369335 MvPolynomial
+lemma bump {n d : ℕ} {k : Type} [Field k] (a : Fin n → Fin d → k) (ha : Function.Injective a) :
+    ∃ e : Fin n → MvPolynomial (Fin d) k, ∀ i j, eval (a j) (e i) = if i = j then 1 else 0 := by
+  have h : ∀ i j, ∃ p : MvPolynomial (Fin d) k,
+      eval (a i) p = 1 ∧ (i ≠ j → eval (a j) p = 0) := by
+    intro i j
+    by_cases hij : i = j
+    · exact ⟨1, by simp, fun h => absurd hij h⟩
+    · obtain ⟨l, hl⟩ := Function.ne_iff.mp (ha.ne hij)
+      refine ⟨C (a i l - a j l)⁻¹ * (X l - C (a j l)), ?_, fun _ => by simp⟩
+      simp [inv_mul_cancel₀ (sub_ne_zero.mpr hl)]
+  choose p hp hq using h
+  refine ⟨fun i => ∏ j, p i j, fun i j => ?_⟩
+  rw [map_prod]
+  split_ifs with hij
+  · subst hij
+    exact Finset.prod_eq_one fun j _ => hp i j
+  · exact Finset.prod_eq_zero (Finset.mem_univ j) (hq i j hij)
 
-lemma component (P H : Type) [TopologicalSpace P] [TopologicalSpace H] [IrreducibleSpace P]
-    (f : P → H) (hf : Continuous f) (ho : IsOpen (Set.range f)) :
-    closure (Set.range f) ∈ irreducibleComponents H ∧
-      ∀ Z ∈ irreducibleComponents H, (Z ∩ Set.range f).Nonempty → Z = closure (Set.range f) := by
-  have hirr : IsIrreducible (Set.range f) := by
-    rw [← Set.image_univ]
-    exact (IrreducibleSpace.isIrreducible_univ P).image f hf.continuousOn
-  have key : ∀ Z, IsIrreducible Z → (Z ∩ Set.range f).Nonempty → Z ⊆ closure (Set.range f) := by
-    intro Z hZ hne x hx
-    rw [mem_closure_iff]
-    intro U hU hxU
-    obtain ⟨y, -, hy1, hy2⟩ := hZ.2 U (Set.range f) hU ho ⟨x, hx, hxU⟩ hne
-    exact ⟨y, hy1, hy2⟩
-  have hcl : IsIrreducible (closure (Set.range f)) := isIrreducible_iff_closure.2 hirr
-  refine ⟨⟨hcl, fun Z hZ hle => key Z hZ ?_⟩, fun Z hZ hne => ?_⟩
-  · obtain ⟨x, hx⟩ := hirr.1
-    exact ⟨x, hle (subset_closure hx), hx⟩
-  · have h := key Z hZ.1 hne
-    exact Set.Subset.antisymm h (hZ.2 hcl h)
-
-lemma total (E B : Type) [TopologicalSpace E] [TopologicalSpace B] [IrreducibleSpace B] (p : E → B)
-    (hp : IsOpenMap p) (hs : Function.Surjective p) (hf : ∀ b, IsIrreducible (p ⁻¹' {b})) :
-    IrreducibleSpace E := by
-  have hE : Nonempty E := by
-    obtain ⟨b⟩ := (inferInstance : Nonempty B)
-    obtain ⟨e, -⟩ := hs b
-    exact ⟨e⟩
-  have hpre : PreirreducibleSpace E := by
-    refine ⟨?_⟩
-    rintro U V hU hV ⟨x, -, hx⟩ ⟨y, -, hy⟩
-    obtain ⟨b, -, ⟨u, hu, hub⟩, ⟨v, hv, hvb⟩⟩ :=
-      (PreirreducibleSpace.isPreirreducible_univ (X := B)) (p '' U) (p '' V) (hp U hU) (hp V hV)
-        ⟨p x, trivial, x, hx, rfl⟩ ⟨p y, trivial, y, hy, rfl⟩
-    obtain ⟨z, -, hz⟩ := (hf b).2 U V hU hV ⟨u, hub, hu⟩ ⟨v, hvb, hv⟩
-    exact ⟨z, trivial, hz⟩
-  exact { toPreirreducibleSpace := hpre, toNonempty := hE }
-
-lemma etale_open (A R : Type) [CommRing A] [CommRing R] [Algebra A R] [Module.Finite A R]
-    [Algebra.FinitePresentation A R] :
-    IsOpen {x : PrimeSpectrum A | ∀ y : PrimeSpectrum R,
-      PrimeSpectrum.comap (algebraMap A R) y = x → y ∈ Algebra.etaleLocus A R} := by
-  have h1 : IsClosed (PrimeSpectrum.comap (algebraMap A R) '' (Algebra.etaleLocus A R)ᶜ) :=
-    PrimeSpectrum.isClosedMap_comap_of_isIntegral (algebraMap A R)
-      (algebraMap_isIntegral_iff.2 inferInstance) _ Algebra.isOpen_etaleLocus.isClosed_compl
-  have h2 : {x : PrimeSpectrum A | ∀ y : PrimeSpectrum R,
-      PrimeSpectrum.comap (algebraMap A R) y = x → y ∈ Algebra.etaleLocus A R} =
-      (PrimeSpectrum.comap (algebraMap A R) '' (Algebra.etaleLocus A R)ᶜ)ᶜ := by
-    ext x
-    constructor
-    · rintro h ⟨y, hy, hyx⟩
-      exact hy (h y hyx)
-    · intro h y hyx
-      by_contra hy
-      exact h ⟨y, hy, hyx⟩
-  rw [h2]
-  exact h1.isOpen_compl
-
-section
-
-variable {k : Type} [Field k] {n d : ℕ} (a : Fin n → Fin d → k)
-
-lemma mem_points (f : MvPolynomial (Fin d) k) : f ∈ pointsIdeal a ↔ ∀ i, eval (a i) f = 0 := by
+lemma mem_pts {n d : ℕ} {k : Type} [Field k] (a : Fin n → Fin d → k)
+    (f : MvPolynomial (Fin d) k) : f ∈ pointsIdeal a ↔ ∀ i, eval (a i) f = 0 := by
   simp [pointsIdeal, Ideal.mem_iInf, RingHom.mem_ker]
 
-/-- Evaluation of a residue class at one of the points. -/
-noncomputable def ev (i : Fin n) : (MvPolynomial (Fin d) k ⧸ pointsIdeal a) →+* k :=
-  Ideal.Quotient.lift _ (eval (a i)) fun f hf => (mem_points a f).1 hf i
+noncomputable def ev {n d : ℕ} {k : Type} [Field k] (a : Fin n → Fin d → k) (i : Fin n) :
+    (MvPolynomial (Fin d) k ⧸ pointsIdeal a) →+* k :=
+  Ideal.Quotient.lift _ (eval (a i)) fun f hf => (mem_pts a f).1 hf i
 
-lemma ev_mk (i : Fin n) (f : MvPolynomial (Fin d) k) :
-    ev a i (Ideal.Quotient.mk _ f) = eval (a i) f := rfl
+lemma ev_mk {n d : ℕ} {k : Type} [Field k] (a : Fin n → Fin d → k) (i : Fin n)
+    (f : MvPolynomial (Fin d) k) : ev a i (Ideal.Quotient.mk _ f) = eval (a i) f := rfl
 
-lemma ev_smul (i : Fin n) (g : MvPolynomial (Fin d) k)
-    (x : MvPolynomial (Fin d) k ⧸ pointsIdeal a) : ev a i (g • x) = eval (a i) g * ev a i x := by
-  obtain ⟨f, rfl⟩ := Ideal.Quotient.mk_surjective x
-  change ev a i (Ideal.Quotient.mk _ (g * f)) = _
-  rw [ev_mk, ev_mk, map_mul]
+lemma ev_smul {n d : ℕ} {k : Type} [Field k] (a : Fin n → Fin d → k) (i : Fin n)
+    (f : MvPolynomial (Fin d) k) (q : MvPolynomial (Fin d) k ⧸ pointsIdeal a) :
+    ev a i (f • q) = eval (a i) f * ev a i q := by
+  obtain ⟨q, rfl⟩ := Ideal.Quotient.mk_surjective q
+  change ev a i (Ideal.Quotient.mk _ (f * q)) = _
+  simp [ev_mk]
 
-lemma ev_smul_k (i : Fin n) (c : k)
-    (x : MvPolynomial (Fin d) k ⧸ pointsIdeal a) : ev a i (c • x) = c * ev a i x := by
-  obtain ⟨f, rfl⟩ := Ideal.Quotient.mk_surjective x
-  change ev a i (Ideal.Quotient.mk _ (c • f)) = _
-  rw [ev_mk, ev_mk, smul_eval]
+lemma ev_ksmul {n d : ℕ} {k : Type} [Field k] (a : Fin n → Fin d → k) (i : Fin n)
+    (c : k) (q : MvPolynomial (Fin d) k ⧸ pointsIdeal a) :
+    ev a i (c • q) = c * ev a i q := by
+  obtain ⟨q, rfl⟩ := Ideal.Quotient.mk_surjective q
+  change ev a i (Ideal.Quotient.mk _ (c • q)) = _
+  simp [ev_mk]
 
-lemma ev_ext {x y : MvPolynomial (Fin d) k ⧸ pointsIdeal a} (h : ∀ i, ev a i x = ev a i y) :
-    x = y := by
-  obtain ⟨f, rfl⟩ := Ideal.Quotient.mk_surjective x
-  obtain ⟨g, rfl⟩ := Ideal.Quotient.mk_surjective y
-  rw [Ideal.Quotient.eq, mem_points]
+lemma ev_ext {n d : ℕ} {k : Type} [Field k] (a : Fin n → Fin d → k)
+    (q r : MvPolynomial (Fin d) k ⧸ pointsIdeal a) (h : ∀ i, ev a i q = ev a i r) : q = r := by
+  obtain ⟨q, rfl⟩ := Ideal.Quotient.mk_surjective q
+  obtain ⟨r, rfl⟩ := Ideal.Quotient.mk_surjective r
+  rw [Ideal.Quotient.eq, mem_pts]
   intro i
-  rw [map_sub, sub_eq_zero]
-  exact h i
+  have := h i
+  rw [ev_mk, ev_mk] at this
+  simp [this]
 
-variable {a}
-
-lemma exists_idem (ha : Function.Injective a) :
-    ∃ e : Fin n → MvPolynomial (Fin d) k, ∀ i l, eval (a l) (e i) = if l = i then 1 else 0 := by
-  classical
-  have h1 : ∀ i l : Fin n, ∃ g : MvPolynomial (Fin d) k,
-      i ≠ l → eval (a i) g = 1 ∧ eval (a l) g = 0 := by
-    intro i l
-    by_cases h : i = l
-    · exact ⟨0, fun h' => absurd h h'⟩
-    · obtain ⟨j, hj⟩ := Function.ne_iff.1 (ha.ne h)
-      refine ⟨C (a i j - a l j)⁻¹ * (X j - C (a l j)), fun _ => ⟨?_, ?_⟩⟩
-      · simp only [map_mul, map_sub, eval_C, eval_X]
-        exact inv_mul_cancel₀ (sub_ne_zero.2 hj)
-      · simp
-  choose g hg using h1
-  refine ⟨fun i => ∏ l ∈ Finset.univ.erase i, g i l, fun i l => ?_⟩
-  rw [map_prod]
-  split_ifs with h
-  · subst h
-    exact Finset.prod_eq_one fun m hm => (hg l m (Finset.ne_of_mem_erase hm).symm).1
-  · exact Finset.prod_eq_zero (Finset.mem_erase.2 ⟨h, Finset.mem_univ l⟩) (hg i l (Ne.symm h)).2
-
-lemma exists_coords (b : Fin d → k) (f : MvPolynomial (Fin d) k) :
-    ∃ c : Fin d → MvPolynomial (Fin d) k, f - C (eval b f) = ∑ j, c j * (X j - C (b j)) := by
-  classical
-  induction f using MvPolynomial.induction_on with
-  | C r => exact ⟨0, by simp⟩
-  | add f g hf hg =>
-    obtain ⟨c, hc⟩ := hf
-    obtain ⟨c', hc'⟩ := hg
-    refine ⟨c + c', ?_⟩
-    simp only [Pi.add_apply, add_mul, Finset.sum_add_distrib, ← hc, ← hc', map_add]
-    ring
-  | mul_X f j hf =>
-    obtain ⟨c, hc⟩ := hf
-    refine ⟨fun l => c l * X j + if l = j then C (eval b f) else 0, ?_⟩
-    have h1 : ∑ l, (c l * X j + if l = j then C (eval b f) else 0) * (X l - C (b l)) =
-        (∑ l, c l * (X l - C (b l))) * X j + C (eval b f) * (X j - C (b j)) := by
-      simp only [add_mul, Finset.sum_add_distrib, ite_mul, zero_mul, Finset.sum_ite_eq',
-        Finset.mem_univ, if_true]
-      rw [Finset.sum_mul]
-      congr 1
-      exact Finset.sum_congr rfl fun l _ => by ring
-    rw [h1, ← hc, map_mul, eval_X, C_mul]
-    ring
-
-variable (e : Fin n → MvPolynomial (Fin d) k)
-  (he : ∀ i l, eval (a l) (e i) = if l = i then 1 else 0)
-
-include he in
-lemma gen_mem (i : Fin n) (j : Fin d) : e i * (X j - C (a i j)) ∈ pointsIdeal a := by
-  rw [mem_points]
-  intro l
-  rw [map_mul, he]
-  split_ifs with h
-  · subst h
-    simp
-  · rw [zero_mul]
-
-/-- The displacement of the points given by a tangent vector. -/
-noncomputable def disp : Tangent (pointsIdeal a) →ₗ[k] (Fin n → Fin d → k) where
-  toFun φ i j := ev a i (φ ⟨_, gen_mem e he i j⟩)
-  map_add' φ ψ := by
-    funext i j
-    simp only [LinearMap.add_apply, map_add, Pi.add_apply]
-  map_smul' c φ := by
-    funext i j
-    simp only [LinearMap.smul_apply, ev_smul_k, Pi.smul_apply, smul_eq_mul, RingHom.id_apply]
-
-lemma disp_inj : Function.Injective (disp e he) := by
-  rw [injective_iff_map_eq_zero]
-  intro φ hφ
-  apply LinearMap.ext
-  rintro ⟨f, hf⟩
-  apply ev_ext
-  intro i
-  rw [LinearMap.zero_apply, map_zero]
-  obtain ⟨c, hc⟩ := exists_coords (a i) f
-  rw [(mem_points a f).1 hf i, C_0, sub_zero] at hc
-  have h1 : e i • (⟨f, hf⟩ : pointsIdeal a) = ∑ j, c j • ⟨_, gen_mem e he i j⟩ := by
-    apply Subtype.ext
-    rw [AddSubmonoidClass.coe_finsetSum]
-    simp only [SetLike.val_smul, smul_eq_mul]
-    conv_lhs => rw [hc, Finset.mul_sum]
-    exact Finset.sum_congr rfl fun j _ => by ring
-  have h2 := congrArg (fun x => ev a i (φ x)) h1
-  simp only [map_smul, map_sum, ev_smul, he, if_true, one_mul] at h2
-  rw [h2]
-  refine Finset.sum_eq_zero fun j _ => ?_
-  have h3 : ev a i (φ ⟨_, gen_mem e he i j⟩) = 0 := congrFun (congrFun hφ i) j
-  rw [h3, mul_zero]
-
-/-- The derivative of `f` at the point `a i` in the direction `v i`. -/
-noncomputable def der (v : Fin n → Fin d → k) (i : Fin n) (f : MvPolynomial (Fin d) k) : k :=
-  ∑ j, v i j * eval (a i) (pderiv j f)
-
-include he in
-lemma ev_sum (c : Fin n → k) (l : Fin n) :
-    ev a l (Ideal.Quotient.mk _ (∑ i, C (c i) * e i)) = c l := by
-  rw [ev_mk, map_sum]
-  simp [he]
-
-/-- The tangent vector with given displacements of the points. -/
-noncomputable def tang (v : Fin n → Fin d → k) : Tangent (pointsIdeal a) where
-  toFun f := Ideal.Quotient.mk _ (∑ i, C (der (a := a) v i f) * e i)
-  map_add' f g := by
-    apply ev_ext
-    intro l
-    rw [map_add, ev_sum e he, ev_sum e he, ev_sum e he]
-    simp only [der, Submodule.coe_add, map_add, mul_add, Finset.sum_add_distrib]
-  map_smul' g f := by
-    apply ev_ext
-    intro l
-    rw [RingHom.id_apply, ev_smul, ev_sum e he, ev_sum e he]
-    simp only [der, SetLike.val_smul, smul_eq_mul, Derivation.leibniz, map_add, map_mul,
-      (mem_points a _).1 f.2 l, zero_mul, add_zero, Finset.mul_sum]
-    exact Finset.sum_congr rfl fun j _ => by ring
-
-lemma disp_surj : Function.Surjective (disp e he) := by
-  classical
-  intro v
-  refine ⟨tang e he v, ?_⟩
-  funext i j
-  change ev a i (Ideal.Quotient.mk _ (∑ l, C (der (a := a) v l (e i * (X j - C (a i j)))) * e l)) = _
-  rw [ev_sum e he, der]
-  have h1 : ∀ l, eval (a i) (pderiv l (e i * (X j - C (a i j)))) = if l = j then 1 else 0 := by
-    intro l
-    rw [Derivation.leibniz]
-    simp only [smul_eq_mul, map_add, map_mul, map_sub, eval_X, eval_C, sub_self, zero_mul, add_zero,
-      he, if_true, one_mul, pderiv_C, sub_zero, pderiv_X, Pi.single_apply]
-    split_ifs <;> simp_all
-  simp only [h1, mul_ite, mul_one, mul_zero, Finset.sum_ite_eq', Finset.mem_univ, if_true]
-
-lemma finrank_tangent (ha : Function.Injective a) :
+theorem finrank_tangent (k : Type) [Field k] (n d : ℕ) (a : Fin n → Fin d → k)
+    (ha : Function.Injective a) :
     Module.finrank k (Tangent (pointsIdeal a)) = n * d := by
-  obtain ⟨e, he⟩ := exists_idem ha
-  rw [(LinearEquiv.ofBijective (disp e he) ⟨disp_inj e he, disp_surj e he⟩).finrank_eq]
-  simp [Module.finrank_pi_fintype]
+  obtain ⟨e, he⟩ := bump a ha
+  have hm : ∀ i j, (X j - C (a i j)) * e i ∈ pointsIdeal a := by
+    intro i j
+    rw [mem_pts]
+    intro l
+    by_cases h : i = l
+    · subst h; simp
+    · simp [he, h]
+  let Ψ : Tangent (pointsIdeal a) →ₗ[k] (Fin n → Fin d → k) :=
+    { toFun := fun φ i j => ev a i (φ ⟨_, hm i j⟩)
+      map_add' := fun φ ψ => by
+        funext i j
+        simp only [LinearMap.add_apply, map_add, Pi.add_apply]
+      map_smul' := fun c φ => by
+        funext i j
+        simp only [LinearMap.smul_apply, ev_ksmul, Pi.smul_apply, RingHom.id_apply, smul_eq_mul] }
+  have hinj : Function.Injective Ψ := by
+    rw [injective_iff_map_eq_zero]
+    intro φ hφ
+    have h0 : ∀ i j, ev a i (φ ⟨_, hm i j⟩) = 0 := fun i j => congrFun (congrFun hφ i) j
+    refine LinearMap.ext fun f => ev_ext a _ _ fun i => ?_
+    obtain ⟨g, hg⟩ := taylor (a i) f.1
+    rw [(mem_pts a f.1).1 f.2 i, map_zero, zero_add] at hg
+    have h1 : e i • f = ∑ j, g j • (⟨_, hm i j⟩ : pointsIdeal a) := by
+      apply Subtype.ext
+      simp only [Submodule.coe_smul, Submodule.coe_sum, smul_eq_mul]
+      conv_lhs => rw [hg]
+      rw [Finset.mul_sum]
+      exact Finset.sum_congr rfl fun j _ => by ring
+    have h2 := congrArg (fun x => ev a i (φ x)) h1
+    simp only [map_smul, map_sum, ev_smul, h0, he, if_true, one_mul, mul_zero,
+      Finset.sum_const_zero] at h2
+    simpa using h2
+  have hsurj : Function.Surjective Ψ := by
+    intro v
+    let φ : Tangent (pointsIdeal a) :=
+      { toFun := fun f => Ideal.Quotient.mk _
+          (∑ i, C (∑ j, v i j * eval (a i) (pderiv j f.1)) * e i)
+        map_add' := fun f g => by
+          rw [← map_add]
+          congr 1
+          simp only [Submodule.coe_add, map_add, mul_add, Finset.sum_add_distrib, add_mul]
+        map_smul' := fun s f => by
+          apply ev_ext a
+          intro l
+          have hf := (mem_pts a f.1).1 f.2
+          rw [RingHom.id_apply, ev_smul, ev_mk, ev_mk]
+          simp [he, hf, Derivation.leibniz, Finset.mul_sum]
+          exact Finset.sum_congr rfl fun j _ => by ring }
+    refine ⟨φ, ?_⟩
+    funext i j
+    change ev a i (Ideal.Quotient.mk _ _) = _
+    rw [ev_mk]
+    simp [he, Derivation.leibniz, pderiv_X, Pi.single_apply, apply_ite (eval (a i))]
+  rw [(LinearEquiv.ofBijective Ψ ⟨hinj, hsurj⟩).finrank_eq, Module.finrank_pi_fintype]
+  simp only [Module.finrank_fin_fun, Finset.sum_const, Finset.card_univ, Fintype.card_fin,
+    smul_eq_mul]
 
-end
+end OMA_Helpers
 
-end Mo369335
-
-open OMA.S_mo_369335 Mo369335 in
-theorem OMA.solution : type_of% @OMA.S_mo_369335.main :=
-  ⟨component, total, etale_open, fun _ _ _ _ _ ha => finrank_tangent ha,
-    fun _ _ _ ha => finrank_tangent ha⟩
+theorem OMA.solution : type_of% @OMA.S_mo_369335.main := by
+  refine ⟨?_, ?_, ?_, OMA_Helpers.finrank_tangent, fun k _ a ha =>
+    OMA_Helpers.finrank_tangent k 8 4 a ha⟩
+  · intro P H _ _ _ f hf ho
+    have hirr : IsIrreducible (Set.range f) := by
+      rw [← Set.image_univ]
+      exact (IrreducibleSpace.isIrreducible_univ P).image f hf.continuousOn
+    have key : ∀ Z : Set H, IsIrreducible Z → (Z ∩ Set.range f).Nonempty →
+        Z ⊆ closure (Set.range f) := fun Z hZ hne =>
+      (subset_closure_inter_of_isPreirreducible_of_isOpen hZ.2 ho hne).trans
+        (closure_mono Set.inter_subset_right)
+    refine ⟨⟨hirr.closure, fun Z hZ hle => key Z hZ ?_⟩, fun Z hZ hne => ?_⟩
+    · obtain ⟨x, hx⟩ := hirr.1
+      exact ⟨x, hle (subset_closure hx), hx⟩
+    · exact (key Z hZ.1 hne).antisymm (hZ.2 hirr.closure (key Z hZ.1 hne))
+  · intro E B _ _ _ p ho hs hfib
+    have h := (IrreducibleSpace.isIrreducible_univ B).2.preimage_of_isPreirreducible_fiber p ho
+      fun b => (hfib b).2
+    obtain ⟨b⟩ := (inferInstance : Nonempty B)
+    obtain ⟨x, -⟩ := hs b
+    exact { isPreirreducible_univ := by simpa using h, toNonempty := ⟨x⟩ }
+  · intro A R _ _ _ _ _
+    have hc := PrimeSpectrum.isClosedMap_comap_of_isIntegral (algebraMap A R)
+      (algebraMap_isIntegral_iff.mpr inferInstance) _
+      (Algebra.isOpen_etaleLocus (R := A) (A := R)).isClosed_compl
+    rw [← isOpen_compl_iff] at hc
+    convert hc using 1
+    ext x
+    simp only [Set.mem_ofPred_eq, Set.mem_compl_iff, Set.mem_image, not_exists, not_and]
+    exact ⟨fun h y hy hx => hy (h y hx), fun h y hx => by_contra fun hy => h y hy hx⟩

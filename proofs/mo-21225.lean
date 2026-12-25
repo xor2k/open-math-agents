@@ -1,688 +1,503 @@
 import OMAStatements.S_mo_21225
-
-/-!
-Source: https://mathoverflow.net/questions/21225
-Credit: @Kay0k1
-
-The monomials with exponents at most one at the tau_i are a basis over the coefficients. This is shown by solving the
-relations for tau_(i+1) after inverting a.
--/
-
-namespace OMA.P_mo_21225
+import Mathlib
 
 open MvPolynomial OMA.S_mo_21225
 
-/-- The field with two elements. -/
-abbrev K : Type := ZMod 2
+namespace OMA_Helpers
 
-/-! ### Monomials and their degrees -/
+abbrev E : Type := Gen →₀ ℕ
 
-noncomputable def em (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) : Poly :=
-  rename (fun i => Sum.inl (Sum.inl i)) (monomial c (1 : K)) * rename (fun i => Sum.inl (Sum.inr i)) (monomial x (1 : K)) *
-    rename (fun i => Sum.inr i) (monomial t (1 : K))
+abbrev ga : Gen := Sum.inl (Sum.inl 0)
+abbrev gu : Gen := Sum.inl (Sum.inl 1)
+abbrev gx (i : ℕ) : Gen := Sum.inl (Sum.inr i)
+abbrev gt (i : ℕ) : Gen := Sum.inr i
 
-lemma em_mul (c c' : Fin 2 →₀ ℕ) (x t x' t' : ℕ →₀ ℕ) : em c x t * em c' x' t' = em (c + c') (x + x') (t + t') := by
-  have h : ∀ {σ : Type} (d d' : σ →₀ ℕ), (monomial (d + d') (1 : K)) = monomial d 1 * monomial d' 1 := by
-    intro σ d d'; rw [monomial_mul, one_mul]
-  unfold em
-  rw [h, h, h, map_mul, map_mul, map_mul]
-  ring
+noncomputable def tdeg : E →+ ℕ := Finsupp.weight (Sum.elim (fun _ => 0) fun _ => 1)
 
-lemma em_zero : em 0 0 0 = 1 := by simp [em]
-lemma em_a : em (Finsupp.single 0 1) 0 0 = a := by simp [em, a, X, rename_monomial]
-lemma em_u : em (Finsupp.single 1 1) 0 0 = u := by simp [em, u, X, rename_monomial]
-lemma em_xi (i : ℕ) : em 0 (Finsupp.single i 1) 0 = xi i := by simp [em, xi, X, rename_monomial]
-lemma em_tau (i : ℕ) : em 0 0 (Finsupp.single i 1) = tau i := by simp [em, tau, X, rename_monomial]
+noncomputable def t (i : ℕ) : Fin 3 → E :=
+  ![Finsupp.single ga 1 + Finsupp.single (gt (i+1)) 1,
+    Finsupp.single gu 1 + Finsupp.single (gx i) 1,
+    Finsupp.single ga 1 + Finsupp.single (gt 0) 1 + Finsupp.single (gx i) 1]
 
-lemma exists_em (d : Gen →₀ ℕ) : ∃ c x t, monomial d (1 : K) = em c x t := by
-  have hg : ∀ g : Gen, ∃ c x t, (X g : Poly) = em c x t := by
-    rintro ((i | i) | i)
-    · fin_cases i
-      · exact ⟨_, _, _, em_a.symm⟩
-      · exact ⟨_, _, _, em_u.symm⟩
-    · exact ⟨_, _, _, (em_xi i).symm⟩
-    · exact ⟨_, _, _, (em_tau i).symm⟩
-  have hp : ∀ (g : Gen) (n : ℕ), ∃ c x t, (X g : Poly) ^ n = em c x t := by
-    intro g n
-    induction n with
-    | zero => exact ⟨0, 0, 0, by rw [pow_zero, em_zero]⟩
-    | succ n ih =>
-      obtain ⟨c, x, t, h⟩ := ih
-      obtain ⟨c', x', t', h'⟩ := hg g
-      exact ⟨_, _, _, by rw [pow_succ, h, h', em_mul]⟩
-  induction d using Finsupp.induction with
-  | zero => exact ⟨0, 0, 0, by rw [em_zero]; rfl⟩
-  | single_add g n d _ _ ih =>
-    obtain ⟨c, x, t, h⟩ := ih
-    obtain ⟨c', x', t', h'⟩ := hp g n
-    refine ⟨c' + c, x' + x, t' + t, ?_⟩
-    rw [← em_mul, ← h, ← h', X_pow_eq_monomial, monomial_mul, one_mul]
+lemma tdeg_t (i : ℕ) (s : Fin 3) : tdeg (t i s) ≤ 1 := by
+  fin_cases s <;> simp [t, tdeg, Finsupp.weight_single]
 
-def sX (x : ℕ →₀ ℕ) : ℕ := x.sum fun i e => e * (2 ^ (i + 1) - 1)
-def sT (t : ℕ →₀ ℕ) : ℕ := t.sum fun i e => e * (2 ^ i - 1)
-def nT (t : ℕ →₀ ℕ) : ℕ := t.sum fun _ e => e
+lemma tdeg_tau (i : ℕ) : tdeg (Finsupp.single (gt i) 2) = 2 := by
+  simp [tdeg, Finsupp.weight_single]
 
-lemma sum_lin (w : ℕ → ℕ) (x y : ℕ →₀ ℕ) :
-    (x + y).sum (fun i e => e * w i) = x.sum (fun i e => e * w i) + y.sum (fun i e => e * w i) :=
-  Finsupp.sum_add_index' (fun i => zero_mul _) (fun i e e' => add_mul _ _ _)
+lemma split (m : E) (i : ℕ) (h : 2 ≤ m (gt i)) :
+    m - Finsupp.single (gt i) 2 + Finsupp.single (gt i) 2 = m :=
+  tsub_add_cancel_of_le (Finsupp.single_le_iff.2 h)
 
-lemma sX_add (x y : ℕ →₀ ℕ) : sX (x + y) = sX x + sX y := sum_lin (fun i => 2 ^ (i + 1) - 1) x y
-lemma sT_add (x y : ℕ →₀ ℕ) : sT (x + y) = sT x + sT y := sum_lin (fun i => 2 ^ i - 1) x y
-lemma nT_add (x y : ℕ →₀ ℕ) : nT (x + y) = nT x + nT y :=
-  Finsupp.sum_add_index' (fun i => rfl) (fun i e e' => rfl)
-lemma sX_single (i n : ℕ) : sX (Finsupp.single i n) = n * (2 ^ (i + 1) - 1) := Finsupp.sum_single_index (zero_mul _)
-lemma sT_single (i n : ℕ) : sT (Finsupp.single i n) = n * (2 ^ i - 1) := Finsupp.sum_single_index (zero_mul _)
-lemma nT_single (i n : ℕ) : nT (Finsupp.single i n) = n := Finsupp.sum_single_index rfl
+lemma tdeg_lt (m : E) (i : ℕ) (s : Fin 3) :
+    tdeg (t i s + m) < tdeg (m + Finsupp.single (gt i) 2) := by
+  have := tdeg_t i s
+  rw [map_add, map_add, tdeg_tau]; omega
 
-lemma cast_pow_sub (i : ℕ) : ((2 ^ i - 1 : ℕ) : ℤ) = 2 ^ i - 1 := by
-  rw [Nat.cast_sub Nat.one_le_two_pow]; simp
+open Classical in
+noncomputable def L (g : E → Coef) (m : E) : Coef :=
+  if h : ∃ i, 2 ≤ m (gt i) then
+    ∑ s : Fin 3, L g (t h.choose s + (m - Finsupp.single (gt h.choose) 2)) else g m
+termination_by tdeg m
+decreasing_by
+  have := tdeg_lt (m - Finsupp.single (gt h.choose) 2) h.choose s
+  rwa [split m _ h.choose_spec] at this
 
-/-- The degree of a monomial. -/
-def W (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) : ℤ × ℤ :=
-  (c 1 + sX x + sT t + nT t, -c 0 - c 1 + sX x + sT t)
+lemma ind {P : E → Prop} (h0 : ∀ m : E, (∀ i, m (gt i) < 2) → P m)
+    (h1 : ∀ (m : E) (i : ℕ), (∀ s, P (t i s + m)) → P (m + Finsupp.single (gt i) 2)) (m : E) :
+    P m := by
+  induction hd : tdeg m using Nat.strong_induction_on generalizing m with
+  | _ d ih =>
+    by_cases h : ∃ i, 2 ≤ m (gt i)
+    · obtain ⟨i, hi⟩ := h
+      rw [← split m i hi]
+      refine h1 _ _ fun s => ih _ ?_ _ rfl
+      have := tdeg_lt (m - Finsupp.single (gt i) 2) i s
+      rwa [split m _ hi, hd] at this
+    · push Not at h
+      exact h0 m h
 
-lemma weight_one {σ : Type} (w : σ → ℤ × ℤ) (i : σ) (n : ℕ) : Finsupp.weight w (Finsupp.single i n) = n • w i := by
-  rw [Finsupp.weight_apply]
-  exact Finsupp.sum_single_index (zero_smul ℕ _)
+lemma L_zero (g : E → Coef) (m : E) (h : ∀ i, m (gt i) < 2) : L g m = g m := by
+  rw [L, dif_neg]
+  push Not
+  exact h
 
-lemma weight_coef (c : Fin 2 →₀ ℕ) : Finsupp.weight degCoef c = ((c 1 : ℤ), -(c 0 : ℤ) - c 1) := by
-  induction c using Finsupp.induction_linear with
-  | zero => exact Prod.ext (by simp) (by simp)
-  | add c d hc hd =>
-    rw [map_add, hc, hd]
-    refine Prod.ext ?_ ?_ <;> simp only [Prod.fst_add, Prod.snd_add, Finsupp.add_apply, Nat.cast_add] <;> ring
-  | single i n =>
-    rw [weight_one]
-    fin_cases i <;> simp [degCoef]
+lemma L_rec (g : E → Coef) (m : E) (i : ℕ) :
+    L g (m + Finsupp.single (gt i) 2) = ∑ s, L g (t i s + m) := by
+  induction hd : tdeg m using Nat.strong_induction_on generalizing m i with
+  | _ d ih =>
+    have h : ∃ j, 2 ≤ (m + Finsupp.single (gt i) 2 : E) (gt j) := ⟨i, by simp⟩
+    rw [L, dif_pos h]
+    have hj := h.choose_spec
+    generalize h.choose = j at hj
+    by_cases hij : j = i
+    · subst hij
+      rw [add_tsub_cancel_right]
+    · have hm : 2 ≤ m (gt j) := by
+        simpa [Finsupp.single_apply, Ne.symm hij] using hj
+      obtain ⟨m', rfl⟩ : ∃ m', m = m' + Finsupp.single (gt j) 2 := ⟨_, (split m j hm).symm⟩
+      have e1 : m' + Finsupp.single (gt j) 2 + Finsupp.single (gt i) 2 - Finsupp.single (gt j) 2
+          = m' + Finsupp.single (gt i) 2 := by
+        rw [add_right_comm, add_tsub_cancel_right]
+      rw [e1]
+      have e2 : ∀ s, L g (t j s + (m' + Finsupp.single (gt i) 2))
+          = ∑ s', L g (t i s' + (t j s + m')) := fun s => by
+        rw [← add_assoc]
+        exact ih _ (hd ▸ tdeg_lt m' j s) _ _ rfl
+      have e3 : ∀ s, L g (t i s + (m' + Finsupp.single (gt j) 2))
+          = ∑ s', L g (t j s' + (t i s + m')) := fun s => by
+        rw [← add_assoc]
+        refine ih _ ?_ _ _ rfl
+        have := tdeg_t i s
+        rw [← hd, map_add, map_add, tdeg_tau]; omega
+      simp_rw [e2, e3]
+      rw [Finset.sum_comm]
+      refine Finset.sum_congr rfl fun s _ => Finset.sum_congr rfl fun s' _ => ?_
+      rw [add_left_comm]
 
-lemma hom_rename {σ : Type} (g : σ → Gen) (d : σ →₀ ℕ) (w : ℤ × ℤ) (h : Finsupp.weight (degGen ∘ g) d = w) :
-    IsWeightedHomogeneous degGen (rename g (monomial d (1 : K))) w := by
-  rw [rename_monomial]
-  refine isWeightedHomogeneous_monomial _ _ _ ?_
-  rw [← h, Finsupp.weight_apply, Finsupp.weight_apply]
-  exact Finsupp.sum_mapDomain_index (h := fun i (c : ℕ) => c • degGen i) (fun _ => zero_smul _ _)
-    (fun _ _ _ => add_smul _ _ _)
+noncomputable def al : E →+ (ℕ →₀ ℕ) :=
+  Finsupp.weight (Sum.elim (Sum.elim (fun _ => 0) fun i => Finsupp.single i 2)
+    fun i => Finsupp.single i 1)
 
-lemma weight_xi (x : ℕ →₀ ℕ) :
-    Finsupp.weight (degGen ∘ fun i : ℕ => Sum.inl (Sum.inr i)) x = ((sX x : ℤ), (sX x : ℤ)) := by
-  induction x using Finsupp.induction_linear with
-  | zero => exact Prod.ext (by simp [sX]) (by simp [sX])
-  | add c d hc hd =>
-    rw [map_add, hc, hd, sX_add]
-    refine Prod.ext ?_ ?_ <;> simp only [Prod.fst_add, Prod.snd_add, Nat.cast_add]
-  | single i n =>
-    rw [weight_one, sX_single, Nat.cast_mul, cast_pow_sub]
-    refine Prod.ext ?_ ?_ <;> simp [degGen]
+lemma al_apply (m : E) (i : ℕ) : al m i = 2 * m (gx i) + m (gt i) := by
+  induction m using Finsupp.induction_linear with
+  | zero => simp
+  | add x y hx hy => simp only [map_add, Finsupp.add_apply, hx, hy]; ring
+  | single g e =>
+    rcases g with (g | j) | j <;>
+      simp [al, Finsupp.weight_single, Finsupp.single_apply] <;> split_ifs <;> simp [mul_comm]
 
-lemma weight_tau (t : ℕ →₀ ℕ) :
-    Finsupp.weight (degGen ∘ fun i : ℕ => Sum.inr i) t = ((sT t + nT t : ℤ), (sT t : ℤ)) := by
-  induction t using Finsupp.induction_linear with
-  | zero => exact Prod.ext (by simp [sT, nT]) (by simp [sT])
-  | add c d hc hd =>
-    rw [map_add, hc, hd, sT_add, nT_add]
-    refine Prod.ext ?_ ?_ <;> simp only [Prod.fst_add, Prod.snd_add, Nat.cast_add] <;> ring
-  | single i n =>
-    rw [weight_one, sT_single, nT_single, Nat.cast_mul, cast_pow_sub]
-    refine Prod.ext ((Prod.smul_fst _ _).trans ?_) ((Prod.smul_snd _ _).trans ?_)
-    · change n • ((2 : ℤ) ^ i) = _
-      rw [nsmul_eq_mul]; ring
-    · change n • ((2 : ℤ) ^ i - 1) = _
-      rw [nsmul_eq_mul]
+lemma mon_add {σ : Type*} (x y : σ →₀ ℕ) : (monomial (x + y) (1 : ZMod 2) : MvPolynomial σ (ZMod 2))
+    = monomial x 1 * monomial y 1 := by
+  simp [monomial_mul]
 
-lemma em_hom (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) : IsWeightedHomogeneous degGen (em c x t) (W c x t) := by
-  have h1 := hom_rename (fun i : Fin 2 => Sum.inl (Sum.inl i)) c _ (weight_coef c)
-  have h2 := hom_rename _ x _ (weight_xi x)
-  have h3 := hom_rename _ t _ (weight_tau t)
-  have h4 := (h1.mul h2).mul h3
-  have h5 : W c x t = ((c 1 : ℤ), -(c 0 : ℤ) - c 1) + ((sX x : ℤ), (sX x : ℤ)) + ((sT t + nT t : ℤ), (sT t : ℤ)) := by
-    refine Prod.ext ?_ ?_ <;> simp only [W, Prod.fst_add, Prod.snd_add] <;> ring
-  rw [h5]
-  exact h4
+lemma forget_mon (m : E) :
+    forget (monomial m 1) = 0 ^ m ga * monomial (al m) 1 := by
+  induction m using Finsupp.induction_linear with
+  | zero => simp
+  | add x y hx hy =>
+    rw [mon_add, map_mul, hx, hy, map_add, Finsupp.add_apply, pow_add, mon_add]; ring
+  | single g e =>
+    rw [← X_pow_eq_monomial, map_pow]
+    rcases g with (g | j) | j
+    · fin_cases g <;> simp [forget, al, Finsupp.weight_single]
+    · simp [forget, al, Finsupp.weight_single, X_pow_eq_monomial, monomial_pow]
+    · simp [forget, al, Finsupp.weight_single, X_pow_eq_monomial]
 
-/-! ### Reduction to exponents at most one -/
-
-/-- The class of a monomial. -/
-noncomputable def B (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) : DualSteenrod := Ideal.Quotient.mk relations (em c x t)
-
-lemma tau_sq (i : ℕ) : Ideal.Quotient.mk relations (tau i ^ 2) =
-    Ideal.Quotient.mk relations (a * tau (i + 1) + (u + a * tau 0) * xi i) :=
-  Ideal.Quotient.eq.2 (Ideal.subset_span ⟨i, rfl⟩)
-
-/-- The span of the reduced monomials of degree `w`. -/
-noncomputable def Sp (w : ℤ × ℤ) : Submodule K DualSteenrod :=
-  Submodule.span K {y | ∃ c x t, (∀ i, t i ≤ 1) ∧ W c x t = w ∧ B c x t = y}
-
-lemma em_two (i : ℕ) : em 0 0 (Finsupp.single i 2) = tau i ^ 2 := by
-  rw [pow_two, ← em_tau, em_mul, add_zero, add_zero, ← Finsupp.single_add]
-
-lemma em_step (c : Fin 2 →₀ ℕ) (x s : ℕ →₀ ℕ) (i : ℕ) : em c x (s + Finsupp.single i 2) = em c x s * tau i ^ 2 := by
-  rw [← em_two, em_mul, add_zero, add_zero]
-
-lemma em_step1 (c : Fin 2 →₀ ℕ) (x s : ℕ →₀ ℕ) (i : ℕ) :
-    em (c + Finsupp.single 0 1) x (s + Finsupp.single (i + 1) 1) = em c x s * (a * tau (i + 1)) := by
-  rw [← em_a, ← em_tau, em_mul, em_mul, add_zero, add_zero, add_zero, zero_add]
-
-lemma em_step2 (c : Fin 2 →₀ ℕ) (x s : ℕ →₀ ℕ) (i : ℕ) :
-    em (c + Finsupp.single 1 1) (x + Finsupp.single i 1) s = em c x s * (u * xi i) := by
-  rw [← em_u, ← em_xi, em_mul, em_mul, add_zero, add_zero, add_zero, zero_add]
-
-lemma em_step3 (c : Fin 2 →₀ ℕ) (x s : ℕ →₀ ℕ) (i : ℕ) :
-    em (c + Finsupp.single 0 1) (x + Finsupp.single i 1) (s + Finsupp.single 0 1) = em c x s * (a * xi i * tau 0) := by
-  rw [← em_a, ← em_xi, ← em_tau, em_mul, em_mul, em_mul]
-  simp only [add_zero, zero_add]
-
-lemma B_step (c : Fin 2 →₀ ℕ) (x s : ℕ →₀ ℕ) (i : ℕ) : B c x (s + Finsupp.single i 2) =
-    B (c + Finsupp.single 0 1) x (s + Finsupp.single (i + 1) 1) +
-    B (c + Finsupp.single 1 1) (x + Finsupp.single i 1) s +
-    B (c + Finsupp.single 0 1) (x + Finsupp.single i 1) (s + Finsupp.single 0 1) := by
-  unfold B
-  rw [em_step, map_mul, tau_sq, ← map_mul, em_step1, em_step2, em_step3, ← map_add, ← map_add]
-  refine congrArg _ ?_
-  ring
-
-lemma two_pow_cast (i : ℕ) : ((2 ^ (i + 1) - 1 : ℕ) : ℤ) = 2 * 2 ^ i - 1 := by
-  rw [cast_pow_sub, pow_succ, mul_comm]
-
-lemma W_step1 (c : Fin 2 →₀ ℕ) (x s : ℕ →₀ ℕ) (i : ℕ) :
-    W (c + Finsupp.single 0 1) x (s + Finsupp.single (i + 1) 1) = W c x (s + Finsupp.single i 2) := by
-  unfold W
-  rw [sT_add, sT_add, nT_add, nT_add, sT_single, sT_single, nT_single, nT_single]
-  simp only [Nat.cast_add, Nat.cast_mul, cast_pow_sub, Finsupp.add_apply, Prod.mk.injEq]
-  constructor <;> simp <;> ring
-
-lemma W_step2 (c : Fin 2 →₀ ℕ) (x s : ℕ →₀ ℕ) (i : ℕ) :
-    W (c + Finsupp.single 1 1) (x + Finsupp.single i 1) s = W c x (s + Finsupp.single i 2) := by
-  unfold W
-  rw [sX_add, sT_add, nT_add, sX_single, sT_single, nT_single]
-  simp only [Nat.cast_add, Nat.cast_mul, cast_pow_sub, Finsupp.add_apply, Prod.mk.injEq]
-  constructor <;> simp <;> ring
-
-lemma W_step3 (c : Fin 2 →₀ ℕ) (x s : ℕ →₀ ℕ) (i : ℕ) :
-    W (c + Finsupp.single 0 1) (x + Finsupp.single i 1) (s + Finsupp.single 0 1) = W c x (s + Finsupp.single i 2) := by
-  unfold W
-  rw [sX_add, sT_add, sT_add, nT_add, nT_add, sX_single, sT_single, sT_single, nT_single, nT_single]
-  simp only [Nat.cast_add, Nat.cast_mul, cast_pow_sub, Finsupp.add_apply, Prod.mk.injEq]
-  constructor <;> simp <;> ring
-
-lemma reduce (n : ℕ) : ∀ c x t, nT t = n → B c x t ∈ Sp (W c x t) := by
-  induction n using Nat.strong_induction_on with
-  | _ n ih =>
-  intro c x t ht
-  by_cases h : ∀ i, t i ≤ 1
-  · exact Submodule.subset_span ⟨c, x, t, h, rfl, rfl⟩
-  · push Not at h
-    obtain ⟨i, hi⟩ := h
-    obtain ⟨s, rfl⟩ : ∃ s, t = s + Finsupp.single i 2 := by
-      refine ⟨t - Finsupp.single i 2, ?_⟩
-      ext j
-      by_cases hj : i = j
-      · subst hj; simp; omega
-      · simp [hj]
-    rw [nT_add, nT_single] at ht
-    rw [B_step]
-    refine Submodule.add_mem _ (Submodule.add_mem _ ?_ ?_) ?_
-    · rw [← W_step1]
-      exact ih (nT s + 1) (by omega) _ _ _ (by rw [nT_add, nT_single])
-    · rw [← W_step2]
-      exact ih (nT s) (by omega) _ _ _ rfl
-    · rw [← W_step3 c x s i]
-      exact ih (nT s + 1) (by omega) _ _ _ (by rw [nT_add, nT_single])
-
-lemma hom_mem (p : Poly) (w : ℤ × ℤ) (hp : IsWeightedHomogeneous degGen p w) :
-    Ideal.Quotient.mk relations p ∈ Sp w := by
-  classical
-  rw [p.as_sum, map_sum]
-  refine Submodule.sum_mem _ fun d hd => ?_
-  obtain ⟨c, x, t, h⟩ := exists_em d
-  have hw : W c x t = w := by
-    rw [← hp (mem_support_iff.1 hd)]
-    have := em_hom c x t
-    rw [← h] at this
-    exact (this (d := d) (by simp)).symm
-  have : monomial d (coeff d p) = coeff d p • em c x t := by
-    rw [← h, smul_monomial, smul_eq_mul, mul_one]
-  rw [this, ← hw]
-  exact Submodule.smul_mem _ _ (reduce _ c x t rfl)
-
-/-! ### Linear independence -/
-
-/-- The ring of the generators without the `τ i`. -/
-abbrev P0 : Type := MvPolynomial (Fin 2 ⊕ ℕ) K
-/-- Its field of fractions. -/
-abbrev S : Type := FractionRing P0
-
-noncomputable def g0 (i : Fin 2 ⊕ ℕ) : S := algebraMap P0 S (X i)
-
-lemma g0_ne (i : Fin 2 ⊕ ℕ) : g0 i ≠ 0 := by
-  unfold g0
-  rw [Ne, FaithfulSMul.algebraMap_eq_zero_iff]
-  exact X_ne_zero i
-
-/-- The image of `τ i`. -/
-noncomputable def t0 : ℕ → Polynomial S
-  | 0 => Polynomial.X
-  | i + 1 => Polynomial.C (g0 (Sum.inl 0))⁻¹ * (t0 i ^ 2 -
-      (Polynomial.C (g0 (Sum.inl 1)) + Polynomial.C (g0 (Sum.inl 0)) * Polynomial.X) * Polynomial.C (g0 (Sum.inr i)))
-
-lemma t0_degree (i : ℕ) : (t0 i).degree = ((2 ^ i : ℕ) : WithBot ℕ) := by
-  induction i with
-  | zero => simp [t0]
-  | succ i ih =>
-    have h1 : ((Polynomial.C (g0 (Sum.inl 1)) + Polynomial.C (g0 (Sum.inl 0)) * Polynomial.X) *
-        Polynomial.C (g0 (Sum.inr i)) : Polynomial S).degree = 1 := by
-      rw [Polynomial.degree_mul, Polynomial.degree_C (g0_ne _), add_zero, add_comm,
-        Polynomial.degree_linear (g0_ne _)]
-    have h2 : (t0 i ^ 2).degree = ((2 ^ (i + 1) : ℕ) : WithBot ℕ) := by
-      rw [pow_two, Polynomial.degree_mul, ih, ← Nat.cast_add]
-      congr 1
+lemma deg_al (m : E) : (deg (al m) : ℤ) =
+    (Finsupp.weight degGen m).1 + (Finsupp.weight degGen m).2 + m ga := by
+  have hadd : ∀ x y, deg (x + y) = deg x + deg y := fun x y =>
+    Finsupp.sum_add_index' (by simp) (by intros; ring)
+  have hs : ∀ i e, deg (Finsupp.single i e) = e * (2 ^ (i+1) - 1) := fun i e =>
+    Finsupp.sum_single_index (by simp)
+  induction m using Finsupp.induction_linear with
+  | zero => simp [deg]
+  | add x y hx hy =>
+    simp only [map_add, Finsupp.add_apply, hadd, Nat.cast_add, hx, hy, Prod.fst_add, Prod.snd_add]
+    ring
+  | single g e =>
+    rcases g with (g | j) | j
+    · fin_cases g <;> simp [al, Finsupp.weight_single, degGen, degCoef, deg]
+    · simp only [al, Finsupp.weight_single, degGen, Sum.elim_inl, Sum.elim_inr,
+        Finsupp.smul_single, hs]
+      simp
       ring
-    rw [t0, Polynomial.degree_mul, Polynomial.degree_C (inv_ne_zero (g0_ne _)), zero_add,
-      Polynomial.degree_sub_eq_left_of_degree_lt, h2]
-    rw [h1, h2]
-    have : 1 < 2 ^ (i + 1) := Nat.one_lt_two_pow (by omega)
-    exact_mod_cast this
+    · simp only [al, Finsupp.weight_single, degGen, Sum.elim_inl, Sum.elim_inr,
+        Finsupp.smul_single, hs]
+      simp
+      ring
 
-/-- The products of the `t0 i`, sorted by degree. -/
-noncomputable def sq : Polynomial.Sequence S where
-  elems' n := ∏ i ∈ n.bitIndices.toFinset, t0 i
-  degree_eq' n := by
-    rw [Polynomial.degree_prod, Finset.sum_congr rfl fun i _ => t0_degree i, ← Nat.cast_sum]
-    congr 1
-    exact Finset.sum_toFinset_bitIndices_two_pow n
-
-noncomputable def psi0 : Poly →ₐ[K] Polynomial S := aeval (Sum.elim (fun i => Polynomial.C (g0 i)) t0)
-
-lemma t0_succ (i : ℕ) : Polynomial.C (g0 (Sum.inl 0)) * t0 (i + 1) = t0 i ^ 2 -
-    (Polynomial.C (g0 (Sum.inl 1)) + Polynomial.C (g0 (Sum.inl 0)) * Polynomial.X) * Polynomial.C (g0 (Sum.inr i)) := by
-  rw [show t0 (i + 1) = Polynomial.C (g0 (Sum.inl 0))⁻¹ * (t0 i ^ 2 -
-      (Polynomial.C (g0 (Sum.inl 1)) + Polynomial.C (g0 (Sum.inl 0)) * Polynomial.X) *
-        Polynomial.C (g0 (Sum.inr i))) from rfl,
-    ← mul_assoc, ← Polynomial.C_mul, mul_inv_cancel₀ (g0_ne _), Polynomial.C_1, one_mul]
-
-lemma psi0_rel (p : Poly) (hp : p ∈ relations) : psi0 p = 0 := by
-  have : relations ≤ RingHom.ker psi0 := by
-    refine Ideal.span_le.2 ?_
-    rintro _ ⟨i, rfl⟩
-    rw [SetLike.mem_coe, RingHom.mem_ker]
-    simp only [psi0, tau, a, u, xi, map_sub, map_add, map_mul, map_pow, aeval_X, Sum.elim_inl, Sum.elim_inr]
-    rw [t0_succ, show t0 0 = Polynomial.X from rfl]
-    ring
-  exact this hp
-
-noncomputable def psi : DualSteenrod →ₐ[K] Polynomial S := Ideal.Quotient.liftₐ relations psi0 psi0_rel
-
-/-- Indices of the reduced monomials. -/
-abbrev Ix : Type := {i : (Fin 2 →₀ ℕ) × (ℕ →₀ ℕ) × (ℕ →₀ ℕ) // ∀ j, i.2.2 j ≤ 1}
-
-noncomputable def fam (i : Ix) : DualSteenrod := B i.1.1 i.1.2.1 i.1.2.2
-
-noncomputable def e0 (c : Fin 2 →₀ ℕ) (x : ℕ →₀ ℕ) : Fin 2 ⊕ ℕ →₀ ℕ :=
-  c.mapDomain Sum.inl + x.mapDomain Sum.inr
-
-lemma e0_inl (c : Fin 2 →₀ ℕ) (x : ℕ →₀ ℕ) (i : Fin 2) : e0 c x (Sum.inl i) = c i := by
-  rw [e0, Finsupp.add_apply, Finsupp.mapDomain_apply Sum.inl_injective, Finsupp.mapDomain_of_notMem_range _ _ (by simp),
-    add_zero]
-
-lemma e0_inr (c : Fin 2 →₀ ℕ) (x : ℕ →₀ ℕ) (i : ℕ) : e0 c x (Sum.inr i) = x i := by
-  rw [e0, Finsupp.add_apply, Finsupp.mapDomain_apply Sum.inr_injective, Finsupp.mapDomain_of_notMem_range _ _ (by simp),
-    zero_add]
-
-lemma psi_B (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) (ht : ∀ i, t i ≤ 1) :
-    psi (B c x t) = algebraMap P0 S (monomial (e0 c x) 1) • sq (∑ i ∈ t.support, 2 ^ i) := by
-  have h1 : psi (B c x t) = psi0 (em c x t) := rfl
-  have h2 : ∀ p : P0, aeval (fun i => Polynomial.C (g0 i)) p = Polynomial.C (algebraMap P0 S p) := by
-    intro p
-    induction p using MvPolynomial.induction_on with
-    | C r => 
-      rw [← algebraMap_eq, AlgHom.commutes]
-      rfl
-    | add p q hp hq => rw [map_add, map_add, map_add, hp, hq]
-    | mul_X p i hp => rw [map_mul, map_mul, map_mul, hp, aeval_X]; rfl
-  have h3 : (sq (∑ i ∈ t.support, 2 ^ i) : Polynomial S) = ∏ i ∈ t.support, t0 i := by
-    change ∏ i ∈ (∑ i ∈ t.support, 2 ^ i).bitIndices.toFinset, t0 i = _
-    rw [Finset.toFinset_bitIndices_sum_two_pow]
-  have h4 : monomial (e0 c x) (1 : K) = rename Sum.inl (monomial c 1) * rename Sum.inr (monomial x 1) := by
-    rw [rename_monomial, rename_monomial, monomial_mul, one_mul, e0]
-  rw [h1, h3, ← Polynomial.C_mul', ← h2, h4, map_mul, aeval_rename, aeval_rename]
-  unfold em psi0
-  rw [map_mul, map_mul, aeval_rename, aeval_rename, aeval_rename]
-  congr 1
-  rw [aeval_monomial, map_one, one_mul, Finsupp.prod]
-  refine Finset.prod_congr rfl fun i hi => ?_
-  have := Finsupp.mem_support_iff.1 hi
-  have := ht i
-  rw [show t i = 1 by omega, pow_one]
-  rfl
-
-lemma fam_li : LinearIndependent K fam := by
-  refine LinearIndependent.of_comp psi.toLinearMap ?_
-  have h1 : LinearIndependent K fun d : (Fin 2 ⊕ ℕ →₀ ℕ) => algebraMap P0 S (monomial d (1 : K)) := by
-    have := (basisMonomials (Fin 2 ⊕ ℕ) K).linearIndependent
-    rw [coe_basisMonomials] at this
-    exact this.map' (Algebra.linearMap P0 S |>.restrictScalars K)
-      (LinearMap.ker_eq_bot.2 (FaithfulSMul.algebraMap_injective P0 S))
-  have h2 := linearIndependent_smul h1 (sq.linearIndependent)
-  let j : Ix → (Fin 2 ⊕ ℕ →₀ ℕ) × ℕ := fun i => (e0 i.1.1 i.1.2.1, ∑ k ∈ i.1.2.2.support, 2 ^ k)
-  have hj : Function.Injective j := by
-    rintro ⟨⟨c, x, t⟩, ht⟩ ⟨⟨c', x', t'⟩, ht'⟩ h
-    simp only [j, Prod.mk.injEq] at h
-    obtain ⟨h, h'⟩ := h
-    have e1 : c = c' := by
-      ext i
-      have := DFunLike.congr_fun h (Sum.inl i)
-      rwa [e0_inl, e0_inl] at this
-    have e2 : x = x' := by
-      ext i
-      have := DFunLike.congr_fun h (Sum.inr i)
-      rwa [e0_inr, e0_inr] at this
-    have e3 : t.support = t'.support := by
-      rw [← Finset.toFinset_bitIndices_sum_two_pow t.support, h', Finset.toFinset_bitIndices_sum_two_pow]
-    have e4 : t = t' := by
-      ext i
-      have h1 := ht i
-      have h2 := ht' i
-      have h3 := Finset.ext_iff.1 e3 i
-      simp only [Finsupp.mem_support_iff] at h3 h1 h2
+lemma slice_al (m : E) (h : ∀ i, m (gt i) < 2) : (slice (al m) : ℤ) =
+    (Finsupp.weight degGen m).2 + m ga + m gu := by
+  have h1 : m.support ⊆ ((Finset.univ : Finset (Fin 2)).disjSum (al m).support).disjSum
+      (al m).support := by
+    intro g hg
+    rw [Finsupp.mem_support_iff] at hg
+    rcases g with (g | j) | j
+    · simp
+    · simp only [Finset.inl_mem_disjSum, Finset.inr_mem_disjSum, Finsupp.mem_support_iff, al_apply]
+      change m (gx j) ≠ 0 at hg
       omega
-    subst e1 e2 e4
-    rfl
-  have h3 := h2.comp j hj
-  have h4 : psi.toLinearMap ∘ fam = (fun p : (Fin 2 ⊕ ℕ →₀ ℕ) × ℕ =>
-      algebraMap P0 S (monomial p.1 (1 : K)) • (sq p.2 : Polynomial S)) ∘ j := by
-    funext i
-    exact psi_B i.1.1 i.1.2.1 i.1.2.2 i.2
-  rw [h4]
-  exact h3
-
-lemma fam_span : ⊤ ≤ Submodule.span K (Set.range fam) := by
-  rintro y -
-  obtain ⟨p, rfl⟩ := Ideal.Quotient.mk_surjective y
-  rw [p.as_sum, map_sum]
-  refine Submodule.sum_mem _ fun d _ => ?_
-  have h := hom_mem (monomial d (coeff d p)) _ (isWeightedHomogeneous_monomial _ _ _ rfl)
-  refine Submodule.span_mono ?_ h
-  rintro _ ⟨c, x, t, ht, -, rfl⟩
-  exact ⟨⟨(c, x, t), ht⟩, rfl⟩
-
-noncomputable def basis : Module.Basis Ix K DualSteenrod := Module.Basis.mk fam_li fam_span
-
-lemma basis_apply (i : Ix) : basis i = B i.1.1 i.1.2.1 i.1.2.2 := by
-  unfold basis
-  rw [Module.Basis.mk_apply]
-  rfl
-
-/-! ### Forgetting the action -/
-
-lemma forget_rel (p : Poly) (hp : p ∈ relations) : forget p = 0 := by
-  have : relations ≤ RingHom.ker forget := by
-    refine Ideal.span_le.2 ?_
-    rintro _ ⟨i, rfl⟩
-    rw [SetLike.mem_coe, RingHom.mem_ker]
-    simp [forget, tau, a, u, xi]
-  exact this hp
-
-noncomputable def forgetA : DualSteenrod →ₐ[K] Classical := Ideal.Quotient.liftₐ relations forget forget_rel
-
-lemma forgetA_mk (p : Poly) : forgetA (Ideal.Quotient.mk relations p) = forget p := rfl
-
-lemma forgetCoef_monomial (c : Fin 2 →₀ ℕ) : forgetCoef (monomial c 1) = 0 ^ c 0 := by
-  rw [forgetCoef, aeval_monomial, Finsupp.prod_fintype _ _ (fun _ => pow_zero _), Fin.prod_univ_two]
-  simp
-
-lemma mono_add {σ : Type} (d d' : σ →₀ ℕ) : (monomial (d + d') (1 : K)) = monomial d 1 * monomial d' 1 := by
-  rw [monomial_mul, one_mul]
-
-lemma sq_monomial (x : ℕ →₀ ℕ) : aeval (fun i => (X i : Classical) ^ 2) (monomial x (1 : K)) = monomial (2 • x) (1 : K) := by
-  induction x using Finsupp.induction_linear with
-  | zero => rw [smul_zero, show (monomial (0 : ℕ →₀ ℕ) (1 : K)) = 1 from rfl, map_one]
-  | add x y hx hy => rw [mono_add, map_mul, hx, hy, smul_add, mono_add]
-  | single i n =>
-    have h : (Finsupp.single i n).prod (fun i k => ((X i : Classical) ^ 2) ^ k) = ((X i : Classical) ^ 2) ^ n :=
-      Finsupp.prod_single_index (pow_zero _)
-    rw [aeval_monomial, map_one, one_mul, h, ← pow_mul, X_pow_eq_monomial, Finsupp.smul_single, smul_eq_mul]
-
-lemma forget_em (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) :
-    forget (em c x t) = ((0 : K) ^ c 0) • monomial (t + 2 • x) (1 : K) := by
-  unfold em forget
-  rw [map_mul, map_mul, aeval_rename, aeval_rename, aeval_rename]
-  have h1 : aeval ((Sum.elim (Sum.elim ![0, 1] fun i => X i ^ 2) fun i => X i : Gen → Classical) ∘
-      fun i => Sum.inl (Sum.inl i)) (monomial c (1 : K)) = C ((0 : K) ^ c 0) := by
-    rw [aeval_monomial, Finsupp.prod_fintype _ _ (fun _ => pow_zero _), Fin.prod_univ_two]
-    simp
-  have h2 : aeval ((Sum.elim (Sum.elim ![0, 1] fun i => X i ^ 2) fun i => X i : Gen → Classical) ∘
-      fun i => Sum.inl (Sum.inr i)) (monomial x (1 : K)) = monomial (2 • x) (1 : K) := sq_monomial x
-  have h3 : aeval ((Sum.elim (Sum.elim ![0, 1] fun i => X i ^ 2) fun i => X i : Gen → Classical) ∘
-      fun i => Sum.inr i) (monomial t (1 : K)) = monomial t (1 : K) := aeval_X_left_apply _
-  rw [h1, h2, h3, mul_assoc, ← mono_add, C_mul', add_comm]
-
-/-- Halves and parities of exponents. -/
-noncomputable def half (α : ℕ →₀ ℕ) : ℕ →₀ ℕ := α.mapRange (· / 2) rfl
-noncomputable def par (α : ℕ →₀ ℕ) : ℕ →₀ ℕ := α.mapRange (· % 2) rfl
-
-lemma par_le (α : ℕ →₀ ℕ) (i : ℕ) : par α i ≤ 1 := by
-  simp only [par, Finsupp.mapRange_apply]; omega
-
-lemma par_half (α : ℕ →₀ ℕ) : par α + 2 • half α = α := by
-  ext i
-  simp only [par, half, Finsupp.add_apply, Finsupp.smul_apply, Finsupp.mapRange_apply, smul_eq_mul]
-  omega
-
-lemma half_eq (x t : ℕ →₀ ℕ) (ht : ∀ i, t i ≤ 1) : half (t + 2 • x) = x := by
-  ext i
-  have := ht i
-  simp only [half, Finsupp.add_apply, Finsupp.smul_apply, Finsupp.mapRange_apply, smul_eq_mul]
-  omega
-
-lemma par_eq (x t : ℕ →₀ ℕ) (ht : ∀ i, t i ≤ 1) : par (t + 2 • x) = t := by
-  ext i
-  have := ht i
-  simp only [par, Finsupp.add_apply, Finsupp.smul_apply, Finsupp.mapRange_apply, smul_eq_mul]
-  omega
-
-lemma deg_eq (α : ℕ →₀ ℕ) : deg α = 2 * (sX (half α) + sT (par α)) + nT (par α) := by
-  have h1 : deg (par α + 2 • half α) = deg (par α) + deg (2 • half α) := sX_add _ _
-  have h2 : deg (2 • half α) = 2 * sX (half α) := by rw [two_nsmul, two_mul]; exact sX_add _ _
-  have h3 : ∀ t, deg t = 2 * sT t + nT t := by
-    intro t
-    unfold deg sT nT
-    rw [Finsupp.mul_sum, ← Finsupp.sum_add]
-    refine Finsupp.sum_congr fun i _ => ?_
-    have : 1 ≤ 2 ^ i := Nat.one_le_two_pow
-    obtain ⟨m, hm⟩ := Nat.exists_eq_add_of_le this
-    rw [pow_succ, hm, show (1 + m) * 2 - 1 = 2 * m + 1 by omega, show 1 + m - 1 = m by omega]
-    ring
-  rw [par_half] at h1
-  rw [h1, h2, h3]
+    · simp only [Finset.inr_mem_disjSum, Finsupp.mem_support_iff, al_apply]
+      change m (gt j) ≠ 0 at hg
+      omega
+  have h2 : (Finsupp.weight degGen m).2 = m.sum fun g e => (e : ℤ) * (degGen g).2 := by
+    rw [Finsupp.weight_apply, Finsupp.sum, Prod.snd_sum]
+    simp [Finsupp.sum]
+  rw [h2, Finsupp.sum_of_support_subset _ h1 _ (by simp), Finset.sum_disjSum, Finset.sum_disjSum,
+    slice, Finsupp.sum]
+  have h3 : ∀ i, al m i / 2 = m (gx i) := fun i => by
+    have := h i; rw [al_apply]; omega
+  have h4 : ∀ i, al m i % 2 = m (gt i) := fun i => by
+    have := h i; rw [al_apply]; omega
+  simp only [h3, h4, Finset.sum_add_distrib]
+  simp [degGen, degCoef, Fin.sum_univ_two]
   ring
 
-lemma slice_eq (α : ℕ →₀ ℕ) : slice α = sX (half α) + sT (par α) := by
-  unfold slice sX sT half par
-  rw [Finsupp.sum_mapRange_index (fun _ => zero_mul _), Finsupp.sum_mapRange_index (fun _ => zero_mul _),
-    ← Finsupp.sum_add]
+noncomputable def g0 (f : Classical →ₗ[ZMod 2] ZMod 2) (k : ℤ) (m : E) : Coef :=
+  f (monomial (al m) 1) • (X 0 ^ m ga * X 1 ^ (m gu + (k - slice (al m)).toNat))
 
-lemma B_unit (c c' : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) :
-    Ideal.Quotient.mk relations (unit (monomial c 1)) * B c' x t = B (c + c') x t := by
-  have : unit (monomial c 1) = em c 0 0 := by simp [em, unit]
-  rw [this, B, ← map_mul, em_mul, zero_add, zero_add, B]
+lemma L_a (f : Classical →ₗ[ZMod 2] ZMod 2) (k : ℤ) (j : Fin 2) (m : E) :
+    L (g0 f k) (Finsupp.single (Sum.inl (Sum.inl j)) 1 + m) = X j * L (g0 f k) m := by
+  induction m using ind with
+  | h0 m h =>
+    rw [L_zero _ _ h, L_zero _ _ (by simpa using h)]
+    have : al (Finsupp.single (Sum.inl (Sum.inl j)) 1 + m) = al m := by
+      simp [al, Finsupp.weight_single]
+    simp only [g0, this]
+    rw [mul_smul_comm]
+    congr 1
+    fin_cases j <;> simp [pow_add] <;> ring
+  | h1 m i h =>
+    rw [← add_assoc, L_rec, L_rec, Finset.mul_sum]
+    refine Finset.sum_congr rfl fun s _ => ?_
+    rw [← h, add_left_comm]
 
-lemma B_split (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) :
-    B c x t = Ideal.Quotient.mk relations (unit (monomial c 1)) * B 0 x t := by
-  rw [B_unit, add_zero]
+lemma w_t (i : ℕ) (s : Fin 3) :
+    Finsupp.weight degGen (t i s) = Finsupp.weight degGen (Finsupp.single (gt i) 2) := by
+  fin_cases s <;> simp [t, Finsupp.weight_single, degGen, degCoef] <;> ring_nf <;> simp
 
-lemma under_apply {V : ℤ × ℤ} (θ : Operation V) (f : Classical →ₗ[K] K) (h : Underlies f θ) (α : ℕ →₀ ℕ) :
-    f (monomial α 1) = forgetCoef (θ.toFun (B 0 (half α) (par α))) := by
-  have := h (em 0 (half α) (par α))
-  rw [forget_em, par_half, Finsupp.coe_zero, Pi.zero_apply, pow_zero, one_smul] at this
-  exact this
+lemma L_deg (f : Classical →ₗ[ZMod 2] ZMod 2) (n k : ℤ)
+    (hf : ∀ α, f (monomial α 1) ≠ 0 → (deg α : ℤ) = n + k ∧ (slice α : ℤ) ≤ k) (m : E) :
+    IsWeightedHomogeneous degCoef (L (g0 f k) m) (Finsupp.weight degGen m - (n, k)) := by
+  induction m using ind with
+  | h0 m h =>
+    rw [L_zero _ _ h, g0]
+    by_cases h0 : f (monomial (al m) 1) = 0
+    · rw [h0, zero_smul]; exact isWeightedHomogeneous_zero _ _ _
+    · obtain ⟨h1, h2⟩ := hf _ h0
+      rw [smul_eq_C_mul]
+      have := ((isWeightedHomogeneous_C degCoef (f (monomial (al m) 1))).mul
+        (((isWeightedHomogeneous_X (ZMod 2) degCoef 0).pow (m ga)).mul
+        ((isWeightedHomogeneous_X (ZMod 2) degCoef 1).pow (m gu + (k - slice (al m)).toNat))))
+      convert this using 1
+      have h3 := deg_al m
+      have h4 := slice_al m h
+      have h5 : (((k - slice (al m)).toNat : ℕ) : ℤ) = k - slice (al m) := by omega
+      ext
+      · simp [degCoef]; omega
+      · simp [degCoef]; omega
+  | h1 m i h =>
+    rw [L_rec]
+    refine IsWeightedHomogeneous.sum _ _ _ fun s _ => ?_
+    have e : Finsupp.weight degGen (m + Finsupp.single (gt i) 2)
+        = Finsupp.weight degGen (t i s + m) := by
+      rw [map_add, map_add, w_t, add_comm]
+    rw [e]
+    exact h s
 
-lemma exists_under {V : ℤ × ℤ} (θ : Operation V) : ∃ f : Classical →ₗ[K] K, Underlies f θ := by
-  let f : Classical →ₗ[K] K := (basisMonomials ℕ K).constr K fun α => forgetCoef (θ.toFun (B 0 (half α) (par α)))
-  have hf : ∀ α, f (monomial α 1) = forgetCoef (θ.toFun (B 0 (half α) (par α))) := by
-    intro α
-    have := (basisMonomials ℕ K).constr_basis K (fun α => forgetCoef (θ.toFun (B 0 (half α) (par α)))) α
-    rwa [coe_basisMonomials] at this
-  have key : f ∘ₗ forgetA.toLinearMap = forgetCoef.toLinearMap ∘ₗ θ.toFun := by
-    refine basis.ext fun i => ?_
-    obtain ⟨⟨c, x, t⟩, ht⟩ := i
-    rw [basis_apply]
-    simp only [LinearMap.comp_apply, AlgHom.toLinearMap_apply]
-    rw [B_split, θ.linear, map_mul forgetCoef, forgetCoef_monomial, ← B_split, B, forgetA_mk, forget_em, map_smul, hf,
-      half_eq x t ht, par_eq x t ht, smul_eq_mul]
-  exact ⟨f, fun p => LinearMap.congr_fun key (Ideal.Quotient.mk relations p)⟩
+noncomputable def Lin (g : E → Coef) : Poly →ₗ[ZMod 2] Coef :=
+  (basisMonomials Gen (ZMod 2)).constr (ZMod 2) (L g)
 
-lemma forgetCoef_ne (q : Coef) (h : forgetCoef q ≠ 0) : ∃ e : Fin 2 →₀ ℕ, coeff e q ≠ 0 ∧ e 0 = 0 := by
-  rw [q.as_sum, map_sum] at h
-  obtain ⟨e, he, he'⟩ := Finset.exists_ne_zero_of_sum_ne_zero h
-  refine ⟨e, mem_support_iff.1 he, ?_⟩
-  by_contra h0
-  refine he' ?_
-  rw [show monomial e (coeff e q) = coeff e q • monomial e (1 : K) by rw [smul_monomial, smul_eq_mul, mul_one],
-    map_smul, forgetCoef_monomial, zero_pow h0, smul_zero]
+lemma Lin_mon (g : E → Coef) (m : E) : Lin g (monomial m 1) = L g m := by
+  have := (basisMonomials Gen (ZMod 2)).constr_basis (ZMod 2) (L g) m
+  rwa [coe_basisMonomials] at this
 
-lemma image_le (n k : ℤ) (θ : Operation (n, k)) (f : Classical →ₗ[K] K) (h : Underlies f θ) (α : ℕ →₀ ℕ)
-    (hα : f (monomial α 1) ≠ 0) : (deg α : ℤ) = n + k ∧ (slice α : ℤ) ≤ k := by
-  rw [under_apply θ f h] at hα
-  obtain ⟨e, he, he0⟩ := forgetCoef_ne _ hα
-  have h1 := θ.degree _ _ (em_hom 0 (half α) (par α)) he
-  rw [weight_coef, he0] at h1
-  simp only [W, Finsupp.coe_zero, Pi.zero_apply, Prod.mk_sub_mk, Prod.mk.injEq] at h1
-  rw [deg_eq, slice_eq]
-  push_cast at h1 ⊢
-  constructor
-  · linarith [h1.1, h1.2]
-  · have : (0 : ℤ) ≤ e 1 := Int.natCast_nonneg _
-    linarith [h1.1, h1.2]
+lemma mon_ext {M : Type*} [AddCommMonoid M] [Module (ZMod 2) M] {φ ψ : Poly →ₗ[ZMod 2] M}
+    (h : ∀ m, φ (monomial m 1) = ψ (monomial m 1)) : φ = ψ :=
+  (basisMonomials Gen (ZMod 2)).ext (by simpa using h)
 
-/-! ### Construction of operations -/
+lemma rel_eq (i : ℕ) : tau i ^ 2 - (a * tau (i + 1) + (u + a * tau 0) * xi i)
+    = monomial (Finsupp.single (gt i) 2) 1 - ∑ s, monomial (t i s) (1 : ZMod 2) := by
+  simp only [Fin.sum_univ_three, t, Matrix.cons_val_zero, Matrix.cons_val_one, Matrix.cons_val,
+    mon_add, ← X_pow_eq_monomial, pow_one, tau, a, u, xi]
+  ring
 
-/-- The value on a basis element. -/
-noncomputable def val (k : ℤ) (f : Classical →ₗ[K] K) (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) : Coef :=
-  f (monomial (t + 2 • x) 1) • monomial (c + Finsupp.single 1 (k - (sX x + sT t)).toNat) (1 : K)
+lemma rel_mul (m : E) (i : ℕ) :
+    monomial m 1 * (tau i ^ 2 - (a * tau (i + 1) + (u + a * tau 0) * xi i))
+    = monomial (m + Finsupp.single (gt i) 2) 1 - ∑ s, monomial (t i s + m) (1 : ZMod 2) := by
+  rw [rel_eq, mul_sub, Finset.mul_sum, mon_add]
+  simp only [mon_add, mul_comm]
 
-noncomputable def th (k : ℤ) (f : Classical →ₗ[K] K) : DualSteenrod →ₗ[K] Coef :=
-  basis.constr K fun i => val k f i.1.1 i.1.2.1 i.1.2.2
+lemma Lin_rel (g : E → Coef) (p : Poly) (hp : p ∈ relations) : Lin g p = 0 := by
+  suffices h : ∀ q, Lin g (q * p) = 0 by simpa using h 1
+  unfold relations at hp
+  induction hp using Submodule.span_induction with
+  | zero => simp
+  | add x y _ _ hx hy => intro q; rw [mul_add, map_add, hx, hy, add_zero]
+  | smul r x _ hx => intro q; rw [smul_eq_mul, ← mul_assoc]; exact hx _
+  | mem x hx =>
+    obtain ⟨i, rfl⟩ := hx
+    intro q
+    have : (Lin g).comp (LinearMap.mulRight (ZMod 2)
+        (tau i ^ 2 - (a * tau (i + 1) + (u + a * tau 0) * xi i))) = 0 := by
+      refine mon_ext fun m => ?_
+      simp only [LinearMap.comp_apply, LinearMap.mulRight_apply, LinearMap.zero_apply]
+      rw [rel_mul, map_sub, map_sum]
+      simp only [Lin_mon]
+      rw [L_rec, sub_self]
+    exact LinearMap.congr_fun this q
 
-lemma th_B (k : ℤ) (f : Classical →ₗ[K] K) (c : Fin 2 →₀ ℕ) (x t : ℕ →₀ ℕ) (ht : ∀ i, t i ≤ 1) :
-    th k f (B c x t) = val k f c x t := by
-  have := basis.constr_basis K (fun i : Ix => val k f i.1.1 i.1.2.1 i.1.2.2) ⟨(c, x, t), ht⟩
-  rwa [basis_apply] at this
+lemma forget_rel (i : ℕ) : forget (tau i ^ 2 - (a * tau (i + 1) + (u + a * tau 0) * xi i)) = 0 := by
+  simp [forget, tau, a, u, xi]
 
-lemma th_linear (k : ℤ) (f : Classical →ₗ[K] K) (c : Coef) (y : DualSteenrod) :
-    th k f (Ideal.Quotient.mk relations (unit c) * y) = c * th k f y := by
-  have h1 : ∀ (d : Fin 2 →₀ ℕ) (y : DualSteenrod),
-      th k f (Ideal.Quotient.mk relations (unit (monomial d 1)) * y) = monomial d 1 * th k f y := by
-    intro d y
-    have key : th k f ∘ₗ LinearMap.mulLeft K (Ideal.Quotient.mk relations (unit (monomial d 1))) =
-        LinearMap.mulLeft K (monomial d (1 : K)) ∘ₗ th k f := by
-      refine basis.ext fun i => ?_
-      obtain ⟨⟨c, x, t⟩, ht⟩ := i
-      rw [basis_apply]
-      simp only [LinearMap.comp_apply, LinearMap.mulLeft_apply]
-      rw [B_unit, th_B _ _ _ _ _ ht, th_B _ _ _ _ _ ht, val, val, mul_smul_comm, monomial_mul, one_mul, add_assoc]
-    exact LinearMap.congr_fun key y
-  rw [c.as_sum, map_sum, map_sum, Finset.sum_mul, map_sum, Finset.sum_mul]
-  refine Finset.sum_congr rfl fun d _ => ?_
-  rw [show monomial d (coeff d c) = coeff d c • monomial d (1 : K) by rw [smul_monomial, smul_eq_mul, mul_one],
-    map_smul, show Ideal.Quotient.mk relations (coeff d c • unit (monomial d 1)) =
-      coeff d c • Ideal.Quotient.mk relations (unit (monomial d 1)) from rfl, smul_mul_assoc, map_smul, h1, smul_mul_assoc]
+lemma forget_step (m : E) (i : ℕ) : forget (monomial (m + Finsupp.single (gt i) 2) 1)
+    = ∑ s, forget (monomial (t i s + m) 1) := by
+  rw [← sub_eq_zero, ← map_sum, ← map_sub, ← rel_mul, map_mul, forget_rel, mul_zero]
 
-lemma image_ge (n k : ℤ) (f : Classical →ₗ[K] K)
-    (h : ∀ α, f (monomial α 1) ≠ 0 → (deg α : ℤ) = n + k ∧ (slice α : ℤ) ≤ k) :
+lemma L_forget (f : Classical →ₗ[ZMod 2] ZMod 2) (k : ℤ) (m : E) :
+    f (forget (monomial m 1)) = forgetCoef (L (g0 f k) m) := by
+  induction m using ind with
+  | h0 m h =>
+    rw [L_zero _ _ h, g0, forget_mon]
+    by_cases h0 : m ga = 0
+    · simp [h0, forgetCoef]
+    · simp [h0, forgetCoef]
+  | h1 m i h =>
+    rw [L_rec, map_sum, ← Finset.sum_congr rfl fun s _ => h s, ← map_sum, forget_step]
+
+lemma exists_op (n k : ℤ) (f : Classical →ₗ[ZMod 2] ZMod 2)
+    (hf : ∀ α, f (monomial α 1) ≠ 0 → (deg α : ℤ) = n + k ∧ (slice α : ℤ) ≤ k) :
     ∃ θ : Operation (n, k), Underlies f θ := by
-  refine ⟨⟨th k f, th_linear k f, ?_⟩, ?_⟩
-  · intro p w hp
-    have h1 : Sp w ≤ (weightedHomogeneousSubmodule K degCoef (w - (n, k))).comap (th k f) := by
-      refine Submodule.span_le.2 ?_
-      rintro _ ⟨c, x, t, ht, rfl, rfl⟩
-      rw [SetLike.mem_coe, Submodule.mem_comap, th_B _ _ _ _ _ ht, val]
-      by_cases h0 : f (monomial (t + 2 • x) 1) = 0
-      · rw [h0, zero_smul]; exact Submodule.zero_mem _
-      · refine Submodule.smul_mem _ _ ?_
-        rw [mem_weightedHomogeneousSubmodule]
-        refine isWeightedHomogeneous_monomial _ _ _ ?_
-        obtain ⟨h2, h3⟩ := h _ h0
-        rw [deg_eq, half_eq x t ht, par_eq x t ht] at h2
-        rw [slice_eq, half_eq x t ht, par_eq x t ht] at h3
-        push_cast at h2 h3
-        have h4 : ((k - (sX x + sT t)).toNat : ℤ) = k - (sX x + sT t) := Int.toNat_of_nonneg (by linarith)
-        rw [weight_coef]
-        simp only [Finsupp.add_apply, Finsupp.single_eq_same, W, Prod.mk_sub_mk, Prod.mk.injEq, Nat.cast_add, h4]
-        have h5 : (Finsupp.single (1 : Fin 2) (k - (sX x + sT t)).toNat) 0 = 0 := by simp
-        rw [h5]
-        constructor
-        · linarith
-        · push_cast; ring
-    exact h1 (hom_mem p w hp)
-  · have key : f ∘ₗ forgetA.toLinearMap = forgetCoef.toLinearMap ∘ₗ th k f := by
-      refine basis.ext fun i => ?_
-      obtain ⟨⟨c, x, t⟩, ht⟩ := i
-      rw [basis_apply]
-      simp only [LinearMap.comp_apply, AlgHom.toLinearMap_apply]
-      rw [th_B _ _ _ _ _ ht, val, map_smul, forgetCoef_monomial, B, forgetA_mk, forget_em, map_smul]
-      have h5 : (c + Finsupp.single (1 : Fin 2) (k - (sX x + sT t)).toNat) 0 = c 0 := by simp
-      rw [h5, smul_eq_mul, smul_eq_mul, mul_comm]
-    exact fun p => LinearMap.congr_fun key (Ideal.Quotient.mk relations p)
+  obtain ⟨s, hs⟩ := LinearMap.exists_rightInverse_of_surjective
+    (Ideal.Quotient.mkₐ (ZMod 2) relations).toLinearMap
+    (LinearMap.range_eq_top.2 Ideal.Quotient.mk_surjective)
+  have key : ∀ p, Lin (g0 f k) (s (Ideal.Quotient.mk relations p)) = Lin (g0 f k) p := by
+    intro p
+    rw [← sub_eq_zero, ← map_sub]
+    refine Lin_rel _ _ (Ideal.Quotient.eq.1 ?_)
+    exact LinearMap.congr_fun hs (Ideal.Quotient.mk relations p)
+  have lin : ∀ (c : Coef) (p : Poly), Lin (g0 f k) (unit c * p) = c * Lin (g0 f k) p := by
+    intro c
+    induction c using MvPolynomial.induction_on with
+    | C r =>
+      intro p
+      rw [show unit (C r) = C r from rename_C _ _, ← smul_eq_C_mul, ← smul_eq_C_mul, map_smul]
+    | add x y hx hy => intro p; rw [map_add, add_mul, map_add, hx, hy, add_mul]
+    | mul_X x j hx =>
+      intro p
+      rw [map_mul unit, mul_assoc, hx, mul_assoc]
+      congr 1
+      have : (Lin (g0 f k)).comp (LinearMap.mulLeft (ZMod 2) (unit (X j)))
+          = (LinearMap.mulLeft (ZMod 2) (X j)).comp (Lin (g0 f k)) := by
+        refine mon_ext fun m => ?_
+        simp only [LinearMap.comp_apply, LinearMap.mulLeft_apply, Lin_mon]
+        rw [← L_a, unit, rename_X, X, monomial_mul, one_mul, Lin_mon]
+      exact LinearMap.congr_fun this p
+  refine ⟨⟨(Lin (g0 f k)).comp s, ?_, ?_⟩, ?_⟩
+  · intro c x
+    obtain ⟨p, rfl⟩ := Ideal.Quotient.mk_surjective x
+    rw [← map_mul, LinearMap.comp_apply, LinearMap.comp_apply, key, key, lin]
+  · intro p W hp
+    rw [LinearMap.comp_apply, key, p.as_sum, map_sum]
+    refine IsWeightedHomogeneous.sum _ _ _ fun m hm => ?_
+    have h1 : (monomial m (coeff m p) : Poly) = coeff m p • monomial m 1 := by
+      simp [smul_monomial]
+    rw [h1, map_smul, Lin_mon, smul_eq_C_mul, ← hp (mem_support_iff.1 hm)]
+    simpa using (isWeightedHomogeneous_C degCoef (coeff m p)).mul (L_deg f n k hf m)
+  · intro p
+    change f (forget p) = forgetCoef (Lin (g0 f k) (s (Ideal.Quotient.mk relations p)))
+    rw [key]
+    have : f.comp forget.toLinearMap = forgetCoef.toLinearMap.comp (Lin (g0 f k)) := by
+      refine mon_ext fun m => ?_
+      simp only [LinearMap.comp_apply, AlgHom.toLinearMap_apply, Lin_mon]
+      exact L_forget f k m
+    exact LinearMap.congr_fun this p
 
-lemma caruso (α : ℕ →₀ ℕ) (h : slice α = 0) : α = Finsupp.single 0 (α 0) ∧ α 0 ≤ 1 := by
-  have h1 : ∀ i, (α i / 2) * (2 ^ (i + 1) - 1) + (α i % 2) * (2 ^ i - 1) = 0 := by
-    intro i
-    by_cases hi : i ∈ α.support
-    · exact Finset.sum_eq_zero_iff.1 h i hi
-    · rw [Finsupp.notMem_support_iff.1 hi]; simp
-  have h2 : ∀ i, α i / 2 = 0 := by
-    intro i
-    have h3 := (Nat.add_eq_zero_iff.1 (h1 i)).1
-    have h4 : 1 < 2 ^ (i + 1) := Nat.one_lt_two_pow (by omega)
-    exact (Nat.mul_eq_zero.1 h3).resolve_right (by omega)
-  constructor
-  · ext i
+/-- the standard lift of a classical monomial -/
+noncomputable def lft (α : ℕ →₀ ℕ) : E :=
+  Finsupp.sumElim (Finsupp.sumElim 0 (α.mapRange (· / 2) rfl)) (α.mapRange (· % 2) rfl)
+
+lemma al_lft (α : ℕ →₀ ℕ) : al (lft α) = α := by
+  ext i
+  rw [al_apply]
+  simp [lft]
+  omega
+
+lemma forget_lft (α : ℕ →₀ ℕ) : forget (monomial (lft α) 1) = monomial α 1 := by
+  rw [forget_mon, al_lft]; simp [lft]
+
+lemma forget_surj : Function.Surjective forget := by
+  intro q
+  induction q using MvPolynomial.induction_on with
+  | C r => exact ⟨C r, by simp [forget]⟩
+  | add x y hx hy =>
+    obtain ⟨x, rfl⟩ := hx; obtain ⟨y, rfl⟩ := hy; exact ⟨x + y, map_add _ _ _⟩
+  | mul_X x i hx =>
+    obtain ⟨x, rfl⟩ := hx; exact ⟨x * tau i, by simp [forget, tau]⟩
+
+lemma necessary (n k : ℤ) (f : Classical →ₗ[ZMod 2] ZMod 2) (θ : Operation (n, k))
+    (h : Underlies f θ) (α : ℕ →₀ ℕ) (hα : f (monomial α 1) ≠ 0) :
+    (deg α : ℤ) = n + k ∧ (slice α : ℤ) ≤ k := by
+  rw [← forget_lft, h] at hα
+  have hd := θ.degree (monomial (lft α) 1) _ (isWeightedHomogeneous_monomial degGen _ _ rfl)
+  generalize θ.toFun (Ideal.Quotient.mk relations (monomial (lft α) 1)) = c at hα hd
+  have : ∃ d ∈ c.support, d 0 = 0 := by
+    by_contra hc
+    push Not at hc
+    apply hα
+    rw [c.as_sum, map_sum]
+    refine Finset.sum_eq_zero fun d hd => ?_
+    rw [forgetCoef, aeval_monomial, Finsupp.prod_fintype _ _ (by simp)]
+    simp [Fin.prod_univ_two, hc d hd]
+  obtain ⟨d, hd1, hd2⟩ := this
+  have h1 := hd (mem_support_iff.1 hd1)
+  have h2 := deg_al (lft α)
+  have h3 := slice_al (lft α) (fun i => by simp [lft]; omega)
+  rw [al_lft] at h2 h3
+  have h4 : lft α ga = 0 := by simp [lft]
+  have h5 : lft α gu = 0 := by simp [lft]
+  rw [Finsupp.weight_apply, Finsupp.sum_fintype _ _ (by simp)] at h1
+  have h6 := congrArg Prod.fst h1
+  have h7 := congrArg Prod.snd h1
+  simp [Fin.sum_univ_two, degCoef, hd2] at h6 h7
+  rw [h4] at h2 h3
+  rw [h5] at h3
+  constructor <;> push_cast at * <;> linarith [(Int.natCast_nonneg (d 1))]
+
+lemma slice_le (α : ℕ →₀ ℕ) : 2 * slice α ≤ deg α := by
+  unfold slice deg Finsupp.sum
+  rw [Finset.mul_sum]
+  refine Finset.sum_le_sum fun i _ => ?_
+  beta_reduce
+  have h1 : 1 ≤ 2 ^ i := Nat.one_le_two_pow
+  obtain ⟨c, hc⟩ := Nat.exists_eq_add_of_le h1
+  have e1 : 2 ^ (i+1) - 1 = 2 * c + 1 := by rw [pow_succ, hc]; omega
+  have e2 : 2 ^ i - 1 = c := by omega
+  rw [e1, e2]
+  have := Nat.div_add_mod (α i) 2
+  nlinarith [Nat.zero_le (α i % 2)]
+
+lemma slice_zero (α : ℕ →₀ ℕ) (h : slice α = 0) : α = 0 ∨ α = Finsupp.single 0 1 := by
+  have h1 : ∀ i, α i ≠ 0 → i = 0 ∧ α i = 1 := by
+    intro i hi
+    have := (Finset.sum_eq_zero_iff.1 h) i (Finsupp.mem_support_iff.2 hi)
+    have h2 : 1 ≤ 2 ^ i := Nat.one_le_two_pow
+    have h3 : 2 ^ (i+1) - 1 ≠ 0 := by rw [pow_succ]; omega
+    simp only [Nat.add_eq_zero_iff, Nat.mul_eq_zero, h3, or_false] at this
+    have h4 : 2 ^ i - 1 = 0 := by omega
+    refine ⟨?_, by omega⟩
+    by_contra h5
+    have := Nat.one_lt_two_pow h5
+    omega
+  by_cases h0 : α 0 = 0
+  · left; ext i
+    by_contra hi
+    obtain ⟨rfl, _⟩ := h1 i hi
+    exact hi h0
+  · right; ext i
     by_cases hi : i = 0
-    · subst hi; simp
-    · have h3 := (Nat.add_eq_zero_iff.1 (h1 i)).2
-      have h4 : 1 < 2 ^ i := Nat.one_lt_two_pow hi
-      have h5 := (Nat.mul_eq_zero.1 h3).resolve_right (by omega)
-      have := h2 i
-      rw [Finsupp.single_apply, if_neg (Ne.symm hi)]
-      omega
-  · have := h2 0
+    · subst hi; simpa using (h1 0 h0).2
+    · rw [Finsupp.single_eq_of_ne hi]
+      by_contra h5
+      exact hi (h1 i h5).1
+
+lemma lft_al (m : E) (h : ∀ i, m (gt i) < 2) :
+    m = Finsupp.single ga (m ga) + (Finsupp.single gu (m gu) + lft (al m)) := by
+  ext g
+  rcases g with (g | j) | j
+  · fin_cases g <;> simp [lft]
+  · have h1 := h j
+    have h2 : lft (al m) (gx j) = al m j / 2 := by simp [lft]
+    rw [al_apply] at h2
+    change m (gx j) = _
+    rw [Finsupp.add_apply, Finsupp.add_apply, h2, Finsupp.single_eq_of_ne (by simp),
+      Finsupp.single_eq_of_ne (by simp)]
+    omega
+  · have h1 := h j
+    have h2 : lft (al m) (gt j) = al m j % 2 := by simp [lft]
+    rw [al_apply] at h2
+    change m (gt j) = _
+    rw [Finsupp.add_apply, Finsupp.add_apply, h2, Finsupp.single_eq_of_ne (by simp),
+      Finsupp.single_eq_of_ne (by simp)]
     omega
 
-theorem mainT : type_of% @OMA.S_mo_21225.main := by
-  refine ⟨fun V θ => ?_, fun n k f => ⟨fun ⟨θ, h⟩ α hα => image_le n k θ f h α hα, image_ge n k f⟩, ?_, ?_⟩
-  · obtain ⟨f, hf⟩ := exists_under θ
-    refine ⟨f, hf, fun f' hf' => ?_⟩
-    refine (basisMonomials ℕ K).ext fun α => ?_
-    rw [coe_basisMonomials]
-    rw [under_apply θ f hf, under_apply θ f' hf']
+lemma exists_under (V : ℤ × ℤ) (θ : Operation V) :
+    ∃ ψ : Classical →ₗ[ZMod 2] ZMod 2, Underlies ψ θ := by
+  let Φ : Poly →ₗ[ZMod 2] ZMod 2 := forgetCoef.toLinearMap.comp
+    (θ.toFun.comp (Ideal.Quotient.mkₐ (ZMod 2) relations).toLinearMap)
+  have hΦ : ∀ p, Φ p = forgetCoef (θ.toFun (Ideal.Quotient.mk relations p)) := fun _ => rfl
+  have hr : ∀ p ∈ relations, Φ p = 0 := fun p hp => by
+    rw [hΦ, Ideal.Quotient.eq_zero_iff_mem.2 hp, map_zero, map_zero]
+  have hu : ∀ c p, Φ (unit c * p) = forgetCoef c * Φ p := fun c p => by
+    rw [hΦ, hΦ, map_mul, θ.linear, map_mul]
+  let S : Classical →ₗ[ZMod 2] Poly :=
+    (basisMonomials ℕ (ZMod 2)).constr (ZMod 2) fun α => monomial (lft α) 1
+  have hS : ∀ α, S (monomial α 1) = monomial (lft α) 1 := fun α => by
+    have := (basisMonomials ℕ (ZMod 2)).constr_basis (ZMod 2)
+      (fun α => (monomial (lft α) 1 : Poly)) α
+    rwa [coe_basisMonomials] at this
+  have main : (Φ.comp S).comp forget.toLinearMap = Φ := by
+    refine mon_ext fun m => ?_
+    change Φ (S (forget (monomial m 1))) = Φ (monomial m 1)
+    induction m using ind with
+    | h0 m h =>
+      have e : (monomial m 1 : Poly) = unit (X 0 ^ m ga) * (unit (X 1 ^ m gu) *
+          monomial (lft (al m)) 1) := by
+        conv_lhs => rw [lft_al m h]
+        rw [mon_add, mon_add, ← X_pow_eq_monomial, ← X_pow_eq_monomial]
+        simp [unit]
+      have e' : Φ (monomial m 1) = 0 ^ m ga * Φ (monomial (lft (al m)) 1) := by
+        rw [e, hu, hu]; simp [forgetCoef]
+      rw [e', forget_mon]
+      by_cases h0 : m ga = 0
+      · rw [h0, pow_zero, pow_zero, one_mul, one_mul, hS]
+      · rw [zero_pow h0, zero_pow h0, zero_mul, zero_mul, map_zero, map_zero]
+    | h1 m i h =>
+      rw [forget_step, map_sum, map_sum, Finset.sum_congr rfl fun s _ => h s, ← map_sum,
+        eq_comm, ← sub_eq_zero, ← map_sub, ← rel_mul]
+      exact hr _ (Ideal.mul_mem_left _ _ (Ideal.subset_span ⟨i, rfl⟩))
+  exact ⟨Φ.comp S, fun p => LinearMap.congr_fun main p⟩
+
+end OMA_Helpers
+
+open OMA_Helpers
+
+theorem OMA.solution : type_of% @OMA.S_mo_21225.main := by
+  refine ⟨?_, ?_, ?_, ?_⟩
+  · intro V θ
+    obtain ⟨f, hf⟩ := exists_under V θ
+    refine ⟨f, hf, fun g hg => LinearMap.ext fun q => ?_⟩
+    obtain ⟨p, rfl⟩ := forget_surj q
+    rw [hf p, hg p]
+  · exact fun n k f => ⟨fun ⟨θ, h⟩ => necessary n k f θ h, exists_op n k f⟩
   · intro N f hf k hk
-    refine image_ge _ _ f fun α hα => ?_
+    refine exists_op _ _ f fun α hα => ?_
     have h1 := hf α hα
-    have h2 := deg_eq α
-    have h3 := slice_eq α
-    constructor
-    · rw [h1]; ring
-    · have : 2 * slice α ≤ N := by omega
-      have : 2 * (slice α : ℤ) ≤ N := by exact_mod_cast this
-      linarith
+    have h2 := slice_le α
+    constructor <;> omega
   · intro n θ f h α hα
-    obtain ⟨h1, h2⟩ := image_le n 0 θ f h α hα
-    obtain ⟨h3, h4⟩ := caruso α (by omega)
-    have h5 : deg α = α 0 := by
-      rw [h3]
-      unfold deg
-      rw [Finsupp.sum_single_index (zero_mul _)]
-      simp
-    rw [h5] at h1
-    have h6 : α 0 = 0 ∨ α 0 = 1 := by omega
-    rcases h6 with h6 | h6
-    · left
-      rw [h6] at h1 h3
-      exact ⟨by simpa using h1.symm, by rw [h3]; simp⟩
-    · right
-      rw [h6] at h1 h3
-      exact ⟨by simpa using h1.symm, h3⟩
-
-end OMA.P_mo_21225
-
-theorem OMA.solution : type_of% @OMA.S_mo_21225.main :=
-  OMA.P_mo_21225.mainT
+    obtain ⟨h1, h2⟩ := necessary n 0 f θ h α hα
+    rcases slice_zero α (by omega) with rfl | rfl
+    · left; simp [deg] at h1; exact ⟨by omega, rfl⟩
+    · right; simp [deg] at h1; exact ⟨by omega, rfl⟩

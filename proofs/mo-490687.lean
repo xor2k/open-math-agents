@@ -1,355 +1,278 @@
 import OMAStatements.S_mo_490687
+import Mathlib
 
-open OMA.S_mo_490687
+namespace OMA_Helpers
+open ZFSet Ordinal Cardinal OMA.S_mo_490687
 
-namespace OMA.P490687
+theorem mem_L {l : Ordinal.{0}} {x : ZFSet.{0}} : x ∈ Level l ↔ rank x < l := mem_vonNeumann
 
-open ZFSet Ordinal Cardinal
+theorem tr {l : Ordinal.{0}} {x y : ZFSet.{0}} (hx : x ∈ Level l) (h : y ∈ x) : y ∈ Level l :=
+  mem_L.2 ((rank_lt_of_mem h).trans (mem_L.1 hx))
 
-theorem mem_level {l : Ordinal.{0}} {x : ZFSet.{0}} : x ∈ Level l ↔ rank x < l := mem_vonNeumann
+theorem sub {l : Ordinal.{0}} {x y : ZFSet.{0}} (hx : x ∈ Level l) (h : y ⊆ x) : y ∈ Level l :=
+  mem_L.2 ((rank_mono h).trans_lt (mem_L.1 hx))
 
-section zermelo
+theorem ins {l : Ordinal.{0}} (hl : Order.IsSuccLimit l) {x y : ZFSet.{0}} (hx : x ∈ Level l)
+    (hy : y ∈ Level l) : insert x y ∈ Level l := by
+  rw [mem_L] at *
+  rw [rank_insert]
+  exact max_lt (hl.succ_lt hx) hy
 
-variable {l : Ordinal.{0}}
+theorem emp {l : Ordinal.{0}} (hl : Order.IsSuccLimit l) : (∅ : ZFSet.{0}) ∈ Level l := by
+  rw [mem_L, rank_empty]
+  exact hl.bot_lt
 
-theorem trans_level {x y : ZFSet.{0}} (hx : x ∈ Level l) (hy : y ∈ x) : y ∈ Level l :=
-  mem_level.2 ((rank_lt_of_mem hy).trans (mem_level.1 hx))
+theorem sing {l : Ordinal.{0}} (hl : Order.IsSuccLimit l) {x : ZFSet.{0}} (hx : x ∈ Level l) :
+    ({x} : ZFSet.{0}) ∈ Level l := by
+  rw [mem_L] at *
+  rw [rank_singleton]
+  exact hl.succ_lt hx
 
-theorem sub_level {x y : ZFSet.{0}} (hx : x ∈ Level l) (hy : y ⊆ x) : y ∈ Level l :=
-  mem_level.2 ((rank_mono hy).trans_lt (mem_level.1 hx))
+noncomputable def N : ℕ → ZFSet.{0}
+  | 0 => ∅
+  | n + 1 => insert (N n) (N n)
 
-theorem pair_level (hl : Order.IsSuccLimit l) {x y : ZFSet.{0}} (hx : x ∈ Level l) (hy : y ∈ Level l) :
-    ({x, y} : ZFSet.{0}) ∈ Level l := by
-  rw [mem_level, rank_pair]
-  exact max_lt (hl.succ_lt (mem_level.1 hx)) (hl.succ_lt (mem_level.1 hy))
+noncomputable def W : ZFSet.{0} := ZFSet.range N
 
-theorem succ_level (hl : Order.IsSuccLimit l) {x : ZFSet.{0}} (hx : x ∈ Level l) : insert x x ∈ Level l := by
-  rw [mem_level, rank_insert]
-  exact max_lt (hl.succ_lt (mem_level.1 hx)) (mem_level.1 hx)
+theorem mem_W {x : ZFSet.{0}} : x ∈ W ↔ ∃ n, N n = x := by simp [W]
 
-theorem ord_level {a : Ordinal.{0}} (h : a < l) : a.toZFSet ∈ Level l := by
-  rw [mem_level, rank_toZFSet]
-  exact h
+theorem rank_N (n : ℕ) : rank (N n) = n := by
+  induction n with
+  | zero => simp [N]
+  | succ n ih => simp [N, ih]
 
-theorem zermelo (hl : Order.IsSuccLimit l) (hω : ω < l) : IsZermeloModel (Level l) where
-  transitive x hx y hy := trans_level hx hy
+theorem rank_W : rank W ≤ ω := by
+  rw [rank_le_iff]
+  intro y hy
+  obtain ⟨n, rfl⟩ := mem_W.1 hy
+  rw [rank_N]
+  exact Ordinal.natCast_lt_omega0 n
+
+theorem zermelo (l : Ordinal.{0}) (hl : Order.IsSuccLimit l) (hw : ω < l) :
+    IsZermeloModel (Level l) where
+  transitive x hx y hy := tr hx hy
   extensionality x hx y hy h := by
     ext z
-    exact ⟨fun hz => (h z (trans_level hx hz)).1 hz, fun hz => (h z (trans_level hy hz)).2 hz⟩
+    exact ⟨fun hz => (h z (tr hx hz)).1 hz, fun hz => (h z (tr hy hz)).2 hz⟩
   foundation x hx := by
-    rintro ⟨y, _, hy⟩
-    obtain ⟨z, hz, h⟩ := regularity x (by rintro rfl; exact notMem_empty _ hy)
-    refine ⟨z, trans_level hx hz, hz, fun w _ hw hw' => ?_⟩
-    have h1 : w ∈ x ∩ z := mem_inter.2 ⟨hw', hw⟩
-    rw [h] at h1
-    exact notMem_empty _ h1
-  pairing x hx y hy := ⟨{x, y}, pair_level hl hx hy, fun z _ => mem_pair⟩
+    rintro ⟨y, -, hy⟩
+    obtain ⟨z, hz, h⟩ := ZFSet.regularity x (by rintro rfl; exact ZFSet.notMem_empty _ hy)
+    refine ⟨z, tr hx hz, hz, fun w _ hw hwx => ?_⟩
+    have : w ∈ x ∩ z := by simp [hw, hwx]
+    rw [h] at this
+    exact ZFSet.notMem_empty _ this
+  pairing x hx y hy := ⟨{x, y}, ins hl hx (sing hl hy), by simp⟩
   union x hx := by
-    refine ⟨⋃₀ x, mem_level.2 ((rank_sUnion_le x).trans_lt (mem_level.1 hx)), fun z _ => ?_⟩
+    refine ⟨⋃₀ x, mem_L.2 ((rank_sUnion_le x).trans_lt (mem_L.1 hx)), fun z _ => ?_⟩
     rw [mem_sUnion]
-    exact ⟨fun ⟨y, hy, hz⟩ => ⟨y, trans_level hx hy, hy, hz⟩, fun ⟨y, _, hy, hz⟩ => ⟨y, hy, hz⟩⟩
+    exact ⟨fun ⟨y, h, h'⟩ => ⟨y, tr hx h, h, h'⟩, fun ⟨y, _, h, h'⟩ => ⟨y, h, h'⟩⟩
   powerset x hx := by
-    refine ⟨ZFSet.powerset x, ?_, fun z hz => ?_⟩
-    · rw [mem_level, rank_powerset]
-      exact hl.succ_lt (mem_level.1 hx)
+    refine ⟨powerset x, mem_L.2 ?_, fun z hz => ?_⟩
+    · rw [rank_powerset]
+      exact hl.succ_lt (mem_L.1 hx)
     · rw [mem_powerset]
-      exact ⟨fun h w _ hw => h hw, fun h w hw => h w (trans_level hz hw) hw⟩
+      exact ⟨fun h w _ hw => h hw, fun h w hw => h w (tr hz hw) hw⟩
   infinity := by
-    refine ⟨(ω : Ordinal.{0}).toZFSet, ord_level hω, ⟨∅, ?_, ?_, fun z _ => notMem_empty z⟩, fun x hx hxa => ?_⟩
-    · rw [← toZFSet_zero]
-      exact ord_level (omega0_pos.trans hω)
-    · rw [← toZFSet_zero]
-      exact toZFSet_mem_toZFSet_iff.2 omega0_pos
-    · refine ⟨insert x x, succ_level hl hx, ?_, fun z _ => ?_⟩
-      · obtain ⟨a, ha, rfl⟩ := mem_toZFSet_iff.1 hxa
-        rw [← toZFSet_add_one, toZFSet_mem_toZFSet_iff]
-        exact isSuccLimit_omega0.add_one_lt ha
-      · rw [mem_insert_iff, or_comm]
-  separation φ v _ a ha := by
-    refine ⟨ZFSet.sep (fun x => Sat (Level l) φ (Function.update v 0 x)) a, sub_level ha sep_subset, fun x _ => ?_⟩
-    rw [mem_sep]
-  choice a ha h1 h2 := by
+    refine ⟨W, mem_L.2 (rank_W.trans_lt hw), ⟨∅, emp hl, mem_W.2 ⟨0, rfl⟩, by simp⟩, ?_⟩
+    intro x hx hxW
+    obtain ⟨n, rfl⟩ := mem_W.1 hxW
+    refine ⟨N (n + 1), ins hl hx hx, mem_W.2 ⟨_, rfl⟩, fun z _ => ?_⟩
+    simp [N, or_comm]
+  separation φ v hv a ha := by
     classical
-    let f : ZFSet.{0} → ZFSet.{0} := fun x => if h : ∃ y, y ∈ x then h.choose else ∅
-    have hf : ∀ x ∈ a, f x ∈ x := by
+    refine ⟨ZFSet.sep (fun x => Sat (Level l) φ (Function.update v 0 x)) a,
+      sub ha (fun x hx => (ZFSet.mem_sep.1 hx).1), fun x _ => ZFSet.mem_sep⟩
+  choice a ha hne hdis := by
+    classical
+    have hne' : ∀ x : ZFSet.{0}, ∃ y, x ∈ a → y ∈ x := by
+      intro x
+      by_cases h : x ∈ a
+      · obtain ⟨y, _, hy⟩ := hne x (tr ha h) h
+        exact ⟨y, fun _ => hy⟩
+      · exact ⟨∅, fun h' => absurd h' h⟩
+    choose g hg using hne'
+    refine ⟨ZFSet.sep (fun z => ∃ x ∈ a, z = g x) (⋃₀ a),
+      sub (mem_L.2 ((rank_sUnion_le a).trans_lt (mem_L.1 ha)))
+        (fun x hx => (ZFSet.mem_sep.1 hx).1), fun x hx hxa => ?_⟩
+    refine ⟨g x, ⟨tr hx (hg x hxa), hg x hxa,
+      ZFSet.mem_sep.2 ⟨mem_sUnion.2 ⟨x, hxa, hg x hxa⟩, x, hxa, rfl⟩⟩, ?_⟩
+    rintro z ⟨hz, hzx, hzc⟩
+    obtain ⟨_, y, hya, rfl⟩ := ZFSet.mem_sep.1 hzc
+    rw [hdis x hx y (tr ha hya) hxa hya ⟨_, hz, hzx, hg y hya⟩]
+
+def por (a b : Formula) : Formula := .neg (.conj (.neg a) (.neg b))
+def pimp (a b : Formula) : Formula := .neg (.conj a (.neg b))
+def piff (a b : Formula) : Formula := .conj (pimp a b) (pimp b a)
+def ex (i : ℕ) (a : Formula) : Formula := .neg (.all i (.neg a))
+
+theorem sat_por (M a b v) : Sat M (por a b) v ↔ Sat M a v ∨ Sat M b v := by
+  simp only [por, Sat]; tauto
+theorem sat_pimp (M a b v) : Sat M (pimp a b) v ↔ (Sat M a v → Sat M b v) := by
+  simp only [pimp, Sat]; tauto
+theorem sat_piff (M a b v) : Sat M (piff a b) v ↔ (Sat M a v ↔ Sat M b v) := by
+  simp only [piff, Sat, sat_pimp]; tauto
+theorem sat_ex (M i a v) : Sat M (ex i a) v ↔ ∃ m ∈ M, Sat M a (Function.update v i m) := by
+  simp only [ex, Sat]; push Not; rfl
+
+def F : Formula :=
+  ex 4 (.conj (.mem 1 4) (.conj (.mem 0 1) (.all 5 (pimp (.mem 5 4) (por (.eq 5 3)
+    (ex 6 (ex 7 (.conj (.mem 7 4) (.conj (.mem 6 7) (.conj (.mem 6 2)
+      (.all 8 (piff (.mem 8 5) (por (.eq 8 7)
+        (.all 9 (piff (.mem 9 8) (por (.mem 9 6) (.eq 9 6)))))))))))))))))
+
+def Nice (M : Set ZFSet.{0}) (Y0 f : ZFSet.{0}) : Prop :=
+  ∀ p ∈ M, p ∈ f → p = Y0 ∨ ∃ i ∈ M, ∃ q ∈ M, q ∈ f ∧ i ∈ q ∧ i ∈ W ∧
+    ∀ w ∈ M, w ∈ p ↔ (w = q ∨ ∀ u ∈ M, u ∈ w ↔ (u ∈ i ∨ u = i))
+
+theorem sat_F (M : Set ZFSet.{0}) (Y0 x y : ZFSet.{0}) :
+    Sat M F (Function.update (Function.update
+      (fun i => if i = 2 then W else if i = 3 then Y0 else ∅) 0 x) 1 y) ↔
+    ∃ f ∈ M, y ∈ f ∧ x ∈ y ∧ Nice M Y0 f := by
+  simp [F, Nice, Sat, sat_por, sat_pimp, sat_piff, sat_ex, Function.update_apply]
+
+noncomputable def Y (β : Ordinal.{0}) : ℕ → ZFSet.{0}
+  | 0 => {∅, vonNeumann β}
+  | n + 1 => {N (n + 1), Y β n}
+
+theorem rank_Y {β : Ordinal.{0}} (hβ : ω ≤ β) (n : ℕ) : rank (Y β n) = β + n + 1 := by
+  induction n with
+  | zero => simp [Y]
+  | succ n ih =>
+    rw [Y, rank_pair, rank_N, ih]
+    have : ((n + 1 : ℕ) : Ordinal.{0}) ≤ β + n + 1 :=
+      ((Ordinal.natCast_lt_omega0 _).le.trans hβ).trans (by rw [add_assoc]; exact le_self_add)
+    rw [max_eq_right (Order.succ_le_succ this)]
+    simp [add_assoc]
+
+theorem N_mem_Y (β : Ordinal.{0}) (n : ℕ) : N n ∈ Y β n := by
+  cases n <;> simp [Y, N]
+
+theorem N_inj {n m : ℕ} (h : N n = N m) : n = m := by
+  have := congrArg rank h
+  simpa [rank_N] using this
+
+theorem mem_Y {β : Ordinal.{0}} (hβ : ω ≤ β) {n m : ℕ} (h : N m ∈ Y β n) : m = n := by
+  have hm : rank (N m) < ω := by rw [rank_N]; exact Ordinal.natCast_lt_omega0 m
+  cases n with
+  | zero =>
+    simp only [Y, ZFSet.mem_pair] at h
+    rcases h with h | h
+    · exact N_inj h
+    · rw [h, rank_vonNeumann] at hm
+      exact absurd hm hβ.not_gt
+  | succ n =>
+    simp only [Y, ZFSet.mem_pair] at h
+    rcases h with h | h
+    · exact N_inj h
+    · rw [h, rank_Y hβ, add_assoc] at hm
+      exact absurd hm (hβ.trans le_self_add).not_gt
+
+theorem succ_char {l : Ordinal.{0}} (hl : Order.IsSuccLimit l) {w i : ZFSet.{0}}
+    (hw : w ∈ Level l) (hi : i ∈ Level l) :
+    (∀ u ∈ Level l, u ∈ w ↔ (u ∈ i ∨ u = i)) ↔ w = insert i i := by
+  constructor
+  · intro h
+    ext u
+    rw [ZFSet.mem_insert_iff, or_comm]
+    refine ⟨fun hu => (h u (tr hw hu)).1 hu, fun hu => (h u ?_).2 hu⟩
+    rcases hu with hu | rfl
+    · exact tr hi hu
+    · exact hi
+  · rintro rfl u _
+    rw [ZFSet.mem_insert_iff, or_comm]
+
+theorem nice_mem {l β : Ordinal.{0}} (hl : Order.IsSuccLimit l) (hβ : ω ≤ β) {f : ZFSet.{0}}
+    (hf : Nice (Level l) (Y β 0) f) (p : ZFSet.{0}) : p ∈ Level l → p ∈ f → ∃ n, p = Y β n := by
+  induction p using ZFSet.inductionOn with
+  | _ p ih =>
+    intro hp hpf
+    rcases hf p hp hpf with h | ⟨i, hi, q, hq, hqf, hiq, hiW, h⟩
+    · exact ⟨0, h⟩
+    · obtain ⟨n, rfl⟩ := ih q ((h q hq).2 (Or.inl rfl)) hq hqf
+      obtain ⟨m, rfl⟩ := mem_W.1 hiW
+      obtain rfl := mem_Y hβ hiq
+      refine ⟨m + 1, ?_⟩
+      ext w
+      rw [Y, ZFSet.mem_pair, or_comm]
+      constructor
+      · intro hw
+        have hwl := tr hp hw
+        rw [← succ_char hl hwl hi |>.trans (by rfl : _ ↔ w = N (m + 1))]
+        exact (h w hwl).1 hw
+      · intro hw
+        have hwl : w ∈ Level l := by
+          rcases hw with rfl | rfl
+          · exact hq
+          · exact ins hl hi hi
+        refine (h w hwl).2 (hw.imp_right fun hw => (succ_char hl hwl hi).2 hw)
+
+theorem norepl (β : Ordinal.{0}) (hβ : ω ≤ β) : ¬ Replacement (Level (β + ω)) := by
+  intro H
+  have hl : Order.IsSuccLimit (β + ω) := Ordinal.isSuccLimit_add β Ordinal.isSuccLimit_omega0
+  have hlt : ∀ n : ℕ, β + n < β + ω := fun n =>
+    (add_lt_add_iff_left β).2 (Ordinal.natCast_lt_omega0 n)
+  have hYl : ∀ n, Y β n ∈ Level (β + ω) := fun n => by
+    rw [mem_L, rank_Y hβ]
+    exact_mod_cast hl.succ_lt (hlt n)
+  have hWl : W ∈ Level (β + ω) :=
+    mem_L.2 (rank_W.trans_lt (hβ.trans_lt (by simpa using hlt 0 |>.trans_le le_rfl)))
+  have key : ∀ (n : ℕ) (y : ZFSet.{0}), y ∈ Level (β + ω) →
+      ((∃ f ∈ Level (β + ω), y ∈ f ∧ N n ∈ y ∧ Nice (Level (β + ω)) (Y β 0) f) ↔ y = Y β n) := by
+    intro n y hy
+    constructor
+    · rintro ⟨f, hf, hyf, hny, hnice⟩
+      obtain ⟨m, rfl⟩ := nice_mem hl hβ hnice y hy hyf
+      rw [mem_Y hβ hny]
+    · rintro rfl
+      classical
+      refine ⟨ZFSet.sep (fun p => ∃ k, p = Y β k) (vonNeumann (β + (n + 2 : ℕ))),
+        sub (x := vonNeumann (β + (n + 2 : ℕ))) ?_ (fun x hx => (ZFSet.mem_sep.1 hx).1),
+        ?_, N_mem_Y β n, ?_⟩
+      · rw [mem_L, rank_vonNeumann]
+        exact hlt _
+      · refine ZFSet.mem_sep.2 ⟨?_, n, rfl⟩
+        rw [mem_vonNeumann, rank_Y hβ, add_assoc]
+        refine (add_lt_add_iff_left β).2 ?_
+        exact_mod_cast Nat.lt_succ_self (n + 1)
+      · intro p hp hpf
+        obtain ⟨hpv, k, rfl⟩ := ZFSet.mem_sep.1 hpf
+        cases k with
+        | zero => exact Or.inl rfl
+        | succ k =>
+          right
+          have hN : N k ∈ Level (β + ω) := tr (hYl k) (N_mem_Y β k)
+          refine ⟨N k, hN, Y β k, hYl k, ZFSet.mem_sep.2 ⟨?_, k, rfl⟩,
+            N_mem_Y β k, mem_W.2 ⟨k, rfl⟩, ?_⟩
+          · refine (isTransitive_vonNeumann _).mem_trans ?_ hpv
+            simp [Y]
+          · intro w hw
+            rw [succ_char hl hw hN, Y, ZFSet.mem_pair, or_comm]
+            rfl
+  obtain ⟨b, hb, h⟩ := H F (fun i => if i = 2 then W else if i = 3 then Y β 0 else ∅)
+    (by
+      intro i
+      split_ifs
+      · exact hWl
+      · exact hYl 0
+      · exact emp hl) W hWl (by
       intro x hx
-      obtain ⟨y, _, hy⟩ := h1 x (trans_level ha hx) hx
-      have h : ∃ y, y ∈ x := ⟨y, hy⟩
-      have h3 : f x = h.choose := dif_pos h
-      rw [h3]
-      exact h.choose_spec
-    refine ⟨ZFSet.sep (fun z => ∃ x ∈ a, z = f x) (⋃₀ a), ?_, fun x hx hxa => ⟨f x, ⟨?_, hf x hxa, ?_⟩, ?_⟩⟩
-    · exact sub_level (mem_level.2 ((rank_sUnion_le a).trans_lt (mem_level.1 ha))) sep_subset
-    · exact trans_level hx (hf x hxa)
-    · exact mem_sep.2 ⟨mem_sUnion.2 ⟨x, hxa, hf x hxa⟩, x, hxa, rfl⟩
-    · rintro z ⟨hz, hzx, hzc⟩
-      obtain ⟨_, y, hy, rfl⟩ := mem_sep.1 hzc
-      rw [h2 x hx y (trans_level ha hy) hxa hy ⟨f y, hz, hzx, hf y hy⟩]
+      obtain ⟨n, rfl⟩ := mem_W.1 hx
+      refine ⟨Y β n, ⟨hYl n, (sat_F _ _ _ _).2 ((key n _ (hYl n)).2 rfl)⟩, ?_⟩
+      rintro y ⟨hy, hs⟩
+      exact (key n y hy).1 ((sat_F _ _ _ _).1 hs))
+  have hb' : ∀ n, Y β n ∈ b := fun n =>
+    h (N n) (mem_W.2 ⟨n, rfl⟩) _ (hYl n) ((sat_F _ _ _ _).2 ((key n _ (hYl n)).2 rfl))
+  have hr := mem_L.1 hb
+  obtain ⟨c, hc, hc'⟩ := (Ordinal.lt_add_iff (by simp)).1 hr
+  obtain ⟨n, rfl⟩ := Ordinal.lt_omega0.1 hc
+  have h1 := rank_lt_of_mem (hb' n)
+  rw [rank_Y hβ] at h1
+  exact absurd (h1.trans_le hc') (not_lt.2 le_self_add)
 
-end zermelo
+end OMA_Helpers
 
-section definability
-
-variable (M : Set ZFSet.{0})
-
-/-- Predicates on assignments with values in M that are given by a formula. -/
-def Def (P : (ℕ → ZFSet.{0}) → Prop) : Prop :=
-  ∃ φ : Formula, ∀ v : ℕ → ZFSet.{0}, (∀ i, v i ∈ M) → (Sat M φ v ↔ P v)
-
-variable {M}
-
-theorem upd {v : ℕ → ZFSet.{0}} (hv : ∀ i, v i ∈ M) (i : ℕ) {m : ZFSet.{0}} (hm : m ∈ M) :
-    ∀ j, Function.update v i m j ∈ M := by
-  intro j
-  by_cases h : j = i
-  · subst h
-    rwa [Function.update_self]
-  · rw [Function.update_of_ne h]
-    exact hv j
-
-theorem def_mem (i j : ℕ) : Def M fun v => v i ∈ v j := ⟨.mem i j, fun _ _ => Iff.rfl⟩
-
-theorem def_eq (i j : ℕ) : Def M fun v => v i = v j := ⟨.eq i j, fun _ _ => Iff.rfl⟩
-
-variable {P Q : (ℕ → ZFSet.{0}) → Prop}
-
-theorem def_not (h : Def M P) : Def M fun v => ¬ P v := by
-  obtain ⟨φ, hφ⟩ := h
-  exact ⟨.neg φ, fun v hv => not_congr (hφ v hv)⟩
-
-theorem def_and (h : Def M P) (h' : Def M Q) : Def M fun v => P v ∧ Q v := by
-  obtain ⟨φ, hφ⟩ := h
-  obtain ⟨ψ, hψ⟩ := h'
-  exact ⟨.conj φ ψ, fun v hv => and_congr (hφ v hv) (hψ v hv)⟩
-
-theorem def_congr (h : Def M P) (h' : ∀ v : ℕ → ZFSet.{0}, (∀ i, v i ∈ M) → (P v ↔ Q v)) : Def M Q := by
-  obtain ⟨φ, hφ⟩ := h
-  exact ⟨φ, fun v hv => (hφ v hv).trans (h' v hv)⟩
-
-theorem def_imp (h : Def M P) (h' : Def M Q) : Def M fun v => P v → Q v :=
-  def_congr (def_not (def_and h (def_not h'))) fun v _ => by tauto
-
-theorem def_or (h : Def M P) (h' : Def M Q) : Def M fun v => P v ∨ Q v :=
-  def_congr (def_not (def_and (def_not h) (def_not h'))) fun v _ => by tauto
-
-theorem def_iff (h : Def M P) (h' : Def M Q) : Def M fun v => P v ↔ Q v :=
-  def_congr (def_and (def_imp h h') (def_imp h' h)) fun v _ => by tauto
-
-theorem def_all (i : ℕ) (h : Def M P) : Def M fun v => ∀ m ∈ M, P (Function.update v i m) := by
-  obtain ⟨φ, hφ⟩ := h
-  exact ⟨.all i φ, fun v hv => forall₂_congr fun m hm => hφ _ (upd hv i hm)⟩
-
-variable (ht : ∀ x ∈ M, ∀ y ∈ x, y ∈ M)
-include ht
-
-theorem def_pair (a b c : ℕ) (ha : a ≠ 11) (hb : b ≠ 11) (hc : c ≠ 11) : Def M fun v => v c = {v a, v b} := by
-  refine def_congr (def_all 11 (def_iff (def_mem 11 c) (def_or (def_eq 11 a) (def_eq 11 b)))) fun v hv => ?_
-  simp only [Function.update_self, Function.update_of_ne ha, Function.update_of_ne hb, Function.update_of_ne hc]
-  constructor
-  · intro h
-    ext z
-    rw [mem_pair]
-    refine ⟨fun hz => (h z (ht _ (hv c) z hz)).1 hz, fun hz => ?_⟩
-    refine (h z ?_).2 hz
-    rcases hz with rfl | rfl
-    · exact hv a
-    · exact hv b
-  · intro h z _
-    rw [h, mem_pair]
-
-theorem def_succ (a c : ℕ) (ha : a ≠ 11) (hc : c ≠ 11) : Def M fun v => v c = insert (v a) (v a) := by
-  refine def_congr (def_all 11 (def_iff (def_mem 11 c) (def_or (def_eq 11 a) (def_mem 11 a)))) fun v hv => ?_
-  simp only [Function.update_self, Function.update_of_ne ha, Function.update_of_ne hc]
-  constructor
-  · intro h
-    ext z
-    rw [mem_insert_iff]
-    refine ⟨fun hz => (h z (ht _ (hv c) z hz)).1 hz, fun hz => ?_⟩
-    refine (h z ?_).2 hz
-    rcases hz with rfl | hz
-    · exact hv a
-    · exact ht _ (hv a) z hz
-  · intro h z _
-    rw [h, mem_insert_iff]
-
-theorem def_empty (c : ℕ) (hc : c ≠ 11) : Def M fun v => v c = ∅ := by
-  refine def_congr (def_all 11 (def_not (def_mem 11 c))) fun v hv => ?_
-  simp only [Function.update_self, Function.update_of_ne hc]
-  constructor
-  · intro h
-    ext z
-    exact ⟨fun hz => absurd hz (h z (ht _ (hv c) z hz)), fun hz => absurd hz (notMem_empty z)⟩
-  · intro h z _
-    rw [h]
-    exact notMem_empty z
-
-omit ht in
-/-- The relation that holds between n and b + n: each set of pairs which contains {0, b} and is closed under successors
-below n contains {n, y}. -/
-def Step (M : Set ZFSet.{0}) (b x y : ZFSet.{0}) : Prop :=
-  ∀ g ∈ M, ((∀ e ∈ M, e = ∅ → ∀ c ∈ M, c = {e, b} → c ∈ g) ∧
-    ∀ k ∈ M, ∀ z ∈ M, ∀ c ∈ M, ∀ k' ∈ M, ∀ z' ∈ M, ∀ c' ∈ M,
-      (k ∈ x ∧ c = {k, z} ∧ c ∈ g ∧ k' = insert k k ∧ z' = insert z z ∧ c' = {k', z'}) → c' ∈ g) →
-    ∀ c ∈ M, c = {x, y} → c ∈ g
-
-theorem step_def : ∃ φ : Formula, ∀ b ∈ M, ∀ x ∈ M, ∀ y ∈ M,
-    (Sat M φ (Function.update (Function.update (fun _ => b) 0 x) 1 y) ↔ Step M b x y) := by
-  obtain ⟨φ, hφ⟩ := def_all 3 (def_imp
-    (def_and
-      (def_all 4 (def_imp (def_empty ht 4 (by decide))
-        (def_all 5 (def_imp (def_pair ht 4 2 5 (by decide) (by decide) (by decide)) (def_mem 5 3)))))
-      (def_all 6 (def_all 7 (def_all 5 (def_all 8 (def_all 9 (def_all 10 (def_imp
-        (def_and (def_mem 6 0) (def_and (def_pair ht 6 7 5 (by decide) (by decide) (by decide))
-          (def_and (def_mem 5 3) (def_and (def_succ ht 6 8 (by decide) (by decide))
-            (def_and (def_succ ht 7 9 (by decide) (by decide))
-              (def_pair ht 8 9 10 (by decide) (by decide) (by decide)))))))
-        (def_mem 10 3)))))))))
-    (def_all 5 (def_imp (def_pair ht 0 1 5 (by decide) (by decide) (by decide)) (def_mem 5 3))))
-  refine ⟨φ, fun b hb x hx y hy => (hφ _ (upd (upd (fun _ => hb) 0 hx) 1 hy)).trans ?_⟩
-  exact Iff.rfl
-
-end definability
-
-section failure
-
-/-- The finite ordinals as sets. -/
-noncomputable def N (k : ℕ) : ZFSet.{0} := (k : Ordinal.{0}).toZFSet
-
-/-- The ordinals β + k as sets. -/
-noncomputable def B (β : Ordinal.{0}) (k : ℕ) : ZFSet.{0} := (β + k).toZFSet
-
-theorem N_zero : N 0 = ∅ := by
-  rw [N, Nat.cast_zero, toZFSet_zero]
-
-theorem B_zero (β : Ordinal.{0}) : B β 0 = β.toZFSet := by
-  rw [B, Nat.cast_zero, add_zero]
-
-theorem N_succ (k : ℕ) : N (k + 1) = insert (N k) (N k) := by
-  rw [N, N, Nat.cast_succ, toZFSet_add_one]
-
-theorem B_succ (β : Ordinal.{0}) (k : ℕ) : B β (k + 1) = insert (B β k) (B β k) := by
-  rw [B, B, Nat.cast_succ, ← add_assoc, toZFSet_add_one]
-
-variable {β : Ordinal.{0}} (hβ : ω ≤ β)
-include hβ
-
-theorem N_ne_B (i j : ℕ) : N i ≠ B β j := by
-  intro h
-  have h1 : (i : Ordinal.{0}) = β + j := toZFSet_injective h
-  have h2 : (i : Ordinal.{0}) < β + j := (natCast_lt_omega0 i).trans_le (hβ.trans le_self_add)
-  exact h2.ne h1
-
-theorem pair_eq {i j : ℕ} {z : ZFSet.{0}} (h : ({N i, z} : ZFSet.{0}) = {N j, B β j}) : i = j ∧ z = B β j := by
-  have h1 : N i ∈ ({N j, B β j} : ZFSet.{0}) := by rw [← h]; exact mem_pair.2 (Or.inl rfl)
-  have h2 : B β j ∈ ({N i, z} : ZFSet.{0}) := by rw [h]; exact mem_pair.2 (Or.inr rfl)
-  constructor
-  · rcases mem_pair.1 h1 with h3 | h3
-    · exact Nat.cast_injective (toZFSet_injective h3)
-    · exact absurd h3 (N_ne_B hβ i j)
-  · rcases mem_pair.1 h2 with h3 | h3
-    · exact absurd h3.symm (N_ne_B hβ i j)
-    · exact h3.symm
-
-omit hβ in
-theorem limit : Order.IsSuccLimit (β + ω) := isSuccLimit_add β isSuccLimit_omega0
-
-omit hβ in
-theorem B_level (k : ℕ) : B β k ∈ Level (β + ω) := ord_level (by
-  exact (add_lt_add_iff_left β).2 (natCast_lt_omega0 k))
-
-theorem N_level (k : ℕ) : N k ∈ Level (β + ω) := ord_level
-  ((natCast_lt_omega0 k).trans_le (hβ.trans le_self_add))
-
-/-- The set of all pairs {k, β + k} with k ≤ n. -/
-theorem graph_level (n : ℕ) :
-    ZFSet.range (fun k : Fin (n + 1) => ({N k, B β k} : ZFSet.{0})) ∈ Level (β + ω) := by
-  have h1 : rank (ZFSet.range (fun k : Fin (n + 1) => ({N k, B β k} : ZFSet.{0}))) ≤ β + ((n + 2 : ℕ) : Ordinal.{0}) := by
-    rw [rank_le_iff]
-    intro y hy
-    obtain ⟨k, rfl⟩ := mem_range.1 hy
-    have h2 : ((k : ℕ) : Ordinal.{0}) ≤ β + (k : ℕ) := le_add_self
-    have h3 : β + ((k : ℕ) : Ordinal.{0}) + 1 < β + ((n + 2 : ℕ) : Ordinal.{0}) := by
-      rw [add_assoc, ← Nat.cast_succ]
-      refine (add_lt_add_iff_left β).2 (Nat.cast_lt.2 ?_)
-      have := k.2
-      omega
-    rw [rank_pair, N, B, rank_toZFSet, rank_toZFSet]
-    refine max_lt ?_ h3
-    exact lt_of_le_of_lt (Order.succ_le_succ h2) h3
-  exact mem_level.2 (h1.trans_lt ((add_lt_add_iff_left β).2 (natCast_lt_omega0 _)))
-
-theorem step_iff (n : ℕ) (y : ZFSet.{0}) (hy : y ∈ Level (β + ω)) :
-    Step (Level (β + ω)) β.toZFSet (N n) y ↔ y = B β n := by
-  have hB0 : β.toZFSet ∈ Level (β + ω) := by
-    rw [← B_zero]
-    exact B_level 0
-  constructor
-  · intro h
-    have h1 := h _ (graph_level hβ n) ⟨?_, ?_⟩ {N n, y} (pair_level limit (N_level hβ n) hy) rfl
-    · obtain ⟨k, hk⟩ := mem_range.1 h1
-      obtain ⟨h2, h3⟩ := pair_eq hβ hk.symm
-      rw [h3, ← h2]
-    · rintro e _ rfl c _ rfl
-      exact mem_range.2 ⟨0, by rw [Fin.val_zero, N_zero, B_zero]⟩
-    · rintro k _ z _ c _ k' _ z' _ c' _ ⟨hk, rfl, hc, rfl, rfl, rfl⟩
-      obtain ⟨a, ha, rfl⟩ := mem_toZFSet_iff.1 hk
-      obtain ⟨i, rfl⟩ := lt_omega0.1 (ha.trans (natCast_lt_omega0 n))
-      have hi : i < n := Nat.cast_lt.1 ha
-      obtain ⟨j, hj⟩ := mem_range.1 hc
-      obtain ⟨h2, rfl⟩ := pair_eq hβ (i := i) hj.symm
-      refine mem_range.2 ⟨⟨i + 1, by omega⟩, ?_⟩
-      change ({N (i + 1), B β (i + 1)} : ZFSet.{0}) = _
-      rw [N_succ, B_succ, h2]
-      rfl
-  · rintro rfl g _ ⟨h1, h2⟩ c _ rfl
-    have h3 : ∀ k ≤ n, ({N k, B β k} : ZFSet.{0}) ∈ g := by
-      intro k
-      induction k with
-      | zero =>
-        intro _
-        rw [N_zero, B_zero]
-        refine h1 ∅ ?_ rfl _ (pair_level limit ?_ hB0) rfl
-        · rw [← N_zero]; exact N_level hβ 0
-        · rw [← N_zero]; exact N_level hβ 0
-      | succ k ih =>
-        intro hk
-        refine h2 (N k) (N_level hβ k) (B β k) (B_level k) _ (pair_level limit (N_level hβ k) (B_level k))
-          (N (k + 1)) (N_level hβ _) (B β (k + 1)) (B_level _) _ (pair_level limit (N_level hβ _) (B_level _))
-          ⟨?_, rfl, ih (by omega), N_succ k, B_succ β k, rfl⟩
-        exact toZFSet_mem_toZFSet_iff.2 (Nat.cast_lt.2 (by omega))
-    exact h3 n le_rfl
-
-theorem no_replacement : ¬ Replacement (Level (β + ω)) := by
-  intro h
-  obtain ⟨φ, hφ⟩ := step_def (M := Level (β + ω)) fun x hx y hy => trans_level hx hy
-  have hB0 : β.toZFSet ∈ Level (β + ω) := by
-    rw [← B_zero]
-    exact B_level 0
-  have hω : (ω : Ordinal.{0}).toZFSet ∈ Level (β + ω) :=
-    ord_level (hβ.trans_lt (lt_add_of_pos_right β omega0_pos))
-  have key : ∀ (n : ℕ), ∀ y ∈ Level (β + ω),
-      (Sat (Level (β + ω)) φ (Function.update (Function.update (fun _ => β.toZFSet) 0 (N n)) 1 y) ↔ y = B β n) :=
-    fun n y hy => (hφ _ hB0 _ (N_level hβ n) y hy).trans (step_iff hβ n y hy)
-  obtain ⟨b, hb, h1⟩ := h φ (fun _ => β.toZFSet) (fun _ => hB0) _ hω (by
-    intro x hx
-    obtain ⟨a, ha, rfl⟩ := mem_toZFSet_iff.1 hx
-    obtain ⟨n, rfl⟩ := lt_omega0.1 ha
-    exact ⟨B β n, ⟨B_level n, (key n _ (B_level n)).2 rfl⟩, fun y hy => (key n y hy.1).1 hy.2⟩)
-  have h2 : ∀ n : ℕ, β + n < rank b := by
-    intro n
-    have h3 := h1 (N n) (toZFSet_mem_toZFSet_iff.2 (natCast_lt_omega0 n)) _ (B_level n) ((key n _ (B_level n)).2 rfl)
-    have h4 := rank_lt_of_mem h3
-    rwa [B, rank_toZFSet] at h4
-  obtain ⟨d, hd, h3⟩ := (Ordinal.lt_add_iff omega0_ne_zero).1 (mem_level.1 hb)
-  obtain ⟨n, rfl⟩ := lt_omega0.1 hd
-  exact absurd (h2 n) (not_lt_of_ge h3)
-
-end failure
-
-end OMA.P490687
-
-open OMA.P490687 in
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_490687.main := by
-  refine ⟨fun α => ?_, fun l hl hω => zermelo hl hω, fun β hβ => no_replacement hβ, fun l m hl _ hω hlm => ?_⟩
-  · rw [ZFSet.card_vonNeumann, Cardinal.beth_eq_preBeth]
-  · exact ⟨ZFSet.vonNeumann l, ZFSet.vonNeumann_mem_of_lt hlm, zermelo hl hω⟩
+  refine ⟨fun α => (ZFSet.card_vonNeumann _).trans (Cardinal.beth_eq_preBeth α).symm,
+    zermelo, norepl, fun l m hl _ hw hlm => ⟨ZFSet.vonNeumann l, ?_, zermelo l hl hw⟩⟩
+  exact ZFSet.vonNeumann_mem_of_lt hlm
