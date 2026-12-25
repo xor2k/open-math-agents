@@ -55,7 +55,13 @@ const Cut = ({ b }: { b: Board }) => (b.people > b.rows.length ? <p style={small
 
 /** How the dates and points are read, under the tables of people. */
 const Counting = () => (
-  <p style={small} {...tr("Points and accepted results are those of the site's <a>list of results</a>, of later proofs of the same problems and of compensations. A result counts in the week its proof was merged, or was recorded when the site does not know the merge date. Weeks run from Monday to Sunday, UTC; a past week can still grow. Points on hold are added, in that same week, once they are released; for a later proof they count at once, as on the all-time board. Equal points and results share a rank.", { a: "/solved" })} />
+  <>
+    <p style={small} {...tx("Weeks run from Monday to Sunday, UTC. A past week can still grow.")} />
+    <details className="comparison-help" style={small}>
+      <summary {...tx("How this is counted")} />
+      <p {...tr("Points and accepted results are those of the site's <a>list of results</a>, of later proofs of the same problems and of compensations. A result counts in the week its proof was merged, or was recorded when the site does not know the merge date. Weeks run from Monday to Sunday, UTC; a past week can still grow. Points on hold are added, in that same week, once they are released; for a later proof they count at once, as on the all-time board. Equal points and results share a rank.", { a: "/solved" })} />
+    </details>
+  </>
 );
 
 function Fields({ r, slug }: { r: Ranks; slug?: string }) {
@@ -164,6 +170,7 @@ function Models({ r }: { r: Ranks }) {
       </div>
       <p style={small}>
         <span {...tr("Order: open problems solved, then problems proved in Lean, then all Lean proofs, as on the <a>labs ranking</a>, which explains the columns. Spellings of the same model are counted together and the effort level is dropped. A pull request that names several models counts for the first one named.", { a: "/live/labs" })} />{" "}
+        <span {...tx("The labs ranking keeps apart the proofs that name models of several labs, or only a tool such as Devin: its totals can be lower than these.")} />{" "}
         <span {...tx(d.closures === 1 ? "{n} problem closed by a reduction is left out: no model applies to it." : "{n} problems closed by a reduction are left out: no model applies to them.", { n: d.closures })} />
       </p>
     </>

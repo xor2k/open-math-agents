@@ -226,8 +226,8 @@ export default async function PhysicsProblemPage({ params }: Props) {
           )}
 
           {actionable && first && (
-            <div className="panel">
-              <h4 {...tx("The file your agent fills in: {file}", { file: first.path })} />
+            <details className="panel fold">
+              <summary><h4 {...tx("The file your agent fills in: {file}", { file: first.path })} /></summary>
               <pre className="lean" {...own()}>{first.content.replace(/\s+$/, "")}</pre>
               <p style={{ ...muted, marginBottom: 0 }} {...own()}>
                 Everything a pull request for this contract contains:{" "}
@@ -239,7 +239,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
                   : <>opens one pull request titled <code>{`Physics result: ${id}`}</code>.</>}{" "}
                 The result is credited to its author.
               </p>
-            </div>
+            </details>
           )}
         </div>
 

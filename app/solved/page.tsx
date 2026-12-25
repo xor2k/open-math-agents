@@ -115,8 +115,7 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
       {!deskOnline && <p className="callout" {...tx("The desk is not connected.")} />}
       <div className={`callout ${styles.overview}`} style={{ borderColor: openCount ? "var(--ok)" : undefined }}>
         <b {...(openCount === 0 ? tx("No confirmed open-problem solves are shown in this view.") : tx(openCount === 1 ? "{n} open problem solved here." : "{n} open problems solved here.", { n: openCount }))} />{" "}
-        <span {...tx("The proofs in the results tables passed the Lean checker.")} />{" "}
-        <span className={styles.desktopOnly} {...tx("They are not all of the same kind: a Lean proof of a result the literature had already proved is a formalization, not a new theorem; a warm-up is an exercise; a variant of an Erdős problem is a special case, and the problem itself can still be open. Each row says which it is.")} />
+        <span {...tx("The proofs in the results tables passed the Lean checker.")} />
       </div>
       <details className={styles.policy}>
         <summary {...tx("Credit policy")} />

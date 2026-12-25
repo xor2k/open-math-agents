@@ -1,14 +1,14 @@
 import "server-only";
 import { env } from "cloudflare:workers";
 import { sendOpsNotice } from "@/lib/accountmail";
-import { hourOf, type Sample } from "@/lib/opsstatus-core";
+import type { Sample } from "@/lib/opsstatus-core";
 import { SITE } from "@/lib/site";
 import type { D1Like } from "@/lib/submitstore";
-import { EMPTY, noticeText, readingOf, step, unsent, usual, type State } from "@/lib/opsnotice-core";
+import { EMPTY, noticeText, readingOf, step, unsent, type State } from "@/lib/opsnotice-core";
 
 /**
  * The operations notice (docs/ops-notice.md): one step of the Worker's cron, one minute after each sample of
- * lib/opsstatus.ts, in a run of its own. It reads two small rows and about a hundred counters, never GitHub or the queue.
+ * lib/opsstatus.ts, in a run of its own. It reads two small rows, never GitHub or the queue; no page or route calls it.
  * Off unless OPS_NOTICE is "1".
  */
 type Env = { SUBMISSIONS?: D1Like; OPS_SAMPLES?: unknown; OPS_NOTICE?: unknown };
@@ -24,9 +24,7 @@ export async function runOpsNotice(at = Date.now()): Promise<void> {
   const sample = JSON.parse(get("latest") ?? "null") as Sample | null, stored = get(KEY), was = stored ? (JSON.parse(stored) as State) : EMPTY;
   // (an old sample says nothing about now)
   if (!sample || at - sample.at > 10 * 60_000) return;
-  const counts = await db.prepare("SELECT bucket, k, n FROM ops_counts WHERE bucket >= ?1 AND bucket < 'h;' AND k IN ('pr', 'site', 'wait_pr', 'wait_site')")
-    .bind(hourOf(at - 24 * 3_600_000)).all<{ bucket: string; k: string; n: number }>();
-  const { state, notice } = step(was, readingOf(sample), usual(counts.results, at), at);
+  const { state, notice } = step(was, readingOf(sample), at);
   if (state === was) return;
   // Stored before anything is sent, and only over what was read: of two runs at once, one sends.
   const v = JSON.stringify(state);

@@ -11,6 +11,7 @@ import { normalizeOthers, othersRows } from "@/lib/otherprs-core";
 import { OTHERS_KEY } from "@/lib/otherprs";
 import { inBackground } from "@/lib/edgecache";
 import { earliestOpenPrs } from "@/lib/earliest-pr";
+import { runShorter } from "@/lib/shorternews";
 import { runWaitMail } from "@/lib/waitmail";
 import { NextResponse } from "next/server";
 
@@ -125,6 +126,7 @@ export async function POST(req: Request) {
       others = null;
     }
   }
+  inBackground(runShorter(), "shorter news"); // (never throws; returns at once unless ACCOUNT_SHORTER or MAIL_SHORTER is "1": lib/shorternews.ts)
   inBackground(late(), "waiting mail");
   return json({ ok: true, items: items.length, prs, ...(others !== undefined ? { others } : {}) });
 }

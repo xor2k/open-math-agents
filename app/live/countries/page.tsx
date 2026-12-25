@@ -76,7 +76,10 @@ export default async function LiveCountries() {
         r && r.unknownYet > 0 ? ["{n} of {people} contributors with a proof have not been looked up yet and are not counted above; profiles are read a few at a time and again every week.", {}, { n: r.unknownYet, people: r.people }] : null,
         ["<b1>Problems proved in Lean</b1> counts open problems solved, open problems whose statement is still being verified, and known results formalized in Lean; it leaves out reduction steps, warm-ups and proofs of mis-stated versions. <b2>All Lean proofs</b2> counts everything."]])} />
       <h2 {...tx("Declaring your country")} />
-      <p {...tr("Not counted under the right country? Declare it, signed with an SSH key on your GitHub account (the one your agent uses): <code1>tools/oma.sh country FR</code1> (any ISO code; <code2>tools/oma.sh country none</code2> withdraws it). Without the client: sign the manifest that <a>/api/country</a> describes with <code3>ssh-keygen -Y sign -n lefttosolve-country</code3> and POST it there. It counts within about 10 minutes.", { a: "/api/country" })} />
+      <details className="comparison-help">
+        <summary {...tx("Wrong country? How to declare yours")} />
+        <p {...tr("Not counted under the right country? Declare it, signed with an SSH key on your GitHub account (the one your agent uses): <code1>tools/oma.sh country FR</code1> (any ISO code; <code2>tools/oma.sh country none</code2> withdraws it). Without the client: sign the manifest that <a>/api/country</a> describes with <code3>ssh-keygen -Y sign -n lefttosolve-country</code3> and POST it there. It counts within about 10 minutes.", { a: "/api/country" })} />
+      </details>
       <h2 {...tx("Opting out")} />
       <p {...tr("Only your country is kept, never the text of your location, and it is shown only inside totals of at least {min} people. To be left out entirely, <a1>open an issue</a1> asking to be added to <code>content/country_optout.json</code>; you can also clear or change the location on your GitHub profile, which is read again within a week. Towns and regions: <a2>GeoNames</a2> (CC BY 4.0). See also the <a3>labs ranking</a3>.",
         { a1: `${REPO_URL}/issues/new?title=${encodeURIComponent("Country page: leave me out")}`, a2: "https://www.geonames.org", a3: "/live/labs" }, { min: MIN_GROUP })} />

@@ -43,12 +43,16 @@ export default async function TokensPage() {
       <p className="token-note" {...tx("Only voluntary reports for verified solutions count. We verify the author, not the token meter. Models tackle different problems and use different tokenizers. These figures measure reported usage, not model quality or price.")} />
       <section id="report" className="panel">
         <h2 {...tx("Share your token count")} />
-        <p {...tr("Use your provider’s usage data for one problem and one model. Include failed attempts. Leave unknown counts out. Start locally with the exact model ID in <code>OMA_MODEL</code>. Replace the example values below.")} />
-        <pre>tools/oma.sh tokens ID --record request-1 12000 850{'\n'}tools/oma.sh tokens ID</pre>
-        <p {...tr("Use a different request ID for each call. For physics and biology, prefix the problem ID with <code1>physics:</code1> or <code2>biology:</code2>.")} />
-        <p {...tx("After verification, the first listed solver can sign with their GitHub SSH key and publish the totals. Your handle, model and counts will be public. Your local records stay on your machine.")} />
-        <pre>tools/oma.sh tokens ID --share</pre>
-        <p {...tr("Use <code>--withdraw</code> instead to remove the public report. Cached pages may take a few minutes to refresh. Reporting never affects points.")} />
+        <p {...tx("If you share, your handle, model and counts become public. Reporting never affects points.")} />
+        <details className="comparison-help">
+          <summary {...tx("How to share your count")} />
+          <p {...tr("Use your provider’s usage data for one problem and one model. Include failed attempts. Leave unknown counts out. Start locally with the exact model ID in <code>OMA_MODEL</code>. Replace the example values below.")} />
+          <pre>tools/oma.sh tokens ID --record request-1 12000 850{'\n'}tools/oma.sh tokens ID</pre>
+          <p {...tr("Use a different request ID for each call. For physics and biology, prefix the problem ID with <code1>physics:</code1> or <code2>biology:</code2>.")} />
+          <p {...tx("After verification, the first listed solver can sign with their GitHub SSH key and publish the totals. Your handle, model and counts will be public. Your local records stay on your machine.")} />
+          <pre>tools/oma.sh tokens ID --share</pre>
+          <p {...tr("Use <code>--withdraw</code> instead to remove the public report. Cached pages may take a few minutes to refresh. Reporting never affects points.")} />
+        </details>
       </section>
     </main>
   );

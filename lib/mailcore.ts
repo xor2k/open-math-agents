@@ -2,8 +2,8 @@
  * The site's emails (docs/account-mail.md): the pure part, no Workers imports, so tests/mail.test.mjs runs it as is with
  * node --test and a fake sender. lib/accountmail.ts gives it the binding, the database and the settings.
  *
- * Five messages: confirm your address, your address is being changed (to the old one), reset your password, your proof is
- * accepted, your files have been waiting for a long time (051_mail_waiting.sql, lib/latecore.ts). The limits, the single use of the
+ * Six messages: confirm your address, your address is being changed (to the old one), reset your password, your proof is
+ * accepted, your files have been waiting for a long time (051_mail_waiting.sql, lib/latecore.ts), your proof was shortened by somebody (062_shorter_news.sql). The limits, the single use of the
  * tokens and "once per proof" are the database's (supabase/migrations/041_account_mail.sql), inside its transactions.
  *
  * The links that open something (confirm, reset) carry their token after a "#": a browser never sends that part, so no
@@ -11,18 +11,19 @@
  */
 
 import type { Late, LateState } from "@/lib/latecore";
+import type { Short } from "@/lib/shortercore";
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Settings. Off unless MAIL_ENABLED is "1", MAIL_FROM is an address and the EMAIL binding is there.
 
-export type MailConfig = { base: string; from: string; replyTo: string | null; dailyMax: number; on: boolean; accepted: boolean; waiting: boolean; links: boolean };
+export type MailConfig = { base: string; from: string; replyTo: string | null; dailyMax: number; on: boolean; accepted: boolean; waiting: boolean; shorter: boolean; shorterMax: number; links: boolean };
 export const FROM_NAME = "Left to Solve";
-export const DAILY_MAX_DEFAULT = 500;
+export const DAILY_MAX_DEFAULT = 500, SHORTER_MAX_DEFAULT = 25;
 
 export function mailConfig(env: Record<string, unknown>): MailConfig {
   const s = (k: string) => (typeof env[k] === "string" ? (env[k] as string).trim() : "");
   const from = cleanEmail(s("MAIL_FROM")) ?? "";
-  const max = Number(s("MAIL_DAILY_MAX"));
+  const max = Number(s("MAIL_DAILY_MAX")), few = Number(s("MAIL_SHORTER_MAX"));
   const on = s("MAIL_ENABLED") === "1" && from !== "";
   return {
     base: (s("NEXT_PUBLIC_SITE_URL") || "https://lefttosolve.com").replace(/\/+$/, ""),
@@ -31,6 +32,8 @@ export function mailConfig(env: Record<string, unknown>): MailConfig {
     on, accepted: on && s("MAIL_ACCEPTED") === "1",
     // the same box and the same stop link as "accepted": never on without it
     waiting: on && s("MAIL_ACCEPTED") === "1" && s("MAIL_WAITING") === "1",
+    shorter: on && s("MAIL_ACCEPTED") === "1" && s("MAIL_SHORTER") === "1",
+    shorterMax: Number.isSafeInteger(few) && few > 0 ? few : SHORTER_MAX_DEFAULT,
     // "links": nothing is sent any more, but the links of messages already sent still work (unsubscribe above all)
     links: on || s("MAIL_ENABLED") === "links",
   };
@@ -125,6 +128,7 @@ export type Refused = "unavailable" | "rate_limited" | "login_again" | "bad_pass
 export type SaveResult = { ok: true } | { error: "bad_email" | Refused };
 export type RemoveResult = { ok: true } | { error: Refused };
 export type WaitReport = { looked: number; sent: number; items: number; failed: number };
+export type ShorterReport = { sent: number; proofs: number; failed: number };
 export type RunReport = { accounts: number; sent: number; proofs: number; waiting: number; failed: number };
 
 /** Accounts looked at per run of the cron (every minute), and the time after which a run starts nothing new. */
@@ -135,6 +139,8 @@ export const RUN_MS = 25_000;
 export const WAIT_LOOK = 40, WAIT_HOUR = 50, WAIT_PER_RUN = 12;
 /** A run starts nothing new after this: what follows an answer has 30 seconds in all. */
 export const WAIT_MS = 15_000;
+/** The "your proof was shortened" emails: the most per run (four runs an hour). In 24 hours: MAIL_SHORTER_MAX, counted in the database. */
+export const SHORTER_PER_RUN = 8, SHORTER_MS = 8000;
 /** The cursor stays this far behind the clock: a credit is dated when its request began and written a little later. */
 export const CURSOR_LAG_MS = 15 * 60_000;
 
@@ -154,7 +160,7 @@ export function mailer(d: Deps) {
       log({ event: "mail_send_failed", kind: m.kind, outcome, code: code ?? "none" });
     }
     // (lost: the row stays 'sending' and is closed as 'unknown' later; it is never sent again)
-    try { await d.db(m.kind === "waiting" ? "mail_wait_done" : "mail_done", { mail, outcome, code }); } catch { log({ event: "mail_done_lost", kind: m.kind, outcome }); }
+    try { await d.db(m.kind === "waiting" ? "mail_wait_done" : m.kind === "shorter" ? "mail_short_done" : "mail_done", { mail, outcome, code }); } catch { log({ event: "mail_done_lost", kind: m.kind, outcome }); }
     return outcome;
   }
 
@@ -205,21 +211,14 @@ export function mailer(d: Deps) {
       } catch { log({ event: "mail_error", at: "room" }); }
     },
 
-    /** The operations notice (docs/ops-notice.md): to the confirmed address of the one account whose GitHub login has this id, as
-     * the database finds it (oma_ops_mail), and only if it is also `only`, the one address allowed: a wrong id, or an address
-     * changed on the account, reaches nobody. Null: it left; else why nothing did (a word, for the log). */
-    async opsNotice(github: unknown, only: unknown, m: Message): Promise<string | null> {
+    /** The operations notice (docs/ops-notice.md): to the one person the database holds (oma_ops_mail). Nobody can be named here:
+     * nothing is asked but "is there somebody". Null: it left; else why nothing did (a word, for the log). */
+    async opsNotice(m: Message): Promise<string | null> {
       if (!d.cfg.on) return "mail_off";
-      const allowed = cleanEmail(only);
-      if (typeof github !== "string" || !/^[1-9]\d{0,19}$/.test(github) || !allowed) return "no_recipient";
       try {
-        const r = await d.db<{ mail?: string; email?: string; github?: string; error?: string }>("ops_mail", { github });
+        const r = await d.db<{ mail?: string; email?: string; error?: string }>("ops_mail", {});
         const to = cleanEmail(r?.email);
-        if (!r?.mail || !to || r.github !== github) return r?.error === "limit" ? "limit" : "no_recipient";
-        if (to.toLowerCase() !== allowed.toLowerCase()) {
-          await d.db("mail_done", { mail: r.mail, outcome: "not_sent", code: null });
-          return "other_address";
-        }
+        if (typeof r?.mail !== "string" || !to) return r?.error === "limit" ? "limit" : "no_recipient";
         return (await deliver(r.mail, to, m)) === "not_sent" ? "refused" : null;
       } catch { return "unavailable"; }
     },
@@ -321,6 +320,25 @@ export function mailer(d: Deps) {
       }
       return out;
     },
+
+    /**
+     * One run of "your proof was shortened by somebody" (lib/shorternews.ts). The database picks the person, opens the message and marks what it tells in one
+     * transaction (oma_mail_short_take): at most one in 24 hours each, never twice the same. Nobody due, or no room: one call.
+     */
+    async runShorter(): Promise<ShorterReport> {
+      const out: ShorterReport = { sent: 0, proofs: 0, failed: 0 };
+      if (!d.cfg.shorter) return out;
+      const started = now();
+      while (out.sent + out.failed < SHORTER_PER_RUN && now() - started < SHORTER_MS) {
+        const token = newToken();
+        const t = await d.db<{ mail?: string; email?: string; total?: number; items?: Short[] } | null>("mail_short_take", { unsub: await sha256Hex(token), max: d.cfg.shorterMax, day_max: d.cfg.dailyMax });
+        if (!t?.mail || !t.email || !t.items?.length) break;
+        const o = await deliver(t.mail, t.email, shorterMessage({ base: d.cfg.base, total: t.total ?? t.items.length, items: t.items, token }));
+        if (o === "sent") { out.sent++; out.proofs += t.total ?? 0; } else out.failed++;
+        if (o === "not_sent") break; // the service refuses for now: these wait
+      }
+      return out;
+    },
   };
 }
 
@@ -357,7 +375,7 @@ const REDUCTION = /^reductions\//;
 // The words and the look: plain text and html, the site's colours (app/globals.css) written inline, light only. No
 // picture, script, web font or counted link: opening or clicking a message tells the site nothing.
 
-export type Message = { kind: "confirm" | "reset" | "notice" | "accepted" | "waiting" | "alert"; subject: string; text: string; html: string; headers: Record<string, string> };
+export type Message = { kind: "confirm" | "reset" | "notice" | "accepted" | "waiting" | "shorter" | "alert"; subject: string; text: string; html: string; headers: Record<string, string> };
 export type AcceptedItem = { id: string; onMain: boolean; reduction?: boolean };
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -551,5 +569,32 @@ export function waitingMessage(o: { base: string; days: number; items: Late[]; b
         `<tr><td style="padding:11px 16px;${k ? "border-top:1px solid #e5e5e5;" : ""}font:400 14px/1.45 ${MONO};word-break:break-word"><a href="${esc(href(i))}" style="color:#1452b8;text-decoration:underline">${esc(name(i))}</a><br><span style="font:400 13px/1.5 ${SANS};color:#6b6b6b">${esc(line(i))}</span></td></tr>`).join("")}${g.rest ? `<tr><td style="padding:11px 16px;border-top:1px solid #e5e5e5;font:400 14px/1.45 ${SANS};color:#333333">${rest(g.rest)}</td></tr>` : ""}<tr><td style="padding:13px 16px 9px;border-top:1px solid #e5e5e5;background:#fafafa;border-radius:0 0 14px 14px">${row("Why.", g.say.why)}${row("What you can do.", g.say.todo)}${row("When.", g.say.when)}</td></tr></table>`).join("")
       + (more ? p(esc(more)) : "") + (leave ? p(esc(leave)) : "") + button(mine, "See your page"),
       `<p style="${SMALL}">${why} ${link(stop, "Stop these emails")}</p>`),
+  };
+}
+
+/** "18 → 16 lines", or nothing when the lengths are not known. */
+const lengths = (i: Short) => (i.old && i.new && i.unit ? `${i.old.toLocaleString("en-US")} → ${i.new.toLocaleString("en-US")} ${i.unit}` : "");
+/**
+ * Somebody's shorter version took the place of a proof of theirs (a first proof, or a shorter version before it). A first solve keeps its credit, and a shorter
+ * version has the record and no points (lib/join.ts, lib/ledgercore.ts). `items`: the latest of `total`.
+ */
+export function shorterMessage(o: { base: string; total: number; items: Short[]; token: string }): Message {
+  const { total, items } = o, one = total === 1, n = (x: number) => x.toLocaleString("en-US");
+  const title = one ? "Your proof was shortened" : `${n(total)} of your proofs were shortened`;
+  const page_ = (i: Short) => `${o.base}/p/${encodeURIComponent(i.id)}`;
+  const line = (i: Short) => `by @${i.by} on ${dayOf(i.at)}${lengths(i) ? `: ${lengths(i)}` : ""}`;
+  const lead = `${one ? "A shorter version has" : "Shorter versions have"} replaced ${one ? "it" : "them"} in the public repository. Any accepted proof can be replaced by a clearly shorter one.`;
+  const keep = `Your points do not change, and a first proof stays credited to its author. The shortest-proof record goes to the author of ${one ? "the shorter version" : "each shorter version"}, and gives no points.`;
+  const rest = total - items.length, more = rest > 0 ? `and ${n(rest)} more` : "";
+  const mine = `${o.base}/account/work#shortened`, stop = `${o.base}/account/email?stop=${o.token}`;
+  const why = "You get this because you ticked the box about shorter versions in your account settings. At most one like this a day.";
+  return {
+    kind: "shorter", subject: one && items[0].id.length <= 80 ? `${title}: ${items[0].id}` : title,
+    headers: { "List-Unsubscribe": `<${o.base}/api/mail/unsubscribe?t=${o.token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    text: `${title}\n\n${lead}\n\n${items.map((i) => `- ${i.id}\n  ${line(i)}\n  ${page_(i)}`).join("\n")}${more ? `\n- ${more}` : ""}\n\n${keep}\n\nYour page: ${mine}\n\n--\n${why}\nStop the emails about your work: ${stop}\n`,
+    html: page(title, lead, p(esc(lead)) + `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border:1px solid #e5e5e5;border-radius:14px">${items.map((i, k) =>
+      `<tr><td style="padding:11px 16px;${k ? "border-top:1px solid #e5e5e5;" : ""}font:400 14px/1.45 ${MONO};word-break:break-word"><a href="${esc(page_(i))}" style="color:#1452b8;text-decoration:underline">${esc(i.id)}</a><br><span style="font:400 13px/1.5 ${SANS};color:#6b6b6b">${esc(line(i))}</span></td></tr>`).join("")}${more ? `<tr><td style="padding:11px 16px;border-top:1px solid #e5e5e5;font:400 14px/1.45 ${SANS};color:#333333">${more}</td></tr>` : ""}</table>`
+      + p(esc(keep)) + button(mine, "See your page"),
+      `<p style="${SMALL}">${why} ${link(stop, "Stop the emails about your work")}</p>`),
   };
 }

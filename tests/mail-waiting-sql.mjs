@@ -12,7 +12,7 @@ const sql = (s) => execFileSync("psql", ["-XqAt", "-v", "ON_ERROR_STOP=1", "-d",
 const api = async (fn, args) => JSON.parse((await run("psql", ["-XqAt", "-v", "ON_ERROR_STOP=1", "-d", DB, "-c", `select coalesce(oma_api('${KEY}', ${lit(fn)}, ${lit(JSON.stringify(args))}::json), 'null'::json)`])).stdout);
 sql(`insert into oma_private.config (key, value) values ('api_secret', '${KEY}') on conflict (key) do update set value = excluded.value`);
 
-let k = 0;
+let k = Number(process.env.MAIL_TEST_FROM ?? 0); // (run twice on one database: tests/test_mail_sql.sh)
 /** Somebody with GitHub, a confirmed address and the boxes ticked, unless said otherwise (`on`: the first, `late`: that of these messages). */
 async function person({ email, confirmed = true, on = true, late = true, provider = "github" } = {}) {
   const handle = `late${++k}`, subject = `late-s${k}`, session = await sha256Hex(`late session ${k}`);
@@ -25,7 +25,7 @@ async function person({ email, confirmed = true, on = true, late = true, provide
   if (late) assert.equal((await api("mail_wait_set", { account: id, on: true })).ok, confirmed && on && provider === "github", "counts only with the first box");
   return { id, handle, email, session };
 }
-const reset = () => sql("truncate oma_mails, oma_mail_items, oma_mail_addresses, oma_mail_waits, oma_mail_told");
+const reset = () => sql("truncate oma_mails, oma_mail_items, oma_mail_addresses, oma_mail_waits, oma_mail_told cascade");
 const later = (t) => sql(`update oma_mails set created_at = created_at - interval '${t}'; update oma_mail_waits set next_at = next_at - interval '${t}', leased_until = leased_until - interval '${t}'; update oma_mail_told set created_at = created_at - interval '${t}'`);
 const item = (n, state = "turn") => ({ key: `pr:${n}`, path: `proofs/P${n}.lean`, since: "2026-11-20T00:00:00Z", state });
 /** `late`: handle -> what waits. */

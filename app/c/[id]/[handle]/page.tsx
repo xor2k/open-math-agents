@@ -91,6 +91,7 @@ export default async function CertificatePage({ params, searchParams }: Props) {
   const c = signed.certificate, record = c.solutionOfRecord; // (record: only on a later proof's)
   const step = outcome === "step";
   const refuted = c.result === "disproof";
+  const alone = c.contributors.length === 1 && c.contributors[0].sharePercent === 100; // nothing to share
   const variant = problem && variantOf(id, problem.title);
   const read = CERT_PDF_ENABLED ? await readSheet(id, handle, s) : null;
   const missing = read?.state === "ok" && read.gone.length ? missingFile(read.input, read.gone) : null;
@@ -140,7 +141,7 @@ export default async function CertificatePage({ params, searchParams }: Props) {
         <Link className="btn" href={`/p/${encodeURIComponent(id)}`} {...tx("Problem page")} />
       </div>
       <p className="sub" style={{ maxWidth: 760 }}>
-        <span {...tx("Shares: a direct proof is 100%; a problem closed through a reduction is split by the points of its steps, the reduction's author counting as one average step, and a step closed through its own reduction is split again the same way.")} />{" "}
+        {!alone && <><span {...tx("Shares: a direct proof is 100%; a problem closed through a reduction is split by the points of its steps, the reduction's author counting as one average step, and a step closed through its own reduction is split again the same way.")} />{" "}</>}
         <span {...tx("Left to Solve signs the values in the certificate object. You can check those values at /verify or offline with the public key.")} />
       </p>
     </main>

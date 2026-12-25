@@ -58,6 +58,7 @@ export default async function AccountMail({ session, github, query }: { session:
       <form method="post" action="/api/account/mail" style={{ marginTop: 18 }}>
         <TellMe on={s.accepted} />
         {s.waiting !== undefined && <AlsoLate on={s.waiting} />}
+        {s.shorter !== undefined && <AlsoShorter on={s.shorter} />}
         <button type="submit" name="do" value="prefs" className="btn" {...tx("Save")} />
       </form>
     ) : <p className="sub" {...tx("Link GitHub to be told when your pull requests and proofs are accepted: they are credited to GitHub accounts.")} />)}
@@ -82,6 +83,18 @@ function AlsoLate({ on }: { on: boolean }) {
       <input type="hidden" name="waits" value="1" />
       <input type="checkbox" name="waiting" value="1" defaultChecked={on} style={{ marginTop: 5 }} />
       <span><span {...tx("Also at most one email a week when something you sent over 14 days ago still waits.")} />{" "}<span className="sub" {...tx("It works only when the first box is ticked too.")} /></span>
+    </label>
+  );
+}
+
+/** The box of the emails about shorter versions (lib/shorternews.ts), shown once they are switched on: as the one above, never ticked for anybody, since the
+ * first box was ticked for accepted work and this is somebody else's. */
+function AlsoShorter({ on }: { on: boolean }) {
+  return (
+    <label style={{ display: "flex", gap: 10, alignItems: "flex-start", maxWidth: 520, margin: "0 0 14px 24px" }}>
+      <input type="hidden" name="shorts" value="1" />
+      <input type="checkbox" name="shorter" value="1" defaultChecked={on} style={{ marginTop: 5 }} />
+      <span><span {...tx("Also at most one email a day when somebody's shorter version replaces a proof of yours.")} />{" "}<span className="sub" {...tx("It works only when the first box is ticked too.")} /></span>
     </label>
   );
 }

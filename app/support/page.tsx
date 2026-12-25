@@ -28,10 +28,10 @@ export default function Support() {
           GITHUB_SPONSORS_URL ? ["GitHub Sponsors: with the payment method already on your GitHub account."] : null, !CARD_URL && !SUPPORT_URL ? ["Online payment is being set up."] : null])} />
       </div>
       {SUPPORT_URL && (
-        <div className="panel">
-          <h4 {...tx("Card refused?")} />
+        <details className="panel comparison-help">
+          <summary><h4 style={{ display: "inline" }} {...tx("Card refused?")} /> <span {...tx("Nothing is charged when a payment fails.")} /></summary>
           <p style={{ margin: 0 }} {...tr("On Ko-fi, choose <b>PayPal</b> and log in to a PayPal account (a free account with your card added works where a card alone is refused). If that fails too, <a>tell us here</a> with your country and the error you saw, and we send you another way to pay. Nothing is charged when a payment fails.", { a: `${REPO_URL}/issues/new?title=Payment%20problem&labels=sponsor` })} />
-        </div>
+        </details>
       )}
       <div className="panel">
         <h4 {...texts(["Get the Supporter badge"]).mark}>Get the Supporter badge <span className="supporter" {...tx("♥ Supporter")} /></h4>

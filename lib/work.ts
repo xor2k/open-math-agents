@@ -15,7 +15,8 @@ import { publicTokens } from "@/lib/tokenenv";
 import { pathOf, recheckOf, roundFiles, type Facts, type Recheck, type RoundFiles } from "@/lib/waitcore";
 import { STAYING_SQL, withdrawnSql, type Stays } from "@/lib/withdrawcore";
 import { boardNames, deskSide, factPaths, fillHours, githubFresh, NO_DESK, rankHistory, SITE_BUCKET, spellings, wholeByLedger, wholeProfile, type DeskSide, type RankHistory, type SiteHour, type SiteLine, type SiteMine } from "@/lib/workcore";
-import { withdrawOn } from "@/lib/workflag";
+import type { ShortMine } from "@/lib/shortercore";
+import { shorterOn, withdrawOn } from "@/lib/workflag";
 
 /**
  * What a signed-in person's own page reads (app/account/work, app/account/export; rules in lib/workcore.ts). Off unless
@@ -382,6 +383,8 @@ export type Work = {
   bio: Part<DeskSide>;
   /** Open pull requests whose title is no problem id ("Physics result: <id>", proposals, notes...), from the same stored list as /a/<handle>. */
   others: Part<OtherPr[]>;
+  /** Those of their proofs that others shortened in the last 30 days (lib/shorternews.ts). Null while ACCOUNT_SHORTER is not "1". */
+  shortened: Part<ShortMine> | null;
 };
 
 /**
@@ -450,7 +453,7 @@ export async function readWork(handle: string, account: string, read = part, wai
     }
     return { value: r.value, complete: r.ok };
   });
-  const [profile, board, list, mine, line, hours, recheck, facts, tokens, desk, bio, others] = await Promise.all([
+  const [profile, board, list, mine, line, hours, recheck, facts, tokens, desk, bio, others, shortened] = await Promise.all([
     profileP,
     boardP,
     part("list", async () => { const l = await getPrList(); if (!l) throw new Error("no list"); return l; }),
@@ -463,13 +466,17 @@ export async function readWork(handle: string, account: string, read = part, wai
     part("desk", async () => { const names = await namesP; return ownFor("desk", account, names.join(" "), () => readDesk(names)); }),
     part("bio", async () => { const names = await namesP; return ownFor("bio", account, names.join(" "), () => readBio(names)); }),
     part("others", async () => { const f = await othersOf(handle); if (!f) throw new Error("no list"); return f.rows; }),
+    shorterOn() ? part("shortened", () => ownFor("shortened", account, handle, () => deskAside<ShortMine>("short_mine", { handle, days: SHORT_DAYS }, 4000))) : null,
   ]);
   const subs = await subsP;
   const ranks = await ranksP;
   if (profile.ok && !wholeProfile(profile.value.value, desk.ok ? desk.value : null))
     profile.value.complete = wholeByLedger(profile.value.complete, profile.value.value, handle, ranks.ok ? ranks.value : null);
-  return { handle, at: Date.now(), profile, board, subs, list, mine, line, hours, recheck, facts, ranks, tokens, desk, bio, others };
+  return { handle, at: Date.now(), profile, board, subs, list, mine, line, hours, recheck, facts, ranks, tokens, desk, bio, others, shortened };
 }
+
+/** How far back the page says what others shortened. */
+export const SHORT_DAYS = 30;
 
 /** The table is created by the first report (lib/tokenusage.ts): none yet is an empty list, not a missing part. */
 async function publicTokensReady(handle: string): Promise<TokenRow[]> {

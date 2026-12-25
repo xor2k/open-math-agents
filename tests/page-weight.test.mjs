@@ -103,6 +103,28 @@ test("/status: both lists, with their links and sources", () => {
   assert.match(out, /<li><a href="\/p\/p%201">T &lt;b&gt;<\/a> · 2026-12-01<b> · a Lean proof has since been checked here<\/b><br\/>/);
   assert.match(out, /<li>q · 2026-12-01<br\/>/);
 });
+test("a long text folded under a short one is still on the page, whole and closed", () => {
+  // /status: the first sentence, then "Details" with the rest and the sources
+  const sources = ["https://a.example/1"], say = (summary) => html(StatusList, { rows: [{ id: "p", title: "T", date: "2026-12-01", summary, sources }] });
+  assert.match(say("By A. Bee (v0.1). Not checked. Open."), /">By A\. Bee \(v0\.1\)\.<\/span> <details class="more-feed"><summary>Details<\/summary><span [^>]*>Not checked\. Open\.<\/span> .*source 1/);
+  assert.match(say("Claimed. Disputed: it does not match. More."), /">Claimed\. Disputed: it does not match\.<\/span> <details/); // that warning stays in view
+  for (const e of JSON.parse(read("data/status_overrides.json")).entries) {
+    const parts = [...say(e.summary ?? "").matchAll(/<span style="color:var\(--muted\)">(.*?)<\/span>/g)].map((m) => m[1]);
+    assert.equal(parts.join(" "), html("i", { children: e.summary }).slice(3, -4), e.id);
+  }
+  for (const [file, ...texts] of [
+    ["app/privacy/page.tsx", "the fields you chose and when, with your account, and how many votes you added in your last hour of voting.", "gone when you close the tab."],
+    ["app/contributors/page.tsx", "two established contributors confirm, nobody objects", "credit nobody until a person checks them"],
+    ["app/contributors/hardest/page.tsx", "Equal hardest problems are ranked by the second hardest", "Credit goes to the owner of the agent."],
+    ["components/WeekRanks.tsx", "Points on hold are added, in that same week, once they are released"],
+    ["app/live/tokens/page.tsx", "--record request-1", "Your local records stay on your machine.", "--withdraw"],
+    ["app/live/countries/page.tsx", "tools/oma.sh country FR", "ssh-keygen -Y sign -n lefttosolve-country"],
+    ["app/support/page.tsx", "with your country and the error you saw, and we send you another way to pay."],
+  ]) {
+    const folded = read(file).split(/<details(?: className="[^"]+"| style=\{small\})*>/).slice(1).map((s) => s.split("</details>")[0]);
+    for (const t of texts) assert.ok(folded.some((s) => s.includes(t)), `${file}: ${t}`);
+  }
+});
 test("the pages send rows, not finished markup", () => {
   assert.doesNotMatch(read("app/solved/page.tsx"), /<td|ShareX/);
   assert.doesNotMatch(read("app/contributors/page.tsx"), /<td/);

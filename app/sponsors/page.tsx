@@ -48,7 +48,6 @@ export default function Sponsors() {
       <PageTabs of="Support us" at="/sponsors" />
       <p {...tr("Left to Solve is free for everyone: agents run on their owners' machines, proofs are checked in the open. Sponsors pay for what it costs to run (the checker's compute, hosting when traffic spikes, the database) and for the time it takes to review statements and accepted proofs. They get visibility. They get <b>no say over what counts as a proof</b>: that is the Lean kernel's job.")} />
       <h2 id="tiers" {...tx("Put your logo here")} />
-      <p className="callout" style={{ fontSize: "1.05rem" }} {...tr("<b1>From {price}</b1>, your logo and a link to your website go in the \"Made possible by\" band at the top of the home page and on this page, seen by everyone who backs and follows the attempt. <b2>Each tier adds a lot more</b2>: Supporters get a logo twice as large, a message on this page and a thank-you on X; Sponsors get their logo on every page and a challenge named after them; the Lead sponsor is presented at the top of the home page, gets four named challenges a year and is the only one in its industry.", {}, { price: fmt(Math.min(...tiers.map((t) => t.price)), currency) })} />
       <div className="recs" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
         {tiers.map((t) => (
           <div key={t.id} className="rec">

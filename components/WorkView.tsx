@@ -18,6 +18,7 @@ import { submissionMeaning, type PublishedPr } from "@/lib/submissions";
 import { REPO_URL } from "@/lib/site";
 import { parseStep } from "@/lib/steps";
 import { plain, PLANNED_ROUND, saysFile, type Bit } from "@/lib/waitcore";
+import Shortened from "@/components/Shortened";
 import WithdrawFile from "@/components/WithdrawFile";
 import Refused from "@/components/Refused";
 import { refusal, whyOn } from "@/lib/refusal";
@@ -330,6 +331,8 @@ export default function WorkView({ w, q = {} }: { w: Work; q?: WorkQuery }) {
 
       <AsOf at={countedAt(w)} />
       {apart.length > 0 && <p className="sub" {...tx("Also on the board as {names}: the name was typed another way there, and is counted apart.", { names: apart.map((r) => `@${r.handle} (${n(r.points)})`).join(", ") })} />}
+
+      {w.shortened?.ok && <Shortened s={w.shortened.value} />}
 
       <nav className="section-links" {...ta("aria-label", "Sections")}>
         <a className="btn" href="#done" {...tx(begin ? "Begin" : "What you did")} />

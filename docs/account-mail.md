@@ -1,6 +1,6 @@
 # The emails of accounts
 
-Seven messages, all but the last to people who gave their address themselves on `/account/settings` (or while creating an account):
+Eight messages, all but the last to people who gave their address themselves on `/account/settings` (or while creating an account):
 
 | Message | When | Limits |
 |---|---|---|
@@ -10,9 +10,10 @@ Seven messages, all but the last to people who gave their address themselves on 
 | Reset your password | asked for on the login page, only to a **confirmed** address | link: once, 30 minutes (the login's own token) |
 | Your proof (or reduction) is accepted, pull requests included | the box on `/account/settings` is ticked; it is not by default | the first at once, then at most one message every 6 hours with all the others |
 | Your files have been waiting for a long time | a second box, shown once `MAIL_WAITING` is `1`, is ticked too; it is not by default: something was sent over 14 days ago and is not decided | one message a week with all of it, never twice for the same file unless its state changes |
+| Somebody shortened your proof | a box of its own under the first, shown once `MAIL_SHORTER` is `1`, is ticked too; it is not by default | one message in 24 hours with all of them, never twice for the same one |
 | Most of today's emails are used | 80% of one of the four shares below is used; to `MAIL_REPLY_TO`, if set | once in 24 hours; a line `mail_room_low` in the log in any case |
 
-An eighth, the operations notice, is not for accounts: it goes to one person only, under rules of its own (`docs/ops-notice.md`).
+A ninth, the operations notice, is not for accounts: it goes to one person only, under rules of its own (`docs/ops-notice.md`).
 
 Code: `lib/mailcore.ts` (rules and texts, no Workers imports), `lib/accountmail.ts` (binding, database, queue),
 `supabase/migrations/041_account_mail.sql` (addresses, limits, once per proof), `046_mail_pull_requests.sql` (pull requests, the box ticked with a new address), `components/AccountMail.tsx`,
@@ -26,9 +27,11 @@ Code: `lib/mailcore.ts` (rules and texts, no Workers imports), `lib/accountmail.
 | `EMAIL`, a binding | since 24 Dec 2026 | sends from `MAIL_FROM` only. The domain must exist first: a deploy could be refused before. Without it nothing is sent, whatever the settings |
 | `MAIL_ACCEPTED` | `1` since 24 Dec 2026 | `1`: also the accepted emails (needs `MAIL_ENABLED` `1`) |
 | `MAIL_WAITING` | `1` since 25 Dec 2026 | `1`: also the emails about a long wait (needs `MAIL_ACCEPTED` `1`, and 051 applied) |
+| `MAIL_SHORTER` | not set | `1`: also the emails about shorter versions (needs `MAIL_ACCEPTED` `1`, and 062 applied) |
+| `MAIL_SHORTER_MAX` | not set: 25 | the most of those emails in 24 hours |
 | `MAIL_FROM` | `notifications@mail.lefttosolve.com` | must equal the binding's `allowedSenderAddresses` and be on a domain set up in Email Sending |
 | `MAIL_REPLY_TO` | empty | where answers go |
-| `MAIL_DAILY_MAX` | `500` | messages in 24 hours, all together. Each kind has its own share and uses no other: 30% the messages about a change of address or login, 25% confirmations, 25% resets, 20% accepted emails together with those about a long wait |
+| `MAIL_DAILY_MAX` | `500` | messages in 24 hours, all together. Each kind has its own share and uses no other: 30% the messages about a change of address or login, 25% confirmations, 25% resets, 20% accepted emails together with those about a long wait and about shorter versions |
 
 With `MAIL_ENABLED` `0` the pages and routes are 404, `/account/settings` shows no address field, the cron's step returns at once.
 To switch on (done on 24 Dec 2026; again for another domain): apply 030, 038, 041 and 046 in that order, set up the domain and turn its "Email preview" off (below), add `EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["notifications@mail.lefttosolve.com"] })` and set `MAIL_ENABLED` to `1` in one change, with
@@ -86,6 +89,24 @@ are never touched: an accepted email without room leaves later. Everybody is loo
 
 The privacy page says what the box is for when, and only when, `MAIL_WAITING` is `1` (a test compares them). Online before 051 is applied: no box is shown and
 nothing is sent; one database call fails and is logged at each post of the merger. 051 applied before: nothing changes until the site is online. To stop: `MAIL_WAITING` `0`, and the privacy page back.
+
+## A shorter version replaced your proof
+
+`lib/shorternews.ts` runs at each post of the merger (every 15 minutes), after the answer. `oma_short_scan` (`062_shorter_news.sql`) reads the new events of kind
+`shorter` and writes down whose version was replaced: the author of the shorter one before, else the first proof's; one's own is left out. An author who is not in
+`oma_solutions` (many are only in the ledger, or credited late) is looked for in the site's whole solved list at each run, for 14 days (`oma_short_who`). Credits, points and events are only read.
+
+The two lengths are not kept anywhere, so the run reads both versions from GitHub (at most 3 requests each, 3 at a time, for 8 seconds, 48 proofs a run, only those of people with a GitHub login here) and counts lines of code, without comments
+and empty lines; characters when the lines did not go down. Not readable after 3 tries: told without a length.
+
+- On the person's own page (`ACCOUNT_SHORTER` `1`): one line, only when there is something from the last 30 days, with the list behind it.
+- By email (`MAIL_SHORTER` `1`): the first box was ticked for accepted work, which this is not, so it has a box of its own. It counts only with the first; the stop link
+  turns all of them off. Only what came after the box was ticked.
+- Limits: `MAIL_SHORTER_MAX` in 24 hours, inside the share of the accepted emails, and none once half of `MAIL_DAILY_MAX` is used, for 12 hours after Cloudflare says
+  its daily limit is reached, or for an hour after a refused message. What does not fit waits for a later run; after 14 days it is on the page only.
+
+Nothing from before 062 was applied is ever told. The privacy page must say what the box is for when, and only when, `MAIL_SHORTER` is `1` (a test compares them).
+Undo: both switches `0`, the privacy page back, then `supabase/operations/062_shorter_news_rollback.sql` (before the undo of 051).
 
 ## Once per proof
 

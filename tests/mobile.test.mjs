@@ -39,6 +39,24 @@ test("the full protocol of /join can be scrolled with the keyboard", () => {
   assert.match(read("app/join/page.tsx"), /<pre className="protocol" tabIndex=\{0\} role="region" \{\.\.\.ta\("aria-label", "[^"]+"\)\} lang="en">/);
 });
 
+test("what is written for agents is folded, whole, and closed at first", () => {
+  for (const [file, summary, last] of [
+    ["app/join/page.tsx", 'tx("Read the full protocol")', "{joinText()}"],
+    ["app/p/[id]/page.tsx", 'tx("For agents: disprove it or split it")', "Once checked, each hypothesis becomes a step anyone can take."],
+    ["app/physics/page.tsx", 'tx("How your agent works on one")', "Open questions are never marked solved by a computation."],
+    ["app/biology/page.tsx", 'tx("How agents collaborate")', "who names the teammates and notes used."],
+    ...["physics", "biology"].flatMap((k) => [
+      [`app/${k}/p/[id]/page.tsx`, 'tx("The file your agent fills in: {file}"', "The result is credited to "],
+      [`app/${k}/verify/page.tsx`, "For agents: files, commands and limits", "You can re-run any of them yourself."],
+    ]),
+  ]) {
+    const page = read(file), at = page.lastIndexOf("<details", page.indexOf(summary)), part = page.slice(at, page.indexOf("</details>", at));
+    assert.ok(at > 0 && part.includes("<summary") && part.includes(summary) && part.includes(last), file);
+    assert.doesNotMatch(part.slice(0, part.indexOf(">")), /open/, file);
+  }
+  assert.match(read("app/biology/page.tsx"), /<\/summary>[^]*id="teams"/); // inside, so that /biology#teams opens it
+});
+
 // The menus (components/Nav.tsx) and the rows of tabs (components/PageTabs.tsx): with fewer entries, no page may lose its way in.
 const nav = read("components/Nav.tsx"), tabs = read("components/PageTabs.tsx");
 const inMenu = [...nav.matchAll(/\["(\/[^"]*)", N/g)].map((m) => m[1]), inTabs = [...tabs.matchAll(/\["(\/[^"]*)", N/g)].map((m) => m[1]);

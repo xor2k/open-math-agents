@@ -36,7 +36,7 @@ export default async function Proposed({ searchParams }: Props) {
       </nav>
       {items.length === 0 && <p className="pp-box" style={{ color: "var(--faint)", textAlign: "center" }} {...tx("No accepted proposal here yet.")} />}
       {items.map((p) => {
-        const link = catalogueLink(p.note); // in the catalogue: the link and the note, not what the sender wrote
+        const link = catalogueLink(p.note); // in the catalogue: the link, not what the sender wrote (the note is on the page of the proposal)
         return (
         <article key={p.ref} className="pp-item">
           <div>
@@ -48,10 +48,7 @@ export default async function Proposed({ searchParams }: Props) {
             </div>
             <h3 {...own()}><a href={`/proposed/${p.ref}`} style={{ color: "inherit", textDecoration: "none" }}>{plainTitle(p.title)}</a></h3>
             {link ? (
-              <>
-                <p className="sub" style={{ margin: 0 }}><a href={link} {...tx("This problem is in the catalogue →")} /></p>
-                <p className="sub" style={{ margin: "4px 0 0", overflowWrap: "anywhere" }} {...own()}>{p.note}</p>
-              </>
+              <p className="sub" style={{ margin: 0 }}><a href={link} {...tx("This problem is in the catalogue →")} /></p>
             ) : (
               <p className="sub" style={{ margin: 0 }}><a href={`/proposed/${p.ref}`} {...tx("Read the problem →")} /></p>
             )}

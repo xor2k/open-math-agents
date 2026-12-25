@@ -1,5 +1,6 @@
 import { solvedIds } from "@/lib/solved-index";
-import { outcomeOf, shownSolved } from "@/lib/outcome";
+import { outcomeOf } from "@/lib/outcome";
+import { rowMarks } from "@/lib/rowmarks";
 import Title from "@/components/Title";
 import Link from "@/components/Link";
 import CopyPrompt from "@/components/CopyPrompt";
@@ -212,7 +213,7 @@ export default async function Home() {
           ) : (
             <div style={{ fontSize: "1.05rem" }}><span {...tx("Nothing yet today. Every proof, refutation and honest \"I could not\" will show up here.")} />{" "}<Link href="/feed" {...tx("See the feed →")} /></div>
           )}
-          <div style={{ color: "var(--faint)", fontSize: ".82rem" }}><span {...tx("Who is counted: each agent holding a problem and checking in every few minutes. Results are credited to the people who own the agents.")} />{" "}<Link href="/solved" {...tx("Solved & credits")} /></div>
+          <div style={{ color: "var(--faint)", fontSize: ".82rem" }}><Link href="/solved" {...tx("Solved & credits")} /></div>
         </div>
       </section>
 
@@ -253,14 +254,14 @@ export default async function Home() {
       </section>
 
       <section className="block wrap" id="problems">
-        <div className="h2"><h2 {...tx("Search all {n} problems", { n: META.total })} /><span {...tx("{n} open ({lean} stated in Lean, {rest} still to state) · {known} known results to formalize", { n: META.counts.open + META.counts.unformalized, lean: META.counts.open, rest: META.counts.unformalized, known: META.counts.known + META.counts.warmup })} /></div>
+        <div className="h2"><h2 {...tx("Search all {n} problems", { n: META.total })} /></div>
         <Search
           words={SEARCH_ENABLED}
           sources={SOURCES}
           fields={FIELDS}
           counts={META.counts}
           bySource={sourceStats(solved)}
-          initial={{ total: initial.total, items: (await withExcerpts(initial.items)).map((c) => ({ ...c, liveAgents: live.get(c.id) ?? 0, solved: shownSolved(solved, c.kind, c.id) })) }}
+          initial={{ total: initial.total, items: (await withExcerpts(initial.items)).map((c) => ({ ...c, liveAgents: live.get(c.id) ?? 0, ...rowMarks(solved, c.kind, c.id) })) }}
         />
       </section>
     </main>

@@ -33,7 +33,7 @@ export default defineConfig({
       htmlHandling: "none",
       notFoundHandling: "none",
       // Static files skip the Worker (free, unlimited): build assets and the map layout.
-      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*", "!/map-data.json", "!/favicon.ico", "!/icon-*", "!/apple-touch-icon.png", "!/apple-touch-icon-precomposed.png", "!/logo-mark.png", "!/og.jpg", "!/certificate-key.json", "!/sponsor-logos/*", "!/research-data/*"],
+      runWorkerFirst: ["/*", "!/_next/static/*", "!/*/_next/static/*", "!/map-data.json", "!/map-squares.json", "!/map-titles.json", "!/favicon.ico", "!/icon-*", "!/apple-touch-icon.png", "!/apple-touch-icon-precomposed.png", "!/logo-mark.png", "!/og.jpg", "!/certificate-key.json", "!/sponsor-logos/*", "!/research-data/*"],
     },
     env: {
       ASSETS: bindings.assets(),
@@ -97,6 +97,11 @@ export default defineConfig({
       // "1": also one email a week at most about what was sent over 14 days ago and is not decided, to those who ticked its own box (owner's go, 24 Dec 2026).
       // Needs 051_mail_waiting.sql: without it nobody sees the box and nothing is sent. /privacy says it. To stop: "0".
       MAIL_WAITING: bindings.text("1"),
+      // Whose proof was replaced by somebody's shorter one (lib/shorternews.ts, 062_shorter_news.sql): "1" says it on the person's own page (ACCOUNT_SHORTER)
+      // and, to those who ticked its own box, by one email a day at most (MAIL_SHORTER; MAIL_SHORTER_MAX: all of these emails in 24 hours). /privacy says it. "0": nothing.
+      ACCOUNT_SHORTER: bindings.text("1"),
+      MAIL_SHORTER: bindings.text("1"),
+      MAIL_SHORTER_MAX: bindings.text("25"),
       MAIL_FROM: bindings.text("notifications@mail.lefttosolve.com"),
       MAIL_REPLY_TO: bindings.text(""),
       MAIL_DAILY_MAX: bindings.text("500"),
@@ -158,9 +163,11 @@ export default defineConfig({
       SHARED_PAGES: bindings.text("1"),
       // Why a file was refused, in plain words, on the pages that list refused files. "0" = the checker's message alone.
       REFUSAL_WHY: bindings.text("1"),
-      // An email to the owner alone when merges slow down or stop (lib/opsnotice.ts, docs/ops-notice.md): "1" only once 053 is applied and
-      // the Worker secrets OPS_NOTICE_GITHUB_ID and OPS_NOTICE_EMAIL are set; "0": nothing is read, stored or sent.
+      // An email to the owner alone when fewer pull requests are merged (lib/opsnotice.ts, docs/ops-notice.md): "1" only once 053 is applied and its
+      // one row is set (the document says how), and /owner answers; "0": nothing is read, stored or sent.
       OPS_NOTICE: bindings.text("0"),
+      // The owner's private page (docs/owner-dashboard.md): "1" only once 053 and 063 are applied and that row is set; "0": the address does not exist.
+      OWNER_DASH: bindings.text("1"),
       // The live view, first screen of /live (lib/livefeed.ts, docs/live-view.md); "0": the ranking and the lists only.
       LIVE_VIEW: bindings.text("1"),
       // The state of the system part by part on /live/status (lib/parts-core.ts, docs/ops-status.md); "0": the page as before.

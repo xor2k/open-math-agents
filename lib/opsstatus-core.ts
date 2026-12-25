@@ -30,7 +30,8 @@ export type Report = { at: number; red: boolean; unread?: boolean; bad?: number 
 export type Sample = {
   at: number;
   merger: { savedAt: number; waiting: number | null; busy: number; slots: number; lastMergeAt: number | null; lowDisk: boolean; failed: number | null; ages: number[] | null;
-    /** Merges counted so far, and the free disk space it last wrote (lib/opsnotice-core.ts). */ merged?: number; diskMb?: number | null } | null;
+    /** Merges counted so far, and the free disk space it last wrote (lib/opsnotice-core.ts). */ merged?: number; diskMb?: number | null;
+    /** Times part of the log was never seen, so that merges may be missing from the count; seconds its last read of GitHub took. */ holes?: number; readS?: number | null } | null;
   checks: { at: number; running: number; queued: number | null; open: number | null } | null;
   site: { live: boolean; waiting: number; landed: number; rejected: number; lastLandedAt: number | null; creditOwed: number } | null;
   ledger: { mainObservedAt: number | null; creditCheck: Report | null; sender: Report | null } | null;
@@ -48,7 +49,8 @@ export function clockBefore(hms: string, ref: number): number | null {
 }
 
 /** The newest merge already counted: when it was, and its line, which names the pull request and the run. */
-export type LastMerge = { t: number; line: string; n?: number };
+/** (`n`: merges counted so far. `seen`: when the last log read was saved. `holes`: see logStart) */
+export type LastMerge = { t: number; line: string; n?: number; seen?: number; holes?: number };
 /**
  * The merges in the merger's saved log (vlog.txt, its last 400 lines) that are new since `known`. Its line marks the
  * place: a line up to there was counted before, whatever its clock says now, so in a long stall yesterday's last merge is
@@ -66,6 +68,13 @@ export function newMerges(vlog: string, savedAt: number, known: LastMerge | null
   return { times: found.map((m) => m.t).filter((t) => first === null || hourOf(t) > hourOf(first)), last };
 }
 
+/** When the saved log begins. It is cut to its last 400 lines, about a quarter of an hour on a busy day: if it begins after the
+ *  save read before it, the lines in between were never seen, and a merge can be missing from the count. */
+export function logStart(vlog: string, savedAt: number): number | null {
+  for (const l of vlog.split("\n")) { const t = clockBefore(l.slice(0, 8), savedAt); if (t !== null) return t; }
+  return null;
+}
+
 /** The merger's last "queue N, busy a/b" line, and whether it is putting off work for want of disk (status.txt). */
 export function mergerLine(status: string): { waiting: number; busy: number; slots: number; lowDisk: boolean } | null {
   let last: RegExpExecArray | null = null, at = -1;
@@ -81,6 +90,12 @@ export function mergerLine(status: string): { waiting: number; busy: number; slo
 /** The free disk space in the merger's status.txt, in MiB: its last line that says it. */
 export function diskFree(status: string): number | null {
   const m = [...status.matchAll(/^\d\d:\d\d:\d\d (?:review disk: |disk use: free )(\d{1,9}) ?MB\b/gm)].at(-1);
+  return m ? Number(m[1]) : null;
+}
+
+/** Seconds the merger's last read of main from GitHub took (status.txt); null when none is in the saved lines. */
+export function readSeconds(status: string): number | null {
+  const m = [...status.matchAll(/^\d\d:\d\d:\d\d refresh: main read in the background in (\d{1,5})s$/gm)].at(-1);
   return m ? Number(m[1]) : null;
 }
 
