@@ -1,69 +1,45 @@
 import OMAStatements.S_mo_364650
-import Mathlib
 
-namespace OMA_Helpers
-
-theorem zero_of_tower (y : ℕ → ℤ) (h : ∀ n, y n = 3 * y (n+1)) : y 0 = 0 := by
-  have h1 : ∀ n, y 0 = 3 ^ n * y n := by
-    intro n
-    induction n with
-    | zero => simp
-    | succ k ih => rw [ih, h k]; ring
-  by_contra h0
-  have hd : (3 ^ (y 0).natAbs) ∣ (y 0).natAbs := by
-    have h2 : ((3 ^ (y 0).natAbs : ℕ) : ℤ) ∣ y 0 := by
-      push_cast
-      exact ⟨_, h1 _⟩
-    exact Int.natCast_dvd.mp h2
-  have h3 := Nat.le_of_dvd (by omega) hd
-  have h4 : (y 0).natAbs < 3 ^ (y 0).natAbs := Nat.lt_pow_self (by norm_num)
-  omega
-
-theorem pow_odd (k : ℕ) : (3 : ℤ) ^ k % 2 = 1 := by
-  induction k with
-  | zero => norm_num
-  | succ k ih => rw [pow_succ]; omega
-
-end OMA_Helpers
+open OMA.S_mo_364650
 
 theorem OMA.solution : type_of% @OMA.S_mo_364650.main := by
-  refine ⟨fun _ => 1, fun _ => -1, ?_, ?_, ?_, ?_, ?_⟩
-  · intro n
-    norm_num [OMA.S_mo_364650.D]
-  · rintro ⟨x, hx⟩
-    have h := OMA_Helpers.zero_of_tower (fun n => 2 * x n - 1) (by
+  have vanish (z : ℕ → ℤ) (h : ∀ n, D z n = 0) (n : ℕ) : z n = 0 := by
+    suffices ∀ k : ℕ, ∀ i, (z i).natAbs ≤ k → z i = 0 from this _ n le_rfl
+    intro k
+    induction k with
+    | zero => intro i hi; omega
+    | succ k ih =>
+      intro i hi
+      have e := h i
+      unfold D at e
+      have t := ih (i+1) (by omega)
+      omega
+  have localSol (m : ℕ) : ∃ x : ℕ → ℤ, ∀ n < m, D x n = 1 := by
+    induction m with
+    | zero => exact ⟨fun _ => 0, fun n hn => by omega⟩
+    | succ m ih =>
+      obtain ⟨x,hx⟩ := ih
+      refine ⟨fun n => Nat.casesOn n (1 + 3*x 0) x, ?_⟩
+      intro n hn
+      cases n with
+      | zero => change 1 + 3*x 0 - 3*x 0 = 1; omega
+      | succ n => exact hx n (by omega)
+  refine ⟨fun _ => -1, fun _ => 1, fun _ => by rfl, ?_, localSol, ?_, ?_⟩
+  · rintro ⟨x,hx⟩
+    have hz := vanish (fun n => 2*x n + 1) (by
       intro n
-      have := hx n
-      simp only [OMA.S_mo_364650.D] at this
-      show 2 * x n - 1 = 3 * (2 * x (n+1) - 1)
-      omega)
-    have h' : 2 * x 0 - 1 = 0 := h
+      have e := hx n
+      simp only [D] at e ⊢
+      omega) 0
     omega
   · intro m
-    refine ⟨fun n => (3 ^ (m - n) + 1) / 2, ?_⟩
+    obtain ⟨x,hx⟩ := localSol m
+    refine ⟨fun n => 2*x n + 1, fun n => by change (2*x n+1)%2 = (-1 : ℤ)%2; omega, ?_⟩
     intro n hn
-    obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_lt hn
-    have e1 : n + k + 1 - n = k + 1 := by omega
-    have e2 : n + k + 1 - (n + 1) = k := by omega
-    have := OMA_Helpers.pow_odd k
-    simp only [OMA.S_mo_364650.D, e1, e2, pow_succ]
+    have e := hx n hn
+    simp only [D] at e ⊢
     omega
-  · intro m
-    refine ⟨fun n => 3 ^ (m - n), ?_, ?_⟩
-    · intro n
-      simpa using OMA_Helpers.pow_odd (m - n)
-    · intro n hn
-      obtain ⟨k, rfl⟩ := Nat.exists_eq_add_of_lt hn
-      have e1 : n + k + 1 - n = k + 1 := by omega
-      have e2 : n + k + 1 - (n + 1) = k := by omega
-      simp only [OMA.S_mo_364650.D, e1, e2, pow_succ]
-      ring
-  · rintro ⟨z, hz, hD⟩
-    have h := OMA_Helpers.zero_of_tower z (by
-      intro n
-      have := hD n
-      simp only [OMA.S_mo_364650.D] at this
-      omega)
-    have h0 := hz 0
-    rw [h] at h0
-    norm_num at h0
+  · rintro ⟨z,hz,h⟩
+    have := hz 0
+    rw [vanish z h 0] at this
+    exact (by decide : ¬ (0 : ℤ)%2 = (-1 : ℤ)%2) this
