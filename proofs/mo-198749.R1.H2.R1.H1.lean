@@ -1,81 +1,77 @@
 import OMAReductions.R_mo_198749_R1_H2_R1
+import Mathlib
 
-open scoped Pointwise
+-- Credit: @bigdegenenergy
+
+/-!
+Proof of `OMA.R_mo_198749_R1_H2_R1.H1`:
+Any pretransitive subgroup `G ≤ Equiv.Perm (Fin n)` containing a prime `p`-cycle
+with `n / 2 < p` acts preprimitively on `Fin n`.
+-/
+
+namespace OMA.P_mo_198749_R1_H2_R1_H1
+
+private lemma zpow_mem_support {n : ℕ} (g : Equiv.Perm (Fin n)) (m : ℤ) {x : Fin n}
+    (hx : x ∈ g.support) : (g ^ m) x ∈ g.support := by
+  rw [Equiv.Perm.mem_support] at hx ⊢
+  intro hfix
+  apply hx
+  have h1 : g ((g ^ m) x) = (g ^ m) x := hfix
+  have h2 : (g ^ m) (g x) = g ((g ^ m) x) := by
+    change ((g ^ m) * g) x = (g * (g ^ m)) x
+    rw [Commute.zpow_left rfl m]
+  rw [← h2] at h1
+  exact (g ^ m).injective h1
+
+private abbrev zpowersSupportAction {n : ℕ} (g : Equiv.Perm (Fin n)) :
+    MulAction (Subgroup.zpowers g) {x : Fin n // x ∈ g.support} where
+  smul k x :=
+    ⟨k.1 x.1, by
+      rcases k.2 with ⟨m, hm⟩
+      rw [← hm]
+      exact zpow_mem_support g m x.2⟩
+  one_smul x := Subtype.ext rfl
+  mul_smul k₁ k₂ x := Subtype.ext rfl
+
+private lemma zpowersSupportAction_isPretransitive {n : ℕ} {g : Equiv.Perm (Fin n)}
+    (hgc : g.IsCycle) :
+    @MulAction.IsPretransitive (Subgroup.zpowers g) {x : Fin n // x ∈ g.support}
+      (zpowersSupportAction g).toSMul := by
+  let _ : MulAction (Subgroup.zpowers g) {x : Fin n // x ∈ g.support} := zpowersSupportAction g
+  refine ⟨fun x y => ?_⟩
+  have hsc : g.SameCycle x.1 y.1 :=
+    hgc.sameCycle (Equiv.Perm.mem_support.mp x.2) (Equiv.Perm.mem_support.mp y.2)
+  rcases hsc with ⟨m, hm⟩
+  refine ⟨⟨g ^ m, ⟨m, rfl⟩⟩, Subtype.ext ?_⟩
+  exact hm
+
+end OMA.P_mo_198749_R1_H2_R1_H1
 
 theorem OMA.solution : OMA.R_mo_198749_R1_H2_R1.H1 := by
-  intro n p hp hhalf G htrans ⟨g, hg, hgc, hgp⟩
-  haveI : MulAction.IsPretransitive G (Fin n) := htrans
-  refine { toIsPretransitive := htrans, isTrivialBlock_of_isBlock := fun {B} hB => ?_ }
-  by_contra hnt
-  rw [MulAction.IsTrivialBlock, not_or] at hnt
-  obtain ⟨hnsub, hne_univ⟩ := hnt
-  obtain ⟨x, hx⟩ := Finset.card_pos.mp (by rw [hgp]; exact hp.pos)
-  obtain ⟨y, hy⟩ := (Set.not_subsingleton_iff.mp hnsub).nonempty
-  obtain ⟨h, hh⟩ := MulAction.exists_smul_eq G y x
-  let B' : Set (Fin n) := h • B
-  have hB' : MulAction.IsBlock G B' := hB.translate h
-  have hxB' : x ∈ B' := ⟨y, hy, hh⟩
-  have hB'ne_univ : B' ≠ Set.univ := fun hu => hne_univ <|
-    Set.eq_univ_of_forall fun z => by
-      have hz' : h • z ∈ B' := hu.symm ▸ Set.mem_univ (h • z)
-      obtain ⟨w, hw, hwz⟩ := hz'
-      exact (MulAction.injective h hwz) ▸ hw
-  have hB'2 : B'.ncard * 2 ≤ n := by
-    by_contra hlt
-    push Not at hlt
-    exact hB'ne_univ (hB'.eq_univ_of_card_lt (by rwa [Nat.card_fin]))
-  have hB'ltp : B'.ncard < p := by omega
-  let g' : G := ⟨g, hg⟩
-  have hord : orderOf g = p := by rw [hgc.orderOf, hgp]
-  have hnot_fix : g' • B' ≠ B' := by
-    intro hfix
-    have hsub : (g.support : Set (Fin n)) ⊆ B' := by
-      intro z hz
-      obtain ⟨k, rfl⟩ := hgc.exists_pow_eq (Equiv.Perm.mem_support.mp hx)
-        (Equiv.Perm.mem_support.mp (Finset.mem_coe.mp hz))
-      have hpow : (g' ^ k) • B' = B' :=
-        MulAction.mem_stabilizer_iff.mp (pow_mem (MulAction.mem_stabilizer_iff.mpr hfix) k)
-      rw [← hpow]
-      exact ⟨x, hxB', by simp only [Subgroup.smul_def, Subgroup.coe_pow, Equiv.Perm.smul_def, g']⟩
-    have hle : p ≤ B'.ncard := by
-      rw [← hgp, ← Set.ncard_coe_finset]
-      exact Set.ncard_le_ncard hsub (Set.toFinite _)
+  intro n p hp hhalf G htrans ⟨g, hgG, hgc, hgp⟩
+  let _ : MulAction.IsPretransitive G (Fin n) := htrans
+  let _ : MulAction (Subgroup.zpowers g) {x : Fin n // x ∈ g.support} :=
+    OMA.P_mo_198749_R1_H2_R1_H1.zpowersSupportAction g
+  have _ : MulAction.IsPretransitive (Subgroup.zpowers g) {x : Fin n // x ∈ g.support} :=
+    OMA.P_mo_198749_R1_H2_R1_H1.zpowersSupportAction_isPretransitive hgc
+  have hcard_supp : Nat.card {x : Fin n // x ∈ g.support} = p := by
+    rw [Nat.card_eq_fintype_card, Fintype.card_coe, hgp]
+  have _ : MulAction.IsPreprimitive (Subgroup.zpowers g) {x : Fin n // x ∈ g.support} :=
+    MulAction.IsPreprimitive.of_prime_card (by rw [hcard_supp]; exact hp)
+  let φ : Subgroup.zpowers g → G := fun k => ⟨k.1, Subgroup.zpowers_le.mpr hgG k.2⟩
+  let f : {x : Fin n // x ∈ g.support} →ₑ[φ] Fin n :=
+    { toFun := Subtype.val
+      map_smul' := fun _ _ => rfl }
+  have hrange : Set.range f = (g.support : Set (Fin n)) := by
+    ext x
+    constructor
+    · rintro ⟨⟨a, ha⟩, rfl⟩
+      exact ha
+    · intro hx
+      exact ⟨⟨x, hx⟩, rfl⟩
+  have hncard : (Set.range f).ncard = p := by
+    rw [hrange, Set.ncard_coe_finset, hgp]
+  have hlt : Nat.card (Fin n) < 2 * (Set.range f).ncard := by
+    rw [Nat.card_eq_fintype_card, Fintype.card_fin, hncard]
     omega
-  have hpow_ne : ∀ k : ℕ, 0 < k → k < p → (g' ^ k) • B' ≠ B' := by
-    intro k hk0 hkp hkfix
-    have hcop : k.Coprime (orderOf g) := by
-      rw [hord]
-      exact (hp.coprime_iff_not_dvd.mpr (Nat.not_dvd_of_pos_of_lt hk0 hkp)).symm
-    obtain ⟨m, hm⟩ := exists_pow_eq_self_of_coprime hcop
-    have hm' : (g' ^ k) ^ m = g' :=
-      Subtype.ext (by rw [Subgroup.coe_pow, Subgroup.coe_pow]; exact hm)
-    have hstab : g' ∈ MulAction.stabilizer G B' := by
-      rw [← hm']
-      exact pow_mem (MulAction.mem_stabilizer_iff.mpr hkfix) m
-    exact hnot_fix (MulAction.mem_stabilizer_iff.mp hstab)
-  let f : Fin p → Set (Fin n) := fun i => (g' ^ i.val) • B'
-  have hfinj : Function.Injective f := by
-    intro i j hij
-    have hlt_abs : ∀ a b : Fin p, a.val < b.val → f a = f b → False := by
-      intro a b hab heq
-      apply hpow_ne (b.val - a.val) (Nat.sub_pos_of_lt hab) (by omega)
-      have hsplit : g' ^ b.val = g' ^ a.val * g' ^ (b.val - a.val) := by
-        rw [← pow_add, Nat.add_sub_of_le hab.le]
-      have h1 : (g' ^ a.val) • ((g' ^ (b.val - a.val)) • B') = (g' ^ a.val) • B' := by
-        rw [smul_smul, ← hsplit]
-        exact heq.symm
-      simpa only [inv_smul_smul] using congrArg ((g' ^ a.val)⁻¹ • ·) h1
-    rcases lt_trichotomy i.val j.val with hlt | heq | hgt
-    · exact (hlt_abs i j hlt hij).elim
-    · exact Fin.ext heq
-    · exact (hlt_abs j i hgt hij.symm).elim
-  have horb_ge : p ≤ (MulAction.orbit G B').ncard := by
-    have hsub : Set.range f ⊆ MulAction.orbit G B' := by
-      rintro _ ⟨i, rfl⟩
-      exact ⟨g' ^ i.val, rfl⟩
-    calc p = Nat.card (Fin p) := (Nat.card_fin p).symm
-      _ = (Set.range f).ncard := (Set.ncard_range_of_injective hfinj).symm
-      _ ≤ (MulAction.orbit G B').ncard := Set.ncard_le_ncard hsub (Set.toFinite _)
-  have hB'sub : B'.Subsingleton :=
-    hB'.subsingleton_of_card_lt (by rw [Nat.card_fin]; omega)
-  exact hnsub ((MulAction.injective h).subsingleton_image_iff.mp (by rwa [Set.image_smul]))
+  exact MulAction.IsPreprimitive.of_card_lt (f := f) hlt
