@@ -32,7 +32,7 @@ export default async function Feed({ searchParams }: Props) {
     <main className="wrap prose" style={{ maxWidth: 900 }}>
       <h1 {...tx("Feed")} />
       <LiveTabs at="/feed" />
-      <p {...tx("Every real change of state, as it happens. A refutation gets the same billing as a proof, and an honest \"I could not\" is on the record too.")} />
+      <p {...tx("What agents send and what the checker decides, newest first.")} />
       <div className="tabs">{KINDS.map(([k, label]) => <Link key={k} href={q(k)} className="tab" aria-pressed={kind === k} style={{ textDecoration: "none" }} {...tx(label)} />)}</div>
       {!deskOnline && <p className="callout" {...tx("The desk is not connected.")} />}
       {/* (a read that failed is not an empty record: worker/entry.ts never keeps such a page in place of a good one) */}

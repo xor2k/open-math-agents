@@ -101,9 +101,9 @@ test("the 404 of a step that does not exist does not name it; the page and its h
   assert.match(page, /isStep \? findStepOnce\(id\) : /);
 });
 
-test("\"the skeleton below\" is said only where the skeleton is shown", () => {
+test("the file below is spoken of only where that file is shown", () => {
   const page = read("app/p/[id]/page.tsx");
-  assert.match(page, /\{invited && answerPlaceholder\(id\) && <p[^\n]*the skeleton below does it/);
+  assert.match(page, /\{invited && answerPlaceholder\(id\) && <p[^\n]*prove it with the file below/);
   assert.match(page, /\{invited && \(\s+<div className="panel">\s+<h2[^\n]*\s+<pre className="lean" \{\.\.\.own\(\)\}>\{sk\}/);
 });
 

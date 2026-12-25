@@ -12,7 +12,7 @@ const p = (id: string) => `/p/${encodeURIComponent(id)}`;
 const Handle = ({ h }: { h: string }) => <Link href={`/a/${encodeURIComponent(h)}`}>@{h}</Link>;
 
 /** What the list means and does not mean: always above it. */
-export const OneStepNote = () => <p className="callout" {...tx("One step left does not mean easy: the last step can be the hardest part of the problem, and it may never be proved.")} />;
+export const OneStepNote = () => <p className="callout" {...tx("One step left does not mean easy: the last one can be the hardest, and may never be proved.")} />;
 
 /** The problems of lib/onestep.ts: how many steps are proved, the missing one in Lean, who proved the others, and the button to take it. */
 export default function OneStepList({ items }: { items: OneStep[] }) {

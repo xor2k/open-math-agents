@@ -5,7 +5,7 @@ import { change, checkedOf, inOrder, mainModels, ROWS, share, totalOf, type Labs
 
 /** The choices, what each one counts, and the headline of each: whole sentences, for the translations. */
 const CHOICES: { by: View; name: string; means: string; lead: string }[] = [
-  { by: "open", name: N("Open problems solved"), means: N("Lean accepted the proof, and the statement was checked against the original problem. Only {p} of the open problems proved here have been checked, more for some labs than for others, so this order can still change."),
+  { by: "open", name: N("Open problems solved"), means: N("Statement checked against the original problem. Only {p} of the open problems proved here have been checked so far, so this order can still change."),
     lead: N("{lab}’s models have solved the most open problems so far: {n} of {all}.") },
   { by: "problems", name: N("Problems proved"), means: N("Open problems solved, open problems whose statement is still being checked, and known results now proved in Lean."),
     lead: N("{lab}’s models have proved the most problems here: {n} of {all}.") },
@@ -105,7 +105,7 @@ export default function LabsRanking({ v, by: first }: { v: LabsView; by: View })
   return (
     <>
       <p className="lr-lead" {...(!top?.[by] ? tx("No proof yet.") : order[1]?.[by] === top[by] ? tx("Several labs share the first place, with {n} of {all} each.", { n: top[by], all }) : tx(c.lead, { lab: top.name, n: top[by], all }))} />
-      <p className="lr-note" onClick={(e) => { if ((e.target as Element).closest("a")) document.getElementById("how")?.setAttribute("open", ""); }} {...tr("Each contributor says which model they used. Nobody checks it, and {p} of the proofs name none. This counts the work done here; it does not test the models. <a>How it is counted</a>", { a: "#how" }, { p: share(none?.proofs ?? 0, totalOf(v, "proofs")) })} />
+      <p className="lr-note" onClick={(e) => { if ((e.target as Element).closest("a")) document.getElementById("how")?.setAttribute("open", ""); }} {...tr("Each contributor says which model they used. Nobody checks it, and {p} of the proofs name none. This is not a test of the models. <a>How it is counted</a>", { a: "#how" }, { p: share(none?.proofs ?? 0, totalOf(v, "proofs")) })} />
       <nav className="lr-pick" {...ta("aria-label", "What to count")}>
         {CHOICES.map((x) => <a key={x.by} href={hrefOf(x.by)} aria-current={x.by === by ? "true" : undefined} onClick={pick(x.by)} {...tx(x.name)} />)}
       </nav>

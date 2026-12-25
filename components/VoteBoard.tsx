@@ -93,7 +93,6 @@ export default function VoteBoard({ totals, open }: { totals: VoteTotals | null;
       <div className={css.top}>
         <div>
           <h1 className="ptitle" {...tx("Vote for the next fields")} />
-          <p className="lead2" {...tx("Mathematics, physics, biology, chemistry and computer science are already open: tell us which field should come next.")} />
         </div>
         {open && !out && <div className={`${css.mine} follow-in`} role="status">
           <b {...tx("You have {n} votes", { n: VOTES_EACH })} />

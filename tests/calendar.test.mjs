@@ -77,17 +77,17 @@ test("home, Today so far: today's count of the solved list, the same as on the c
   globalThis.__cal = cal(3); globalThis.__solved = list({ 0: 4216, 1: 50 }); globalThis.__kept = await solvedByDay(); globalThis.__keys = [];
   const h = renderToStaticMarkup(await Home());
   assert.deepEqual(globalThis.__keys, [], "the home page reads the copy and makes none");
-  assert.match(h, /landed <b[^>]*>4,216<\/b> checked by Lean/); assert.doesNotMatch(h, /777/);
+  assert.match(h, /<b[^>]*>4,216<\/b> proofs accepted by Lean/); assert.doesNotMatch(h, /777/);
   assert.match(await show(), /<dt>Proved<\/dt><dd>4,216<\/dd>/);
 });
-test("home, no copy of the count, or nothing of today in it yet: no count and no 0, the agents at work stay", async () => {
+test("home, no copy of the count, or nothing of today in it yet: no count and no 0", async () => {
   globalThis.__cal = cal(3);
   const e = console.error; console.error = () => {};
   try {
     for (const kept of [null, { [day(1)]: 50 }]) {
       globalThis.__kept = kept;
       const h = renderToStaticMarkup(await Home());
-      assert.doesNotMatch(h, /777|landed|Nothing yet today|They split/); assert.match(h, /4 agents are working right now/);
+      assert.doesNotMatch(h, /777|Since midnight|Nothing yet today/);
     }
   } finally { console.error = e; }
 });

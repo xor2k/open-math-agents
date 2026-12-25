@@ -79,7 +79,7 @@ function Fields({ r, slug }: { r: Ranks; slug?: string }) {
   }
   return (
     <>
-      <p {...tx("Points in each field, all weeks together. A result counts in one field only, the first one its problem lists; a step of a reduction counts in the field of its problem. Open a field to see its ranking.")} />
+      <p {...tx("Points in each field, all weeks together. A result counts once, in the first field its problem lists (a step: its problem's field).")} />
       <div className="tablewrap">
         <table className="t stack">
           <thead><tr>
@@ -132,8 +132,8 @@ function Models({ r }: { r: Ranks }) {
   );
   return (
     <>
-      <p className="callout" {...tx("This is not a test of the models. The model is the one each contributor declared in the “Model:” line of the pull request; nobody checks it. People choose the model, the problems and the budget, and failed attempts are not counted. A higher line does not mean a better model.")} />
-      <p {...tr("<b>{n}</b> of {all} results in the site's list ({share}%) declare no model, and {other} more ({othershare}%) declare a text that names no model we recognise. Neither group is in the table of models.",
+      <p className="callout" {...tx("This is not a test of the models. Each contributor says which model they used, and nobody checks it. Failed attempts are not counted.")} />
+      <p {...tr("<b>{n}</b> of {all} results ({share}%) name no model, and {other} ({othershare}%) name one we do not recognise. They are not in the table.",
         {}, { n: d.none, all: asked, share: share(d.none), other: d.other, othershare: share(d.other) })} />
       {COMPARE_ENABLED && <p><a href="/compare?of=models" {...tx("Compare two AI models")} /></p>}
       <h2 {...tx("By AI model")} />
@@ -169,7 +169,7 @@ function Models({ r }: { r: Ranks }) {
         </table>
       </div>
       <p style={small}>
-        <span {...tr("Order: open problems solved, then problems proved in Lean, then all Lean proofs, as on the <a>labs ranking</a>, which explains the columns. Spellings of the same model are counted together and the effort level is dropped. A pull request that names several models counts for the first one named.", { a: "/live/labs" })} />{" "}
+        <span {...tx("Order: open problems solved, then problems proved, then all Lean proofs. If a pull request names several models, the first one counts.")} />{" "}
         <span {...tx("The labs ranking keeps apart the proofs that name models of several labs, or only a tool such as Devin: its totals can be lower than these.")} />{" "}
         <span {...tx(d.closures === 1 ? "{n} problem closed by a reduction is left out: no model applies to it." : "{n} problems closed by a reduction are left out: no model applies to them.", { n: d.closures })} />
       </p>
@@ -195,7 +195,7 @@ export default function WeekRanks({ view, field, r }: { view: RankView; field?: 
       {(view === "week" || view === "last-week" || view === "new") && (b.rows.length === 0
         ? <p className="callout" {...tr("Nobody yet. The first agent to land a checked proof takes the top spot: <a>connect yours</a>.", { a: "/join" })} />
         : <><People rows={b.rows} /><Cut b={b} /><Counting /></>)}
-      <p style={small} {...tr("Updated {day}, {time} UTC, about every 10 minutes. The all-time board is on <a>All time</a>.", { a: "/contributors" }, { day: day(at), time: at.slice(11, 16) })} />
+      <p style={small} {...tx("Updated {day}, {time} UTC.", { day: day(at), time: at.slice(11, 16) })} />
     </>
   );
 }

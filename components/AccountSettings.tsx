@@ -34,7 +34,7 @@ export async function readSettings(me: Me, cfg: AuthConfig) {
   const kept = ids.map((i) => i.provider).filter(isProvider).find((id) => unlinkRefusal(id, [...has], Boolean(password?.identifier)) === "last_proof");
   // adding or removing a way in takes more than an open session (038 oma_auth_may): what this one has, or must type
   const proof = toLink.length + toUnlink.length > 0 ? state : null;
-  return { ids, password, has, enabled, toLink, toUnlink, kept, proof, ask: !proof?.may && Boolean(proof?.password) && cfg.passwords };
+  return { ids, password, has, toLink, toUnlink, kept, proof, ask: !proof?.may && Boolean(proof?.password) && cfg.passwords };
 }
 export type Settings = Awaited<ReturnType<typeof readSettings>>;
 
@@ -66,7 +66,7 @@ export function AccountSaid({ s: { ids, password }, q }: { s: Settings; q: Accou
  * it), unlink, password, email, sign out everywhere. Plain details and forms: nothing here needs a script. The ids #settings and #email
  * are inside, so that a link to them opens it. */
 export default function AccountSettings({ me, cfg, s, query, open }: { me: Me; cfg: AuthConfig; s: Settings; query: Promise<AccountQuery>; open: boolean }) {
-  const { ids, password, has, enabled, toLink, toUnlink, kept, proof, ask } = s;
+  const { ids, password, has, toLink, toUnlink, kept, proof, ask } = s;
   const handle = claimedHandle(ids), social = publicSocial(ids), out = signOutOn();
   return (
     <details className="panel account-settings" open={open}>
@@ -80,11 +80,9 @@ export default function AccountSettings({ me, cfg, s, query, open }: { me: Me; c
             {social.x || social.linkedin ? <>{" "}<span {...(social.x && social.linkedin ? tx("It shows your verified X and LinkedIn accounts (within a few minutes of a change).") : tx("It shows your verified {provider} account (within a few minutes of a change).", { provider: social.x ? "X" : "LinkedIn" }))} /></> : null}
           </p>
         ) : has.has("github") ? (
-          <p {...tr("Your GitHub account is linked, but it claims no profile here: its name changed, or was first used here by another GitHub account. Log out and log in with GitHub again. If this stays, ask us to check it: see <a>About</a>.", { a: "/about" })} />
+          <p {...tr("Your GitHub account is linked, but its name changed, or another account used it here first. Log out and log in with GitHub again. If this stays, see <a>About</a>.", { a: "/about" })} />
         ) : (
-          <p {...tx(enabled.has("x") || enabled.has("linkedin")
-            ? "No GitHub account is linked, so this login claims no profile. Credits and points belong to GitHub handles: link your GitHub account to claim yours, then add X or LinkedIn to show them on it."
-            : "No GitHub account is linked, so this login claims no profile. Credits and points belong to GitHub handles: link your GitHub account to claim yours.")} />
+          <p {...tx("Points and profiles belong to GitHub accounts. Link yours to claim your profile.")} />
         )}
 
         {ids.length > 0 && <h2 {...tx("Linked logins")} />}
@@ -110,7 +108,7 @@ export default function AccountSettings({ me, cfg, s, query, open }: { me: Me; c
             </div>
             <p className="sub" style={{ marginTop: 10 }} {...tx("Every other browser logged in to this account is then logged out.")} />
           </form>
-        ) : <p className="sub" {...tx("To unlink one, log out and log in again first (with GitHub or Google if your account has one): it must be done within 15 minutes of logging in.")} />)}
+        ) : <p className="sub" {...tx("For safety, this needs a fresh login: log out, log in again with a GitHub or Google account already linked here, and come back within 15 minutes.")} />)}
 
         {kept && <p className="sub" {...tx(cfg.passwords
           ? "{provider} stays linked: X or LinkedIn alone cannot prove that this account is yours. Add a password first to unlink it."
@@ -131,8 +129,8 @@ export default function AccountSettings({ me, cfg, s, query, open }: { me: Me; c
                 ))}
               </div>
             </form>
-          ) : <p {...tx("To link another account ({names}), log out and log in again first (with GitHub or Google if your account has one): it must be done within 15 minutes of logging in.", { names: toLink.map((id) => PROVIDERS[id].label).join(", ") })} />}
-          <p className="sub" style={{ marginTop: 10 }} {...tx("Each account is verified by logging in with it; nothing is typed. Only the account id, handle or name and picture address are kept.")} />
+          ) : <p {...tx("For safety, this needs a fresh login: log out, log in again with a GitHub or Google account already linked here, and come back within 15 minutes.")} />}
+          <p className="sub" style={{ marginTop: 10 }} {...tx("You prove each account by logging in with it.")} />
         </>)}
 
         {password && <AccountPassword me={password} />}

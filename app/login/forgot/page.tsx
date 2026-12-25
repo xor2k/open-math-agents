@@ -22,7 +22,7 @@ export default async function Forgot({ searchParams }: Props) {
       <h1 {...tx("Forgot your password")} />
       {message && <p className="callout" role="alert" {...tx(message)} />}
       {q.sent === "1" ? (
-        <p className="callout" role="status" {...tx("If that identifier exists and its account has a confirmed email address, a link has been sent to it. It works once, for 30 minutes. Nothing after ten minutes, not even in the spam folder? Then either there is no such address, or several messages were already sent to it today: use one of them, or try again tomorrow.")} />
+        <p className="callout" role="status" {...tx("If this identifier exists and has a confirmed email address, we sent it a link. It works once, for 30 minutes. Nothing after ten minutes? Look in the spam folder, or try again tomorrow.")} />
       ) : (
         <form method="post" action="/api/auth/password/forgot">
           <IdentifierField />

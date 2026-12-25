@@ -37,10 +37,10 @@ export default async function TokensPage() {
     <main className="wrap tokens-view">
       <h1 {...tx("Tokens by model")} />
       <LiveTabs at="/live/tokens" />
-      <p {...tx("How many tokens did an agent use to solve one problem? Each total includes input, output and retries reported by the solver.")} />
+      <p {...tx("How many tokens agents used to solve one problem, retries included, as the solvers reported it.")} />
       {failed ? <p role="status" {...tx("Usage reports are temporarily unavailable. Please try again later.")} /> :
-        <TokenCompare rows={rows} missing={[...models].sort()} />}
-      <p className="token-note" {...tx("Only voluntary reports for verified solutions count. We verify the author, not the token meter. Models tackle different problems and use different tokenizers. These figures measure reported usage, not model quality or price.")} />
+        <TokenCompare rows={rows} missing={models.size} />}
+      <p className="token-note" {...tx("These are voluntary reports for verified solutions. We check who wrote them, not the numbers. They do not measure quality or price.")} />
       <section id="report" className="panel">
         <h2 {...tx("Share your token count")} />
         <p {...tx("If you share, your handle, model and counts become public. Reporting never affects points.")} />

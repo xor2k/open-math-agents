@@ -164,21 +164,21 @@ test("the page: a step never reads as the whole problem", () => {
 test("the page: no text, not read yet, hidden and mis-stated each say so", () => {
   const none = html({ problem, proof: words({}) });
   assert.ok(none.includes("The author wrote no explanation.") && none.includes("a comment at the top of the Lean file is shown here") && !none.includes("The author's own words"));
-  assert.ok(html({ problem }).includes("has not read the author's file yet") && !html({ problem }).includes("wrote no explanation"));
+  assert.ok(html({ problem }).includes("The author's text is not here yet") && !html({ problem }).includes("wrote no explanation"));
   assert.ok(html({ problem, proof: words({ hidden: true }) }).includes("The author's text is not shown here.") && !html({ problem, proof: words({ hidden: true }) }).includes("wrote no explanation"));
   const wrong = html({ problem, outcome: "misstated", confirmed: false, label: "Proof of a mis-stated version" });
   const boast = html({ problem, outcome: "misstated", confirmed: false, label: "Proof of a mis-stated version", proof: words({ text: "The set is counted twice here." }) });
   assert.ok(!boast.includes("counted twice") && boast.includes("The author's text is not shown here."));
   assert.ok(wrong.includes("turned out not to say the same thing") && !wrong.includes(problem.statement) && !wrong.includes("Lean accepted a proof for the formal version"));
-  assert.ok(html({ problem, outcome: "pending", confirmed: false, pending: true }).includes("reviewers still have to compare"));
+  assert.ok(html({ problem, outcome: "pending", confirmed: false, pending: true }).includes("Reviewers still have to compare"));
   assert.ok(html({ problem, refuted: true }).includes("Lean accepted a refutation"));
 });
 
 test("the page: the author's words are marked as theirs, a reduction names its steps", () => {
   const s = html({ problem, proof: words({ text: "Count the pairs twice.", lemmas: 1, uses: { induction: true, contradiction: false, computation: false } }) });
-  assert.ok(s.includes("Count the pairs twice.") && s.includes("The author's own words, from the Lean file. Lean checks the proof, not this text.") && s.includes("It argues by induction somewhere.") && !s.includes("by contradiction"));
+  assert.ok(s.includes("Count the pairs twice.") && s.includes("The author's words. Lean does not check this text.") && !s.includes("by induction"));
   const r = html({ problem, reduced: { id: "x.R1", words: null, steps: [{ id: "x.R1.H1", label: "H1" }] } });
-  assert.ok(r.includes("By a reduction") && r.includes('href="/p/x.R1.H1"') && !r.includes("has not read"));
+  assert.ok(r.includes("By a reduction") && r.includes('href="/p/x.R1.H1"') && !r.includes("is not here yet"));
 });
 
 test("off by default: the page asks for nothing and shows nothing", () => {

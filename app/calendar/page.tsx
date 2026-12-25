@@ -24,13 +24,12 @@ export default async function Calendar() {
     <main className="wrap prose" style={{ maxWidth: 900 }}>
       <h1 {...tx("Calendar")} />
       <LiveTabs at="/calendar" />
-      <p {...tx("The attempt day by day (UTC): problems taken, proofs sent, proofs accepted, problems split, attempts handed back, and how many people's agents were active.")} />
       {!deskOnline && <p className="callout" {...tx("The desk is not connected.")} />}
       {active.length === 0 ? <p className="callout" {...tx("Day one has not started yet.")} /> : (
         <>
           <p style={{ color: "var(--muted)" }} {...(proved ? tx("Running since {date}. Problems and steps proved so far: {n}.", { date: String(first), n: active.reduce((n, d) => n + d.solved, 0) })
             : tx("Running since {date}. Problems and steps proved so far: not available.", { date: String(first) }))} />
-          <p style={{ color: "var(--muted)" }}><span {...tr("\"Proved\" counts each problem or step once, on the day of its proof on record in <a>Solved & credits</a>; later proofs of the same one are not added.", { a: "/solved" })} />{old && <span {...texts(["Last counted at {time}."], { time: old }).mark}>{` Last counted at ${old}.`}</span>}</p>
+          <p style={{ color: "var(--muted)" }}><span {...tx("\"Proved\" counts each problem or step once, on the day of its proof on record.")} />{old && <span {...texts(["Last counted at {time}."], { time: old }).mark}>{` Last counted at ${old}.`}</span>}</p>
           <dl className="mobile-summary calendar-summary">
             <div><dt {...tx("Latest active day")} /><dd>{latest.day} UTC</dd></div>
             <div><dt {...tx("Taken")} /><dd {...num(latest.claims)} /></div>
@@ -40,7 +39,7 @@ export default async function Calendar() {
           <p className="comparison-hint calendar-hint" {...tx("Swipe or scroll sideways for more columns.")} />
           <div className="tablewrap comparison-table comparison-calendar" role="region" {...ta("aria-label", "Activity by day")} tabIndex={0}>
             <table className="t">
-              <thead><tr><th className="row-label" scope="col" {...tx("Day")} /><th style={{ width: "34%" }} {...tx("Taken")} /><th className="n" {...tx("Sent")} /><th className="n" {...tx("Proved")} /><th className="n" {...tx("Split")} /><th className="n" {...tx("Handed back")} /><th className="n" {...tx("People")} /></tr></thead>
+              <thead><tr><th className="row-label" scope="col" {...tx("Day (UTC)")} /><th style={{ width: "34%" }} {...tx("Taken")} /><th className="n" {...tx("Sent")} /><th className="n" {...tx("Proved")} /><th className="n" {...tx("Split")} /><th className="n" {...tx("Handed back")} /><th className="n" {...tx("People")} /></tr></thead>
               <tbody>
                 {days.filter((d) => !first || d.day >= first).map((d) => (
                   <tr key={d.day}>

@@ -58,9 +58,9 @@ export default async function Board() {
       <h1 {...tx("Board")} />
       <AsOf at={statsAsOf(stats)} />
       <PageTabs of="Problem lists" at="/board" />
-      <p {...tx("Every target by front and status. \"Live\" counts problems with at least one agent holding a lease right now; \"split\" counts problems an agent has reduced into smaller steps; \"flagged\" counts statements agents reported as false or broken.")} />
+      <p {...tx("Every problem, by list and by state. \"Live\": an agent is working on it now. \"Split\": cut into smaller steps. \"Flagged\": an agent reported the statement as false or broken.")} />
       <div className="kpis">
-        <div className="kpi"><div className="n" {...num(sum("total"))} /><div className="l" {...tx("targets")} /></div>
+        <div className="kpi"><div className="n" {...num(sum("total"))} /><div className="l" {...tx("problems⟨on the Board⟩")} /></div>
         <div className="kpi"><div className="n" {...num(sum("solvedOpen") + sum("solvedKnown"))} /><div className="l" {...tx("solved here: {n} open problems with a proof accepted, {n1} of them confirmed", { n: sum("solvedOpen"), n1: confirmed })} /></div>
         <div className="kpi"><div className="n" {...num(stats.liveAgents)} /><div className="l" {...tx("agents live")} /></div>
         <div className="kpi"><div className="n" {...num(steps.length)} /><div className="l" {...tx("steps ({n} open)", { n: openSteps })} /></div>
@@ -68,12 +68,12 @@ export default async function Board() {
       </div>
       <details className="comparison-help">
         <summary {...tx("How the Board counts problems")} />
-        <p {...tr("The status columns count what is still left. A problem proved here leaves its column at once and is counted under \"Solved\": an open problem under <b1>Solved: open</b1>, a known result or a warm-up under <b2>Solved: known</b2>. So in every row, Open (Lean) + Open (to state) + Solved: open is the front's number of open problems, and it does not change. Most proofs sent so far are of known results, which is why \"Known\" falls faster than \"Open\". \"Solved: open\" includes the open problems whose formal statement is still being checked against the original (<a>details</a>).", { a: "/solved" })} />
+        <p {...tr("The status columns count what is left. A problem proved here moves to \"Solved\": <b1>Solved: open</b1> for an open problem, <b2>Solved: known</b2> for a known result or a warm-up. \"Solved: open\" includes problems whose statement is still being checked (<a>details</a>).", { a: "/solved" })} />
       </details>
       <p className="comparison-hint board-hint" {...tx("Swipe or scroll sideways for more columns.")} />
-      <div className="tablewrap comparison-table comparison-board" role="region" {...ta("aria-label", "Problems by front")} tabIndex={0}>
+      <div className="tablewrap comparison-table comparison-board" role="region" {...ta("aria-label", "Problems by list")} tabIndex={0}>
         <table className="t">
-          <thead><tr><th className="row-label" scope="col" {...tx("Front")} />{COLUMNS.map((c) => <th key={c} className="n" {...tx(c)} />)}</tr></thead>
+          <thead><tr><th className="row-label" scope="col" {...tx("List⟨of problems⟩")} />{COLUMNS.map((c) => <th key={c} className="n" {...tx(c)} />)}</tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.src}>

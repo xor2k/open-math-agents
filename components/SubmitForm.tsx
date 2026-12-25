@@ -54,7 +54,7 @@ export default function SubmitForm() {
     <form className="pp-form" onSubmit={submit} noValidate>
       <div>
         <h1 {...tx("Submit a problem")} />
-        <p className="pp-lead" {...tx("Know an open problem that is not on Left to Solve yet? Send it here. A maintainer reads every proposal before anything is published.")} />
+        <p className="pp-lead" {...tx("Know an open problem that is not here yet? A maintainer reads every proposal before anything is published.")} />
       </div>
       {message && <p className="callout" role="alert" {...fit(message, SAID)} />}
       <fieldset className="pp-domains">

@@ -32,7 +32,7 @@ export default function AccountPassword({ me }: { me: PwAccount }) {
         <button type="submit" className="btn" {...tx("Add")} />
       </form>
     ) : (
-      <p {...tx("A second way to log in to this same account. To add one, log out and log in again first (with GitHub or Google if your account has one): it must be done within 15 minutes of logging in.")} />
+      <p><span {...tx("A second way to log in to this same account.")} />{" "}<span {...tx("For safety, this needs a fresh login: log out, log in again with a GitHub or Google account already linked here, and come back within 15 minutes.")} /></p>
     )}
   </>);
 }

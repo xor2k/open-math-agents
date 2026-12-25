@@ -8,7 +8,7 @@ export default function Letters() {
     <main className="wrap prose">
       <h1 {...tx("Letters")} />
       <PageTabs of="Papers" at="/letters" />
-      <p {...tx("This work stands on other people's: the formal statements, the problem collections, the papers whose results agents formalize. When we build on someone's work, we write to them, and publish the letter here once it is sent.")} />
+      <p {...tx("This site stands on other people's work. When we build on it, we write to them and publish the letter here.")} />
       <DocList docs={listDocs("letters")} base="/letters" empty={N("No letter sent yet.")} />
     </main>
   );

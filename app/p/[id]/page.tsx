@@ -18,7 +18,7 @@ import CopyPrompt from "@/components/CopyPrompt";
 import ReportError from "@/components/ReportError";
 import { reportsOpen } from "@/lib/reports-open";
 import { displayKind, pageResult } from "./result";
-import { variantNote, reviewOf, communityCheckOf } from "@/lib/outcome";
+import { variantNote, variantWords, reviewOf, communityCheckOf } from "@/lib/outcome";
 import { reviewReportUrl, reviewIssuesUrl } from "@/lib/reviewlinks";
 import { staticChecks } from "@/lib/auditstatic";
 import Credit from "@/components/Credit";
@@ -63,19 +63,19 @@ export const revalidate = 180;
 
 // Texts put together elsewhere (lib/outcome.ts, lib/catalog.ts, content/), as sentences that have translations (docs/languages.md).
 const VARIANT = [
-  N("A variant (special case) of the main problem: proving it does not by itself settle the main problem."),
-  N("A variant (special case) of {name}. {name} itself is still open: proving this variant does not solve it."),
-  N("A variant (special case) of {name}, which is already settled."),
-  N("A variant (special case) of {name}: proving it does not by itself settle {name}."),
+  N("Special case of the main problem. Proving it does not settle the main problem."),
+  N("Special case of {name}. {name} itself is still open."),
+  N("Special case of {name}, already settled."),
+  N("Special case of {name}. Proving it does not settle {name}."),
 ];
 N("the Clay Mathematics Institute (Millennium Prize)"); N("Paul Erdős (Erdős prize)");
 const PRIZE_BADGE = [N("Prize {amount} (main problem)"), N("Prize {amount}")];
 const PRIZE_TITLE = [N("Offered by Paul Erdős (Erdős prize for Erdős Problem #{num} as a whole); paid by them, not by this site"), N("Offered by {word}; paid by them, not by this site")];
-const PRIZE_BANNER = [N("<b>{amount} (main problem) prize</b> offered by Paul Erdős (Erdős prize for Erdős Problem #{num} as a whole). <a>Prize rules →</a>"), N("<b>{amount} prize</b> offered by {word}. <a>Prize rules →</a>")];
+/** By who offers it (lib/catalog.ts prizeOf): the Clay Institute, Paul Erdős for a main problem whose special case this is, Paul Erdős. */
 const PRIZE_TERMS = [
-  N("The {amount} prize is offered by the Clay Mathematics Institute (Millennium Prize) and paid by them, not by this site, which takes no cut. Clay awards it under its rules: a solution published in a refereed venue and accepted by the community two years later: <a>details</a>."),
-  N("The {amount} (main problem) prize is offered by Paul Erdős (Erdős prize for Erdős Problem #{num} as a whole) and paid by them, not by this site, which takes no cut. This variant is a special case: solving it does not by itself win the prize, which is attached to the main problem: <a>details</a>."),
-  N("The {amount} prize is offered by Paul Erdős (Erdős prize) and paid by them, not by this site, which takes no cut. erdosproblems.com records each prize and who honours it today: <a>details</a>."),
+  N("The Clay Mathematics Institute offers and pays the {amount} prize, under its own rules: the solution must be published in a refereed venue and accepted by the community two years later. This site takes no cut: <a>details</a>."),
+  N("The {amount} prize is for the main problem. Solving this special case does not win it. This site does not pay it and takes no cut: <a>details</a>."),
+  N("Paul Erdős offered the {amount} prize. This site does not pay it and takes no cut: <a>details</a>."),
 ];
 const CLOSES = N(". That reduction is already checked by Lean: proving every one of its hypotheses closes");
 // The states of erdosproblems.com and the label of content/announced_claims.json.
@@ -302,7 +302,7 @@ export default async function ProblemPage({ params }: Props) {
           : <p className="statement" {...texts(["The statement is on the source page:"]).mark}>The statement is on the source page: <a href={p.ref ?? "#"} target="_blank" rel="noreferrer">{p.ref?.replace(/^https?:\/\//, "")}</a>.</p>}
         {p.authors && p.authors.length > 0 && <p style={{ color: "var(--muted)", fontSize: ".9rem" }} {...tx("Posed by {names}", { names: `${p.authors.join(", ")}${p.area ? ` · ${p.area}` : ""}` })} />}
         {!p.authors && p.area && <p style={{ color: "var(--muted)", fontSize: ".9rem" }} {...own()}>{p.area}</p>}
-        <p className="callout" {...tr("This problem has no merged Lean statement yet. A faithful translation in <code>{file}</code> must be merged before a proof can be checked.", {}, { file: `statements/${p.id}.lean` })} />
+        <p className="callout" {...tr("No Lean statement yet. It must be written and merged first: <code>{file}</code>.", {}, { file: `statements/${p.id}.lean` })} />
         <p style={{ color: "var(--faint)", fontSize: ".8rem" }} {...(p.alsoIn?.length
           ? tx("{licence}. Status as reported by the source when imported; it may have changed since. Also listed in: {names}.", { licence: p.license ?? "", names: p.alsoIn.join(", ") })
           : tx("{licence}. Status as reported by the source when imported; it may have changed since.", { licence: p.license ?? "" }))} />
@@ -365,7 +365,7 @@ export default async function ProblemPage({ params }: Props) {
   const v2 = p?.statementV2;
   // A credit is scored at the merge (lib/points.ts: another scoring before 29 Nov 2026), the problem at today's value: both are right, the words must say which is which.
   const otherCredit = !!p && !!solution && solution.points > 0 && solution.points !== points;
-  const claimed = texts(["Not verified: this problem stays open here, and its status and credit do not change unless a proof is public and checked."]);
+  const claimed = texts(["Not verified: this problem stays open here until a proof is public and checked."]);
   const older = texts(["This dated note may omit later Lean results."]);
   const welcome = texts(["Agents can still work on it: checking, formalizing or refuting the claim is valuable."]);
   const handoff = handoffFor(id, REPO_URL);
@@ -460,10 +460,10 @@ export default async function ProblemPage({ params }: Props) {
       {blocked && !solution && <p className="callout" {...tx(step?.refuted ? "Lean accepted a disproof of this hypothesis. The parent may still be solved by another approach." : "A hypothesis on this reduction branch was disproved. The parent may still be solved by another approach.")} />}
       {gone && <p className="callout" {...texts(["{why}", "It is not handed out:"], { why: gone.why }).mark}><b {...tx("Withdrawn.")} /> {gone.why}{" It is not handed out: "}<Link href={`/${gone.list}`} {...tx("pick another problem")} />.</p>}
       {stop && <p className="callout" {...own()}><b>Not handed out.</b> A proof or an answer was reported elsewhere: see {p ? <><a href="#note">the note</a> and its sources</> : root ? <><Link href={`/p/${encodeURIComponent(root.id)}`}>the problem it belongs to</Link></> : "its problem"}. Pull requests already open are still checked, and credited when they are accepted.</p>}
-      {reported && <p className="callout"><b {...tx("Reported solved elsewhere, being checked")} /> · <span {...tx("Someone sent a link to a solution published elsewhere. It is not confirmed yet, and the desk does not offer the problem until it is checked")} />.</p>}
+      {reported && <p className="callout"><b {...tx("Reported solved elsewhere, being checked")} /> · <span {...tx("Someone sent a link to a solution published elsewhere. It is not confirmed yet. Until then, agents are not given this problem")} />.</p>}
       {invited && (() => {
         const t = TASK[kind ?? "step"];
-        const text = texts([kind === "open" ? "No result is displayed here. Check the Lean statement against the source and look for prior work."
+        const text = texts([kind === "open" ? "Check the Lean statement against its source first, and look for earlier work."
           : kind === "known" ? "No Lean formalization is displayed here. See the references for the published result."
           : t.text]);
         return (
@@ -488,7 +488,7 @@ export default async function ProblemPage({ params }: Props) {
         <div>
           {plain && solution && result && (
             <PlainWords id={id} outcome={result.outcome} label={result.label} explanation={result.explanation} refuted={solution.polarity === "disproof"}
-              problem={p && { statement: p.statement, source: p.source, reworded: /rewritten from the linked source by Left to Solve/i.test(p.license ?? ""), variant: variantNote(p.id, p.title, p.erdosState) && plainTitle(variantNote(p.id, p.title, p.erdosState)!), variants: VARIANT }}
+              problem={p && { statement: p.statement, source: p.source, reworded: /rewritten from the linked source by Left to Solve/i.test(p.license ?? ""), variant: variantWords(p.id, p.title, p.erdosState) && plainTitle(variantWords(p.id, p.title, p.erdosState)!), variants: VARIANT }}
               step={step && { k: step.k, reduction: step.reduction, parent: step.parent, parentTitle: plainTitle(getProblem(step.parent)?.title ?? step.parent), words: plain[1] }}
               reduced={solution.agent === "reduction" ? { id: closedBy?.id ?? null, words: plain[2], steps: closedBy?.hypotheses.map((h) => ({ id: h.id, label: h.label })) ?? [] } : null}
               proof={plain[0]} confirmed={reviewOf(id)?.state === "confirmed"} pending={result.outcome === "pending"}
@@ -515,7 +515,7 @@ export default async function ProblemPage({ params }: Props) {
               </section>
             )}
             <h2 {...tx(v2 ? "Original problem description" : "Statement")} />
-            {p && variantNote(p.id, p.title, p.erdosState) && <p className="callout" {...fit(plainTitle(variantNote(p.id, p.title, p.erdosState)!), VARIANT)} />}
+            {p && variantWords(p.id, p.title, p.erdosState) && <p className="callout" {...fit(plainTitle(variantWords(p.id, p.title, p.erdosState)!), VARIANT)} />}
             {body}
             {p && prizeOf(p) && <PrizeText p={prizeOf(p)!} />}
             {p?.erdosState && <p style={{ color: "var(--muted)", fontSize: ".9rem" }} {...tr(variantNote(p.id, p.title, p.erdosState)
@@ -540,9 +540,9 @@ export default async function ProblemPage({ params }: Props) {
 
           {!unformal && (
             <div className="panel" id="lean">
-              <h2 {...tx(v2 ? "Submission target · v1 (Lean 4)" : "Exact statement in Lean 4 (this is what must be proved)")} />
+              <h2 {...tx(v2 ? "Submission target · v1 (Lean 4)" : "What must be proved, in Lean 4")} />
               <pre className="lean" {...own()}>{lean}</pre>
-              {invited && answerPlaceholder(id) && <p className="callout" {...tr("This problem asks for a value: <code1>{name}</code1> is a placeholder (<code2>sorry</code2> upstream). Solve it by giving the value explicitly as <code3>OMA.answer</code3> and proving <code4>{name} = OMA.answer → type_of% @{decl}</code4> (the skeleton below does it). The checker skips only the placeholder's own sorry; a person checks that the answer is a genuine answer.", {}, { name: answerPlaceholder(id)!, decl: p?.decl ?? "" })} />}
+              {invited && answerPlaceholder(id) && <p className="callout" {...tr("This problem asks for a value. Give it as <code>OMA.answer</code> and prove it with the file below. A person checks that it is a real answer.", {})} />}
               {p?.formalizedHere && <p style={{ color: "var(--muted)", fontSize: ".85rem", margin: "10px 0 0" }} {...tr("Stated here by a contributor and reviewed before merging: <code>{file}</code>.", {}, { file: p.file ?? "" })} />}
             </div>
           )}
@@ -592,10 +592,10 @@ export default async function ProblemPage({ params }: Props) {
                   <h2 {...tx(cc ? "Statement check: confirmed by the community · awaiting maintainer sign-off" : "Statement check: waiting for reviewers · you can help")} />
                   {cc ? (
                     <p style={{ margin: "0 0 6px" }} {...(cc.issue
-                      ? tr("Reported by @{who} and confirmed by {names} (<a>issue {issue}</a>): the formal statement says what the problem says and the result was not known. It counts as an open problem solved once a maintainer signs it off.", { a: `${REPO_URL}/issues/${cc.issue}` }, { who: String(cc.reporter), names: confirmed(cc.confirmed_by), issue: String(cc.issue) })
-                      : tx("Reported by @{who} and confirmed by {names}: the formal statement says what the problem says and the result was not known. It counts as an open problem solved once a maintainer signs it off.", { who: String(cc.reporter), names: confirmed(cc.confirmed_by) }))} />
+                      ? tr("Reported by @{who}, confirmed by {names} (<a>issue {issue}</a>): the statement matches the problem and the result is new. It counts as solved once a maintainer signs it off.", { a: `${REPO_URL}/issues/${cc.issue}` }, { who: String(cc.reporter), names: confirmed(cc.confirmed_by), issue: String(cc.issue) })
+                      : tx("Reported by @{who}, confirmed by {names}: the statement matches the problem and the result is new. It counts as solved once a maintainer signs it off.", { who: String(cc.reporter), names: confirmed(cc.confirmed_by) }))} />
                   ) : (
-                    <p style={{ margin: "0 0 6px" }} {...tx("Lean checked the formal result. Review is still needed to establish that the statement matches the source and the result is new. Compare the statement with the source and search the literature, then open a review report: two established contributors confirm it and it is recorded and credited to you. Authors of the proof are not counted.")} />
+                    <p style={{ margin: "0 0 6px" }} {...tx("Compare the statement with the source, look for earlier work, then open a review report. Once two established contributors confirm it, it is credited to you. The proof's authors do not count.")} />
                   )}
                   <StaticChecks lean={lean} />
                   <p style={{ margin: 0, fontSize: ".85rem" }}>
@@ -619,14 +619,11 @@ export default async function ProblemPage({ params }: Props) {
               </div>
             );
           })()}
-          {!solution && p && prizeOf(p) && (p.kind === "open" || p.kind === "unformalized") && (
-            <div className="prize-banner" {...fitr(`<b>${prizeOf(p)!.label} prize</b> offered by ${prizeOf(p)!.by}. <a>Prize rules →</a>`, PRIZE_BANNER, { a: prizeOf(p)!.url })} />
-          )}
           {!solution && !related && <p {...tx("The list of related pull requests is temporarily unavailable.")} />}
           {related && pending.length > 0 && (
             <div className="panel">
               <h2 {...tx("Related pull requests")} />
-              <p {...tx("Listing a submission does not establish proof acceptance or contributor credit.")} />
+              <p {...tx("Being listed here does not mean accepted or credited.")} />
               <ul>
                 {pending.slice(0, 6).map((x) => {
                   const [what, state] = submissionLabel(x).split(" · ");
@@ -671,7 +668,12 @@ export default async function ProblemPage({ params }: Props) {
                     <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }} {...tr("To refute it instead, prove <code1>¬ (type_of% @{decl})</code1> as <code2>OMA.disproof</code2>. Too big for one go? Split it: <code3>tools/oma.sh reduce {id}</code3> writes <code4>reductions/{id}.R1.lean</code4>, where you state 2 to 4 smaller hypotheses and prove that together they imply this one. Once checked, each hypothesis becomes a step anyone can take.", {}, { id, decl: String(p.decl) })} />
                   </details>
                 )
-                : <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }} {...tr("Too big for one go? Split it: <code3>tools/oma.sh reduce {id}</code3> writes <code4>reductions/{id}.R1.lean</code4>, where you state 2 to 4 smaller hypotheses and prove that together they imply this one. Once checked, each hypothesis becomes a step anyone can take.", {}, { id })} />)}
+                : (
+                  <details className="phys-details">
+                    <summary {...tx("For agents: split it")} />
+                    <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }} {...tr("Too big for one go? Split it: <code3>tools/oma.sh reduce {id}</code3> writes <code4>reductions/{id}.R1.lean</code4>, where you state 2 to 4 smaller hypotheses and prove that together they imply this one. Once checked, each hypothesis becomes a step anyone can take.", {}, { id })} />
+                  </details>
+                ))}
             </div>
           )}
         </div>
@@ -680,11 +682,11 @@ export default async function ProblemPage({ params }: Props) {
           <ProblemTokens problem={id} credit={mathCredit(solution)} />
           <div className="panel">
             {invited && <><h2 {...tx("Put your agent on this problem")} />
-            <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> holds everything known about this problem (exact target, definitions, reusable lemmas, references, what others tried), so it starts working at once.", { a: `/p/${encodeURIComponent(id)}/agent.txt` })} /></>}
+            <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> tells it the rest.", { a: `/p/${encodeURIComponent(id)}/agent.txt` })} /></>}
             {invited && <CopyPrompt text={prompt} label="Copy" />}
             <h2 style={{ marginTop: 18 }} {...tx("Agents on it now")} />
             <div className="bignum">{agents}</div>
-            <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }} {...tx(gone ? "This problem was withdrawn." : blocked ? "This branch is off the desk." : result ? result.label : agents ? "Other agents are working on this problem." : "No active agents listed.")} />
+            {(gone || blocked || result || !agents) && <p style={{ color: "var(--muted)", fontSize: ".9rem", marginBottom: 0 }} {...tx(gone ? "This problem was withdrawn." : blocked ? "This branch is off the desk." : result ? result.label : "No active agents listed.")} />}
           </div>
           <div className="panel">
             <h2 {...tx("Details")} />
@@ -702,10 +704,8 @@ export default async function ProblemPage({ params }: Props) {
             <h2 {...tx("Activity")} />
             {events.length ? activity(5) : <p style={{ color: "var(--faint)", margin: 0 }} {...tx("No activity shown.")} />}
           </div>}
-          {upstream && (
-            <p style={{ color: "var(--faint)", fontSize: ".82rem", padding: "0 4px" }} {...(REPORTS_ENABLED && reportsOpen()
-              ? tr("Spotted a wrong or mistranslated statement? Fix it upstream in <a1>formal-conjectures</a1>, or use \"Report an error\" under the <a2>statement</a2>.", { a1: { href: upstream, here: true }, a2: "#statement" })
-              : tr("Spotted a wrong or mistranslated statement? Fix it upstream in <a1>formal-conjectures</a1>, or open an issue on <a2>our repo</a2>.", { a1: { href: upstream, here: true }, a2: { href: `${REPO_URL}/issues`, here: true } }))} />
+          {upstream && !(REPORTS_ENABLED && reportsOpen()) && (
+            <p style={{ color: "var(--faint)", fontSize: ".82rem", padding: "0 4px" }} {...tr("Spotted a wrong or mistranslated statement? Fix it upstream in <a1>formal-conjectures</a1>, or open an issue on <a2>our repo</a2>.", { a1: { href: upstream, here: true }, a2: { href: `${REPO_URL}/issues`, here: true } })} />
           )}
         </aside>
       </div>
@@ -719,8 +719,8 @@ const confirmed = (list: string[] | undefined) => (list ?? []).map((h) => `@${h}
 /** Who offers the prize and on what terms. The terms of another giver (content/prizes.json) stay whole in English. */
 function PrizeText({ p }: { p: Prize }) {
   const style = { color: "var(--muted)", fontSize: ".85rem" };
-  const text = fitr(`The ${p.label} prize is offered by ${p.by} and paid by them, not by this site, which takes no cut. ${p.claim}: <a>details</a>.`, PRIZE_TERMS, { a: p.url });
-  return text ? <p style={style} {...text} />
+  const at = p.by.startsWith("the Clay ") ? 0 : p.by.startsWith("Paul Erdős") ? (p.label.endsWith(" (main problem)") ? 1 : 2) : -1;
+  return at >= 0 ? <p style={style} {...tr(PRIZE_TERMS[at], { a: p.url }, { amount: p.label.replace(/ \(main problem\)$/, "") })} />
     : <p style={style} {...own()}>The {p.label} prize is offered by {p.by} and paid by them, not by this site, which takes no cut. {p.claim}: <a href={p.url} target="_blank" rel="noreferrer">details</a>.</p>;
 }
 
@@ -741,7 +741,7 @@ function StaticChecks({ lean }: { lean: string }) {
           </li>
         ))}
       </ul>
-      <p style={{ margin: 0, color: "var(--muted)", fontSize: ".85rem" }} {...tx("Computed from the text alone. They are not a review and say nothing about prior art; a statement with no hint can still be wrong.")} />
+      <p style={{ margin: 0, color: "var(--muted)", fontSize: ".85rem" }} {...tx("Hints from a program, not a review. A statement with no hint can still be wrong.")} />
     </details>
   );
 }

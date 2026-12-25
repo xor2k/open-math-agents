@@ -8,14 +8,14 @@ import { checkPath, longDay, missingFile, type CertSheet } from "@/lib/certsheet
 type Code = { seal: string; issued: string } | null;
 
 /** The notes (verdict below, missingFile, the certificate's own page). */
-const NOTES = [N("The records cannot be read right now"), N("This says nothing about the certificate. Try again in a few minutes."), N("This says nothing about {who} and {id}. Try again in a few minutes."), N("No such result in the site's records"), N("The site does not list this result for this person today. The records may have changed since, or the site never made this certificate. If the site has had trouble in the last hours, look again later."),
-  N("This code does not match the records"), N("Either the record changed since the certificate was made, or the site never made this code. Only what is below is what the site says. Compare the name, the problem and the words below with the certificate you were given. If they differ, the certificate was altered."),
+const NOTES = [N("The records cannot be read right now"), N("This says nothing about the certificate. Try again in a few minutes."), N("This says nothing about {who} and {id}. Try again in a few minutes."), N("No such result in the site's records"), N("The site does not list this result for this person today. The records may have changed, or the site never made this certificate. If the site has just had trouble, look again later."),
+  N("This code does not match the records"), N("The record changed since, or the site never made this code. Only what is below is what the site says. If the name, the problem or the words differ from your certificate, it was altered."),
   N("The status changed since this certificate was made"), N("The code matches the site's records today"),
   N("The accepted file is not in the repository today"), N("The accepted files are not in the repository today")];
 /** The day as the reader writes it. */
 const noteText = (text: string) => {
   const m = /^Certificate made on (\d+ [A-Z][a-z]+) (\d{4})\./.exec(text);
-  return m ? tx("Certificate made on {day} {year}. Compare the name, the problem and the words below with the certificate you were given. If they differ, the certificate was altered.", { day: new Date(`${m[1]} ${m[2]} UTC`).toISOString().slice(0, 10), year: m[2] }) : fit(text, NOTES);
+  return m ? tx("Certificate made on {day} {year}. If the name, the problem or the words below differ from yours, it was altered.", { day: new Date(`${m[1]} ${m[2]} UTC`).toISOString().slice(0, 10), year: m[2] }) : fit(text, NOTES);
 };
 /** One coloured note above a certificate. */
 export const CertNote = ({ tone, head, text }: { tone: string; head: string; text: string }) => <div className={`cert-verdict ${tone}`} role="status"><b {...fit(head, NOTES)} /><p {...noteText(text)} /></div>;
@@ -23,7 +23,7 @@ export const CertNote = ({ tone, head, text }: { tone: string; head: string; tex
 /** What the check page says first: does the printed code still stand for what the records say? */
 function verdict(read: SheetRead, code: Code, asked: boolean, check: CodeCheck | null): { tone: string; head: string; text: string } | null {
   if (read.state === "unavailable") return { tone: "warn", head: "The records cannot be read right now", text: "This says nothing about the certificate. Try again in a few minutes." };
-  if (read.state === "none") return { tone: "bad", head: "No such result in the site's records", text: "The site does not list this result for this person today. The records may have changed since, or the site never made this certificate. If the site has had trouble in the last hours, look again later." };
+  if (read.state === "none") return { tone: "bad", head: "No such result in the site's records", text: "The site does not list this result for this person today. The records may have changed, or the site never made this certificate. If the site has just had trouble, look again later." };
   if (read.gone.length) return missingFile(read.input, read.gone);
   if (!asked) return null;
   const compare = "Compare the name, the problem and the words below with the certificate you were given. If they differ, the certificate was altered.";

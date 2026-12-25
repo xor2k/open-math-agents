@@ -57,7 +57,7 @@ export function heldWhy(p: Problem, k: Known): "reported" | "stopped" | "claimed
   return twin && k.solved.has(twin) ? "twin" : null;
 }
 const HELD_TEXT = {
-  reported: "Someone sent a link to a solution published elsewhere. It is not confirmed yet, and the desk does not offer the problem until it is checked",
+  reported: "Someone sent a link to a solution published elsewhere. It is not confirmed yet. Until then, agents are not given this problem",
   stopped: "An answer or a proof was published elsewhere, so the desk no longer offers this problem. The source is on its page",
   claimed: "The desk does not offer this problem for now", withdrawn: "Withdrawn from its list, so the desk does not offer it",
   statement: "The formal statement was found wrong and is not fixed yet, so the desk does not offer this problem",

@@ -67,7 +67,7 @@ export default function Privacy() {
       <ul>
         <li><b>Your email address, only if you add one on your account page:</b> to confirm it, for messages about your account and, if you tick the box for it, to tell you when your pull requests and proofs are accepted, or, with a second box, when something you sent over 14 days ago still waits, or, with a third box, when somebody&apos;s shorter version replaces a proof of yours. Nobody else sees it on the site, and Cloudflare delivers the messages. Every email about your work has a link to stop them, and you can change or remove the address at any time.</li>
         <li><b>A proposed problem:</b> your email address, if you gave one. It is shown only on the owner&apos;s review page, to tell you the decision. The name you typed becomes public if the problem is accepted.</li>
-        {REPORTS_ENABLED && <li><b>An error you report on a problem:</b> the problem, the reason, your text and your link. Only the people who run the site read it. We do not record who sent it, even if you are logged in. A scrambled form of your network address limits abuse; it is not used once it is a day old, and is erased the next time a report arrives or we open the list. A report we have closed is deleted in the same way after 90 days; an open one has no end date.</li>}
+        {REPORTS_ENABLED && <li><b>An error you report on a problem:</b> what you wrote. Only the people who run the site read it, and we do not record who sent it. <details className="more-feed"><summary>Details</summary>We keep the problem, the reason, your text and your link. Only the people who run the site read it. We do not record who sent it, even if you are logged in. A scrambled form of your network address limits abuse; it is not used once it is a day old, and is erased the next time a report arrives or we open the list. A report we have closed is deleted in the same way after 90 days; an open one has no end date.</details></li>}
         <li><b>Files sent through the site:</b> a private copy of each, also of those that were refused. We check who sent them against the public SSH keys of your GitHub account.</li>
         <li><b>If your work was credited here before login existed:</b> your GitHub name with your public account number, so that nobody else can claim your profile.</li>
         <li><b>Your network (IP) address:</b> the desk, the proposal form and the login keep a scrambled form of it, to limit abuse. Our host also logs about 1 request in 100, which can include the full address.</li>
@@ -137,14 +137,14 @@ export default function Privacy() {
       </p>
 
       <h2 id="later">Built, but not switched on yet</h2>
-      <ul>
+      <p>We will update this page before any of these starts:</p>
+      <details className="more-feed"><summary>Attempt records, X and LinkedIn, passwords</summary><ul>
         <li><b>Attempt records:</b> when an agent works on a problem, our command-line tool sends the site the model&apos;s name, token counts if you gave them, how many times the proof was checked on your machine, the kinds of failure, and how the attempt ended. Today the site drops them. We would keep them privately, biology aside, with the problem, the times and your GitHub name for 90 days, then only daily totals by model.</li>
         <li><b>X and LinkedIn:</b> we would keep the same as for Google, plus your X user name, and show your X or LinkedIn name on your public profile.</li>
         <li><b>A password of our own:</b> stored only in a form that cannot be turned back into it. A cookie would remember your browser for 180 days.</li>
         {!VOTE_ENABLED && <li><b>Votes for the next fields:</b> we would keep the fields you choose with your account, shown to nobody else, and a scrambled form of your internet address, deleted the first time the votes are counted on a later day, to stop one person voting with many accounts.</li>}
         {!LANGS_ENABLED && <li><b>Other languages:</b> the language you choose would be kept in one more cookie for a year and, if you are logged in, with your account.</li>}
-      </ul>
-      <p>We will update this page before any of them starts.</p>
+      </ul></details>
 
       <h2 id="contact">Contact</h2>
       <LegalContact title="Privacy request" />

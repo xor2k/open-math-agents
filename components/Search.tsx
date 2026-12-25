@@ -165,7 +165,7 @@ export default function Search({ sources, fields, initial, counts, initialSource
               </tbody>
             </table>
           </div>
-          <p className="srcnote" {...tx("\"Solved here\": a proof checked by Lean on this site, including formalized known results and warm-ups. \"Open solved\": an open problem whose proof was accepted and whose formal statement was checked against the original. Proofs still being verified are not counted there. Click a source to list its solved problems, most famous first.")} />
+          <p className="srcnote" {...tx("\"Solved here\": Lean accepted a proof, known results included. \"Open solved\": open problems whose statement was checked too.")} />
         </details>
       )}
       {(loading || !failed || data.items.length > 0) && <div className="count" {...(loading ? tx("Searching…") : tx("{n} results", { n: data.total }))} />}

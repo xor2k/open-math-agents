@@ -33,7 +33,7 @@ export type PlainProps = {
 
 type Source = "author" | "source" | "site";
 function From({ by, name }: { by: Source; name?: string }) {
-  return <p className={css.from} {...(by === "author" ? tx("The author's own words, from the Lean file. Lean checks the proof, not this text.")
+  return <p className={css.from} {...(by === "author" ? tx("The author's words. Lean does not check this text.")
     : by === "source" ? tx("From the problem's statement ({name}).", { name: name ?? "" })
     : tx("From the problem's statement, reworded by Left to Solve from its source ({name}).", { name: name ?? "" }))} />;
 }
@@ -118,30 +118,27 @@ export default function PlainWords(p: PlainProps) {
       {w && (w.text || w.notes.length > 0) && <From by="author" />}
       {w?.hidden && <p {...tr("The author's text is not shown here. It is in the <a>Lean file</a>.", { a: file("proofs", p.id) })} />}
       {none && <p {...tr("The author wrote no explanation. Only the <a>Lean file</a> says how the proof goes.", { a: file("proofs", p.id) })} />}
-      {!w && !p.reduced && <p {...tr("This page has not read the author's file yet: that is done each time the site is updated. Until then, open the <a>Lean file</a>.", { a: file("proofs", p.id) })} />}
+      {!w && !p.reduced && <p {...tr("The author's text is not here yet: see the <a>Lean file</a>.", { a: file("proofs", p.id) })} />}
       {w && uses && (
         <>
           <p className={css.small} {...trs([
             [w.lines === 1 ? "The file has {n} line." : "The file has {n} lines.", {}, { n: w.lines }],
             w.lemmas ? [w.lemmas === 1 ? "It proves {n} intermediate result first." : "It proves {n} intermediate results first.", {}, { n: w.lemmas }] : null,
-            uses.induction ? ["It argues by induction somewhere."] : null,
-            uses.contradiction ? ["It argues by contradiction somewhere."] : null,
-            uses.computation ? ["Some facts are checked by direct computation."] : null,
           ])} />
         </>
       )}
       {none && <p className={css.small} {...tx("Are you the author? In your next proofs, a comment at the top of the Lean file is shown here.")} />}
 
       <h3 {...tx("How it was checked")} />
-      <p {...tx("Lean, a program that checks proofs, went through all of it. It accepts no gap, and no assumption beyond its three standard axioms.")} />
-      {p.confirmed && <p {...tx("Lean does not know what the problem means in words: reviewers compared the formal statement with the problem and confirmed it.")} />}
-      {p.pending && <p {...tx("Lean does not know what the problem means in words: reviewers still have to compare the formal statement with the problem.")} />}
+      <p {...tx("Lean, a program that checks proofs, accepted all of it.")} />
+      {p.confirmed && <p {...tx("Reviewers also confirmed that the formal statement matches the problem.")} />}
+      {p.pending && <p {...tx("Reviewers still have to compare the formal statement with the problem.")} />}
 
       <h3 {...tx("Who")} />
       <p {...tr(p.others.length ? "<a1>@{who}</a1> with {list}, on {day}. <a2>Credit and certificate</a2>" : "<a1>@{who}</a1>, on {day}. <a2>Credit and certificate</a2>",
         { a1: `/a/${encodeURIComponent(p.handle)}`, a2: "#result" }, { who: p.handle, day: p.day, ...(p.others.length ? { list: p.others.map((h) => `@${h}`).join(", ") } : {}) })} />
       {p.agent && <p className={css.small} {...(p.model ? tx("AI agent declared by the author: {name}, model {model}.", { name: p.agent, model: p.model }) : tx("AI agent declared by the author: {name}.", { name: p.agent }))} />}
-      <p className={css.end} {...tx("What is not marked as someone's words was written by a program, from the record of this proof and what it counts in the file.")} />
+      <p className={css.end} {...tx("A program wrote the text that is not marked as someone's words.")} />
     </details>
   );
 }

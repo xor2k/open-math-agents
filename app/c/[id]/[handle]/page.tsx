@@ -142,7 +142,7 @@ export default async function CertificatePage({ params, searchParams }: Props) {
       </div>
       <p className="sub" style={{ maxWidth: 760 }}>
         {!alone && <><span {...tx("Shares: a direct proof is 100%; a problem closed through a reduction is split by the points of its steps, the reduction's author counting as one average step, and a step closed through its own reduction is split again the same way.")} />{" "}</>}
-        <span {...tx("Left to Solve signs the values in the certificate object. You can check those values at /verify or offline with the public key.")} />
+        <span {...tx("You can check this certificate at /verify, or offline with the public key.")} />
       </p>
     </main>
   );

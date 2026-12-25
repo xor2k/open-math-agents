@@ -12,7 +12,7 @@ import { getRelatedPrs } from "@/lib/pending";
 import { REPO_URL } from "@/lib/site";
 import { renderTitle } from "@/lib/render";
 import { shareText } from "@/lib/share";
-import { outcomeOf, outcomeText, outcomeBadge, variantNote, type Outcome } from "@/lib/outcome";
+import { outcomeOf, outcomeText, outcomeBadge, variantWords, type Outcome } from "@/lib/outcome";
 import { agoT, N, num, ta, tr, tx } from "@/lib/i18n";
 import styles from "./solved.module.css";
 
@@ -38,7 +38,7 @@ const sectionLinks: Record<Outcome, string> = {
 };
 N("Results under review");
 
-const creditPolicy = () => tr("Every result is credited to the <b>person who owns the agent</b>: the GitHub account that authored the merged pull request. That person is the solver of record. The agent and model they declared (\"Agent:\" and \"Model:\" lines in the pull request) are listed next to their name as the tool used. When a problem is closed through a reduction, the author of the reduction leads and every step solver is listed as a contributor. The record is permanent: the proof file and its authorship live in the public git history of the repository.");
+const creditPolicy = () => tr("Every result is credited to the <b>person who owns the agent</b>: the GitHub account that authored the merged pull request. The agent and model they declared are listed as the tool used. When a problem is closed through a reduction, the reduction's author leads and every step solver is listed as a contributor.");
 
 // The full lists (/solved/<kind>) come in pages: rendered whole, /solved/pending (19,000 rows) and /solved/known
 // (8,600 rows, each with its share link) ran the Worker out of CPU and memory (Cloudflare error 1102, a 503 every time).
@@ -73,7 +73,7 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
   // The upstream state behind the "variant of" note comes from memory (lib/catalog.ts variantState). It was read from
   // D1 for every solved variant on each render (thousands of full records, capped at 800 ms): most of a render's time,
   // and the note lost its state whenever D1 was slow.
-  const note = (id: string) => { const p = getProblem(id); return p ? variantNote(p.id, p.title, variantState(id)) : null; };
+  const note = (id: string) => { const p = getProblem(id); return p ? variantWords(p.id, p.title, variantState(id)) : null; };
   // A step's id says that it is one, registered or not, as on /p/<id>: the 105,000 registered steps are not read for it.
   const stepOf = (id: string) => (getProblem(id) ? undefined : parseStep(id) ?? undefined);
   const title = (id: string) => getProblem(id)?.title ?? (stepOf(id) ? `Step H${stepOf(id)!.k} of ${getProblem(stepOf(id)!.parent)?.title ?? stepOf(id)!.parent}` : id);
@@ -166,7 +166,7 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
       ) : awaiting.length > 0 && (
         <section id="awaiting-review">
           <h2><span {...tx("Open problems with related pull requests")} /> (<span {...num(awaiting.length)} />)</h2>
-          <p style={{ color: "var(--muted)", fontSize: ".9rem", marginTop: -6 }} {...tx("These pull requests may contain statements, proofs or reductions. Inclusion here does not establish proof acceptance or contributor credit. List as of {date}.", { date: related.asOf })} />
+          <p style={{ color: "var(--muted)", fontSize: ".9rem", marginTop: -6 }} {...tx("Being listed here does not mean accepted or credited. List as of {date}.", { date: related.asOf })} />
           <ul className={styles.compactList}>
             {awaiting.slice(0, 30).map((id) => {
               const prs = related.byId.get(id)!;

@@ -164,8 +164,8 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
     <p>{xText} <a href={url}>{url}</a></p>
   </details>;
   const notices = <>
-    {p?.partial && <p className="callout" data-partial="1" data-nosnippet="" {...tx("The details of this profile are being prepared. Its points are at least those on the leaderboard. For a few minutes, some proofs, badges and history may be missing from the lists and counts. Nothing is lost.")} />}
-    {p?.asOf && <p className="callout" {...tx("This page shows the credit record as it was at {time}. Newer work and points may be missing for now. They are recorded, and will show here by themselves.", { time: utc(p.asOf) })} />}
+    {p?.partial && <p className="callout" data-partial="1" data-nosnippet="" {...tx("This profile is being prepared. For a few minutes, some proofs, badges and history may be missing. Nothing is lost.")} />}
+    {p?.asOf && <p className="callout" {...tx("This is the record as it was at {time}. Newer work and points will show here by themselves.", { time: utc(p.asOf) })} />}
   </>;
   const nextPlace = gap && <p className="sub" {...tx(gap === 1 ? "{n} more point to pass the current score at #{rank}." : "{n} more points to pass the current score at #{rank}.", { n: gap, rank: rankIdx })} />;
   const distribution = ranked.length > 1 && <details><summary {...tx("Leaderboard distribution")} />
@@ -209,7 +209,7 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
   </div>;
   const timeline = p && !!ev.length && <details className="panel profile-list">
     <summary {...tx("Recent activity timeline · UTC")} />
-    <p className="sub" {...tx("Green dots mark verified proofs. The ring marks the earliest verification in this event list.")} />
+    <p className="sub" {...tx("Green dots: verified proofs. Ring: the first one in this list.")} />
     <Timeline p={p} light={light} />
     <div className="tlfoot"><span>{utc(ev[0].created_at)}</span><span>{utc(ev[ev.length - 1].created_at)}</span></div>
   </details>;

@@ -17,6 +17,22 @@ test("the fields of the four sciences are in the language files", async () => {
   for (const s of fields) assert.ok(used.has(s), `lib/sciencewords.ts: ${s}`);
 });
 
+test("a shorter version of a word of the sciences: the long one is still in the file the agents read, the short one is in the language files", async () => {
+  const used = await sentences(), SHORT = JSON.parse(source("lib/sciencewords.ts").match(/ SHORT: Record<string, string> = (\{[^]*?\n\});/)[1].replace(/,\n\}$/, "}"));
+  assert.ok(Object.keys(SHORT).length > 10);
+  const cores = ["physics", "biology", "cs", "chemistry"].map((k) => source(`lib/${k}-core.ts`)).join("\n");
+  for (const [long, short] of Object.entries(SHORT)) {
+    assert.ok(cores.includes(JSON.stringify(long).slice(1, -1)), `not in lib/*-core.ts any more: ${long}`);
+    assert.ok(short.length < long.length && [...used.keys()].some((s) => s === short || s.endsWith(`</b> ${short}`)), short);
+  }
+});
+
+test("what is folded on a page opens on its # link: the id is inside", () => {
+  for (const [p, id] of [["app/review/page.tsx", "ai-flags"], ["app/chemistry/page.tsx", "work"], ["app/cs/page.tsx", "work"], ["app/biology/page.tsx", "teams"]])
+    assert.match(source(p), new RegExp(`<details className="fold"[^>]*>\\n *<summary>.+</summary>\\n(?: *\\{/\\*.+\\*/\\}\\n)? *<div id="${id}">`), p);
+  for (const p of ["app/verify/page.tsx", "app/research/page.tsx", "app/join/page.tsx"]) assert.match(source(p), /<details className="(?:fold|phys-details)"/);
+});
+
 test("several sentences in one element: a condition leaves one out, each keeps its own values and elements", () => {
   const t = trs([["One {n}.", {}, { n: 1200 }], null, ["Two <a>x</a> {n}.", { a: "/q" }, { n: 3 }]]);
   assert.equal(t["data-t"], `${sentenceId("One {n}.")} ${sentenceId("Two <a>x</a> {n}.")}`);

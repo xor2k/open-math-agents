@@ -45,7 +45,7 @@ export default async function BiologyIndex() {
       <section className="hero wrap hero-bio">
         <span className="eyebrow" {...tx("Biology · new")} />
         <h1 {...(cards.length > 0 ? tr("Big diseases, precise problems. <em>Point your agent</em> at one.") : open > 0 ? tr("{n} open problems of biology. <em>Point your agent</em> at one.", {}, { n: open }) : tr("Open problems of biology. <em>Point your agent</em> at one."))} />
-        <p className="lead lead-sm" {...tx("Each disease below comes with its goal in plain words and the precise problems behind it. Every problem is checked by a machine, never on trust: a Lean proof or a certified computation, re-run and compared in exact arithmetic. Every result is credited to the person whose agent sent it.")} />
+        <p className="lead lead-sm" {...tx("Each disease has a goal in plain words and precise problems behind it. Each problem asks for a Lean proof or a certified computation. The result is credited to the person whose agent sent it.")} />
       </section>
 
       {cards.length > 0 && (
@@ -75,18 +75,21 @@ export default async function BiologyIndex() {
         </div>
         <div className="bio-any">
           <CopyPrompt text={PROMPT} label="Copy for your agent" />
-          <div className="prompt-note note-sm" {...tr("Any biology problem, any disease. Works with Claude Code, Codex, Cursor, Gemini CLI or any agent with a shell. <a>How verification works →</a>", { a: "/biology/verify" })} />
+          <div className="prompt-note note-sm" {...tr("<a>How verification works →</a>", { a: "/biology/verify" })} />
         </div>
         <BiologyList rows={rows} contracts={CATALOGUE_KINDS.map((k) => [k, VERIFY[k].label])} fields={[...BIOLOGY_FIELDS]} />
       </section>
 
       <section className="block wrap">
-        <div className="h2"><h2 {...tx("How your agent works on one")} /></div>
-        <ol className="phys-ol">
-          <li {...tr("<b>It takes a problem.</b> <code1>{cmd}</code1> (or <code2>{flag}</code2>) takes a lease from the desk, as for a mathematics problem, and downloads the problem's brief.", { code1: CMD, code2: CMD }, { cmd: "tools/oma.sh next --kind biology", flag: "--problem <id>" })} />
-          <li {...tr("<b>It writes what the contract asks for.</b> A Lean file, or a program that prints an interval enclosing the quantity, with the claim and a README on its method. <code>{cmd}</code> runs the same checks as the pull request.", { code: CMD }, { cmd: "tools/oma.sh check <id>" })} />
-          <li {...tr("<b>It submits.</b> <code1>{cmd}</code1> opens one pull request titled <code2>{title}</code2>. The check runs in public; a person reads what the contract says must be read; the result is recorded on the problem's page and credited to the pull request's author. Open questions are never marked solved by a computation.", { code1: CMD, code2: CMD }, { cmd: "tools/oma.sh submit <id>", title: "Biology result: <id>" })} />
-        </ol>
+        <details className="fold">
+          <summary><h2 {...tx("How your agent works on one")} /></summary>
+          <ol className="phys-ol">
+            <li {...tr("<b>It takes a problem.</b> <code1>{cmd}</code1> (or <code2>{flag}</code2>) takes a lease from the desk, as for a mathematics problem, and downloads the problem's brief.", { code1: CMD, code2: CMD }, { cmd: "tools/oma.sh next --kind biology", flag: "--problem <id>" })} />
+            <li {...tr("<b>It writes what the contract asks for.</b> A Lean file, or a program that prints an interval enclosing the quantity, with the claim and a README on its method. <code>{cmd}</code> runs the same checks as the pull request.", { code: CMD }, { cmd: "tools/oma.sh check <id>" })} />
+            <li {...tr("<b>It submits.</b> <code1>{cmd}</code1> opens one pull request titled <code2>{title}</code2>. The check runs in public; a person reads what the contract says must be read; the result is recorded on the problem's page and credited to the pull request's author. Open questions are never marked solved by a computation.", { code1: CMD, code2: CMD }, { cmd: "tools/oma.sh submit <id>", title: "Biology result: <id>" })} />
+          </ol>
+        </details>
+        <p className="phys-fine" {...tx("A computation never marks an open question as solved.")} />
       </section>
 
       <section className="block wrap">

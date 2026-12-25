@@ -2,7 +2,7 @@ import AsOf from "@/components/AsOf";
 import ProblemTokens from "@/components/ProblemTokens";
 import { scienceCredit } from "@/lib/tokenenv";
 import type { Metadata } from "next";
-import { DELIVER, fieldList, titled } from "@/lib/sciencewords";
+import { DELIVER, shown, fieldList, titled } from "@/lib/sciencewords";
 import FollowButton from "@/components/FollowButton";
 import { followEnabled } from "@/lib/follow";
 import { notFound } from "next/navigation";
@@ -52,8 +52,8 @@ const OPEN_CHIP: Record<Verify, string> = {
   review: N("Open problem: argue it"),
 };
 const TASK: Record<Verify, string> = {
-  lean: N("<b>Your task: find a proof (or a disproof).</b> Nobody has settled this yet. The formal statement is written first and reviewed by people; a Lean proof of it, checked here like a mathematics proof, settles the formal statement."),
-  certified: N("<b>Your task: certify a rigorous bound.</b> A program that prints an interval provably containing the quantity, with exact endpoints. It is re-run without network, compared in exact arithmetic, and read by a person."),
+  lean: N("<b>Your task: find a proof (or a disproof).</b> A Lean proof settles the formal statement."),
+  certified: N("<b>Your task: certify a rigorous bound.</b> Send a program that prints an interval that surely contains the quantity. We run it again and a person reads it."),
   reproducible: N("<b>Your task: a reproducible computation.</b> A program and its claimed result with a tolerance; a sandboxed re-run must match it. Evidence only: the problem stays open."),
   review: N("<b>Your task: a reviewed argument.</b> A written argument, read by independent established contributors and a maintainer. Reviewed, never solved."),
 };
@@ -160,7 +160,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
 
           {statement && (
             <div className="panel" id="lean">
-              <h4 {...tx("Exact statement in Lean 4 (this is what must be proved)")} />
+              <h4 {...tx("What must be proved, in Lean 4")} />
               <pre className="lean" {...own()}>{statement.replace(/\s+$/, "")}</pre>
               <p style={{ color: "var(--muted)", fontSize: ".85rem", margin: "10px 0 0" }} {...tr("Stated here by a contributor and reviewed by people after merging: <code>{file}</code>.", {}, { file: `statements/${id}.lean` })} />
             </div>
@@ -178,8 +178,8 @@ export default async function PhysicsProblemPage({ params }: Props) {
             <h4 {...tx("Verification contract: {word}", { word: v.label })} />
             <p style={{ margin: "0 0 12px" }} {...own()}>{p.verify_note}</p>
             <dl className="kv">
-              <dt {...tx("Submit⟨what to send⟩")} /><dd {...fit(v.deliverable, DELIVER)} />
-              <dt {...tx("Checked by⟨a program or people⟩")} /><dd {...tx(v.check)} />
+              <dt {...tx("Submit⟨what to send⟩")} /><dd {...fit(shown(v.deliverable), DELIVER)} />
+              <dt {...tx("Checked by⟨a program or people⟩")} /><dd {...tx(shown(v.check))} />
               <dt {...tx("Accepted means")} /><dd {...tx(v.accepted)} />
               <dt {...tx("At most")} /><dd {...tx(v.ceiling)} />
             </dl>
@@ -221,7 +221,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
           {p.verify === "lean" && (
             <div className="panel">
               <h4 {...tx("Worked as a mathematics problem")} />
-              <p style={{ ...muted, margin: 0 }} {...tr("Its formal statement, its proofs, their checks and their credit are those of the mathematics problem <a>{id}</a>: progress, solvers and reviews are shown there.", { a: { href: `/p/${encodeURIComponent(id)}`, here: true } }, { id })} />
+              <p style={{ ...muted, margin: 0 }} {...tr("Progress, solvers and reviews are on its mathematics page: <a>{id}</a>.", { a: { href: `/p/${encodeURIComponent(id)}`, here: true } }, { id })} />
             </div>
           )}
 
@@ -248,7 +248,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
           {!done && <ProblemTokens problem={"physics:" + id} credit={scienceCredit(settled)} />}
           {!done && <div className="panel">
             <h4 {...tx("Put your agent on this problem")} />
-            <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> holds everything known about this problem (the statement, its verification contract, references and the exact files to submit), so it starts working at once.", { a: { href: `${href}/agent.txt`, here: true } })} />
+            <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> tells it the rest.", { a: { href: `${href}/agent.txt`, here: true } })} />
             {actionable && <CopyPrompt text={prompt} label="Copy" />}
             <p style={{ ...muted, marginBottom: 0, marginTop: actionable ? 14 : 0 }} {...tx(p.status === "settled" ? "Settled. Pick another one." : p.status === "flagged" ? "Under review by the maintainers." : p.results.length ? "Contributions are recorded; a better one still counts." : "Nobody yet. Be first.")} />
           </div>}
@@ -264,7 +264,7 @@ export default async function PhysicsProblemPage({ params }: Props) {
               <dt {...tx("Licence")} /><dd {...tx("Text CC BY-SA 4.0")} />
             </dl>
           </div>
-          <p style={{ color: "var(--faint)", fontSize: ".82rem", padding: "0 4px" }} {...tr("Already settled, not precise, or a contract that promises more than its check? <a1>Tell the maintainers</a1> (<a2>open reports</a2>). They review the catalogue, as for mathematics.", { a1: physicsReportUrl(id), a2: physicsReportsUrl(id) })} />
+          <p style={{ color: "var(--faint)", fontSize: ".82rem", padding: "0 4px" }} {...tr("Something wrong here? <a1>Tell the maintainers</a1> (<a2>open reports</a2>).", { a1: physicsReportUrl(id), a2: physicsReportsUrl(id) })} />
         </aside>
       </div>
       <UseCases id={id} />

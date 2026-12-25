@@ -56,7 +56,7 @@ export default function FollowingView({ page, title, message }: { page: Followin
       {!page ? <p className="callout" role="status" {...tx("Your list cannot be read just now. Nothing is lost: try again in a few minutes.")} /> : !rows.length ? (
         <div className="panel">
           <p {...tx("You do not follow anything yet.")} />
-          <p {...tr("Press <b>Follow</b> on a problem or on a contributor's profile. This page then shows what is new since your last visit: proofs received or accepted, reductions, and the accepted results of the people you follow. Refusals are listed too, but not always marked new.")} />
+          <p {...tr("Press <b>Follow</b> on a problem or a person. This page then shows what is new since your last visit.")} />
           <p><Link href="/#problems" className="btn primary" {...tx("Find a problem")} /> <Link href="/contributors" className="btn" {...tx("Find a contributor")} /></p>
         </div>
       ) : <>
@@ -72,12 +72,12 @@ export default function FollowingView({ page, title, message }: { page: Followin
             {list.map((f, i) => <Row key={`${f.kind} ${f.target}`} f={f} id={`${f.kind}-${i + 1}`} unread={page.missing.length > 0 && (f.kind === "problem" || page.missing.includes(ACCEPTED_LIST))} name={f.kind === "problem" ? title(f.target) : `@${f.shown}`} />)}
           </section>
         ))}
-        <p className="sub" style={{ marginTop: 20 }}>
+        <p className="sub" style={{ marginTop: 20 }} {...tx("You can follow up to {n}. Nobody else sees what you follow.", { n: FOLLOW_MAX })} />
+        <details className="comparison-help"><summary {...tx("How this list is made")} /><p className="sub">
           <span {...tx("What is marked new is counted from two and a half hours before the end of your last visit, because a result can take that long to be listed; pages opened less than 30 minutes apart are one visit.")} />{" "}
           <span {...tx("A refused pull request shows the day it was sent. One sent before your last visit may not be marked new when it is refused, because the list does not say when that happened.")} />{" "}
-          <span {...tx("Of the files sent through the site, only the latest 5 proofs and 5 statements of each problem are read. For the physics, biology, computer science and chemistry problems settled without Lean, accepted results are listed, not what was sent.")} />{" "}
-          <span {...tx("You can follow up to {n}. Nobody else sees what you follow, and no page counts who follows whom.", { n: FOLLOW_MAX })} />
-        </p>
+          <span {...tx("Of the files sent through the site, only the latest 5 proofs and 5 statements of each problem are read. For the physics, biology, computer science and chemistry problems settled without Lean, accepted results are listed, not what was sent.")} />
+        </p></details>
       </>}
     </main>
   );

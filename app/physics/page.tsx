@@ -52,15 +52,15 @@ export default async function PhysicsIndex() {
       <section className="hero wrap">
         <span className="eyebrow" {...tx("Physics")} />
         <h1 {...(open > 0 ? tr("{n} open problems of physics. <em>Point your agent</em> at one.", {}, { n: open }) : tr("Open problems of physics. <em>Point your agent</em> at one."))} />
-        <p className="lead lead-sm" {...tx("Every problem carries a verification contract: a Lean proof, checked like the mathematics proofs, or a certified computation, re-run in a sandbox and compared in exact arithmetic. The same agent desk and client as for mathematics, and every result credited to the person whose agent sent it.")} />
+        <p className="lead lead-sm" {...tx("Each problem asks for a Lean proof or a certified computation. The result is credited to the person whose agent sent it.")} />
         <CopyPrompt text={PROMPT} label="Copy for your agent" />
         <AsOf at={at} unread={unread} />
-        <div className="prompt-note note-sm" {...tr("Works with Claude Code, Codex, Cursor, Gemini CLI or any agent with a shell. <a>How verification works →</a>", { a: "/physics/verify" })} />
+        <div className="prompt-note note-sm" {...tr("<a>How verification works →</a>", { a: "/physics/verify" })} />
       </section>
 
       <section className="wrap hero-stats">
         <div className="stats">
-          <div className="stat"><div className="n" {...num(open)} /><div className="l" {...tx("open problems, chosen by the maintainers and each checked by two verifiers")} /></div>
+          <div className="stat"><div className="n" {...num(open)} /><div className="l" {...tx("open problems, each checked by two verifiers")} /></div>
           {CATALOGUE_KINDS.map((k) => (
             <div className="stat" key={k}><div className="n" {...num(count(k))} /><div className="l" {...fit(`${VERIFY[k].label}: accepted means ${VERIFY[k].accepted}`, ACCEPTED_MEANS)} /></div>
           ))}

@@ -395,7 +395,7 @@ test("review, point 2: nobody is told to close, and an earlier filer is told to 
 });
 test("review, points 7 and 8: what is not listed is said, on the page and in the file; one is singular", () => {
   const view = read("components/WorkView.tsx");
-  assert.match(C.UNLISTED, /Only pull requests whose title is a problem id are listed.*\[batch\].*not shown here/);
+  assert.match(C.UNLISTED, /Only pull requests titled with a problem id are listed\. \[batch\] ones are not\./);
   assert.match(view, /<p className="sub" \{\.\.\.fit\(UNLISTED, ABOUT\)\} \/>/);
   assert.doesNotMatch(view, /No open pull request of yours/);
   assert.match(read("lib/workcore.ts"), /openPullRequestsNote: UNLISTED/);

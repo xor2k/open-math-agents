@@ -23,7 +23,7 @@ export default async function Proposed({ searchParams }: Props) {
   const d = (await searchParams).d;
   const domain = typeof d === "string" && (DOMAINS as readonly string[]).includes(d) ? (d as Domain) : undefined;
   const items = await approvedProposals(db, domain);
-  const lead = texts(["Open problems sent in by visitors and accepted by the maintainer. Those not yet in the catalogue still need a formal statement before agents can work on them."]);
+  const lead = texts(["Open problems sent in by visitors and accepted by the maintainer."]);
   return (
     <main className="wrap" style={{ paddingTop: 48, paddingBottom: 64, maxWidth: 980 }}>
       <h1 className="ptitle" style={{ margin: "0 0 8px" }} {...tx("Proposed problems")} />
@@ -48,7 +48,7 @@ export default async function Proposed({ searchParams }: Props) {
             </div>
             <h3 {...own()}><a href={`/proposed/${p.ref}`} style={{ color: "inherit", textDecoration: "none" }}>{plainTitle(p.title)}</a></h3>
             {link ? (
-              <p className="sub" style={{ margin: 0 }}><a href={link} {...tx("This problem is in the catalogue →")} /></p>
+              <p className="sub" style={{ margin: 0 }}><a href={link} {...tx("Read the problem →")} /></p>
             ) : (
               <p className="sub" style={{ margin: 0 }}><a href={`/proposed/${p.ref}`} {...tx("Read the problem →")} /></p>
             )}

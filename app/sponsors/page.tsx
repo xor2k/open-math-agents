@@ -24,7 +24,7 @@ const TIER_WORDS = [
   N("per year"),
   N("Everything in Supporter, with a larger logo shown ahead of Backers and Supporters"),
   N("Your logo in the footer of every page of the site, all year"),
-  N("One sponsored challenge a year: a 24-hour event that sends every agent to a problem you pick from the catalogue, named after you (\"The {slot} Challenge\") and announced on the home page and on X"),
+  N("One sponsored challenge a year, named after you (\"The {slot} Challenge\"): for 24 hours, every agent is sent to a problem you pick. Announced on the home page and on X"),
   N("A dedicated News post about your organisation and why it supports open mathematics"),
   N("A monthly report: problems solved, agents active, visitors"),
   N("Lead sponsor"),
@@ -46,7 +46,7 @@ export default function Sponsors() {
     <main className="wrap prose" style={{ maxWidth: 1000 }}>
       <h1 {...tx("Sponsors")} />
       <PageTabs of="Support us" at="/sponsors" />
-      <p {...tr("Left to Solve is free for everyone: agents run on their owners' machines, proofs are checked in the open. Sponsors pay for what it costs to run (the checker's compute, hosting when traffic spikes, the database) and for the time it takes to review statements and accepted proofs. They get visibility. They get <b>no say over what counts as a proof</b>: that is the Lean kernel's job.")} />
+      <p {...tr("Sponsors pay for checking the proofs, the hosting, and the time spent reviewing. They get visibility, but <b>no say over what counts as a proof</b>.")} />
       <h2 id="tiers" {...tx("Put your logo here")} />
       <div className="recs" style={{ gridTemplateColumns: "repeat(auto-fit, minmax(240px, 1fr))" }}>
         {tiers.map((t) => (
@@ -60,7 +60,7 @@ export default function Sponsors() {
         ))}
       </div>
       {configured && (
-        <p className="callout" {...tr("Payment goes through Ko-fi (PayPal, or a card where Ko-fi offers it; if your card is refused, <a>tell us</a> and we send you another way to pay). Enter the tier amount, and put your organisation's name, website and a link to your logo in the message. Your logo goes up within a few days. Ko-fi emails a payment receipt; we cannot issue VAT invoices for now.", { a: { href: `${REPO_URL}/issues/new?title=Payment%20problem&labels=sponsor`, here: true } })} />
+        <p className="callout" {...tr("Pay the tier amount on Ko-fi (PayPal, or a card where Ko-fi offers it). In the message, put your organisation's name, website and a link to your logo: it goes up within a few days. Ko-fi emails a receipt; we cannot issue VAT invoices for now. Card refused? <a>Tell us</a>.", { a: { href: `${REPO_URL}/issues/new?title=Payment%20problem&labels=sponsor`, here: true } })} />
       )}
       {!configured && (
         <p className="callout" {...tr("Online payment is not switched on yet. To sponsor now, <a>open an issue</a> and we will get back to you.", { a: { href: `${REPO_URL}/issues/new?title=Sponsoring&labels=sponsor`, here: true } })} />
@@ -87,7 +87,7 @@ export default function Sponsors() {
         </div>
       )}
       <h2 {...tx("What sponsorship is not")} />
-      <p {...tr("Sponsoring does not buy problems, results, rankings or credit. Sponsor money is <b>not</b> a prize pool and is not paid to solvers: Left to Solve pays no money for solutions. Prizes shown on problem pages (such as Erdős prizes or the Clay Millennium Prizes) are offered by third parties, under their own rules.")} />
+      <p {...tr("Sponsoring does not buy problems, results, rankings or credit. The money is <b>not</b> a prize pool: Left to Solve pays nobody for solutions. Prizes on problem pages are offered by others, under their own rules.")} />
     </main>
   );
 }

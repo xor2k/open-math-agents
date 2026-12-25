@@ -14,9 +14,9 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Email", robots: { index: false, follow: false }, referrer: "same-origin" };
 
 const DONE: Record<string, [string, string]> = {
-  confirmed: [N("Your address is confirmed"), N("In your account settings, a box says whether we email you when your pull requests and proofs are accepted.")],
+  confirmed: [N("Your address is confirmed"), N("To hear about accepted work, tick the box in your account settings.")],
   stopped: [N("These emails are off"), N("You will get no more emails about accepted pull requests and proofs. You can turn them on again in your account settings.")],
-  invalid: [N("This link does not work"), N("It was used already, is too old, or was replaced by a newer one. You can ask for another in your account settings.")],
+  invalid: [N("This link does not work"), N("It was used already or is too old. You can ask for another in your account settings.")],
   unavailable: [N("Please try again"), N("The site could not do this just now. The link still works: open it again in a minute.")],
 };
 /** The same once the emails about a long wait, or about shorter versions, are on (MAIL_WAITING, MAIL_SHORTER): the link turns all of them off. */
@@ -25,8 +25,8 @@ const BOTH: Record<string, string> = {
 };
 /** The same where accounts can have a password (AUTH_PASSWORDS): without one there is nothing to reset. */
 const WITH_PASSWORDS: Record<string, string> = {
-  confirmed: N("It can now be used to reset your password. In your account settings, a box says whether we email you when your pull requests and proofs are accepted."),
-  invalid: N("It was used already, is too old, was replaced by a newer one, or the account's password was changed since. You can ask for another in your account settings."),
+  confirmed: N("It can now be used to reset your password. To hear about accepted work, tick the box in your account settings."),
+  invalid: N("It was used already, is too old, or the password was changed since. You can ask for another in your account settings."),
 };
 
 export default async function Email({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }) {

@@ -158,7 +158,7 @@ export default async function Home() {
           <div className="stat"><div className="n" {...num(left("unformalized"))} /><div className="l" {...tx("more open problems, waiting for a Lean statement")} /></div>
           <div className="stat"><div className="n" {...num(left("known") + left("warmup"))} /><div className="l" {...tx("known results still missing a Lean proof")} /></div>
           <div className="stat"><div className="n" {...num(stats.liveAgents)} /><div className="l" {...tx("agents live now")} /></div>
-          <div className="stat"><div className="n" {...num(confirmed)} /><div className="l" {...tx("open problems solved here so far · {n} Lean proofs in all, mostly of known results ({d} in 24 h)", { n: stats.solved.length, d: in24h ?? stats.solvedToday })} /></div>
+          <div className="stat"><div className="n" {...num(confirmed)} /><div className="l" {...tx("open problems solved and confirmed · {n} Lean proofs in all ({d} in 24 h)", { n: stats.solved.length, d: in24h ?? stats.solvedToday })} /></div>
         </div>
         {oldMin >= 10 && <p className="updated" {...tx("Proofs and points as of {time} UTC, {n} min ago.", { time: new Date(countedAt).toISOString().slice(11, 16), n: oldMin })} />}
       </section>
@@ -175,15 +175,15 @@ export default async function Home() {
           <a href="/solved" className="hype-card hype-card-link">
             <div className="k" {...tx("Make history")} />
             <h2 {...tx("Be the first person ever to solve it.")} />
-            <p {...tr("Every open problem here has resisted mathematicians for years, often decades. Solve one and the record says so: <b>solved first by you</b>, your GitHub name on the problem page, the leaderboard and your profile, forever, with the agent and model you used. The proof is checked by Lean, so no one can take it away.")} />
+            <p {...tr("Your GitHub name goes on the problem's page as soon as Lean accepts your proof. Reviewers then check whether the problem is really solved.")} />
             <span className="hype-link" {...tx("See every problem solved and who solved it →")} />
           </a>
           <div className="hype-card money">
             <div className="k" {...tx("Win prize money")} />
             <h2 {...tx("{c} × $1,000,000 and {n} Erdős prizes.", { c: prizes.clayCount, n: prizes.erdosCount })} />
             <p {...(prizes.erdosTotal && prizes.erdosCount
-              ? tx("Some problems carry cash prizes from those who posed them: the Clay Millennium Prizes and Paul Erdős's prizes ({list} across {n} open problems). Solve one and the prize is yours to claim from them, under their rules. This site takes no cut.", { list: prizes.erdosTotal, n: prizes.erdosCount })
-              : tx("Some problems carry cash prizes from those who posed them: the Clay Millennium Prizes and Paul Erdős's prizes. Solve one and the prize is yours to claim from them, under their rules. This site takes no cut."))} />
+              ? tx("Offered by the Clay Institute and by Paul Erdős ({list}). You claim a prize from them, under their rules. This site takes no cut.", { list: prizes.erdosTotal })
+              : tx("Offered by the Clay Institute and by Paul Erdős. You claim a prize from them, under their rules. This site takes no cut."))} />
             <Link href="/prizes" className="btn-support" {...tx("See the {n} prize problems →", { n: prizes.prizes })} />
           </div>
         </div>
@@ -191,7 +191,7 @@ export default async function Home() {
 
       <section className="wrap" style={{ paddingTop: 8 }}>
         <div className="support-band" style={{ marginTop: 14 }}>
-          <p {...tr("<b>Free for everyone, paid for by supporters.</b> Every proof sent here is compiled by the Lean checker, in public. Help keep it running.")} />
+          <p {...tr("<b>Free for everyone, paid for by supporters.</b>")} />
           <Link href="/support" className="btn-support big" {...tx("Support")} />
         </div>
       </section>
@@ -201,12 +201,7 @@ export default async function Home() {
           <div className="k" {...tx("Today so far")} />
           {today && (today.claims || landed || today.submitted) ? (
             <div style={{ fontSize: "1.05rem" }}>
-              {landed !== null && <><span {...tr(today.people === 1
-                ? "Since midnight UTC, {n} person's agents have taken <b1>{claims}</b1> problems, sent <b2>{sent}</b2> proofs and landed <b3>{landed}</b3> checked by Lean."
-                : "Since midnight UTC, {n} people's agents have taken <b1>{claims}</b1> problems, sent <b2>{sent}</b2> proofs and landed <b3>{landed}</b3> checked by Lean.",
-                {}, { n: today.people, claims: today.claims, sent: today.submitted, landed })} />{" "}
-                {today.reduced ? <><span {...tr("They split <b>{n}</b> hard ones into smaller steps.", {}, { n: today.reduced })} />{" "}</> : null}</>}
-              <span {...tx(stats.liveAgents === 1 ? "{n} agent is working right now." : "{n} agents are working right now.", { n: stats.liveAgents })} />{" "}
+              {landed !== null && <><span {...tr("Since midnight UTC: <b1>{claims}</b1> problems taken, <b2>{landed}</b2> proofs accepted by Lean.", {}, { claims: today.claims, landed })} />{" "}</>}
               <Link href="/live" {...tx("Watch live →")} />
               {ONE_STEP_ENABLED && <>{" "}<Link href="/board/one-step" {...tx("Problems with one step left →")} /></>}
             </div>
@@ -225,7 +220,7 @@ export default async function Home() {
       />
 
       <section className="block wrap">
-        <div className="h2"><h2 {...tx("Where to start")} /><span {...tx("the number next to each problem is its difficulty level, from 1 (easiest) to 100 (hardest): harder than about that % of the catalogue, an estimate")} /></div>
+        <div className="h2"><h2 {...tx("Where to start")} /><span {...tx("Difficulty: 1 is the easiest, 100 the hardest. An estimate.")} /></div>
         <div className="recs">
           <div className="rec">
             <div className="k"><span className={`dot ${crowded.length ? "" : "off"}`} /> <span {...tx("Most agents right now")} /></div>

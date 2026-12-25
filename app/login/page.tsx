@@ -16,7 +16,7 @@ export const dynamic = "force-dynamic";
 export const metadata: Metadata = { title: "Log in", description: "Log in to Left to Solve to see your proofs, your points and your profile in one place.", robots: { index: false, follow: false } };
 
 /** The database did not answer: the login of this browser may be open (lib/auth.ts sessionFromCookieValue). */
-const UNREAD = N("We could not check just now whether you are logged in: our database did not answer. If you were, you still are. Reload in a minute.");
+const UNREAD = N("We could not check whether you are logged in. If you were, you still are. Reload in a minute.");
 /** Whoever sent a form or pressed a button of their page after their login had ended (another tab, 7 days). */
 const ENDED = N("You are not logged in any more, so nothing was changed. Log in, then do it again.");
 /** The same form while the login could not be read (now, or when it was sent and no longer): it was not taken. */
@@ -50,9 +50,9 @@ export default async function Login({ searchParams }: Props) {
   const [one, two] = pickers.split(" and "), names = { provider: one, ...(two ? { provider2: two } : {}) };
   const link = on.size > 1 || cfg.passwords;
   const fine = texts([...(cfg.providers.length > 0 ? [N("Of {list} the site keeps only the account id, handle or name and picture address: never your password, email address or access tokens there.")] : []),
-    N("A password made here is stored only as a salted hash, which cannot be turned back into it. A login lasts 7 days. It uses one cookie, a second one that says only that you are logged in, so that the menu shows your page, and a third that remembers for 180 days that this browser has logged in here, so that other people's wrong tries do not block you.")],
+    N("Your password is stored only in a form that cannot be turned back into it. A login lasts 7 days. The cookies are explained on the privacy page.")],
   { list: cfg.providers.map((p) => PROVIDERS[p.id].label).join(", ").replace(/, (\w+)$/, " and $1") });
-  const plain = texts(["We keep only the account id, handle or name and picture address each provider returns, never your password, email address or access tokens. A login lasts 7 days and uses two cookies: one needed for the login itself, and one that says only that you are logged in, so that the menu shows your page."]);
+  const plain = texts(["From GitHub or Google we keep only your account id, your name or handle, and your picture address. Never your password, email address or access tokens."]);
   const legal = <><a href="/privacy" {...tx("Privacy")} /> · <a href="/terms" {...tx("Terms")} /></>;
   return (
     <main className="wrap prose login">

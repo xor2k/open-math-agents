@@ -81,7 +81,8 @@ test("the page: a sentence with the real figures, the lines without a model, and
   assert.match(h, /No model declared/); assert.match(h, /Not counted for a lab/);
   assert.match(h, /href="\/live\/labs\?by=week"/); assert.match(h, /aria-current="true"[^>]*>Open problems solved/);
   assert.match(h, /None yet: Alibaba \(Qwen\)\./);
-  assert.match(h, /href="\/labs"/);
+  assert.match(h, /Open problems, statement being checked<\/th><th[^>]*>Known results<\/th>/); assert.match(h, /Steps of larger proofs<\/th>/); // the columns of the older table of /labs
+  assert.doesNotMatch(h, /href="\/labs"/);
   assert.doesNotMatch(h, /The Council/); // a contributor's own words are not on the page
 });
 test("two labs with the same number: no lab is named first", () => {

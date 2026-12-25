@@ -122,12 +122,12 @@ export default function CompareView({ c, at }: { c: Comparison; at: number }) {
   return (
     <>
       {c.of === "models" && <div className="callout cmp-note">
-        <p {...tx("This is not a test of the models. The model is the one each contributor declared in the “Model:” line of the pull request; nobody checks it. People choose the model, the problems and the budget, and failed attempts are not counted. A higher line does not mean a better model.")} />
+        <p {...tx("This is not a test of the models. Each contributor says which model they used, and nobody checks it. Failed attempts are not counted.")} />
         {(c.a.few || c.b.few) && <p {...tx("“Too few to compare”: fewer than {n} proofs. Such figures can change a lot in a day.", { n: FEW })} />}
       </div>}
       <Table head={N("In all")} heads={heads} rows={rows} />
       <p className="cmp-small"><span {...tx("Figures of {day}, {time} UTC.", { day: day.slice(0, 10), time: day.slice(11, 16) })} />{" "}
-        {c.of === "people" ? <span {...tx("They come from the two profiles and can be a few minutes behind them. People begin on different days and have different means: this describes work done here, not the person.")} />
+        {c.of === "people" ? <span {...tx("Figures can be a few minutes old. They describe work done here, not the person.")} />
           : <span {...tr("They are those of the <a>table of all models</a>. Points and ranks belong to people, not to models.", { a: "/contributors?window=models" })} />}{" "}
         <span {...tx("Average difficulty: the level from 1 to 100 shown on every problem. The steps of larger proofs have none.")} /></p>
       <div className="profile-share"><CopyPrompt text={`${SITE}${addressOf(c.of, a.name, b.name)}`} label={N("Copy link")} /></div>

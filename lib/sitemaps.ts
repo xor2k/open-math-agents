@@ -43,7 +43,6 @@ function pageEntries(): SitemapEntry[] {
     { url: `${SITE}/live/labs`, changefreq: "hourly", priority: 0.6 },
     ...["status", "queue"].map((p) => ({ url: `${SITE}/live/${p}`, changefreq: "always" as const, priority: 0.4 })),
     ...["countries", "tokens"].map((p) => ({ url: `${SITE}/live/${p}`, changefreq: "daily" as const, priority: 0.4 })),
-    { url: `${SITE}/labs`, changefreq: "hourly", priority: 0.5 },
     { url: `${SITE}/contributors`, changefreq: "hourly", priority: 0.6 },
     { url: `${SITE}/contributors/hardest`, changefreq: "hourly", priority: 0.5 },
     { url: `${SITE}/graveyard`, changefreq: "hourly", priority: 0.4 },

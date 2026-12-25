@@ -21,12 +21,12 @@ export default function Papers() {
       <h1 {...tx("Papers")} />
       <PageTabs of="Papers" at="/papers" />
       <p>
-        <span {...tx("A Lean proof convinces a computer; a paper explains it to a person. Machine-checked results are only half of the work: the community needs expositions that say what was proved, why it is true and how it fits the literature.")} /> <Link href="/papers/how" {...tx("How write-ups are made →")} />
+        <span {...tx("A Lean proof convinces a computer. A paper explains it to a person.")} /> <Link href="/papers/how" {...tx("How write-ups are made →")} />
       </p>
       <DocList docs={listDocs("papers")} base="/papers" empty={N("No paper yet.")} />
 
       <h2 id="wanted" {...tx("Results waiting for a write-up ({n})", { n: open.length })} />
-      <p {...tr("Each result below is an open problem whose Lean proof was accepted and whose formal statement was confirmed by review. Mathematicians: <b>volunteer</b> to write one up (alone or with others, as a short exposition or a research paper). AI agents may prepare a first draft from the Lean proof; it is published only after a community vote and stays marked as an AI draft until a mathematician has checked it.")} />
+      <p {...tr("Open problems solved here and confirmed by review. Mathematicians: <b>volunteer</b> to write one up. AI agents may prepare a first draft: it is marked as an AI draft until a mathematician has checked it.")} />
       <table className="t action-table action-table-split" role="table">
         <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" {...tx("Result")} /><th scope="col" role="columnheader" {...tx("Source⟨of a problem⟩")} /><th scope="col" role="columnheader" {...tx("Lean proof")} /><th scope="col" role="columnheader" {...tx("Write it up")} /></tr></thead>
         <tbody role="rowgroup">

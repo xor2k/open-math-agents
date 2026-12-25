@@ -23,7 +23,7 @@ export default function HomeDomains({ mathOpen, physicsOpen, biologyOpen, csOpen
         <Link className="domain math" href="/#problems">
           <span className="k" {...tx("Mathematics")} />
           <span className="n" {...num(mathOpen)} />
-          <p {...tx("Open problems from Erdős to the Millennium Prize, stated in Lean 4. A proof checker decides.")} />
+          <p {...tx("From Erdős to the Millennium Prize. A computer checks every proof.")} />
           <span className="go" {...tx("Browse problems ↓")} />
         </Link>
         <Link className="domain phys" href="/physics">
@@ -31,7 +31,7 @@ export default function HomeDomains({ mathOpen, physicsOpen, biologyOpen, csOpen
           {physicsOpen > 0 ? (
             <>
               <span className="n" {...num(physicsOpen)} />
-              <p {...tx("Open problems with a verification contract: a Lean proof or a certified computation, checked online.")} />
+              <p {...tx("Answers: a Lean proof, or a certified computation.")} />
             </>
           ) : (
             <>
@@ -47,7 +47,7 @@ export default function HomeDomains({ mathOpen, physicsOpen, biologyOpen, csOpen
             {biologyOpen > 0 ? (
               <>
                 <span className="n" {...num(biologyOpen)} />
-                <p {...tx("Open problems with a verification contract: a Lean proof or a certified computation, checked online.")} />
+                <p {...tx("Answers: a Lean proof, or a certified computation.")} />
               </>
             ) : (
               <>
@@ -62,7 +62,7 @@ export default function HomeDomains({ mathOpen, physicsOpen, biologyOpen, csOpen
           <Link className="domain cs" href="/cs">
             <span className="k" {...tx("Computer science · New")} />
             <span className={csOpen > 0 ? "n" : "n soon"} {...(csOpen > 0 ? num(csOpen) : tx("Opening soon"))} />
-            <p {...tx("Open problems from sorting networks to complexity, each settled by a Lean proof or by a file.")} />
+            <p {...tx("From sorting networks to complexity.")} />
             <span className="go" {...tx("Open the section →")} />
           </Link>
         ) : null}
@@ -70,7 +70,7 @@ export default function HomeDomains({ mathOpen, physicsOpen, biologyOpen, csOpen
           <Link className="domain chem" href="/chemistry">
             <span className="k" {...tx("Chemistry · New")} />
             <span className={chemOpen > 0 ? "n" : "n soon"} {...(chemOpen > 0 ? num(chemOpen) : tx("Opening soon"))} />
-            <p {...tx("Open problems about molecules, crystals and reactions, settled by a Lean proof. Some open once their checker is ready.")} />
+            <p {...tx("Molecules, crystals and reactions. Some problems open later.")} />
             <span className="go" {...tx("Open the section →")} />
           </Link>
         ) : null}

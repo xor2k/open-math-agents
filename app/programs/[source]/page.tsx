@@ -52,7 +52,7 @@ export default async function Program({ params }: Props) {
   for (const s of solved) {
     if (!byId.has(s.problem_id)) continue;
     recent.push(s);
-    if (recent.length === 8) break;
+    if (recent.length === 3) break;
   }
   const latest = texts(["Latest:"]);
   return (
@@ -62,7 +62,7 @@ export default async function Program({ params }: Props) {
       {/* (neither list is ever empty: without one the figures below would say that nothing was solved here) */}
       <AsOf at={asOf} unread={deskOnline && (!own || !stats.solved.length)} />
       <div className="kpis">
-        <div className="kpi"><div className="n" {...num(ps.length)} /><div className="l" {...tx("targets")} /></div>
+        <div className="kpi"><div className="n" {...num(ps.length)} /><div className="l" {...tx("problems⟨on the Board⟩")} /></div>
         <div className="kpi"><div className="n" {...num(t.left.open)} /><div className="l" {...tx("open, stated in Lean")} /></div>
         {counts.unformalized > 0 && <div className="kpi"><div className="n" {...num(t.left.unformalized)} /><div className="l" {...tx("open, not yet in Lean")} /></div>}
         <div className="kpi"><div className="n" {...num(t.left.known + t.left.warmup)} /><div className="l" {...tx("known, needing a proof")} /></div>

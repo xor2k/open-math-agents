@@ -164,8 +164,8 @@ export function Submissions({ ctx, feed, proofs, partial }: { ctx: Context; feed
         : tx("no time estimate (fewer than 6 verdicts in the last hour)"))} /> · </>}
         <a href={`/api/pending?handle=${encodeURIComponent(h)}`}><span {...tx("Recent status JSON")} /></a></p>
       <details><summary {...tx("How to read these counts")} />
-        <p {...tx("Sent means the desk recorded a submission. The checker refreshes roughly every 15 minutes. A completed check may still need a verdict. A merged PR can contain several proofs, statements or reductions. Each verified proof has its own points record below.")} />
-        <p {...tx("Counts reflect available records. Closed, unmerged PRs can disappear from the recent history. The JSON feed lists up to 40 recent records.")} />
+        <p {...tx("Sent: the desk recorded it. A check that is done may still wait for a verdict. One merged pull request can hold several results. Each proof has its own points, listed below.")} />
+        <p {...tx("Closed pull requests that were not merged can disappear from this list.")} />
       </details>
     </section>
   );
@@ -177,7 +177,7 @@ export function Proofs({ ctx, proofs, badge, title }: { ctx: Context; proofs: Pr
   return (
     <section id="proofs" className="panel profile-list">
       <h2 {...tx("Lean proofs & credits")} />
-      <p className="sub" {...tx("Newest first · Lean verified each proof. An open problem counts as solved once its statement is confirmed.")} />
+      <p className="sub" {...tx("Newest first. An open problem counts as solved once its statement is confirmed.")} />
       {!proofs.length ? <p {...tx("No checked proof yet.")} /> : <>
         {controls}
         {page.rows.map(s => {
@@ -231,7 +231,7 @@ export function Activity({ ctx, rows, title }: { ctx: Context; rows: Profile["ev
   return (
     <section id="activity" className="panel profile-list">
       <h2 {...tx("Recent activity")} />
-      <p className="sub" {...tr("Filters count recent desk events. Pages group them by problem, latest first. See <a>Submissions</a> for merge status.", { a: ctx.pages.tab ? profileHref(ctx.h, { tab: "submissions" }, "submissions") : "#submissions" })} />
+      <p className="sub" {...tr("Grouped by problem, latest first. See <a>Submissions</a> for what was merged.", { a: ctx.pages.tab ? profileHref(ctx.h, { tab: "submissions" }, "submissions") : "#submissions" })} />
       {controls}
       {page.rows.map(group => {
         const latest = group[0], id = latest.problem_id;
@@ -254,8 +254,8 @@ export function OtherPrs({ ctx, feed }: { ctx: Context; feed: OthersFeed }) {
     <section id="notes" className="panel profile-list">
       <h2 {...tx("Proposals and notes")} />
       <p className="sub" {...tx(feed.rows.length >= OTHERS_PER_AUTHOR
-        ? "Open pull requests that are not the proof of one problem: problem proposals, research notes and batches. Merged research notes stay listed. Newest first, the latest {n}."
-        : "Open pull requests that are not the proof of one problem: problem proposals, research notes and batches. Merged research notes stay listed. Newest first.", { n: OTHERS_PER_AUTHOR })} />
+        ? "Problem proposals, research notes and batches. The latest {n}."
+        : "Problem proposals, research notes and batches. Newest first.", { n: OTHERS_PER_AUTHOR })} />
       {controls}
       {page.rows.map(p => <div className="history-row" key={p.pr}>
         <span className="chk" {...fit(OTHER_LABELS[p.kind], KINDS)} />

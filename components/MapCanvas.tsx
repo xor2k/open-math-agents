@@ -121,7 +121,7 @@ function Chart({ rows, sources, titles, compact }: { rows: Row[]; sources: strin
         <span {...harder.mark}><span className="light-only" {...tx("Darker⟨squares⟩")} /><span className="dark-only" {...tx("Brighter⟨squares⟩")} />{` ${harder.text[0]}`}</span>
       </div>
       <div ref={wrap} className="map-chart">
-        <canvas className="mapcv" ref={ref} {...ta("aria-label", "Problem squares by front. Switch to List to browse with a keyboard.")}
+        <canvas className="mapcv" ref={ref} {...ta("aria-label", "Problem squares, by list of problems. Switch to the List view to browse with a keyboard.")}
           onMouseMove={(event) => { if (!compact) setHover(at(event) ?? null); }}
           onMouseLeave={() => setHover(null)}
           onClick={(event) => {
@@ -234,11 +234,11 @@ export default function MapCanvas() {
           setQuery(e.target.value);
           setListLimit(LIST_PAGE);
         }} />}
-        <select className="select" {...ta("aria-label", "Front")} value={source} onChange={(e) => {
+        <select className="select" {...ta("aria-label", "List⟨of problems⟩")} value={source} onChange={(e) => {
           setSource(e.target.value);
           resetPages();
         }}>
-          <option value="" {...tx("All fronts")} />
+          <option value="" {...tx("All lists")} />
           {data?.sources.map((name, index) => <option key={name} value={index}>{name}</option>)}
         </select>
       </div>
@@ -282,9 +282,9 @@ export default function MapCanvas() {
               <button className="btn" type="button" disabled={(mapPage + 1) * MAP_PAGE >= filtered.length} onClick={() => setMapPage(mapPage + 1)} {...tx("Next")} />
             </div>
           )}
-          {compact && <p className="sub" {...tx("Choose a front to narrow the map. Tap a square to preview a problem.")} />}
+          {compact && <p className="sub" {...tx("Choose a list to narrow the map. Tap a square to preview a problem.")} />}
           {chartRows.length ? <Chart key={`${source}:${filter}:${mapPage}:${compact}`} rows={chartRows} sources={data.sources} titles={titles} compact={Boolean(compact)} />
-            : <p className="callout" {...tx("No problems match this front and type.")} />}
+            : <p className="callout" {...tx("No problems match this list and type.")} />}
         </>
       )}
     </div>

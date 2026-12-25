@@ -97,7 +97,7 @@ const fixSay = (s: Submission): Say => (s.reason ? { why: [], time: "Waiting for
   : { why: ["Refused. The merger's comment on ", { t: `PR #${s.pr}`, href: s.url ?? "" }, " says why."], time: "Waiting for you, if that is something to fix", range: null });
 
 /** What the page and the file say of the pull requests they cannot show. */
-export const UNLISTED = "Only pull requests whose title is a problem id are listed. Others, such as [batch] ones, are not shown here even when they are open.";
+export const UNLISTED = "Only pull requests titled with a problem id are listed. [batch] ones are not.";
 
 /** Open pull requests with their group, wait and line: first in line first, the others newest first. Only those the published list still has. */
 export function waitingOf(items: Submission[], c: WaitCtx): Waiting[] {

@@ -65,12 +65,12 @@ const pages = (dir = "app", at = "") => readdirSync(new URL(`../${dir}`, import.
 /** The pages that are neither in a menu nor in a row of tabs, and a file with their link. A new page: put it in one of the three. */
 const ELSEWHERE = {
   "/": "app/layout.tsx", "/about": "app/layout.tsx", "/faq": "app/layout.tsx", "/privacy": "app/layout.tsx", "/terms": "app/layout.tsx",
-  "/track": "app/live/queue/page.tsx", "/contributors/hardest": "app/contributors/page.tsx", "/review": "app/contributors/page.tsx", "/labs": "components/LabsHow.tsx", "/compare": "components/WeekRanks.tsx", "/verify": "components/Credit.tsx",
+  "/track": "app/live/queue/page.tsx", "/live/tokens": "components/ProblemTokens.tsx", "/contributors/hardest": "app/contributors/page.tsx", "/review": "app/contributors/page.tsx", "/compare": "components/WeekRanks.tsx", "/verify": "components/Credit.tsx",
   "/vote": "components/VoteHome.tsx", "/submit": "components/SubmitBand.tsx", "/proposed": "components/SubmitBand.tsx", "/propose": "app/papers/how/page.tsx",
   "/biology/challenges": "app/biology/page.tsx", "/biology/verify": "app/biology/page.tsx", "/physics/verify": "app/physics/page.tsx",
   "/login": "components/Nav.tsx", "/login/forgot": "app/login/page.tsx", "/account/work": "components/Nav.tsx", "/account": "components/Nav.tsx", "/account/following": "components/WorkView.tsx",
 };
-const UNLINKED = ["/account/settings", "/account/email", "/login/reset", "/owner/proposals", "/owner/reports", "/owner/attempts"]; // from a message, a redirect, or for the owner alone
+const UNLINKED = ["/account/settings", "/account/email", "/login/reset", "/owner/proposals", "/owner/reports", "/owner/attempts", "/labs"]; // from a message, a redirect, or for the owner alone
 
 test("every page is in a menu, in a row of tabs, or linked from the page named here", () => {
   const all = pages();

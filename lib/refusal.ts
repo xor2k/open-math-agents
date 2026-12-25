@@ -21,7 +21,7 @@ const NOTHING = N("Nothing to fix. Take another problem.");
 const AGAIN = N("Send it again.");
 const MESSAGE = N("Change what the checker's message names, then send it again.");
 const NEEDS = N("What it depends on is not merged");
-const OURS = N("The check stopped on our side. That does not say that the file is wrong.");
+const OURS = N("The check stopped on our side. Your file was not judged.");
 const LIGHTER = N("Send it again. If it stops again, split the heavy part into smaller lemmas.");
 /** It stopped at every one of its tries: the same file again would stop again. */
 const everyTry = (_: unknown, all: string) => (/^the checks failed /.test(all) ? { next: N("Split the heavy part into smaller lemmas, then send it again.") } : null);
@@ -33,17 +33,17 @@ export const replaceAt = (cur: number) => Math.min(Math.floor((cur * 95) / 100),
 const RULES: Rule[] = [
   // --- on our side (before the others: some of these messages begin with another reason and end with this one) ---
   { key: "waited", ours: true, re: /^(?!does not compile: )(?:kept since \d|the push to main (?:failed|was refused) with this file alone|.*\((?:kept since \d|the push has failed (?:since \d|with this file alone)|refused with this file alone \d)[^()]*: rejected, so it holds no place|the (?:checking server|run's deadline) .*\(waited a week\)$|a prerequisite of it (?:on main is not the one|reached main after))/,
-    title: N("Not merged in time"), say: N("It waited too long on our side and lost its place. That does not say that the file is wrong."), next: AGAIN },
+    title: N("Not merged in time"), say: N("It waited too long on our side. Your file was not judged."), next: AGAIN },
   { key: "memory", ours: true, re: /^(?:the checks failed \d+ times: )?checker (?:produced no verdict: out of memory|infrastructure: Lean ran out of memory)/, title: N("Our machine ran out of memory"), say: OURS, next: LIGHTER, more: everyTry },
   { key: "timeout", ours: true, re: /^(?:the checks failed \d+ times: )?(?:timeout\b|lint took more than )/,
-    title: N("Its check ran out of time"), say: N("Our time limit stopped it. That does not say that the file is wrong."), next: N("Make it faster for Lean to check, then send it again.") },
+    title: N("Its check ran out of time"), say: N("Our time limit stopped it. Your file was not judged."), next: N("Make it faster for Lean to check, then send it again.") },
   { key: "stopped", ours: true, re: /^(?:the checks failed \d+ times: )?does not compile \(exit \d+/, title: N("The check stopped before its end"), say: OURS, next: LIGHTER, more: everyTry },
   { key: "no-verdict", ours: true, re: /^(?:the checks failed \d+ times\b|(?:the )?checker (?:produced|printed) no verdict|no verdict\b|fault\b|parity:|leanfast:|server: |axiom audit (?:failed|returned|:)|unreadable verdict|unknown verdict|could not (?:read|build|prepare|verify) )/,
     title: N("Our checker gave no verdict"), say: OURS, next: AGAIN },
   { key: "copy", ours: true, re: /^the content does not match its receipt/, title: N("The copy we stored did not match"), say: N("The fault is on our side, not in the file."), next: AGAIN },
 
   // --- something was merged or sent before ---
-  { key: "other-version", re: /^already on main \(a different version\)/, title: N("Already merged in another version"), say: N("A statement or reduction with this name is merged, and a second one is not taken."), next: N("Nothing to fix. Build on the merged one.") },
+  { key: "other-version", re: /^already on main \(a different version\)/, title: N("Already merged in another version"), say: N("One with this name is already merged. We do not take a second one."), next: N("Nothing to fix. Build on the merged one.") },
   { key: "nothing-new", re: /^already on main: this pull request changes nothing/, title: N("Nothing new in it"), say: N("Everything in this pull request is already merged."), next: NOTHING },
   { key: "merged", re: /^already on main(?:: |$)|^already_on_main$|^landed on main from another pull request/, title: N("Already merged"), say: N("A file for this was already merged when its turn came."), next: NOTHING },
   { key: "shorter-first", re: /^a shorter proof was merged first/, title: N("A shorter proof was merged first"), say: N("While this one waited, a proof at least as short was merged."), next: NOTHING },
@@ -62,10 +62,10 @@ const RULES: Rule[] = [
 
   // --- what it needs ---
   { key: "flagged", re: /^its statement is flagged|^a proof of a flagged statement|^flagged_in_review\b|^statement_under_review\b/,
-    title: N("The problem's statement is in doubt"), say: N("The statement is marked for review, and its proofs wait until that ends. That says nothing against this proof."), next: N("Send it again once the mark is gone.") },
+    title: N("The problem's statement is in doubt"), say: N("The statement is under review. Its proofs wait until that ends."), next: N("Send it again once the mark is gone.") },
   { key: "early", re: /^filed (?:early\b|before its )/, title: N("Sent too early"), say: N("It arrived before the statement or reduction it needs was merged."), next: N("Once that one is merged, send this again as a new one."),
     more: (_, all) => (/send it again now that it is$/.test(all) ? { next: AGAIN } : null) },
-  { key: "needs-refused", re: /^its prerequisite \S+ in this claim was not merged/, title: NEEDS, say: N("It came with a statement or reduction that was not merged."), next: N("Look at that file first. Once a version of it is merged, check that this one fits it, then send this again.") },
+  { key: "needs-refused", re: /^its prerequisite \S+ in this claim was not merged/, title: NEEDS, say: N("It came with a statement or reduction that was not merged."), next: N("Wait until a version of that file is merged. Check that this one fits it, then send it again.") },
   { key: "needs", re: /^its (?:prerequisite )?\S+ (?:is not on main yet|waits\b|was credited at the checking server)|^\S+ has no Lean statement yet: send |^a step needs its reduction merged first/,
     title: NEEDS, say: N("It needs a statement or reduction that was not merged yet."), next: N("Wait until that one is merged, then send this again.") },
   { key: "no-name", fix: true, re: /^unknown (?:problem or step id|reduction target) |^reductions\/\S+ does not declare H/, title: N("No problem has this name"), say: N("The checker found no problem or step with this name."), next: N("Check the name. A step must also wait until its reduction is merged.") },

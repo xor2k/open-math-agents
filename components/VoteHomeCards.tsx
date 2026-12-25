@@ -120,7 +120,7 @@ export default function VoteHomeCards({ first, open, all }: { first: Card[]; ope
       <p className="vh-n" aria-live={acted ? "polite" : "off"}>
         {say ? <span role="alert" {...tx(say === "full" ? FULL : VOTE_ERRORS[say])} />
           : <>{open && <><span {...(mine ? left(VOTES_EACH - used) : tx("You have {n} votes, and you can move them at any time.", { n: VOTES_EACH }))} />{" "}</>}
-            <span {...tx(saved ? SAVED : totals && !rows?.length ? "No votes counted yet: yours can be the first." : "Three other fields appear at your next visit.")} /></>}
+            {saved || (totals && !rows?.length) ? <span {...tx(saved ? SAVED : "No votes counted yet: yours can be the first.")} /> : null}</>}
         {" "}<a href="/vote" className={say === "full" ? "show" : undefined} {...tx("See all {n} →", { n: all })} />
       </p>
     </>

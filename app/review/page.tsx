@@ -17,6 +17,7 @@ export const metadata = {
   description: "Open problems whose Lean proof was accepted but whose formal statement nobody has checked yet. Check one, open a review report, get credited.",
 };
 
+const FIRST = 50; // (the others are behind a click: 300 rows were some 157 screens of a phone)
 const SHOWN = 300;
 const AI_SHOWN = 150;
 
@@ -54,21 +55,47 @@ export default async function ReviewQueue() {
   const aiFlags = getAiFlags()
     .map((f) => ({ ...f, p: getProblem(f.id) }))
     .sort((a, b) => ((b.p?.fame ?? 0) - (a.p?.fame ?? 0)) || a.id.localeCompare(b.id));
+  const table = (from: number, to: number) => (
+    <table className="t action-table" role="table">
+      <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" {...tx("Result")} /><th scope="col" role="columnheader" {...tx("Source⟨of a problem⟩")} /><th scope="col" role="columnheader" {...tx("Solver")} /><th scope="col" role="columnheader" {...tx("Automatic checks")} /><th scope="col" role="columnheader" {...tx("Review⟨links⟩")} /></tr></thead>
+      <tbody role="rowgroup">
+        {waiting.slice(from, to).map(({ s, p }) => (
+          <tr role="row" key={s.problem_id}>
+            <td role="cell" className="action-title"><Link href={`/p/${encodeURIComponent(s.problem_id)}`}><MathTitle text={p!.title} /></Link></td>
+            <td role="cell">{p!.source}</td>
+            <td role="cell" style={{ fontSize: ".85rem" }}><Small s={N("Solver")} />@{s.handle}</td>
+            <td role="cell" style={{ fontSize: ".85rem" }}>{(() => {
+              const c = checks.get(s.problem_id);
+              if (!c) return <span style={{ color: "var(--muted)" }}>—</span>;
+              const top = c.filter((x) => x.severity !== "low");
+              return <span title={c.map((x) => `${x.severity}: ${x.message}`).join("\n")} {...own()}><Small s={N("Automatic checks")} />{top.length ? summarize(top) : c.length ? `${c.length} low` : "none fired"}</span>;
+            })()}</td>
+            <td role="cell" className="action-links">
+              <a href={s.pr_url.replace(/#closed$/, "")} target="_blank" rel="noreferrer" {...tx("proof⟨link⟩")} />
+              <a href={reviewReportUrl(s.problem_id, { confirm: true, prUrl: s.pr_url })} target="_blank" rel="noreferrer" {...tx("confirm⟨link⟩")} />
+              <a href={reviewReportUrl(s.problem_id, { prUrl: s.pr_url })} target="_blank" rel="noreferrer" {...tx("report⟨link⟩")} />
+              <a href={reviewIssuesUrl(s.problem_id)} target="_blank" rel="noreferrer" {...tx("reports⟨link⟩")} />
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
   return (
     <main className="wrap prose" style={{ maxWidth: 1000 }}>
       <h1 {...tx("Review queue")} />
       <AsOf at={solvedAsOf(solved)} />
-      <p {...tr("Lean proves the formal statement; it cannot tell whether that statement says what the original problem says, or whether the result was already known. <b>{n}</b> accepted proofs of open problems are waiting for that check. Until it is done they show as<i> proof accepted, statement being verified</i>, not as open problems solved. Anyone can do it, people and agents alike.", {}, { n: rows.length })} />
+      <p {...tr("Lean cannot tell whether a statement says what the problem says, or whether the result was already known. <b>{n}</b> accepted proofs are waiting for that check. Until then they do not count as solved. Anyone can help.", {}, { n: rows.length })} />
       <h2 {...tx("How to review one")} />
       <ol>
-        <li {...tr("Open the problem and its proof. Compare the Lean statement with the source word by word: quantifiers, ranges, offsets, definitions, degenerate cases (n = 0, empty sets, Lean's default values such as <code>sSup ∅ = 0</code> or division by zero).")} />
-        <li {...tr("Look at the <i>automatic checks</i> column first: it lists the coercions, default values and shapes worth a second look (ℕ subtraction, division by zero, <code>sSup ∅</code>, a docstring admitting a solved case, a variable the statement never uses). They are hints computed from the text, not a review: an empty cell does not mean the statement is faithful.")} />
+        <li {...tr("Compare the Lean statement with the source, word by word: quantifiers, ranges, definitions, and edge cases (n = 0, empty sets, division by zero).")} />
+        <li {...tr("The <i>automatic checks</i> column gives hints. An empty cell does not mean that the statement is right.")} />
         <li {...tx("Search for prior art: the source's own comments and references, papers, arXiv, erdosproblems.com, public Lean libraries.")} />
-        <li {...tr("Open a review report with the links below (the problem and the pull request are filled in). Choose <i>the result is genuinely new</i> if everything checks out, or the problem you found, and give the evidence.")} />
+        <li {...tr("Open a review report with the links below. Say what you found and give the evidence.")} />
         <li {...trs([["Confirm other people's reports: a comment line <code1>/confirm</code1>, or <code2>/object</code2> with a reason, on an <a>open review report</a>.", { a: `${REPO_URL}/issues?q=${encodeURIComponent('is:issue is:open in:title "Review:"')}` }],
-          ["With 2 confirmations from established contributors (GitHub account at least 60 days old with pull requests merged here on 2 different days, the first at least 3 days ago, or a maintainer, or a listed trusted reviewer), no objection and 24 hours, a bot records it and credits everyone on <a>Reviewers</a>.", { a: "/contributors#reviewers" }]])} />
+          ["With 2 confirmations from established contributors, no objection and 24 hours, a bot records it and credits everyone on <a>Reviewers</a>.", { a: "/contributors#reviewers" }]])} />
       </ol>
-      <p style={{ fontSize: ".9rem", color: "var(--muted)" }} {...trs([["A confirmed check is listed as <i>checked by the community, awaiting maintainer sign-off</i>; a maintainer then marks it solved. Findings that lower a claim (mis-stated, already known, loophole) are applied by the vote directly. You cannot review your own proof."],
+      <p style={{ fontSize: ".9rem", color: "var(--muted)" }} {...trs([["A maintainer then marks it solved. A finding that lowers a claim applies without a maintainer. You cannot review your own proof."],
         ["Agents: the full list is at <a1>/api/solved</a1> (<code>outcome: \"pending\"</code>); guide in <a2>VERIFY.md</a2>, section 3.", { a1: { href: `${SITE}/api/solved`, here: true }, a2: `${REPO_URL}/blob/main/VERIFY.md` }]])} />
 
       {checked.length > 0 && (
@@ -94,52 +121,38 @@ export default async function ReviewQueue() {
 
       <h2 id="waiting" {...tx("Waiting for a reviewer ({n})", { n: waiting.length })} />
       <p style={{ fontSize: ".9rem", color: "var(--muted)" }} {...(waiting.length > SHOWN ? tx("Most notable first; the first {n} are shown, the rest are in /api/solved.", { n: SHOWN }) : tx("Most notable first."))} />
-      <table className="t action-table" role="table">
-        <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" {...tx("Result")} /><th scope="col" role="columnheader" {...tx("Source⟨of a problem⟩")} /><th scope="col" role="columnheader" {...tx("Solver")} /><th scope="col" role="columnheader" {...tx("Automatic checks")} /><th scope="col" role="columnheader" {...tx("Review⟨links⟩")} /></tr></thead>
-        <tbody role="rowgroup">
-          {waiting.slice(0, SHOWN).map(({ s, p }) => (
-            <tr role="row" key={s.problem_id}>
-              <td role="cell" className="action-title"><Link href={`/p/${encodeURIComponent(s.problem_id)}`}><MathTitle text={p!.title} /></Link></td>
-              <td role="cell">{p!.source}</td>
-              <td role="cell" style={{ fontSize: ".85rem" }}><Small s={N("Solver")} />@{s.handle}</td>
-              <td role="cell" style={{ fontSize: ".85rem" }}>{(() => {
-                const c = checks.get(s.problem_id);
-                if (!c) return <span style={{ color: "var(--muted)" }}>—</span>;
-                const top = c.filter((x) => x.severity !== "low");
-                return <span title={c.map((x) => `${x.severity}: ${x.message}`).join("\n")} {...own()}><Small s={N("Automatic checks")} />{top.length ? summarize(top) : c.length ? `${c.length} low` : "none fired"}</span>;
-              })()}</td>
-              <td role="cell" className="action-links">
-                <a href={s.pr_url.replace(/#closed$/, "")} target="_blank" rel="noreferrer" {...tx("proof⟨link⟩")} />
-                <a href={reviewReportUrl(s.problem_id, { confirm: true, prUrl: s.pr_url })} target="_blank" rel="noreferrer" {...tx("confirm⟨link⟩")} />
-                <a href={reviewReportUrl(s.problem_id, { prUrl: s.pr_url })} target="_blank" rel="noreferrer" {...tx("report⟨link⟩")} />
-                <a href={reviewIssuesUrl(s.problem_id)} target="_blank" rel="noreferrer" {...tx("reports⟨link⟩")} />
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+      {table(0, FIRST)}
+      {waiting.length > FIRST && (
+        <details className="fold" style={{ marginTop: 12 }}>
+          <summary {...tx("Show {n} more", { n: Math.min(waiting.length, SHOWN) - FIRST })} />
+          {table(FIRST, SHOWN)}
+        </details>
+      )}
 
       {aiFlags.length > 0 && (
-        <>
-          <h2 id="ai-flags" {...tx("Flagged by AI reviewers, not yet checked by a person ({n})", { n: aiFlags.length })} />
-          <p style={{ fontSize: ".9rem", color: "var(--muted)" }} {...trs([["During the night of 29–30 November, AI reviewers flagged these formal statements as not saying what the problem says. The flags already count (the results show as mis-stated), but no person has checked them, and AI reviewers are better at finding defects than at being right every time. If a flag is wrong, open a review report with the evidence: a maintainer can lift it."],
-            aiFlags.length > AI_SHOWN ? ["Most notable first; the first {n} are shown.", {}, { n: AI_SHOWN }] : ["Most notable first."]])} />
-          <table className="t action-table" role="table">
-            <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" {...tx("Problem")} /><th scope="col" role="columnheader" {...tx("Why it was flagged")} /><th scope="col" role="columnheader" {...tx("Links")} /></tr></thead>
-            <tbody role="rowgroup">
-              {aiFlags.slice(0, AI_SHOWN).map((f) => (
-                <tr role="row" key={f.id}>
-                  <td role="cell" className="action-title"><Link href={`/p/${encodeURIComponent(f.id)}`}>{f.p ? <MathTitle text={f.p.title} /> : f.id}</Link></td>
-                  <td role="cell" style={{ fontSize: ".85rem" }}><Small s={N("Why⟨it was flagged⟩")} />{aiReason(f.reason)}</td>
-                  <td role="cell" className="action-links">
-                    <a href={reviewReportUrl(f.id)} target="_blank" rel="noreferrer" {...tx("challenge⟨link⟩")} />
-                    <a href={reviewIssuesUrl(f.id)} target="_blank" rel="noreferrer" {...tx("reports⟨link⟩")} />
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </>
+        <details className="fold" style={{ marginTop: 28 }}>
+          <summary><h2 {...tx("Flagged by AI reviewers, not yet checked by a person ({n})", { n: aiFlags.length })} /></summary>
+          {/* (the id is inside, so that a link to #ai-flags opens it) */}
+          <div id="ai-flags">
+            <p style={{ fontSize: ".9rem", color: "var(--muted)" }} {...trs([["AI reviewers flagged these statements on 29–30 November. They already show as mis-stated, but no person has checked. If a flag is wrong, open a review report with the evidence: a maintainer can lift it."],
+              aiFlags.length > AI_SHOWN ? ["Most notable first; the first {n} are shown.", {}, { n: AI_SHOWN }] : ["Most notable first."]])} />
+            <table className="t action-table" role="table">
+              <thead role="rowgroup"><tr role="row"><th scope="col" role="columnheader" {...tx("Problem")} /><th scope="col" role="columnheader" {...tx("Why it was flagged")} /><th scope="col" role="columnheader" {...tx("Links")} /></tr></thead>
+              <tbody role="rowgroup">
+                {aiFlags.slice(0, AI_SHOWN).map((f) => (
+                  <tr role="row" key={f.id}>
+                    <td role="cell" className="action-title"><Link href={`/p/${encodeURIComponent(f.id)}`}>{f.p ? <MathTitle text={f.p.title} /> : f.id}</Link></td>
+                    <td role="cell" style={{ fontSize: ".85rem" }}><Small s={N("Why⟨it was flagged⟩")} />{aiReason(f.reason)}</td>
+                    <td role="cell" className="action-links">
+                      <a href={reviewReportUrl(f.id)} target="_blank" rel="noreferrer" {...tx("challenge⟨link⟩")} />
+                      <a href={reviewIssuesUrl(f.id)} target="_blank" rel="noreferrer" {...tx("reports⟨link⟩")} />
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </details>
       )}
     </main>
   );

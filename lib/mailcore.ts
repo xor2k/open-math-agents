@@ -405,7 +405,7 @@ ${body}
 }
 
 export function confirmMessage(url: string): Message {
-  const ignore = "If you did not ask for this, ignore this message: nothing will be sent to this address again unless somebody asks for it.";
+  const ignore = "If you did not ask for this, ignore this message.";
   return {
     kind: "confirm", subject: "Confirm your email address", headers: {},
     text: `Confirm your email address\n\nSomebody, probably you, gave this address for an account on Left to Solve. To confirm it, open this link:\n\n${url}\n\nThe link works once, for 24 hours.\n\n${ignore}\n\nLeft to Solve\n`,
@@ -482,9 +482,9 @@ export function acceptedMessage(o: { base: string; handle: string; total: number
   const it = one ? "It" : "They", is = one ? "is" : "are";
   const where = !later ? `${it} passed the Lean check, ${is} in the public repository, and ${is} credited to @${o.handle}.`
     : `${it} passed the Lean check and ${is} credited to @${o.handle}. ${one || allLater ? `${it} will be copied to` : "Some will be copied to"} the public repository later.`;
-  const points = `Your profile shows the points ${one ? "it counts" : "they count"} for, which can be zero. It can take a few minutes to catch up.`;
+  const points = "Your points show on your profile within a few minutes. They can be zero.";
   const rest = total - items.length, more = rest > 0 ? `and ${rest.toLocaleString("en-US")} more, on your profile` : "";
-  const why = "You get this because you asked for it on your account page. At most one message every 6 hours.";
+  const why = "You asked for this on your account page. At most one every 6 hours.";
   const subject = one && items[0] && items[0].id.length <= 80 ? `${title}: ${items[0].id}` : title;
   return {
     kind: "accepted", subject,
@@ -503,7 +503,7 @@ const REPO_PULLS = "https://github.com/lefttosolve2/open-math-agents/pull/";
 /** For each state, in the order of the message: what it means, what to do, and when. `pr`: some of these are pull requests. */
 const WAITS: Record<LateState, (o: { one: boolean; pr: boolean; site: boolean; proofs: boolean; note?: string }) => { why: string; todo: string; when: string }> = {
   main: ({ one, pr, proofs }) => ({
-    why: `A file for the same ${one ? "problem" : "problems"} is already in the public repository.${proofs ? " A second proof is taken only if it is at least 5% shorter." : ""}`,
+    why: `A file for the same ${one ? "problem" : "problems"} is already in the public repository.${proofs ? " A second proof is taken only if it is clearly shorter." : ""}`,
     todo: pr ? "Nothing. If yours was opened before the other one was merged, leave it open." : "Nothing.", when: `No merge is expected${proofs ? ", unless yours is shorter" : ""}.`,
   }),
   needs: ({ one, pr }) => ({
@@ -511,7 +511,7 @@ const WAITS: Record<LateState, (o: { one: boolean; pr: boolean; site: boolean; p
     todo: `If nobody has sent that file, you can.${pr ? " Once it is there, update your pull request from main: it is then checked again." : ""}`, when: "Once that file is there. No date is known.",
   }),
   earlier: ({ one, proofs, note }) => ({
-    why: `${note ? `Pull request ${note}` : "An earlier one"} has the same file${note || one ? " and was opened first, so it is" : " for each and is"} decided first.${proofs ? " If it is merged, yours is taken only if it is at least 5% shorter." : ""}`,
+    why: `${note ? `Pull request ${note}` : "An earlier one"} has the same file${note || one ? " and was opened first, so it is" : " for each and is"} decided first.${proofs ? " If it is merged, yours is taken only if it is clearly shorter." : ""}`,
     todo: "Nothing.", when: "After that one. No date is known.",
   }),
   review: ({ one }) => ({ why: `${one ? "It is" : "They are"} marked for a person to read before ${one ? "it" : "they"} can be merged.`, todo: "Nothing.", when: "No date is set." }),
@@ -557,7 +557,7 @@ export function waitingMessage(o: { base: string; days: number; items: Late[]; b
   const more = o.before > 0 ? `${n(o.before)} more that we already told you about ${o.before === 1 ? "is" : "are"} still waiting.` : "";
   const leave = o.items.some((i) => isPr(i) && i.state !== "main") ? "If you no longer want a pull request merged, you can close it on GitHub." : "";
   const mine = `${o.base}/account/work`, stop = `${o.base}/account/email?stop=${o.token}`;
-  const why = "You get this because you ticked the box about long waits in your account settings. At most one like this a week, and never twice for the same file unless its state changes.";
+  const why = "You ticked the box about long waits in your account settings. At most one a week.";
   const rest = (k: number) => `and ${n(k)} more, on your page`;
   const row = (label: string, text: string) => `<p style="margin:0 0 6px;font:400 15px/1.5 ${SANS};color:#333333"><b style="color:#000000">${label}</b> ${esc(text)}</p>`;
   return {

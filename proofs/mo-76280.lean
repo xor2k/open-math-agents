@@ -1,185 +1,161 @@
 import OMAStatements.S_mo_76280
+import Mathlib
 
-open OMA.S_mo_76280
+namespace OMA_Helpers
+open Filter Classical
 
-namespace OMA.P_mo_76280
+noncomputable def tr (Y : Set ℕ) (n : ℕ) : Finset ℕ := (Finset.range n).filter (· ∈ Y)
 
-def tail (C : Set ℕ) (b : ℕ) : Set ℕ := {x ∈ C | b < x}
+lemma mem_tr {Y : Set ℕ} {n k : ℕ} : k ∈ tr Y n ↔ k < n ∧ k ∈ Y := by simp [tr]
 
-theorem tail_inf {C : Set ℕ} (hC : C.Infinite) (b : ℕ) : (tail C b).Infinite := by
-  exact (hC.sdiff (Set.finite_le_nat b)).mono (fun _ hx => ⟨hx.1, lt_of_not_ge hx.2⟩)
+def D (F : Ultrafilter ℕ) (U : Set (Set ℕ)) (t : Finset ℕ) : Prop :=
+  ∃ g : Finset ℕ → Set ℕ, (∀ u, g u ∈ F) ∧ ∀ Y : Set ℕ, Y.Infinite → (t : Set ℕ) ⊆ Y →
+    (∀ n ∈ Y, n ∉ t → (∀ a ∈ t, a < n) ∧ n ∈ g (tr Y n)) → Y ∈ U
 
-def Accept (U : Set (Set ℕ)) (s : Finset ℕ) (C : Set ℕ) : Prop :=
-  ∀ Y ∈ EllentuckSet s C, Y ∈ U
-
-def Reject (U : Set (Set ℕ)) (s : Finset ℕ) (C : Set ℕ) : Prop :=
-  ∀ D ⊆ C, D.Infinite → ¬ Accept U s D
-
-def Settled (U : Set (Set ℕ)) (s : Finset ℕ) (C : Set ℕ) : Prop :=
-  Accept U s C ∨ Reject U s C
-
-theorem reject_mono {U s C D} (h : Reject U s C) (hDC : D ⊆ C) : Reject U s D :=
-  fun E hED => h E (hED.trans hDC)
-
-theorem settled_mono {U s C D} (h : Settled U s C) (hDC : D ⊆ C) : Settled U s D :=
-  h.imp (fun ha Y hY => ha Y ⟨hY.1, hY.2.1, hY.2.2.trans (Set.union_subset_union_right _ hDC)⟩)
-    (fun hr => reject_mono hr hDC)
-
-theorem settle_many (U : Set (Set ℕ)) (s : Finset ℕ) (F : Finset (Finset ℕ))
-    (C : Set ℕ) (hC : C.Infinite) :
-    ∃ D ⊆ C, D.Infinite ∧ ∀ t ∈ F, Settled U (s ∪ t) D := by
-  classical
-  induction F using Finset.induction_on with
-  | empty => exact ⟨C, Set.Subset.rfl, hC, by simp⟩
-  | @insert t F ht ih =>
-    obtain ⟨D, hDC, hD, hF⟩ := ih
-    by_cases hr : Reject U (s ∪ t) D
-    · exact ⟨D, hDC, hD, fun u hu => (Finset.mem_insert.mp hu).elim
-        (fun e => e ▸ Or.inr hr) (hF u)⟩
-    · simp only [Reject, not_forall, Classical.not_imp, not_not] at hr
-      obtain ⟨E, hED, hE, ha⟩ := hr
-      exact ⟨E, hED.trans hDC, hE, fun u hu => (Finset.mem_insert.mp hu).elim
-        (fun e => e ▸ Or.inl ha) (fun huF => settled_mono (hF u huF) hED)⟩
-
-theorem fusion (A : Set ℕ) (P : Finset ℕ → Set ℕ → Prop)
-    (hA : A.Infinite) (h0 : P ∅ A)
-    (step : ∀ (p : Finset ℕ) (C : Set ℕ), (p : Set ℕ) ⊆ A → C ⊆ A → C.Infinite → P p C →
-      ∃ b ∈ C, ∃ D ⊆ tail C b, D.Infinite ∧ P (insert b p) D) :
-    ∃ B ⊆ A, B.Infinite ∧ ∀ b ∈ B, ∃ (p : Finset ℕ) (C : Set ℕ), tail B b ⊆ C ∧
-      (∀ x ∈ B, x ≤ b → x ∈ p) ∧ P p C := by
-  classical
-  let S := {q : Finset ℕ × Set ℕ // (q.1 : Set ℕ) ⊆ A ∧ q.2 ⊆ A ∧ q.2.Infinite ∧ P q.1 q.2}
-  let next (q : S) := step q.1.1 q.1.2 q.2.1 q.2.2.1 q.2.2.2.1 q.2.2.2.2
-  let pick (q : S) := (next q).choose
-  let rest (q : S) := (next q).choose_spec.2.choose
-  have hmem (q : S) : pick q ∈ q.1.2 := (next q).choose_spec.1
-  have hrest (q : S) : rest q ⊆ tail q.1.2 (pick q) := (next q).choose_spec.2.choose_spec.1
-  let advance (q : S) : S := ⟨(insert (pick q) q.1.1, rest q),
-    by simpa only [Finset.coe_insert] using Set.insert_subset (q.2.2.1 (hmem q)) q.2.1,
-    fun _ hx => q.2.2.1 (hrest q hx).1, (next q).choose_spec.2.choose_spec.2⟩
-  let seq : ℕ → S := fun n => Nat.rec ⟨(∅, A), by simp, Set.Subset.rfl, hA, h0⟩
-    (fun _ q => advance q) n
-  let a (n : ℕ) := pick (seq n)
-  have ha : StrictMono a := strictMono_nat_of_lt_succ fun n =>
-    (hrest (seq n) (hmem (seq (n + 1)))).2
-  have hanti : Antitone (fun n => (seq n).1.2) :=
-    antitone_nat_of_succ_le fun n _ hx => (hrest (seq n) hx).1
-  have hp : ∀ n i : ℕ, i < n → a i ∈ (seq n).1.1 := by
+lemma step (F : Ultrafilter ℕ) (U : Set (Set ℕ)) (t : Finset ℕ)
+    (h : {n | D F U (insert n t)} ∈ F) : D F U t := by
+  have h1 : ∀ n, ∃ g : Finset ℕ → Set ℕ, (∀ u, g u ∈ F) ∧ (D F U (insert n t) →
+      ∀ Y : Set ℕ, Y.Infinite → ((insert n t : Finset ℕ) : Set ℕ) ⊆ Y →
+      (∀ m ∈ Y, m ∉ insert n t → (∀ a ∈ insert n t, a < m) ∧ m ∈ g (tr Y m)) → Y ∈ U) := by
     intro n
-    induction n with
-    | zero => omega
-    | succ n ih =>
-      intro i hi
-      change a i ∈ insert (a n) (seq n).1.1
-      rcases eq_or_lt_of_le (Nat.le_of_lt_succ hi) with rfl | h
-      · exact Finset.mem_insert_self _ _
-      · exact Finset.mem_insert_of_mem (ih i h)
-  refine ⟨Set.range a, ?_, Set.infinite_range_of_injective ha.injective, ?_⟩
-  · rintro _ ⟨n, rfl⟩
-    exact (seq n).2.2.1 (hmem (seq n))
-  · rintro _ ⟨n, rfl⟩
-    refine ⟨(seq (n + 1)).1.1, (seq (n + 1)).1.2, ?_, ?_, (seq (n + 1)).2.2.2.2⟩
-    · rintro _ ⟨⟨i, rfl⟩, hi⟩
-      exact hanti (ha.lt_iff_lt.mp hi) (hmem (seq i))
-    · rintro _ ⟨i, rfl⟩ hi
-      exact hp _ _ (Nat.lt_succ_of_le (ha.le_iff_le.mp hi))
+    by_cases hd : D F U (insert n t)
+    · obtain ⟨g, h1, h2⟩ := hd
+      exact ⟨g, h1, fun _ => h2⟩
+    · exact ⟨fun _ => Set.univ, fun _ => univ_mem, fun h => absurd h hd⟩
+  choose G hG1 hG2 using h1
+  refine ⟨fun u => {n | D F U (insert n t)} ∩ ⋂ k ∈ u, G k u, fun u => ?_, ?_⟩
+  · exact inter_mem h ((biInter_finset_mem u).2 fun k _ => hG1 k u)
+  · intro Y hY htY hc
+    have hne : ∃ k, k ∈ Y ∧ k ∉ t := by
+      obtain ⟨k, h1, h2⟩ := hY.exists_notMem_finset t
+      exact ⟨k, h1, h2⟩
+    obtain ⟨hk1, hk2⟩ := Nat.find_spec hne
+    have hmin : ∀ m, m ∈ Y → m ∉ t → Nat.find hne ≤ m := fun m a b => Nat.find_min' hne ⟨a, b⟩
+    generalize Nat.find hne = k at *
+    refine hG2 k (hc k hk1 hk2).2.1 Y hY ?_ ?_
+    · intro x hx
+      rcases Finset.mem_insert.1 (Finset.mem_coe.1 hx) with rfl | hx
+      · exact hk1
+      · exact htY hx
+    · intro m hm hmt
+      rw [Finset.mem_insert, not_or] at hmt
+      have hkm : k < m := lt_of_le_of_ne (hmin m hm hmt.2) (Ne.symm hmt.1)
+      obtain ⟨h3, h4⟩ := hc m hm hmt.2
+      refine ⟨fun a ha => ?_, ?_⟩
+      · rcases Finset.mem_insert.1 ha with rfl | ha
+        · exact hkm
+        · exact h3 a ha
+      · exact Set.mem_iInter₂.1 h4.2 k (mem_tr.2 ⟨hkm, hk1⟩)
 
-theorem finite_accepts {U : Set (Set ℕ)} {s : Finset ℕ} {B C : Set ℕ}
-    (hCB : C ⊆ B) (hr : Reject U s C) :
-    {b ∈ C | Accept U (insert b s) (tail B b)}.Finite := by
-  classical
-  let D := {b ∈ C | Accept U (insert b s) (tail B b)}
-  by_contra hd
-  apply hr D (fun _ hb => hb.1) hd
-  intro Y hY
-  have hex : ∃ b, b ∈ Y \ (s : Set ℕ) := (hY.1.sdiff s.finite_toSet).nonempty
-  let b := Nat.find hex
-  have hb : b ∈ Y \ (s : Set ℕ) := Nat.find_spec hex
-  have hbD : b ∈ D := (hY.2.2 hb.1).resolve_left hb.2
-  apply hbD.2 Y
-  refine ⟨hY.1, ?_, ?_⟩
-  · simpa only [Finset.coe_insert] using Set.insert_subset hb.1 hY.2.1
-  · intro x hx
-    by_cases hxs : x ∈ insert b s
-    · exact Or.inl hxs
-    · right
-      have hxn : x ∉ s := fun h => hxs (Finset.mem_insert_of_mem h)
-      refine ⟨hCB ((hY.2.2 hx).resolve_left hxn).1, ?_⟩
-      have hle := Nat.find_min' hex (show x ∈ Y \ (s : Set ℕ) from ⟨hx, hxn⟩)
-      exact lt_of_le_of_ne hle (fun e => hxs (e ▸ Finset.mem_insert_self b s))
+lemma diag (F : Ultrafilter ℕ) (hF : ∀ N, {n | N ≤ n} ∈ F) (s : Finset ℕ) (A : Set ℕ)
+    (hA : A ∈ F) (hs : ∀ a ∈ s, ∀ b ∈ A, a < b) (g : Finset ℕ → Set ℕ) (hg : ∀ u, g u ∈ F) :
+    ∃ B : Set ℕ, B.Infinite ∧ B ⊆ A ∧ ∀ Y : Set ℕ, (s : Set ℕ) ⊆ Y → Y ⊆ (s : Set ℕ) ∪ B →
+      ∀ n ∈ Y, n ∉ s → (∀ a ∈ s, a < n) ∧ n ∈ g (tr Y n) := by
+  obtain ⟨f, hP, hr⟩ := exists_seq_of_forall_finset_exists (fun y => y ∈ A ∧ y ∈ g s)
+    (fun x y => x < y ∧ ∀ u ∈ (Finset.range (x+1)).powerset, y ∈ g u) (by
+      intro S _
+      have h1 : (A ∩ g s) ∩ ⋂ x ∈ S, ({n | x + 1 ≤ n} ∩
+          ⋂ u ∈ (Finset.range (x+1)).powerset, g u) ∈ F :=
+        inter_mem (inter_mem hA (hg s)) ((biInter_finset_mem S).2 fun x _ =>
+          inter_mem (hF _) ((biInter_finset_mem _).2 fun u _ => hg u))
+      obtain ⟨y, hy1, hy2⟩ := F.nonempty_of_mem h1
+      refine ⟨y, hy1, fun x hx => ?_⟩
+      have h2 := Set.mem_iInter₂.1 hy2 x hx
+      exact ⟨h2.1, fun u hu => Set.mem_iInter₂.1 h2.2 u hu⟩)
+  have hm : StrictMono f := fun a b h => (hr a b h).1
+  refine ⟨Set.range f, Set.infinite_range_of_injective hm.injective, ?_, ?_⟩
+  · rintro _ ⟨i, rfl⟩
+    exact (hP i).1
+  · intro Y hsY hYB n hn hns
+    obtain ⟨j, rfl⟩ := (hYB hn).resolve_left hns
+    have hsn : ∀ a ∈ s, a < f j := fun a ha => hs a ha _ (hP j).1
+    refine ⟨hsn, ?_⟩
+    have hst : s ⊆ tr Y (f j) := fun a ha => mem_tr.2 ⟨hsn a ha, hsY ha⟩
+    by_cases he : (tr Y (f j) \ s).Nonempty
+    · obtain ⟨x, hx, hmax⟩ := Finset.exists_max_image _ id he
+      obtain ⟨hx1, hx2⟩ := Finset.mem_sdiff.1 hx
+      obtain ⟨hx3, hx4⟩ := mem_tr.1 hx1
+      obtain ⟨i, rfl⟩ := (hYB hx4).resolve_left hx2
+      refine (hr i j (hm.lt_iff_lt.1 hx3)).2 _ (Finset.mem_powerset.2 fun y hy => ?_)
+      rw [Finset.mem_range, Nat.lt_succ_iff]
+      by_cases hys : y ∈ s
+      · exact (hs y hys _ (hP i).1).le
+      · exact hmax y (Finset.mem_sdiff.2 ⟨hy, hys⟩)
+    · rw [Finset.not_nonempty_iff_eq_empty, Finset.sdiff_eq_empty_iff_subset] at he
+      rw [Finset.Subset.antisymm he hst]
+      exact (hP j).2
 
-end OMA.P_mo_76280
+end OMA_Helpers
 
-open OMA.P_mo_76280
-
+open OMA_Helpers in
 theorem OMA.solution : type_of% @OMA.S_mo_76280.main := by
   classical
-  intro U hU s A hA _
-  obtain ⟨A₀, hA₀A, hA₀, h⟩ := settle_many U s {∅} A hA
-  have hs : Settled U s A₀ := by simpa using h ∅ (Finset.mem_singleton_self ∅)
-  rcases hs with ha | hr
-  · exact ⟨A₀, hA₀, hA₀A, Or.inl ha⟩
-  let P (p : Finset ℕ) (C : Set ℕ) := ∀ t ⊆ p, Settled U (s ∪ t) C
-  have hP : P ∅ A₀ := by
-    intro t ht
-    have : t = ∅ := Finset.subset_empty.mp ht
-    rw [this, Finset.union_empty]
-    exact Or.inr hr
-  obtain ⟨B, hBA₀, hB, hdec⟩ := fusion A₀ P hA₀ hP (by
-    intro p C _ _ hC _
-    obtain ⟨b, hb⟩ := hC.nonempty
-    obtain ⟨D, hD, hi, hd⟩ := settle_many U s (insert b p).powerset (tail C b) (tail_inf hC b)
-    exact ⟨b, hb, D, hD, hi, fun t ht => hd t (Finset.mem_powerset.mpr ht)⟩)
-  let Q (p : Finset ℕ) (C : Set ℕ) := ∀ t ⊆ p, Reject U (s ∪ t) C
-  have hQ : Q ∅ B := by
-    intro t ht
-    have : t = ∅ := Finset.subset_empty.mp ht
-    simpa [this] using reject_mono hr hBA₀
-  obtain ⟨E, hEB, hE, hre⟩ := fusion B Q hB hQ (by
-    intro p C hp hCB hC hq
-    let bad (t : Finset ℕ) := {b ∈ C | Accept U (insert b (s ∪ t)) (tail B b)}
-    let badAll := ⋃ t ∈ (p.powerset : Set (Finset ℕ)), bad t
-    have hfin : badAll.Finite := p.powerset.finite_toSet.biUnion fun t ht =>
-      finite_accepts hCB (hq t (Finset.mem_powerset.mp ht))
-    obtain ⟨b, hb, hbig⟩ := ((hC.sdiff hfin).not_bddAbove |> not_bddAbove_iff.mp) (p.sup id)
-    obtain ⟨p', D, htail, hpre, hdp⟩ := hdec b (hCB hb.1)
-    refine ⟨b, hb.1, tail C b, Set.Subset.rfl, tail_inf hC b, ?_⟩
-    intro t ht
-    by_cases hbt : b ∈ t
-    · have hte : t.erase b ⊆ p := Finset.subset_insert_iff.mp ht
-      have ht' : t ⊆ p' := by
-        intro x hx
-        rcases Finset.mem_insert.mp (ht hx) with heq | hxp
-        · rw [heq]
-          exact hpre b (hCB hb.1) le_rfl
-        · exact hpre x (hp hxp) (le_trans (Finset.le_sup (f := id) hxp) hbig.le)
-      have hd := settled_mono (hdp t ht') htail
-      rcases hd with ha | hr'
-      · exfalso
-        apply hb.2
-        refine Set.mem_iUnion₂.mpr ⟨t.erase b, Finset.mem_powerset.mpr hte, hb.1, ?_⟩
-        simpa only [← Finset.union_insert, Finset.insert_erase hbt] using ha
-      · exact reject_mono hr' (fun _ hx => ⟨hCB hx.1, hx.2⟩)
-    · exact reject_mono (hq t (by
-        intro x hx
-        exact (Finset.mem_insert.mp (ht hx)).resolve_left (fun e => hbt (e ▸ hx)))) (fun _ hx => hx.1))
-  refine ⟨E, hE, hEB.trans (hBA₀.trans hA₀A), Or.inr ?_⟩
-  intro Y hY hyU
-  obtain ⟨N, hN⟩ := hU Y hY.1 hyU
-  obtain ⟨b, hb, hNb⟩ := (not_bddAbove_iff.mp hE.not_bddAbove) N
-  obtain ⟨p, C, htail, hpre, hq⟩ := hre b hb
-  let t := (Finset.range N).filter (fun x => x ∈ Y ∧ x ∈ E)
-  have htp : t ⊆ p := by
-    intro x hx
-    obtain ⟨hxN, _, hxE⟩ := Finset.mem_filter.mp hx
-    exact hpre x hxE (le_trans (Finset.mem_range.mp hxN).le hNb.le)
-  apply hq t htp (tail E b) htail (tail_inf hE b)
-  intro Z hZ
-  apply hN Z hZ.1
-  intro x hxN
-  have heq : x ∈ s ∪ t ↔ x ∈ Y := by
-    rw [Finset.mem_union]
-    refine ⟨fun h => h.elim (fun hs' => hY.2.1 hs') (fun ht' => (Finset.mem_filter.mp ht').2.1),
-      fun hy => (hY.2.2 hy).imp_right (fun he => Finset.mem_filter.mpr ⟨Finset.mem_range.mpr hxN, hy, he⟩)⟩
-  exact ⟨fun hz => heq.mp ((hZ.2.2 hz).resolve_right (fun ht' => (not_lt_of_ge (hxN.le.trans hNb.le)) ht'.2)),
-    fun hy => hZ.2.1 (heq.mpr hy)⟩
+  intro U hU s A hA hs
+  have hne : (Filter.cofinite ⊓ Filter.principal A).NeBot :=
+    Filter.cofinite_inf_principal_neBot_iff.2 hA
+  let F : Ultrafilter ℕ := Ultrafilter.of (Filter.cofinite ⊓ Filter.principal A)
+  have hle : (F : Filter ℕ) ≤ Filter.cofinite ⊓ Filter.principal A := Ultrafilter.of_le _
+  have hAF : A ∈ F := hle (Filter.mem_inf_of_right (Filter.mem_principal_self A))
+  have hF : ∀ N, {n | N ≤ n} ∈ F := fun N => hle (Filter.mem_inf_of_left (by
+    rw [Nat.cofinite_eq_atTop]; exact Filter.mem_atTop N))
+  by_cases hD : D F U s
+  · obtain ⟨g, hg, h⟩ := hD
+    obtain ⟨B, hB, hBA, hd⟩ := diag F hF s A hAF hs g hg
+    exact ⟨B, hB, hBA, Or.inl fun Y hY => h Y hY.1 hY.2.1 (hd Y hY.2.1 hY.2.2)⟩
+  · obtain ⟨B, hB, hBA, hd⟩ := diag F hF s A hAF hs
+      (fun u => {n | ¬ D F U u → ¬ D F U (insert n u)}) (by
+        intro u
+        by_cases hu : D F U u
+        · exact Filter.mem_of_superset Filter.univ_mem fun n _ h => absurd hu h
+        · have h1 : {n | D F U (insert n u)} ∉ F := fun h => hu (step F U u h)
+          have h2 := Ultrafilter.compl_mem_iff_notMem.2 h1
+          exact Filter.mem_of_superset h2 fun n hn _ => hn)
+    refine ⟨B, hB, hBA, Or.inr fun Y hY hYU => ?_⟩
+    obtain ⟨hY1, hsY, hYB⟩ := hY
+    have key : ∀ n, ¬ D F U (s ∪ tr Y n) := by
+      intro n
+      induction n with
+      | zero => simpa [tr] using hD
+      | succ n ih =>
+        by_cases hn : n ∈ Y ∧ n ∉ s
+        · obtain ⟨h1, h2⟩ := hd Y hsY hYB n hn.1 hn.2
+          have e1 : s ∪ tr Y n = tr Y n :=
+            Finset.union_eq_right.2 fun a ha => mem_tr.2 ⟨h1 a ha, hsY ha⟩
+          have e2 : s ∪ tr Y (n+1) = insert n (tr Y n) := by
+            rw [← e1]
+            ext a
+            simp only [Finset.mem_union, Finset.mem_insert, mem_tr, Nat.lt_succ_iff_lt_or_eq]
+            constructor
+            · rintro (h | ⟨h | h, h'⟩) <;> tauto
+            · rintro (rfl | h | h)
+              · exact Or.inr ⟨Or.inr rfl, hn.1⟩
+              · exact Or.inl h
+              · exact Or.inr ⟨Or.inl h.1, h.2⟩
+          rw [e2]
+          rw [e1] at ih
+          exact h2 ih
+        · have e : s ∪ tr Y (n+1) = s ∪ tr Y n := by
+            ext a
+            simp only [Finset.mem_union, mem_tr, Nat.lt_succ_iff_lt_or_eq]
+            constructor
+            · rintro (h | ⟨h | rfl, h'⟩)
+              · exact Or.inl h
+              · exact Or.inr ⟨h, h'⟩
+              · exact Or.inl (by tauto)
+            · rintro (h | h)
+              · exact Or.inl h
+              · exact Or.inr ⟨Or.inl h.1, h.2⟩
+          rw [e]
+          exact ih
+    obtain ⟨N, hN⟩ := hU Y hY1 hYU
+    refine key N ⟨fun _ => {n | N ≤ n}, fun _ => hF N, fun Z hZ htZ hc => hN Z hZ ?_⟩
+    intro n hn
+    constructor
+    · intro hnZ
+      by_cases ht : n ∈ s ∪ tr Y N
+      · rcases Finset.mem_union.1 ht with h | h
+        · exact hsY h
+        · exact (mem_tr.1 h).2
+      · exact absurd (hc n hnZ ht).2 (not_le.2 hn)
+    · intro hnY
+      exact htZ (Finset.mem_coe.2 (Finset.mem_union_right _ (mem_tr.2 ⟨hn, hnY⟩)))

@@ -217,7 +217,7 @@ test("the accepted email: what is known, no number of points, one-click unsubscr
   assert.match(later.text, /is credited to @octocat\. It will be copied to the public repository later\./);
   assert.match(mixed.text, /are credited to @octocat\. Some will be copied/);
   for (const m of [one, many, later, mixed]) {
-    assert.match(m.text, /which can be zero/);
+    assert.match(m.text, /They can be zero/);
     assert.ok(!/\d+ points?/.test(m.text));
     assert.deepEqual(m.headers, { "List-Unsubscribe": `<https://lefttosolve.com/api/mail/unsubscribe?t=${token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" });
     assert.ok(m.text.includes(`/account/email?stop=${token}`) && m.html.includes(`/account/email?stop=${token}`));
@@ -255,7 +255,7 @@ test("while accounts have no password, none is spoken of", () => {
   const box = source("components/AccountMail.tsx"), page = source("app/account/email/page.tsx"), login = source("app/login/page.tsx");
   assert.match(box, /note === "login_again" && !authSettings\(\)\.passwords \? LOGIN_AGAIN/);
   assert.ok(!/password/.test(box.match(/const LOGIN_AGAIN = N\("([^"]+)"/)[1]));
-  assert.match(box, /authSettings\(\)\.passwords\s+\? "Optional\. With a confirmed address you can reset your password[^"]*"\s+: "Optional\. With a confirmed address you can be told/);
+  assert.match(box, /authSettings\(\)\.passwords\s+\? "Optional\. It lets you reset your password[^"]*"\s+: "Optional\. If you ask, we email you/);
   assert.ok(!/password/.test(page.match(/const DONE[\s\S]*?\n\};/)[0]));
   assert.match(page, /authSettings\(\)\.passwords && WITH_PASSWORDS\[done\]/);
   assert.match(login, /err === "not_signed_in" \? me \|\| unread \? LOST : ENDED/, "a form sent after the login ended is told so, not to link accounts");

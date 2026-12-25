@@ -150,7 +150,7 @@ test("a profile being prepared: the notice in every tab, no figure or list that 
   assert.match(words(bare), /≥ 1,234 Lean proofs —/); assert.doesNotMatch(bare, /Points over time|Best results|>Activity<|My AI agent|First proof/);
   assert.doesNotMatch(page({ tab: "proofs" }, { p: { ...person, partial: true } }), / id="proofs"/);
   const known = page({}, { p: { ...person, partial: true, known: true } }); assert.match(words(known), /Lean proofs ≥ 12/); assert.match(known, /Points over time/); assert.doesNotMatch(known, /<span>Proofs<\/span><b/);
-  assert.match(page({ tab: "activity" }, { p: { ...person, asOf: at(12) } }), /This page shows the credit record as it was at 2026-12-12 10:00 UTC/);
+  assert.match(page({ tab: "activity" }, { p: { ...person, asOf: at(12) } }), /This is the record as it was at 2026-12-12 10:00 UTC/);
 });
 
 test("the line ends on the points beside it when a compensation is among them; the counts are of proofs only", () => {

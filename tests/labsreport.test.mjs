@@ -36,8 +36,6 @@ registerHooks({
 });
 const { getLabsReport, getLabRanking } = await import("../lib/rankings.ts");
 const { labsReportOf } = await import("../lib/labsmake.ts");
-const { renderToStaticMarkup } = await import("react-dom/server");
-const { default: Labs } = await import("../app/labs/page.tsx");
 
 const at = new Date(Date.now() - 3_600_000).toISOString();
 const row = (problem_id, model, agent = "codex") => ({ problem_id, handle: "ann", agent, model, points: 1, created_at: at });
@@ -57,17 +55,15 @@ test("no copy yet: the table kept from before for /live and /labs, else an error
   globalThis.__copy = null;
   await assert.rejects(getLabsReport(), /no labs report yet/);
   await assert.rejects(getLabRanking(), /no labs report yet/);
-  const h = renderToStaticMarkup(await Labs());
-  assert.match(h, /cannot be read just now/); assert.doesNotMatch(h, /Not declared|0 proofs/);
   const value = { at: 1, rows: [], undeclared: null };
   globalThis.__before = { at: 1, text: JSON.stringify({ at: 1, value }) };
   assert.deepEqual(await getLabRanking(), value);
   globalThis.__before = { value };
   assert.deepEqual(await getLabRanking(), value);
 });
-test("/labs says how many proofs belong to no lab, and why", async () => {
-  globalThis.__copy = labsReportOf(LIST);
-  const h = renderToStaticMarkup(await Labs());
-  assert.match(h, /4 proofs \(0 open problems solved\) are in none of these lines: no model declared, a problem closed by the proofs of its steps, models of several labs/);
-  assert.doesNotMatch(h, /first one named/);
+test("the older address /labs sends to the one ranking for good, and nothing on the site links to it", () => {
+  const read = (f) => readFileSync(new URL(`../${f}`, import.meta.url), "utf8");
+  assert.match(read("app/labs/page.tsx"), /permanentRedirect\("\/live\/labs"\)/);
+  assert.doesNotMatch(read("lib/sitemaps.ts"), /SITE\}\/labs`/);
+  for (const f of ["app/contributors/page.tsx", "components/LabsHow.tsx", "components/PageTabs.tsx"]) assert.doesNotMatch(read(f), /"\/labs"/, f);
 });

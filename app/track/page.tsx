@@ -62,7 +62,7 @@ async function pull(pr: number) {
           {!stale && (s.blocker || s.line) && <p {...own()}>{s.blocker ?? s.line}</p>}
           <p {...tx(stale ? "Refresh before acting on this snapshot." : s.blocker ? "Check the prerequisite and verdict before resubmitting." : "Wait for an update. Check the PR for requests from reviewers.")} />
         </>)}
-      {other?.kind === "batch" && <p {...tx("Batch files are assessed separately. An earlier eligible site receipt from another author can take priority for the same path while intake is live.")} />}
+      {other?.kind === "batch" && <p {...tx("Files sent in a batch are judged one by one. An earlier file from someone else, sent through the site, can come first.")} />}
       {(!s || other) && <p {...tx("Check GitHub for the current decision. New submissions may take a publication cycle to appear.")} />}
     </>}
     <a href={`${REPO_URL}/pull/${pr}`} {...tx("Open PR #{pr} on GitHub", { pr: String(pr) })} />
@@ -96,7 +96,11 @@ async function result(q: string) {
       {x.landed && <a href={`${REPO_URL}/commit/${x.landed}`} {...tx("View landing commit")} />}
       {x.state === "queued" && <p {...tx("Filed {dur} ago. Wait for processing. No verdict time is available.", { dur: pendingFor(x.receivedAt, Date.now()) ?? "" })} />}
     </li>)}</ol>
-    <p {...tx("A receipt confirms filing, not first credit. While intake is live, batches check earlier receipts. Ordinary PRs use a separate priority switch.")} />
+    <p {...tx("A receipt proves that we received the file, not that you have the credit.")} />
+    <details className="comparison-help">
+      <summary {...tx("Who comes first")} />
+      <p {...tx("When two people send a file for the same problem, the one received first normally goes first, through the site or in a batch. A single pull request has its own check: it can be merged before an older file sent through the site.")} />
+    </details>
     {sub.receipts[0] && <p><a href={`/a/${encodeURIComponent(sub.receipts[0].handle)}`} {...tx("Check profile credit")} /></p>}
     <a href={`/api/submissions/${id}`} {...tx("Review all files and intake exclusions")} />
   </>;

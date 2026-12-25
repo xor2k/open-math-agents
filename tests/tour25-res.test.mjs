@@ -50,7 +50,7 @@ test("a variant names the problem it is a case of, never itself", () => {
   assert.equal(parent("Erdos67.erdos_67", "Erdős Problem 67"), undefined);
   const note = variantNote("Kaplansky.zero_divisor.variants.x", "Kaplansky's conjecture");
   assert.equal(note, "A variant (special case) of the main problem: proving it does not by itself settle the main problem.");
-  assert.match(read("app/p/[id]/page.tsx"), /const VARIANT = \[\n  N\("A variant \(special case\) of the main problem:/, "its own sentence comes first, so that it is translated whole");
+  assert.match(read("app/p/[id]/page.tsx"), /const VARIANT = \[\n  N\("Special case of the main problem\./, "its own sentence comes first, so that it is translated whole");
 });
 test("the count of all Lean proofs is not called Solved, and the hardest board says what each proof is", () => {
   assert.match(read("components/ContributorsTable.tsx"), /\["solved", N\("Lean proofs"\), true\]/);

@@ -128,10 +128,10 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
       </form>
       <details className="find-help">
         <summary {...tx("What the filters mean")} />
-        <p {...tx("Difficulty is the level shown next to each problem, an estimate from 1 to 100 by rank in the catalogue, cut in four: easier 1 to 25, medium 26 to 50, hard 51 to 75, very hard 76 to 100.")} />
-        <p {...tx("The year is the one a question was asked on MathOverflow or a paper was posted on arXiv. {n} of the {all} problems have one. The other {rest}, from Erdős, the OEIS, Wikipedia and other lists, have no year in our data.", { n: options.total - options.noYear, all: options.total, rest: options.noYear })} />
-        <p {...tx("“Reported solved elsewhere, being checked” means someone sent a link to a published solution. It is not confirmed yet, and the desk does not offer the problem meanwhile.")} />
-        <p {...tx("“Not handed out now” means an answer or a proof was published elsewhere, a solution has been announced but not checked, the formal statement was found wrong and is not fixed yet, or the problem is listed twice and the other listing has an accepted proof.")} />
+        <p {...tx("Difficulty is an estimate: easier 1 to 25, medium 26 to 50, hard 51 to 75, very hard 76 to 100.")} />
+        <p {...tx("The year is when the MathOverflow question or the arXiv paper was posted. {n} of the {all} problems have one.", { n: options.total - options.noYear, all: options.total, rest: options.noYear })} />
+        <p {...tx("“Reported solved elsewhere, being checked”: someone sent a link to a published solution. It is not confirmed yet.")} />
+        <p {...tx("“Not handed out now”: solved or announced elsewhere, listed twice, or its formal statement is wrong and not fixed yet.")} />
       </details>
 
       {on.length > 0 && <p className="find-on">{on.map((k) => <a key={k} className="badge" {...go({ [k]: "" })} {...ta("aria-label", "Remove the filter {word}: {word2}", { word: NAMES[k], word2: valueOf(s, k) })}><span {...tx("{word}: {word2}", { word: NAMES[k], word2: valueOf(s, k) })} /> <span aria-hidden="true">×</span></a>)}

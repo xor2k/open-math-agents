@@ -221,9 +221,9 @@ test("a percentage and a list of amounts are written as the language does", () =
   const none = element({ "data-t": sentenceId("{n} open problems solved"), "data-v": '{"n":0}' }, "", null);
   browser("fr", "", [none]);
   assert.equal(none.textContent, "0 problème ouvert résolu");
-  const prizes = Object.keys(tables.fr).find((s) => s.startsWith("Some problems carry cash prizes") && s.includes("{list}"));
+  const prizes = Object.keys(tables.fr).find((s) => s.startsWith("Offered by the Clay Institute") && s.includes("{list}"));
   for (const [c, and] of [["fr", "$26,720 et £25"], ["es", "$26,720 y £25"], ["pt", "$26,720 e £25"]]) {
-    const p = element({ "data-t": sentenceId(prizes), "data-v": '{"list":"$26,720 and £25","n":49}' }, "", null);
+    const p = element({ "data-t": sentenceId(prizes), "data-v": '{"list":"$26,720 and £25"}' }, "", null);
     browser(c, "", [p]);
     assert.ok(p.textContent.includes(and), `${c}: ${p.textContent}`);
   }

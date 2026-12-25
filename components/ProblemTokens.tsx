@@ -15,7 +15,7 @@ export default async function ProblemTokens({ problem, credit }: { problem: stri
       <p {...tx("{in} input · {out} output", { in: r.input, out: r.output })} />
       <p {...tr("Reported by @{who} for <b>{model}</b>. The token count is self-reported.", {}, { who: r.handle, model: r.model })} />
     </> : <p {...tx(unavailable ? "Counts temporarily unavailable." : credit
-      ? "No token count shared for this solution yet." : "No verified solution yet. Track your attempts locally.")} />}
+      ? "No token count shared for this solution yet." : "No verified solution yet.")} />}
     <a href="/live/tokens" {...tx("Compare models →")} />
     <details><summary {...tx("Track this problem")} />
       <code>tools/oma.sh tokens {problem}</code>

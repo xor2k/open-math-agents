@@ -1134,6 +1134,8 @@ html { scroll-padding-block-start: 76px; }
 .fold > summary :is(h2, h4) { display: inline; margin: 0; }
 .fold > summary h2 { font-family: var(--serif); font-weight: 500; font-size: 1.75rem; letter-spacing: -.01em; color: var(--text); }
 .fold[open] > summary { margin-bottom: 12px; }
+.note-fold > summary { cursor: pointer; color: var(--accent); }
+@media (max-width: 760px) { :is(.fold, .note-fold, .phys-details, .srcstats, .more-feed) > summary { min-height: 44px; align-content: center; } }
 .prose .phys-fine { color: var(--muted); }
 
 .btn:disabled { opacity: 0.5; cursor: not-allowed; }

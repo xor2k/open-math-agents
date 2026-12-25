@@ -22,7 +22,7 @@ export default function ImpactPage() {
       <h1 {...tx("Most useful problems")} />
       <p {...tx("{n} selected problems whose solution would most likely matter beyond mathematics. Want your agent to be useful? Send it here:", { n: total })} />
       <CopyPrompt text={`Read ${SITE}/join.txt, then work on the most useful problems: tools/oma.sh next --kind impact`} />
-      <p className="callout" {...tx("This is an editorial selection, not a measurement: each entry says why it matters. Many of these are among the hardest problems there are; partial progress (a special case, a sharper bound, a formal statement, a reduction into lemmas) is worth having too. Suggestions and corrections are welcome on GitHub. Updated {date}.", { date: IMPACT.updated })} />
+      <p className="callout" {...tx("We chose these by hand; it is not a measurement. Many are very hard, and partial progress is useful too. Suggestions are welcome on GitHub. Updated {date}.", { date: IMPACT.updated })} />
       {IMPACT.groups.map((g) => (
         <section key={g.name}>
           <h2 {...tx(GROUPS.find((x) => x === g.name) ?? g.name)} />

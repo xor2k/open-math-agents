@@ -1,380 +1,181 @@
 import OMAStatements.S_mo_240231
+import Mathlib
 
-namespace OMA.S_mo_240231_Disproof
+-- ID: mo-240231
+-- UTC: 2026-12-25T07:32:36Z
+-- SHA: 1848c007a1a07f9f6ae782e597fb24ecb8d300e9
+-- Model: GPT-6
 
 open OMA.S_mo_240231
 
-/-! ### Part 1: Refutation of `OrdinaryCasimirHopf` via an `N = 15` homometric pair -/
-
-private def vecA : Fin 15 → ℕ :=
-  ![24, 22, 20, 19, 18, 17, 13, 11, 9, 8, 7, 6, 5, 1, 0]
-
-private def vecB : Fin 15 → ℕ :=
-  ![25, 21, 20, 19, 17, 15, 14, 13, 12, 8, 6, 4, 3, 2, 1]
-
-private lemma strictAnti_vecA : StrictAnti vecA := by
-  intro i j h
-  revert i j h
-  decide
-
-private lemma strictAnti_vecB : StrictAnti vecB := by
-  intro i j h
-  revert i j h
-  decide
-
-private lemma powerSum_vecA_eq_vecB :
-    ∀ r ≤ 4, powerSum vecA r = powerSum vecB r := by
-  intro r hr
-  interval_cases r <;> decide
-
-private lemma vecA_le_25 : ∀ i : Fin 15, vecA i ≤ 25 := by decide
-
-private lemma vecB_le_25 : ∀ i : Fin 15, vecB i ≤ 25 := by decide
-
-private lemma count_gapMultiset_eq_fin :
-    ∀ k : Fin 26,
-      Multiset.count k.val (gapMultiset vecA) =
-        Multiset.count k.val (gapMultiset vecB) := by
-  decide
-
-private lemma not_mem_gapMultiset_of_gt {a : Fin 15 → ℕ} (ha : ∀ i, a i ≤ 25)
-    {k : ℕ} (hk : 26 ≤ k) : k ∉ gapMultiset a := by
-  intro hmem
-  unfold gapMultiset at hmem
-  rw [Multiset.mem_map] at hmem
-  rcases hmem with ⟨p, _, hp⟩
-  have hle : a p.1 - a p.2 ≤ 25 := le_trans (Nat.sub_le _ _) (ha p.1)
-  omega
-
-private lemma gapMultiset_vecA_eq_vecB :
-    gapMultiset vecA = gapMultiset vecB := by
-  ext k
-  by_cases hk : k < 26
-  · exact count_gapMultiset_eq_fin ⟨k, hk⟩
-  · have hk26 : 26 ≤ k := Nat.le_of_not_lt hk
-    rw [Multiset.count_eq_zero.mpr (not_mem_gapMultiset_of_gt vecA_le_25 hk26),
-      Multiset.count_eq_zero.mpr (not_mem_gapMultiset_of_gt vecB_le_25 hk26)]
-
-private def matLa : Matrix (Fin 15) (Fin 15) (ZMod 53) := ![
-  ![1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![16, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![44, 7, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![36, 13, 29, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![15, 34, 22, 14, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![46, 25, 24, 42, 35, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![10, 15, 31, 48, 7, 34, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![1, 34, 3, 28, 38, 1, 2, 1, 0, 0, 0, 0, 0, 0, 0],
-  ![16, 13, 26, 26, 16, 4, 41, 7, 1, 0, 0, 0, 0, 0, 0],
-  ![42, 35, 16, 29, 49, 1, 12, 41, 41, 1, 0, 0, 0, 0, 0],
-  ![44, 5, 32, 16, 47, 29, 46, 26, 34, 25, 1, 0, 0, 0, 0],
-  ![36, 45, 10, 3, 25, 27, 18, 5, 36, 48, 37, 1, 0, 0, 0],
-  ![15, 52, 8, 30, 13, 19, 5, 5, 7, 47, 1, 2, 1, 0, 0],
-  ![24, 24, 7, 51, 17, 8, 9, 25, 23, 30, 14, 18, 52, 1, 0],
-  ![10, 7, 49, 31, 7, 47, 0, 18, 22, 50, 16, 2, 27, 19, 1]
-]
-
-private def matUa : Matrix (Fin 15) (Fin 15) (ZMod 53) := ![
-  ![16, 44, 15, 46, 28, 47, 1, 16, 44, 36, 15, 46, 28, 13, 1],
-  ![0, 13, 38, 10, 18, 7, 36, 18, 10, 31, 12, 2, 40, 47, 38],
-  ![0, 0, 11, 1, 30, 52, 23, 33, 21, 17, 34, 4, 35, 24, 9],
-  ![0, 0, 0, 7, 45, 29, 18, 37, 23, 44, 6, 21, 51, 39, 5],
-  ![0, 0, 0, 0, 25, 27, 16, 49, 29, 6, 9, 42, 7, 1, 16],
-  ![0, 0, 0, 0, 0, 21, 25, 21, 31, 21, 26, 37, 28, 9, 33],
-  ![0, 0, 0, 0, 0, 0, 15, 30, 32, 21, 1, 5, 22, 29, 0],
-  ![0, 0, 0, 0, 0, 0, 0, 7, 49, 22, 23, 35, 35, 16, 20],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 11, 27, 3, 25, 24, 41, 30],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 25, 42, 34, 9, 8, 31],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 19, 14, 19, 1, 39],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 31, 9, 28, 9],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10, 43, 5],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 39, 52],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 21]
-]
-
-private def matLb : Matrix (Fin 15) (Fin 15) (ZMod 53) := ![
-  ![1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![16, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![21, 14, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![11, 43, 50, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![44, 40, 41, 1, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![17, 36, 28, 8, 20, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![19, 43, 30, 30, 19, 51, 1, 0, 0, 0, 0, 0, 0, 0, 0],
-  ![15, 50, 0, 18, 5, 18, 12, 1, 0, 0, 0, 0, 0, 0, 0],
-  ![23, 0, 8, 36, 3, 20, 25, 34, 1, 0, 0, 0, 0, 0, 0],
-  ![50, 23, 51, 27, 40, 8, 11, 49, 9, 1, 0, 0, 0, 0, 0],
-  ![41, 35, 7, 36, 12, 45, 16, 14, 18, 15, 1, 0, 0, 0, 0],
-  ![5, 19, 16, 18, 9, 21, 21, 5, 35, 6, 25, 1, 0, 0, 0],
-  ![43, 49, 7, 50, 52, 15, 49, 45, 21, 17, 50, 46, 1, 0, 0],
-  ![20, 33, 42, 34, 5, 18, 33, 33, 10, 34, 0, 25, 5, 1, 0],
-  ![13, 35, 51, 48, 43, 11, 26, 48, 49, 9, 0, 33, 29, 33, 1]
-]
-
-private def matUb : Matrix (Fin 15) (Fin 15) (ZMod 53) := ![
-  ![2, 32, 42, 22, 35, 34, 38, 30, 46, 47, 29, 10, 33, 40, 26],
-  ![0, 44, 33, 37, 11, 47, 37, 27, 0, 5, 3, 41, 36, 21, 3],
-  ![0, 0, 17, 2, 8, 52, 33, 0, 30, 19, 13, 7, 13, 25, 19],
-  ![0, 0, 0, 48, 48, 13, 9, 16, 32, 24, 32, 16, 15, 42, 25],
-  ![0, 0, 0, 0, 21, 49, 28, 52, 10, 45, 40, 30, 32, 52, 2],
-  ![0, 0, 0, 0, 0, 16, 21, 23, 2, 22, 31, 18, 28, 23, 17],
-  ![0, 0, 0, 0, 0, 0, 11, 26, 10, 15, 17, 19, 9, 45, 21],
-  ![0, 0, 0, 0, 0, 0, 0, 30, 13, 39, 49, 44, 25, 36, 9],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 14, 20, 40, 13, 29, 34, 50],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 22, 12, 26, 3, 6, 39],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 23, 46, 0, 0],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 3, 32, 22, 46],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13, 12, 6],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 50],
-  ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 13]
-]
-
-private lemma two_pow_52 : (2 : ZMod 53) ^ 52 = 1 := by decide
-
-private lemma two_pow_mod_52 (n : ℕ) : (2 : ZMod 53) ^ n = (2 : ZMod 53) ^ (n % 52) := by
-  conv_lhs => rw [← Nat.div_add_mod n 52]
-  rw [pow_add, pow_mul, two_pow_52, one_pow, one_mul]
-
-private def matMod53 (a : Fin 15 → ℕ) : Matrix (Fin 15) (Fin 15) (ZMod 53) :=
-  Matrix.of fun i j => (2 : ZMod 53) ^ ((a i * a j) % 52)
-
-private lemma map_hopfMat_eq (a : Fin 15 → ℕ) :
-    (Int.castRingHom (ZMod 53)).mapMatrix (Matrix.of fun i j => (2 : ℤ) ^ (a i * a j)) =
-      matMod53 a := by
-  ext i j
-  simp [RingHom.mapMatrix_apply, matMod53, two_pow_mod_52]
-
-private lemma matLa_lower_check :
-    (List.finRange 15).all (fun i =>
-      (List.finRange 15).all (fun j =>
-        if i.val < j.val then (matLa i j).val == 0 else true)) = true := by
-  decide
-
-private lemma matLa_lower : matLa.BlockTriangular OrderDual.toDual := by
-  intro i j h
-  have hij : i.val < j.val := h
-  have h1 := List.all_eq_true.mp matLa_lower_check i (List.mem_finRange i)
-  have h2 := List.all_eq_true.mp h1 j (List.mem_finRange j)
-  rw [if_pos hij] at h2
-  exact Fin.ext (beq_iff_eq.mp h2)
-
-private lemma matUa_upper_check :
-    (List.finRange 15).all (fun i =>
-      (List.finRange 15).all (fun j =>
-        if j.val < i.val then (matUa i j).val == 0 else true)) = true := by
-  decide
-
-private lemma matUa_upper : matUa.BlockTriangular id := by
-  intro i j h
-  have hji : j.val < i.val := h
-  have h1 := List.all_eq_true.mp matUa_upper_check i (List.mem_finRange i)
-  have h2 := List.all_eq_true.mp h1 j (List.mem_finRange j)
-  rw [if_pos hji] at h2
-  exact Fin.ext (beq_iff_eq.mp h2)
-
-private lemma matLb_lower_check :
-    (List.finRange 15).all (fun i =>
-      (List.finRange 15).all (fun j =>
-        if i.val < j.val then (matLb i j).val == 0 else true)) = true := by
-  decide
-
-private lemma matLb_lower : matLb.BlockTriangular OrderDual.toDual := by
-  intro i j h
-  have hij : i.val < j.val := h
-  have h1 := List.all_eq_true.mp matLb_lower_check i (List.mem_finRange i)
-  have h2 := List.all_eq_true.mp h1 j (List.mem_finRange j)
-  rw [if_pos hij] at h2
-  exact Fin.ext (beq_iff_eq.mp h2)
-
-private lemma matUb_upper_check :
-    (List.finRange 15).all (fun i =>
-      (List.finRange 15).all (fun j =>
-        if j.val < i.val then (matUb i j).val == 0 else true)) = true := by
-  decide
-
-private lemma matUb_upper : matUb.BlockTriangular id := by
-  intro i j h
-  have hji : j.val < i.val := h
-  have h1 := List.all_eq_true.mp matUb_upper_check i (List.mem_finRange i)
-  have h2 := List.all_eq_true.mp h1 j (List.mem_finRange j)
-  rw [if_pos hji] at h2
-  exact Fin.ext (beq_iff_eq.mp h2)
-
-private lemma matLa_mul_matUa_check :
-    (List.finRange 15).all (fun i =>
-      (List.finRange 15).all (fun j =>
-        ((matLa * matUa) i j).val == (matMod53 vecA i j).val)) = true := by
-  decide
-
-private lemma matLa_mul_matUa : matLa * matUa = matMod53 vecA := by
-  ext i j
-  have h1 := List.all_eq_true.mp matLa_mul_matUa_check i (List.mem_finRange i)
-  have h2 := List.all_eq_true.mp h1 j (List.mem_finRange j)
-  exact Fin.ext (beq_iff_eq.mp h2)
-
-private lemma matLb_mul_matUb_check :
-    (List.finRange 15).all (fun i =>
-      (List.finRange 15).all (fun j =>
-        ((matLb * matUb) i j).val == (matMod53 vecB i j).val)) = true := by
-  decide
-
-private lemma matLb_mul_matUb : matLb * matUb = matMod53 vecB := by
-  ext i j
-  have h1 := List.all_eq_true.mp matLb_mul_matUb_check i (List.mem_finRange i)
-  have h2 := List.all_eq_true.mp h1 j (List.mem_finRange j)
-  exact Fin.ext (beq_iff_eq.mp h2)
-
-private lemma prod_diag_La : (∏ i : Fin 15, matLa i i) = 1 := by decide
-private lemma prod_diag_Ua : (∏ i : Fin 15, matUa i i) = 48 := by decide
-private lemma prod_diag_Lb : (∏ i : Fin 15, matLb i i) = 1 := by decide
-private lemma prod_diag_Ub : (∏ i : Fin 15, matUb i i) = 25 := by decide
-
-private lemma hopfDet_vecA_mod53 :
-    (Int.castRingHom (ZMod 53)) (hopfDet vecA 2) = 48 := by
-  unfold hopfDet
-  rw [RingHom.map_det, map_hopfMat_eq, ← matLa_mul_matUa, Matrix.det_mul,
-    Matrix.det_of_lowerTriangular matLa matLa_lower,
-    Matrix.det_of_upperTriangular matUa_upper,
-    prod_diag_La, prod_diag_Ua, one_mul]
-
-private lemma hopfDet_vecB_mod53 :
-    (Int.castRingHom (ZMod 53)) (hopfDet vecB 2) = 25 := by
-  unfold hopfDet
-  rw [RingHom.map_det, map_hopfMat_eq, ← matLb_mul_matUb, Matrix.det_mul,
-    Matrix.det_of_lowerTriangular matLb matLb_lower,
-    Matrix.det_of_upperTriangular matUb_upper,
-    prod_diag_Lb, prod_diag_Ub, one_mul]
-
-private lemma not_ordinaryCasimirHopf : ¬ OrdinaryCasimirHopf := by
-  intro h
-  have heq := h 15 (by decide) vecA vecB strictAnti_vecA strictAnti_vecB
-    powerSum_vecA_eq_vecB gapMultiset_vecA_eq_vecB 2
-  have hmod := congrArg (Int.castRingHom (ZMod 53)) heq
-  rw [hopfDet_vecA_mod53, hopfDet_vecB_mod53] at hmod
-  exact (by decide : (48 : ZMod 53) ≠ 25) hmod
-
-/-! ### Part 2: Refutation of `QuantumCasimirHopfSL2` via growth rate at `v = 2` -/
-
-private lemma abs_qdimSL2_two_le (m : ℕ) (hm : 1 ≤ m) :
-    |qdimSL2 2 m| ≤ (2 : ℝ) ^ (m + 1) := by
-  unfold qdimSL2
-  have hden : (2 : ℝ) - (2 : ℝ) ^ (-1 : ℤ) = 3 / 2 := by norm_num
-  rw [hden, zpow_neg, zpow_natCast]
-  have h2m : (2 : ℝ) ≤ (2 : ℝ) ^ m := by
-    calc (2 : ℝ) = (2 : ℝ) ^ 1 := by norm_num
-      _ ≤ (2 : ℝ) ^ m := pow_le_pow_right₀ (by norm_num) hm
-  have hpos : (0 : ℝ) < (2 : ℝ) ^ m := by positivity
-  have hinv_pos : (0 : ℝ) < ((2 : ℝ) ^ m)⁻¹ := inv_pos.mpr hpos
-  have hinv_le : ((2 : ℝ) ^ m)⁻¹ ≤ 1 := by
-    rw [inv_le_one₀ hpos]
-    linarith
-  have hnum_nonneg : 0 ≤ ((2 : ℝ) ^ m - ((2 : ℝ) ^ m)⁻¹) / (3 / 2) := by
-    have : 0 ≤ (2 : ℝ) ^ m - ((2 : ℝ) ^ m)⁻¹ := by linarith
-    positivity
-  rw [abs_of_nonneg hnum_nonneg]
-  have hpow : (2 : ℝ) ^ (m + 1) = (2 : ℝ) ^ m * 2 := pow_succ (2 : ℝ) m
-  linarith
-
-private lemma abs_qcasSL2_two_le (m : ℕ) (hm : 1 ≤ m) :
-    |qcasSL2 2 m| ≤ (2 : ℝ) ^ (m + 1) := by
-  unfold qcasSL2
-  rw [zpow_neg, zpow_natCast]
-  have h2m : (2 : ℝ) ≤ (2 : ℝ) ^ m := by
-    calc (2 : ℝ) = (2 : ℝ) ^ 1 := by norm_num
-      _ ≤ (2 : ℝ) ^ m := pow_le_pow_right₀ (by norm_num) hm
-  have hpos : (0 : ℝ) < (2 : ℝ) ^ m := by positivity
-  have hinv_pos : (0 : ℝ) < ((2 : ℝ) ^ m)⁻¹ := inv_pos.mpr hpos
-  have hinv_le : ((2 : ℝ) ^ m)⁻¹ ≤ 1 := by
-    rw [inv_le_one₀ hpos]
-    linarith
-  have hnonneg : 0 ≤ (2 : ℝ) ^ m + ((2 : ℝ) ^ m)⁻¹ := by linarith
-  rw [abs_of_nonneg hnonneg]
-  have hpow : (2 : ℝ) ^ (m + 1) = (2 : ℝ) ^ m * 2 := pow_succ (2 : ℝ) m
-  linarith
-
-private lemma hopfSL2_two_ge (m : ℕ) (hm : 1 ≤ m) :
-    (1 / 2 : ℝ) * (2 : ℝ) ^ (m ^ 2) ≤ hopfSL2 2 m := by
-  unfold hopfSL2
-  have hden : (2 : ℝ) - (2 : ℝ) ^ (-1 : ℤ) = 3 / 2 := by norm_num
-  rw [hden, zpow_neg, zpow_natCast]
-  have hm2 : 1 ≤ m ^ 2 := by nlinarith
-  have h2m2 : (2 : ℝ) ≤ (2 : ℝ) ^ (m ^ 2) := by
-    calc (2 : ℝ) = (2 : ℝ) ^ 1 := by norm_num
-      _ ≤ (2 : ℝ) ^ (m ^ 2) := pow_le_pow_right₀ (by norm_num) hm2
-  have hpos : (0 : ℝ) < (2 : ℝ) ^ (m ^ 2) := by positivity
-  have hinv_le : ((2 : ℝ) ^ (m ^ 2))⁻¹ ≤ 1 / 2 := by
-    rw [inv_le_comm₀ hpos (by norm_num : (0 : ℝ) < 1 / 2)]
-    norm_num
-    exact h2m2
-  linarith
-
-private lemma abs_mvPoly_eval_le (P : MvPolynomial (Fin 2) ℝ) {x y B : ℝ}
-    (hB : 1 ≤ B) (hx : |x| ≤ B) (hy : |y| ≤ B) :
-    |P.eval ![x, y]| ≤ (∑ d ∈ P.support, |P.coeff d|) * B ^ P.totalDegree := by
-  rw [MvPolynomial.eval_eq', Finset.sum_mul]
-  refine le_trans (Finset.abs_sum_le_sum_abs _ _) ?_
-  refine Finset.sum_le_sum ?_
-  intro d hd
-  rw [abs_mul]
-  refine mul_le_mul_of_nonneg_left ?_ (abs_nonneg _)
-  have hprod : (∏ i : Fin 2, (![x, y] i) ^ d i) = x ^ d 0 * y ^ d 1 := by
-    rw [Fin.prod_univ_two]
-    rfl
-  rw [hprod, abs_mul, abs_pow, abs_pow]
-  have hdeg : d 0 + d 1 ≤ P.totalDegree := by
-    have hsum : d.sum (fun _ e => e) = d 0 + d 1 := by
-      rw [Finsupp.sum_fintype _ _ (fun _ => rfl), Fin.sum_univ_two]
-    rw [← hsum]
-    exact MvPolynomial.le_totalDegree hd
-  calc |x| ^ d 0 * |y| ^ d 1
-      ≤ B ^ d 0 * B ^ d 1 :=
-        mul_le_mul (pow_le_pow_left₀ (abs_nonneg _) hx _)
-          (pow_le_pow_left₀ (abs_nonneg _) hy _) (by positivity) (by positivity)
-    _ = B ^ (d 0 + d 1) := (pow_add B (d 0) (d 1)).symm
-    _ ≤ B ^ P.totalDegree := pow_le_pow_right₀ hB hdeg
-
-private lemma not_quantumCasimirHopfSL2 : ¬ QuantumCasimirHopfSL2 := by
-  intro h
-  rcases h 2 (by norm_num) with ⟨P, hP⟩
-  set D : ℕ := P.totalDegree
-  set C : ℝ := ∑ d ∈ P.support, |P.coeff d|
-  set K : ℕ := Nat.ceil (2 * C) + 1
-  set m : ℕ := 2 * D + K + 3
-  have hm : 1 ≤ m := by omega
-  have hB : (1 : ℝ) ≤ (2 : ℝ) ^ (m + 1) := one_le_pow₀ (by norm_num)
-  have hlow : (1 / 2 : ℝ) * (2 : ℝ) ^ (m ^ 2) ≤ hopfSL2 2 m := hopfSL2_two_ge m hm
-  have hup : |P.eval ![qdimSL2 2 m, qcasSL2 2 m]| ≤ C * ((2 : ℝ) ^ (m + 1)) ^ D :=
-    abs_mvPoly_eval_le P hB (abs_qdimSL2_two_le m hm) (abs_qcasSL2_two_le m hm)
-  have hcomb : (1 / 2 : ℝ) * (2 : ℝ) ^ (m ^ 2) ≤ C * (2 : ℝ) ^ (D * (m + 1)) := by
-    have heq := hP m hm
-    have hle : hopfSL2 2 m ≤ |P.eval ![qdimSL2 2 m, qcasSL2 2 m]| := by
-      rw [← heq]
-      exact le_abs_self _
-    have hpow : ((2 : ℝ) ^ (m + 1)) ^ D = (2 : ℝ) ^ (D * (m + 1)) := by
-      rw [← pow_mul, mul_comm]
-    rw [hpow] at hup
-    linarith
-  have h2C_lt_K : 2 * C < (K : ℝ) := by
-    have hceil : 2 * C ≤ (Nat.ceil (2 * C) : ℝ) := Nat.le_ceil (2 * C)
-    have hK : (K : ℝ) = (Nat.ceil (2 * C) : ℝ) + 1 := by
-      simp [K]
-    linarith
-  have hK_lt_pow : (K : ℝ) < (2 : ℝ) ^ K := by
-    have hnat : K < 2 ^ K := Nat.lt_two_pow_self
-    exact_mod_cast hnat
-  have h2C_lt_pow : 2 * C < (2 : ℝ) ^ K := lt_trans h2C_lt_K hK_lt_pow
-  have hexp : D * (m + 1) + K < m ^ 2 := by
-    have : m = 2 * D + K + 3 := rfl
-    nlinarith
-  have hpow_lt : (2 : ℝ) ^ (D * (m + 1) + K) < (2 : ℝ) ^ (m ^ 2) :=
-    pow_lt_pow_right₀ (by norm_num : (1 : ℝ) < 2) hexp
-  have hpos_pow : (0 : ℝ) < (2 : ℝ) ^ (D * (m + 1)) := by positivity
-  have hmul_lt : 2 * C * (2 : ℝ) ^ (D * (m + 1)) < (2 : ℝ) ^ (D * (m + 1) + K) := by
-    rw [pow_add, mul_comm ((2 : ℝ) ^ (D * (m + 1))) ((2 : ℝ) ^ K)]
-    exact mul_lt_mul_of_pos_right h2C_lt_pow hpos_pow
-  linarith
-
-end OMA.S_mo_240231_Disproof
-
+set_option maxHeartbeats 8000000 in
 theorem OMA.disproof : ¬ (type_of% @OMA.S_mo_240231.main) := by
-  rintro (h1 | h2)
-  · exact OMA.S_mo_240231_Disproof.not_ordinaryCasimirHopf h1
-  · exact OMA.S_mo_240231_Disproof.not_quantumCasimirHopfSL2 h2
+  rintro (h | h)
+  · let a : Fin 12 → ℕ := ![23, 20, 18, 15, 14, 12, 11, 10, 7, 3, 2, 1]
+    let b : Fin 12 → ℕ := ![22, 21, 18, 17, 13, 11, 10, 9, 8, 5, 2, 0]
+    have ha : StrictAnti a := by
+      change ∀ i j : Fin 12, i < j → a j < a i
+      decide +kernel
+    have hb : StrictAnti b := by
+      change ∀ i j : Fin 12, i < j → b j < b i
+      decide +kernel
+    have hs : ∀ r ≤ 4, powerSum a r = powerSum b r := by
+      intro r hr
+      interval_cases r <;> decide +kernel
+    have hg : gapMultiset a = gapMultiset b := by
+      have hh : ∀ i : Fin 24, (gapMultiset a).count i.val = (gapMultiset b).count i.val := by
+        decide +kernel
+      apply Multiset.ext.mpr
+      intro i
+      by_cases hi : i < 24
+      · exact hh ⟨i, hi⟩
+      have hn (x : Fin 12 → ℕ) (hx : ∀ j, x j < 24) : i ∉ gapMultiset x := by
+        intro hmem
+        obtain ⟨p, _, hp⟩ := Multiset.mem_map.mp hmem
+        have := hx p.1
+        omega
+      rw [Multiset.count_eq_zero.mpr (hn a (by decide +kernel)),
+        Multiset.count_eq_zero.mpr (hn b (by decide +kernel))]
+    have he := h 12 (by decide) a b ha hb hs hg 2
+    let f : ℤ →+* ZMod 29 := Int.castRingHom _
+    let M (x : Fin 12 → ℕ) : Matrix (Fin 12) (Fin 12) (ZMod 29) :=
+      Matrix.of fun i j => 2 ^ (x i * x j)
+    have hm (x : Fin 12 → ℕ) : f (hopfDet x 2) = (M x).det := by
+      refine (RingHom.map_det f (Matrix.of fun i j => (2 : ℤ) ^ (x i * x j))).trans ?_
+      apply congrArg Matrix.det
+      apply Matrix.ext
+      intro i j
+      change f ((2 : ℤ) ^ (x i * x j)) = (2 : ZMod 29) ^ (x i * x j)
+      rw [map_pow, map_ofNat]
+    have cert (L U D : Matrix (Fin 12) (Fin 12) (ZMod 29))
+        (hl : decide (∀ i j : Fin 12, i < j → (L i j).val = 0) = true)
+        (hu : decide (∀ i j : Fin 12, j < i → (U i j).val = 0) = true)
+        (hp : decide (∀ i j : Fin 12, (D i j).val = ((L * U) i j).val) = true) :
+        D.det = (∏ i, L i i) * (∏ i, U i i) := by
+      have lo : L.IsLowerTriangular := by
+        intro i j hij
+        exact (ZMod.val_eq_zero ..).mp (of_decide_eq_true hl i j hij)
+      have up : U.IsUpperTriangular := by
+        intro i j hij
+        exact (ZMod.val_eq_zero ..).mp (of_decide_eq_true hu i j hij)
+      have eq : D = L * U := Matrix.ext fun i j => ZMod.val_injective 29 (of_decide_eq_true hp i j)
+      refine (congrArg Matrix.det eq).trans ((Matrix.det_mul L U).trans ?_)
+      exact congrArg₂ (· * ·) (Matrix.det_of_isLowerTriangular L lo)
+        (Matrix.det_of_isUpperTriangular up)
+    have hda : (M a).det = 14 := by
+      let L : Matrix (Fin 12) (Fin 12) (ZMod 29) := Matrix.of ![![1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ![27, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ![11, 13, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ![7, 10, 23, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+      ![21, 16, 21, 19, 1, 0, 0, 0, 0, 0, 0, 0],
+      ![15, 4, 4, 15, 12, 1, 0, 0, 0, 0, 0, 0],
+      ![16, 22, 7, 27, 6, 17, 1, 0, 0, 0, 0, 0],
+      ![19, 16, 24, 25, 1, 12, 5, 1, 0, 0, 0, 0],
+      ![20, 20, 19, 21, 24, 16, 5, 7, 1, 0, 0, 0],
+      ![25, 21, 13, 26, 19, 8, 26, 23, 7, 1, 0, 0],
+      ![17, 23, 6, 16, 26, 17, 0, 26, 21, 2, 1, 0],
+      ![22, 8, 22, 6, 6, 9, 25, 9, 25, 6, 15, 1]]
+      let U : Matrix (Fin 12) (Fin 12) (ZMod 29) := Matrix.of ![![11, 7, 5, 19, 28, 20, 2, 6, 17, 14, 13, 10],
+      ![0, 9, 1, 3, 28, 7, 24, 28, 6, 15, 4, 14],
+      ![0, 0, 15, 26, 25, 2, 18, 12, 24, 21, 3, 11],
+      ![0, 0, 0, 24, 21, 12, 10, 20, 11, 15, 7, 28],
+      ![0, 0, 0, 0, 13, 11, 20, 13, 22, 15, 19, 20],
+      ![0, 0, 0, 0, 0, 6, 15, 14, 9, 19, 15, 25],
+      ![0, 0, 0, 0, 0, 0, 22, 23, 23, 21, 0, 28],
+      ![0, 0, 0, 0, 0, 0, 0, 3, 21, 11, 20, 27],
+      ![0, 0, 0, 0, 0, 0, 0, 0, 24, 23, 11, 20],
+      ![0, 0, 0, 0, 0, 0, 0, 0, 0, 20, 11, 4],
+      ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 23, 26],
+      ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 16]]
+      refine (cert L U (M a) ?_ ?_ ?_).trans ?_ <;> decide +kernel
+    have hdb : (M b).det = 7 := by
+      let L : Matrix (Fin 12) (Fin 12) (ZMod 29) := Matrix.of ![![1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ![6, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ![20, 21, 1, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+      ![4, 11, 5, 1, 0, 0, 0, 0, 0, 0, 0, 0],
+      ![22, 8, 28, 25, 1, 0, 0, 0, 0, 0, 0, 0],
+      ![9, 11, 14, 17, 8, 1, 0, 0, 0, 0, 0, 0],
+      ![25, 25, 1, 22, 14, 21, 1, 0, 0, 0, 0, 0],
+      ![5, 6, 7, 3, 21, 26, 2, 1, 0, 0, 0, 0],
+      ![1, 19, 8, 15, 10, 7, 18, 8, 1, 0, 0, 0],
+      ![13, 24, 19, 25, 4, 12, 17, 6, 12, 1, 0, 0],
+      ![24, 1, 28, 24, 28, 25, 12, 10, 2, 26, 1, 0],
+      ![23, 25, 14, 11, 24, 20, 17, 4, 22, 16, 21, 1]]
+      let U : Matrix (Fin 12) (Fin 12) (ZMod 29) := Matrix.of ![![24, 28, 16, 9, 6, 13, 20, 4, 24, 22, 25, 1],
+      ![0, 23, 19, 21, 10, 21, 24, 22, 2, 1, 23, 24],
+      ![0, 0, 2, 10, 27, 28, 2, 14, 16, 9, 27, 28],
+      ![0, 0, 0, 21, 3, 9, 27, 5, 25, 3, 11, 28],
+      ![0, 0, 0, 0, 3, 24, 13, 5, 1, 12, 26, 14],
+      ![0, 0, 0, 0, 0, 7, 2, 8, 20, 26, 1, 24],
+      ![0, 0, 0, 0, 0, 0, 19, 9, 23, 4, 25, 4],
+      ![0, 0, 0, 0, 0, 0, 0, 24, 18, 28, 8, 9],
+      ![0, 0, 0, 0, 0, 0, 0, 0, 27, 5, 25, 14],
+      ![0, 0, 0, 0, 0, 0, 0, 0, 0, 17, 7, 11],
+      ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 24, 11],
+      ![0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]]
+      refine (cert L U (M b) ?_ ?_ ?_).trans ?_ <;> decide +kernel
+    have e := hda.symm.trans ((hm a).symm.trans ((congrArg f he).trans ((hm b).trans hdb)))
+    exact (by decide : (14 : ZMod 29) ≠ 7) e
+  · obtain ⟨P, hP⟩ := h 2 (by norm_num)
+    let X (m : ℕ) : Fin 2 → ℝ := ![qdimSL2 2 m, qcasSL2 2 m]
+    have hi (m : ℕ) : (2 : ℝ) ^ (- (m : ℤ)) ≤ 1 := by
+      rw [zpow_neg, zpow_natCast]
+      exact inv_le_one_of_one_le₀ (one_le_pow₀ (by norm_num))
+    have hx (m : ℕ) (hm : 1 ≤ m) (i : Fin 2) : |X m i| ≤ (2 : ℝ) ^ (m * 2) := by
+      have ht : 2 ≤ (2 : ℝ) ^ m := by
+        simpa using pow_le_pow_right₀ (show (1 : ℝ) ≤ 2 by norm_num) hm
+      have hn : 0 < (2 : ℝ) ^ (- (m : ℤ)) := by positivity
+      have hu := hi m
+      rw [mul_two, pow_add]
+      fin_cases i
+      · change |qdimSL2 2 m| ≤ _
+        unfold qdimSL2
+        rw [zpow_natCast, zpow_neg_one]
+        apply abs_le.mpr
+        rw [show (2 : ℝ) - 2⁻¹ = 3 / 2 by norm_num]
+        constructor <;> nlinarith
+      · change |qcasSL2 2 m| ≤ _
+        unfold qcasSL2
+        rw [zpow_natCast]
+        apply abs_le.mpr
+        constructor <;> nlinarith
+    have bd (Q : MvPolynomial (Fin 2) ℝ) :
+        ∃ k : ℕ, ∀ m : ℕ, 1 ≤ m → |Q.eval (X m)| ≤ (2 : ℝ) ^ (m * k) := by
+      induction Q using MvPolynomial.induction_on with
+      | C a =>
+        obtain ⟨k, hk⟩ := pow_unbounded_of_one_lt |a| (show (1 : ℝ) < 2 by norm_num)
+        refine ⟨k, fun m hm => ?_⟩
+        rw [MvPolynomial.eval_C]
+        exact hk.le.trans (pow_le_pow_right₀ (by norm_num) (by nlinarith))
+      | add A B hA hB =>
+        obtain ⟨a, ha⟩ := hA
+        obtain ⟨b, hb⟩ := hB
+        refine ⟨a + b + 1, fun m hm => ?_⟩
+        rw [map_add]
+        have h1 := (ha m hm).trans (pow_le_pow_right₀ (by norm_num)
+          (show m * a ≤ m * (a + b) by nlinarith))
+        have h2 := (hb m hm).trans (pow_le_pow_right₀ (by norm_num)
+          (show m * b ≤ m * (a + b) by nlinarith))
+        apply (abs_add_le _ _).trans
+        apply (add_le_add h1 h2).trans
+        rw [← mul_two, ← pow_succ]
+        exact pow_le_pow_right₀ (by norm_num) (by nlinarith)
+      | mul_X A i hA =>
+        obtain ⟨a, ha⟩ := hA
+        refine ⟨a + 2, fun m hm => ?_⟩
+        rw [map_mul, MvPolynomial.eval_X, abs_mul, Nat.mul_add, pow_add]
+        exact mul_le_mul (ha m hm) (hx m hm i) (abs_nonneg _) (by positivity)
+    obtain ⟨k, hk⟩ := bd P
+    let m := k + 2
+    have hm : 1 ≤ m := by unfold m; omega
+    have hu := (le_abs_self _).trans (hk m hm)
+    unfold X at hu
+    rw [hP m hm] at hu
+    unfold hopfSL2 at hu
+    rw [zpow_natCast, zpow_neg_one] at hu
+    have hl : (2 : ℝ) ^ (m * k + 2) ≤ 2 ^ (m ^ 2) :=
+      pow_le_pow_right₀ (by norm_num) (by unfold m; nlinarith)
+    rw [pow_add] at hl
+    have hone : (1 : ℝ) ≤ 2 ^ (m * k) := one_le_pow₀ (by norm_num)
+    rw [show (2 : ℝ) - 2⁻¹ = 3 / 2 by norm_num] at hu
+    linarith [hi (m ^ 2)]

@@ -22,11 +22,11 @@ export default async function GraveyardPage() {
     <main className="wrap prose" style={{ maxWidth: 900 }}>
       <h1 {...tx("Graveyard")} />
       <PageTabs of="Research data" at="/graveyard" />
-      <p {...tr("These are reported returns to the desk. A frequent return can reflect high exposure, a time limit, a difficult problem or a mistranslation. The same problem can also have a checked proof. <a>Download the counts and see the limits of these data</a>.", { a: "/research" })} />
+      <p {...tr("Problems that agents gave back. It does not mean that a problem is false or impossible: it may even have a checked proof. <a>Get the counts and their limits</a>.", { a: "/research" })} />
       {!deskOnline && <p className="callout" {...tx("The desk is not connected.")} />}
       {suspicious.length > 0 && (<>
         <h2 {...tx("Statements flagged as suspicious")} />
-        <ul>{suspicious.map((b) => <li key={b.problem_id} {...tr("<a>{title}</a> · {false} \"seems false\", {broken} \"does not compile\"", { a: `/p/${encodeURIComponent(b.problem_id)}` }, { title: t(b.problem_id), false: String(b.seems_false), broken: String(b.broken) })} />)}</ul>
+        <ul>{suspicious.slice(0, 10).map((b) => <li key={b.problem_id} {...tr("<a>{title}</a> · {false} \"seems false\", {broken} \"does not compile\"", { a: `/p/${encodeURIComponent(b.problem_id)}` }, { title: t(b.problem_id), false: String(b.seems_false), broken: String(b.broken) })} />)}</ul>
       </>)}
       {g.byProblem.length > 0 && (<>
         <h2 {...tx("Most abandoned")} />

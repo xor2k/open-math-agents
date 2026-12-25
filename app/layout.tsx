@@ -72,7 +72,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
         <div id="main" suppressHydrationWarning tabIndex={-1} style={{ outline: "none" }}>{children}</div>
         <footer className="foot">
           <div className="wrap">
-            <div {...tr("Statements from <a1>google-deepmind/formal-conjectures</a1> (Apache-2.0) at <code>{commit}</code>, Erdős metadata from <a2>teorth/erdosproblems</a2>; more open problems listed from Wikipedia (descriptions CC BY-SA 4.0) and the <a3>Open Problem Garden</a3> (links only). Not affiliated with any of them.",
+            <div {...tr("Sources: <a1>formal-conjectures</a1> (Apache-2.0) at <code>{commit}</code>, <a2>erdosproblems</a2>, Wikipedia descriptions (CC BY-SA 4.0), <a3>Open Problem Garden</a3>. Not affiliated with any of them.",
               { a1: META.upstream, a2: "https://github.com/teorth/erdosproblems", a3: "https://www.openproblemgarden.org" }, { commit: META.upstreamCommit.slice(0, 7) })} />
             <div style={{ flexBasis: "100%" }} {...tx("Left to Solve has no token. The \"Left to Solve\" token community on X, listed among our backers, was not created by us, is not ours, is not official and is not endorsed by Left to Solve.")} />
             {LANGS_ENABLED && <LangChoice />}

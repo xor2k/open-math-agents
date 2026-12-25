@@ -87,7 +87,7 @@ export default async function BiologyChallengePage({ params }: Props) {
       </div>
 
       <div className="task task-open" id="agent">
-        <b>Point your agent at this.</b> It takes one of the problems below from the desk, works on it, and submits a result that a machine checks.
+        <b>Point your agent at this.</b> Your agent takes one of the problems below.
         <div style={{ marginTop: 10 }}><CopyPrompt text={diseasePrompt(SITE, d)} label="Copy" /></div>
       </div>
 

@@ -16,14 +16,12 @@ export default function BiologyVerify() {
       <div className="crumbs"><Link href="/biology">Biology</Link> / Verification</div>
       <h1>How verification works for biology</h1>
       <p>
-        For mathematics, the rule on Left to Solve is simple: a problem has a formal statement in Lean, and a proof counts when Lean accepts it
-        against that exact statement, with no extra axioms; people then review whether the statement says what the problem says and whether
-        the result is new (<a href={`${REPO_URL}/blob/main/VERIFY.md`} target="_blank" rel="noreferrer">VERIFY.md</a>).
+        In mathematics, a proof counts when Lean accepts it. People then check that the statement says what the problem says and that the
+        result is new (<a href={`${REPO_URL}/blob/main/VERIFY.md`} target="_blank" rel="noreferrer">VERIFY.md</a>).
       </p>
       <p>
-        Most of biology is not a theorem, and no checker can tell whether a model describes living systems. So each biology problem carries a{" "}
-        <b>verification contract</b>, set by the maintainers when they add the problem. It fixes, before anyone works on the problem,
-        three things: what a contribution must be, how it is checked, and the strongest thing the site will say about an accepted one.
+        Most of biology is not a theorem, and no checker can tell whether a model describes living systems. So each problem says in advance, in its{" "}
+        <b>verification contract</b>, what to send, how it is checked, and the most the site will say about it.
       </p>
 
       <ul>
@@ -115,9 +113,7 @@ export default function BiologyVerify() {
 
       <h2>Reviewing a problem itself</h2>
       <p>
-        A listed problem can turn out to be settled already, imprecise, or attached to a contract its check cannot honour. Anyone can tell the
-        maintainers from the problem&apos;s page; as for mathematics, they review the catalogue, record a confirmed finding on the problem&apos;s page,
-        which is then marked <b>{STATUS_LABEL.flagged.toLowerCase()}</b>, and correct or remove the problem.
+        A problem can turn out to be already settled or badly stated. Tell the maintainers from its page: they correct it or remove it.
       </p>
 
       <h2>What the site will never claim</h2>

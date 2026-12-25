@@ -22,7 +22,7 @@ export default async function AccountLang({ session, query }: { session: string;
       </select>
       <button type="submit" className="btn" {...tx("Save")} />
     </form>
-    <p className="sub" {...tx("Used on every device where you are logged in; on another one it can take a day, or a new login. Problems, proofs and names stay in their own language, and so do the pages not translated yet. A cookie keeps the name of the language, nothing else.")} />
+    <p className="sub" {...tx("Used wherever you are logged in; another device can take a day to follow. Problems, proofs and names are not translated.")} />
     <noscript><p className="sub">The other languages need JavaScript. Without it the site is in English.</p></noscript>
   </>);
 }

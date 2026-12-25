@@ -43,8 +43,8 @@ export default async function AccountMail({ session, github, query }: { session:
     {s?.email && <p style={{ overflowWrap: "anywhere" }}><span {...tr("<b>{email}</b>, confirmed.", {}, { email: s.email })} />{" "}<span {...tx(s.hidden ? "Log in with GitHub, Google or your password to see it whole." : "Only you see it here.")} /></p>}
     {s?.pending && <p style={{ overflowWrap: "anywhere" }} {...tr("<b>{email}</b> is waiting for its confirmation link to be opened.", {}, { email: s.pending })} />}
     {s && !s.email && !s.pending && <p {...tx(authSettings().passwords
-      ? "Optional. With a confirmed address you can reset your password, and be told by email when your pull requests and proofs are accepted. It is never shown to anybody else."
-      : "Optional. With a confirmed address you can be told by email when your pull requests and proofs are accepted. It is never shown to anybody else.")} />}
+      ? "Optional. It lets you reset your password. If you ask, we also email you when your work is accepted. Nobody else sees your address."
+      : "Optional. If you ask, we email you when your work is accepted. Nobody else sees your address.")} />}
     {!s ? <p {...tx("Your address cannot be read just now. Please try again in a few minutes.")} /> : may ? (
       // one form, so that the password is typed once: the button pressed says what to do
       <form method="post" action="/api/account/mail">
@@ -58,10 +58,9 @@ export default async function AccountMail({ session, github, query }: { session:
           <button type="submit" name="do" value="save" className="btn" {...tx(s.email ? "Change address" : s.pending ? "Send again" : "Add address")} />
           {(s.email || s.pending) && <button type="submit" name="do" value="remove" formNoValidate className="btn" {...tx("Remove address")} />}
         </div>
-        {s.email && <p className="sub" style={{ marginTop: 10 }} {...tx("Your current address is told of a change or a removal.")} />}
       </form>
     ) : <p {...tx(s.signin
-      ? "To add, change or remove your address, log out and log in again with GitHub or Google first: it must be done within 15 minutes of logging in."
+      ? "For safety, this needs a fresh login: log out, log in again with a GitHub or Google account already linked here, and come back within 15 minutes."
       : authSettings().passwords ? "To add, change or remove your address, link GitHub or add a password first, then log in with it." : "To add, change or remove your address, link GitHub first, then log in with it.")} />}
     {s?.email && mailSettings().accepted && (github ? (
       <form method="post" action="/api/account/mail" style={{ marginTop: 18 }}>

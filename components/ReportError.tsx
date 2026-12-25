@@ -52,7 +52,7 @@ export default function ReportError({ domain, id }: { domain: ReportDomain; id: 
   if (step === "sent") {
     return (
       <p className="callout" role="status" tabIndex={-1} ref={sent} style={{ margin: "18px 0 0" }}
-        {...tr("<b>Thank you, your report was received.</b> The team will look at it. It is not published, and nothing changes here until a person has checked it.")} />
+        {...tr("<b>Thank you, your report was received.</b> It is not published. Nothing changes here until a person has checked it.")} />
     );
   }
   if (step === "closed") {

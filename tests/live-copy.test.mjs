@@ -1,4 +1,4 @@
-// LIVE_COPY (lib/livecopy.ts, lib/db.ts): what /live, its tabs, /labs and /calendar show of the solved list comes from a small copy the
+// LIVE_COPY (lib/livecopy.ts, lib/db.ts): what /live, its tabs and /calendar show of the solved list comes from a small copy the
 // minute job makes. Whatever the age of the shared copies, or without any, no page reads the ledger; an old copy is dated; a day
 // it cannot speak of is not 0. Real lib/ modules; KV, the data centres' caches and the database are in memory. Needs typescript and react.
 // Run: node --experimental-strip-types --no-warnings --test tests/live-copy.test.mjs
@@ -97,7 +97,7 @@ async function minute() {
   await settle();
   return keys;
 }
-const PAGES = { live: "app/live/page.tsx", labsTab: "app/live/labs/page.tsx", countries: "app/live/countries/page.tsx", tokens: "app/live/tokens/page.tsx", labs: "app/labs/page.tsx", calendar: "app/calendar/page.tsx" };
+const PAGES = { live: "app/live/page.tsx", labsTab: "app/live/labs/page.tsx", countries: "app/live/countries/page.tsx", tokens: "app/live/tokens/page.tsx", calendar: "app/calendar/page.tsx" };
 /** Each page in a new isolate of a data centre with nothing cached; reads: how often the ledger was read. */
 async function open(which = Object.keys(PAGES)) {
   const out = {};
@@ -152,8 +152,8 @@ test("the copy says what the solved list says", async () => {
 
 test("an old copy keeps its figures and is dated; a recent one is not", async () => {
   await minute();
-  const first = await open(["live", "labs"]);
-  assert.doesNotMatch(first.live.html + first.labs.html, /ast counted|are as of 18:00/);
+  const first = await open(["live", "labsTab"]);
+  assert.doesNotMatch(first.live.html + first.labsTab.html, /ast counted|are as of 18:00/);
   now += 40 * MIN;
   const later = await open();
   assert.equal(huge(later.live.html), huge(first.live.html));
@@ -161,14 +161,14 @@ test("an old copy keeps its figures and is dated; a recent one is not", async ()
   assert.match(later.live.html, /Last counted: \d{4}-\d\d-\d\d 18:00 UTC/);
   assert.match(later.live.html, /in the 24 hours to \d+ \w+, 18:00 UTC/);
   assert.match(later.calendar.html, /Last counted at 18:00 UTC, 40 min ago/);
-  assert.match(later.labs.html, /Last counted: \d{4}-\d\d-\d\d 18:00 UTC/);
+  assert.match(later.labsTab.html, /Last counted: \d{4}-\d\d-\d\d 18:00 UTC/);
 });
 
 test("no copy: the blocks say so, nothing is shown as 0", async () => {
   const r = await open();
   assert.equal(huge(r.live.html), "–");
   assert.match(r.live.html, /cannot be shown just now/);
-  for (const p of ["labsTab", "labs"]) assert.match(r[p].html, /The figures cannot be read just now/, p);
+  assert.match(r.labsTab.html, /The figures cannot be read just now/);
   for (const p of ["countries"]) assert.match(r[p].html, /The ranking cannot be shown just now/, p);
   assert.match(r.tokens.html, /temporarily unavailable/);
   assert.match(r.calendar.html, /not available/);
@@ -216,7 +216,7 @@ test("tokens: only the reported problems' rows are read, at any age the list is 
   const { tokens } = await open(["tokens"]);
   assert.equal(tokens.reads, 0);
   assert.match(tokens.html, /rows&quot;:\[\{/);
-  assert.match(tokens.html, /gpt-6-codex/);
+  assert.match(tokens.html, /missing&quot;:1\}/); // (the models without a report: their number, not their names)
 });
 
 test("switched off: the minute job makes no such copy", async () => {

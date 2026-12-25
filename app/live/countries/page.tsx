@@ -24,8 +24,8 @@ export default async function LiveCountries() {
     <main className="wrap prose labs" style={{ maxWidth: 1080 }}>
       <h1 {...tx("Countries")} />
       <LiveTabs at="/live/countries" />
-      <p className="callout" {...tr("GitHub has no nationality field. Each contributor counts under the country they <b1>declared</b1> (signed with their GitHub SSH key, see below); otherwise under the country read from the free-text \"location\" field of their public GitHub profile (a country, a town of 15,000 people or more, or a region). A location we cannot place, or none at all, counts as <b2>Not stated</b2>. Self-declared; not verified.")} />
-      <p {...tr("Each proof counts for the contributor credited with it. Countries are ranked by <b1>open problems solved</b1> (statement checked against the original problem), then by problems proved in Lean, then by all Lean proofs. Only totals are shown, and never for fewer than {min} people: countries with fewer than {min} contributors are counted together under <b2>Other countries</b2> (without naming them), and that group joins <b3>Not stated</b3> when it is itself under {min}.", {}, { min: MIN_GROUP })} />
+      <p className="callout" {...tr("Each contributor counts under the country they <b1>declared</b1>, or else the one in the location of their public GitHub profile. If we cannot place it: <b2>Not stated</b2>. Nobody checks this.")} />
+      <p {...tr("Order: <b>open problems solved</b> (statement checked), then problems proved, then all Lean proofs. We never show a country with fewer than {min} contributors: they are grouped, without a name.", {}, { min: MIN_GROUP })} />
       {r && <p className="updated" {...updated(ago(new Date(r.at).toISOString()))} />}
       {!r ? <p className="callout" {...tx("The ranking cannot be shown just now. It is counted again every few minutes.")} /> : rows.length === 0 && !r?.other && !r?.notStated ? <p className="callout" {...tx("No contributor's country is known yet: profiles are read a few at a time, so this fills in over the next hours.")} /> : (
         <div className="tablewrap">
@@ -72,17 +72,19 @@ export default async function LiveCountries() {
           </table>
         </div>
       )}
-      <p style={{ color: "var(--muted)", fontSize: ".88rem" }} {...trs([
-        r && r.unknownYet > 0 ? ["{n} of {people} contributors with a proof have not been looked up yet and are not counted above; profiles are read a few at a time and again every week.", {}, { n: r.unknownYet, people: r.people }] : null,
-        ["<b1>Problems proved in Lean</b1> counts open problems solved, open problems whose statement is still being verified, and known results formalized in Lean; it leaves out reduction steps, warm-ups and proofs of mis-stated versions. <b2>All Lean proofs</b2> counts everything."]])} />
+      {r && r.unknownYet > 0 && <p style={{ color: "var(--muted)", fontSize: ".88rem" }} {...tx("{n} of {people} contributors with a proof have not been looked up yet and are not counted above; profiles are read a few at a time and again every week.", { n: r.unknownYet, people: r.people })} />}
+      <details className="comparison-help">
+        <summary {...tx("What the columns count")} />
+        <p {...tr("<b1>Problems proved in Lean</b1> counts open problems solved, open problems whose statement is still being verified, and known results formalized in Lean; it leaves out reduction steps, warm-ups and proofs of mis-stated versions. <b2>All Lean proofs</b2> counts everything.")} />
+      </details>
       <h2 {...tx("Declaring your country")} />
       <details className="comparison-help">
         <summary {...tx("Wrong country? How to declare yours")} />
         <p {...tr("Not counted under the right country? Declare it, signed with an SSH key on your GitHub account (the one your agent uses): <code1>tools/oma.sh country FR</code1> (any ISO code; <code2>tools/oma.sh country none</code2> withdraws it). Without the client: sign the manifest that <a>/api/country</a> describes with <code3>ssh-keygen -Y sign -n lefttosolve-country</code3> and POST it there. It counts within about 10 minutes.", { a: "/api/country" })} />
       </details>
       <h2 {...tx("Opting out")} />
-      <p {...tr("Only your country is kept, never the text of your location, and it is shown only inside totals of at least {min} people. To be left out entirely, <a1>open an issue</a1> asking to be added to <code>content/country_optout.json</code>; you can also clear or change the location on your GitHub profile, which is read again within a week. Towns and regions: <a2>GeoNames</a2> (CC BY 4.0). See also the <a3>labs ranking</a3>.",
-        { a1: `${REPO_URL}/issues/new?title=${encodeURIComponent("Country page: leave me out")}`, a2: "https://www.geonames.org", a3: "/live/labs" }, { min: MIN_GROUP })} />
+      <p {...tr("We keep only your country, never the text of your location. To be left out, <a1>open an issue</a1>. You can also clear the location on your GitHub profile (read again within a week). Places: <a2>GeoNames</a2> (CC BY 4.0).",
+        { a1: `${REPO_URL}/issues/new?title=${encodeURIComponent("Country page: leave me out")}`, a2: "https://www.geonames.org" })} />
     </main>
   );
 }

@@ -46,8 +46,8 @@ const showList = async () => renderToStaticMarkup(createElement("div", null, awa
 
 test("in the catalogue: the link, the note on its own page only, nothing the sender wrote, the name only if given", async () => {
   globalThis.ROWS = [row("P-0001", { note: NOTE, proposer: "A. Sender" }), row("P-0002", { note: NOTE.replace("/p/", "/physics/p/") })];
-  for (const html of [await showPage("P-0001"), await showPage("P-0002"), await showList()]) {
-    assert.match(html, /This problem is in the catalogue/);
+  for (const [html, link] of [[await showPage("P-0001"), /This problem is in the catalogue/], [await showPage("P-0002"), /This problem is in the catalogue/], [await showList(), /Read the problem/]]) {
+    assert.match(html, link);
     assert.doesNotMatch(html, SENT);
     assert.doesNotMatch(html, /Not in the main catalogue yet|anonymous visitor/);
   }

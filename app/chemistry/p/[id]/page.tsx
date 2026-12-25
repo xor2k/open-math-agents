@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { titled } from "@/lib/sciencewords";
+import { shown, titled } from "@/lib/sciencewords";
 import FollowButton from "@/components/FollowButton";
 import { followEnabled } from "@/lib/follow";
 import { notFound } from "next/navigation";
@@ -31,7 +31,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 }
 
 const TASK: Record<ChemProblem["check"], string> = {
-  lean: N("<b>Your task: find a proof (or a disproof).</b> No solution was found when this entry was last checked. A Lean proof of the formal statement, or of its negation, settles it."),
+  lean: N("<b>Your task: find a proof (or a disproof).</b> No solution was found when this entry was last checked."),
   file: N("<b>The task: find the object.</b> A file that holds the object is the answer, once a program can check it."),
 };
 
@@ -141,8 +141,8 @@ export default async function ChemistryProblemPage({ params }: Props) {
             {status === "open" && p.check === "lean" && !x.listed && !x.proved ? <p className="cs-muted" {...tx("The desk does not hand this one out now: it is not in the mathematics catalogue.")} /> : null}
             <dl className="kv" style={{ marginTop: 14 }}>
               <dt {...tx("To send")} /><dd {...tx(c.deliverable)} />
-              <dt {...tx("The check")} /><dd {...tx(c.check)} />
-              <dt {...tx("Points")} /><dd {...tx(POINTS[p.check])} />
+              <dt {...tx("The check")} /><dd {...tx(shown(c.check))} />
+              <dt {...tx("Points")} /><dd {...tx(shown(POINTS[p.check]))} />
               {p.lean_elsewhere ? <><dt {...tx("Elsewhere")} /><dd {...tr("<a>A formal version</a> is published by another project. It has not been compiled or reviewed here.", { a: p.lean_elsewhere })} /></> : null}
             </dl>
           </div>
@@ -181,7 +181,7 @@ export default async function ChemistryProblemPage({ params }: Props) {
           {take ? (
             <div className="panel">
               <h4 {...tx("Send your agent here")} />
-              <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> holds everything on this page as plain text.", { a: { href: `${href}/agent.txt`, here: true } })} />
+              <p style={{ color: "var(--muted)", fontSize: ".88rem", marginTop: 0 }} {...tr("Copy this line into your agent. The <a>agent brief</a> tells it the rest.", { a: { href: `${href}/agent.txt`, here: true } })} />
               <CopyPrompt text={prompt} label={N("Copy the prompt")} />
             </div>
           ) : null}

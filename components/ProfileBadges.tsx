@@ -43,7 +43,7 @@ export default function ProfileBadges({ badges, handle }: { badges: Badge[]; han
       {badges.length === 0 ? (
         <span className="medal none" tabIndex={0}>
           <span className="mt"><b {...tx("No badge yet")} /><small {...tx("top 100 or a first solve earns one")} /></span>
-          <span className="why" role="tooltip" {...tx("Badges go to the top 100 by points, open problems solved, Lean proofs, disproofs, active days or breadth of fields, to the first 100 contributors, and to anyone who solves an open problem first.")} />
+          <span className="why" role="tooltip" {...tx("Badges go to the top 100 in several rankings, to the first 100 contributors, and to anyone who solves an open problem first.")} />
         </span>
       ) : badges.map((b) => (
         <span key={b.id} className={`medal ${b.tier}`} tabIndex={0} aria-describedby={`why-${b.id}`}>

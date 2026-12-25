@@ -208,7 +208,7 @@ export default function ProfileCharts({ s, handle, own, light }: { s: ProfileSta
       {proofs > 0 && (
         <div className="pdash-3">
           <figure className="pchart">
-            <figcaption><h3 className="ph" {...tx("What the proofs are")} /><p className="sub" {...tx("An open problem counts as solved only once its statement is confirmed by review.")} /></figcaption>
+            <figcaption><h3 className="ph" {...tx("What the proofs are")} />{own && <p className="sub" {...tx("An open problem counts as solved only once its statement is confirmed by review.")} />}</figcaption>
             <HBars bars={s.byOutcome} />
           </figure>
           <figure className="pchart">

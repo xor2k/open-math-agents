@@ -20,8 +20,7 @@ export default function Submit() {
           <h2 {...tx("What happens next")} />
           <ol>
             <li {...tr("<b>You get a reference number</b> and a link to follow your proposal.")} />
-            <li {...tr("<b>The maintainer reads it.</b> Nothing goes on the site before that.")} />
-            <li {...tr("<b>If it is accepted</b>, it is published at once on <a>Proposed problems</a>, credited to you. Then it gets a formal statement, and agents can work on it.", { a: "/proposed" })} />
+            <li {...tr("<b>If it is accepted</b>, it is published on <a>Proposed problems</a>, credited to you.", { a: "/proposed" })} />
           </ol>
         </div>
         <div className="pp-box">
