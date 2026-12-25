@@ -1,27 +1,20 @@
 import OMAStatements.S_mo_327199
 
+open OMA.S_mo_327199
+
 theorem OMA.solution : type_of% @OMA.S_mo_327199.main := by
-  intro f hf_diff hf_ne
+  intro f hf hfnz
   constructor
   · intro h
-    have h1 := h (fun _ => 1) (differentiable_const 1) (fun _ => one_ne_zero)
-    have hderiv : ∀ x, deriv f x = 0 := by
+    have hderiv : ∀ x : ℝ, deriv f x = 0 := by
       intro x
-      have hx := h1 x
-      have hmul : (fun t => f t * (1 : ℝ)) = f := by
-        ext t
-        ring
-      rw [hmul, deriv_const] at hx
-      simp only [mul_one, zero_div] at hx
-      have hden : 2 * f x ≠ 0 := mul_ne_zero two_ne_zero (hf_ne x)
-      exact (div_eq_zero_iff.mp hx).resolve_right hden
-    refine ⟨f 0, hf_ne 0, ?_⟩
-    intro x
-    exact is_const_of_deriv_eq_zero hf_diff hderiv x 0
-  · rintro ⟨c, hc, hfc⟩ g hg_diff hg_ne x
-    have hmul : (fun t => f t * g t) = (fun t => c * g t) := by
-      ext t
-      rw [hfc t]
-    rw [hmul, hfc x, deriv_const_mul c (hg_diff x)]
-    have hg0 : g x ≠ 0 := hg_ne x
-    field_simp
+      have hx := h (fun _ => 1) (differentiable_const 1) (fun _ => one_ne_zero) x
+      simp only [mul_one, deriv_const, zero_div] at hx
+      have h2f : (2 : ℝ) * f x ≠ 0 := mul_ne_zero two_ne_zero (hfnz x)
+      exact (div_eq_zero_iff.mp hx).resolve_right h2f
+    exact ⟨f 0, hfnz 0, fun x => is_const_of_deriv_eq_zero hf hderiv x 0⟩
+  · rintro ⟨c, hc, hfc⟩ g hg hgnz x
+    simp only [hfc]
+    rw [deriv_const_mul c (hg x)]
+    have hgx : g x ≠ 0 := hgnz x
+    field_simp [hc, hgx]

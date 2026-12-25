@@ -1,52 +1,42 @@
 import OMAStatements.S_mo_330494
-import Mathlib.Algebra.Group.Units.Equiv
-import Mathlib.Algebra.GroupWithZero.Action.Units
-import Mathlib.Algebra.Module.Submodule.LinearMap
-import Mathlib.Algebra.Module.NatInt
+import Mathlib
+-- Credit: @pankajarm
 
-open OMA.S_mo_330494
-open scoped BigOperators
 
+open OMA.S_mo_330494 in
+theorem OMA.S_mo_330494_avg_apply {Γ : Type*} [Group Γ] [Fintype Γ]
+    {V : Type*} [AddCommGroup V] [Module ℝ V] (ρ : Γ →* (V →ₗ[ℝ] V)) (v : V) :
+    groupAverage ρ v = ((Fintype.card Γ : ℝ)⁻¹) • ∑ g : Γ, ρ g v := by
+  simp [groupAverage, LinearMap.sum_apply]
+
+open OMA.S_mo_330494 in
 theorem OMA.solution : type_of% @OMA.S_mo_330494.main := by
-  classical
-  intro Γ _ _ V _ _ ρ Δ hcomm
-  have havg (v : V) :
-      groupAverage ρ v = (Fintype.card Γ : ℝ)⁻¹ • ∑ g : Γ, ρ g v := by
-    rw [groupAverage, LinearMap.smul_apply, LinearMap.sum_apply]
-  have hmem (v : V) : groupAverage ρ v ∈ invariantSubspace ρ := by
-    change ∀ g : Γ, ρ g (groupAverage ρ v) = groupAverage ρ v
-    intro g
-    rw [havg, map_smul, map_sum]
+  intro Γ _ _ V _ _ ρ Δ hΔ
+  have hc : ∀ g v, Δ (ρ g v) = ρ g (Δ v) := fun g v => LinearMap.congr_fun (hΔ g) v
+  have hinv : ∀ v : V, groupAverage ρ v ∈ invariantSubspace ρ := by
+    intro v g
+    rw [OMA.S_mo_330494_avg_apply, map_smul, map_sum]
     congr 1
-    calc
-      (∑ x : Γ, ρ g (ρ x v)) = ∑ x : Γ, ρ (g * x) v := by
-        simp only [map_mul, Module.End.mul_apply]
-      _ = ∑ x : Γ, ρ x v := Equiv.sum_comp (Equiv.mulLeft g) (fun x => ρ x v)
-  have hfix (v : V) (hv : v ∈ invariantSubspace ρ) : groupAverage ρ v = v := by
-    change ∀ g : Γ, ρ g v = v at hv
-    have hcard : (Fintype.card Γ : ℝ) ≠ 0 :=
-      Nat.cast_ne_zero.mpr Fintype.card_ne_zero
-    rw [havg]
-    simp_rw [hv]
-    rw [Finset.sum_const, ← Nat.cast_smul_eq_nsmul ℝ]
-    exact inv_smul_smul₀ hcard v
-  have hcommAvg (v : V) : Δ (groupAverage ρ v) = groupAverage ρ (Δ v) := by
-    rw [havg, havg, map_smul, map_sum]
-    congr 1
-    apply Finset.sum_congr rfl
-    intro g _
-    exact congrArg (fun f : V →ₗ[ℝ] V => f v) (hcomm g)
-  refine ⟨hmem, hfix, hcommAvg, ?_, ?_⟩
+    have : ∀ h, ρ g (ρ h v) = ρ (g * h) v := fun h => by rw [map_mul]; rfl
+    simp only [this]
+    exact Fintype.sum_bijective _ (Equiv.mulLeft g).bijective _ _ (fun _ => rfl)
+  have hfix : ∀ v : V, v ∈ invariantSubspace ρ → groupAverage ρ v = v := by
+    intro v hv
+    rw [OMA.S_mo_330494_avg_apply]
+    have : ∀ g, ρ g v = v := hv
+    simp only [this, Finset.sum_const, Finset.card_univ]
+    rw [← Nat.cast_smul_eq_nsmul ℝ, smul_smul, inv_mul_cancel₀ (by exact_mod_cast Fintype.card_ne_zero), one_smul]
+  have hcomm : ∀ v : V, Δ (groupAverage ρ v) = groupAverage ρ (Δ v) := by
+    intro v
+    rw [OMA.S_mo_330494_avg_apply, OMA.S_mo_330494_avg_apply, map_smul, map_sum]
+    simp only [hc]
+  refine ⟨hinv, hfix, hcomm, ?_, ?_⟩
   · intro lam
     constructor
-    · rintro ⟨h, hh, hn, he⟩
-      exact ⟨h, he, by rwa [hfix h hh]⟩
-    · rintro ⟨h, he, hn⟩
-      refine ⟨groupAverage ρ h, hmem h, hn, ?_⟩
-      calc
-        Δ (groupAverage ρ h) + lam • groupAverage ρ h =
-            groupAverage ρ (Δ h + lam • h) := by
-              rw [hcommAvg, map_add, map_smul]
-        _ = 0 := by rw [he, map_zero]
-  · rintro hall lam ⟨h, _, hn, he⟩
-    exact hall lam ⟨h, hn, he⟩
+    · rintro ⟨h, hm, hne, he⟩
+      exact ⟨h, he, by rw [hfix h hm]; exact hne⟩
+    · rintro ⟨h, he, hne⟩
+      refine ⟨groupAverage ρ h, hinv h, hne, ?_⟩
+      rw [hcomm, ← map_smul, ← map_add, he, map_zero]
+  · intro H lam ⟨h, _, hne, he⟩
+    exact H lam ⟨h, hne, he⟩

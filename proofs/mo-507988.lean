@@ -1,240 +1,140 @@
 import OMAStatements.S_mo_507988
 import Mathlib
 
+namespace OMA_Helpers
 open CategoryTheory OMA.S_mo_507988
 
-private noncomputable def evalGen {C D : Type u} [Category.{u} C] [Category.{u} D]
-    {W : ∀ {X Y : C}, (X ⟶ Y) → Prop} (F : C ⥤ D)
-    (hW : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
+universe u
+
+section
+variable {C : Type u} [Category.{u} C] {W : ∀ {X Y : C}, (X ⟶ Y) → Prop}
+  {D : Type u} [Category.{u} D]
+
+noncomputable def evalGen (F : C ⥤ D) (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
     ∀ {X Y : C}, LocGen C W X Y → (F.obj X ⟶ F.obj Y)
   | _, _, .fwd f => F.map f
-  | _, _, .bwd w hw => @inv _ _ _ _ (F.map w) (hW w hw)
+  | _, _, .bwd w hw => @inv _ _ _ _ (F.map w) (hF w hw)
 
-private noncomputable def evalPath {C D : Type u} [Category.{u} C] [Category.{u} D]
-    {W : ∀ {X Y : C}, (X ⟶ Y) → Prop} (F : C ⥤ D)
-    (hW : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
+noncomputable def evalPath (F : C ⥤ D) (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
     ∀ {X Y : C}, LocPath C W X Y → (F.obj X ⟶ F.obj Y)
   | _, _, .nil X => 𝟙 (F.obj X)
-  | _, _, .cons e p => evalGen F hW e ≫ evalPath F hW p
+  | _, _, .cons e p => evalGen F hF e ≫ evalPath F hF p
 
-private lemma evalPath_append {C D : Type u} [Category.{u} C] [Category.{u} D]
-    {W : ∀ {X Y : C}, (X ⟶ Y) → Prop} (F : C ⥤ D)
-    (hW : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
+theorem evalPath_append (F : C ⥤ D) (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
     ∀ {X Y Z : C} (p : LocPath C W X Y) (q : LocPath C W Y Z),
-      evalPath F hW (p.append q) = evalPath F hW p ≫ evalPath F hW q
-  | _, _, _, .nil _, q => (Category.id_comp _).symm
+      evalPath F hF (p.append q) = evalPath F hF p ≫ evalPath F hF q
+  | _, _, _, .nil _, q => by simp [LocPath.append, evalPath]
   | _, _, _, .cons e p, q => by
-    change evalGen F hW e ≫ evalPath F hW (p.append q) =
-      (evalGen F hW e ≫ evalPath F hW p) ≫ evalPath F hW q
-    rw [evalPath_append F hW p q, Category.assoc]
+      simp [LocPath.append, evalPath, evalPath_append F hF p q]
 
-private lemma evalPath_rel {C D : Type u} [Category.{u} C] [Category.{u} D]
-    {W : ∀ {X Y : C}, (X ⟶ Y) → Prop} (F : C ⥤ D)
-    (hW : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w))
+theorem evalPath_rel (F : C ⥤ D) (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w))
     {X Y : C} {p q : LocPath C W X Y} (h : LocRel C W p q) :
-    evalPath F hW p = evalPath F hW q := by
+    evalPath F hF p = evalPath F hF q := by
   induction h with
-  | refl _ => rfl
+  | refl p => rfl
   | symm _ ih => exact ih.symm
   | trans _ _ ih1 ih2 => exact ih1.trans ih2
-  | cons_congr e _ ih =>
-    change evalGen F hW e ≫ evalPath F hW _ = evalGen F hW e ≫ evalPath F hW _
-    rw [ih]
-  | append_congr_left r _ ih =>
-    rw [evalPath_append, evalPath_append, ih]
-  | map_id X =>
-    change F.map (𝟙 X) ≫ 𝟙 (F.obj X) = 𝟙 (F.obj X)
-    simp
-  | map_comp f g =>
-    change F.map (f ≫ g) ≫ 𝟙 _ = F.map f ≫ F.map g ≫ 𝟙 _
-    simp
-  | fwd_bwd w hw =>
-    letI : IsIso (F.map w) := hW w hw
-    change F.map w ≫ inv (F.map w) ≫ 𝟙 _ = 𝟙 _
-    simp
-  | bwd_fwd w hw =>
-    letI : IsIso (F.map w) := hW w hw
-    change inv (F.map w) ≫ F.map w ≫ 𝟙 _ = 𝟙 _
-    simp
+  | cons_congr e _ ih => simp only [evalPath, ih]
+  | append_congr_left r _ ih => simp only [evalPath_append, ih]
+  | map_id X => simp [evalPath, evalGen]
+  | map_comp f g => simp [evalPath, evalGen]
+  | fwd_bwd w hw => haveI := hF w hw; simp [evalPath, evalGen]
+  | bwd_fwd w hw => haveI := hF w hw; simp [evalPath, evalGen]
 
-private lemma loc_univ (C : Type u) [Category.{u} C] (W : ∀ {X Y : C}, (X ⟶ Y) → Prop)
-    (D : Type u) [Category.{u} D] (F : C ⥤ D)
-    (hW : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
-    ∃! Fbar : Loc C W ⥤ D, locFun C W ⋙ Fbar = F := by
-  let Fbar : Loc C W ⥤ D :=
-    { obj := fun X => F.obj (Loc.val X)
-      map := Quotient.lift (evalPath F hW) (fun _ _ h => evalPath_rel F hW h)
-      map_id := fun X => rfl
-      map_comp := fun f g => by
-        induction f using Quotient.inductionOn with | h p =>
-        induction g using Quotient.inductionOn with | h q =>
-        exact evalPath_append F hW p q }
-  have hcomp : locFun C W ⋙ Fbar = F := by
-    refine CategoryTheory.Functor.ext (fun _ => rfl) (fun X Y f => ?_)
-    change F.map f ≫ 𝟙 _ = 𝟙 _ ≫ F.map f ≫ 𝟙 _
-    simp
-  refine ⟨Fbar, hcomp, ?_⟩
-  intro E hE
-  have hobj : ∀ X : C, E.obj (Loc.mk X) = F.obj X := fun X =>
-    congrArg (fun K : C ⥤ D => K.obj X) hE
-  let mkM : ∀ {A B : C}, LocPath C W A B → (Loc.mk A ⟶ Loc.mk B) :=
-    fun p => Quotient.mk (locSetoid C W _ _) p
-  have hgen : ∀ {X Y : C} (e : LocGen C W X Y),
-      eqToHom (hobj X).symm ≫ E.map (mkM (.cons e (.nil Y))) ≫ eqToHom (hobj Y) =
-      evalGen F hW e := by
-    intro X Y e
-    cases e with
-    | fwd f =>
-      have hf := Functor.congr_hom hE f
-      change E.map (mkM (.cons (.fwd f) (.nil Y))) =
-        eqToHom (hobj X) ≫ F.map f ≫ eqToHom (hobj Y).symm at hf
-      rw [hf]; simp [evalGen]
-    | bwd w hw =>
-      have hwE := Functor.congr_hom hE w
-      change E.map (mkM (.cons (.fwd w) (.nil X))) =
-        eqToHom (hobj Y) ≫ F.map w ≫ eqToHom (hobj X).symm at hwE
-      letI : IsIso (F.map w) := hW w hw
-      have hmul : (eqToHom (hobj X).symm ≫ E.map (mkM (.cons (.bwd w hw) (.nil Y))) ≫
-          eqToHom (hobj Y)) ≫ F.map w = 𝟙 (F.obj X) := by
-        calc (eqToHom (hobj X).symm ≫ E.map (mkM (.cons (.bwd w hw) (.nil Y))) ≫
-                eqToHom (hobj Y)) ≫ F.map w
-            = eqToHom (hobj X).symm ≫
-                E.map (mkM (.cons (.bwd w hw) (.nil Y))) ≫
-                (eqToHom (hobj Y) ≫ F.map w ≫ eqToHom (hobj X).symm) ≫
-                eqToHom (hobj X) := by simp [Category.assoc]
-          _ = eqToHom (hobj X).symm ≫
-                (E.map (mkM (.cons (.bwd w hw) (.nil Y))) ≫
-                  E.map (mkM (.cons (.fwd w) (.nil X)))) ≫ eqToHom (hobj X) := by
-                rw [← hwE]; simp only [Category.assoc]
-          _ = eqToHom (hobj X).symm ≫
-                E.map (mkM (.cons (.bwd w hw) (.nil Y)) ≫ mkM (.cons (.fwd w) (.nil X))) ≫
-                eqToHom (hobj X) := by rw [← E.map_comp]
-          _ = eqToHom (hobj X).symm ≫ E.map (𝟙 (Loc.mk X)) ≫ eqToHom (hobj X) := by
-                have hb : mkM (.cons (.bwd w hw) (.nil Y)) ≫ mkM (.cons (.fwd w) (.nil X)) =
-                    𝟙 (Loc.mk X) := Quotient.sound (LocRel.bwd_fwd w hw)
-                rw [hb]
-          _ = 𝟙 (F.obj X) := by simp
-      calc eqToHom (hobj X).symm ≫ E.map (mkM (.cons (.bwd w hw) (.nil Y))) ≫ eqToHom (hobj Y)
-          = ((eqToHom (hobj X).symm ≫ E.map (mkM (.cons (.bwd w hw) (.nil Y))) ≫
-              eqToHom (hobj Y)) ≫ F.map w) ≫ inv (F.map w) := by simp [Category.assoc]
-        _ = 𝟙 (F.obj X) ≫ inv (F.map w) := by rw [hmul]
-        _ = inv (F.map w) := Category.id_comp _
-  have hpath : ∀ {X Y : C} (p : LocPath C W X Y),
-      eqToHom (hobj X).symm ≫ E.map (mkM p) ≫ eqToHom (hobj Y) = evalPath F hW p := by
-    intro X Y p
-    induction p with
-    | nil X =>
-      change eqToHom (hobj X).symm ≫ E.map (𝟙 (Loc.mk X)) ≫ eqToHom (hobj X) = 𝟙 (F.obj X)
-      simp
-    | @cons X Y Z e p ih =>
-      have hcons : mkM (.cons e p) = mkM (.cons e (.nil Y)) ≫ mkM p := rfl
-      rw [hcons, E.map_comp]
-      calc eqToHom (hobj X).symm ≫
-            (E.map (mkM (.cons e (.nil Y))) ≫ E.map (mkM p)) ≫
-            eqToHom (hobj Z)
-          = (eqToHom (hobj X).symm ≫ E.map (mkM (.cons e (.nil Y))) ≫ eqToHom (hobj Y)) ≫
-            (eqToHom (hobj Y).symm ≫ E.map (mkM p) ≫ eqToHom (hobj Z)) := by
-            simp [Category.assoc]
-        _ = evalGen F hW e ≫ evalPath F hW p := by rw [hgen e, ih]
-  refine CategoryTheory.Functor.ext hobj (fun X Y f => ?_)
-  induction f using Quotient.inductionOn with | h p =>
-  have hp : eqToHom (hobj (Loc.val X)).symm ≫ E.map (mkM p) ≫ eqToHom (hobj (Loc.val Y)) =
-      evalPath F hW p := hpath p
-  have hc1 : E.map (mkM p) = eqToHom (hobj (Loc.val X)) ≫ (eqToHom (hobj (Loc.val X)).symm ≫
-      E.map (mkM p) ≫ eqToHom (hobj (Loc.val Y))) ≫ eqToHom (hobj (Loc.val Y)).symm := by
-    simp [Category.assoc]
-  exact hc1.trans (by rw [hp]; rfl)
-
-theorem OMA.solution : type_of% @OMA.S_mo_507988.main := by
-  refine ⟨?_, ?_⟩
-  · intro C _ W
-    have hinv : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso ((locFun C W).map w) := fun w hw =>
-      ⟨⟨Quotient.mk _ (.cons (.bwd w hw) (.nil _)),
-        Quotient.sound (.fwd_bwd w hw),
-        Quotient.sound (.bwd_fwd w hw)⟩⟩
-    refine ⟨hinv, loc_univ C W, ?_⟩
-    intro L _ q hqW hqU
-    rcases loc_univ C W L q hqW with ⟨G, hG, _⟩
-    rcases hqU (Loc C W) (locFun C W) hinv with ⟨H, hH, _⟩
-    have hGH : G ⋙ H = 𝟭 (Loc C W) := by
-      apply (loc_univ C W (Loc C W) (locFun C W) hinv).unique
-      · rw [← Functor.assoc, hG, hH]
-      · exact CategoryTheory.Functor.ext (fun _ => rfl) (fun _ _ _ => by simp)
-    have hHG : H ⋙ G = 𝟭 L := by
-      apply (hqU L q hqW).unique
-      · rw [← Functor.assoc, hH, hG]
-      · exact CategoryTheory.Functor.ext (fun _ => rfl) (fun _ _ _ => by simp)
-    exact ⟨G, H, hG, hH, hGH, hHG⟩
-  · -- BoolIdem localization is thin
-    let C := SingleObj BoolIdem.{0}
-    letI : Category C := SingleObj.category BoolIdem.{0}
-    let s : C := SingleObj.star BoolIdem.{0}
-    let W : ∀ {X Y : C}, (X ⟶ Y) → Prop := fun _ => True
-    let e : (s ⟶ s) := (⟨false⟩ : BoolIdem.{0})
-    let hloc := locFun C W
-    have he_iso : IsIso (hloc.map e) :=
-      ⟨⟨Quotient.mk _ (LocPath.cons (LocGen.bwd e trivial) (LocPath.nil _)),
-        Quotient.sound (LocRel.fwd_bwd e trivial),
-        Quotient.sound (LocRel.bwd_fwd e trivial)⟩⟩
-    have he_idem : hloc.map e ≫ hloc.map e = hloc.map e := by
-      rw [← hloc.map_comp]
-      congr 1
-    have he_one : hloc.map e = 𝟙 (Loc.mk s) := by
-      letI : IsIso (hloc.map e) := he_iso
-      calc hloc.map e = (hloc.map e ≫ hloc.map e) ≫ inv (hloc.map e) := by simp [Category.assoc]
-        _ = hloc.map e ≫ inv (hloc.map e) := by rw [he_idem]
-        _ = 𝟙 _ := IsIso.hom_inv_id _
-    have hgen_one : ∀ {X Y : C} (a : LocGen C W X Y),
-        (Quotient.mk (locSetoid C W X Y) (LocPath.cons a (LocPath.nil Y)) : Loc.mk X ⟶ Loc.mk Y) =
-        @eqToHom (Loc C W) _ (Loc.mk X) (Loc.mk Y) (congrArg Loc.mk (Subsingleton.elim X Y)) := by
-      intro X Y a
-      have hX : X = s := Subsingleton.elim X s
-      have hY : Y = s := Subsingleton.elim Y s
-      subst hX; subst hY
-      cases a with
-      | fwd f =>
-        show hloc.map f = 𝟙 (Loc.mk s)
-        cases hf : f.down with
-        | true =>
-          have : f = 𝟙 s := ULift.ext _ _ hf
-          rw [this]; exact hloc.map_id s
-        | false =>
-          have : f = e := ULift.ext _ _ hf
-          rw [this, he_one]
-      | bwd w hw =>
-        have hw1 : hloc.map w = 𝟙 (Loc.mk s) := by
-          cases hf : w.down with
-          | true =>
-            have : w = 𝟙 s := ULift.ext _ _ hf
-            rw [this]; exact hloc.map_id s
-          | false =>
-            have : w = e := ULift.ext _ _ hf
-            rw [this, he_one]
-        let m : Loc.mk s ⟶ Loc.mk s :=
-          Quotient.mk (locSetoid C W s s) (LocPath.cons (LocGen.bwd w hw) (LocPath.nil s))
-        have hmul : m ≫ hloc.map w = 𝟙 (Loc.mk s) :=
-          Quotient.sound (LocRel.bwd_fwd w hw)
-        exact (Category.comp_id m).symm.trans ((congrArg (m ≫ ·) hw1.symm).trans hmul)
-    have hp_one : ∀ {A B : C} (p : LocPath C W A B),
-        (Quotient.mk (locSetoid C W A B) p : Loc.mk A ⟶ Loc.mk B) =
-        @eqToHom (Loc C W) _ (Loc.mk A) (Loc.mk B) (congrArg Loc.mk (Subsingleton.elim A B)) := by
-      intro A B p
-      induction p with
-      | nil A => rfl
-      | @cons A B D a p ih =>
-        have hA : A = s := Subsingleton.elim A s
-        have hB : B = s := Subsingleton.elim B s
-        have hD : D = s := Subsingleton.elim D s
-        subst hA; subst hB; subst hD
-        have hcons : @Eq (Loc.mk s ⟶ Loc.mk s)
-            (Quotient.mk (locSetoid C W s s) (LocPath.cons a p))
-            ((Quotient.mk (locSetoid C W s s) (LocPath.cons a (LocPath.nil s)) : Loc.mk s ⟶ Loc.mk s) ≫
-              (Quotient.mk (locSetoid C W s s) p : Loc.mk s ⟶ Loc.mk s)) := rfl
-        rw [hcons, hgen_one a, ih]
-        simp only [eqToHom_refl]
-        exact Category.id_comp _
-    intro X Y f g
-    cases X; cases Y
+noncomputable def lift (F : C ⥤ D) (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
+    Loc C W ⥤ D where
+  obj X := F.obj (Loc.val X)
+  map f := Quotient.lift (evalPath F hF) (fun _ _ h => evalPath_rel F hF h) f
+  map_id X := rfl
+  map_comp f g := by
     induction f using Quotient.inductionOn with | h p =>
     induction g using Quotient.inductionOn with | h q =>
-    exact (hp_one p).trans (hp_one q).symm
+    exact evalPath_append F hF p q
+
+theorem lift_fac (F : C ⥤ D) (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
+    locFun C W ⋙ lift F hF = F :=
+  CategoryTheory.Functor.hext (fun _ => rfl)
+    (fun _ _ f => heq_of_eq (Category.comp_id (F.map f)))
+
+theorem loc_iso {X Y : C} (w : X ⟶ Y) (hw : W w) : IsIso ((locFun C W).map w) :=
+  ⟨⟨Quotient.mk _ (.cons (.bwd w hw) (.nil _)),
+    Quotient.sound (.fwd_bwd w hw), Quotient.sound (.bwd_fwd w hw)⟩⟩
+
+theorem map_path (G : Loc C W ⥤ D)
+    (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso ((locFun C W ⋙ G).map w)) :
+    ∀ {X Y : C} (p : LocPath C W X Y),
+      G.map (X := Loc.mk X) (Y := Loc.mk Y) (Quotient.mk (locSetoid C W X Y) p)
+        = evalPath (locFun C W ⋙ G) hF p
+  | _, _, .nil X => G.map_id (Loc.mk X)
+  | _, _, .cons (.fwd f) p =>
+      (G.map_comp ((locFun C W).map f) (Quotient.mk _ p)).trans
+        (congrArg (fun t => G.map ((locFun C W).map f) ≫ t) (map_path G hF p))
+  | _, _, .cons (.bwd (X := A) (Y := B) w hw) p => by
+      let b : (Loc.mk B : Loc C W) ⟶ Loc.mk A := Quotient.mk _ (.cons (.bwd w hw) (.nil _))
+      have hb : G.map b = @inv _ _ _ _ ((locFun C W ⋙ G).map w) (hF w hw) := by
+        have h : (locFun C W).map w ≫ b = 𝟙 _ := Quotient.sound (.fwd_bwd w hw)
+        exact @IsIso.eq_inv_of_hom_inv_id _ _ _ _ _ (hF w hw) _
+          ((G.map_comp _ _).symm.trans ((congrArg G.map h).trans (G.map_id _)))
+      refine (G.map_comp b (Quotient.mk _ p)).trans ?_
+      rw [hb]
+      exact congrArg (fun t => _ ≫ t) (map_path G hF p)
+
+theorem lift_uniq (G : Loc C W ⥤ D) (F : C ⥤ D)
+    (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w))
+    (h : locFun C W ⋙ G = F) : G = lift F hF := by
+  subst h
+  refine CategoryTheory.Functor.hext (fun _ => rfl) (fun X Y f => heq_of_eq ?_)
+  induction f using Quotient.inductionOn with | h p =>
+  exact map_path G hF p
+
+theorem lift_eu (F : C ⥤ D) (hF : ∀ {X Y : C} (w : X ⟶ Y), W w → IsIso (F.map w)) :
+    ∃! Fbar : Loc C W ⥤ D, locFun C W ⋙ Fbar = F :=
+  ⟨lift F hF, lift_fac F hF, fun G h => lift_uniq G F hF h⟩
+end
+
+abbrev S := SingleObj BoolIdem.{0}
+abbrev LS := Loc S (fun _ => True)
+
+theorem fwd_one (f : (SingleObj.star BoolIdem.{0}) ⟶ SingleObj.star BoolIdem.{0}) :
+    (locFun S (fun _ => True)).map f = 𝟙 _ := by
+  haveI := loc_iso (W := fun {X Y : S} (_ : X ⟶ Y) => True) f trivial
+  have hf : f ≫ f = f := ULift.ext _ _ (Bool.and_self _)
+  rw [← cancel_epi ((locFun S (fun _ => True)).map f), ← Functor.map_comp, hf, Category.comp_id]
+
+theorem path_one : ∀ {X Y : S} (p : LocPath S (fun _ => True) X Y),
+    (Quotient.mk (locSetoid S (fun _ => True) X Y) p : (Loc.mk X : LS) ⟶ Loc.mk Y)
+      = (locFun S (fun _ => True)).map (X := X) (Y := Y) (1 : BoolIdem.{0})
+  | _, _, .nil _ => (fwd_one _).symm
+  | _, _, .cons (.fwd f) p => by
+      have h := path_one p
+      refine (congrArg (fun t => (locFun S (fun _ => True)).map f ≫ t) h).trans ?_
+      exact ((locFun S (fun _ => True)).map_comp _ _).symm.trans
+        ((fwd_one _).trans (fwd_one _).symm)
+  | _, _, .cons (.bwd (X := A) (Y := B) w hw) p => by
+      have h := path_one p
+      let b : (Loc.mk B : LS) ⟶ Loc.mk A := Quotient.mk _ (.cons (.bwd w hw) (.nil _))
+      have h1 : b ≫ (locFun S (fun _ => True)).map w = 𝟙 _ := Quotient.sound (.bwd_fwd w hw)
+      have h2 : (locFun S (fun _ => True)).map w = 𝟙 _ := fwd_one w
+      have hb : b = 𝟙 _ := (Category.comp_id b).symm.trans
+        ((congrArg (fun t => b ≫ t) h2.symm).trans h1)
+      refine (congrArg (fun t => b ≫ t) h).trans ?_
+      refine (congrArg (fun t => t ≫ _) hb).trans ?_
+      exact (Category.id_comp _).trans rfl
+
+end OMA_Helpers
+
+open CategoryTheory OMA.S_mo_507988 OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_507988.main := by
+  refine ⟨fun C _ W => ⟨fun w hw => loc_iso w hw, fun D _ F hF => lift_eu F hF, ?_⟩, ?_⟩
+  · intro L _ q hq hL
+    obtain ⟨G, hG, -⟩ := lift_eu (W := W) q hq
+    obtain ⟨H, hH, -⟩ := hL (Loc C W) (locFun C W) (fun w hw => loc_iso w hw)
+    refine ⟨G, H, hG, hH, ?_, ?_⟩
+    · refine (lift_eu (W := W) (locFun C W) (fun w hw => loc_iso w hw)).unique ?_ rfl
+      rw [← Functor.assoc, hG, hH]
+    · refine (hL L q hq).unique ?_ rfl
+      rw [← Functor.assoc, hH, hG]
+  · intro X Y f g
+    induction f using Quotient.inductionOn with | h p =>
+    induction g using Quotient.inductionOn with | h q =>
+    exact (path_one p).trans (path_one q).symm

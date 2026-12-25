@@ -1,87 +1,72 @@
 import OMAStatements.S_mo_123022
-import Mathlib
 
-open OMA.S_mo_123022
+open MeasureTheory Metric
+open scoped ENNReal BigOperators
 
 theorem OMA.solution : type_of% @OMA.S_mo_123022.main := by
-  refine ⟨?_, ?_, ?_, by simp⟩
-  · -- (1) Binomial count and 25/12 < 11/4
-    refine ⟨by decide, fun n hn => ?_⟩
-    have hn_pos : (0 : ℚ) < (n : ℚ) := Nat.cast_pos.mpr (by omega)
+  refine ⟨⟨by decide, ?_⟩, ?_, ?_, by simp⟩
+  · intro n hn
+    have h : (0 : ℚ) < n := by exact_mod_cast (show 0 < n by omega)
     linarith
-  · -- (2) Exact 3D unit-ball kissing number volume bound k <= 26 via Lebesgue measure
-    intro k x hnorm hsep
-    let c : Fin (k + 1) → EuclideanSpace ℝ (Fin 3) := Fin.cons 0 x
-    let B : Fin (k + 1) → Set (EuclideanSpace ℝ (Fin 3)) := fun i => Metric.ball (c i) 1
-    have hdisj : Pairwise (Function.onFun Disjoint B) := by
+  · intro k x hx hd
+    let E := EuclideanSpace ℝ (Fin 3)
+    let c : Option (Fin k) → E := fun i => i.elim 0 x
+    let B : Option (Fin k) → Set E := fun i => ball (c i) 1
+    have sep : Pairwise (fun i j => 2 ≤ dist (c i) (c j)) := by
       intro i j hij
-      refine Metric.ball_disjoint_ball ?_
-      change 1 + 1 ≤ dist (c i) (c j)
-      rw [dist_eq_norm]
-      cases i using Fin.cases with
-      | zero =>
-        cases j using Fin.cases with
-        | zero => exact absurd rfl hij
-        | succ j' => simp only [c, Fin.cons_zero, Fin.cons_succ, zero_sub, norm_neg, hnorm j']; norm_num
-      | succ i' =>
-        cases j using Fin.cases with
-        | zero => simp only [c, Fin.cons_zero, Fin.cons_succ, sub_zero, hnorm i']; norm_num
-        | succ j' =>
-          have hne : i' ≠ j' := fun h => hij (congr_arg Fin.succ h)
-          simp only [c, Fin.cons_succ]
-          linarith [hsep i' j' hne]
-    have hsub : (⋃ i : Fin (k + 1), B i) ⊆ Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 3 := by
-      intro y hy
-      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hy
-      rw [Metric.mem_ball, dist_eq_norm] at hi ⊢
-      have hci : ‖c i‖ ≤ 2 := by
-        refine Fin.cases ?_ (fun i' => ?_) i
-        · simp [c]
-        · simp [c, hnorm i']
-      have htri : ‖y - 0‖ ≤ ‖y - c i‖ + ‖c i‖ := by
-        simpa [sub_zero] using norm_add_le (y - c i) (c i)
-      linarith
-    have hmeas : ∀ i : Fin (k + 1), MeasurableSet (B i) := fun i =>
-      Metric.isOpen_ball.measurableSet
-    have hvol_le : (∑ i : Fin (k + 1), MeasureTheory.volume (B i)) ≤
-        MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 3) := by
-      calc (∑ i : Fin (k + 1), MeasureTheory.volume (B i))
-          = ∑' i : Fin (k + 1), MeasureTheory.volume (B i) := (tsum_fintype _).symm
-        _ = MeasureTheory.volume (⋃ i : Fin (k + 1), B i) :=
-            (MeasureTheory.measure_iUnion hdisj hmeas).symm
-        _ ≤ MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 3) :=
-            MeasureTheory.measure_mono hsub
-    have hvol_scale : ∀ (a : EuclideanSpace ℝ (Fin 3)) (r : ℝ), 0 ≤ r →
-        MeasureTheory.volume (Metric.ball a r) =
-          ENNReal.ofReal (r ^ 3) * MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 1) := by
-      intro a r hr
-      have h := MeasureTheory.Measure.addHaar_ball MeasureTheory.volume a hr
-      rwa [finrank_euclideanSpace_fin] at h
-    have hsum_eq : (∑ i : Fin (k + 1), MeasureTheory.volume (B i)) =
-        ((k + 1 : ℕ) : ENNReal) * MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 1) := by
-      have heach : ∀ i : Fin (k + 1), MeasureTheory.volume (B i) =
-          MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 1) := fun i => by
-        have := hvol_scale (c i) 1 zero_le_one
-        simp [B] at this ⊢
-      simp_rw [heach]
-      simp [Finset.sum_const, nsmul_eq_mul]
-    have hvol3 : MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 3) =
-        ((27 : ℕ) : ENNReal) * MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 1) := by
-      have := hvol_scale 0 3 (by norm_num)
-      rw [this]; norm_num
-    rw [hsum_eq, hvol3] at hvol_le
-    have hpos : MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 1) ≠ 0 :=
-      (Metric.measure_ball_pos MeasureTheory.volume 0 one_pos).ne'
-    have htop : MeasureTheory.volume (Metric.ball (0 : EuclideanSpace ℝ (Fin 3)) 1) ≠ ⊤ :=
-      (Metric.isBounded_ball.measure_lt_top).ne
-    have hle_enn : ((k + 1 : ℕ) : ENNReal) ≤ ((27 : ℕ) : ENNReal) := by
-      by_contra hlt
-      push Not at hlt
-      exact not_lt_of_ge hvol_le (ENNReal.mul_lt_mul_left hpos htop hlt)
-    have hle_nat : k + 1 ≤ 27 := by exact_mod_cast hle_enn
+      cases i with
+      | none =>
+        cases j with
+        | none => exact (hij rfl).elim
+        | some j =>
+          change 2 ≤ dist (0 : E) (x j)
+          rw [dist_comm, dist_eq_norm, sub_zero, hx j]
+      | some i =>
+        cases j with
+        | none => simpa [c, dist_eq_norm] using (hx i).ge
+        | some j =>
+          change 2 ≤ dist (x i) (x j)
+          rw [dist_eq_norm]
+          exact hd i j (fun h => hij (congrArg some h))
+    have disj : Pairwise (fun i j => Disjoint (B i) (B j)) := by
+      intro i j hij
+      refine Set.disjoint_left.mpr ?_
+      intro p hi hj
+      have h := dist_triangle (c i) p (c j)
+      have hi' : dist p (c i) < 1 := hi
+      have hj' : dist p (c j) < 1 := hj
+      rw [dist_comm (c i) p] at h
+      linarith [sep hij]
+    have sub : (⋃ i, B i) ⊆ ball (0 : E) 3 := by
+      intro p hp
+      obtain ⟨i, hi⟩ := Set.mem_iUnion.mp hp
+      have hi' : dist p (c i) < 1 := hi
+      have hcen : dist (c i) (0 : E) ≤ 2 := by
+        cases i with
+        | none => simp [c]
+        | some i => simp [c, dist_eq_norm, hx i]
+      exact mem_ball.mpr (by linarith [dist_triangle p (c i) (0 : E)])
+    have h := measure_mono (μ := volume) sub
+    rw [measure_iUnion disj (fun _ => measurableSet_ball)] at h
+    let a : ℝ := Real.pi * 4 / 3
+    have ha : 0 < a := by dsimp [a]; positivity
+    have hv (i : Option (Fin k)) : volume (B i) = ENNReal.ofReal a := by
+      change volume (ball (c i : EuclideanSpace ℝ (Fin 3)) 1) = ENNReal.ofReal a
+      rw [EuclideanSpace.volume_ball_fin_three]
+      norm_num [a]
+    rw [EuclideanSpace.volume_ball_fin_three (0 : EuclideanSpace ℝ (Fin 3)) 3] at h
+    simp only [hv, tsum_fintype, Finset.sum_const, Finset.card_univ, nsmul_eq_mul,
+      Fintype.card_option, Fintype.card_fin, EuclideanSpace.volume_ball_fin_three] at h
+    have h' : ENNReal.ofReal (((k + 1 : ℕ) : ℝ) * a) ≤ ENNReal.ofReal (27 * a) := by
+      rw [ENNReal.ofReal_mul (by positivity), ENNReal.ofReal_natCast,
+        ENNReal.ofReal_mul (by norm_num : (0 : ℝ) ≤ 27)]
+      norm_num [a] at h ⊢
+      exact h
+    have hreal := (ENNReal.ofReal_le_ofReal_iff (by positivity)).mp h'
+    have hk : ((k + 1 : ℕ) : ℝ) ≤ 27 := le_of_mul_le_mul_right hreal ha
+    have : k + 1 ≤ 27 := by exact_mod_cast hk
     omega
-  · -- (3) H^2 x R fibered volume formula
-    intro g L hg hL
-    have hpi : 0 < Real.pi := Real.pi_pos
-    have hg' : (2 : ℝ) ≤ (g : ℝ) := by exact_mod_cast hg
-    exact ⟨by ring, mul_pos (mul_pos (by positivity) (by linarith)) hL⟩
+  · intro g L hg hL
+    have hg' : (2 : ℝ) ≤ g := by exact_mod_cast hg
+    refine ⟨by ring, ?_⟩
+    exact mul_pos (mul_pos (mul_pos (by norm_num) Real.pi_pos) (by linarith)) hL

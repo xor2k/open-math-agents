@@ -1,29 +1,11 @@
 import OMAStatements.S_mo_353572
 
-/-!
-# Proof for mo-353572 (The geometry of lambda calculus)
 
-1. From a β-reduction `x = p₀ → p₁ → … → pₖ = y` with `k ≤ L`, take the straight
-   segment `γ(t) = (1 - t) • dirac x + t • dirac y` supported on `{x, y}` and the
-   constant control assigning rate `1` to each contraction `(pᵢ, pᵢ₊₁)`.
-   The contraction velocities telescope to `dirac y - dirac x`.
 
-2. Conversely, given a finitely supported trip `γ` of speed at most `L` on
-   `S : Finset Term`, evaluate the capped directed distance observable
-   `f(z) = distCap L x z` (equal to the minimal `n ≤ L` with `ReducesIn n x z`,
-   or `L + 1` if no such `n` exists) along `γ`. Since `f b - f a ≤ 1` for every
-   `BetaStep a b` and every control velocity vanishes outside `S`, the derivative
-   of `Φ(t) = ∑ z ∈ S, f z * γ t z` is bounded above by `L` everywhere on
-   `(0, 1)`. The mean value theorem yields `f y = Φ 1 - Φ 0 ≤ L`, so
-   `ReducesIn L x y`.
--/
+open OMA.S_mo_353572 Set Finset
+open scoped Classical
 
-namespace OMA.S_mo_353572.Proof
-
-open scoped BigOperators
-open Set Finset
-
-private lemma reducesIn_mono {m n : ℕ} {x y : Term} (h : ReducesIn m x y) (hmn : m ≤ n) :
+lemma reducesIn_mono {m n : ℕ} {x y : Term} (h : ReducesIn m x y) (hmn : m ≤ n) :
     ReducesIn n x y := by
   induction h generalizing n with
   | refl _ x => exact ReducesIn.refl n x
@@ -32,14 +14,14 @@ private lemma reducesIn_mono {m n : ℕ} {x y : Term} (h : ReducesIn m x y) (hmn
     | zero => omega
     | succ n => exact ReducesIn.step hxy (ih (Nat.le_of_succ_le_succ hmn))
 
-private lemma reducesIn_step_right {n : ℕ} {x y z : Term}
+lemma reducesIn_step_right {n : ℕ} {x y z : Term}
     (hxy : ReducesIn n x y) (hyz : BetaStep y z) :
     ReducesIn (n + 1) x z := by
   induction hxy with
   | refl n x => exact ReducesIn.step hyz (ReducesIn.refl n z)
   | step h _ ih => exact ReducesIn.step h (ih hyz)
 
-private lemma reducesIn_to_path {n : ℕ} {x y : Term} (h : ReducesIn n x y) :
+lemma reducesIn_to_path {n : ℕ} {x y : Term} (h : ReducesIn n x y) :
     ∃ (k : ℕ) (_ : k ≤ n) (p : Fin (k + 1) → Term),
       p 0 = x ∧ p (Fin.last k) = y ∧
       ∀ i : Fin k, BetaStep (p i.castSucc) (p i.succ) := by
@@ -58,7 +40,7 @@ private lemma reducesIn_to_path {n : ℕ} {x y : Term} (h : ReducesIn n x y) :
       · intro j
         simpa [Fin.cons_succ] using hstep j
 
-private lemma sum_vel_telescope :
+lemma sum_vel_telescope :
     ∀ (k : ℕ) (p : Fin (k + 1) → Term) (z : Term),
       ∑ i : Fin k, vel (p i.castSucc) (p i.succ) z =
         dirac (p (Fin.last k)) z - dirac (p 0) z
@@ -73,7 +55,7 @@ private lemma sum_vel_telescope :
     rw [hcongr, ih]
     simp [vel, Fin.last]
 
-private lemma trip_of_reducesIn {L : ℕ} {x y : Term} (h : ReducesIn L x y) :
+lemma trip_of_reducesIn {L : ℕ} {x y : Term} (h : ReducesIn L x y) :
     HasTrip L x y := by
   rcases reducesIn_to_path h with ⟨k, hk, p, hp0, hpl, hstep⟩
   let S : Finset Term := {x, y}
@@ -87,11 +69,8 @@ private lemma trip_of_reducesIn {L : ℕ} {x y : Term} (h : ReducesIn L x y) :
   }
   refine ⟨S, γ, ?_, ?_, ?_, ?_, ?_⟩
   · intro t _ z hz
-    have hzx : z ≠ x := by
-      intro hEq; apply hz; simp [S, hEq]
-    have hzy : z ≠ y := by
-      intro hEq; apply hz; simp [S, hEq]
-    simp [γ, dirac, hzx, hzy]
+    simp [S] at hz
+    simp [γ, dirac, hz]
   · funext z; simp [γ]
   · funext z; simp [γ]
   · intro z
@@ -105,73 +84,56 @@ private lemma trip_of_reducesIn {L : ℕ} {x y : Term} (h : ReducesIn L x y) :
         simp only [Control.velocity, c, one_mul]
         rw [sum_vel_telescope, hp0, hpl]
       rw [hvel]
-      have hd1 : HasDerivAt (fun s : ℝ => (1 - s) * dirac x z) (-dirac x z) t := by
-        simpa using ((hasDerivAt_const t (1 : ℝ)).sub (hasDerivAt_id t)).mul_const (dirac x z)
-      have hd2 : HasDerivAt (fun s : ℝ => s * dirac y z) (dirac y z) t := by
-        simpa using (hasDerivAt_id t).mul_const (dirac y z)
-      have hd : HasDerivAt (fun s : ℝ => γ s z) (dirac y z - dirac x z) t := by
-        simpa [γ, sub_eq_add_neg, add_comm] using hd1.fun_add hd2
-      exact hd.hasDerivWithinAt
+      refine HasDerivAt.hasDerivWithinAt ?_
+      convert (((hasDerivAt_id t).const_sub 1).mul_const (dirac x z)).add
+        ((hasDerivAt_id t).mul_const (dirac y z)) using 1
+      · funext s
+        simp [γ]
+      · ring
 
-open scoped Classical in
-private noncomputable def distCap (L : ℕ) (x z : Term) : ℝ :=
+noncomputable def distCap (L : ℕ) (x z : Term) : ℝ :=
   if h : ∃ n ≤ L, ReducesIn n x z then
     (Nat.find h : ℝ)
   else
     (L + 1 : ℝ)
 
-open scoped Classical in
-private lemma distCap_self (L : ℕ) (x : Term) : distCap L x x = 0 := by
-  have h : ∃ n ≤ L, ReducesIn n x x := ⟨0, Nat.zero_le L, ReducesIn.refl 0 x⟩
+lemma distCap_self (L : ℕ) (x : Term) : distCap L x x = 0 := by
+  have h : ∃ n ≤ L, ReducesIn n x x := ⟨0, L.zero_le, .refl 0 x⟩
   rw [distCap, dif_pos h]
-  have h0 : Nat.find h = 0 :=
-    Nat.eq_zero_of_le_zero (Nat.find_min' h ⟨Nat.zero_le L, ReducesIn.refl 0 x⟩)
-  simp [h0]
+  simp [ReducesIn.refl]
 
-open scoped Classical in
-private lemma distCap_le_succ (L : ℕ) (x z : Term) : distCap L x z ≤ (L : ℝ) + 1 := by
+lemma distCap_le_succ (L : ℕ) (x z : Term) : distCap L x z ≤ (L : ℝ) + 1 := by
   unfold distCap
   split_ifs with h
-  · have hle : Nat.find h ≤ L := (Nat.find_spec h).1
-    have hleR : (Nat.find h : ℝ) ≤ (L : ℝ) := by exact_mod_cast hle
-    linarith
-  · exact le_rfl
+  · linarith [(Nat.cast_le (α := ℝ)).2 (Nat.find_spec h).1]
+  · rfl
 
-open scoped Classical in
-private lemma distCap_step_le (L : ℕ) (x a b : Term) (hab : BetaStep a b) :
+lemma distCap_step_le (L : ℕ) (x a b : Term) (hab : BetaStep a b) :
     distCap L x b - distCap L x a ≤ 1 := by
+  have hfb := distCap_le_succ L x b
   by_cases ha : ∃ n ≤ L, ReducesIn n x a
-  · have hfa : distCap L x a = (Nat.find ha : ℝ) := by rw [distCap, dif_pos ha]
-    have hspec := Nat.find_spec ha
+  · have hs := Nat.find_spec ha
+    rw [show distCap L x a = Nat.find ha from dif_pos ha]
     by_cases hlt : Nat.find ha < L
-    · have hb : ∃ n ≤ L, ReducesIn n x b :=
-        ⟨Nat.find ha + 1, Nat.succ_le_of_lt hlt, reducesIn_step_right hspec.2 hab⟩
-      have hfb : distCap L x b = (Nat.find hb : ℝ) := by rw [distCap, dif_pos hb]
-      have hle : Nat.find hb ≤ Nat.find ha + 1 :=
-        Nat.find_min' hb ⟨Nat.succ_le_of_lt hlt, reducesIn_step_right hspec.2 hab⟩
-      have hleR : (Nat.find hb : ℝ) ≤ (Nat.find ha : ℝ) + 1 := by exact_mod_cast hle
+    · have hb : ∃ n ≤ L, ReducesIn n x b := ⟨_, hlt, reducesIn_step_right hs.2 hab⟩
+      rw [show distCap L x b = Nat.find hb from dif_pos hb]
+      have : (Nat.find hb : ℝ) ≤ Nat.find ha + 1 := by
+        exact_mod_cast Nat.find_min' hb ⟨hlt, reducesIn_step_right hs.2 hab⟩
       linarith
-    · have hEq : Nat.find ha = L := Nat.le_antisymm hspec.1 (Nat.le_of_not_lt hlt)
-      have hfb := distCap_le_succ L x b
-      rw [hfa, hEq]
+    · have : (L : ℝ) ≤ Nat.find ha := by exact_mod_cast not_lt.1 hlt
       linarith
-  · have hfa : distCap L x a = (L : ℝ) + 1 := by rw [distCap, dif_neg ha]
-    have hfb := distCap_le_succ L x b
+  · rw [show distCap L x a = L + 1 from dif_neg ha]
     linarith
 
-open scoped Classical in
-private lemma distCap_eq_succ_of_not_reducesIn {L : ℕ} {x y : Term}
-    (h : ¬ ReducesIn L x y) : distCap L x y = (L : ℝ) + 1 := by
-  have hne : ¬ ∃ n ≤ L, ReducesIn n x y := by
-    rintro ⟨n, hn, hr⟩
-    exact h (reducesIn_mono hr hn)
-  rw [distCap, dif_neg hne]
+lemma distCap_eq_succ_of_not_reducesIn {L : ℕ} {x y : Term}
+    (h : ¬ ReducesIn L x y) : distCap L x y = (L : ℝ) + 1 :=
+  dif_neg fun ⟨_, hn, hr⟩ => h (reducesIn_mono hr hn)
 
-private lemma sum_dirac_mul (T : Finset Term) (f : Term → ℝ) (a : Term) (ha : a ∈ T) :
+lemma sum_dirac_mul (T : Finset Term) (f : Term → ℝ) (a : Term) (ha : a ∈ T) :
     ∑ z ∈ T, f z * dirac a z = f a := by
   simp [dirac, ha]
 
-private lemma weighted_sum_vel_le (S : Finset Term) (c : Control) (f : Term → ℝ)
+lemma weighted_sum_vel_le (S : Finset Term) (c : Control) (f : Term → ℝ)
     (hzero : ∀ z ∉ S, c.velocity z = 0)
     (hlip : ∀ a b, BetaStep a b → f b - f a ≤ 1) :
     ∑ z ∈ S, f z * c.velocity z ≤ c.totalRate := by
@@ -222,7 +184,7 @@ private lemma weighted_sum_vel_le (S : Finset Term) (c : Control) (f : Term → 
   have hf := hlip (c.edge i).1 (c.edge i).2 (c.isStep i)
   nlinarith
 
-private lemma reducesIn_of_hasTrip {L : ℕ} {x y : Term} (h : HasTrip L x y) :
+lemma reducesIn_of_hasTrip {L : ℕ} {x y : Term} (h : HasTrip L x y) :
     ReducesIn L x y := by
   rcases h with ⟨S, γ, hsupp, h0, h1, hcont, hctrl⟩
   let f : Term → ℝ := distCap L x
@@ -283,8 +245,5 @@ private lemma reducesIn_of_hasTrip {L : ℕ} {x y : Term} (h : HasTrip L x y) :
   have hfy_eq : f y = (L : ℝ) + 1 := distCap_eq_succ_of_not_reducesIn hnot
   linarith
 
-end OMA.S_mo_353572.Proof
-
 theorem OMA.solution : type_of% @OMA.S_mo_353572.main :=
-  fun _ _ _ => ⟨OMA.S_mo_353572.Proof.reducesIn_of_hasTrip,
-                OMA.S_mo_353572.Proof.trip_of_reducesIn⟩
+  fun _ _ _ => ⟨reducesIn_of_hasTrip, trip_of_reducesIn⟩

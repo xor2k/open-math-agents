@@ -1,8 +1,6 @@
 import OMAStatements.S_mo_394468
 
-open OMA.S_mo_394468
-open Matrix
-open scoped BigOperators
+open OMA.S_mo_394468 Matrix Complex Finset intervalIntegral
 
 theorem OMA.solution : type_of% @OMA.S_mo_394468.main := by
   classical
@@ -26,39 +24,38 @@ theorem OMA.solution : type_of% @OMA.S_mo_394468.main := by
       simp [vecMul, mulVec, dotProduct, conjTranspose_apply, star_sum, mul_comm]
     have hq (a : Fin m → ℝ) (s : Fin m → ℂ) :
         dotProduct (star s) ((U * diagonal (fun k => (a k : ℂ)) * U.conjTranspose) *ᵥ s) =
-          ∑ k, ((a k * Complex.normSq ((U.conjTranspose *ᵥ s) k) : ℝ) : ℂ) := by
+          ∑ k, ((a k * normSq ((U.conjTranspose *ᵥ s) k) : ℝ) : ℂ) := by
       rw [← mulVec_mulVec, ← mulVec_mulVec, dotProduct_mulVec, hstar]
       unfold dotProduct
-      apply Finset.sum_congr rfl
+      apply sum_congr rfl
       intro k _
-      rw [mulVec_diagonal, Complex.ofReal_mul, Complex.normSq_eq_conj_mul_self]
+      rw [mulVec_diagonal, ofReal_mul, normSq_eq_conj_mul_self]
       simp only [Pi.star_apply, starRingEnd_apply]
       ring
     have hn (s : Fin m → ℂ) :
-        (dotProduct (star s) s).re = ∑ k, Complex.normSq ((U.conjTranspose *ᵥ s) k) := by
+        (dotProduct (star s) s).re = ∑ k, normSq ((U.conjTranspose *ᵥ s) k) := by
       have h := hq (fun _ => 1) s
       simp [diagonal_one, hV] at h
-      simpa using congrArg Complex.re h
+      simpa using congrArg re h
     have hre (s : Fin m → ℂ) :
         (dotProduct (star s) ((U * diagonal D * U.conjTranspose) *ᵥ s)).re =
-          ∑ k, g k * Complex.normSq ((U.conjTranspose *ᵥ s) k) := by
-      simpa using congrArg Complex.re (hq g s)
+          ∑ k, g k * normSq ((U.conjTranspose *ᵥ s) k) := by
+      simpa using congrArg re (hq g s)
     refine ⟨?_, ?_, ?_, ?_⟩
     · have hD : star D = D := by
         funext k
-        change star ((g k : ℝ) : ℂ) = (g k : ℂ)
-        exact Complex.conj_ofReal _
+        exact conj_ofReal _
       simp [conjTranspose_mul, hD, Matrix.mul_assoc]
     · intro s
       constructor
       · rw [hre]
-        apply Finset.sum_nonpos
+        apply sum_nonpos
         intro k _
-        apply mul_nonpos_of_nonpos_of_nonneg _ (Complex.normSq_nonneg _)
+        apply mul_nonpos_of_nonpos_of_nonneg _ (normSq_nonneg _)
         by_cases hk : lam k = 0
         · simp [g, hk]
-        · simpa [g, hk] using inv_nonneg.mpr (hlam k)
-      · simpa [D] using congrArg Complex.im (hq g s)
+        · simpa [g, hk] using inv_nonneg.2 (hlam k)
+      · simpa [D] using congrArg im (hq g s)
     · intro u
       have hcombine : U * diagonal p * U.conjTranspose -
           (U * diagonal D * U.conjTranspose) * (U * diagonal l * U.conjTranspose) = 1 := by
@@ -90,22 +87,17 @@ theorem OMA.solution : type_of% @OMA.S_mo_394468.main := by
         have h := congrFun hp k
         simpa [mulVec_diagonal, p, hk] using h
       rw [hn, hre, Finset.mul_sum, Finset.mul_sum]
-      constructor <;> apply Finset.sum_le_sum <;> intro k _
-      · by_cases hk : lam k = 0
-        · simp [hz k hk]
-        · have hk' := lt_of_le_of_ne (hlam k) (Ne.symm hk)
-          apply mul_le_mul_of_nonneg_right _ (Complex.normSq_nonneg _)
-          simpa [g, hk] using inv_anti₀ hmin (hb k hk').1
-      · by_cases hk : lam k = 0
-        · simp [hz k hk]
-        · have hk' := lt_of_le_of_ne (hlam k) (Ne.symm hk)
-          apply mul_le_mul_of_nonneg_right _ (Complex.normSq_nonneg _)
-          simpa [g, hk] using inv_anti₀ hk' (hb k hk').2
+      constructor <;> apply sum_le_sum <;> intro k _ <;> by_cases hk : lam k = 0 <;> try simp [hz k hk]
+      all_goals
+        have hk' := lt_of_le_of_ne (hlam k) (Ne.symm hk)
+        apply mul_le_mul_of_nonneg_right _ (normSq_nonneg _)
+      · simpa [g, hk] using inv_anti₀ hmin (hb k hk').1
+      · simpa [g, hk] using inv_anti₀ hk' (hb k hk').2
   · intro t ht ht'
     unfold green1D
     refine ⟨?_, ?_, by norm_num, by norm_num, by ring⟩
     · nlinarith [sq_nonneg (t - 1/2)]
-    · nlinarith [mul_nonneg ht (sub_nonneg.mpr ht')]
+    · nlinarith [mul_nonneg ht (sub_nonneg.2 ht')]
   · intro u hu he
     have htwo : (1 : WithTop ENat) + 1 = 2 := by norm_num
     have h : ContDiff ℝ ((1 : WithTop ENat) + 1) u := by rwa [htwo]
@@ -123,25 +115,25 @@ theorem OMA.solution : type_of% @OMA.S_mo_394468.main := by
         (((hasDerivAt_id x).sub_const (1/2)).mul (du x))
     have db (x : ℝ) :
         HasDerivAt (fun t => green1D t * deriv u t)
-          ((x - 1/2) * deriv u x + green1D x * deriv (deriv u) x) x := by
-      exact (dg x).mul (ddu x)
+          ((x - 1/2) * deriv u x + green1D x * deriv (deriv u) x) x :=
+      (dg x).mul (ddu x)
     have dc (x : ℝ) :
         HasDerivAt (fun t => (t - 1/2) * u t - green1D t * deriv u t)
           (u x + green1D x * (-deriv (deriv u) x)) x := by
       convert (da x).sub (db x) using 1 <;> first | rfl | ring
     have ci : Continuous (fun t => green1D t * (-deriv (deriv u) t)) :=
-      (continuous_iff_continuousAt.mpr fun x => (dg x).continuousAt).mul
+      (continuous_iff_continuousAt.2 fun x => (dg x).continuousAt).mul
         (hu'.continuous_deriv (by norm_num)).neg
     have hs : Continuous (fun x => u x + green1D x * (-deriv (deriv u) x)) :=
       hu.continuous.add ci
-    have hi := intervalIntegral.integral_eq_sub_of_hasDerivAt
+    have hi := integral_eq_sub_of_hasDerivAt
       (a := (0 : ℝ)) (b := 1) (fun x _ => dc x)
       (hs.intervalIntegrable 0 1)
-    rw [intervalIntegral.integral_add (hu.continuous.intervalIntegrable 0 1) (ci.intervalIntegrable 0 1)] at hi
+    rw [integral_add (hu.continuous.intervalIntegrable 0 1) (ci.intervalIntegrable 0 1)] at hi
     rw [hi]
     norm_num [green1D, ← he]
     ring
   · intro d C hd hd' hC
     have hlog : Real.log (d ^ 2) ≤ 0 :=
-      Real.log_nonpos (by positivity) (by nlinarith [mul_nonneg hd.le (sub_nonneg.mpr hd')])
+      Real.log_nonpos (by positivity) (by nlinarith [mul_nonneg hd.le (sub_nonneg.2 hd')])
     exact ⟨by simpa using mul_le_mul_of_nonpos_right hC hlog, hlog⟩

@@ -439,7 +439,7 @@ jobs:
       - name: Mirror base artifacts (offline build, publication, disk and fetch retries)
         run: bash tests/test_mirror.sh --artifact-only
       - name: The site gate (site-gate.yml, tools/site_lane.sh SITE_LANE_GATE=1; batch-pr.yml's job gate)
-        run: bash tests/test_site_gate.sh
+        run: bash tests/test_site_gate.sh && bash tests/test_site_gate_direct.sh
       - name: Mirror exact-parent checks, history and queue protocol (no sockets)
         run: |
           python3 -I tests/test_landing_recheck.py

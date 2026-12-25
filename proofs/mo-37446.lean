@@ -3,11 +3,8 @@ import OMAStatements.S_mo_37446
 open OMA.S_mo_37446
 open MeasureTheory Filter
 open scoped ENNReal
-namespace MO37446
 
-/-- Integral Cauchy–Schwarz against the constant function, by integrating
-the square of the centered function multiplied by the interval length. -/
-private theorem integral_square {a b : ℝ} (hab : a < b) {g : ℝ → ℝ} (hg : Continuous g) :
+theorem integral_square {a b : ℝ} (hab : a < b) {g : ℝ → ℝ} (hg : Continuous g) :
     (∫ t in a..b, g t) ^ 2 ≤ (b - a) * ∫ t in a..b, g t ^ 2 := by
   let I := ∫ t in a..b, g t
   have h (t : ℝ) : 0 ≤ (b - a) ^ 2 * g t ^ 2 - (2 * (b - a) * I) * g t + I ^ 2 := by
@@ -25,7 +22,7 @@ private theorem integral_square {a b : ℝ} (hab : a < b) {g : ℝ → ℝ} (hg 
   unfold I at hp
   nlinarith only [hp]
 
-private theorem endpoint_bound {a b : ℝ} (hab : a < b) {f : ℝ → ℂ}
+theorem endpoint_bound {a b : ℝ} (hab : a < b) {f : ℝ → ℂ}
     (hf : ContDiff ℝ 1 f) (ha : f a = 0) (hb : f b = 0) :
     4 * (∫ t in a..b, ‖f t‖ ^ 2) ≤
       (b - a) ^ 2 * ∫ t in a..b, ‖deriv f t‖ ^ 2 := by
@@ -53,7 +50,7 @@ private theorem endpoint_bound {a b : ℝ} (hab : a < b) {f : ℝ → ℂ}
   rw [intervalIntegral.integral_const_mul, intervalIntegral.integral_const, smul_eq_mul] at hh
   nlinarith only [hh]
 
-private theorem block_bound {γ : ℕ → ℝ} (hγ : StrictMono γ) {f : ℝ → ℂ}
+theorem block_bound {γ : ℕ → ℝ} (hγ : StrictMono γ) {f : ℝ → ℂ}
     (hf : ContDiff ℝ 1 f) (hz : ∀ n, f (γ n) = 0)
     {i j : ℕ} (hij : i ≤ j) {L : ℝ}
     (hL : ∀ n, i ≤ n → n < j → γ (n + 1) - γ n ≤ L) :
@@ -81,19 +78,19 @@ private theorem block_bound {γ : ℕ → ℝ} (hγ : StrictMono γ) {f : ℝ �
       (hd2.intervalIntegrable _ _) (hd2.intervalIntegrable _ _)] at hs
     exact hs
 
-private theorem mass_eq (f : ℝ → ℂ) (k : ℕ) (a b : ℝ) :
+theorem mass_eq (f : ℝ → ℂ) (k : ℕ) (a b : ℝ) :
     mass f k a b = ∫ t in a..b, ‖f t ^ k‖ ^ 2 := by
   unfold mass
   simp only [norm_pow, ← pow_mul, mul_comm k 2]
 
-private theorem energy_eq {f : ℝ → ℂ} (hf : ContDiff ℝ 1 f) (k : ℕ) (a b : ℝ) :
+theorem energy_eq {f : ℝ → ℂ} (hf : ContDiff ℝ 1 f) (k : ℕ) (a b : ℝ) :
     energy f k a b = ∫ t in a..b, ‖deriv (fun x => f x ^ k) t‖ ^ 2 := by
   unfold energy
   refine intervalIntegral.integral_congr fun t _ => ?_
   rw [deriv_fun_pow (hf.differentiable one_ne_zero t), norm_mul, norm_mul,
     Complex.norm_natCast, norm_pow, mul_pow, mul_pow, ← pow_mul, mul_comm (k - 1) 2]
 
-private theorem finite_gap {γ : ℕ → ℝ} (hγ : StrictMono γ) (hpos : ∀ i, 1 < γ i)
+theorem finite_gap {γ : ℕ → ℝ} (hγ : StrictMono γ) (hpos : ∀ i, 1 < γ i)
     {f : ℝ → ℂ} (hf : ContDiff ℝ 1 f) (hz : ∀ n, f (γ n) = 0)
     {k : ℕ} (hk : 0 < k) {i j : ℕ} (hij : i < j) :
     ∃ n, i ≤ n ∧ n < j ∧ blockBound γ f k i j ≤ spacing γ n := by
@@ -120,7 +117,7 @@ private theorem finite_gap {γ : ℕ → ℝ} (hγ : StrictMono γ) (hpos : ∀ 
   exact div_le_div_of_nonneg_right (mul_le_mul hr hm hi.le hL.le)
     (mul_nonneg zero_le_two Real.pi_pos.le)
 
-private theorem order_le {γ : ℕ → ℝ} (hγ : StrictMono γ) (hpos : ∀ i, 1 < γ i)
+theorem order_le {γ : ℕ → ℝ} (hγ : StrictMono γ) (hpos : ∀ i, 1 < γ i)
     {f : ℝ → ℂ} (hf : ContDiff ℝ 1 f) (hz : ∀ n, f (γ n) = 0) {k : ℕ} (hk : 0 < k) :
     orderBound γ f k ≤ gapLimsup γ := by
   rw [orderBound, gapLimsup, limsup_eq_iInf_iSup_of_nat, limsup_eq_iInf_iSup_of_nat]
@@ -129,24 +126,7 @@ private theorem order_le {γ : ℕ → ℝ} (hγ : StrictMono γ) (hpos : ∀ i,
   obtain ⟨n, hn, _, h⟩ := finite_gap hγ hpos hf hz hk hj
   exact le_iSup_of_le n (le_iSup_of_le (hi.trans hn) (ENNReal.ofReal_le_ofReal h))
 
-private theorem often {γ : ℕ → ℝ} (hγ : StrictMono γ) (hpos : ∀ i, 1 < γ i)
-    {f : ℝ → ℂ} (hf : ContDiff ℝ 1 f) (hz : ∀ n, f (γ n) = 0)
-    {k : ℕ} (hk : 0 < k) {c : ℝ}
-    (he : ∀ m : ℕ, ∃ i j : ℕ, m ≤ i ∧ i < j ∧ c < blockBound γ f k i j) :
-    (∀ m : ℕ, ∃ n : ℕ, m ≤ n ∧ c < spacing γ n) ∧
-      ENNReal.ofReal c ≤ gapLimsup γ := by
-  have h (m : ℕ) : ∃ n : ℕ, m ≤ n ∧ c < spacing γ n := by
-    obtain ⟨i, j, hi, hj, h⟩ := he m
-    obtain ⟨n, hn, _, hb⟩ := finite_gap hγ hpos hf hz hk hj
-    exact ⟨n, hi.trans hn, h.trans_le hb⟩
-  refine ⟨h, ?_⟩
-  rw [gapLimsup, limsup_eq_iInf_iSup_of_nat]
-  apply le_iInf
-  intro m
-  obtain ⟨n, hn, hh⟩ := h m
-  exact le_iSup_of_le n (le_iSup_of_le hn (ENNReal.ofReal_le_ofReal hh.le))
-
-private theorem line_smooth {Z : ℂ → ℂ} (hZ : DifferentiableOn ℂ Z {1}ᶜ) :
+theorem line_smooth {Z : ℂ → ℂ} (hZ : DifferentiableOn ℂ Z {1}ᶜ) :
     ContDiff ℝ 1 (fun t : ℝ => Z (1 / 2 + (t : ℂ) * Complex.I)) := by
   let line : ℝ → ℂ := fun t => 1 / 2 + (t : ℂ) * Complex.I
   have hl : ContDiff ℝ 1 line :=
@@ -154,7 +134,6 @@ private theorem line_smooth {Z : ℂ → ℂ} (hZ : DifferentiableOn ℂ Z {1}�
   rw [contDiff_iff_contDiffAt]
   intro t
   have hs : line t ∈ ({1} : Set ℂ)ᶜ := by
-    change line t ≠ 1
     intro he
     have h := congrArg Complex.re he
     norm_num [line] at h
@@ -163,52 +142,37 @@ private theorem line_smooth {Z : ℂ → ℂ} (hZ : DifferentiableOn ℂ Z {1}�
     (hZ.contDiffOn ho).contDiffAt (ho.mem_nhds hs)
   exact (hc.restrict_scalars ℝ).comp t hl.contDiffAt
 
-private theorem bound_rewrite {γ : ℕ → ℝ} (hpos : ∀ i, 1 < γ i)
+theorem bound_rewrite {γ : ℕ → ℝ} (hpos : ∀ i, 1 < γ i)
     (f : ℝ → ℂ) (k i j : ℕ) {w : ℝ} (hw : 0 < w) :
     Real.sqrt (4 * (w * (Real.log (γ i) ^ 2 * mass f k (γ i) (γ j))) /
       (w * energy f k (γ i) (γ j))) / (2 * Real.pi) = blockBound γ f k i j := by
-  let M := mass f k (γ i) (γ j)
-  let E := energy f k (γ i) (γ j)
-  let l := Real.log (γ i)
-  have hl : 0 ≤ l := (Real.log_pos (hpos i)).le
-  have he : 4 * (w * (l ^ 2 * M)) / (w * E) = l ^ 2 * (4 * M / E) := by
-    rw [show 4 * (w * (l ^ 2 * M)) = w * (l ^ 2 * (4 * M)) by ring,
-      mul_div_mul_left _ _ hw.ne', mul_div_assoc]
-  change Real.sqrt (4 * (w * (l ^ 2 * M)) / (w * E)) / (2 * Real.pi) =
-    Real.sqrt (4 * M / E) * l / (2 * Real.pi)
-  rw [he, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq hl, mul_comm l]
-
-private theorem limit_bound {γ : ℕ → ℝ} (hpos : ∀ i, 1 < γ i)
-    {f : ℝ → ℂ} {k : ℕ} {a b : ℝ} (hb : 0 < b) (h : momentLimits γ f k a b) :
-    ENNReal.ofReal (Real.sqrt (4 * a / b) / (2 * Real.pi)) ≤ orderBound γ f k := by
-  obtain ⟨i, j, w, hi, hij, hM, hE⟩ := h
-  have ht := ((((tendsto_const_nhds (x := (4 : ℝ))).mul hM).div hE hb.ne').sqrt).div_const
-    (2 * Real.pi)
-  have hB : Tendsto (fun n => blockBound γ f k (i n) (j n)) atTop
-      (nhds (Real.sqrt (4 * a / b) / (2 * Real.pi))) := by
-    apply ht.congr'
-    exact Filter.Eventually.of_forall fun n => bound_rewrite hpos f k (i n) (j n) (hij n).2
-  rw [orderBound, limsup_eq_iInf_iSup_of_nat]
-  apply le_iInf
-  intro m
-  apply le_of_tendsto (ENNReal.tendsto_ofReal hB)
-  filter_upwards [hi.eventually (eventually_ge_atTop m)] with n hn
-  exact le_iSup_of_le (i n) (le_iSup_of_le hn (le_iSup_of_le (j n)
-    (le_iSup_of_le (hij n).1 le_rfl)))
-
-end MO37446
-
-open MO37446
+  rw [blockBound, show 4 * (w * (Real.log (γ i) ^ 2 * mass f k (γ i) (γ j))) =
+    w * (Real.log (γ i) ^ 2 * (4 * mass f k (γ i) (γ j))) by ring, mul_div_mul_left _ _ hw.ne',
+    mul_div_assoc, Real.sqrt_mul (sq_nonneg _), Real.sqrt_sq (Real.log_pos (hpos i)).le,
+    mul_comm (Real.log _)]
 
 theorem OMA.solution : type_of% @OMA.S_mo_37446.main := by
   refine ⟨line_smooth differentiableOn_riemannZeta, ?_⟩
   rintro γ ⟨hγ, hpos, _, hz, _⟩ f hf hnorm
-  have hz' (n : ℕ) : f (γ n) = 0 := by
-    apply norm_eq_zero.mp
-    rw [hnorm, hz, norm_zero]
+  have hz' (n : ℕ) : f (γ n) = 0 := norm_eq_zero.mp (by rw [hnorm, hz, norm_zero])
   constructor
   · intro k hk
-    refine ⟨fun i j hij => finite_gap hγ hpos hf hz' hk hij,
-      fun c he => often hγ hpos hf hz' hk he, fun a b hb h => limit_bound hpos hb h,
+    refine ⟨fun i j hij => finite_gap hγ hpos hf hz' hk hij, fun c he => ?_, fun a b hb h => ?_,
       order_le hγ hpos hf hz' hk⟩
+    · have h (m : ℕ) : ∃ n : ℕ, m ≤ n ∧ c < spacing γ n := by
+        obtain ⟨i, j, hi, hj, h⟩ := he m
+        obtain ⟨n, hn, _, hb⟩ := finite_gap hγ hpos hf hz' hk hj
+        exact ⟨n, hi.trans hn, h.trans_le hb⟩
+      refine ⟨h, ?_⟩
+      rw [gapLimsup, limsup_eq_iInf_iSup_of_nat]
+      exact le_iInf fun m => (h m).elim fun n ⟨hn, hh⟩ =>
+        le_iSup_of_le n (le_iSup_of_le hn (ENNReal.ofReal_le_ofReal hh.le))
+    · obtain ⟨i, j, w, hi, hij, hM, hE⟩ := h
+      have hB := ((((tendsto_const_nhds (x := (4 : ℝ))).mul hM).div hE hb.ne').sqrt.div_const
+        (2 * Real.pi)).congr fun n => bound_rewrite hpos f k (i n) (j n) (hij n).2
+      rw [orderBound, limsup_eq_iInf_iSup_of_nat]
+      refine le_iInf fun m => le_of_tendsto (ENNReal.tendsto_ofReal hB) ?_
+      filter_upwards [hi.eventually (eventually_ge_atTop m)] with n hn
+      exact le_iSup_of_le (i n) (le_iSup_of_le hn (le_iSup_of_le (j n)
+        (le_iSup_of_le (hij n).1 le_rfl)))
   · exact iSup_le fun k => order_le hγ hpos hf hz' (Nat.succ_pos k)

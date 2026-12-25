@@ -1,13 +1,11 @@
 import OMAStatements.S_mo_383703
+import Mathlib
 
-/- Two-step filtration argument for Lefschetz restriction on K-groups. A map bijective on a filtered subgroup and its quotient is bijective on the total group. The formulation uses coset representatives and assumes the graded comparisons, without proving a geometric range. -/
 theorem OMA.solution : type_of% @OMA.S_mo_383703.main := by
-  intro A B _ _ U V f hi hs qi qs
-  constructor
-  · intro x y h
-    have hz : f (x - y) = 0 := by rw [map_sub, h, sub_self]
-    exact sub_eq_zero.mp (hi _ (qi _ (by rw [hz]; exact V.zero_mem)) hz)
-  · intro b
-    obtain ⟨a, ha⟩ := qs b
-    obtain ⟨u, _, hu⟩ := hs _ ha
-    exact ⟨u + a, by rw [map_add, hu, sub_add_cancel]⟩
+  intro A B _ _ U V f h1 h2 h3 h4
+  refine ⟨(injective_iff_map_eq_zero f).2 fun a ha => h1 a (h3 a ?_) ha, fun b => ?_⟩
+  · rw [ha]
+    exact V.zero_mem
+  · obtain ⟨a, ha⟩ := h4 b
+    obtain ⟨c, _, hc⟩ := h2 _ ha
+    exact ⟨c + a, by rw [map_add, hc, sub_add_cancel]⟩
