@@ -143,6 +143,7 @@ export default function Finder({ filters, first, options }: { filters: Filters; 
           {a.total > PER_PAGE && <> · <span {...tx("{from} to {to} shown", { from: from + 1, to: Math.min(a.total, from + a.items.length) })} /></>}
         </>}
       </div>
+      {a.asOf && !busy && !failed && <p className="find-read" {...tx("Proofs and points as of {time} UTC, {n} min ago.", a.asOf)} />}
       {a.unsure && !busy && !failed && <p className="find-read" {...tx("The reports of solutions found elsewhere could not be read just now: a problem shown as open here may be one of them.")} />}
       {!busy && !failed && <Reading a={a} s={s} go={go} />}
 

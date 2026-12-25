@@ -428,3 +428,24 @@ test("merges that began in this isolate while the run asked KV: it leaves them t
   try { assert.equal(await M.renewSlices(now), null); } finally { store.list = list; db.CRON.merges = 0; }
   assert.ok(!copy(3) && !kv.has("slices-run:v1"));
 });
+
+test("/compare reads a person as their profile does: from both copies, building nothing, and nothing while the database does not answer", async () => {
+  await complete();
+  DB.profile = { handle: "alice", solutions: [], contributed: [], points: 0, live: [], events: [], claims: 1, firstSeen: null };
+  const whole = await profile("alice"), i = await bucket("alice"), key = sliceKey(i), v = JSON.parse(kv.get(key)), other = structuredClone(v);
+  const took = (x, k) => { const row = x.h.alice[1].splice(k, 1)[0]; assert.ok(row); };
+  took(v, 0); took(other, -1); // (each copy lacks a proof that the other has)
+  kv.set(key, JSON.stringify(v)); kv.set(lightKey(i), JSON.stringify({ ...other, at: other.at + 60_000 }));
+  now += 120_000;
+  const p = await profile("alice");
+  reads.dead = true; reads.ledger = 0;
+  const c = await (await isolate()).getProfileCopy("alice"), ids = (x) => x.solutions.map((s) => s.pr_url).sort();
+  assert.deepEqual(ids(c.value), ids(whole)); assert.deepEqual(ids(c.value), ids(p));
+  assert.equal(c.value.points, p.points); assert.equal(c.at, other.at + 60_000);
+  assert.equal(reads.ledger, 0);
+  drop(i);
+  assert.equal(await (await isolate()).getProfileCopy("alice"), null, "without a slice: being prepared");
+  kv.set(key, JSON.stringify(v));
+  delete DB.profile;
+  assert.equal(await (await isolate()).getProfileCopy("alice"), null, "the slice alone may show less");
+});

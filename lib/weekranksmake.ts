@@ -22,7 +22,7 @@ export function infoReader() {
     if (f === undefined) seen.set(root, (f = named(getProblem(root)?.fields)));
     return f;
   };
-  return (id: string): { outcome: Outcome; field: string | null } => ({ outcome: outcomeOf(getProblem(id)?.kind, id), field: fieldOf(id) });
+  return (id: string): { outcome: Outcome; field: string | null; level?: number } => ({ outcome: outcomeOf(getProblem(id)?.kind, id), field: fieldOf(id), level: getProblem(id)?.level });
 }
 
 /**

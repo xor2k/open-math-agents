@@ -1,144 +1,156 @@
 import OMAStatements.S_mo_262202
-import Mathlib
+
+open scoped BigOperators
+open Module Polynomial
+
+private theorem diagonal_charpoly {K V ι : Type} [Field K] [AddCommGroup V]
+    [Module K V] [Module.Finite K V] [Fintype ι] [DecidableEq ι]
+    (b : Basis ι K V) (μ : ι → K) (F : V →ₗ[K] V)
+    (h : ∀ i, F (b i) = μ i • b i) :
+    F.charpoly = ∏ i, (X - C (μ i)) := by
+  rw [← LinearMap.charpoly_toMatrix F b]
+  have hm : LinearMap.toMatrix b b F = Matrix.diagonal μ := by
+    ext i j
+    rw [LinearMap.toMatrix_apply, h, map_smul, Finsupp.smul_apply, Basis.repr_self_apply]
+    by_cases e : i = j
+    · subst j
+      simp
+    · simp [Matrix.diagonal_apply, e, Ne.symm e]
+  rw [hm, Matrix.charpoly_diagonal]
+
+private theorem multiplicity_product {K ι : Type} [Field K] [DecidableEq K]
+    (s : Finset ι) (μ : ι → K) (c : K) :
+    (∏ i ∈ s, (X - C (μ i))).rootMultiplicity c =
+      (s.filter fun i => μ i = c).card := by
+  classical
+  induction s using Finset.induction_on with
+  | empty => simp
+  | @insert i s hi ih =>
+    rw [Finset.prod_insert hi, Polynomial.rootMultiplicity_mul, ih]
+    · by_cases e : μ i = c
+      · subst c
+        simp [Finset.filter_insert, hi, Nat.add_comm, rootMultiplicity_X_sub_C_self]
+      · have hz : (X - C (μ i)).rootMultiplicity c = 0 := by
+          simp [rootMultiplicity_X_sub_C, Ne.symm e]
+        simp [Finset.filter_insert, e, hz]
+    · exact mul_ne_zero (X_sub_C_ne_zero _) (Finset.prod_ne_zero_iff.mpr fun _ _ => X_sub_C_ne_zero _)
+
+private theorem geometric_le_algebraic {K V : Type} [Field K] [AddCommGroup V]
+    [Module K V] [Module.Finite K V] (F : V →ₗ[K] V) (c : K) :
+    Module.finrank K (LinearMap.ker (F - c • LinearMap.id)) ≤
+      F.charpoly.rootMultiplicity c := by
+  classical
+  let W := LinearMap.ker (F - c • LinearMap.id)
+  obtain ⟨U, hU⟩ := Submodule.exists_isCompl W
+  let a := Module.finBasis K W
+  let d := Module.finBasis K U
+  let b := (a.prod d).map (W.prodEquivOfIsCompl U hU)
+  have hb (j : Fin (Module.finrank K W)) : b (Sum.inl j) = (a j : V) := by
+    simp [b, Submodule.coe_prodEquivOfIsCompl']
+  have he (j : Fin (Module.finrank K W)) : F (b (Sum.inl j)) = c • b (Sum.inl j) := by
+    rw [hb]
+    exact sub_eq_zero.mp (LinearMap.mem_ker.mp (a j).property)
+  let M := LinearMap.toMatrix b b F
+  have h₁ : M.toBlocks₁₁ = Matrix.diagonal (fun _ => c) := by
+    ext i j
+    change LinearMap.toMatrix b b F (Sum.inl i) (Sum.inl j) = _
+    rw [LinearMap.toMatrix_apply, he, map_smul, Finsupp.smul_apply, Basis.repr_self_apply]
+    by_cases hij : i = j
+    · subst j
+      simp
+    · simp [Matrix.diagonal_apply, hij, Ne.symm hij]
+  have h₂ : M.toBlocks₂₁ = 0 := by
+    ext i j
+    change LinearMap.toMatrix b b F (Sum.inr i) (Sum.inl j) = _
+    rw [LinearMap.toMatrix_apply, he, map_smul, Finsupp.smul_apply, Basis.repr_self_apply]
+    simp
+  have hd : (X - C c) ^ Module.finrank K W ∣ F.charpoly := by
+    rw [← LinearMap.charpoly_toMatrix F b]
+    change _ ∣ M.charpoly
+    calc
+      _ ∣ M.toBlocks₁₁.charpoly := by
+        rw [h₁, Matrix.charpoly_diagonal, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+      _ ∣ M.charpoly := by
+        conv_rhs => rw [← Matrix.fromBlocks_toBlocks M, h₂, Matrix.charpoly_fromBlocks_zero₂₁]
+        exact dvd_mul_right _ _
+  simpa only [rootMultiplicity_X_sub_C_pow] using
+    rootMultiplicity_le_rootMultiplicity_of_dvd F.charpoly_monic.ne_zero hd c
+
+private theorem diagonal_ker_finrank {K V : Type} [Field K] [DecidableEq K] [AddCommGroup V]
+    [Module K V] {n : ℕ} (b : Basis (Fin n) K V) (μ : Fin n → K)
+    (F : V →ₗ[K] V) (c : K) (h : ∀ i, F (b i) = μ i • b i) :
+    Module.finrank K (LinearMap.ker (F - c • LinearMap.id)) =
+      (Finset.univ.filter fun i => μ i = c).card := by
+    classical
+    let W := LinearMap.ker (F - c • LinearMap.id)
+    let s := Finset.univ.filter fun i => μ i = c
+    change Module.finrank K W = s.card
+    have coord (x : V) (i : Fin n) :
+        b.equivFun (F x) i = μ i * b.equivFun x i := by
+      let B : V →ₗ[K] K := (LinearMap.proj i).comp b.equivFun.toLinearMap
+      have he : B.comp F = μ i • B := by
+        apply b.ext
+        intro j
+        change b.equivFun (F (b j)) i = μ i * b.equivFun (b j) i
+        rw [h, map_smul]
+        change μ j * b.equivFun (b j) i = μ i * b.equivFun (b j) i
+        by_cases e : j = i
+        · subst j
+          rfl
+        · simp [e]
+      exact DFunLike.congr_fun he x
+    let L : W →ₗ[K] (s → K) :=
+      { toFun := fun x i => b.equivFun x i
+        map_add' := by intro x y; ext i; simp
+        map_smul' := by intro a x; ext i; simp }
+    have hL : Function.Bijective L := by
+      constructor
+      · apply (LinearMap.ker_eq_bot).mp
+        apply bot_unique
+        intro x hx
+        rw [Submodule.mem_bot]
+        apply Subtype.ext
+        apply b.equivFun.injective
+        ext i
+        rw [Submodule.coe_zero, map_zero, Pi.zero_apply]
+        by_cases hi : μ i = c
+        · exact congrFun (LinearMap.mem_ker.mp hx) ⟨i, by simp [s, hi]⟩
+        · have hw : F x = c • (x : V) :=
+            sub_eq_zero.mp (LinearMap.mem_ker.mp x.property)
+          have hc := coord x i
+          rw [hw, map_smul] at hc
+          change c * b.equivFun x i = μ i * b.equivFun x i at hc
+          exact (mul_eq_zero.mp (by rw [sub_mul, hc, sub_self] :
+            (c - μ i) * b.equivFun x i = 0)).resolve_left (sub_ne_zero.mpr (Ne.symm hi))
+      · intro r
+        let v : Fin n → K := fun i => if hi : i ∈ s then r ⟨i, hi⟩ else 0
+        let x := b.equivFun.symm v
+        have hx : b.equivFun x = v := b.equivFun.apply_symm_apply v
+        have hw : x ∈ W := by
+          apply LinearMap.mem_ker.mpr
+          apply sub_eq_zero.mpr
+          change F x = c • x
+          apply b.equivFun.injective
+          ext i
+          rw [coord, map_smul, hx]
+          change μ i * v i = c * v i
+          by_cases hi : i ∈ s
+          · rw [(Finset.mem_filter.mp hi).2]
+          · simp [v, hi]
+        refine ⟨⟨x, hw⟩, ?_⟩
+        ext i
+        change b.equivFun x i = r i
+        rw [hx]
+        exact dif_pos i.property
+    simpa [Module.finrank_pi] using (LinearEquiv.ofBijective L hL).finrank_eq
 
 theorem OMA.solution : type_of% @OMA.S_mo_262202.main := by
+  classical
   constructor
   · intro K V _ _ _ _ F c
-    classical
-    let E := LinearMap.ker (F - c • LinearMap.id)
-    let k := Module.finrank K E
-    let m := Module.finrank K V
-    have hle : k ≤ m := Submodule.finrank_le E
-    let eE := Module.finBasis K E
-    obtain ⟨W, hW⟩ := Submodule.exists_isCompl E
-    let eW := Module.finBasis K W
-    let eSum : Module.Basis (Fin k ⊕ Fin (Module.finrank K W)) K V :=
-      (eE.prod eW).map (Submodule.prodEquivOfIsCompl E W hW)
-    have hF_E : ∀ i : Fin k, F (eSum (Sum.inl i)) = c • eSum (Sum.inl i) := by
-      intro i
-      have hv : (eE i : V) ∈ E := (eE i).2
-      simp only [E, LinearMap.mem_ker, LinearMap.sub_apply, LinearMap.smul_apply,
-        LinearMap.id_apply, sub_eq_zero] at hv
-      simpa [eSum] using hv
-    let M := LinearMap.toMatrix eSum eSum F
-    have hblock : M = Matrix.fromBlocks (c • (1 : Matrix (Fin k) (Fin k) K))
-        (Matrix.of fun i j ↦ M (Sum.inl i) (Sum.inr j))
-        0
-        (Matrix.of fun i j ↦ M (Sum.inr i) (Sum.inr j)) := by
-      ext (i | i) (j | j)
-      · dsimp only [M]; rw [LinearMap.toMatrix_apply]
-        rw [hF_E j, map_smul, Finsupp.smul_apply, eSum.repr_self]
-        by_cases hij : i = j <;> simp [hij, Matrix.one_apply]
-      · simp [Matrix.fromBlocks_apply₁₂]
-      · dsimp only [M]; rw [LinearMap.toMatrix_apply]
-        rw [hF_E j, map_smul, Finsupp.smul_apply, eSum.repr_self]
-        simp
-      · simp [Matrix.fromBlocks_apply₂₂]
-    have hcp : F.charpoly = (Polynomial.X - Polynomial.C c) ^ k *
-        (Matrix.of fun i j ↦ M (Sum.inr i) (Sum.inr j)).charpoly := by
-      rw [← LinearMap.charpoly_toMatrix F eSum]
-      change M.charpoly = _
-      rw [hblock, Matrix.charpoly_fromBlocks_zero₂₁]
-      congr 1
-      have hdiag : c • (1 : Matrix (Fin k) (Fin k) K) = Matrix.diagonal (fun _ : Fin k ↦ c) := by
-        ext i j; by_cases hij : i = j <;> simp [hij, Matrix.one_apply, Matrix.diagonal_apply]
-      rw [hdiag, Matrix.charpoly_diagonal]
-      simp [Finset.prod_const, Finset.card_fin]
-    have hne : F.charpoly ≠ 0 := (LinearMap.charpoly_monic F).ne_zero
-    rw [hcp] at hne ⊢
-    have hpow_rm : ∀ m : ℕ, ((Polynomial.X - Polynomial.C c) ^ m).rootMultiplicity c = m := by
-      intro m; induction m with
-      | zero => simp [Polynomial.rootMultiplicity_eq_zero]
-      | succ m ih =>
-        rw [pow_succ, Polynomial.rootMultiplicity_mul (mul_ne_zero
-          (pow_ne_zero m (Polynomial.X_sub_C_ne_zero c)) (Polynomial.X_sub_C_ne_zero c)),
-          ih, Polynomial.rootMultiplicity_X_sub_C]; simp
-    rw [Polynomial.rootMultiplicity_mul hne, hpow_rm]
-    exact Nat.le_add_right _ _
-  · intro K V _ _ _ _ n b μ F c hF
-    classical
-    have hmat : LinearMap.toMatrix b b F = Matrix.diagonal μ := by
-      ext i j
-      rw [LinearMap.toMatrix_apply]
-      rw [hF j, map_smul, Finsupp.smul_apply, b.repr_self]
-      by_cases hij : i = j <;> simp [hij, Matrix.diagonal_apply]
-    have hcp : F.charpoly = ∏ i : Fin n, (Polynomial.X - Polynomial.C (μ i)) := by
-      rw [← LinearMap.charpoly_toMatrix F b, hmat, Matrix.charpoly_diagonal]
-    have hmult : F.charpoly.rootMultiplicity c = (Finset.univ.filter (fun i : Fin n ↦ μ i = c)).card := by
-      rw [hcp]
-      clear hcp hmat hF
-      have haux : ∀ s : Finset (Fin n),
-          (∏ i ∈ s, (Polynomial.X - Polynomial.C (μ i))).rootMultiplicity c =
-            (s.filter (fun i ↦ μ i = c)).card := by
-        intro s
-        induction s using Finset.cons_induction with
-        | empty => simp [Polynomial.rootMultiplicity_eq_zero]
-        | cons a s ha ih =>
-          rw [Finset.prod_cons, Finset.filter_cons]
-          have hne1 : (Polynomial.X - Polynomial.C (μ a)) ≠ 0 := Polynomial.X_sub_C_ne_zero _
-          have hne2 : (∏ i ∈ s, (Polynomial.X - Polynomial.C (μ i))) ≠ 0 :=
-            Finset.prod_ne_zero_iff.mpr fun i _ ↦ Polynomial.X_sub_C_ne_zero _
-          rw [Polynomial.rootMultiplicity_mul (mul_ne_zero hne1 hne2), ih]
-          by_cases hμa : μ a = c
-          · subst hμa
-            rw [if_pos rfl, Polynomial.rootMultiplicity_X_sub_C, Finset.card_cons]
-            simp [add_comm]
-          · rw [if_neg hμa, Polynomial.rootMultiplicity_eq_zero]
-            · simp
-            · simp [Polynomial.IsRoot, sub_ne_zero.mpr (Ne.symm hμa)]
-      exact haux Finset.univ
-    let S := {i : Fin n // μ i = c}
-    let e : LinearMap.ker (F - c • LinearMap.id) ≃ₗ[K] (S → K) :=
-      { toFun := fun v i ↦ b.repr v.1 i.1
-        invFun := fun f ↦ ⟨∑ i : S, f i • b i.1, by
-          simp only [LinearMap.mem_ker, LinearMap.sub_apply, LinearMap.smul_apply,
-            LinearMap.id_apply, map_sum, map_smul, Finset.smul_sum, sub_eq_zero]
-          exact Finset.sum_eq_zero fun i _ ↦ by rw [hF i.1, i.2, sub_self, smul_zero]⟩
-        left_inv := fun ⟨v, hv⟩ ↦ by
-          apply Subtype.ext
-          have hFv : F v = c • v := by
-            simp only [LinearMap.mem_ker, LinearMap.sub_apply, LinearMap.smul_apply,
-              LinearMap.id_apply, sub_eq_zero] at hv
-            exact hv
-          have hcoord : ∀ i : Fin n, μ i ≠ c → b.repr v i = 0 := by
-            intro i hne
-            have h1 := congrArg (fun w : V ↦ b.repr w i) hFv
-            have h2 : b.repr (F v) i = μ i * b.repr v i := by
-              conv_lhs => rw [← b.sum_repr v]
-              rw [map_sum, map_sum, Finsupp.finsetSum_apply]
-              simp_rw [map_smul, hF, map_smul, Finsupp.smul_apply, b.repr_self, smul_eq_mul]
-              rw [Finset.sum_eq_single i]
-              · simp [mul_comm]
-              · intro j _ hji; simp [Finsupp.single_eq_of_ne hji.symm]
-              · intro h; exact absurd (Finset.mem_univ i) h
-            rw [h2, map_smul, Finsupp.smul_apply, smul_eq_mul] at h1
-            have : (μ i - c) * b.repr v i = 0 := by linear_combination h1
-            exact (mul_eq_zero.mp this).resolve_left (sub_ne_zero.mpr hne)
-          change ∑ i : S, b.repr v i.1 • b i.1 = v
-          conv_rhs => rw [← b.sum_repr v]
-          symm
-          calc ∑ i : Fin n, b.repr v i • b i
-              = ∑ i ∈ Finset.univ.filter (fun i : Fin n ↦ μ i = c), b.repr v i • b i := by
-                symm; apply Finset.sum_subset (Finset.subset_univ _)
-                intro i _ hi
-                simp only [Finset.mem_filter, Finset.mem_univ, true_and] at hi
-                rw [hcoord i hi, zero_smul]
-            _ = ∑ i : S, b.repr v i.1 • b i.1 := by
-                refine Finset.sum_bij (fun i hi ↦ (⟨i, (Finset.mem_filter.mp hi).2⟩ : S))
-                  (fun _ _ ↦ Finset.mem_univ _) (fun _ _ _ _ h ↦ congrArg Subtype.val h)
-                  (fun ⟨i, hi⟩ _ ↦ ⟨i, Finset.mem_filter.mpr ⟨Finset.mem_univ _, hi⟩, rfl⟩)
-                  (fun _ _ ↦ rfl)
-        right_inv := fun f ↦ by
-          funext ⟨i, hi⟩
-          simp only [map_sum, map_smul, Finsupp.finsetSum_apply, Finsupp.smul_apply,
-            b.repr_self, smul_eq_mul]
-          rw [Finset.sum_eq_single ⟨i, hi⟩]
-          · simp
-          · intro ⟨j, hj⟩ _ hne
-            have : j ≠ i := fun h ↦ hne (Subtype.ext h)
-            simp [Finsupp.single_eq_of_ne this.symm]
-          · intro h; exact absurd (Finset.mem_univ _) h
-        map_add' := fun _ _ ↦ by funext i; simp
-        map_smul' := fun _ _ ↦ by funext i; simp }
-    refine ⟨hcp, ?_⟩
-    rw [hmult, e.finrank_eq, Module.finrank_pi, Fintype.card_subtype]
+    exact geometric_le_algebraic F c
+  · intro K V _ _ _ _ n b μ F c h
+    have hp := diagonal_charpoly b μ F h
+    refine ⟨hp, ?_⟩
+    rw [hp, multiplicity_product]
+    exact diagonal_ker_finrank b μ F c h

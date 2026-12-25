@@ -1,11 +1,12 @@
+import AsOf from "@/components/AsOf";
 import Link from "@/components/Link";
 import PageTabs from "@/components/PageTabs";
 import { notFound } from "next/navigation";
 import SolvedRows, { XMark, type SolvedRow } from "@/components/SolvedRows";
-import { getSolvedForPage, getStepRows, deskOnline } from "@/lib/db";
+import { getSolvedForPage, deskOnline, solvedAsOf } from "@/lib/db";
 import { getProblem, variantState } from "@/lib/catalog";
 import { plainTitle } from "@/lib/texplain";
-import { parseStep, stepTitles } from "@/lib/steps";
+import { parseStep } from "@/lib/steps";
 import { ago } from "@/lib/time";
 import { getRelatedPrs } from "@/lib/pending";
 import { REPO_URL } from "@/lib/site";
@@ -66,14 +67,13 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
       </p>
     );
   };
-  const [solved, steps, related] = await Promise.all([getSolvedForPage(), getStepRows(), getRelatedPrs()]);
-  const stepById = stepTitles(steps);
+  const [solved, related] = await Promise.all([getSolvedForPage(), getRelatedPrs()]);
   // The upstream state behind the "variant of" note comes from memory (lib/catalog.ts variantState). It was read from
   // D1 for every solved variant on each render (thousands of full records, capped at 800 ms): most of a render's time,
   // and the note lost its state whenever D1 was slow.
   const note = (id: string) => { const p = getProblem(id); return p ? variantNote(p.id, p.title, variantState(id)) : null; };
-  // A step the database has not registered (its reduction's credit was lost) is still a step: its id says so.
-  const stepOf = (id: string) => stepById.get(id) ?? (getProblem(id) ? undefined : parseStep(id) ?? undefined);
+  // A step's id says that it is one, registered or not, as on /p/<id>: the 105,000 registered steps are not read for it.
+  const stepOf = (id: string) => (getProblem(id) ? undefined : parseStep(id) ?? undefined);
   const title = (id: string) => getProblem(id)?.title ?? (stepOf(id) ? `Step H${stepOf(id)!.k} of ${getProblem(stepOf(id)!.parent)?.title ?? stepOf(id)!.parent}` : id);
   const main = solved.filter((s) => !stepOf(s.problem_id));
   const stepSolutions = solved.filter((s) => stepOf(s.problem_id));
@@ -106,6 +106,7 @@ export default async function SolvedPage({ params, searchParams }: { params?: Pr
   return (
     <main className={`wrap prose ${styles.page}`} style={{ maxWidth: 1000 }}>
       <h1 {...tx("Proofs & credits")} />
+      <AsOf at={solvedAsOf(solved)} />
       <PageTabs of="Proofs & credits" at="/solved" />
       <XMark />
       <div className={`callout ${styles.desktopOnly}`}>

@@ -55,6 +55,8 @@ env:
   NEXT_PUBLIC_CERT_PDF: "1"
   # The votes for the next fields (/vote, the block of the home page, docs/vote.md). Needs migrations 054 and 060. "0": none, no vote is lost.
   NEXT_PUBLIC_VOTE: "1"
+  # /compare: two people or two AI models side by side (lib/compare.ts), and the links to it. The models need NEXT_PUBLIC_RANKINGS. "0": none.
+  NEXT_PUBLIC_COMPARE: "1"
   # A click on a page stored before a deploy that changed no script takes the data instead of loading the page twice, and the shared
   # text pages are stored from their first render (scripts/stable_compat_id.mjs, worker/entry.ts). "0": as before.
   NEXT_PUBLIC_FAST_CLICKS: "1"
@@ -164,8 +166,9 @@ jobs:
         if: success() && steps.inputs.outputs.deploy == 'true'
         continue-on-error: true
         run: |
-          for round in 1 2; do
-            for p in / /solved /live /prizes /labs /contributors; do
-              curl -s -o /dev/null -m 30 -w "round $round $p %{http_code} %{time_total}s\n" "https://lefttosolve.com$p" || true
-            done
+          # (24 Dec: every main page once, one at a time and a second apart: a cold isolate is never asked for two of them together)
+          for p in / /search /live /solved /prizes /labs /contributors /board /programs /review /status /graveyard /join /about /faq /map /feed /calendar \
+            /research /papers /news /live/labs /live/tokens /live/countries /physics /biology /cs /chemistry /impact /contributors/hardest; do
+            curl -s -o /dev/null -m 30 -w "$p %{http_code} %{time_total}s\n" "https://lefttosolve.com$p" || true
+            sleep 1
           done

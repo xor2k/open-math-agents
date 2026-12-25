@@ -1,7 +1,5 @@
 import OMAStatements.S_mo_341358
-import Mathlib
 
-namespace OMA_H_S
 open OMA.S_mo_341358 Matrix
 
 lemma skew_iff (p1 v1 p2 v2 : Fin 3 → ℝ) :
@@ -89,15 +87,15 @@ lemma key (p v : Fin 3 → Fin 3 → ℝ) (hv : LinearIndependent ℝ v)
   have d0 : c 1 0 - c 2 0 ≠ 0 := by
     have := hd 1 2 (by decide)
     simp [det_fin_three] at this
-    intro h; apply this; linarith
+    exact fun h => this (by linarith)
   have d1 : c 2 1 - c 0 1 ≠ 0 := by
     have := hd 2 0 (by decide)
     simp [det_fin_three] at this
-    intro h; apply this; linarith
+    exact fun h => this (by linarith)
   have d2 : c 0 2 - c 1 2 ≠ 0 := by
     have := hd 0 1 (by decide)
     simp [det_fin_three] at this
-    intro h; apply this; linarith
+    exact fun h => this (by linarith)
   refine ⟨(c 1 0 - c 2 0)⁻¹ * (c 2 1 - c 0 1)⁻¹ * (c 0 2 - c 1 2)⁻¹ * (W.det)⁻¹, ?_, ?_⟩
   · exact mul_ne_zero (mul_ne_zero (mul_ne_zero (inv_ne_zero d0) (inv_ne_zero d1)) (inv_ne_zero d2))
       (inv_ne_zero hWu.ne_zero)
@@ -137,11 +135,10 @@ lemma key (p v : Fin 3 → Fin 3 → ℝ) (hv : LinearIndependent ℝ v)
     field_simp
     ring
 
-lemma std_eq (i : Fin 3) : stdLine i = affLine (q 1 i) (Pi.single i 1) := by
-  fin_cases i <;> simp only [stdLine, q] <;> congr 1 <;> funext k <;> fin_cases k <;> simp
-
-lemma mir_eq (i : Fin 3) : mirrorLine i = affLine (q (-1) i) (Pi.single i 1) := by
-  fin_cases i <;> simp only [mirrorLine, q] <;> congr 1 <;> funext k <;> fin_cases k <;> simp
+lemma sm (i : Fin 3) : stdLine i = affLine (q 1 i) (Pi.single i 1) ∧
+    mirrorLine i = affLine (q (-1) i) (Pi.single i 1) := by
+  fin_cases i <;> simp only [stdLine, mirrorLine, q] <;> constructor <;> congr 1 <;> funext k <;>
+    fin_cases k <;> simp
 
 lemma no (A : Matrix (Fin 3) (Fin 3) ℝ) (b : Fin 3 → ℝ) (σ : Equiv.Perm (Fin 3))
     (hA : 0 < A.det) (h : ∀ i : Fin 3, (fun x => A.mulVec x + b) '' stdLine i = mirrorLine (σ i)) : False := by
@@ -149,9 +146,9 @@ lemma no (A : Matrix (Fin 3) (Fin 3) ℝ) (b : Fin 3 → ℝ) (σ : Equiv.Perm (
       (A.mulVec (q 1 i + t • Pi.single i 1) + b) j = q (-1) (σ i) j := by
     intro i t j hj
     have : A.mulVec (q 1 i + t • Pi.single i 1) + b ∈ mirrorLine (σ i) := by
-      rw [← h i, std_eq]
+      rw [← h i, (sm i).1]
       exact ⟨_, ⟨t, rfl⟩, rfl⟩
-    rw [mir_eq] at this
+    rw [(sm _).2] at this
     obtain ⟨s, hs⟩ := this
     rw [hs]
     simp [hj]
@@ -174,33 +171,15 @@ lemma no (A : Matrix (Fin 3) (Fin 3) ℝ) (b : Fin 3 → ℝ) (σ : Equiv.Perm (
   have p0 := hp 0
   have p1 := hp 1
   have p2 := hp 2
+  clear hm hp hc h
   generalize σ 0 = x at *
   generalize σ 1 = y at *
   generalize σ 2 = z at *
   rw [det_fin_three] at hA
-  fin_cases x <;> fin_cases y <;> fin_cases z <;> (try exact absurd rfl h01) <;>
-    (try exact absurd rfl h02) <;> (try exact absurd rfl h12) <;>
+  fin_cases x <;> fin_cases y <;> fin_cases z <;> (try contradiction) <;>
     simp [Fin.forall_fin_succ, q, mulVec, dotProduct, Fin.sum_univ_three] at c0 c1 c2 p0 p1 p2 <;>
-    obtain ⟨u1, u2⟩ := c0 <;> obtain ⟨u3, u4⟩ := c1 <;> obtain ⟨u5, u6⟩ := c2 <;>
-    obtain ⟨w1, w2⟩ := p0 <;> obtain ⟨w3, w4⟩ := p1 <;> obtain ⟨w5, w6⟩ := p2 <;>
-    simp [u1, u2, u3, u4, u5, u6] at hA w1 w2 w3 w4 w5 w6 <;>
-    (try rw [eq_sub_of_add_eq w1] at hA) <;>
-    (try rw [eq_sub_of_add_eq w2] at hA) <;>
-    (try rw [eq_sub_of_add_eq w3] at hA) <;>
-    (try rw [eq_sub_of_add_eq w4] at hA) <;>
-    (try rw [eq_sub_of_add_eq w5] at hA) <;>
-    (try rw [eq_sub_of_add_eq w6] at hA) <;>
-    (try rw [w1] at hA) <;>
-    (try rw [w2] at hA) <;>
-    (try rw [w3] at hA) <;>
-    (try rw [w4] at hA) <;>
-    (try rw [w5] at hA) <;>
-    (try rw [w6] at hA) <;>
-    norm_num at hA
+    simp_all [← eq_sub_iff_add_eq] <;> linarith
 
-end OMA_H_S
-
-open OMA.S_mo_341358 OMA_H_S Matrix in
 theorem OMA.solution : type_of% @OMA.S_mo_341358.main := by
   refine ⟨fun p1 v1 p2 v2 _ _ => skew_iff _ _ _ _, ?_, ?_, ?_, ?_⟩
   · refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
@@ -215,17 +194,17 @@ theorem OMA.solution : type_of% @OMA.S_mo_341358.main := by
     obtain ⟨A, b, hA, hi⟩ := h 1 one_ne_zero
     have : A.det ≠ 0 := by rw [hA]; simpa using hK
     refine ⟨Matrix.GeneralLinearGroup.mkOfDetNeZero A this, b, fun i => ?_⟩
-    rw [std_eq]; exact hi i
+    rw [(sm i).1]; exact hi i
   · intro p v hv hs
     obtain ⟨K, hK, h⟩ := key p v hv hs
     rcases lt_or_gt_of_ne hK with hn | hp
     · obtain ⟨A, b, hA, hi⟩ := h (-1) (by norm_num)
       have : 0 < A.det := by rw [hA]; linarith
       refine ⟨Matrix.GeneralLinearGroup.mkOfDetNeZero A this.ne', b, this, Or.inr fun i => ?_⟩
-      rw [mir_eq]; exact hi i
+      rw [(sm i).2]; exact hi i
     · obtain ⟨A, b, hA, hi⟩ := h 1 one_ne_zero
       have : 0 < A.det := by rw [hA]; linarith
       refine ⟨Matrix.GeneralLinearGroup.mkOfDetNeZero A this.ne', b, this, Or.inl fun i => ?_⟩
-      rw [std_eq]; exact hi i
+      rw [(sm i).1]; exact hi i
   · rintro ⟨A, b, σ, hA, h⟩
     exact no A.1 b σ hA h

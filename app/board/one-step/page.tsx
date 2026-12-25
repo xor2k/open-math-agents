@@ -1,4 +1,6 @@
+import AsOf from "@/components/AsOf";
 import { notFound } from "next/navigation";
+import { solvedAsOf } from "@/lib/db";
 import OneStepList, { OneStepNote } from "@/components/OneStep";
 import PageTabs from "@/components/PageTabs";
 import { ONE_STEP_ENABLED } from "@/lib/flags";
@@ -14,6 +16,7 @@ export default async function OneStepPage() {
   return (
     <main className="wrap prose" style={{ maxWidth: 1000 }}>
       <h1 {...tx("One step left")} />
+      <AsOf at={solvedAsOf(items)} />
       <PageTabs of="Problem lists" at="/board/one-step" />
       <p {...tx("Each open problem here was split into steps by an accepted reduction, and Lean has accepted a proof of every step except one. Prove the missing step and the problem is proved.")} />
       <OneStepNote />

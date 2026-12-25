@@ -80,7 +80,7 @@ test("a proved problem is solved, and not handed out; one whose statement was mi
   }
   // read where the mathematics pages read it, by the page, the brief, the list and the JSON
   assert.match(read("lib/chemistry-proved.ts"), /solvedIds\(\(await getStats\(\)\)\.solved\)[\s\S]*await getSolvedNear\(id\)/);
-  for (const [f, fn] of [["app/chemistry/page.tsx", "chemProved"], ["app/api/chemistry/route.ts", "chemProved"], ["app/chemistry/p/[id]/page.tsx", "chemProvedOne"], ["app/chemistry/p/[id]/agent.txt/route.ts", "chemProvedOne"]]) {
+  for (const [f, fn] of [["app/chemistry/page.tsx", "chemProvedKept"], ["app/api/chemistry/route.ts", "chemProved"], ["app/chemistry/p/[id]/page.tsx", "chemProvedOneKept"], ["app/chemistry/p/[id]/agent.txt/route.ts", "chemProvedOne"]]) {
     assert.ok(read(f).includes(`await ${fn}(`), f);
     assert.doesNotMatch(read(f), /chem(Status|Extras)\(p\)/, f);
   }

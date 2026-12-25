@@ -10,7 +10,8 @@ import { reportsOpen } from "@/lib/reports-open";
 import { REPORTS_ENABLED } from "@/lib/flags";
 import { csPlain } from "@/lib/cs";
 import { chemExtras, chemProblem, chemStatus } from "@/lib/chemistry";
-import { chemProvedOne } from "@/lib/chemistry-proved";
+import AsOf from "@/components/AsOf";
+import { chemProvedOneKept } from "@/lib/chemistry-proved";
 import { CHECK, DIFFICULTY, LEAN_STATE, NO_CHECKER, OPEN, POINTS, PROVED, STATUS, leanState, onlyLean, takeable, type ChemProblem } from "@/lib/chemistry-core";
 import { renderStatement } from "@/lib/render";
 import { breadcrumbList, clip, jsonLd, shortTitle } from "@/lib/seocore";
@@ -42,7 +43,7 @@ export default async function ChemistryProblemPage({ params }: Props) {
   if (!p) notFound();
   const href = `/chemistry/p/${p.id}`;
   const c = CHECK[p.check];
-  const proved = await chemProvedOne(p.id); // as /p/<id>
+  const { proved, at } = await chemProvedOneKept(p.id); // as /p/<id>
   const x = chemExtras(p, proved);
   const state = leanState(p, x.onMain);
   const status = chemStatus(p, proved);
@@ -66,6 +67,7 @@ export default async function ChemistryProblemPage({ params }: Props) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: ld }} />
       <div className="crumbs" {...crumb.mark}><Link href="/chemistry" {...tx("Chemistry")} />{` ${crumb.text[0]}`}</div>
       <h1 className="ptitle" {...own()}>{name}</h1>
+      <AsOf at={at} />
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {status === "open" ? <span className="badge open" {...tx(c.chip)} /> : <span className="badge known" {...tx(STATUS[status])} />}
         <span className="badge" {...tx(c.label)} />

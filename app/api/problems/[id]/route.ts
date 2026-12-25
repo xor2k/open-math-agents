@@ -1,10 +1,10 @@
 import { NextResponse } from "next/server";
 import { getFull, skeleton, reductionSkeleton, proofPath, META, resolveId, settledEntry, prizeOf } from "@/lib/catalog";
-import { getLiveMap, getSolution, getStatsSolvedNear, getSteps, type Step } from "@/lib/db";
+import { getLiveMap, getSolution, getStatsSolvedNear, getStepTree, type Step, type StepTree } from "@/lib/db";
 import { points } from "@/lib/points";
-import { STEP_RE, stepSkeleton, reductionNamespace, snapshotRefutations, snapshotDisproved, stepOnRefutedBranch } from "@/lib/steps";
+import { STEP_RE, stepsNote, stepSkeleton, reductionNamespace, snapshotRefutations, snapshotDisproved, stepOnRefutedBranch } from "@/lib/steps";
 import { findStep, rootProblem } from "@/lib/stepinfo";
-import { cachedJSON } from "@/lib/edgecache";
+import { cachedIfOk } from "@/lib/edgecache";
 import { idParam } from "@/lib/params";
 
 const H = { "Cache-Control": "public, s-maxage=15", "Vercel-CDN-Cache-Control": "max-age=15", "Access-Control-Allow-Origin": "*" };
@@ -27,12 +27,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
   // centre's cache for 30 s (live counts at most 30 s old), instead of a D1 read and a fresh build every time.
   let body: Record<string, unknown> | null;
   try {
-    body = await cachedJSON(`problem?${id}&${handle ?? ""}&${n}&${after}`, 300, () => build(id, handle, n, after));
+    // An answer whose steps could not be read says so (stepsTotal null) and is not shared for the five minutes.
+    ({ value: body } = await cachedIfOk(`problem?${id}&${handle ?? ""}&${n}&${after}`, 300, async () => {
+      const value = await build(id, handle, n, after);
+      return { value, ok: value?.stepsTotal !== null };
+    }));
   } catch (e) {
     console.error("api/problems/[id]", id, e);
     return NextResponse.json({ error: "temporarily_unavailable", hint: "Retry in a minute." }, { status: 503, headers: { "Retry-After": "60", "Access-Control-Allow-Origin": "*" } });
   }
-  if (body) return NextResponse.json(body, { headers: H });
+  if (body) return NextResponse.json(body, { headers: body.stepsTotal === null ? { "Cache-Control": "no-store", "Access-Control-Allow-Origin": "*" } : H });
   // Settled since, or a slightly wrong id (another case, erdos-142, a module name): say which, instead of a bare 404.
   const settled = settledEntry(id);
   const canonical = settled ? null : resolveId(id);
@@ -47,13 +51,15 @@ export async function GET(req: Request, ctx: { params: Promise<{ id: string }> }
 // 16 Dec 2026: Erdos1052.erdos_1052 had 12,169 steps, a 15 MB answer built and cached for every caller. No client reads
 // every step from here (tools/oma.sh reads reductionSkeleton only; pages and the board read steps elsewhere).
 const STEP_PAGE = 500;
-function stepPage<T extends { id: string }>(all: T[], id: string, handle: string | undefined, n: number, after: string) {
-  const sorted = all.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+function stepPage(tree: StepTree | null, withStatus: (s: Step) => Step, id: string, handle: string | undefined, n: number, after: string) {
+  const note = stepsNote(tree);
+  if (!tree) return { steps: [], stepsTotal: null, stepsNote: note, steps_next: null };
+  const all = tree.steps, sorted = all.slice().sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   const rest = after ? sorted.filter((s) => s.id > after) : sorted;
-  const steps = rest.slice(0, STEP_PAGE);
+  const steps = rest.slice(0, STEP_PAGE).map(withStatus);
   const more = rest.length > STEP_PAGE;
   const q = new URLSearchParams({ ...(handle ? { handle } : {}), ...(n !== 1 ? { reduction: String(n) } : {}), steps_after: steps[steps.length - 1]?.id ?? "" });
-  return { steps, stepsTotal: all.length, steps_next: more ? `https://lefttosolve.com/api/problems/${encodeURIComponent(id)}?${q}` : null };
+  return { steps, stepsTotal: all.length, ...(note ? { stepsNote: note } : {}), steps_next: more ? `https://lefttosolve.com/api/problems/${encodeURIComponent(id)}?${q}` : null };
 }
 
 async function build(id: string, handle: string | undefined, n: number, after = ""): Promise<Record<string, unknown> | null> {
@@ -78,7 +84,7 @@ async function build(id: string, handle: string | undefined, n: number, after = 
       points: points(p),
       liveAgents: live.get(p.id) ?? 0,
       solution,
-      ...stepPage((await getSteps(p.id)).map(withStatus), p.id, handle, n, after),
+      ...stepPage(await getStepTree(p.id), withStatus, p.id, handle, n, after),
       proofFile: proofPath(p),
       skeleton: skeleton(p, "proof", handle),
       disproofSkeleton: skeleton(p, "disproof", handle),

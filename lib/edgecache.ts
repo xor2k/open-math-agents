@@ -108,6 +108,7 @@ function drop(key: string) {
 }
 
 function remember(key: string, e: Entry<unknown>) {
+  drop(oldKey(key));
   drop(textKey(key)); // (one form of a key per isolate: the parsed value replaces the text of sharedCopy)
   drop(key);
   const pool = (e.chars ?? 0) >= LARGE_CHARS ? LARGE : SMALL;
@@ -435,10 +436,70 @@ export async function sharedCopy<T>(key: string, ttl: number, keep = 0): Promise
     const now = recall<T>(key); // (parsed by another reader while this one waited)
     if (now && fresh(now)) return { value: now.value };
     drop(key); // (a parsed copy past its ttl: the fresh text replaces it)
+    drop(oldKey(key));
     remember(textKey(key), { at: t!.at, value: t, chars: charsOf(t!.text) });
     return t;
   })().finally(() => { if (TEXT_FLIGHTS.get(key)?.p === p) TEXT_FLIGHTS.delete(key); });
   TEXT_FLIGHTS.set(key, { p, at: Date.now() });
+  return p;
+}
+
+/** The key of an old copy's text (keptCopy) in the pools above. */
+const oldKey = (key: string) => `${key}#old`;
+const LOOKED = new Map<string, number>();
+/** Under 5 minutes old a copy is taken as it is, as everywhere (no read more than before); past that, the shared ones are looked at. */
+const FRESH_MS = 300_000, LOOK_MS = 30_000;
+
+/**
+ * The newest shared copy of a global key under maxMs old, for a page that says how old its figures are: never computes anything (24 Dec
+ * 2026: with copies over 5 minutes old, one page built the whole ledger, 256 MB, and took every other request of its isolate down with it,
+ * Error 1102). The data centre's and the network's copies are compared by their first bytes, so only one of them is ever read whole, and
+ * at most every 30 seconds. as "text": not parsed ({ value } when this isolate has it parsed).
+ */
+export function keptCopy<T>(key: string, maxMs: number, as: "text"): Promise<{ at: number; value: T } | SharedText | null>;
+export function keptCopy<T>(key: string, maxMs: number, as: "value"): Promise<{ at: number; value: T } | null>;
+export async function keptCopy<T>(key: string, maxMs: number, as: "text" | "value"): Promise<{ at: number; value: T } | SharedText | null> {
+  const mine = (): { at: number; value: T } | SharedText | null => {
+    const v = recall<T>(key), parsed = v ? { at: v.at, value: v.value } : null;
+    if (as === "value") return parsed;
+    // (the newest form: never one older than what this isolate already showed)
+    return [parsed, recall<SharedText>(textKey(key))?.value, recall<SharedText>(oldKey(key))?.value].reduce<{ at: number; value: T } | SharedText | null>(
+      (a, b) => (b && b.at > (a?.at ?? 0) ? b : a), null);
+  };
+  const good = (c: { at: number } | null): c is { at: number } => !!c && ageOf(c) < maxMs;
+  const have = mine();
+  if (good(have) && (ageOf(have) < FRESH_MS || Date.now() - (LOOKED.get(`${as} ${key}`) ?? 0) < LOOK_MS)) return have;
+  const flight = `${key}\u0000kept ${as}`;
+  const running = joinFlight(TEXT_FLIGHTS, flight, () => (as === "text" ? keptCopy<T>(key, maxMs, "text") : keptCopy<T>(key, maxMs, "value")));
+  if (running) return running;
+  const p = (async (): Promise<{ at: number; value: T } | SharedText | null> => {
+    const req = jsonCacheRequest(key), cache = edgeCache(), look = Date.now();
+    const colo = async () => cache?.match(req).catch(() => undefined);
+    const near = await colo().then((r) => (r?.body ? copyMadeAt(r.body) : 0));
+    // (the network's is billed: asked for only when the data centre's is over 5 minutes old, as cachedJSON does)
+    const far = good({ at: near }) && Date.now() - near < FRESH_MS ? 0 : await globalCopyAt(key);
+    const best = Math.max(near, far), held = mine();
+    if (held && held.at >= best) { LOOKED.set(`${as} ${key}`, look); return good(held) ? held : null; }
+    if (!good({ at: best })) return null;
+    const text = far > near ? await globalKV()?.get(kvJsonKey(key), { type: "text", cacheTtl: 30 }).catch(() => null) : await (await colo())?.text().catch(() => null);
+    const t = sharedText(text);
+    if (!good(t)) return good(held) ? held : null;
+    // (the data centre's other isolates then find it there; kept as long as it may be shown)
+    if (far > near) shareWithColo(req, t.text, Math.ceil((maxMs - ageOf(t)) / 1000), 0);
+    LOOKED.set(`${as} ${key}`, look);
+    const now = mine();
+    if (good(now) && now.at >= t.at) return now; // (another reader stored a newer one while this one waited)
+    if (as === "text") {
+      drop(key); // (the older forms: they would be shown again after this one)
+      drop(textKey(key));
+      remember(oldKey(key), { at: t.at, value: t, chars: charsOf(t.text) });
+      return t;
+    }
+    const { value } = JSON.parse(t.text) as { value: T };
+    remember(key, { at: t.at, value, chars: charsOf(t.text) });
+    return { at: t.at, value };
+  })().finally(() => { if (TEXT_FLIGHTS.get(flight)?.p === p) TEXT_FLIGHTS.delete(flight); });
+  TEXT_FLIGHTS.set(flight, { p, at: Date.now() });
   return p;
 }
 

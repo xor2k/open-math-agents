@@ -7,6 +7,7 @@
  */
 import type { Outcome } from "@/lib/outcome";
 import { labRanking, modelRanking, type LabRow, type ModelRow } from "@/lib/rankcore";
+import { modelName } from "@/lib/modelnames";
 
 /** One credit: a result (result true), or points alone (a compensation). later: a proof of a problem the solved list gives to
  * another proof; models and labs leave it out, as the labs ranking does. at: ISO, when it was accepted. */
@@ -28,7 +29,13 @@ export type WeekRanks = {
   models: ModelRow[]; labs: LabRow[];
   /** Results of the solved list: all, closures of reductions (no model applies), no model declared, a text that names no known model. */
   declared: { results: number; closures: number; none: number; other: number };
+  /** With NEXT_PUBLIC_COMPARE, for /compare: more about each line of `models`. */
+  more?: ModelsMore;
 };
+/** weeks: the Mondays, oldest first, every week from the first result to this one. by, for each model: its results of each of those weeks
+ * (they add up to its `total`), its results in each field as [place in `fields`, results], and the average level of its problems (one of
+ * the catalogue: a step has no level) with their number. */
+export type ModelsMore = { weeks: string[]; fields: string[]; by: Record<string, { w: number[]; f: [number, number][]; level: [number, number] | null }> };
 
 export const BOARD_ROWS = 300;
 export const FIELD_ROWS = 50;
@@ -85,7 +92,7 @@ export function weekRankings(credits: Iterable<RankCredit>, info: (id: string) =
 }
 
 /** weekRankings, given its credits one by one: they need not all be in memory together. */
-export function weekTally(info: (id: string) => { outcome: Outcome; field: string | null }, now: number) {
+export function weekTally(info: (id: string) => { outcome: Outcome; field: string | null; level?: number }, now: number, withMore = false) {
   const week = weekStart(now), last = week - 7 * DAY;
   const since = now - NEW_DAYS * DAY;
   const weeks = new Map<number, Tally>(), fields = new Map<string, { all: Tally; week: number }>();
@@ -97,6 +104,28 @@ export function weekTally(info: (id: string) => { outcome: Outcome; field: strin
     for (let i = 0; i < kinds.length; i++) yield { problem_id: kinds[i], handle: handles[i], model: said[i], created_at: new Date(times[i]).toISOString() };
   } };
   let count = 0, closures = 0;
+  // (withMore) counted as the results come: no row is kept for it
+  const names = new Map<string, string | null>(), more = new Map<string, { w: Map<number, number>; f: Map<string, number>; sum: number; n: number }>();
+  const addMore = (model: string | null, w: number, field: string, level: number | undefined) => {
+    const said = model ?? "";
+    let name = names.get(said);
+    if (name === undefined) names.set(said, (name = modelName(said)));
+    if (!name) return;
+    let m = more.get(name);
+    if (!m) more.set(name, (m = { w: new Map(), f: new Map(), sum: 0, n: 0 }));
+    m.w.set(w, (m.w.get(w) ?? 0) + 1);
+    m.f.set(field, (m.f.get(field) ?? 0) + 1);
+    if (level) { m.sum += level; m.n++; }
+  };
+  const moreDone = (): ModelsMore => {
+    const days = [...more.values()].flatMap((m) => [...m.w.keys()]), list: number[] = [], all = [...fields.keys()].sort();
+    if (days.length) for (let w = Math.min(...days); w <= Math.max(week, ...days); w += 7 * DAY) list.push(w);
+    const at = new Map(all.map((f, i) => [f, i]));
+    return { weeks: list.map(iso), fields: all, by: Object.fromEntries([...more].map(([name, m]) => [name, {
+      w: list.map((w) => m.w.get(w) ?? 0), f: [...m.f].sort((a, b) => b[1] - a[1]).map(([f, n]): [number, number] => [at.get(f)!, n]),
+      level: m.n ? [Math.round(m.sum / m.n), m.n] : null,
+    }])) };
+  };
   const add = (c: RankCredit) => {
     const t = Date.parse(c.at), k = c.handle.toLowerCase();
     const w = weekStart(t);
@@ -105,7 +134,7 @@ export function weekTally(info: (id: string) => { outcome: Outcome; field: strin
     tw.add(c);
     everyone.add(c);
     if (c.result && t < (first.get(k) ?? Infinity)) first.set(k, t);
-    const { field, outcome } = info(c.id);
+    const { field, outcome, level } = info(c.id);
     const name = field ?? NO_FIELD;
     let f = fields.get(name);
     if (!f) fields.set(name, (f = { all: new Tally(), week: 0 }));
@@ -114,7 +143,7 @@ export function weekTally(info: (id: string) => { outcome: Outcome; field: strin
     if (!c.result || c.later) return;
     count++;
     if (c.reduction) closures++;
-    else { kinds.push(outcome); handles.push(c.handle); said.push(c.model); times.push(t); }
+    else { if (withMore) addMore(c.model, w, name, level); kinds.push(outcome); handles.push(c.handle); said.push(c.model); times.push(t); }
   };
   const done = (firstAt: (handle: string) => string | undefined): WeekRanks => {
     const isNew = (k: string) => {
@@ -138,6 +167,7 @@ export function weekTally(info: (id: string) => { outcome: Outcome; field: strin
         .sort((a, b) => Number(a.name === NO_FIELD) - Number(b.name === NO_FIELD) || b.points - a.points || (a.name < b.name ? -1 : 1)),
       models: models.rows, labs: labs.rows,
       declared: { results: count, closures, none: models.none, other: models.other },
+      ...(withMore ? { more: moreDone() } : {}),
     };
   };
   return { add, done };

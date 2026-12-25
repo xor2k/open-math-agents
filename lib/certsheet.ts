@@ -2,7 +2,7 @@ import "server-only";
 import { getProblem, META, settledEntry } from "@/lib/catalog";
 import { certificateFor, CertificateUnavailable, isSiteKey, sealOf } from "@/lib/cert";
 import { buildSheet, REDUCTION_STATUSES, SOLUTION_STATUSES, sheetFacts, statusLine, type CertSheet, type SheetInput, type SheetStatus } from "@/lib/certsheet-core";
-import { getContributionsOrNull, getSolved, getSteps } from "@/lib/db";
+import { getContributionsOrNull, getSolved, getStepTree } from "@/lib/db";
 import { outcomeOf, type Outcome } from "@/lib/outcome";
 import { REPO_URL, SITE } from "@/lib/site";
 import { rootProblem } from "@/lib/stepinfo";
@@ -86,7 +86,9 @@ async function absent(id: string, handle: string, kind: "solution" | "reduction"
 
 async function ofReduction(id: string, handle: string): Promise<SheetRead> {
   const target = REDUCTION_ID.exec(id)![1];
-  const steps = (await getSteps(target)).filter((x) => x.reduction === id), first = steps[0];
+  const tree = await getStepTree(target);
+  if (!tree) return { state: "unavailable" };
+  const steps = tree.steps.filter((x) => x.reduction === id), first = steps[0];
   if (!first) return absent(target, handle, "reduction");
   if (first.reduction_by.toLowerCase() !== handle.toLowerCase()) return { state: "none" };
   const proved = steps.filter((x) => x.solved && !x.refuted).length;

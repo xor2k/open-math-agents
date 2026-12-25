@@ -11,7 +11,7 @@ type LayoutRow = [string, string, number, number, number];
 type Row = [...LayoutRow, number, boolean];
 type PlotPoint = { x: number; y: number; row: Row };
 type Layout = { sources: string[]; rows: LayoutRow[] };
-type Overlay = { live: Record<string, number>; solved: string[] };
+type Overlay = { live: Record<string, number>; solved: string[]; asOf?: string };
 
 const KINDS = ["open", "known", "warmup", "unformalized"] as const;
 const FILTERS = [
@@ -145,7 +145,7 @@ function Chart({ rows, sources, compact }: { rows: Row[]; sources: string[]; com
 }
 
 export default function MapCanvas() {
-  const [data, setData] = useState<{ sources: string[]; rows: Row[] } | null>(null);
+  const [data, setData] = useState<{ sources: string[]; rows: Row[]; asOf: { time: string; n: number } | null } | null>(null);
   const [failed, setFailed] = useState(false);
   const [compact, setCompact] = useState<boolean | null>(null);
   const [view, setView] = useState<"list" | "map" | null>(null);
@@ -169,11 +169,11 @@ export default function MapCanvas() {
       if (!response.ok) throw new Error("Could not load map data");
       return response.json();
     });
-    Promise.all([read("/map-data.json") as Promise<Layout>, (read("/api/map") as Promise<Overlay>).catch(() => ({ live: {} as Overlay["live"], solved: [] }))])
+    Promise.all([read("/map-data.json") as Promise<Layout>, (read("/api/map") as Promise<Overlay>).catch((): Overlay => ({ live: {}, solved: [] }))])
       .then(([layout, overlay]) => {
         const solved = new Set(overlay.solved);
         setData({
-          sources: layout.sources,
+          sources: layout.sources, asOf: overlay.asOf ? { time: overlay.asOf.slice(11, 16), n: Math.floor((Date.now() - Date.parse(overlay.asOf)) / 60_000) } : null,
           rows: layout.rows.map<Row>((row) => [...row, overlay.live[row[0]] ?? 0, solved.has(row[0])]).sort((a, b) => b[4] - a[4]),
         });
       })
@@ -224,6 +224,7 @@ export default function MapCanvas() {
         ))}
       </div>
       {!data && <p className="callout" role="status" {...tx(failed ? "The map could not load. Try refreshing the page." : "Loading the map…")} />}
+      {data?.asOf && <p className="count" {...tx("Proofs and points as of {time} UTC, {n} min ago.", data.asOf)} />}
       {data && activeView === "list" && (
         <>
           <p className="count" role="status" {...tx("{n} problems", { n: matches.length })} />

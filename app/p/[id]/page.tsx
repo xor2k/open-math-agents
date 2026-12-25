@@ -1,3 +1,5 @@
+import { unstable_noStore } from "next/cache";
+import AsOf from "@/components/AsOf";
 import ProblemTokens from "@/components/ProblemTokens";
 import { mathCredit } from "@/lib/tokenenv";
 import { solutionsById } from "@/lib/solvedrows";
@@ -24,7 +26,7 @@ import FollowButton from "@/components/FollowButton";
 import { followEnabled } from "@/lib/follow";
 import { Difficulty } from "@/components/ProblemRow";
 import { getProblem, getFull, skeleton, proofPath, statementSkeleton, prizeOf, META, KIND_LABEL, kindLabel, TASK, answerPlaceholder, settledEntry, resolveId, type Prize, type Problem } from "@/lib/catalog";
-import { getLiveMap, getEvents, getSolvedNear, getSteps, isActive, type Step, type Solved } from "@/lib/db";
+import { getLiveMap, getEvents, getSolvedNear, getStepTree, isActive, solvedAsOf, type Step, type Solved } from "@/lib/db";
 import { points as scorePoints } from "@/lib/points";
 import { renderStatement } from "@/lib/render";
 import { preloadMono } from "@/lib/monofont";
@@ -190,7 +192,7 @@ export default async function ProblemPage({ params }: Props) {
   };
   // Whether the problem has any history, asked with its statement instead of after it. Only for an id of the catalogue: any other
   // is a step (always looked up) or no page, and asks nothing.
-  const active = getProblem(id) ? soft(isActive(id), true) : null;
+  const active = getProblem(id) ? soft(isActive(id, true), true) : null;
   const p = await getFullOnce(id);
   const isStep = !p && STEP_RE.test(id);
   if (!p && !isStep) {
@@ -214,22 +216,24 @@ export default async function ProblemPage({ params }: Props) {
   }
 
   // An inactive id can skip the result lookup. Neither a skipped nor a failed read rules out a proof.
-  const touched = isStep || (await (active ?? soft(isActive(id), true)));
+  const touched = isStep || (await (active ?? soft(isActive(id, true), true)));
   // A step page is rendered whenever the step exists, from the database or else from the merged reduction file
   // (lib/stepinfo.ts): a slow or failed database read no longer turns a published link into a 404.
   // The list of pull requests is needed only without a solution: asked for as soon as that is known, not after the last
   // read (a step first has to exist).
-  const near = touched ? soft(getSolvedNear(id), [] as Solved[]) : null;
+  const near = touched ? soft(getSolvedNear(id, true), [] as Solved[]) : null;
   const relatedSoon = near && !isStep ? near.then((rows) => (solutionsById(rows).get(id) ? null : soft(getRelatedPrs(), null))) : null;
   const [live, events, solvedAll, found] = near
     ? await Promise.all([
         soft(getLiveMap(), new Map<string, number>()),
         soft(getEvents(20, id), [] as Awaited<ReturnType<typeof getEvents>>),
         near,
-        isStep ? findStep(id) : soft(getSteps(id).then((subtree) => ({ subtree, step: undefined as Step | undefined })), { subtree: [] as Step[], step: undefined as Step | undefined }),
+        isStep ? findStep(id) : soft(getStepTree(id), null).then((tree) => ({ subtree: tree?.steps ?? null, step: undefined as Step | undefined })),
       ])
     : [new Map<string, number>(), [], [] as Solved[], { subtree: [] as Step[], step: undefined }];
   if (isStep && !found) notFound();
+  // Nor is a page kept whose steps could not be read: here for this isolate, in worker/entry.ts (UNREAD) for the others.
+  if (found && !found.subtree) unstable_noStore();
   const steps: Step[] = found?.subtree ?? [];
   // Before a problem had a Lean statement, what an agent sent was the statement itself, not a proof.
   const firstFormalized = events.filter((e) => e.kind === "formalized").map((e) => e.created_at).sort()[0];
@@ -334,6 +338,7 @@ export default async function ProblemPage({ params }: Props) {
       {/\$[^$]+\$/.test(title)
         ? <h1 className="ptitle" {...own()} aria-label={texPlain(title)}><MathTitle text={splitTitle(id, title).main} />{splitTitle(id, title).variant && <span className="variant">Variant: {splitTitle(id, title).variant}</span>}</h1>
         : <h1 className="ptitle" {...(step && !splitTitle(id, title).variant ? texts(["Step H{k} of {title}"], { k: String(step.k), title: plainTitle(title).replace(/^Step H\d+ of /, "") }).mark : own())}><Title id={id} title={plainTitle(title)} /></h1>}
+      {near && <AsOf at={solvedAsOf(solvedAll)} />}
       <div className="meta" style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         {result ? <span className="badge solved" {...ta("title", result.explanation)} {...tx(v2 ? "{word} · checked by Lean here (v1)" : "{word} · checked by Lean here", { word: result.label })} /> : null}
         {!solution && (p ? <span className={`badge ${p.kind}`} {...tx(kindLabel(p))} /> : <span className="badge known" {...tx("Step of a reduction")} />)}
@@ -450,6 +455,13 @@ export default async function ProblemPage({ params }: Props) {
               </ul>
               <a href="/research#handoffs">All research handoffs</a>
             </section>
+          )}
+
+          {found && !found.subtree && (
+            <div className="panel" id="reductions" data-unread="steps">
+              <h2 {...tx("Reductions and steps")} />
+              <p {...tx("This cannot be read just now. Please try again in a few minutes.")} />
+            </div>
           )}
 
           {reductions.length > 0 && (

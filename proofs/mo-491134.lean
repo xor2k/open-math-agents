@@ -1,64 +1,60 @@
 import OMAStatements.S_mo_491134
-import Mathlib
 
 open OMA.S_mo_491134
 
 theorem OMA.solution : type_of% @OMA.S_mo_491134.main := by
+  classical
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro X B C
     refine ⟨?_, ?_, ?_⟩
-    · unfold dimBase; simp [Set.iUnion_eq_empty]
-    · unfold dimBase
-      constructor
-      · intro hne
-        by_contra hall
-        push Not at hall
-        apply hne
-        ext x
-        simp only [Set.mem_iUnion, Set.mem_univ, iff_true]
-        exact hall x
-      · rintro ⟨x, hx⟩ huniv
-        have hmem : x ∈ ⋃ n : ℕ, B n := huniv ▸ Set.mem_univ x
-        obtain ⟨n, hn⟩ := Set.mem_iUnion.mp hmem
-        exact hx n hn
-    · intro hsub x hx
-      obtain ⟨n, hn⟩ := Set.mem_iUnion.mp hx
-      exact Set.mem_iUnion.mpr ⟨n, hsub n hn⟩
-  · intro X S U B Bs E n0 hEB hU s hs x hx
-    exact Set.mem_iUnion.mpr ⟨n0, hU s hs (hEB hx)⟩
-  · intro x
-    constructor
     · constructor
+      · intro h n
+        apply Set.eq_empty_iff_forall_notMem.mpr
+        intro x hx
+        have hm : x ∈ dimBase B := Set.mem_iUnion.mpr ⟨n, hx⟩
+        simpa [h] using hm
+      · intro h
+        simp [dimBase, h]
+    · constructor
+      · intro h
+        by_contra hn
+        apply h
+        apply Set.eq_univ_of_forall
+        intro x
+        by_contra hx
+        exact hn ⟨x, fun n hm => hx (Set.mem_iUnion.mpr ⟨n, hm⟩)⟩
+      · rintro ⟨x, hx⟩ h
+        have hm : x ∈ dimBase B := by simp [h]
+        obtain ⟨n, hn⟩ := Set.mem_iUnion.mp hm
+        exact hx n hn
+    · intro h x hx
+      obtain ⟨n, hn⟩ := Set.mem_iUnion.mp hx
+      exact Set.mem_iUnion.mpr ⟨n, h n hn⟩
+  · intro X S U B Bs E n0 hE hB s hs x hx
+    exact Set.mem_iUnion.mpr ⟨n0, hB s hs (hE hx)⟩
+  · intro x
+    have witness : x < 0 ↔ ∃ n : ℕ, 1 ≤ n ∧ x + 1 / (n : ℝ) < 0 := by
+      constructor
       · intro hx
         obtain ⟨n, hn⟩ := exists_nat_gt (1 / (-x))
-        have hn1 : 1 ≤ n := by
-          have hpos : 0 < 1 / (-x) := div_pos one_pos (by linarith)
-          have hcast : (0 : ℝ) < (n : ℝ) := lt_trans hpos hn
-          exact Nat.succ_le_of_lt (by exact_mod_cast hcast)
-        refine ⟨n, hn1, ?_⟩
-        have hnpos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
-        have hlt : 1 / (n : ℝ) < -x := by
-          rw [div_lt_iff₀ hnpos]
-          have h := (div_lt_iff₀ (show 0 < -x by linarith)).mp hn
-          linarith
+        have hx' : 0 < -x := by linarith
+        have hn' : 0 < (n : ℝ) := lt_trans (div_pos zero_lt_one hx') hn
+        have hnpos : 0 < n := by exact_mod_cast hn'
+        refine ⟨n, hnpos, ?_⟩
+        have hmul := (div_lt_iff₀ hx').mp hn
+        have hdiv : 1 / (n : ℝ) < -x :=
+          (div_lt_iff₀ hn').mpr (by simpa [mul_comm] using hmul)
         linarith
-      · rintro ⟨n, _, h⟩
-        have hnn : (0 : ℝ) ≤ 1 / (n : ℝ) := div_nonneg zero_le_one (Nat.cast_nonneg n)
+      · rintro ⟨n, hn, h⟩
+        have hnonneg : 0 ≤ 1 / (n : ℝ) := by positivity
         linarith
-    · constructor
-      · intro hx n _
-        have hnn : (0 : ℝ) ≤ 1 / (n : ℝ) := div_nonneg zero_le_one (Nat.cast_nonneg n)
-        linarith
-      · intro hall
-        by_contra hlt
-        push Not at hlt
-        obtain ⟨n, hn⟩ := exists_nat_gt (1 / (-x))
-        have hpos : 0 < 1 / (-x) := div_pos one_pos (by linarith)
-        have hnpos : (0 : ℝ) < (n : ℝ) := lt_trans hpos hn
-        have hn1 : 1 ≤ n := Nat.succ_le_of_lt (by exact_mod_cast hnpos)
-        have hge := hall n hn1
-        have h1 : 1 < (n : ℝ) * (-x) := (div_lt_iff₀ (show 0 < -x by linarith)).mp hn
-        have h2 : 1 / (n : ℝ) < -x := by rw [div_lt_iff₀ hnpos]; linarith
-        linarith
-  · intro C S U dot dots ⟨c, hc⟩ heq s hs
-    exact ⟨c, by rw [heq s hs c]; exact hc⟩
+    refine ⟨witness, ?_⟩
+    constructor
+    · intro hx n hn
+      exact add_nonneg hx (by positivity)
+    · intro h
+      by_contra hx
+      obtain ⟨n, hn, hlt⟩ := witness.mp (lt_of_not_ge hx)
+      exact (not_lt_of_ge (h n hn)) hlt
+  · rintro C S U dot dots ⟨c, hc⟩ h s hs
+    exact ⟨c, by simpa only [h s hs c] using hc⟩

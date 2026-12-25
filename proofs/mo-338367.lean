@@ -1,5 +1,4 @@
 import OMAStatements.S_mo_338367
-import Mathlib
 
 open OMA.S_mo_338367
 
@@ -8,12 +7,15 @@ theorem OMA.solution : type_of% @OMA.S_mo_338367.main := by
     intro a p; simp [normSq3]; ring
   have h0 : ∀ p : Fin 3 → ℝ, 0 ≤ normSq3 p := by
     intro p; unfold normSq3; positivity
+  have e : ∀ p : Fin 3 → ℝ, normSq3 (kleinOfPoincare p) = 4 * normSq3 p / (1 + normSq3 p)^2 := by
+    intro p
+    have := h0 p
+    unfold kleinOfPoincare; rw [hn]; field_simp; ring
   refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
   · intro p hp
     have hp0 := h0 p
     have h1 : (0:ℝ) < 1 + normSq3 p := by linarith
-    have e : normSq3 (kleinOfPoincare p) = 4 * normSq3 p / (1 + normSq3 p)^2 := by
-      unfold kleinOfPoincare; rw [hn]; field_simp; ring
+    have e := e p
     constructor
     · rw [e, div_lt_one (by positivity)]
       nlinarith [mul_pos (sub_pos.2 hp) (sub_pos.2 hp)]
@@ -60,8 +62,6 @@ theorem OMA.solution : type_of% @OMA.S_mo_338367.main := by
       simp [normSq3, dot3]; ring
     have e2 : normSq3 (p - u) = normSq3 p - 2 * dot3 p u + normSq3 u := by
       simp [normSq3, dot3]; ring
-    have e3 : normSq3 (kleinOfPoincare p) = 4 * normSq3 p / (1 + normSq3 p)^2 := by
-      unfold kleinOfPoincare; rw [hn]; field_simp; ring
     have e4 : dot3 (kleinOfPoincare p) u = 2 * dot3 p u / (1 + normSq3 p) := by
       unfold kleinOfPoincare; simp [dot3]; ring
     have hpos : 0 < (1 - normSq3 p) + 2 * c * (normSq3 p - dot3 p u) := by
@@ -71,7 +71,7 @@ theorem OMA.solution : type_of% @OMA.S_mo_338367.main := by
     have key : horoQuad ((c / (1 - c)) ^ 2) u (kleinOfPoincare p) =
         (normSq3 p - 2 * c * dot3 p u - 1 + 2 * c) * ((1 - normSq3 p) + 2 * c * (normSq3 p - dot3 p u))
           / ((1 + normSq3 p)^2 * (1 - c)^2) := by
-      unfold horoQuad; rw [e3, e4]; field_simp; ring
+      unfold horoQuad; rw [e, e4]; field_simp; ring
     have hD : (1 + normSq3 p)^2 * (1 - c)^2 ≠ 0 := by positivity
     rw [key, e1, hu, div_eq_zero_iff, or_iff_left hD, mul_eq_zero, or_iff_left hpos.ne']
     constructor <;> intro h <;> linear_combination h
@@ -88,14 +88,8 @@ theorem OMA.solution : type_of% @OMA.S_mo_338367.main := by
         unfold normSq3 at hx hu
         have s : (x 0 - u 0)^2 + (x 1 - u 1)^2 + (x 2 - u 2)^2 = 0 := by
           linear_combination hx + hu + 2 * h
-        have a := sq_nonneg (x 0 - u 0)
-        have b := sq_nonneg (x 1 - u 1)
-        have c := sq_nonneg (x 2 - u 2)
         funext i
-        fin_cases i
-        · exact sub_eq_zero.1 (sq_eq_zero_iff.1 (show (x 0 - u 0)^2 = 0 by linarith))
-        · exact sub_eq_zero.1 (sq_eq_zero_iff.1 (show (x 1 - u 1)^2 = 0 by linarith))
-        · exact sub_eq_zero.1 (sq_eq_zero_iff.1 (show (x 2 - u 2)^2 = 0 by linarith))
+        fin_cases i <;> simp <;> nlinarith [sq_nonneg (x 0 - u 0), sq_nonneg (x 1 - u 1), sq_nonneg (x 2 - u 2)]
       · rintro rfl
         have : dot3 x x = 1 := by
           rw [← hu]; unfold dot3 normSq3; ring
@@ -132,11 +126,11 @@ theorem OMA.solution : type_of% @OMA.S_mo_338367.main := by
       simp [minkMatC, diagQuadC, Matrix.mulVec_diagonal] at a0 a1 a2 a3
       have key : ∀ i, z i ≠ 0 → s + t * b i = 0 := by
         intro i hi
-        fin_cases i
-        · exact (mul_eq_zero.1 (show (s + t * b 0) * z 0 = 0 by linear_combination a0)).resolve_right hi
-        · exact (mul_eq_zero.1 (show (s + t * b 1) * z 1 = 0 by linear_combination a1)).resolve_right hi
-        · exact (mul_eq_zero.1 (show (s + t * b 2) * z 2 = 0 by linear_combination a2)).resolve_right hi
-        · exact (mul_eq_zero.1 (show (s + t * b 3) * z 3 = 0 by linear_combination -a3)).resolve_right hi
+        fin_cases i <;> simp at hi ⊢
+        · exact mul_right_cancel₀ hi (by linear_combination a0)
+        · exact mul_right_cancel₀ hi (by linear_combination a1)
+        · exact mul_right_cancel₀ hi (by linear_combination a2)
+        · exact mul_right_cancel₀ hi (by linear_combination -a3)
       obtain ⟨i, hi⟩ := Function.ne_iff.1 hz
       simp only [Pi.zero_apply] at hi
       by_cases ht : t = 0
@@ -152,9 +146,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_338367.main := by
         apply hi
         fin_cases i <;> simp [other] at h1 ⊢ <;> exact h1
     · intro t
-      have m : t • minkMatC - diagQuadC b = Matrix.diagonal ![t - b 0, t - b 1, t - b 2, -t + b 3] := by
-        ext i j
-        fin_cases i <;> fin_cases j <;> simp [diagQuadC, minkMatC, Matrix.diagonal]
-      rw [m, Matrix.det_diagonal, Fin.prod_univ_four]
-      simp
+      simp [diagQuadC, minkMatC, ← Matrix.diagonal_smul, Matrix.det_diagonal, Fin.prod_univ_four]
       ring

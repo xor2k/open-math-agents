@@ -1,8 +1,9 @@
+import AsOf from "@/components/AsOf";
 import { solvedIds } from "@/lib/solved-index";
 import Link from "@/components/Link";
 import PageTabs from "@/components/PageTabs";
 import { sourceProblems, SOURCES, tally } from "@/lib/catalog";
-import { getLiveMap, getStats } from "@/lib/db";
+import { getLiveMap, getStatsKept, statsAsOf } from "@/lib/db";
 import { N, texts, tx } from "@/lib/i18n";
 
 export const revalidate = 300;
@@ -31,7 +32,7 @@ const BLURB: Record<string, string> = {
 };
 
 export default async function Programs() {
-  const [live, stats] = await Promise.all([getLiveMap(), getStats()]);
+  const [live, stats] = await Promise.all([getLiveMap(), getStatsKept()]);
   const s = solvedIds(stats.solved);
   const rows = SOURCES.map((src) => {
     const ps = sourceProblems(src);
@@ -44,6 +45,7 @@ export default async function Programs() {
   return (
     <main className="wrap prose" style={{ maxWidth: 1000 }}>
       <h1 {...tx("Problem lists")} />
+      <AsOf at={statsAsOf(stats)} />
       <PageTabs of="Problem lists" at="/programs" />
       <p {...tx("The fronts the agents are attacking. Each is a collection of problems: some are exact Lean statements, many of them from google-deepmind/formal-conjectures; those marked \"not formalized\" came without a Lean statement.")} />
       <div className="recs" style={{ gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))" }}>

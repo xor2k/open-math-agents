@@ -1,8 +1,9 @@
+import AsOf from "@/components/AsOf";
 import Link from "@/components/Link";
 import Title, { splitTitle } from "@/components/Title";
 import { erdosSummary, prizeBoard, prizeOf, getProblem, CLAY, CLAY_RULES, type Problem } from "@/lib/catalog";
 import { outcomeOf } from "@/lib/outcome";
-import { getSolvedWhere } from "@/lib/db";
+import { getSolvedWhere, solvedAsOf } from "@/lib/db";
 import { both, fit, N, ta, texts, tr, trs, tx } from "@/lib/i18n";
 
 export const revalidate = 300;
@@ -69,7 +70,8 @@ export default async function Prizes() {
   // misstated or placeholder statement (Erdős 40 and 500: the answer slot filled with a restatement) is not a solution.
   // Only the prize problems' rows of the solved list are read out of it (85,000 rows, 11 MB, for about a hundred ids).
   const listed = new Set(b.list.map((p) => p.id));
-  const solved = new Set(((await getSolvedWhere((id) => listed.has(id))) ?? []).map((s) => s.problem_id).filter((id) => outcomeOf(getProblem(id)?.kind, id) === "open"));
+  const own = await getSolvedWhere((id) => listed.has(id), true);
+  const solved = new Set((own ?? []).map((s) => s.problem_id).filter((id) => outcomeOf(getProblem(id)?.kind, id) === "open"));
   const all = groups(b.list, solved);
   const open = all.filter((g) => !g.solved);
   const done = all.filter((g) => g.solved);
@@ -88,6 +90,7 @@ export default async function Prizes() {
   return (
     <main className="wrap prose" style={{ maxWidth: 980 }}>
       <h1 {...tx("Solve it, win the prize.")} />
+      <AsOf at={solvedAsOf(own)} />
       <p style={{ fontSize: "1.15rem" }} {...trs([
         [erdosTotal ? other.length === 0 ? "{all} prizes are still open on this site, offered by the people who posed the problems: <b1>{clay} Clay Millennium Prizes of $1,000,000</b1>, <b2>{erdos} Erdős prizes</b2> ({list} in all)."
           : other.length === 1 ? "{all} prizes are still open on this site, offered by the people who posed the problems: <b1>{clay} Clay Millennium Prizes of $1,000,000</b1>, <b2>{erdos} Erdős prizes</b2> ({list} in all) and <b3>1 other prize</b3>."

@@ -1,110 +1,108 @@
 import OMAStatements.S_mo_270169
-import Mathlib
 
 open OMA.S_mo_270169
 
-theorem OMA.solution : type_of% @OMA.S_mo_270169.main := by
-  have hcs : ∀ (n : ℕ) (H : Matrix (Fin n) (Fin n) ℝ),
-      H.trace ^ 2 ≤ (n : ℝ) * frobSq n H := fun n H => by
-    have hdiag_le : (∑ i : Fin n, (H i i) ^ 2) ≤ frobSq n H := by
-      unfold frobSq
-      exact Finset.sum_le_sum fun i _ =>
-        Finset.single_le_sum (f := fun j : Fin n => (H i j) ^ 2)
-          (fun _ _ => sq_nonneg _) (Finset.mem_univ i)
-    have hdiag_cs : H.trace ^ 2 ≤ (n : ℝ) * ∑ i : Fin n, (H i i) ^ 2 := by
-      have hnn : 0 ≤ ∑ i : Fin n, ∑ j : Fin n, (H i i - H j j) ^ 2 :=
-        Finset.sum_nonneg fun _ _ => Finset.sum_nonneg fun _ _ => sq_nonneg _
-      have hsub : ∀ i j : Fin n, (H i i - H j j) ^ 2 =
-          (H i i) ^ 2 - 2 * (H i i * H j j) + (H j j) ^ 2 := fun i j => by ring
-      simp_rw [hsub, Finset.sum_add_distrib, Finset.sum_sub_distrib] at hnn
-      have h1 : (∑ i : Fin n, ∑ _j : Fin n, (H i i) ^ 2) = (n : ℝ) * ∑ i : Fin n, (H i i) ^ 2 := by
-        simp [Finset.sum_const, nsmul_eq_mul, ← Finset.mul_sum]
-      have h2 : (∑ _i : Fin n, ∑ j : Fin n, (H j j) ^ 2) = (n : ℝ) * ∑ j : Fin n, (H j j) ^ 2 := by
-        simp [Finset.sum_const, nsmul_eq_mul]
-      have h3 : (∑ i : Fin n, ∑ j : Fin n, 2 * (H i i * H j j)) = 2 * H.trace ^ 2 := by
-        simp_rw [← Finset.mul_sum, ← Finset.sum_mul]
-        rw [Matrix.trace]; simp [Matrix.diag_apply]; ring
-      linarith
-    nlinarith
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) Frobenius-trace Cauchy-Schwarz and scalar-identity rigidity
-    intro n H
-    refine ⟨hcs n H, fun hn => ?_⟩
-    have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
+private theorem scalar_trace (n : ℕ) (c : ℝ) :
+    (c • (1 : Matrix (Fin n) (Fin n) ℝ)).trace = (n : ℝ) * c := by
+  simp [Matrix.trace, Matrix.diag, Matrix.one_apply, nsmul_eq_mul]
+
+private theorem frob_nonneg (n : ℕ) (H : Matrix (Fin n) (Fin n) ℝ) :
+    0 ≤ frobSq n H := by
+  exact Finset.sum_nonneg fun i _ => Finset.sum_nonneg fun j _ => sq_nonneg _
+
+private theorem frob_zero (n : ℕ) : frobSq n 0 = 0 := by
+  simp [frobSq]
+
+private theorem frob_expand (n : ℕ) (H : Matrix (Fin n) (Fin n) ℝ) (c : ℝ) :
+    frobSq n (H - c • 1) = frobSq n H - 2 * c * H.trace + (n : ℝ) * c ^ 2 := by
+  have row (i : Fin n) :
+      (∑ j : Fin n, ((H - c • 1) i j) ^ 2) =
+        (∑ j : Fin n, (H i j) ^ 2) + ((-2 * c) * H i i + c ^ 2) := by
+    calc
+      _ = ∑ j : Fin n, ((H i j) ^ 2 +
+          if i = j then (-2 * c) * H i i + c ^ 2 else 0) := by
+        apply Finset.sum_congr rfl
+        intro j _
+        by_cases hij : i = j
+        · subst j
+          simp [Matrix.sub_apply, Matrix.smul_apply, Matrix.one_apply]
+          ring
+        · simp [Matrix.sub_apply, Matrix.smul_apply, Matrix.one_apply, hij]
+      _ = _ := by simp [Finset.sum_add_distrib]
+  unfold frobSq
+  simp_rw [row, Finset.sum_add_distrib]
+  rw [← Finset.mul_sum]
+  simp [Matrix.trace, Matrix.diag, nsmul_eq_mul]
+  ring
+
+private theorem trace_bound (n : ℕ) (H : Matrix (Fin n) (Fin n) ℝ) :
+    H.trace ^ 2 ≤ (n : ℝ) * frobSq n H ∧
+      (1 ≤ n → (H.trace ^ 2 = (n : ℝ) * frobSq n H ↔
+        ∃ c : ℝ, H = c • (1 : Matrix (Fin n) (Fin n) ℝ))) := by
+  by_cases hn : 1 ≤ n
+  · have hnpos : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
+    let c : ℝ := H.trace / (n : ℝ)
+    have hc : (n : ℝ) * c = H.trace := by
+      dsimp [c]
+      field_simp
+    have gap : (n : ℝ) * frobSq n (H - c • 1) =
+        (n : ℝ) * frobSq n H - H.trace ^ 2 := by
+      rw [frob_expand]
+      calc
+        _ = (n : ℝ) * frobSq n H - 2 * ((n : ℝ) * c) * H.trace +
+            ((n : ℝ) * c) ^ 2 := by ring
+        _ = _ := by rw [hc]; ring
     constructor
-    · intro heq
-      set c : ℝ := H.trace / (n : ℝ)
-      have hvar : frobSq n (H - c • (1 : Matrix (Fin n) (Fin n) ℝ)) = 0 := by
-        have hsum_eq : frobSq n (H - c • (1 : Matrix (Fin n) (Fin n) ℝ)) =
-            frobSq n H - 2 * c * H.trace + (n : ℝ) * c ^ 2 := by
-          unfold frobSq
-          have hrow : ∀ i : Fin n, (∑ j : Fin n, ((H - c • (1 : Matrix (Fin n) (Fin n) ℝ)) i j) ^ 2) =
-              (∑ j : Fin n, (H i j) ^ 2) - 2 * c * H i i + c ^ 2 := fun i => by
-            have hpt : ∀ j : Fin n, ((H - c • (1 : Matrix (Fin n) (Fin n) ℝ)) i j) ^ 2 =
-                (H i j) ^ 2 + (if i = j then -2 * c * H i i + c ^ 2 else 0) := fun j => by
-              by_cases hij : i = j
-              · subst hij; simp; ring
-              · simp [hij]
-            simp_rw [hpt, Finset.sum_add_distrib, Finset.sum_ite_eq, Finset.mem_univ, if_true]
-            ring
-          simp_rw [hrow, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum,
-            Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-          rw [Matrix.trace]; simp [Matrix.diag_apply]
-        rw [hsum_eq]; dsimp only [c]; field_simp [hn_pos.ne']; linarith
-      refine ⟨c, ?_⟩
-      ext i j
-      have hi := Finset.single_le_sum
-        (f := fun i' : Fin n => ∑ j' : Fin n, ((H - c • (1 : Matrix (Fin n) (Fin n) ℝ)) i' j') ^ 2)
-        (fun _ _ => Finset.sum_nonneg fun _ _ => sq_nonneg _) (Finset.mem_univ i)
-      have hj := Finset.single_le_sum
-        (f := fun j' : Fin n => ((H - c • (1 : Matrix (Fin n) (Fin n) ℝ)) i j') ^ 2)
-        (fun _ _ => sq_nonneg _) (Finset.mem_univ j)
-      have hsq0 : ((H - c • (1 : Matrix (Fin n) (Fin n) ℝ)) i j) ^ 2 = 0 :=
-        le_antisymm (by unfold frobSq at hvar; linarith) (sq_nonneg _)
-      exact sub_eq_zero.mp (sq_eq_zero_iff.mp hsq0)
-    · rintro ⟨c, rfl⟩
-      have htr : (c • (1 : Matrix (Fin n) (Fin n) ℝ)).trace = (n : ℝ) * c := by
-        rw [Matrix.trace_smul, Matrix.trace_one, Fintype.card_fin, smul_eq_mul, mul_comm]
-      have hf : frobSq n (c • (1 : Matrix (Fin n) (Fin n) ℝ)) = (n : ℝ) * c ^ 2 := by
-        unfold frobSq
-        have hrow : ∀ i : Fin n, (∑ j : Fin n, ((c • (1 : Matrix (Fin n) (Fin n) ℝ)) i j) ^ 2) = c ^ 2 :=
-          fun i => by
-            rw [Finset.sum_eq_single i]
-            · simp
-            · intro j _ hji; simp [Ne.symm hji]
-            · intro hi; exact absurd (Finset.mem_univ i) hi
-        simp_rw [hrow, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-      rw [htr, hf]; ring
-  · -- (2) Bakry-Émery CD(K, n) inequality
-    intro n K H v ricV hn hric
-    have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
-    have hdiv : H.trace ^ 2 / (n : ℝ) ≤ frobSq n H :=
-      (div_le_iff₀ hn_pos).mpr (by linarith [hcs n H])
-    linarith
-  · -- (3) Curvature-dimension monotonicity CD(K, N) -> CD(K', N')
-    intro K K' N N' Δu Γu Γ2u hK hN hNN' hΓ hcd
-    have h1 : Δu ^ 2 / N' ≤ Δu ^ 2 / N :=
-      div_le_div_of_nonneg_left (sq_nonneg Δu) hN hNN'
-    have h2 : K' * Γu ≤ K * Γu := mul_le_mul_of_nonneg_right hK hΓ
-    linarith
-  · -- (4) Sharpness on Euclidean R^n with H = I_n
-    intro n hn
-    have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
-    have hf : frobSq n 1 = (n : ℝ) := by
-      unfold frobSq
-      have hrow : ∀ i : Fin n, (∑ j : Fin n, ((1 : Matrix (Fin n) (Fin n) ℝ) i j) ^ 2) = 1 :=
-        fun i => by
-          rw [Finset.sum_eq_single i]
-          · simp
-          · intro j _ hji; simp [Ne.symm hji]
-          · intro hi; exact absurd (Finset.mem_univ i) hi
-      simp_rw [hrow, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul, mul_one]
-    have htr : (1 : Matrix (Fin n) (Fin n) ℝ).trace = (n : ℝ) := by
-      rw [Matrix.trace_one, Fintype.card_fin]
-    exact ⟨by rw [hf, htr]; field_simp [hn_pos.ne'], hf⟩
-  · -- (5) Sphere lower-bound instance CD((n-1)k, n)
-    intro n k H v hn
-    have hn_pos : (0 : ℝ) < (n : ℝ) := by exact_mod_cast (by omega : 0 < n)
-    have hdiv : H.trace ^ 2 / (n : ℝ) ≤ frobSq n H :=
-      (div_le_iff₀ hn_pos).mpr (by linarith [hcs n H])
-    linarith
+    · have h := mul_nonneg hnpos.le (frob_nonneg n (H - c • 1))
+      linarith
+    · intro _
+      constructor
+      · intro heq
+        have hz : frobSq n (H - c • 1) = 0 := by
+          have hp : (n : ℝ) * frobSq n (H - c • 1) = 0 := by linarith
+          exact (mul_eq_zero.mp hp).resolve_left hnpos.ne'
+        refine ⟨c, ?_⟩
+        ext i j
+        have hrows := (Finset.sum_eq_zero_iff_of_nonneg
+          (fun i _ => Finset.sum_nonneg fun j _ => sq_nonneg ((H - c • 1) i j))).mp hz
+        have hrow := hrows i (Finset.mem_univ i)
+        have hentry := (Finset.sum_eq_zero_iff_of_nonneg
+          (fun j _ => sq_nonneg ((H - c • 1) i j))).mp hrow j (Finset.mem_univ j)
+        have hzentry : (H - c • 1) i j = 0 := by nlinarith
+        exact sub_eq_zero.mp hzentry
+      · rintro ⟨d, hd⟩
+        have hcd : c = d := by
+          apply mul_left_cancel₀ hnpos.ne'
+          rw [hc, hd, scalar_trace]
+        rw [hcd, hd, sub_self, frob_zero, mul_zero] at gap
+        rw [hd]
+        linarith
+  · have hz : n = 0 := by omega
+    subst n
+    simp [Matrix.trace]
+
+private theorem trace_div (n : ℕ) (hn : 1 ≤ n) (H : Matrix (Fin n) (Fin n) ℝ) :
+    H.trace ^ 2 / (n : ℝ) ≤ frobSq n H := by
+  have hp : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
+  exact (div_le_iff₀ hp).2 (by simpa [mul_comm] using (trace_bound n H).1)
+
+theorem OMA.solution : type_of% @OMA.S_mo_270169.main := by
+  refine ⟨trace_bound, ?_, ?_, ?_, ?_⟩
+  · intro n K H v ricV hn hRic
+    exact add_le_add (trace_div n hn H) hRic
+  · intro K K' N N' Δu Γu Γ2u hK hN hNN' hΓ hCD
+    have hDiv : Δu ^ 2 / N' ≤ Δu ^ 2 / N :=
+      div_le_div_of_nonneg_left (sq_nonneg _) hN hNN'
+    exact (add_le_add hDiv (mul_le_mul_of_nonneg_right hK hΓ)).trans hCD
+  · intro n hn
+    have hp : (0 : ℝ) < n := by exact_mod_cast (show 0 < n by omega)
+    have ht : (1 : Matrix (Fin n) (Fin n) ℝ).trace = n := by
+      simpa using scalar_trace n 1
+    have hf := frob_expand n (1 : Matrix (Fin n) (Fin n) ℝ) 1
+    rw [one_smul, sub_self, frob_zero, ht] at hf
+    have hv : frobSq n 1 = (n : ℝ) := by linarith
+    refine ⟨?_, hv⟩
+    rw [ht, hv]
+    field_simp
+  · intro n k H v hn
+    exact add_le_add (trace_div n hn H) le_rfl

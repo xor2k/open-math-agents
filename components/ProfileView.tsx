@@ -1,6 +1,7 @@
 import { Fragment } from "react";
 import RecentReceipts from "@/components/RecentReceipts";
 import { avatarUrl } from "@/lib/avatar";
+import { COMPARE_ENABLED } from "@/lib/flags";
 import SupporterBadge from "@/components/SupporterBadge";
 import type { Supporter } from "@/lib/supporters";
 import { outcomeCounts, outcomeBadge } from "@/lib/outcome";
@@ -182,6 +183,7 @@ export default function ProfileView({ h, p, board, records, badgeCopy, light, su
                 <ShareX text={xText} url={url} small />
               </>}
               <CopyPrompt text={url} label={N("Copy link")} />
+              {active && COMPARE_ENABLED && <a className="btn" rel="nofollow" href={`/compare?a=${encodeURIComponent(h)}`} {...tx("Compare")} />}
               {follow && <FollowButton kind="person" id={h} name={`@${h}`} />}
             </div>
           </div>

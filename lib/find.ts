@@ -3,7 +3,7 @@ import { META, PROBLEMS, FIELDS, SOURCES, getProblem, inOrder, resolveId, withEx
 import { catalogMatch } from "@/lib/d1";
 import { cachedJSON } from "@/lib/edgecache";
 import CLEARED from "@/data/elsewhere_cleared.json";
-import { getElsewhereReports, getLiveMap, getStats } from "@/lib/db";
+import { getElsewhereReports, getLiveMap, getStatsKept, statsAsOf } from "@/lib/db";
 import { openReports, type Cleared } from "@/lib/elsewherestore";
 import { handoutStop } from "@/lib/handoutstop";
 import { outcomeOf, shownSolved, statementUnderReview } from "@/lib/outcome";
@@ -127,6 +127,8 @@ export type Answer = {
   noYear: number;
   /** The reports of solutions elsewhere could not be read: a problem shown as open may be one of them. */
   unsure: boolean;
+  /** When the proofs were counted (UTC) and how many minutes ago, if that is over 5; else null. */
+  asOf?: { time: string; n: number } | null;
   /** Nothing found: how many problems each filter alone keeps out. */
   without: [keyof Filters, number][];
 };
@@ -296,8 +298,10 @@ export async function find(f: Filters, desk: Known, live: ReadonlyMap<string, nu
   };
 }
 
+const dated = (at: number | null) => (at ? { time: new Date(at).toISOString().slice(11, 16), n: Math.floor((Date.now() - at) / 60_000) } : null);
+
 /** The answer to one address, kept a minute in the data centre: the page and /api/search share it. */
 export const answer = (f: Filters): Promise<Answer> => cachedJSON(`search3:${queryOf(f)}`, ANSWER_TTL, async () => {
-  const [live, stats, reported] = await Promise.all([getLiveMap(), getStats(), reportedIds()]);
-  return { ...(await find(f, { solved: solvedIds(stats.solved), reported: new Set(reported ?? []) }, live)), unsure: reported === null };
+  const [live, stats, reported] = await Promise.all([getLiveMap(), getStatsKept(), reportedIds()]);
+  return { ...(await find(f, { solved: solvedIds(stats.solved), reported: new Set(reported ?? []) }, live)), unsure: reported === null, asOf: dated(statsAsOf(stats)) };
 });

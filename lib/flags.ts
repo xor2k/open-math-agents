@@ -52,3 +52,7 @@ export const VOTE_ENABLED = process.env.NEXT_PUBLIC_VOTE === "1";
 /** NEXT_PUBLIC_ONE_STEP=1 turns on "One step left" (lib/onestep-list.ts): /board/one-step, its block on /board, a line on the home page
  * and a tag on the problem's page. Off by default: that address answers 404. */
 export const ONE_STEP_ENABLED = process.env.NEXT_PUBLIC_ONE_STEP === "1";
+
+/** NEXT_PUBLIC_COMPARE=1 turns on /compare (two people or two AI models side by side, lib/compare.ts) and the links to it on the
+ * profiles and on /contributors?window=models. The models need NEXT_PUBLIC_RANKINGS too. Off by default: the page answers 404. */
+export const COMPARE_ENABLED = process.env.NEXT_PUBLIC_COMPARE === "1";

@@ -254,7 +254,7 @@ async function getProblem(a: Obj): Promise<ToolResult> {
   }
   const [
     { getFull, resolveId, settledEntry, prizeOf, skeleton, reductionSkeleton, proofPath, META },
-    { getLiveMap, getSolution, getSteps },
+    { getLiveMap, getSolution, getStepTree },
     { outcomeOf, reviewOf, communityCheckOf, statementUnderReview },
     { getPending },
     { points },
@@ -316,11 +316,14 @@ async function getProblem(a: Obj): Promise<ToolResult> {
     agentBriefUrl: `${SITE}/p/${encodeURIComponent(p.id)}/agent.txt`,
   };
   if (include === true) {
-    const sorted = (await getSteps(p.id)).slice().sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
+    const [tree, { stepsNote }] = await Promise.all([getStepTree(p.id), import("@/lib/steps")]);
+    const sorted = (tree?.steps ?? []).slice().sort((x, y) => (x.id < y.id ? -1 : x.id > y.id ? 1 : 0));
     const rest = after ? sorted.filter((s) => s.id > after) : sorted;
     const steps = rest.slice(0, STEP_PAGE);
     data.steps = steps;
-    data.stepsTotal = sorted.length;
+    data.stepsTotal = tree ? sorted.length : null;
+    const note = stepsNote(tree);
+    if (note) data.stepsNote = note;
     data.next_steps_after = rest.length > STEP_PAGE ? steps[steps.length - 1]?.id ?? null : null;
   }
   return ok(data);

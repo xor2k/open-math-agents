@@ -2,7 +2,7 @@ import "server-only";
 import { env as cfEnv } from "cloudflare:workers";
 import { BADGES_KEY, badgesKeep, deskOnline, LABS_KEEP, LABS_KEY, LABS_TTL, CRON, freeForTables, laterProofsDb, mergesDue, profileCopiesOn, SOLVED_KEY, type Solved } from "@/lib/db";
 import { globalCopyAt, kvJsonKey, renewGlobal } from "@/lib/edgecache";
-import { RANKINGS_ENABLED } from "@/lib/flags";
+import { COMPARE_ENABLED, RANKINGS_ENABLED } from "@/lib/flags";
 import { COMPENSATION_PREFIX, compensationHeld, heldFromTable, prKey, type Credit, type EscrowRow, type World } from "@/lib/ledgercore";
 import type { Accepted } from "@/lib/profileslice";
 import { ESCROW, LIGHT_ESCROW } from "@/lib/profileslicekv";
@@ -157,7 +157,7 @@ export async function ranksOf(list: SolvedBytes, later: Solved[] | null, prev: W
     if (!known.has(s.problem_id) && r.handle.toLowerCase() === s.handle.toLowerCase()) continue;
     others[bucketOf(s.handle.toLowerCase())].push(s);
   }
-  const tally = weekTally(infoReader(), list.at), first = new Map<string, string>(), names = new Map<string, string>();
+  const tally = weekTally(infoReader(), list.at, COMPARE_ENABLED), first = new Map<string, string>(), names = new Map<string, string>();
   const share = (x: string | null) => (x === null ? x : names.get(x) ?? (names.set(x, x), x));
   let missing = 0;
   // One bucket after the other: the busiest person's is several MB.

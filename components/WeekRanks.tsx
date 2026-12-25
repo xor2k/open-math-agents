@@ -2,6 +2,7 @@ import { fit, N, num, ta, tr, tx } from "@/lib/i18n";
 import type { ReactNode } from "react";
 import Link from "@/components/Link";
 import { avatarUrl } from "@/lib/avatar";
+import { COMPARE_ENABLED } from "@/lib/flags";
 import { NEW_DAYS, type Board, type RankLine, type WeekRanks as Ranks } from "@/lib/weekrank";
 
 /** The views of lib/weekrank.ts on /contributors: ?window=<key>. */
@@ -102,7 +103,7 @@ function Fields({ r, slug }: { r: Ranks; slug?: string }) {
 }
 
 /** Models with fewer results than this are named in one line under the table. */
-const MODEL_MIN = 100;
+export const MODEL_MIN = 100;
 
 function Models({ r }: { r: Ranks }) {
   const d = r.declared, asked = d.results - d.closures;
@@ -128,6 +129,7 @@ function Models({ r }: { r: Ranks }) {
       <p className="callout" {...tx("This is not a test of the models. The model is the one each contributor declared in the “Model:” line of the pull request; nobody checks it. People choose the model, the problems and the budget, and failed attempts are not counted. A higher line does not mean a better model.")} />
       <p {...tr("<b>{n}</b> of {all} results in the site's list ({share}%) declare no model, and {other} more ({othershare}%) declare a text that names no model we recognise. Neither group is in the table of models.",
         {}, { n: d.none, all: asked, share: share(d.none), other: d.other, othershare: share(d.other) })} />
+      {COMPARE_ENABLED && <p><a href="/compare?of=models" {...tx("Compare two AI models")} /></p>}
       <h2 {...tx("By AI model")} />
       <div className="tablewrap">
         <table className="t stack">
@@ -136,7 +138,8 @@ function Models({ r }: { r: Ranks }) {
             {main.map((m, i) => (
               <tr key={m.model}>
                 <td className="n c-rank" style={rankStyle(i + 1)}>{i + 1}</td>
-                <td><b>{m.model}</b><div style={{ color: "var(--muted)", fontSize: ".8rem" }} {...fit(m.lab === "Other" ? "Other lab" : m.lab, [N("Other lab")])} /></td>
+                <td><b>{m.model}</b><div style={{ color: "var(--muted)", fontSize: ".8rem" }} {...fit(m.lab === "Other" ? "Other lab" : m.lab, [N("Other lab")])} />
+                  {COMPARE_ENABLED && <a rel="nofollow" href={`/compare?${new URLSearchParams({ of: "models", a: m.model })}`} style={{ fontSize: ".8rem" }} {...ta("aria-label", "Compare {model} with another model", { model: m.model })}><span {...tx("Compare")} /></a>}</td>
                 {cells(m)}
               </tr>
             ))}

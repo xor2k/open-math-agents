@@ -80,3 +80,36 @@ test("a renewal that was cut off does not stop the next ones, and a page another
   await b.settle();
   assert.deepEqual([a.renders.length, b.renders.length], [1, 0]);
 });
+
+test("a problem's page, its click and its brief are not kept when they say that the steps could not be read", async () => {
+  let now = Date.parse("2026-12-24T12:00:00Z"), body = "good";
+  const stored = new Map(), rsc = { ...PERSON, rsc: "1" };
+  const one = worker(stored, { at: () => now, answer: () => ({ body, headers: { "x-vinext-cache": "MISS" } }) });
+  const click = worker(stored, { at: () => now, answer: () => ({ body, headers: { "Content-Type": "text/x-component" } }) });
+  await one.get("/p/x");
+  now += 200_000;
+  body = '<div id="reductions" data-unread="steps">';
+  assert.match((await one.get("/p/x")).body, /good/);
+  assert.match((await one.get("/p/x")).body, /good/, "the last good copy stays");
+  assert.match((await one.get("/p/y", { "User-Agent": "Googlebot/2.1" })).body, /unread/);
+  body = "  Reduction steps: they could not be read just now, there may be some.";
+  await one.get("/p/x/agent.txt");
+  body = '1:["$","div",null,{"id":"reductions","data-unread":"steps"}]';
+  await click.get("/p/z?_rsc=1", rsc);
+  assert.deepEqual([...stored.keys()].filter((k) => !k.endsWith("/p/x")), []);
+  body = '1:["$","p",null,{"children":"a statement that says data-unread"}]';
+  await click.get("/p/z?_rsc=1", rsc);
+  assert.equal([...stored.keys()].filter((k) => k.endsWith("/p/z")).length, 1);
+});
+
+test("/api/problems/<id>: an answer marked no-store is not kept, the next one is", async () => {
+  const stored = new Map(), headers = { "Content-Type": "application/json" };
+  let cc = "no-store";
+  const one = worker(stored, { answer: () => ({ body: "", headers: { ...headers, "Cache-Control": cc } }) });
+  await one.get("/api/problems/x");
+  assert.equal(stored.size, 0);
+  cc = "public, s-maxage=15";
+  await one.get("/api/problems/x");
+  await one.get("/api/problems/x");
+  assert.deepEqual([stored.size, one.renders.length], [1, 2]);
+});

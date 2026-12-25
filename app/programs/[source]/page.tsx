@@ -1,3 +1,4 @@
+import AsOf from "@/components/AsOf";
 import { solvedIds } from "@/lib/solved-index";
 import { shownSolved } from "@/lib/outcome";
 import type { Metadata } from "next";
@@ -5,7 +6,7 @@ import Link from "@/components/Link";
 import { notFound } from "next/navigation";
 import Search from "@/components/Search";
 import { sourceProblems, SOURCES, FIELDS, search, withExcerpts, tally } from "@/lib/catalog";
-import { getLiveMap, getSolvedWhere, getStats } from "@/lib/db";
+import { getLiveMap, getSolvedWhere, getStatsKept, olderOf, solvedAsOf, statsAsOf } from "@/lib/db";
 import { segment } from "@/lib/params";
 import { shortTitle } from "@/lib/seocore";
 import { plainTitle } from "@/lib/texplain";
@@ -34,7 +35,8 @@ export default async function Program({ params }: Props) {
   const ps = sourceProblems(src);
   const byId = new Map(ps.map((p) => [p.id, p]));
   // (of the solved list, only this source's own rows)
-  const [live, own, stats] = await Promise.all([getLiveMap(), getSolvedWhere((id) => byId.has(id)), getStats()]);
+  const [live, own, stats] = await Promise.all([getLiveMap(), getSolvedWhere((id) => byId.has(id), true), getStatsKept()]);
+  const asOf = olderOf(statsAsOf(stats), solvedAsOf(own));
   const solved = own ?? [];
   // Counted from the stats' solved list, as on /board and the home page; the full records only name the latest solvers.
   const solvedSet = solvedIds(stats.solved);
@@ -57,6 +59,7 @@ export default async function Program({ params }: Props) {
     <main className="wrap" {...translated()} style={{ paddingBottom: 60 }}>
       <div className="crumbs"><Link href="/programs" {...tx("Problem lists")} /></div>
       <h1 className="ptitle">{src}</h1>
+      <AsOf at={asOf} />
       <div className="kpis">
         <div className="kpi"><div className="n">{ps.length}</div><div className="l" {...tx("targets")} /></div>
         <div className="kpi"><div className="n">{t.left.open}</div><div className="l" {...tx("open, stated in Lean")} /></div>

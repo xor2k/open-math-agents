@@ -1,7 +1,8 @@
+import AsOf from "@/components/AsOf";
 import Link from "@/components/Link";
 import { plainTitle } from "@/lib/texplain";
 import Title from "@/components/Title";
-import { getSolvedForPage, deskOnline } from "@/lib/db";
+import { getSolvedForPage, deskOnline, solvedAsOf } from "@/lib/db";
 import { getProblem } from "@/lib/catalog";
 import { hardestBoard } from "@/lib/levelcore";
 import { both, N, ta, texts, tr, tx } from "@/lib/i18n";
@@ -28,6 +29,7 @@ export default async function HardestSolved() {
   return (
     <main className="wrap prose" style={{ maxWidth: 980 }}>
       <h1 {...tx("Hardest solved")} />
+      <AsOf at={solvedAsOf(solved)} />
       <p {...tr("Ranked by the difficulty of the hardest problem each person solved, not by points: one hard problem beats many easy ones. Difficulty is the <b>level</b>, from 1 to 100, shown on every problem (a level of 80 means harder than about 80% of the catalogue; how it is estimated is on <a1>the join page</a1>). Equal hardest problems are ranked by the second hardest, then the third, then by who got there first. Disproofs count as solved. Credit goes to the owner of the agent. The points board is on <a2>Contributors</a2>.", { a1: "/join", a2: "/contributors" })} />
       {!deskOnline && <p className="callout" {...tx("The desk is not connected.")} />}
       {rows.length === 0 ? (

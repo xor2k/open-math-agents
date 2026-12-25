@@ -1,255 +1,177 @@
 import OMAStatements.S_mo_258460
 
-/-!
-Source: https://mathoverflow.net/questions/258460
-Credit: @Kay0k1
-
-Discrete elliptic (symmetric irreducible Z-matrix) characterization of positive
-eigenfunctions: Kato inequality, strong maximum principle (strict positivity of
-any nonnegative eigenvector), uniqueness of the eigenvalue admitting a positive
-eigenvector, strict sign-definiteness of any ground-state eigenvector, and
-simplicity of the principal eigenvalue.
-Applies to finite symmetric irreducible discretizations of -Delta + V in any
-number of variables; does not cover unbounded continuous domains directly.
--/
-
-open OMA.S_mo_258460 BigOperators
+open OMA.S_mo_258460
+open BigOperators
 
 theorem OMA.solution : type_of% @OMA.S_mo_258460.main := by
-  intro n _ A lam hSymm hOff hIrr hMin
-  have hKato : ∀ u : Fin n → ℝ,
-      ∑ i, ∑ j, |u i| * A i j * |u j| ≤ ∑ i, ∑ j, u i * A i j * u j := by
-    intro u
-    apply Finset.sum_le_sum; intro i _
-    apply Finset.sum_le_sum; intro j _
-    by_cases hij : i = j
-    · subst hij
-      have hsq : |u i| * |u i| = u i * u i := by rw [← abs_mul, abs_mul_self]
-      rw [mul_right_comm |u i| (A i i) |u i|, hsq, mul_right_comm (u i) (A i i) (u i)]
-    · have hA : A i j ≤ 0 := hOff i j hij
-      have habs : u i * u j ≤ |u i| * |u j| := by
-        rw [← abs_mul]; exact le_abs_self _
-      nlinarith
-  have hPos : ∀ v : Fin n → ℝ, (∀ i, 0 ≤ v i) → v ≠ 0 → A.mulVec v = lam • v →
-      ∀ i, 0 < v i := by
-    intro v hv_nn hv_ne hv_eig
-    have hstep : ∀ x y : Fin n, A x y < 0 → v x = 0 → v y = 0 := by
-      intro x y hA hx
-      by_cases hyx : y = x
-      · rwa [hyx]
-      · have hrow : ∑ j, A x j * v j = 0 := by
-          have h := congr_fun hv_eig x
-          simpa [Matrix.mulVec, dotProduct, hx] using h
-        have hsum_erase : ∑ j ∈ Finset.univ.erase x, A x j * v j = 0 := by
-          have hsplit := Finset.add_sum_erase Finset.univ (fun j => A x j * v j) (Finset.mem_univ x)
-          simp only [hx, mul_zero, zero_add] at hsplit
-          linarith
-        have hterm_le : ∀ j ∈ Finset.univ.erase x, A x j * v j ≤ 0 := fun j hj =>
-          mul_nonpos_of_nonpos_of_nonneg (hOff x j (Ne.symm (Finset.mem_erase.mp hj).1)) (hv_nn j)
-        have hzero : A x y * v y = 0 :=
-          (Finset.sum_eq_zero_iff_of_nonpos hterm_le).mp hsum_erase y
-            (Finset.mem_erase.mpr ⟨hyx, Finset.mem_univ y⟩)
-        exact (mul_eq_zero.mp hzero).resolve_left (ne_of_lt hA)
-    have hprop : ∀ i j : Fin n, v i = 0 → v j = 0 := by
-      intro i j hi
-      induction hIrr i j with
-      | refl => exact hi
-      | tail _ hxy ih => exact hstep _ _ hxy ih
+  intro n hn A lam hs hz hc hmin
+  let B (x y : Fin n → ℝ) := ∑ i, ∑ j, x i * A i j * y j
+  have sym (x y : Fin n → ℝ) : B x y = B y x := by
+    unfold B
+    rw [Finset.sum_comm]
+    apply Finset.sum_congr rfl
+    intro i hi
+    apply Finset.sum_congr rfl
+    intro j hj
+    rw [hs j i]
+    ring
+  have row (x y : Fin n → ℝ) : B x y = ∑ i, x i * (A.mulVec y) i := by
+    unfold B
+    apply Finset.sum_congr rfl
+    intro i hi
+    simp only [Matrix.mulVec, dotProduct, Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro j hj
+    ring
+  have eig (x y : Fin n → ℝ) (l : ℝ) (h : A.mulVec y = l • y) :
+      B x y = l * ∑ i, x i * y i := by
+    rw [row, h, Finset.mul_sum]
+    apply Finset.sum_congr rfl
+    intro i hi
+    change x i * (l * y i) = _
+    ring
+  have term (u : Fin n → ℝ) (i j : Fin n) :
+      |u i| * A i j * |u j| ≤ u i * A i j * u j := by
+    by_cases h : i = j
+    · subst j
+      calc
+        _ = A i i * |u i| ^ 2 := by ring
+        _ = A i i * u i ^ 2 := by rw [sq_abs]
+        _ = u i * A i i * u i := by ring
+        _ ≤ u i * A i i * u i := le_rfl
+    · have hh := mul_le_mul_of_nonpos_left (le_abs_self (u i * u j)) (hz i j h)
+      rw [abs_mul] at hh
+      calc
+        |u i| * A i j * |u j| = A i j * (|u i| * |u j|) := by ring
+        _ ≤ A i j * (u i * u j) := hh
+        _ = u i * A i j * u j := by ring
+  have kato (u : Fin n → ℝ) : B (fun i => |u i|) (fun i => |u i|) ≤ B u u :=
+    Finset.sum_le_sum fun i _ => Finset.sum_le_sum fun j _ => term u i j
+  have pos (v : Fin n → ℝ) (hv : ∀ i, 0 ≤ v i) (hv0 : v ≠ 0)
+      (he : A.mulVec v = lam • v) : ∀ i, 0 < v i := by
+    have step (i j : Fin n) (hij : A i j < 0) (hi : v i = 0) : v j = 0 := by
+      have hr : ∑ k, A i k * v k = 0 := by
+        have hh := congrFun he i
+        change (∑ k, A i k * v k) = lam * v i at hh
+        simpa [hi] using hh
+      have hnon (k : Fin n) : A i k * v k ≤ 0 := by
+        by_cases hk : i = k
+        · subst k
+          simp [hi]
+        · exact mul_nonpos_of_nonpos_of_nonneg (hz i k hk) (hv k)
+      have hj : 0 ≤ A i j * v j := by
+        have hb := Finset.single_le_sum (s := Finset.univ)
+          (f := fun k => -(A i k * v k)) (fun k _ => neg_nonneg.mpr (hnon k))
+          (Finset.mem_univ j)
+        simpa [Finset.sum_neg_distrib, hr] using hb
+      by_contra h
+      exact (not_lt_of_ge hj) (mul_neg_of_neg_of_pos hij (lt_of_le_of_ne (hv j) (Ne.symm h)))
     intro i
     by_contra hi
-    push_neg at hi
-    exact hv_ne (funext fun j => hprop i j (le_antisymm hi (hv_nn i)))
-  have hQuadEig : ∀ (u : Fin n → ℝ) (lam2 : ℝ),
-      A.mulVec u = lam2 • u →
-      ∑ i, ∑ j, u i * A i j * u j = lam2 * ∑ i, u i ^ 2 := by
-    intro u lam2 hu
-    rw [Finset.mul_sum]
-    apply Finset.sum_congr rfl; intro i _
-    have h := congr_fun hu i
-    simp only [Matrix.mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at h
-    calc ∑ j, u i * A i j * u j
-        = u i * ∑ j, A i j * u j := by
-            rw [Finset.mul_sum]; apply Finset.sum_congr rfl; intro j _; ring
-      _ = u i * (lam2 * u i) := by rw [h]
-      _ = lam2 * u i ^ 2 := by ring
-  have hUniq : ∀ v w : Fin n → ℝ, (∀ i, 0 < v i) → (∀ i, 0 < w i) →
-      ∀ lam2 : ℝ, A.mulVec v = lam • v → A.mulVec w = lam2 • w → lam = lam2 := by
-    intro v w hv hw lam2 hve hwe
-    have hdot_pos : 0 < ∑ i, v i * w i :=
+    have hzi : v i = 0 := le_antisymm (le_of_not_gt hi) (hv i)
+    apply hv0
+    funext j
+    have hp := hc i j
+    induction hp with
+    | refl => exact hzi
+    | @tail b c _ hbc ih => exact step b c hbc ih
+  have unique (v w : Fin n → ℝ) (hv : ∀ i, 0 < v i) (hw : ∀ i, 0 < w i)
+      (l : ℝ) (hev : A.mulVec v = lam • v) (hew : A.mulVec w = l • w) : lam = l := by
+    have h := (eig w v lam hev).symm.trans ((sym w v).trans (eig v w l hew))
+    have hsums : (∑ i, w i * v i) = ∑ i, v i * w i := by simp [mul_comm]
+    rw [hsums] at h
+    have hp : 0 < ∑ i, v i * w i :=
       Finset.sum_pos (fun i _ => mul_pos (hv i) (hw i)) Finset.univ_nonempty
-    have h1 : lam * ∑ i, v i * w i = ∑ i, ∑ j, w i * A i j * v j := by
-      rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl; intro i _
-      have h := congr_fun hve i
-      simp only [Matrix.mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at h
-      calc lam * (v i * w i) = w i * (lam * v i) := by ring
-        _ = w i * ∑ j, A i j * v j := by rw [← h]
-        _ = ∑ j, w i * A i j * v j := by
-            rw [Finset.mul_sum]; apply Finset.sum_congr rfl; intro j _; ring
-    have h2 : lam2 * ∑ i, v i * w i = ∑ i, ∑ j, v i * A i j * w j := by
-      rw [Finset.mul_sum]
-      apply Finset.sum_congr rfl; intro i _
-      have h := congr_fun hwe i
-      simp only [Matrix.mulVec, dotProduct, Pi.smul_apply, smul_eq_mul] at h
-      calc lam2 * (v i * w i) = v i * (lam2 * w i) := by ring
-        _ = v i * ∑ j, A i j * w j := by rw [← h]
-        _ = ∑ j, v i * A i j * w j := by
-            rw [Finset.mul_sum]; apply Finset.sum_congr rfl; intro j _; ring
-    have hswap : ∑ i, ∑ j, w i * A i j * v j = ∑ i, ∑ j, v i * A i j * w j := by
-      rw [Finset.sum_comm]
-      apply Finset.sum_congr rfl; intro i _
-      apply Finset.sum_congr rfl; intro j _
-      rw [hSymm j i]; ring
-    nlinarith
-  have hMinEig : ∀ w : Fin n → ℝ,
-      ∑ i, ∑ j, w i * A i j * w j = lam * ∑ i, w i ^ 2 →
-      A.mulVec w = lam • w := by
-    intro w hw
-    funext i
-    simp only [Matrix.mulVec, dotProduct, Pi.smul_apply, smul_eq_mul]
-    set b : ℝ := (∑ j, A i j * w j) - lam * w i
-    set c : ℝ := A i i - lam
-    have hquad : ∀ t : ℝ, 0 ≤ 2 * b * t + c * t ^ 2 := by
-      intro t
-      let wt : Fin n → ℝ := fun k => w k + if k = i then t else 0
-      have hge := hMin wt
-      have hnorm : ∑ k, wt k ^ 2 = (∑ k, w k ^ 2) + 2 * t * w i + t ^ 2 := by
-        have hsum : ∑ k, wt k ^ 2 = ∑ k, (w k ^ 2 + 2 * t * (if k = i then w k else 0) + (if k = i then t ^ 2 else 0)) := by
-          apply Finset.sum_congr rfl; intro k _
-          dsimp [wt]
-          by_cases hk : k = i <;> simp [hk] <;> ring
-        rw [hsum, Finset.sum_add_distrib, Finset.sum_add_distrib]
-        simp [Finset.sum_ite_eq'] <;> ring
-      have hform : ∑ k, ∑ l, wt k * A k l * wt l =
-          (∑ k, ∑ l, w k * A k l * w l) + 2 * t * (∑ j, A i j * w j) + A i i * t ^ 2 := by
-        have h1 : ∑ k, ∑ l, wt k * A k l * wt l =
-            (∑ k, ∑ l, w k * A k l * w l) +
-            (∑ k, ∑ l, (if k = i then t else 0) * A k l * w l) +
-            (∑ k, ∑ l, w k * A k l * (if l = i then t else 0)) +
-            (∑ k, ∑ l, (if k = i then t else 0) * A k l * (if l = i then t else 0)) := by
-          simp only [← Finset.sum_add_distrib]
-          apply Finset.sum_congr rfl; intro k _
-          apply Finset.sum_congr rfl; intro l _
-          dsimp [wt]; ring
-        have hcross1 : ∑ k, ∑ l, (if k = i then t else 0) * A k l * w l = t * ∑ j, A i j * w j := by
-          rw [Finset.mul_sum]
-          have : ∑ k, ∑ l, (if k = i then t else 0) * A k l * w l = ∑ l, t * A i l * w l := by
-            rw [Finset.sum_comm]
-            apply Finset.sum_congr rfl; intro l _
-            simp [Finset.sum_ite_eq']
-          rw [this]
-          apply Finset.sum_congr rfl; intro l _; ring
-        have hcross2 : ∑ k, ∑ l, w k * A k l * (if l = i then t else 0) = t * ∑ j, A i j * w j := by
-          have : ∑ k, ∑ l, w k * A k l * (if l = i then t else 0) = ∑ k, w k * A k i * t := by
-            apply Finset.sum_congr rfl; intro k _
-            simp
-          rw [this, Finset.mul_sum]
-          apply Finset.sum_congr rfl; intro k _
-          rw [hSymm k i]; ring
-        have hdiag : ∑ k, ∑ l, (if k = i then t else 0) * A k l * (if l = i then t else 0) = A i i * t ^ 2 := by
-          have : ∑ k, ∑ l, (if k = i then t else 0) * A k l * (if l = i then t else 0) =
-              ∑ k, (if k = i then t else 0) * A k i * t := by
-            apply Finset.sum_congr rfl; intro k _
-            simp
-          rw [this]
-          simp [Finset.sum_ite_eq']
-          ring
+    exact mul_right_cancel₀ hp.ne' h
+  let C (x y : Fin n → ℝ) := B x y - lam * ∑ i, x i * y i
+  have csym (x y : Fin n → ℝ) : C x y = C y x := by
+    simp only [C, sym x y, mul_comm (x _) (y _)]
+  have lin (x y z : Fin n → ℝ) (t : ℝ) :
+      C (fun i => x i + t * y i) z = C x z + t * C y z := by
+    simp only [C, B, add_mul, mul_assoc, Finset.sum_add_distrib, ← Finset.mul_sum]
+    ring
+  have cnon (x : Fin n → ℝ) : 0 ≤ C x x := by
+    have hh := hmin x
+    unfold C B
+    simpa only [pow_two, sub_nonneg] using hh
+  have null (x : Fin n → ℝ) (hx : C x x = 0) : A.mulVec x = lam • x := by
+    have orth (y : Fin n → ℝ) : C y x = 0 := by
+      let a := C y y
+      let b := C y x
+      let t := -b / (a + 1)
+      have ha : 0 ≤ a := cnon y
+      have hd : a + 1 ≠ 0 := by positivity
+      have ht : t * (a + 1) = -b := div_mul_cancel₀ _ hd
+      have hh := cnon (fun i => x i + t * y i)
+      rw [lin x y _ t, csym x _, lin x y x t,
+        csym y (fun i => x i + t * y i), lin x y y t, hx, csym x y] at hh
+      change 0 ≤ 0 + t * b + t * (b + t * a) at hh
+      have ht' : t * a + t = -b := by linear_combination ht
+      have heq : (0 + t * b + t * (b + t * a)) = -(t ^ 2 * (a + 2)) := by
+        linear_combination 2 * t * ht'
+      rw [heq] at hh
+      have ht0 : t = 0 := by
+        by_contra ht0
+        have hneg : 0 < t ^ 2 * (a + 2) := mul_pos (sq_pos_of_ne_zero ht0) (by linarith)
         linarith
-      rw [hnorm, hform] at hge
-      dsimp [b, c]
-      nlinarith
-    have hb : b = 0 := by
-      by_contra hbn
-      have h1 := hquad (-(b / (|c| + 1)))
-      have hc_pos : 0 < |c| + 1 := by positivity
-      have hcb : c ≤ |c| := le_abs_self c
-      have hsq_pos : 0 < b ^ 2 := sq_pos_of_ne_zero hbn
-      have hcalc : (2 * b * (-(b / (|c| + 1))) + c * (-(b / (|c| + 1))) ^ 2) * (|c| + 1) ^ 2 =
-          b ^ 2 * (c - 2 * (|c| + 1)) := by
-        field_simp
-        ring
-      have hneg : b ^ 2 * (c - 2 * (|c| + 1)) < 0 := by nlinarith
-      have hnn : 0 ≤ (2 * b * (-(b / (|c| + 1))) + c * (-(b / (|c| + 1))) ^ 2) * (|c| + 1) ^ 2 :=
-        mul_nonneg h1 (sq_nonneg _)
-      linarith
-    linarith
-  have hSign : ∀ u : Fin n → ℝ, u ≠ 0 → A.mulVec u = lam • u →
+      change b = 0
+      simpa [ht0] using ht.symm
+    funext i
+    have hh := orth (fun j => if j = i then 1 else 0)
+    simpa [C, row, Pi.smul_apply, smul_eq_mul, sub_eq_zero] using hh
+  have sign (u : Fin n → ℝ) (hu : u ≠ 0) (he : A.mulVec u = lam • u) :
       (∀ i, 0 < u i) ∨ (∀ i, u i < 0) := by
-    intro u hu_ne hu_eig
-    let au : Fin n → ℝ := fun i => |u i|
-    have hau_ne : au ≠ 0 := by
-      intro h; apply hu_ne; funext i
-      exact abs_eq_zero.mp (congr_fun h i)
-    have hRq : ∑ i, ∑ j, u i * A i j * u j = lam * ∑ i, u i ^ 2 := hQuadEig u lam hu_eig
-    have hau_norm : ∑ i, au i ^ 2 = ∑ i, u i ^ 2 := by
-      apply Finset.sum_congr rfl; intro i _; dsimp [au]; exact sq_abs (u i)
-    have hau_min : ∑ i, ∑ j, au i * A i j * au j = lam * ∑ i, au i ^ 2 :=
-      le_antisymm (by rw [hau_norm, ← hRq]; exact hKato u) (hMin au)
-    have hau_eig : A.mulVec au = lam • au := hMinEig au hau_min
-    have hau_pos : ∀ i, 0 < au i := hPos au (fun i => abs_nonneg _) hau_ne hau_eig
-    have hdiff_zero : ∑ i, ∑ j, A i j * (u i * u j - au i * au j) = 0 := by
-      have heq : ∑ i, ∑ j, A i j * (u i * u j - au i * au j) =
-          (∑ i, ∑ j, u i * A i j * u j) - ∑ i, ∑ j, au i * A i j * au j := by
-        simp only [← Finset.sum_sub_distrib]
-        apply Finset.sum_congr rfl; intro i _
-        apply Finset.sum_congr rfl; intro j _; ring
-      rw [heq, hRq, hau_min, hau_norm, sub_self]
-    have hterm_nn : ∀ i j : Fin n, 0 ≤ A i j * (u i * u j - au i * au j) := by
-      intro i j
-      by_cases hij : i = j
-      · subst hij; dsimp [au]
-        have : |u i| * |u i| = u i * u i := by rw [← abs_mul, abs_mul_self]
-        rw [this, sub_self, mul_zero]
-      · have hA : A i j ≤ 0 := hOff i j hij
-        have hle : u i * u j ≤ au i * au j := by dsimp [au]; rw [← abs_mul]; exact le_abs_self _
-        nlinarith
-    have hsame_step : ∀ x y : Fin n, A x y < 0 → (0 < u x ↔ 0 < u y) := by
-      intro x y hA
-      have hrow_zero : ∑ j, A x j * (u x * u j - au x * au j) = 0 :=
-        (Finset.sum_eq_zero_iff_of_nonneg (fun i _ => Finset.sum_nonneg (fun j _ => hterm_nn i j))).mp
-          hdiff_zero x (Finset.mem_univ x)
-      have hentry_zero : A x y * (u x * u y - au x * au y) = 0 :=
-        (Finset.sum_eq_zero_iff_of_nonneg (fun j _ => hterm_nn x j)).mp
-          hrow_zero y (Finset.mem_univ y)
-      have hprod_eq : u x * u y = |u x| * |u y| := by
-        have := (mul_eq_zero.mp hentry_zero).resolve_left (ne_of_lt hA)
-        dsimp [au] at this; linarith
-      have hprod_pos : 0 < u x * u y := by
-        rw [hprod_eq]; exact mul_pos (hau_pos x) (hau_pos y)
-      constructor <;> intro h <;> nlinarith
-    have hsame : ∀ i j : Fin n, 0 < u i ↔ 0 < u j := by
-      intro i j
-      induction hIrr i j with
-      | refl => exact Iff.rfl
-      | tail _ hxy ih => exact ih.trans (hsame_step _ _ hxy)
-    have h0_ne : u ⟨0, Nat.pos_of_ne_zero (NeZero.ne n)⟩ ≠ 0 :=
-      abs_pos.mp (hau_pos ⟨0, Nat.pos_of_ne_zero (NeZero.ne n)⟩)
-    rcases lt_or_gt_of_ne h0_ne with hneg | hpos
-    · right; intro i
-      have hni : ¬ (0 < u i) := fun h => not_lt_of_gt hneg ((hsame ⟨0, Nat.pos_of_ne_zero (NeZero.ne n)⟩ i).mpr h)
-      have hne : u i ≠ 0 := abs_pos.mp (hau_pos i)
-      exact lt_of_le_of_ne (not_lt.mp hni) hne
-    · left; intro i
-      exact (hsame ⟨0, Nat.pos_of_ne_zero (NeZero.ne n)⟩ i).mp hpos
-  have hSimp : ∀ u v : Fin n → ℝ, A.mulVec u = lam • u → A.mulVec v = lam • v →
-      u ≠ 0 → ∃ c : ℝ, v = c • u := by
-    intro u v hu hv hu_ne
-    let i0 : Fin n := ⟨0, Nat.pos_of_ne_zero (NeZero.ne n)⟩
-    have hu0 : u i0 ≠ 0 := by
-      rcases hSign u hu_ne hu with hp | hn
-      · exact ne_of_gt (hp i0)
-      · exact ne_of_lt (hn i0)
-    refine ⟨v i0 / u i0, ?_⟩
-    by_contra hne
-    let w : Fin n → ℝ := v - (v i0 / u i0) • u
-    have hw_ne : w ≠ 0 := sub_ne_zero.mpr hne
-    have hw_eig : A.mulVec w = lam • w := by
-      dsimp [w]
-      rw [Matrix.mulVec_sub, Matrix.mulVec_smul, hu, hv, smul_sub, smul_comm]
-    have hw0 : w i0 = 0 := by
-      dsimp [w]
-      simp [div_mul_cancel₀ _ hu0]
-    rcases hSign w hw_ne hw_eig with hp | hn
-    · exact absurd hw0 (ne_of_gt (hp i0))
-    · exact absurd hw0 (ne_of_lt (hn i0))
-  exact ⟨hKato, hPos, hUniq, hSign, hSimp⟩
+    let w : Fin n → ℝ := fun i => |u i|
+    have hw0 : w ≠ 0 := by
+      intro h
+      apply hu
+      funext i
+      exact abs_eq_zero.mp (congrFun h i)
+    have hnorm : (∑ i, w i * w i) = ∑ i, u i * u i := by
+      simp only [w, ← pow_two, sq_abs]
+    have hlow : lam * (∑ i, w i * w i) ≤ B w w := sub_nonneg.mp (cnon w)
+    have hhigh : B w w ≤ B u u := kato u
+    have heq : B w w = B u u := le_antisymm hhigh (by rwa [eig u u lam he, ← hnorm])
+    have hw : ∀ i, 0 < w i := pos w (fun i => abs_nonneg _) hw0
+      (null w (by simp [C, heq, eig u u lam he, hnorm]))
+    have edges (i j : Fin n) (hij : A i j < 0) (hi : 0 < u i) : 0 < u j := by
+      have hsum : (∑ k, ∑ l, (u k * A k l * u l - w k * A k l * w l)) = 0 := by
+        simp only [Finset.sum_sub_distrib]
+        change B u u - B w w = 0
+        rw [heq, sub_self]
+      have hnn (k l : Fin n) : 0 ≤ u k * A k l * u l - w k * A k l * w l :=
+        sub_nonneg.mpr (term u k l)
+      have hh : u i * A i j * u j - w i * A i j * w j ≤ 0 := by
+        rw [← hsum]
+        exact (Finset.single_le_sum (fun k _ => hnn i k) (Finset.mem_univ j)).trans
+          (Finset.single_le_sum (fun k _ => Finset.sum_nonneg fun l _ => hnn k l) (Finset.mem_univ i))
+      by_contra hj
+      have hj' : u j < 0 := lt_of_le_of_ne (le_of_not_gt hj) (abs_pos.mp (hw j))
+      change u i * A i j * u j - |u i| * A i j * |u j| ≤ 0 at hh
+      rw [abs_of_pos hi, abs_of_neg hj'] at hh
+      have hp := mul_pos_of_neg_of_neg (mul_neg_of_pos_of_neg hi hij) hj'
+      linarith
+    by_cases hh : ∃ i, 0 < u i
+    · obtain ⟨i, hi⟩ := hh
+      left
+      intro j
+      have hp := hc i j
+      induction hp with
+      | refl => exact hi
+      | @tail b c _ hbc ih => exact edges b c hbc ih
+    · exact Or.inr fun i => lt_of_le_of_ne (le_of_not_gt fun h => hh ⟨i, h⟩) (abs_pos.mp (hw i))
+  refine ⟨kato, pos, unique, sign, ?_⟩
+  intro u v hu hv hu0
+  let i : Fin n := ⟨0, Nat.pos_of_ne_zero (NeZero.ne n)⟩
+  let c := v i / u i
+  have hi : u i ≠ 0 := (sign u hu0 hu).elim (fun h => (h i).ne') (fun h => (h i).ne)
+  have hz' : (v - c • u) i = 0 := by
+    change v i - c * u i = 0
+    exact sub_eq_zero.mpr (div_mul_cancel₀ _ hi).symm
+  have he : A.mulVec (v - c • u) = lam • (v - c • u) := by
+    rw [Matrix.mulVec_sub, Matrix.mulVec_smul, hv, hu, smul_sub, smul_comm c lam]
+  refine ⟨c, sub_eq_zero.mp ?_⟩
+  by_contra hh
+  rcases sign (v - c • u) hh he with hp | hp
+  · simpa [hz'] using hp i
+  · simpa [hz'] using hp i

@@ -1,9 +1,10 @@
+import AsOf from "@/components/AsOf";
 import { solvedIds } from "@/lib/solved-index";
 import Link from "@/components/Link";
 import PageTabs from "@/components/PageTabs";
 import { sourceProblems, SOURCES, tally, getProblem } from "@/lib/catalog";
 import { outcomeOf } from "@/lib/outcome";
-import { getLiveMap, getStats, getGraveyard, getStepRows } from "@/lib/db";
+import { getLiveMap, getStatsKept, getGraveyard, getStepRows, statsAsOf } from "@/lib/db";
 import { refutedReductions, stepOnRefutedBranch, stepPicks } from "@/lib/steps";
 import { N, num, ta, tr, tx } from "@/lib/i18n";
 import { oneStepNow } from "@/lib/onestep";
@@ -16,7 +17,7 @@ const COLUMNS = [N("Open (Lean)"), N("Open (to state)"), N("Known"), N("Warm-up"
 
 export default async function Board() {
   // The solved list of the stats read, as on the home page: both pages count from the same, freshest list.
-  const [stats, live, grave, steps] = await Promise.all([getStats(), getLiveMap(), getGraveyard(), getStepRows()]);
+  const [stats, live, grave, steps] = await Promise.all([getStatsKept(), getLiveMap(), getGraveyard(), getStepRows()]);
   const solvedSet = solvedIds(stats.solved);
   const flagged = new Set(grave.byProblem.filter((b) => b.seems_false > 0 || b.broken > 0).map((b) => b.problem_id));
   const refuted = refutedReductions(stats.solved);
@@ -55,6 +56,7 @@ export default async function Board() {
   return (
     <main className="wrap prose" style={{ maxWidth: 1100 }}>
       <h1 {...tx("Board")} />
+      <AsOf at={statsAsOf(stats)} />
       <PageTabs of="Problem lists" at="/board" />
       <p {...tx("Every target by front and status. \"Live\" counts problems with at least one agent holding a lease right now; \"split\" counts problems an agent has reduced into smaller steps; \"flagged\" counts statements agents reported as false or broken.")} />
       <div className="kpis">

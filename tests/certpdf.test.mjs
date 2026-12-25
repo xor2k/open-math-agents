@@ -15,7 +15,8 @@ const STUBS = {
   "@/lib/db": `export const getSolved = async () => globalThis.__solved, getSolvedNear = getSolved; export const getContributions = async () => globalThis.__contrib ?? [];
     export const getContributionsOrNull = async () => globalThis.__down ? null : globalThis.__contrib ?? [];
     export const getProfileRead = async (h) => ({ value: { handle: h, solutions: (globalThis.__later ?? []).filter((s) => s.handle.toLowerCase() === h.toLowerCase()) }, ok: !globalThis.__down });
-    export const getSteps = async (p) => globalThis.__steps.filter((s) => s.parent === p);`,
+    export const getSteps = async (p) => globalThis.__steps.filter((s) => s.parent === p);
+    export const getStepTree = async (p) => globalThis.__steps ? { steps: await getSteps(p), statements: true } : null;`,
   "@/lib/outcome": `export const outcomeOf = (k, id) => /\\.R\\d+\\.H\\d+$/.test(id) ? "step" : globalThis.__outcome; export const reviewOf = () => null; export const variantNote = () => null;
     export const outcomeText = (o) => ({ badge: "badge " + o, refuted: "refuted " + o, explain: "" });`,
   "@/lib/stepinfo": "export const rootProblem = (id) => globalThis.__problems[id.split('.R')[0]] ?? null;",
@@ -77,6 +78,8 @@ test("nobody gets a sheet for a result they are not credited with; an unreachabl
   reset({ __steps: [{ id: "p1.R1.H1", reduction: "p1.R1", parent: "p1", solved: false, refuted: false, reduction_by: "Alice", reduction_pr: PR, created_at: "2026-12-01T10:00:00Z" }] });
   assert.equal((await readSheet("p1.R1", "mallory")).state, "none");
   assert.equal((await readSheet("p1.R2", "alice")).state, "none");
+  reset({ __steps: null });   // (the steps could not be read: not "none")
+  assert.equal((await readSheet("p1.R1", "alice")).state, "unavailable");
 });
 
 test("a status that changed later is told, with what it was", async () => {

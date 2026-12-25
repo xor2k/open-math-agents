@@ -1,17 +1,22 @@
 import OMAStatements.S_mo_334609
 
 open OMA.S_mo_334609 Matrix
-open scoped BigOperators ComplexOrder
+open scoped ComplexOrder
 
-private theorem ray {n : ℕ} (H : Matrix (Fin n) (Fin n) ℂ) (v : Fin n → ℂ) :
+theorem ray {n : ℕ} (H : Matrix (Fin n) (Fin n) ℂ) (v : Fin n → ℂ) :
     hermQ n H v = dotProduct (star v) (H *ᵥ v) := by
   simp [hermQ, mulVec, dotProduct, Finset.mul_sum, mul_assoc]
 
-private theorem rigid (d : ℕ) (c L U : ℝ) (b : Fin d → ℝ)
+theorem rigid (d : ℕ) (c L U : ℝ) (b : Fin d → ℝ)
     (Q : Matrix (Fin d) (Fin d) ℝ)
     (h : ∀ x, L ≤ c + dotProduct b x + dotProduct x (Q *ᵥ x) ∧
        c + dotProduct b x + dotProduct x (Q *ᵥ x) ≤ U) :
     b = 0 ∧ ∀ x, dotProduct x (Q *ᵥ x) = 0 := by
+  have key : ∀ q c U : ℝ, 0 < q → (∀ t : ℝ, c + t ^ 2 * q ≤ U) → False := fun q c U hq h => by
+    have h0 := h 0
+    have h1 := h (1 + (U - c + 1) / q)
+    have e : (U - c + 1) / q * q = U - c + 1 := div_mul_cancel₀ _ hq.ne'
+    nlinarith [mul_nonneg (sq_nonneg ((U - c + 1) / q)) hq.le]
   have aux (x : Fin d → ℝ) :
       dotProduct b x = 0 ∧ dotProduct x (Q *ᵥ x) = 0 := by
     let p := dotProduct b x
@@ -25,25 +30,9 @@ private theorem rigid (d : ℕ) (c L U : ℝ) (b : Fin d → ℝ)
       constructor <;> nlinarith [h₁.1, h₁.2, h₂.1, h₂.2]
     have hq : q = 0 := by
       rcases lt_trichotomy q 0 with hn | he | hp
-      · let s := |L - c| + 1
-        let t := 1 + s / (-q)
-        have hs : 0 < s := by dsimp [s]; positivity
-        have ht₀ : 1 ≤ t := by dsimp [t]; linarith [div_nonneg hs.le (neg_nonneg.mpr hn.le)]
-        have hprod : (t - 1) * (-q) = s := by rw [show t - 1 = s / (-q) by dsimp [t]; ring, div_mul_cancel₀ _ (neg_ne_zero.mpr hn.ne)]
-        have hsq := mul_nonneg (show 0 ≤ t ^ 2 - (t - 1) by nlinarith) (neg_nonneg.mpr hn.le)
-        have hbound := (hm t).1
-        dsimp [s] at hprod
-        nlinarith [le_abs_self (L-c), neg_abs_le (L-c)]
+      · exact (key (-q) (-c) (-L) (by linarith) fun t => by linarith [(hm t).1]).elim
       · exact he
-      · let s := |U - c| + 1
-        let t := 1 + s / q
-        have hs : 0 < s := by dsimp [s]; positivity
-        have ht₀ : 1 ≤ t := by dsimp [t]; linarith [div_nonneg hs.le hp.le]
-        have hprod : (t - 1) * q = s := by rw [show t - 1 = s / q by dsimp [t]; ring, div_mul_cancel₀ _ hp.ne']
-        have hsq := mul_nonneg (show 0 ≤ t ^ 2 - (t - 1) by nlinarith) hp.le
-        have hbound := (hm t).2
-        dsimp [s] at hprod
-        nlinarith [le_abs_self (U-c), neg_abs_le (U-c)]
+      · exact (key q c U hp fun t => (hm t).2).elim
     have hp : p = 0 := by
       by_contra hn
       have hh := (ht ((U - c + 1) / p)).2
@@ -53,7 +42,7 @@ private theorem rigid (d : ℕ) (c L U : ℝ) (b : Fin d → ℝ)
   refine ⟨funext fun i => ?_, fun x => (aux x).2⟩
   simpa [dotProduct, Pi.single_apply] using (aux (Pi.single i 1)).1
 
-private theorem schur {m k : ℕ} (A : Matrix (Fin m) (Fin m) ℂ)
+theorem schur {m k : ℕ} (A : Matrix (Fin m) (Fin m) ℂ)
     (B : Matrix (Fin m) (Fin k) ℂ) (D : Matrix (Fin k) (Fin k) ℂ)
     (hA : A.IsHermitian) (hu : IsUnit A.det) :
     blockLower m k A B * blockHerm m k A B D * (blockLower m k A B).conjTranspose =
@@ -65,34 +54,30 @@ private theorem schur {m k : ℕ} (A : Matrix (Fin m) (Fin m) ℂ)
     rw [Matrix.mul_assoc, nonsing_inv_mul _ hu, Matrix.mul_one]
   have h₂ : A * (A⁻¹ * B) = B := by
     rw [← Matrix.mul_assoc, mul_nonsing_inv _ hu, Matrix.one_mul]
-  have hh : blockLower m k A B * blockHerm m k A B D *
-      (blockLower m k A B).conjTranspose =
-      Matrix.fromBlocks A 0 0 (D - B.conjTranspose * A⁻¹ * B) := by
-    simp [blockLower, blockHerm, fromBlocks_multiply, fromBlocks_conjTranspose,
+  refine (and_iff_left_of_imp fun hh => ?_).2 ?_
+  · have hd : (blockLower m k A B).det = 1 := by
+      simp [blockLower]
+    simpa [det_mul, det_conjTranspose, hd, det_fromBlocks_zero₁₂] using congrArg Matrix.det hh
+  · simp [blockLower, blockHerm, fromBlocks_multiply, fromBlocks_conjTranspose,
       conjTranspose_mul, hAI, h₁, h₂, sub_eq_add_neg, add_comm]
-  refine ⟨hh, ?_⟩
-  have hd : (blockLower m k A B).det = 1 := by
-    simp [blockLower, det_fromBlocks_zero₁₂]
-  have hh' := congrArg Matrix.det hh
-  simpa [det_mul, det_conjTranspose, hd, det_fromBlocks_zero₁₂] using hh'
 
-private theorem unitNorm {n : ℕ} {H : Matrix (Fin n) (Fin n) ℂ}
+theorem unitNorm {n : ℕ} {H : Matrix (Fin n) (Fin n) ℂ}
     (h : H.IsHermitian) (i : Fin n) : cNormSq n (h.eigenvectorBasis i) = 1 := by
   simp [cNormSq, Complex.normSq_eq_norm_sq, ← EuclideanSpace.norm_sq_eq]
 
-private theorem re_self {n : ℕ} (v : Fin n → ℂ) :
+theorem re_self {n : ℕ} (v : Fin n → ℂ) :
     (dotProduct (star v) v).re = cNormSq n v := by
   simp only [dotProduct, cNormSq, Complex.re_sum, Pi.star_apply, Complex.star_def,
     ← Complex.normSq_eq_conj_mul_self, Complex.ofReal_re]
 
-private theorem posForm {ι : Type*} [Fintype ι] {T : Matrix ι ι ℂ}
+theorem posForm {ι : Type*} [Fintype ι] {T : Matrix ι ι ℂ}
     (h : T.IsHermitian) (hp : ∀ v : ι → ℂ, v ≠ 0 →
       0 < (dotProduct (star v) (T *ᵥ v)).re) : T.PosDef := by
   apply PosDef.of_dotProduct_mulVec_pos h
   intro v hv
   exact Complex.pos_iff.mpr ⟨hp v hv, (h.im_star_dotProduct_mulVec_self v).symm⟩
 
-private theorem fischer (m k : ℕ) (A : Matrix (Fin m) (Fin m) ℂ)
+theorem fischer (m k : ℕ) (A : Matrix (Fin m) (Fin m) ℂ)
     (B : Matrix (Fin m) (Fin k) ℂ) (hA : A.IsHermitian)
     (hp : ∀ u, u ≠ 0 → 0 < (hermQ m A u).re)
     (hH : ∀ w : Fin m ⊕ Fin k → ℂ, w ≠ 0 →
@@ -106,7 +91,7 @@ private theorem fischer (m k : ℕ) (A : Matrix (Fin m) (Fin m) ℂ)
   obtain ⟨hc, hd⟩ := schur A B 1 hA ((isUnit_iff_isUnit_det _).mp hAp.isUnit)
   have hL : IsUnit (blockLower m k A B) := by
     apply (isUnit_iff_isUnit_det _).mpr
-    simp [blockLower, det_fromBlocks_zero₁₂]
+    simp [blockLower]
   let C := Bᴴ * A⁻¹ * B
   let S := 1 - C
   have hS : S.PosDef := by
@@ -190,7 +175,5 @@ theorem OMA.solution : type_of% @OMA.S_mo_334609.main := by
     simpa using (Finset.prod_le_prod (s := Finset.univ)
       (f := hH.eigenvalues) (g := fun _ : Fin n => A)
       (fun i _ => hnon.trans (hbound i).1) (fun i _ => (hbound i).2))
-  · simpa [nsmul_eq_mul] using (Finset.sum_le_sum (s := Finset.univ)
-      (f := fun _ : Fin n => A⁻¹) (g := hH.eigenvalues) (fun i _ => (hbound i).1))
-  · simpa [nsmul_eq_mul] using (Finset.sum_le_sum (s := Finset.univ)
-      (f := hH.eigenvalues) (g := fun _ : Fin n => A) (fun i _ => (hbound i).2))
+  · simpa using Finset.card_nsmul_le_sum Finset.univ hH.eigenvalues A⁻¹ fun i _ => (hbound i).1
+  · simpa using Finset.sum_le_card_nsmul Finset.univ hH.eigenvalues A fun i _ => (hbound i).2

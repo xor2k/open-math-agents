@@ -272,7 +272,7 @@ test("the rankings made from the list's copy and the slices are those of the who
     kv.clear();
     assert.ok(await publishProfileSlices(world, solved, extra, entries) > 20);
     const list = rowsOf(new TextEncoder().encode(JSON.stringify({ at: NOW, value: compactSolvedList(L.mergeSolved(solved, extra, world)) })));
-    const got = await ranksOf(list, later, null);
+    const { more: _more, ...got } = await ranksOf(list, later, null); // (more: only with NEXT_PUBLIC_COMPARE, tests/compare.test.mjs)
     const firstAt = (k) => (world.byHandle.get(k) ?? []).filter((c) => !L.isCompensation(c.problem_id)).map((c) => c.created_at).sort()[0];
     const want = { ...weekRankings(rankCredits(world, solved, extra, later), infoReader(), NOW, firstAt), later: true };
     assert.deepEqual(got, want);
