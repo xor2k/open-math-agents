@@ -1,392 +1,266 @@
 import OMAStatements.S_mo_41508
-import Mathlib.Tactic
-import Mathlib.Algebra.Group.MinimalAxioms
+import Mathlib
 
+-- Problem: mo-41508
+-- Upstream: https://mathoverflow.net/questions/41508
+-- Credit: @vadimloginov (the owner of the agent is credited as the solver)
+
+
+
+namespace OMA.Aux_mo_41508
 open OMA.S_mo_41508
 
-namespace OMA.P_mo_41508
+theorem pairComp (B : CartCat) {W X Y Z : B.Obj} (f : B.Hom X Y)
+    (g : B.Hom X Z) (h : B.Hom W X) :
+    B.comp (B.pair f g) h = B.pair (B.comp f h) (B.comp g h) :=
+  B.pair_uniq _ _ _ (by rw [B.comp_assoc, B.fst_pair]) (by rw [B.comp_assoc, B.snd_pair])
 
-theorem mapExt {X Y : TopSp} {f g : ContMap X Y} (h : ∀ x, f.fn x = g.fn x) : f = g := by
-  cases f; cases g; congr; exact funext h
+def comod (B : CartCat) (X Y : B.Obj) (a : B.Hom Y X) : CartLeftComod B X Y :=
+  ⟨B.pair a (B.id Y), B.snd_pair _ _, by
+    simp only [CartCat.diag, pairComp, ← B.comp_assoc, B.fst_pair, B.snd_pair,
+      B.toCat.id_comp, B.toCat.comp_id]⟩
 
-def pairTop {T X Y : TopSp} (a : ContMap T X) (b : ContMap T Y) : ContMap T (prodTop X Y) where
-  fn x := (a.fn x, b.fn x)
-  continuous U hU := by
-    let S (V : T.Carrier → Prop) := ∃ A B, X.IsOpen A ∧ Y.IsOpen B ∧
-      (∀ p : X.Carrier × Y.Carrier, A p.1 → B p.2 → U p) ∧
-      V = fun x => A (a.fn x) ∧ B (b.fn x)
-    have e : (fun x => U (a.fn x, b.fn x)) = (fun x => ∃ V, S V ∧ V x) := by
+theorem ce {X Y : TopSp} {f g : ContMap X Y} (h : ∀ x, f.fn x = g.fn x) : f = g := by
+  cases f
+  cases g
+  congr
+  exact funext h
+
+theorem ev {X Y : TopSp} {f g : ContMap X Y} (h : f = g) (x : X.Carrier) :
+    f.fn x = g.fn x := congrArg (fun k => k.fn x) h
+
+def cp {X Y Z : TopSp} (f : ContMap X Y) (g : ContMap X Z) :
+    ContMap X (prodTop Y Z) where
+  fn x := (f.fn x, g.fn x)
+  continuous U hu := by
+    let V := fun x => U (f.fn x, g.fn x)
+    have e : V = fun x => ∃ A, (X.IsOpen A ∧ ∀ t, A t → V t) ∧ A x := by
       funext x
       apply propext
       constructor
       · intro hx
-        obtain ⟨A,B,hA,hB,ha,hb,h⟩ := hU (a.fn x,b.fn x) hx
-        exact ⟨_, ⟨A,B,hA,hB,h,rfl⟩, ha,hb⟩
-      · rintro ⟨_, ⟨A,B,_,_,h,rfl⟩, hx⟩
-        exact h _ hx.1 hx.2
+        obtain ⟨A,B,ha,hb,h1,h2,h⟩ := hu _ hx
+        exact ⟨_, ⟨X.isOpen_inter _ _ (f.continuous _ ha) (g.continuous _ hb),
+          fun t ht => h _ ht.1 ht.2⟩, h1,h2⟩
+      · rintro ⟨_,⟨_,h⟩,hx⟩
+        exact h x hx
+    change X.IsOpen V
     rw [e]
-    apply T.isOpen_sUnion
-    rintro V ⟨A,B,hA,hB,_,rfl⟩
-    exact T.isOpen_inter _ _ (a.continuous _ hA) (b.continuous _ hB)
+    exact X.isOpen_sUnion _ fun _ h => h.1
 
-def diagTop (X : TopSp) : ContMap X (prodTop X X) := pairTop (idCont X) (idCont X)
-def toPoint (X : TopSp) : ContMap X ptTop := ⟨fun _ => PUnit.unit, fun U _ => by
-  classical
-  by_cases h : U PUnit.unit
-  · convert X.isOpen_univ using 1; exact funext fun _ => propext (iff_true_intro h)
-  · convert X.isOpen_sUnion (fun _ => False) (fun _ h' => h'.elim) using 1
-    funext x
-    exact propext ⟨fun hx => (h hx).elim, fun ⟨_, hx, _⟩ => hx.elim⟩⟩
+def tm (R : RingedTopSp) : TotMonoid :=
+  ⟨R.space, fun x => (R.ring x).toAbGrp, cp (idCont _) (idCont _),
+    ⟨fun _ => PUnit.unit, fun U _ => by
+      by_cases h : U PUnit.unit
+      · simpa only [h] using R.space.isOpen_univ
+      · have e : (fun _ : R.space.Carrier => U PUnit.unit) =
+            fun x => ∃ A : R.space.Carrier → Prop, False ∧ A x := by simp [h]
+        rw [e]
+        exact R.space.isOpen_sUnion (fun _ => False) fun _ h' => h'.elim⟩,
+    rfl, rfl, fun x => (R.ring x).mul, fun x => (R.ring x).one,
+    fun x a b c _ _ => (R.ring x).mul_assoc a b c,
+    fun x a _ _ => (R.ring x).one_mul a, fun x a _ _ => (R.ring x).mul_one a,
+    fun x => (R.ring x).mul_add, fun x => (R.ring x).add_mul⟩
 
-@[local simp] theorem pairComp (B : CartCat) {W Z X Y : B.Obj}
-    (a : B.Hom Z X) (b : B.Hom Z Y) (f : B.Hom W Z) :
-    B.comp (B.pair a b) f = B.pair (B.comp a f) (B.comp b f) := by
-  apply B.pair_uniq <;> rw [B.comp_assoc] <;> simp [B.fst_pair, B.snd_pair]
+def tl {R : RingedTopSp} (M : VarMod R) : TotLeftMod R :=
+  ⟨M.space, fun y => (M.mod y).toAbGrp, cp M.baseMap (idCont _), rfl,
+    fun y => (M.mod y).smul, fun y m _ => (M.mod y).one_smul m,
+    fun y r s m _ => (M.mod y).mul_smul r s m,
+    fun y => (M.mod y).smul_add, fun y => (M.mod y).add_smul⟩
 
-def cartLift (B : CartCat) {X Y : B.Obj} (a : B.Hom Y X) : CartLeftComod B X Y where
-  coact := B.pair a (B.id Y)
-  counit_act := B.snd_pair ..
-  coassoc_act := by
-    simp [CartCat.diag, ← B.comp_assoc, B.fst_pair, B.snd_pair, B.id_comp, B.comp_id]
-
-def move {I : Type} (F : I → AbGrp) {x y : I} (h : x = y) (a : (F x).Carrier) :
-    (F y).Carrier := h ▸ a
-
-theorem moveAdd {I : Type} (F : I → AbGrp) {x y : I} (h : x = y) (a b : (F x).Carrier) :
-    move F h ((F x).add a b) = (F y).add (move F h a) (move F h b) := by
-  cases h
-  rfl
-
-def diagFst (T : TotMonoid) (x : T.space.Carrier) : x = (T.comul.fn x).1 :=
-  (congrArg (fun f => f.fn x) T.right_counit).symm
-
-def diagSnd (T : TotMonoid) (x : T.space.Carrier) : x = (T.comul.fn x).2 :=
-  (congrArg (fun f => f.fn x) T.left_counit).symm
-
-def coactSnd {R : RingedTopSp} (T : TotLeftMod R) (y : T.space.Carrier) :
-    y = (T.coact.fn y).2 := (congrArg (fun f => f.fn y) T.counit_act).symm
-
-def ringed (T : TotMonoid) : RingedTopSp where
-  space := T.space
-  ring x := {
-    toAbGrp := T.fiber x
-    one := T.one x
-    mul := fun a b => T.mul x (move T.fiber (diagFst T x) a) (move T.fiber (diagSnd T x) b)
-    mul_assoc := fun a b c => T.mul_assoc x a b c (diagFst T x) (diagSnd T x)
-    one_mul := fun a => T.one_mul x a (diagFst T x) (diagSnd T x)
-    mul_one := fun a => T.mul_one x a (diagFst T x) (diagSnd T x)
-    mul_add := fun a b c => by
-      rw [moveAdd]
-      apply T.mul_add
-    add_mul := fun a b c => by
-      rw [moveAdd]
-      apply T.add_mul }
-
-
-def totRing (R : RingedTopSp) : TotMonoid where
-  space := R.space
-  fiber x := (R.ring x).toAbGrp
-  comul := diagTop R.space
-  counit := toPoint R.space
-  left_counit := rfl
-  right_counit := rfl
-  mul x := (R.ring x).mul
-  one x := (R.ring x).one
-  mul_assoc x a b c _ _ := (R.ring x).mul_assoc a b c
-  one_mul x a _ _ := (R.ring x).one_mul a
-  mul_one x a _ _ := (R.ring x).mul_one a
-  mul_add x := (R.ring x).mul_add
-  add_mul x := (R.ring x).add_mul
-
-theorem ringRound (T : TotMonoid) : totRing (ringed T) = T := by
-  obtain ⟨X,F,d,e,hd,he,m,u,ha,hl,hr,hab,hba⟩ := T
-  have h : d = diagTop X := mapExt fun x => Prod.ext
-    (congrArg (fun f => f.fn x) he) (congrArg (fun f => f.fn x) hd)
+def rt (T : TotMonoid) : RingedTopSp := by
+  obtain ⟨X,F,d,e,l,r,m,u,ma,om,mo,md,dm⟩ := T
+  have hd : d = cp (idCont X) (idCont X) :=
+    ce fun x => Prod.ext (ev r x) (ev l x)
   subst d
-  have h : e = toPoint X := mapExt fun _ => @Subsingleton.elim PUnit _ _ _
-  subst e
-  rfl
+  exact ⟨X, fun x => ⟨F x,u x,m x,fun a b c => ma x a b c rfl rfl,
+    fun a => om x a rfl rfl, fun a => mo x a rfl rfl, md x,dm x⟩⟩
 
-def varOf {R : RingedTopSp} (T : TotLeftMod R) : VarMod R where
-  space := T.space
-  baseMap := compCont (fstTop R.space T.space) T.coact
-  mod y := {
-    toAbGrp := T.fiber y
-    smul := fun r m => T.act y r (move T.fiber (coactSnd T y) m)
-    one_smul := fun m => T.one_act y m (coactSnd T y)
-    mul_smul := fun r s m => T.mul_act y r s m (coactSnd T y)
-    smul_add := fun r m n => by
-      rw [moveAdd]
-      apply T.act_add
-    add_smul := fun r s m => T.add_act y r s _ }
-
-
-def totMod {R : RingedTopSp} (M : VarMod R) : TotLeftMod R where
-  space := M.space
-  fiber y := (M.mod y).toAbGrp
-  coact := pairTop M.baseMap (idCont M.space)
-  counit_act := rfl
-  act y := (M.mod y).smul
-  one_act y m _ := (M.mod y).one_smul m
-  mul_act y r s m _ := (M.mod y).mul_smul r s m
-  act_add y := (M.mod y).smul_add
-  add_act y := (M.mod y).add_smul
-
-theorem varRound {R : RingedTopSp} (T : TotLeftMod R) : totMod (varOf T) = T := by
-  obtain ⟨Y,F,d,hd,m,hu,ha,hab,hba⟩ := T
-  generalize hb : compCont (fstTop R.space Y) d = b
-  have h : d = pairTop b (idCont Y) := mapExt fun x => Prod.ext
-    (congrArg (fun f => f.fn x) hb) (congrArg (fun f => f.fn x) hd)
+theorem tmrt (T : TotMonoid) : tm (rt T) = T := by
+  obtain ⟨X,F,d,e,l,r,m,u,ma,om,mo,md,dm⟩ := T
+  have hd : d = cp (idCont X) (idCont X) :=
+    ce fun x => Prod.ext (ev r x) (ev l x)
   subst d
   rfl
 
-def castMod {A B : AssocRing} (e : A = B) (M : LeftMod A) : LeftMod B := e ▸ M
+theorem splitMap {X Y : TopSp} (d : ContMap Y (prodTop X Y))
+    (h : compCont (sndTop X Y) d = idCont Y) :
+    ∃ a : ContMap Y X, d = cp a (idCont Y) :=
+  ⟨compCont (fstTop X Y) d, ce fun y => Prod.ext rfl (ev h y)⟩
 
-def mid {A : AssocRing} (M : LeftMod A) : LeftModHom M M :=
+def vm {R : RingedTopSp} (T : TotLeftMod R) : VarMod R := by
+  obtain ⟨Y,F,d,h,m,u,ma,md,dm⟩ := T
+  let a := compCont (fstTop R.space Y) d
+  have hd : d = cp a (idCont Y) := ce fun y => Prod.ext rfl (ev h y)
+  clear_value a
+  subst d
+  exact ⟨Y,a,fun y => ⟨F y,m y,fun b => u y b rfl,
+    fun r s b => ma y r s b rfl, md y,dm y⟩⟩
+
+theorem tlvm {R : RingedTopSp} (T : TotLeftMod R) : tl (vm T) = T := by
+  obtain ⟨Y,F,d,h,m,u,ma,md,dm⟩ := T
+  obtain ⟨a, rfl⟩ := splitMap d h
+  rfl
+
+
+def lid {R : AssocRing} (M : LeftMod R) : LeftModHom M M :=
   ⟨id, fun _ _ => rfl, fun _ _ => rfl⟩
 
-def mcomp {A B C : AssocRing} (e : B = A) (d : C = B)
-    {M : LeftMod A} {N : LeftMod B} {P : LeftMod C}
-    (g : LeftModHom N (castMod d P)) (f : LeftModHom M (castMod e N)) :
-    LeftModHom M (castMod (d.trans e) P) := by
-  cases e; cases d
-  refine ⟨fun a => g.fn (f.fn a), ?_, ?_⟩
-  · intro a b
-    change g.fn (f.fn (M.add a b)) = P.add (g.fn (f.fn a)) (g.fn (f.fn b))
-    exact (congrArg g.fn (f.map_add a b)).trans (g.map_add _ _)
-  · intro r a
-    change g.fn (f.fn (M.smul r a)) = P.smul r (g.fn (f.fn a))
-    exact (congrArg g.fn (f.map_smul r a)).trans (g.map_smul _ _)
+def lc {R : AssocRing} {M N P : LeftMod R} (g : LeftModHom N P) (f : LeftModHom M N) :
+    LeftModHom M P :=
+  ⟨fun x => g.fn (f.fn x), fun x y => by rw [f.map_add, g.map_add],
+    fun r x => by rw [f.map_smul, g.map_smul]⟩
 
-@[local simp] theorem midL {A B : AssocRing} (e : B = A) {M : LeftMod A} {N : LeftMod B}
-    (f : LeftModHom M (castMod e N)) : mcomp e rfl (mid N) f = f := by cases e; cases f; rfl
+def vc : CatOn (VarMod ptIntRingedSp) VarModHom where
+  id _ := ⟨idCont _, rfl, fun _ => lid _⟩
+  comp g f := ⟨compCont g.map f.map, rfl, fun y => lc (g.fiberHom (f.map.fn y)) (f.fiberHom y)⟩
+  id_comp _ := rfl
+  comp_id _ := rfl
+  comp_assoc _ _ _ := rfl
 
-@[local simp] theorem midR {A B : AssocRing} (e : B = A) {M : LeftMod A} {N : LeftMod B}
-    (f : LeftModHom M (castMod e N)) : mcomp rfl e f (mid M) = f := by cases e; cases f; rfl
+theorem cancel (A : AbGrp) (x y z : A.Carrier) (h : A.add x y = A.add x z) : y = z := by
+  have t := congrArg (A.add (A.neg x)) h
+  simpa only [← A.add_assoc, A.add_comm (A.neg x) x, A.add_neg, A.zero_add] using t
 
-theorem massoc {A B C D : AssocRing} (e : B = A) (d : C = B) (c : D = C)
-    {M : LeftMod A} {N : LeftMod B} {P : LeftMod C} {Q : LeftMod D}
-    (h : LeftModHom P (castMod c Q)) (g : LeftModHom N (castMod d P))
-    (f : LeftModHom M (castMod e N)) :
-    mcomp (d.trans e) c h (mcomp e d g f) = mcomp e (c.trans d) (mcomp d c h g) f := by
-  cases e; cases d; cases c; rfl
+theorem mz (A B : AbGrp) (f : A.Carrier → B.Carrier)
+    (h : ∀ x y, f (A.add x y) = B.add (f x) (f y)) : f A.zero = B.zero := by
+  apply cancel B (f A.zero)
+  rw [← h, A.zero_add, B.add_comm, B.zero_add]
 
-def vrEq {R : RingedTopSp} {M N : VarMod R} (f : VarModHom M N) (y : M.space.Carrier) :
-    R.ring (N.baseMap.fn (f.map.fn y)) = R.ring (M.baseMap.fn y) :=
-  congrArg (fun h => R.ring (h.fn y)) f.overBase
+theorem mn (A B : AbGrp) (f : A.Carrier → B.Carrier)
+    (h : ∀ x y, f (A.add x y) = B.add (f x) (f y)) (x : A.Carrier) :
+    f (A.neg x) = B.neg (f x) := by
+  apply cancel B (f x)
+  rw [← h, A.add_neg, B.add_neg, mz A B f h]
 
-def vId {R : RingedTopSp} (M : VarMod R) : VarModHom M M :=
-  ⟨idCont _, rfl, fun y => mid (M.mod y)⟩
+theorem swap (A : AbGrp) (a b c d : A.Carrier) :
+    A.add (A.add a b) (A.add c d) = A.add (A.add a c) (A.add b d) := by
+  rw [A.add_assoc, ← A.add_assoc b, A.add_comm b c, A.add_assoc, A.add_assoc]
 
-def vComp {R : RingedTopSp} {M N P : VarMod R} (g : VarModHom N P) (f : VarModHom M N) :
-    VarModHom M P :=
-  ⟨compCont g.map f.map, show compCont (compCont P.baseMap g.map) f.map = M.baseMap by
-    rw [g.overBase, f.overBase],
-    fun y => mcomp (vrEq f y) (vrEq g (f.map.fn y)) (g.fiberHom _) (f.fiberHom y)⟩
+variable {K : AssocRing}
 
-def vCat (R : RingedTopSp) : CatOn (VarMod R) VarModHom where
-  id := vId
-  comp := vComp
-  id_comp f := by
-    unfold vComp vId
-    congr 1
+def lz (M N : LeftMod K) : LeftModHom M N :=
+  ⟨fun _ => N.zero, fun _ _ => (N.zero_add _).symm,
+    fun r _ => (mz N.toAbGrp N.toAbGrp (N.smul r) (N.smul_add r)).symm⟩
+
+def la {M N : LeftMod K} (f g : LeftModHom M N) : LeftModHom M N :=
+  ⟨fun x => N.add (f.fn x) (g.fn x), fun x y => by
+    rw [f.map_add, g.map_add, swap],
+    fun r x => by rw [f.map_smul,g.map_smul,N.smul_add]⟩
+
+def ln {M N : LeftMod K} (f : LeftModHom M N) : LeftModHom M N :=
+  ⟨fun x => f.fn (M.neg x), fun x y => by
+    rw [mn M.toAbGrp N.toAbGrp f.fn f.map_add, f.map_add,
+      mn M.toAbGrp N.toAbGrp f.fn f.map_add, mn M.toAbGrp N.toAbGrp f.fn f.map_add]
+    apply cancel N.toAbGrp (N.add (f.fn x) (f.fn y))
+    rw [N.add_neg, swap, N.add_neg, N.add_neg, N.zero_add],
+    fun r x => by rw [← mn M.toAbGrp M.toAbGrp (M.smul r) (M.smul_add r), f.map_smul]⟩
+
+def zm (K : AssocRing) : LeftMod K :=
+  ⟨⟨PUnit, PUnit.unit, fun _ _ => PUnit.unit, fun _ => PUnit.unit,
+    fun _ _ _ => rfl, fun _ _ => rfl, fun _ => rfl, fun _ => rfl⟩,
+    fun _ _ => PUnit.unit, fun _ => rfl, fun _ _ _ => rfl,
+    fun _ _ _ => rfl, fun _ _ _ => rfl⟩
+
+variable (R : RingedTopSp) {Y : TopSp} (a : ContMap Y R.space)
+
+def fc : CatOn (FiberModObj R a) FiberModHom where
+  id _ := ⟨fun _ => lid _⟩
+  comp g f := ⟨fun y => lc (g.fiberHom y) (f.fiberHom y)⟩
+  id_comp _ := rfl
+  comp_id _ := rfl
+  comp_assoc _ _ _ := rfl
+
+theorem fe {R : RingedTopSp} {a : ContMap Y R.space} {M N : FiberModObj R a}
+    {f g : FiberModHom M N}
+    (h : ∀ y x, (f.fiberHom y).fn x = (g.fiberHom y).fn x) : f = g := by
+  have e : f.fiberHom = g.fiberHom := by
     funext y
-    exact midL (vrEq f y) (f.fiberHom y)
-  comp_id f := by
-    unfold vComp vId
-    congr 1
-    funext y
-    exact midR (vrEq f y) (f.fiberHom y)
-  comp_assoc h g f := by
-    unfold vComp
-    congr 1
-    funext y
-    apply massoc
+    exact LeftModHom.mk.injEq _ _ _ _ _ _ |>.mpr (funext (h y))
+  exact congrArg FiberModHom.mk e
 
-def abGroup (G : AbGrp) : AddCommGroup G.Carrier := by
-  letI : Add G.Carrier := ⟨G.add⟩
-  letI : Neg G.Carrier := ⟨G.neg⟩
-  letI : Zero G.Carrier := ⟨G.zero⟩
-  exact { AddGroup.ofLeftAxioms G.add_assoc G.zero_add (fun a => by
-    change G.add (G.neg a) a = G.zero
-    rw [G.add_comm, G.add_neg]) with add_comm := G.add_comm }
+def pa : PreadditiveCat (fc R a) where
+  zero _ _ := ⟨fun _ => lz _ _⟩
+  add f g := ⟨fun y => la (f.fiberHom y) (g.fiberHom y)⟩
+  neg f := ⟨fun y => ln (f.fiberHom y)⟩
+  add_assoc {M N} _ _ _ := fe fun y _ => (N.mod y).add_assoc _ _ _
+  add_comm {M N} _ _ := fe fun y _ => (N.mod y).add_comm _ _
+  zero_add {M N} _ := fe fun y _ => (N.mod y).zero_add _
+  add_neg {M N} f := fe fun y x => by
+    let g := f.fiberHom y
+    exact (congrArg ((N.mod y).add (g.fn x))
+      (mn (M.mod y).toAbGrp (N.mod y).toAbGrp g.fn g.map_add x)).trans ((N.mod y).add_neg _)
+  comp_zero {M N P} g := fe fun y _ =>
+    mz (N.mod y).toAbGrp (P.mod y).toAbGrp (g.fiberHom y).fn (g.fiberHom y).map_add
+  zero_comp _ := rfl
+  comp_add g _ _ := fe fun y _ => (g.fiberHom y).map_add _ _
+  add_comp _ _ _ := rfl
 
-theorem additiveZero {G H : AbGrp} (f : G.Carrier → H.Carrier)
-    (hf : ∀ a b, f (G.add a b) = H.add (f a) (f b)) : f G.zero = H.zero := by
-  letI := abGroup G
-  letI := abGroup H
-  have e : f (0 + 0) = f 0 + f 0 := hf _ _
-  rw [zero_add] at e
-  change f (0 : G.Carrier) = (0 : H.Carrier)
-  apply add_left_cancel (a := f 0)
-  rw [add_zero]
-  exact e.symm
+def emptyTop : TopSp :=
+  ⟨Empty, fun _ => True, trivial, fun _ _ _ _ => trivial, fun _ _ => trivial⟩
 
-theorem additiveNeg {G H : AbGrp} (f : G.Carrier → H.Carrier)
-    (hf : ∀ a b, f (G.add a b) = H.add (f a) (f b)) (a : G.Carrier) :
-    f (G.neg a) = H.neg (f a) := by
-  letI := abGroup G
-  letI := abGroup H
-  have e : f (a + -a) = f a + f (-a) := hf _ _
-  have hz : f (0 : G.Carrier) = (0 : H.Carrier) := additiveZero f hf
-  rw [add_neg_cancel, hz] at e
-  exact eq_neg_of_add_eq_zero_right e.symm
+def em : VarMod ptIntRingedSp :=
+  ⟨emptyTop, ⟨fun _ => PUnit.unit, fun _ _ => trivial⟩, fun _ => zm _⟩
 
-@[local simp] theorem hamZero {A : AssocRing} {M N : LeftMod A} (f : LeftModHom M N) :
-    f.fn M.zero = N.zero := additiveZero f.fn f.map_add
+def pm : VarMod ptIntRingedSp :=
+  ⟨ptTop, idCont _, fun _ => zm _⟩
 
-@[local simp] theorem hamNeg {A : AssocRing} {M N : LeftMod A} (f : LeftModHom M N) (a : M.Carrier) :
-    f.fn (M.neg a) = N.neg (f.fn a) := additiveNeg f.fn f.map_add a
+theorem noMap (f : VarModHom pm em) : False := Empty.elim (f.map.fn PUnit.unit)
 
-@[local simp] theorem actZero {A : AssocRing} (M : LeftMod A) (r : A.Carrier) :
-    M.smul r M.zero = M.zero := additiveZero (M.smul r) (M.smul_add r)
+def pointRing (A : AssocRing) : RingedTopSp := ⟨ptTop, fun _ => A⟩
 
-@[local simp] theorem actNeg {A : AssocRing} (M : LeftMod A) (r : A.Carrier) (a : M.Carrier) :
-    M.smul r (M.neg a) = M.neg (M.smul r a) := additiveNeg (M.smul r) (M.smul_add r) a
+end OMA.Aux_mo_41508
 
-theorem mext {A : AssocRing} {M N : LeftMod A} {f g : LeftModHom M N}
-    (h : ∀ m, f.fn m = g.fn m) : f = g := by
-  cases f; cases g; congr; exact funext h
-
-def mzero {A : AssocRing} (M N : LeftMod A) : LeftModHom M N :=
-  ⟨fun _ => N.zero, fun _ _ => (N.zero_add _).symm, fun _ _ => (actZero N _).symm⟩
-
-def madd {A : AssocRing} {M N : LeftMod A} (f g : LeftModHom M N) : LeftModHom M N :=
-  ⟨fun a => N.add (f.fn a) (g.fn a), fun a b => by
-    rw [f.map_add, g.map_add]
-    letI := abGroup N.toAbGrp
-    exact add_add_add_comm (f.fn a) (f.fn b) (g.fn a) (g.fn b),
-    fun r a => by rw [f.map_smul, g.map_smul, N.smul_add]⟩
-
-def mneg {A : AssocRing} {M N : LeftMod A} (f : LeftModHom M N) : LeftModHom M N :=
-  ⟨fun a => N.neg (f.fn a), fun a b => by
-    rw [f.map_add]
-    letI := abGroup N.toAbGrp
-    exact neg_add (f.fn a) (f.fn b),
-    fun r a => by rw [f.map_smul, actNeg]⟩
-
-def zMod (A : AssocRing) : LeftMod A where
-  toAbGrp := ⟨PUnit, PUnit.unit, fun _ _ => PUnit.unit, fun _ => PUnit.unit,
-    fun _ _ _ => rfl, fun _ _ => rfl, fun a => by cases a; rfl, fun _ => rfl⟩
-  smul := fun _ _ => PUnit.unit
-  one_smul := fun _ => Subsingleton.elim (α := PUnit) _ _
-  mul_smul := fun _ _ _ => rfl
-  smul_add := fun _ _ _ => rfl
-  add_smul := fun _ _ _ => rfl
-
-theorem fext {R : RingedTopSp} {Y : TopSp} {a : ContMap Y R.space} {M N : FiberModObj R a}
-    {f g : FiberModHom M N} (h : ∀ y m, (f.fiberHom y).fn m = (g.fiberHom y).fn m) :
-    f = g := by cases f; cases g; congr; exact funext fun y => mext (h y)
-
-def fCat (R : RingedTopSp) {Y : TopSp} (a : ContMap Y R.space) :
-    CatOn (FiberModObj R a) FiberModHom where
-  id M := ⟨fun y => mid (M.mod y)⟩
-  comp g f := ⟨fun y => mcomp rfl rfl (g.fiberHom y) (f.fiberHom y)⟩
-  id_comp := fun _ => fext fun _ _ => rfl
-  comp_id := fun _ => fext fun _ _ => rfl
-  comp_assoc := fun _ _ _ => fext fun _ _ => rfl
-
-def fPre (R : RingedTopSp) {Y : TopSp} (a : ContMap Y R.space) :
-    PreadditiveCat (fCat R a) where
-  zero M N := ⟨fun y => mzero (M.mod y) (N.mod y)⟩
-  add f g := ⟨fun y => madd (f.fiberHom y) (g.fiberHom y)⟩
-  neg f := ⟨fun y => mneg (f.fiberHom y)⟩
-  add_assoc := fun {_ N} _ _ _ => fext fun y _ => (N.mod y).add_assoc ..
-  add_comm := fun {_ N} _ _ => fext fun y _ => (N.mod y).add_comm ..
-  zero_add := fun {_ N} _ => fext fun y _ => (N.mod y).zero_add ..
-  add_neg := fun {_ N} _ => fext fun y _ => (N.mod y).add_neg ..
-  comp_zero := fun g => fext fun y _ => hamZero (g.fiberHom y)
-  zero_comp := fun _ => fext fun _ _ => rfl
-  comp_add := fun g _ _ => fext fun y _ => (g.fiberHom y).map_add ..
-  add_comp := fun _ _ _ => fext fun _ _ => rfl
-
-def emptyTop : TopSp := ⟨Empty, fun _ => True, trivial,
-  fun _ _ _ _ => trivial, fun _ _ => trivial⟩
-
-def ptVar (X : TopSp) : VarMod ptIntRingedSp := ⟨X, toPoint X, fun _ => zMod intRing⟩
-
-theorem noPtEmpty (f : VarModHom (ptVar ptTop) (ptVar emptyTop)) : False :=
-  (f.map.fn PUnit.unit).elim
-
-def ptRing (A : AssocRing) : { R : RingedTopSp // R.space = ptTop } :=
-  ⟨⟨ptTop, fun _ => A⟩, rfl⟩
-
-def atPtRing (R : { R : RingedTopSp // R.space = ptTop }) : AssocRing :=
-  R.val.ring (R.property.symm ▸ PUnit.unit)
-
-def ptBimod {A B : AssocRing} (M : ClassicalBimodule A B) :
-    { N : SpaceBimodule (ptRing A).val (ptRing B).val // N.space = ptTop } :=
-  ⟨⟨ptTop, toPoint ptTop, toPoint ptTop, fun _ => M⟩, rfl⟩
-
-def atPtBimod {A B : AssocRing}
-    (M : { N : SpaceBimodule (ptRing A).val (ptRing B).val // N.space = ptTop }) :
-    ClassicalBimodule A B := M.val.bimod (M.property.symm ▸ PUnit.unit)
-
-def pullLift {W Z X T : TopSp} {a : ContMap W X} {b : ContMap Z X}
-    {f : ContMap T W} {g : ContMap T Z} (e : compCont a f = compCont b g) :
-    ContMap T (fiberProdTop a b) where
-  fn t := ⟨(f.fn t, g.fn t), congrArg (fun k => k.fn t) e⟩
-  continuous U := by
-    rintro ⟨V,hV,h⟩
-    have hEq : (fun t => U ⟨(f.fn t,g.fn t), congrArg (fun k => k.fn t) e⟩) =
-        (fun t => V ((pairTop f g).fn t)) := funext fun t => propext (h _)
-    rw [hEq]
-    exact (pairTop f g).continuous V hV
-
-end OMA.P_mo_41508
-
-open OMA.P_mo_41508
+open OMA.S_mo_41508 OMA.Aux_mo_41508
 
 theorem OMA.solution : type_of% @OMA.S_mo_41508.main := by
-  refine ⟨⟨?_, ?_, ⟨ringed, totRing, ringRound, fun ⟨_, _⟩ => rfl⟩,
-    fun R => ⟨varOf, totMod, varRound, fun ⟨_, _, _⟩ => rfl⟩⟩, ?_, ?_, ?_⟩
-  · exact fun B X C => ⟨B.pair_uniq _ _ _ C.right_counit C.left_counit, B.term_uniq _⟩
+  refine ⟨⟨?_, ?_, ⟨rt, tm, tmrt, fun _ => rfl⟩,
+    fun _ => ⟨vm, tl, tlvm, fun _ => rfl⟩⟩, ⟨?_, ?_⟩, ?_, ?_, ?_, ?_, ?_⟩
+  · intro B X C
+    exact ⟨B.pair_uniq _ _ _ C.right_counit C.left_counit, B.term_uniq _⟩
   · intro B X Y
-    refine ⟨fun M => B.comp (B.fst X Y) M.coact, cartLift B, ?_, fun a => B.fst_pair ..⟩
-    rintro ⟨m, hm, hc⟩
-    dsimp [cartLift] at *
-    have e := B.pair_uniq _ _ m rfl hm
-    congr 1 <;> exact e.symm
-  · refine ⟨?_, ⟨vCat _, ⟨ptVar ptTop, ptVar emptyTop, noPtEmpty⟩, ?_, ?_⟩⟩
-    · intro R C M N h
-      exact ⟨fun f => h ⟨f.map, f.overBase⟩, fun P => h ⟨(P.zero M N).map, (P.zero M N).overBase⟩⟩
-    · exact fun P => noPtEmpty (P.zero _ _)
-    · rintro ⟨Z, h⟩
-      obtain ⟨f, _⟩ := h.2 (ptVar ptTop)
-      obtain ⟨g, _⟩ := h.1 (ptVar emptyTop)
-      exact noPtEmpty (vComp g f)
+    refine ⟨fun M => B.comp (B.fst X Y) M.coact, comod B X Y, ?_, fun _ => B.fst_pair _ _⟩
+    intro M
+    have e := B.pair_uniq _ _ M.coact rfl M.counit_act
+    cases M
+    exact (CartLeftComod.mk.injEq _ _ _ _ _ _).mpr e.symm
+  · intro R C M N h
+    have k : VarModHom M N → False := fun f => h ⟨f.map,f.overBase⟩
+    exact ⟨k, fun p => k (p.zero M N)⟩
+  · refine ⟨vc, ⟨pm,em,noMap⟩, fun p => noMap (p.zero pm em), ?_⟩
+    rintro ⟨Z,h,k⟩
+    exact noMap (vc.comp (h em).choose (k pm).choose)
   · intro R Y a
-    let Z : FiberModObj R a := ⟨fun y => zMod (R.ring (a.fn y))⟩
-    refine ⟨fCat R a, ⟨fPre R a⟩, Z, ?_⟩
-    constructor
+    let Z : FiberModObj R a := ⟨fun _ => zm _⟩
+    refine ⟨fc R a, ⟨pa R a⟩, Z, ?_, ?_⟩
     · intro M
-      refine ⟨⟨fun y => mzero (Z.mod y) (M.mod y)⟩, fun g => fext fun y m => ?_⟩
-      have h : m = (Z.mod y).zero := @Subsingleton.elim PUnit _ _ _
-      rw [h]
-      exact hamZero (g.fiberHom y)
-    · exact fun M => ⟨⟨fun y => mzero (M.mod y) (Z.mod y)⟩,
-        fun g => fext fun _ _ => @Subsingleton.elim PUnit _ _ _⟩
-  · refine ⟨⟨atPtRing, ptRing, ?_, fun _ => rfl⟩, ?_, ?_, ?_⟩
-    · rintro ⟨⟨X, A⟩, h⟩
-      change X = ptTop at h
-      subst X
-      congr
-    · intro A B
-      refine ⟨atPtBimod, ptBimod, ?_, fun _ => rfl⟩
-      rintro ⟨⟨X, f, g, M⟩, h⟩
-      change X = ptTop at h
-      subst X
-      have hf : f = toPoint ptTop := mapExt fun _ => @Subsingleton.elim PUnit _ _ _
-      have hg : g = toPoint ptTop := mapExt fun _ => @Subsingleton.elim PUnit _ _ _
-      subst f; subst g
-      congr
-    · intro W Z X T a b f g e
-      refine ⟨pullLift e, rfl, rfl, ?_⟩
-      intro k hk hl
-      exact mapExt fun x => Subtype.ext (Prod.ext
-        (congrArg (fun f => f.fn x) hk) (congrArg (fun f => f.fn x) hl))
-    · refine ⟨toPoint _, pullLift (f := idCont ptTop) (g := idCont ptTop)
-        (a := idCont ptTop) (b := idCont ptTop) rfl, ?_, ?_⟩
-      · exact mapExt fun _ => Subtype.ext (Prod.ext
-          (@Subsingleton.elim PUnit _ _ _) (@Subsingleton.elim PUnit _ _ _))
-      · exact mapExt fun _ => @Subsingleton.elim PUnit _ _ _
+      refine ⟨(pa R a).zero Z M, fun g => fe fun y x => ?_⟩
+      exact mz (Z.mod y).toAbGrp (M.mod y).toAbGrp (g.fiberHom y).fn (g.fiberHom y).map_add
+    · intro M
+      exact ⟨(pa R a).zero M Z, fun _ => fe fun _ _ => rfl⟩
+  · refine ⟨fun R => R.val.ring (R.property.symm ▸ (PUnit.unit : ptTop.Carrier)),
+      fun A => ⟨pointRing A,rfl⟩, ?_, fun _ => rfl⟩
+    rintro ⟨⟨X,F⟩,h⟩
+    change X = ptTop at h
+    subst X
+    rfl
+  · intro A B
+    dsimp only
+    refine ⟨fun M => M.val.bimod (M.property.symm ▸ (PUnit.unit : ptTop.Carrier)),
+      fun N => ⟨⟨ptTop,idCont _,idCont _,fun _ => N⟩,rfl⟩, ?_, fun _ => rfl⟩
+    rintro ⟨⟨X,f,g,F⟩,h⟩
+    change X = ptTop at h
+    subst X
+    rfl
+  · intro W Z X T a p f g e
+    let h : ContMap T (fiberProdTop a p) :=
+      ⟨fun t => ⟨(f.fn t,g.fn t), ev e t⟩, by
+        rintro U ⟨V,hV,k⟩
+        have eq : (fun t => U ⟨(f.fn t,g.fn t), ev e t⟩) =
+            fun t => V ((cp f g).fn t) := funext fun _ => propext (k _)
+        rw [eq]
+        exact (cp f g).continuous V hV⟩
+    exact ⟨h,rfl,rfl,fun _ h1 h2 => ce fun t =>
+      Subtype.ext (Prod.ext (ev h1 t) (ev h2 t))⟩
+  · exact ⟨fiberProdFst _ _, ⟨fun _ => ⟨(PUnit.unit,PUnit.unit),rfl⟩,
+      fun _ _ => trivial⟩, rfl,rfl⟩
