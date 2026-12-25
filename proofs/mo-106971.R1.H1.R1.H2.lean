@@ -1,669 +1,570 @@
 import OMAReductions.R_mo_106971_R1_H1_R1
-
-/-
-Proof of `mo-106971.R1.H1.R1.H2`:
-Surjectivity of evaluation `ev : |Sing(TOP)| → TOP` on homotopy groups `π_n` for `n ≥ 4`.
-We construct an explicit radial homeomorphism `e : Cube (Fin (m + 1)) ≃ₜ Delta (m + 1)`
-between the `(m + 1)`-cube and the standard `(m + 1)`-simplex via their centered Minkowski
-gauges `μ_I` and `μ_Δ`, sending `Cube.boundary (Fin (m + 1))` onto the boundary faces
-`{s | ∃ j, s.1 j = 0}`. For any `f : GenLoop (Fin (m + 1)) TOP (Homeomorph.refl E)`,
-the singular `(m + 1)`-simplex `u := f ∘ e⁻¹` defines a loop `g x := Quot.mk r ⟨m + 1, u, e x⟩`
-which collapses to `y0` on `Cube.boundary` by the face and degeneracy relations of `Quot r`
-and satisfies `ev ∘ g = f` on the nose.
--/
+import Mathlib.Analysis.Normed.Group.Constructions
+import Mathlib.Analysis.Normed.Module.Basic
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.Positivity
+import Mathlib.Tactic.Ring
 
 -- Credit: @GusEllerm
 
-namespace OMA.R_mo_106971_R1_H1_R1
+-- Credit: @bigdegenenergy
 
 open OMA.S_mo_106971
-open scoped Topology unitInterval BigOperators
+open scoped Topology unitInterval
+
+namespace OMA.P_mo_106971_R1_H1_R1_H2
 
 noncomputable section
 
 local instance : TopologicalSpace TOP := OMA.S_mo_106971.instTopologicalSpaceTOP
 
--- ============================================================================
--- Section 1: Centered Minkowski gauges for the cube I^n and simplex Δ^n (n = m + 1)
--- ============================================================================
-
-private def muI {m : ℕ} (w : Fin (m + 1) → ℝ) : ℝ :=
-  2 * Finset.univ.sup' Finset.univ_nonempty (fun i => |w i|)
-
-private def muD {m : ℕ} (v : Fin (m + 1) → ℝ) : ℝ :=
-  ((m : ℝ) + 2) * max (∑ i : Fin (m + 1), v i)
-    (Finset.univ.sup' Finset.univ_nonempty (fun i => -v i))
-
 private lemma continuous_finset_sup' {α ι : Type*} [TopologicalSpace α] {s : Finset ι}
     (hs : s.Nonempty) {f : ι → α → ℝ} (hf : ∀ i ∈ s, Continuous (f i)) :
     Continuous (fun a => s.sup' hs (fun i => f i a)) := by
   classical
-  induction hs using Finset.Nonempty.cons_induction with
-  | singleton i =>
-    simpa using hf i (Finset.mem_singleton_self i)
-  | cons i s hi hs ih =>
+  refine Finset.Nonempty.cons_induction ?_ ?_ hs hf
+  · intro i hf
+    simpa only [Finset.sup'_singleton] using hf i (Finset.mem_singleton_self i)
+  · intro i s hi hs ih hf
     have h1 : Continuous (f i) := hf i (Finset.mem_cons_self i s)
     have h2 : Continuous (fun a => s.sup' hs (fun j => f j a)) :=
       ih fun j hj => hf j (Finset.mem_cons_of_mem hj)
-    have heq : (fun a => (s.cons i hi).sup' (Finset.cons_nonempty hi) (fun j => f j a)) =
-        (fun a => max (f i a) (s.sup' hs (fun j => f j a))) := by
-      funext a
-      exact Finset.sup'_cons hs _
-    rw [heq]
-    exact h1.max h2
+    have heq : (fun a => (Finset.cons i s hi).sup' (Finset.cons_nonempty hi) (fun j => f j a)) =
+        fun a => max (f i a) (s.sup' hs (fun j => f j a)) :=
+      funext fun a => Finset.sup'_cons (H := hs) (f := fun j => f j a)
+    exact heq ▸ h1.max h2
 
-private lemma continuous_muI {m : ℕ} : Continuous (muI (m := m)) := by
-  unfold muI
-  refine continuous_const.mul ?_
-  exact continuous_finset_sup' Finset.univ_nonempty fun i _ =>
-    continuous_abs.comp (continuous_apply i)
+private def rho {m : ℕ} (u : Fin (m + 1) → ℝ) : ℝ :=
+  (m + 2 : ℝ) * max (Finset.univ.sup' Finset.univ_nonempty (fun i => -u i))
+    (∑ i : Fin (m + 1), u i)
 
-private lemma continuous_muD {m : ℕ} : Continuous (muD (m := m)) := by
-  unfold muD
+private lemma continuous_rho {m : ℕ} : Continuous (rho (m := m)) := by
+  unfold rho
   refine continuous_const.mul (Continuous.max ?_ ?_)
+  · exact continuous_finset_sup' Finset.univ_nonempty fun i _ =>
+      (continuous_apply i).neg
   · exact continuous_finsetSum Finset.univ fun i _ => continuous_apply i
-  · exact continuous_finset_sup' Finset.univ_nonempty fun i _ => (continuous_apply i).neg
 
-private lemma abs_le_muI_div_two {m : ℕ} (w : Fin (m + 1) → ℝ) (i : Fin (m + 1)) :
-    |w i| ≤ muI w / 2 := by
-  unfold muI
-  have hle : |w i| ≤ Finset.univ.sup' Finset.univ_nonempty (fun j => |w j|) :=
-    Finset.le_sup' (fun j => |w j|) (Finset.mem_univ i)
-  linarith
+private lemma rho_neg_le {m : ℕ} (u : Fin (m + 1) → ℝ) (i : Fin (m + 1)) :
+    (m + 2 : ℝ) * (-u i) ≤ rho u := by
+  unfold rho
+  refine mul_le_mul_of_nonneg_left ?_ (by positivity)
+  exact le_trans (Finset.le_sup' (f := fun j => -u j) (Finset.mem_univ i)) (le_max_left _ _)
 
-private lemma muI_nonneg {m : ℕ} (w : Fin (m + 1) → ℝ) : 0 ≤ muI w := by
-  have h0 : 0 ≤ |w 0| := abs_nonneg _
-  have h1 := abs_le_muI_div_two w 0
-  linarith
+private lemma rho_sum_le {m : ℕ} (u : Fin (m + 1) → ℝ) :
+    (m + 2 : ℝ) * (∑ i : Fin (m + 1), u i) ≤ rho u := by
+  unfold rho
+  exact mul_le_mul_of_nonneg_left (le_max_right _ _) (by positivity)
 
-private lemma muI_eq_zero_iff {m : ℕ} (w : Fin (m + 1) → ℝ) : muI w = 0 ↔ w = 0 := by
-  constructor
-  · intro h
-    funext i
-    have h1 := abs_le_muI_div_two w i
-    rw [h] at h1
-    exact abs_nonpos_iff.mp (by linarith)
-  · rintro rfl
-    unfold muI
-    have hsup : Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (m + 1) => |(0 : Fin (m + 1) → ℝ) i|) = 0 := by
-      apply le_antisymm
-      · exact Finset.sup'_le _ _ fun i _ => by simp
-      · exact le_trans (by simp) (Finset.le_sup' (fun i : Fin (m + 1) => |(0 : Fin (m + 1) → ℝ) i|) (Finset.mem_univ 0))
-    rw [hsup, mul_zero]
+private lemma rho_nonneg {m : ℕ} (u : Fin (m + 1) → ℝ) : 0 ≤ rho u := by
+  have hsum : ∑ i : Fin (m + 1), (m + 2 : ℝ) * (-u i) ≤
+      ∑ _i : Fin (m + 1), rho u :=
+    Finset.sum_le_sum fun i _ => rho_neg_le u i
+  have h1 : (m + 2 : ℝ) * (-∑ i : Fin (m + 1), u i) ≤ (m + 1 : ℝ) * rho u := by
+    simpa [Finset.mul_sum, Finset.sum_neg_distrib, mul_neg] using hsum
+  have h2 : (m + 2 : ℝ) * (∑ i : Fin (m + 1), u i) ≤ rho u := rho_sum_le u
+  have h3 : 0 ≤ (m + 2 : ℝ) * rho u := by linarith
+  have hm : (0 : ℝ) < (m + 2 : ℝ) := by positivity
+  nlinarith
 
-private lemma muI_smul {m : ℕ} {c : ℝ} (hc : 0 ≤ c) (w : Fin (m + 1) → ℝ) :
-    muI (c • w) = c * muI w := by
-  unfold muI
-  have hsup : Finset.univ.sup' Finset.univ_nonempty (fun i => |(c • w) i|) =
-      c * Finset.univ.sup' Finset.univ_nonempty (fun i => |w i|) := by
-    apply le_antisymm
-    · refine Finset.sup'_le _ _ fun i _ => ?_
-      simp only [Pi.smul_apply, smul_eq_mul, abs_mul, abs_of_nonneg hc]
-      exact mul_le_mul_of_nonneg_left (Finset.le_sup' (fun j => |w j|) (Finset.mem_univ i)) hc
-    · obtain ⟨i, _, hi⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j => |w j|)
-      rw [hi]
-      have h1 : c * |w i| = |(c • w) i| := by
-        simp [Pi.smul_apply, smul_eq_mul, abs_mul, abs_of_nonneg hc]
-      rw [h1]
-      exact Finset.le_sup' (fun j => |(c • w) j|) (Finset.mem_univ i)
-  rw [hsup]
-  ring
-
-private lemma abs_le_muD {m : ℕ} (v : Fin (m + 1) → ℝ) (j : Fin (m + 1)) :
-    |v j| ≤ muD v := by
-  let M : ℝ := max (∑ i : Fin (m + 1), v i) (Finset.univ.sup' Finset.univ_nonempty (fun i => -v i))
-  have hsum_le : ∑ i : Fin (m + 1), v i ≤ M := le_max_left _ _
-  have hneg_le : ∀ i : Fin (m + 1), -v i ≤ M := fun i =>
-    le_trans (Finset.le_sup' (fun k => -v k) (Finset.mem_univ i)) (le_max_right _ _)
-  have hM_nonneg : 0 ≤ M := by
-    have h0 : (0 : ℝ) = (∑ i : Fin (m + 1), v i) + ∑ i : Fin (m + 1), (-v i) := by
-      rw [Finset.sum_neg_distrib, add_neg_cancel]
-    have h1 : (∑ i : Fin (m + 1), v i) + ∑ i : Fin (m + 1), (-v i) ≤ M + ((m : ℝ) + 1) * M := by
-      refine add_le_add hsum_le ?_
-      calc ∑ i : Fin (m + 1), (-v i)
-          ≤ ∑ _i : Fin (m + 1), M := Finset.sum_le_sum fun i _ => hneg_le i
-        _ = ((m : ℝ) + 1) * M := by simp [Finset.sum_const, nsmul_eq_mul]
-    have h2 : 0 ≤ ((m : ℝ) + 2) * M := by linarith
-    have hm2 : (0 : ℝ) < (m : ℝ) + 2 := by positivity
-    nlinarith
-  have hv_le : v j ≤ ((m : ℝ) + 1) * M := by
-    have hdecomp : v j = (∑ i : Fin (m + 1), v i) + ∑ i ∈ Finset.univ.erase j, (-v i) := by
-      have hsplit := Finset.add_sum_erase Finset.univ v (Finset.mem_univ j)
-      rw [Finset.sum_neg_distrib]
+private lemma norm_le_rho {m : ℕ} (u : Fin (m + 1) → ℝ) :
+    (m + 2 : ℝ) * ‖u‖ ≤ (m + 1 : ℝ) * rho u := by
+  have hrho : 0 ≤ rho u := rho_nonneg u
+  have hm2 : (0 : ℝ) < (m + 2 : ℝ) := by positivity
+  have hcoord : ∀ i : Fin (m + 1), (m + 2 : ℝ) * |u i| ≤ (m + 1 : ℝ) * rho u := by
+    intro i
+    rw [← abs_of_pos hm2, ← abs_mul, abs_le]
+    constructor
+    · have hneg := rho_neg_le u i
+      have hm1 : (1 : ℝ) ≤ (m + 1 : ℝ) := by exact_mod_cast Nat.succ_le_succ (Nat.zero_le m)
+      nlinarith
+    · have herase : ∑ j ∈ Finset.univ.erase i, (m + 2 : ℝ) * (-u j) ≤
+          ∑ _j ∈ Finset.univ.erase i, rho u :=
+        Finset.sum_le_sum fun j _ => rho_neg_le u j
+      have hcard : ((Finset.univ.erase i).card : ℝ) = (m : ℝ) := by
+        simp [Finset.card_erase_of_mem (Finset.mem_univ i)]
+      have h1 : -((m + 2 : ℝ) * (∑ j : Fin (m + 1), u j - u i)) ≤ (m : ℝ) * rho u := by
+        simpa [← Finset.mul_sum, Finset.sum_neg_distrib, mul_neg, hcard] using herase
+      have h2 : (m + 2 : ℝ) * (∑ j : Fin (m + 1), u j) ≤ rho u := rho_sum_le u
       linarith
-    rw [hdecomp]
-    have herase : ∑ i ∈ Finset.univ.erase j, (-v i) ≤ (m : ℝ) * M := by
-      calc ∑ i ∈ Finset.univ.erase j, (-v i)
-          ≤ ∑ _i ∈ Finset.univ.erase j, M := Finset.sum_le_sum fun i _ => hneg_le i
-        _ = (m : ℝ) * M := by
-          simp [Finset.sum_const, Finset.card_erase_of_mem (Finset.mem_univ j), nsmul_eq_mul]
-    linarith
-  have hmu : muD v = ((m : ℝ) + 2) * M := rfl
-  rw [hmu, abs_le]
-  constructor
-  · have := hneg_le j
-    have hm1 : (0 : ℝ) ≤ (m : ℝ) + 1 := by positivity
+  have hpi : ‖u‖ ≤ ((m + 1 : ℝ) * rho u) / (m + 2 : ℝ) := by
+    rw [pi_norm_le_iff_of_nonneg (by positivity)]
+    intro i
+    rw [le_div_iff₀ hm2, Real.norm_eq_abs, mul_comm]
+    exact hcoord i
+  rwa [le_div_iff₀ hm2, mul_comm] at hpi
+
+private lemma rho_le_norm {m : ℕ} (u : Fin (m + 1) → ℝ) :
+    rho u ≤ (m + 1 : ℝ) * (m + 2 : ℝ) * ‖u‖ := by
+  have hm1 : (1 : ℝ) ≤ (m + 1 : ℝ) := by exact_mod_cast Nat.succ_le_succ (Nat.zero_le m)
+  have hnorm : 0 ≤ ‖u‖ := norm_nonneg u
+  unfold rho
+  have hleft : Finset.univ.sup' Finset.univ_nonempty (fun i => -u i) ≤ (m + 1 : ℝ) * ‖u‖ := by
+    refine Finset.sup'_le _ _ fun i _ => ?_
+    have hi : |u i| ≤ ‖u‖ := by
+      simpa only [Real.norm_eq_abs] using norm_le_pi_norm u i
+    have hneg : -u i ≤ |u i| := neg_le_abs (u i)
     nlinarith
-  · nlinarith
+  have hright : ∑ i : Fin (m + 1), u i ≤ (m + 1 : ℝ) * ‖u‖ := by
+    calc ∑ i : Fin (m + 1), u i
+        ≤ ∑ i : Fin (m + 1), |u i| := Finset.sum_le_sum fun i _ => le_abs_self (u i)
+      _ ≤ ∑ _i : Fin (m + 1), ‖u‖ := Finset.sum_le_sum fun i _ => by
+          simpa only [Real.norm_eq_abs] using norm_le_pi_norm u i
+      _ = (m + 1 : ℝ) * ‖u‖ := by simp
+  have hmax : max (Finset.univ.sup' Finset.univ_nonempty (fun i => -u i))
+      (∑ i : Fin (m + 1), u i) ≤ (m + 1 : ℝ) * ‖u‖ := max_le hleft hright
+  have := mul_le_mul_of_nonneg_left hmax (by positivity : (0 : ℝ) ≤ (m + 2 : ℝ))
+  linarith
 
-private lemma muD_nonneg {m : ℕ} (v : Fin (m + 1) → ℝ) : 0 ≤ muD v :=
-  le_trans (abs_nonneg (v 0)) (abs_le_muD v 0)
+private lemma rho_pos_of_ne_zero {m : ℕ} {u : Fin (m + 1) → ℝ} (hu : u ≠ 0) :
+    0 < rho u := by
+  have hnorm : 0 < ‖u‖ := norm_pos_iff.mpr hu
+  have h := norm_le_rho u
+  have hm2 : (0 : ℝ) < (m + 2 : ℝ) := by positivity
+  have hm1 : (0 : ℝ) < (m + 1 : ℝ) := by positivity
+  nlinarith
 
-private lemma muD_eq_zero_iff {m : ℕ} (v : Fin (m + 1) → ℝ) : muD v = 0 ↔ v = 0 := by
-  constructor
-  · intro h
-    funext j
-    have h1 := abs_le_muD v j
-    rw [h] at h1
-    exact abs_nonpos_iff.mp h1
-  · rintro rfl
-    unfold muD
-    have hsup : Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (m + 1) => -(0 : Fin (m + 1) → ℝ) i) = 0 := by
-      apply le_antisymm
-      · exact Finset.sup'_le _ _ fun i _ => by simp
-      · exact le_trans (by simp) (Finset.le_sup' (fun i : Fin (m + 1) => -(0 : Fin (m + 1) → ℝ) i) (Finset.mem_univ 0))
-    simp
+private lemma rho_zero {m : ℕ} : rho (m := m) 0 = 0 := by
+  unfold rho
+  simp
 
-private lemma muD_smul {m : ℕ} {c : ℝ} (hc : 0 ≤ c) (v : Fin (m + 1) → ℝ) :
-    muD (c • v) = c * muD v := by
-  unfold muD
-  have hsum : ∑ i : Fin (m + 1), (c • v) i = c * ∑ i : Fin (m + 1), v i := by
-    simp [Pi.smul_apply, smul_eq_mul, Finset.mul_sum]
-  have hsup : Finset.univ.sup' Finset.univ_nonempty (fun i => -(c • v) i) =
-      c * Finset.univ.sup' Finset.univ_nonempty (fun i => -v i) := by
+private lemma rho_smul {m : ℕ} {c : ℝ} (hc : 0 ≤ c) (u : Fin (m + 1) → ℝ) :
+    rho (c • u) = c * rho u := by
+  unfold rho
+  have hsup : Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (m + 1) => -(c • u) i) =
+      c * Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (m + 1) => -u i) := by
     apply le_antisymm
     · refine Finset.sup'_le _ _ fun i _ => ?_
-      simp only [Pi.smul_apply, smul_eq_mul]
-      rw [show -(c * v i) = c * (-v i) by ring]
-      exact mul_le_mul_of_nonneg_left (Finset.le_sup' (fun j => -v j) (Finset.mem_univ i)) hc
-    · obtain ⟨i, _, hi⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j => -v j)
-      rw [hi]
-      have h1 : c * (-v i) = -(c • v) i := by simp [Pi.smul_apply, smul_eq_mul]
-      rw [h1]
-      exact Finset.le_sup' (fun j => -(c • v) j) (Finset.mem_univ i)
-  rw [hsum, hsup, ← mul_max_of_nonneg _ _ hc]
+      change -(c * u i) ≤ _
+      rw [← mul_neg]
+      exact mul_le_mul_of_nonneg_left
+        (Finset.le_sup' (f := fun j => -u j) (Finset.mem_univ i)) hc
+    · obtain ⟨i, _, hi⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j : Fin (m + 1) => -u j)
+      rw [hi, mul_neg]
+      exact Finset.le_sup' (f := fun j => -(c • u) j) (Finset.mem_univ i)
+  have hsum : ∑ i : Fin (m + 1), (c • u) i = c * ∑ i : Fin (m + 1), u i := by
+    simp [Finset.mul_sum]
+  rw [hsup, hsum, ← mul_max_of_nonneg _ _ hc]
   ring
 
--- ============================================================================
--- Section 2: Radial homeomorphism between centered cube and centered simplex
--- ============================================================================
+private def psi {m : ℕ} (u : Fin (m + 1) → ℝ) : Fin (m + 1) → ℝ :=
+  if u = 0 then 0 else (‖u‖ / rho u) • u
 
-private def fwdVec {m : ℕ} (w : Fin (m + 1) → ℝ) : Fin (m + 1) → ℝ :=
-  if muD w = 0 then 0 else (muI w / muD w) • w
+private def psiInv {m : ℕ} (w : Fin (m + 1) → ℝ) : Fin (m + 1) → ℝ :=
+  if w = 0 then 0 else (rho w / ‖w‖) • w
 
-private def bwdVec {m : ℕ} (v : Fin (m + 1) → ℝ) : Fin (m + 1) → ℝ :=
-  if muI v = 0 then 0 else (muD v / muI v) • v
+private lemma rho_psi {m : ℕ} (u : Fin (m + 1) → ℝ) : rho (psi u) = ‖u‖ := by
+  unfold psi
+  split_ifs with hu
+  · subst hu; simp [rho_zero]
+  · have hr : 0 < rho u := rho_pos_of_ne_zero hu
+    have hc : 0 ≤ ‖u‖ / rho u := div_nonneg (norm_nonneg u) hr.le
+    rw [rho_smul hc, div_mul_cancel₀ _ hr.ne']
 
-private lemma muD_fwdVec {m : ℕ} (w : Fin (m + 1) → ℝ) : muD (fwdVec w) = muI w := by
-  unfold fwdVec
-  by_cases h : muD w = 0
-  · rw [if_pos h]
-    have hw : w = 0 := (muD_eq_zero_iff w).mp h
-    rw [hw, (muD_eq_zero_iff 0).mpr rfl, (muI_eq_zero_iff 0).mpr rfl]
-  · rw [if_neg h]
-    have hc : 0 ≤ muI w / muD w := div_nonneg (muI_nonneg w) (muD_nonneg w)
-    rw [muD_smul hc, div_mul_cancel₀ _ h]
+private lemma norm_psiInv {m : ℕ} (w : Fin (m + 1) → ℝ) : ‖psiInv w‖ = rho w := by
+  unfold psiInv
+  split_ifs with hw
+  · subst hw; simp [rho_zero]
+  · have hn : 0 < ‖w‖ := norm_pos_iff.mpr hw
+    have hr : 0 ≤ rho w := rho_nonneg w
+    rw [norm_smul, Real.norm_of_nonneg (div_nonneg hr hn.le), div_mul_cancel₀ _ hn.ne']
 
-private lemma muI_bwdVec {m : ℕ} (v : Fin (m + 1) → ℝ) : muI (bwdVec v) = muD v := by
-  unfold bwdVec
-  by_cases h : muI v = 0
-  · rw [if_pos h]
-    have hv : v = 0 := (muI_eq_zero_iff v).mp h
-    rw [hv, (muI_eq_zero_iff 0).mpr rfl, (muD_eq_zero_iff 0).mpr rfl]
-  · rw [if_neg h]
-    have hc : 0 ≤ muD v / muI v := div_nonneg (muD_nonneg v) (muI_nonneg v)
-    rw [muI_smul hc, div_mul_cancel₀ _ h]
+private lemma norm_psi_le {m : ℕ} (u : Fin (m + 1) → ℝ) : ‖psi u‖ ≤ ‖u‖ := by
+  unfold psi
+  split_ifs with hu
+  · simp
+  · have hr : 0 < rho u := rho_pos_of_ne_zero hu
+    have hratio : ‖u‖ / rho u ≤ 1 := by
+      rw [div_le_one hr]
+      have h := norm_le_rho u
+      have hm1 : (0 : ℝ) ≤ (m + 1 : ℝ) := by positivity
+      nlinarith [rho_nonneg u, norm_nonneg u]
+    rw [norm_smul, Real.norm_of_nonneg (div_nonneg (norm_nonneg u) hr.le)]
+    exact mul_le_of_le_one_left (norm_nonneg u) hratio
 
-private lemma bwdVec_fwdVec {m : ℕ} (w : Fin (m + 1) → ℝ) : bwdVec (fwdVec w) = w := by
-  by_cases h : w = 0
-  · subst h
-    simp [fwdVec, bwdVec, (muD_eq_zero_iff 0).mpr rfl, (muI_eq_zero_iff 0).mpr rfl]
-  · have hD : muD w ≠ 0 := mt (muD_eq_zero_iff w).mp h
-    have hI : muI w ≠ 0 := mt (muI_eq_zero_iff w).mp h
-    have hc : 0 ≤ muI w / muD w := div_nonneg (muI_nonneg w) (muD_nonneg w)
-    have hIf : muI (fwdVec w) = (muI w / muD w) * muI w := by
-      unfold fwdVec
-      rw [if_neg hD, muI_smul hc]
-    have hIf_ne : muI (fwdVec w) ≠ 0 := by
-      rw [hIf]
-      exact mul_ne_zero (div_ne_zero hI hD) hI
-    unfold bwdVec
-    rw [if_neg hIf_ne, muD_fwdVec, hIf]
-    unfold fwdVec
-    rw [if_neg hD, smul_smul]
-    have h1 : muI w / (muI w / muD w * muI w) * (muI w / muD w) = 1 := by
-      field_simp
-    rw [h1, one_smul]
+private lemma psiInv_psi {m : ℕ} (u : Fin (m + 1) → ℝ) : psiInv (psi u) = u := by
+  by_cases hu : u = 0
+  · subst hu; simp [psi, psiInv]
+  · have hr : 0 < rho u := rho_pos_of_ne_zero hu
+    have hn : 0 < ‖u‖ := norm_pos_iff.mpr hu
+    have hpsi_ne : psi u ≠ 0 := by
+      intro h
+      have := rho_psi u
+      rw [h, rho_zero] at this
+      exact hn.ne' this.symm
+    have hnorm_psi : ‖psi u‖ = (‖u‖ / rho u) * ‖u‖ := by
+      simp only [psi, hu, ↓reduceIte, norm_smul, Real.norm_of_nonneg (div_nonneg hn.le hr.le)]
+    simp only [psiInv, hpsi_ne, ↓reduceIte, rho_psi, hnorm_psi]
+    simp only [psi, hu, ↓reduceIte, smul_smul]
+    have hfac : ‖u‖ / (‖u‖ / rho u * ‖u‖) * (‖u‖ / rho u) = 1 := by
+      field_simp [hn.ne', hr.ne']
+    rw [hfac, one_smul]
 
-private lemma fwdVec_bwdVec {m : ℕ} (v : Fin (m + 1) → ℝ) : fwdVec (bwdVec v) = v := by
-  by_cases h : v = 0
-  · subst h
-    simp [fwdVec, bwdVec, (muD_eq_zero_iff 0).mpr rfl, (muI_eq_zero_iff 0).mpr rfl]
-  · have hD : muD v ≠ 0 := mt (muD_eq_zero_iff v).mp h
-    have hI : muI v ≠ 0 := mt (muI_eq_zero_iff v).mp h
-    have hc : 0 ≤ muD v / muI v := div_nonneg (muD_nonneg v) (muI_nonneg v)
-    have hDb : muD (bwdVec v) = (muD v / muI v) * muD v := by
-      unfold bwdVec
-      rw [if_neg hI, muD_smul hc]
-    have hDb_ne : muD (bwdVec v) ≠ 0 := by
-      rw [hDb]
-      exact mul_ne_zero (div_ne_zero hD hI) hD
-    unfold fwdVec
-    rw [if_neg hDb_ne, muI_bwdVec, hDb]
-    unfold bwdVec
-    rw [if_neg hI, smul_smul]
-    have h1 : muD v / (muD v / muI v * muD v) * (muD v / muI v) = 1 := by
-      field_simp
-    rw [h1, one_smul]
+private lemma psi_psiInv {m : ℕ} (w : Fin (m + 1) → ℝ) : psi (psiInv w) = w := by
+  by_cases hw : w = 0
+  · subst hw; simp [psi, psiInv]
+  · have hr : 0 < rho w := rho_pos_of_ne_zero hw
+    have hn : 0 < ‖w‖ := norm_pos_iff.mpr hw
+    have hinv_ne : psiInv w ≠ 0 := by
+      intro h
+      have := norm_psiInv w
+      rw [h, norm_zero] at this
+      exact hr.ne this
+    have hrho_inv : rho (psiInv w) = (rho w / ‖w‖) * rho w := by
+      simp only [psiInv, hw, ↓reduceIte]
+      exact rho_smul (div_nonneg hr.le hn.le) w
+    simp only [psi, hinv_ne, ↓reduceIte, norm_psiInv, hrho_inv]
+    simp only [psiInv, hw, ↓reduceIte, smul_smul]
+    have hfac : rho w / (rho w / ‖w‖ * rho w) * (rho w / ‖w‖) = 1 := by
+      field_simp [hn.ne', hr.ne']
+    rw [hfac, one_smul]
 
-private lemma continuous_fwdVec {m : ℕ} : Continuous (fwdVec (m := m)) := by
+private lemma continuous_psi {m : ℕ} : Continuous (psi (m := m)) := by
+  rw [continuous_iff_continuousAt]
+  intro u
+  by_cases hu : u = 0
+  · subst hu
+    rw [Metric.continuousAt_iff]
+    intro ε hε
+    refine ⟨ε, hε, fun v hv => ?_⟩
+    simp only [psi, ↓reduceIte, dist_zero_right] at hv ⊢
+    exact lt_of_le_of_lt (norm_psi_le v) hv
+  · have hcont : ContinuousAt (fun v : Fin (m + 1) → ℝ => (‖v‖ / rho v) • v) u :=
+      (continuous_norm.continuousAt.div continuous_rho.continuousAt
+        (rho_pos_of_ne_zero hu).ne').smul continuous_id.continuousAt
+    refine hcont.congr ?_
+    filter_upwards [isOpen_ne.mem_nhds hu] with v hv
+    simp [psi, hv]
+
+private lemma continuous_psiInv {m : ℕ} : Continuous (psiInv (m := m)) := by
   rw [continuous_iff_continuousAt]
   intro w
-  by_cases hw : muD w = 0
-  · have hw0 : w = 0 := (muD_eq_zero_iff w).mp hw
-    subst hw0
-    have hval : fwdVec (0 : Fin (m + 1) → ℝ) = 0 := by
-      simp [fwdVec, (muD_eq_zero_iff 0).mpr rfl]
-    rw [ContinuousAt, hval, tendsto_pi_nhds]
-    intro j
-    have hbound : ∀ u : Fin (m + 1) → ℝ, |fwdVec u j| ≤ muI u := by
-      intro u
-      unfold fwdVec
-      by_cases hu : muD u = 0
-      · rw [if_pos hu]; simp [muI_nonneg u]
-      · rw [if_neg hu]
-        simp only [Pi.smul_apply, smul_eq_mul, abs_mul,
-          abs_of_nonneg (div_nonneg (muI_nonneg u) (muD_nonneg u))]
-        have hpos : 0 < muD u := lt_of_le_of_ne (muD_nonneg u) (Ne.symm hu)
-        calc muI u / muD u * |u j|
-            ≤ muI u / muD u * muD u :=
-              mul_le_mul_of_nonneg_left (abs_le_muD u j) (div_nonneg (muI_nonneg u) (muD_nonneg u))
-          _ = muI u := div_mul_cancel₀ _ hu
-    have hmu0 : muI (0 : Fin (m + 1) → ℝ) = 0 := (muI_eq_zero_iff 0).mpr rfl
-    have hmu_tend : Filter.Tendsto (muI (m := m)) (𝓝 0) (𝓝 0) := by
-      have hc : ContinuousAt (muI (m := m)) 0 := continuous_muI.continuousAt
-      rwa [ContinuousAt, hmu0] at hc
-    have hneg_tend : Filter.Tendsto (fun u => -muI (m := m) u) (𝓝 0) (𝓝 0) := by
-      simpa using hmu_tend.neg
-    exact tendsto_of_tendsto_of_tendsto_of_le_of_le hneg_tend hmu_tend
-      (fun u => neg_le_of_abs_le (hbound u)) (fun u => le_of_abs_le (hbound u))
-  · have hopen : IsOpen {u : Fin (m + 1) → ℝ | muD u ≠ 0} :=
-      isOpen_ne.preimage continuous_muD
-    have hcont : ContinuousAt (fun u : Fin (m + 1) → ℝ => (muI u / muD u) • u) w :=
-      ((continuous_muI.continuousAt.div continuous_muD.continuousAt hw).smul continuous_id.continuousAt)
+  by_cases hw : w = 0
+  · subst hw
+    rw [Metric.continuousAt_iff]
+    intro ε hε
+    have hC : (0 : ℝ) < (m + 1 : ℝ) * (m + 2 : ℝ) := by positivity
+    refine ⟨ε / ((m + 1 : ℝ) * (m + 2 : ℝ)), div_pos hε hC, fun v hv => ?_⟩
+    have h0 : psiInv (m := m) 0 = 0 := by simp [psiInv]
+    rw [h0, dist_zero_right, norm_psiInv]
+    rw [dist_zero_right] at hv
+    calc rho v ≤ (m + 1 : ℝ) * (m + 2 : ℝ) * ‖v‖ := rho_le_norm v
+      _ < (m + 1 : ℝ) * (m + 2 : ℝ) * (ε / ((m + 1 : ℝ) * (m + 2 : ℝ))) :=
+        mul_lt_mul_of_pos_left hv hC
+      _ = ε := mul_div_cancel₀ ε hC.ne'
+  · have hcont : ContinuousAt (fun v : Fin (m + 1) → ℝ => (rho v / ‖v‖) • v) w :=
+      (continuous_rho.continuousAt.div continuous_norm.continuousAt
+        (norm_pos_iff.mpr hw).ne').smul continuous_id.continuousAt
     refine hcont.congr ?_
-    filter_upwards [hopen.mem_nhds hw] with u hu
-    simp [fwdVec, hu]
+    filter_upwards [isOpen_ne.mem_nhds hw] with v hv
+    simp [psiInv, hv]
 
-private lemma continuous_bwdVec {m : ℕ} : Continuous (bwdVec (m := m)) := by
-  rw [continuous_iff_continuousAt]
-  intro v
-  by_cases hv : muI v = 0
-  · have hv0 : v = 0 := (muI_eq_zero_iff v).mp hv
-    subst hv0
-    have hval : bwdVec (0 : Fin (m + 1) → ℝ) = 0 := by
-      simp [bwdVec, (muI_eq_zero_iff 0).mpr rfl]
-    rw [ContinuousAt, hval, tendsto_pi_nhds]
-    intro j
-    have hbound : ∀ u : Fin (m + 1) → ℝ, |bwdVec u j| ≤ muD u / 2 := by
-      intro u
-      unfold bwdVec
-      by_cases hu : muI u = 0
-      · rw [if_pos hu]; simp; linarith [muD_nonneg u]
-      · rw [if_neg hu]
-        simp only [Pi.smul_apply, smul_eq_mul, abs_mul,
-          abs_of_nonneg (div_nonneg (muD_nonneg u) (muI_nonneg u))]
-        calc muD u / muI u * |u j|
-            ≤ muD u / muI u * (muI u / 2) :=
-              mul_le_mul_of_nonneg_left (abs_le_muI_div_two u j) (div_nonneg (muD_nonneg u) (muI_nonneg u))
-          _ = muD u / 2 := by field_simp
-    have hmu0 : muD (0 : Fin (m + 1) → ℝ) = 0 := (muD_eq_zero_iff 0).mpr rfl
-    have hmu_tend : Filter.Tendsto (fun u : Fin (m + 1) → ℝ => muD u / 2) (𝓝 0) (𝓝 0) := by
-      have hc : ContinuousAt (muD (m := m)) 0 := continuous_muD.continuousAt
-      rw [ContinuousAt, hmu0] at hc
-      simpa using hc.div_const 2
-    have hneg_tend : Filter.Tendsto (fun u : Fin (m + 1) → ℝ => -(muD u / 2)) (𝓝 0) (𝓝 0) := by
-      simpa using hmu_tend.neg
-    exact tendsto_of_tendsto_of_tendsto_of_le_of_le hneg_tend hmu_tend
-      (fun u => neg_le_of_abs_le (hbound u)) (fun u => le_of_abs_le (hbound u))
-  · have hopen : IsOpen {u : Fin (m + 1) → ℝ | muI u ≠ 0} :=
-      isOpen_ne.preimage continuous_muI
-    have hcont : ContinuousAt (fun u : Fin (m + 1) → ℝ => (muD u / muI u) • u) v :=
-      ((continuous_muD.continuousAt.div continuous_muI.continuousAt hv).smul continuous_id.continuousAt)
-    refine hcont.congr ?_
-    filter_upwards [hopen.mem_nhds hv] with u hu
-    simp [bwdVec, hu]
+private def toCentered {m : ℕ} (t : I^Fin (m + 1)) : Fin (m + 1) → ℝ :=
+  fun i => 2 * (t i : ℝ) - 1
 
--- ============================================================================
--- Section 3: Cube (Fin (m + 1)) ≃ₜ Delta (m + 1) preserving boundaries
--- ============================================================================
+private lemma norm_toCentered_le_one {m : ℕ} (t : I^Fin (m + 1)) : ‖toCentered t‖ ≤ 1 := by
+  rw [pi_norm_le_iff_of_nonneg zero_le_one]
+  intro i
+  rw [Real.norm_eq_abs, abs_le]
+  have h0 : (0 : ℝ) ≤ (t i : ℝ) := (t i).2.1
+  have h1 : (t i : ℝ) ≤ 1 := (t i).2.2
+  dsimp [toCentered]
+  constructor <;> linarith
 
-private def cubeToVec {m : ℕ} (x : Fin (m + 1) → I) : Fin (m + 1) → ℝ :=
-  fun i => (x i : ℝ) - 1 / 2
-
-private def deltaToVec {m : ℕ} (s : Delta (m + 1)) : Fin (m + 1) → ℝ :=
-  fun i => s.1 i.castSucc - 1 / ((m : ℝ) + 2)
-
-private def vecToDeltaFun {m : ℕ} (v : Fin (m + 1) → ℝ) : Fin (m + 2) → ℝ :=
-  Fin.lastCases (1 / ((m : ℝ) + 2) - ∑ i : Fin (m + 1), v i) (fun i => 1 / ((m : ℝ) + 2) + v i)
-
-private lemma muI_cubeToVec_le_one {m : ℕ} (x : Fin (m + 1) → I) :
-    muI (cubeToVec x) ≤ 1 := by
-  unfold muI cubeToVec
-  have hle : Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (m + 1) => |(x i : ℝ) - 1 / 2|) ≤ 1 / 2 := by
-    refine Finset.sup'_le _ _ fun i _ => ?_
-    have h0 : (0 : ℝ) ≤ x i := (x i).2.1
-    have h1 : (x i : ℝ) ≤ 1 := (x i).2.2
-    rw [abs_le]
-    constructor <;> linarith
-  linarith
-
-private lemma mem_boundary_iff_muI_eq_one {m : ℕ} (x : Fin (m + 1) → I) :
-    x ∈ Cube.boundary (Fin (m + 1)) ↔ muI (cubeToVec x) = 1 := by
+private lemma mem_boundary_iff_norm_toCentered {m : ℕ} (t : I^Fin (m + 1)) :
+    t ∈ Cube.boundary (Fin (m + 1)) ↔ ‖toCentered t‖ = 1 := by
+  change (∃ i : Fin (m + 1), t i = 0 ∨ t i = 1) ↔ ‖toCentered t‖ = 1
   constructor
   · rintro ⟨i, hi⟩
-    apply le_antisymm (muI_cubeToVec_le_one x)
-    have habs : |(cubeToVec x) i| = 1 / 2 := by
-      unfold cubeToVec
-      rcases hi with h0 | h1
-      · rw [h0]; norm_num
-      · rw [h1]; norm_num
-    have hle := abs_le_muI_div_two (cubeToVec x) i
+    apply le_antisymm (norm_toCentered_le_one t)
+    have hle : |toCentered t i| ≤ ‖toCentered t‖ := by
+      simpa only [Real.norm_eq_abs] using norm_le_pi_norm (toCentered t) i
+    rcases hi with h0 | h1
+    · have : toCentered t i = -1 := by simp [toCentered, h0]
+      rw [this, abs_neg, abs_one] at hle; exact hle
+    · have : toCentered t i = 1 := by simp [toCentered, h1]; ring
+      rw [this, abs_one] at hle; exact hle
+  · intro hnorm
+    by_contra hnb
+    have hnb' : ∀ i : Fin (m + 1), t i ≠ 0 ∧ t i ≠ 1 := fun i =>
+      not_or.mp (not_exists.mp hnb i)
+    have hlt : ∀ i : Fin (m + 1), ‖toCentered t i‖ < 1 := by
+      intro i
+      rw [Real.norm_eq_abs, abs_lt]
+      have h0 : (0 : ℝ) < (t i : ℝ) := lt_of_le_of_ne (t i).2.1 (fun h => (hnb' i).1 (Subtype.ext h.symm))
+      have h1 : (t i : ℝ) < 1 := lt_of_le_of_ne (t i).2.2 (fun h => (hnb' i).2 (Subtype.ext h))
+      dsimp [toCentered]
+      constructor <;> linarith
+    have hlt' : ‖toCentered t‖ < 1 := by
+      rw [pi_norm_lt_iff zero_lt_one]
+      exact hlt
     linarith
-  · intro h
-    obtain ⟨i, _, hi⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j => |cubeToVec x j|)
-    have habs : |(x i : ℝ) - 1 / 2| = 1 / 2 := by
-      unfold muI at h
-      rw [hi] at h
-      unfold cubeToVec at h
-      linarith
-    rcases eq_or_eq_neg_of_abs_eq habs with hpos | hneg
-    · exact ⟨i, Or.inr (Subtype.ext (by change (x i : ℝ) = 1; linarith))⟩
-    · exact ⟨i, Or.inl (Subtype.ext (by change (x i : ℝ) = 0; linarith))⟩
 
-private lemma vecToDeltaFun_mem {m : ℕ} {v : Fin (m + 1) → ℝ} (hv : muD v ≤ 1) :
-    vecToDeltaFun v ∈ stdSimplex ℝ (Fin (m + 2)) := by
-  have hm2 : (0 : ℝ) < (m : ℝ) + 2 := by positivity
-  unfold muD at hv
-  have hmax : max (∑ i : Fin (m + 1), v i) (Finset.univ.sup' Finset.univ_nonempty (fun i => -v i)) ≤
-      1 / ((m : ℝ) + 2) := by
-    rw [le_div_iff₀ hm2]
+private def fromCentered {m : ℕ} (u : Fin (m + 1) → ℝ) (hu : ‖u‖ ≤ 1) : I^Fin (m + 1) :=
+  fun i => ⟨(u i + 1) / 2, by
+    have hi : |u i| ≤ 1 := by
+      have := norm_le_pi_norm u i
+      rw [Real.norm_eq_abs] at this
+      exact this.trans hu
+    rw [abs_le] at hi
+    constructor <;> linarith⟩
+
+private def fromSimplex {m : ℕ} (y : Delta (m + 1)) : Fin (m + 1) → ℝ :=
+  fun i => y.val i.castSucc - 1 / (m + 2 : ℝ)
+
+private lemma rho_fromSimplex_le_one {m : ℕ} (y : Delta (m + 1)) :
+    rho (fromSimplex y) ≤ 1 := by
+  have hm2 : (0 : ℝ) < (m + 2 : ℝ) := by positivity
+  unfold rho
+  rw [← le_div_iff₀' hm2]
+  refine max_le ?_ ?_
+  · refine Finset.sup'_le _ _ fun i _ => ?_
+    dsimp [fromSimplex]
+    have hy : 0 ≤ y.val i.castSucc := y.property.1 i.castSucc
     linarith
-  constructor
-  · intro k
-    refine Fin.lastCases ?_ (fun i => ?_) k
-    · simp only [vecToDeltaFun, Fin.lastCases_last]
-      have := le_trans (le_max_left _ _) hmax
-      linarith
-    · simp only [vecToDeltaFun, Fin.lastCases_castSucc]
-      have := le_trans (Finset.le_sup' (fun j => -v j) (Finset.mem_univ i)) (le_trans (le_max_right _ _) hmax)
-      linarith
-  · rw [Fin.sum_univ_castSucc]
-    simp only [vecToDeltaFun, Fin.lastCases_castSucc, Fin.lastCases_last, Finset.sum_add_distrib,
-      Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-    field_simp
-    push_cast
-    ring
-
-private lemma muD_deltaToVec_le_one {m : ℕ} (s : Delta (m + 1)) :
-    muD (deltaToVec s) ≤ 1 := by
-  have hm2 : (0 : ℝ) < (m : ℝ) + 2 := by positivity
-  unfold muD deltaToVec
-  have hsum : ∑ i : Fin (m + 1), (s.1 i.castSucc - 1 / ((m : ℝ) + 2)) =
-      1 / ((m : ℝ) + 2) - s.1 (Fin.last (m + 1)) := by
-    have hs1 : (∑ i : Fin (m + 1), s.1 i.castSucc) + s.1 (Fin.last (m + 1)) = 1 := by
-      rw [← Fin.sum_univ_castSucc]
-      exact s.2.2
+  · have hsum : ∑ i : Fin (m + 1), y.val i.castSucc + y.val (Fin.last (m + 1)) = 1 := by
+      simpa only [Fin.sum_univ_castSucc] using y.property.2
+    have hlast : 0 ≤ y.val (Fin.last (m + 1)) := y.property.1 (Fin.last (m + 1))
+    dsimp [fromSimplex]
     rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-    have hcast : ((m + 1 : ℕ) : ℝ) = (m : ℝ) + 1 := by push_cast; ring
-    rw [hcast]
-    have hfrac : 1 - ((m : ℝ) + 1) * (1 / ((m : ℝ) + 2)) = 1 / ((m : ℝ) + 2) := by
-      field_simp; ring
+    have h1 : ((m + 1 : ℕ) : ℝ) * (1 / (m + 2 : ℝ)) + 1 / (m + 2 : ℝ) = 1 := by
+      push_cast
+      field_simp [hm2.ne']
+      ring
     linarith
-  have h1 : ∑ i : Fin (m + 1), (s.1 i.castSucc - 1 / ((m : ℝ) + 2)) ≤ 1 / ((m : ℝ) + 2) := by
-    rw [hsum]
-    linarith [s.2.1 (Fin.last (m + 1))]
-  have h2 : Finset.univ.sup' Finset.univ_nonempty (fun i : Fin (m + 1) => -(s.1 i.castSucc - 1 / ((m : ℝ) + 2))) ≤
-      1 / ((m : ℝ) + 2) := by
-    refine Finset.sup'_le _ _ fun i _ => ?_
-    linarith [s.2.1 i.castSucc]
-  have hmax : max _ _ ≤ 1 / ((m : ℝ) + 2) := max_le h1 h2
-  calc ((m : ℝ) + 2) * max _ _
-      ≤ ((m : ℝ) + 2) * (1 / ((m : ℝ) + 2)) := mul_le_mul_of_nonneg_left hmax hm2.le
-    _ = 1 := by field_simp
 
-private lemma exists_coord_zero_iff_muD_eq_one {m : ℕ} (s : Delta (m + 1)) :
-    (∃ j : Fin (m + 2), s.1 j = 0) ↔ muD (deltaToVec s) = 1 := by
-  have hm2 : (0 : ℝ) < (m : ℝ) + 2 := by positivity
-  have hsum : ∑ i : Fin (m + 1), deltaToVec s i = 1 / ((m : ℝ) + 2) - s.1 (Fin.last (m + 1)) := by
-    unfold deltaToVec
-    have hs1 : (∑ i : Fin (m + 1), s.1 i.castSucc) + s.1 (Fin.last (m + 1)) = 1 := by
-      rw [← Fin.sum_univ_castSucc]
-      exact s.2.2
-    rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-    have hcast : ((m + 1 : ℕ) : ℝ) = (m : ℝ) + 1 := by push_cast; ring
-    rw [hcast]
-    have hfrac : 1 - ((m : ℝ) + 1) * (1 / ((m : ℝ) + 2)) = 1 / ((m : ℝ) + 2) := by
-      field_simp; ring
-    linarith
+private def toSimplex {m : ℕ} (w : Fin (m + 1) → ℝ) (hw : rho w ≤ 1) : Delta (m + 1) :=
+  ⟨Fin.snoc (fun i : Fin (m + 1) => w i + 1 / (m + 2 : ℝ))
+      (1 / (m + 2 : ℝ) - ∑ i : Fin (m + 1), w i), by
+    have hm2 : (0 : ℝ) < (m + 2 : ℝ) := by positivity
+    constructor
+    · intro j
+      refine Fin.lastCases ?_ (fun i => ?_) j
+      · rw [Fin.snoc_last]
+        have h := rho_sum_le w
+        have h' : (m + 2 : ℝ) * (∑ i : Fin (m + 1), w i) ≤ 1 := h.trans hw
+        have : ∑ i : Fin (m + 1), w i ≤ 1 / (m + 2 : ℝ) := by
+          rw [le_div_iff₀' hm2]; exact h'
+        linarith
+      · rw [Fin.snoc_castSucc]
+        have h := rho_neg_le w i
+        have h' : (m + 2 : ℝ) * (-w i) ≤ 1 := h.trans hw
+        have : -w i ≤ 1 / (m + 2 : ℝ) := by
+          rw [le_div_iff₀' hm2]; exact h'
+        linarith
+    · rw [Fin.sum_univ_castSucc, Fin.snoc_last]
+      simp only [Fin.snoc_castSucc, Finset.sum_add_distrib, Finset.sum_const,
+        Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+      push_cast
+      field_simp [hm2.ne']
+      ring⟩
+
+private lemma toSimplex_zero_iff {m : ℕ} (w : Fin (m + 1) → ℝ) (hw : rho w ≤ 1) :
+    (∃ j : Fin (m + 2), (toSimplex w hw).val j = 0) ↔ rho w = 1 := by
+  have hm2 : (0 : ℝ) < (m + 2 : ℝ) := by positivity
   constructor
   · rintro ⟨j, hj⟩
-    apply le_antisymm (muD_deltaToVec_le_one s)
-    unfold muD
-    suffices hge : 1 / ((m : ℝ) + 2) ≤ max (∑ i : Fin (m + 1), deltaToVec s i)
-        (Finset.univ.sup' Finset.univ_nonempty (fun i => -deltaToVec s i)) by
-      calc (1 : ℝ) = ((m : ℝ) + 2) * (1 / ((m : ℝ) + 2)) := by field_simp
-        _ ≤ ((m : ℝ) + 2) * max _ _ := mul_le_mul_of_nonneg_left hge hm2.le
-    induction j using Fin.lastCases with
-    | last =>
-      rw [le_max_iff]; left; rw [hsum, hj, sub_zero]
-    | cast i =>
-      rw [le_max_iff]; right
-      refine le_trans ?_ (Finset.le_sup' (fun k => -deltaToVec s k) (Finset.mem_univ i))
-      simp [deltaToVec, hj]
-  · intro hmu
-    unfold muD at hmu
-    have hmax : max (∑ i : Fin (m + 1), deltaToVec s i)
-        (Finset.univ.sup' Finset.univ_nonempty (fun i => -deltaToVec s i)) = 1 / ((m : ℝ) + 2) := by
-      rw [eq_div_iff hm2.ne']
-      linarith
-    rcases max_choice (∑ i : Fin (m + 1), deltaToVec s i)
-        (Finset.univ.sup' Finset.univ_nonempty (fun i => -deltaToVec s i)) with h1 | h2
-    · rw [h1, hsum] at hmax
-      exact ⟨Fin.last (m + 1), by linarith⟩
-    · rw [h2] at hmax
-      obtain ⟨i, _, hi⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun k => -deltaToVec s k)
-      rw [hi] at hmax
+    apply le_antisymm hw
+    refine Fin.lastCases (fun h => ?_) (fun i h => ?_) j hj
+    · simp only [toSimplex, Fin.snoc_last] at h
+      have h1 : (m + 2 : ℝ) * (∑ i : Fin (m + 1), w i) = 1 := by
+        have : ∑ i : Fin (m + 1), w i = 1 / (m + 2 : ℝ) := by linarith
+        rw [this, mul_one_div_cancel hm2.ne']
+      linarith [rho_sum_le w]
+    · simp only [toSimplex, Fin.snoc_castSucc] at h
+      have h1 : (m + 2 : ℝ) * (-w i) = 1 := by
+        have : -w i = 1 / (m + 2 : ℝ) := by linarith
+        rw [this, mul_one_div_cancel hm2.ne']
+      linarith [rho_neg_le w i]
+  · intro hr
+    unfold rho at hr
+    rcases max_choice (Finset.univ.sup' Finset.univ_nonempty (fun i => -w i))
+        (∑ i : Fin (m + 1), w i) with hmax | hmax
+    · rw [hmax] at hr
+      obtain ⟨i, _, hi⟩ := Finset.exists_mem_eq_sup' Finset.univ_nonempty (fun j : Fin (m + 1) => -w j)
+      rw [hi] at hr
       refine ⟨i.castSucc, ?_⟩
-      unfold deltaToVec at hmax
+      simp only [toSimplex, Fin.snoc_castSucc]
+      have : -w i = 1 / (m + 2 : ℝ) := by
+        rw [eq_div_iff hm2.ne']; linarith
+      linarith
+    · rw [hmax] at hr
+      refine ⟨Fin.last (m + 1), ?_⟩
+      simp only [toSimplex, Fin.snoc_last]
+      have : ∑ i : Fin (m + 1), w i = 1 / (m + 2 : ℝ) := by
+        rw [eq_div_iff hm2.ne']; linarith
       linarith
 
-private lemma deltaToVec_vecToDeltaFun {m : ℕ} (v : Fin (m + 1) → ℝ)
-    (hv : vecToDeltaFun v ∈ stdSimplex ℝ (Fin (m + 2))) :
-    deltaToVec ⟨vecToDeltaFun v, hv⟩ = v := by
-  funext j
-  simp [deltaToVec, vecToDeltaFun]
+private lemma fromSimplex_toSimplex {m : ℕ} (w : Fin (m + 1) → ℝ) (hw : rho w ≤ 1) :
+    fromSimplex (toSimplex w hw) = w := by
+  ext i
+  simp only [fromSimplex, toSimplex, Fin.snoc_castSucc, add_sub_cancel_right]
 
-private lemma cubeToVec_mk {m : ℕ} (v : Fin (m + 1) → ℝ)
-    (hv : ∀ i, 0 ≤ 1 / 2 + v i ∧ 1 / 2 + v i ≤ 1) :
-    cubeToVec (fun i => (⟨1 / 2 + v i, hv i⟩ : I)) = v := by
-  funext j
-  simp [cubeToVec]
-
-private def cubeEquivDelta (m : ℕ) : (Fin (m + 1) → I) ≃ₜ Delta (m + 1) where
-  toFun x := ⟨vecToDeltaFun (fwdVec (cubeToVec x)), vecToDeltaFun_mem (by
-    rw [muD_fwdVec]; exact muI_cubeToVec_le_one x)⟩
-  invFun s := fun i => ⟨1 / 2 + bwdVec (deltaToVec s) i, by
-    have hle := abs_le_muI_div_two (bwdVec (deltaToVec s)) i
-    rw [muI_bwdVec] at hle
-    have h1 := muD_deltaToVec_le_one s
-    have habs : |bwdVec (deltaToVec s) i| ≤ 1 / 2 := by linarith
-    rw [abs_le] at habs
-    constructor <;> linarith⟩
-  left_inv x := by
-    funext i
-    apply Subtype.ext
-    dsimp only
-    rw [deltaToVec_vecToDeltaFun, bwdVec_fwdVec]
-    unfold cubeToVec
-    ring
-  right_inv s := by
-    apply Subtype.ext
-    funext k
-    dsimp only
-    rw [cubeToVec_mk, fwdVec_bwdVec]
-    refine Fin.lastCases ?_ (fun i => ?_) k
-    · simp only [vecToDeltaFun, Fin.lastCases_last, deltaToVec]
-      have hs1 : (∑ i : Fin (m + 1), s.1 i.castSucc) + s.1 (Fin.last (m + 1)) = 1 := by
-        rw [← Fin.sum_univ_castSucc]
-        exact s.2.2
-      rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
-      have hcast : ((m + 1 : ℕ) : ℝ) = (m : ℝ) + 1 := by push_cast; ring
-      rw [hcast]
-      have hm2 : (0 : ℝ) < (m : ℝ) + 2 := by positivity
-      have hfrac : 1 / ((m : ℝ) + 2) + ((m : ℝ) + 1) * (1 / ((m : ℝ) + 2)) = 1 := by
-        field_simp; ring
-      linarith
-    · simp [vecToDeltaFun, deltaToVec]
-  continuous_toFun := by
-    refine Continuous.subtype_mk ?_ _
-    refine continuous_pi fun k => ?_
-    have hcube : Continuous (cubeToVec (m := m)) :=
-      continuous_pi fun i => (continuous_subtype_val.comp (continuous_apply i)).sub continuous_const
-    have hcomp : Continuous (fun x : Fin (m + 1) → I => fwdVec (cubeToVec x)) :=
-      continuous_fwdVec.comp hcube
-    refine Fin.lastCases ?_ (fun i => ?_) k
-    · simp only [vecToDeltaFun, Fin.lastCases_last]
-      exact continuous_const.sub (continuous_finsetSum Finset.univ fun i _ =>
-        (continuous_apply i).comp hcomp)
-    · simp only [vecToDeltaFun, Fin.lastCases_castSucc]
-      exact continuous_const.add ((continuous_apply i).comp hcomp)
-  continuous_invFun := by
-    refine continuous_pi fun i => Continuous.subtype_mk ?_ _
-    have hdelta : Continuous (deltaToVec (m := m)) :=
-      continuous_pi fun j => ((continuous_apply j.castSucc).comp continuous_subtype_val).sub continuous_const
-    exact continuous_const.add ((continuous_apply i).comp (continuous_bwdVec.comp hdelta))
-
-private lemma cubeEquivDelta_boundary_iff {m : ℕ} (x : Fin (m + 1) → I) :
-    x ∈ Cube.boundary (Fin (m + 1)) ↔ ∃ j : Fin (m + 2), (cubeEquivDelta m x).1 j = 0 := by
-  rw [mem_boundary_iff_muI_eq_one, exists_coord_zero_iff_muD_eq_one]
-  have hdv : deltaToVec (cubeEquivDelta m x) = fwdVec (cubeToVec x) := by
-    funext j
-    simp [deltaToVec, cubeEquivDelta, vecToDeltaFun]
-  rw [hdv, muD_fwdVec]
-
--- ============================================================================
--- Section 4: Face factorization in Delta (m + 1)
--- ============================================================================
-
-private lemma stdSimplex_map_succAbove_self {m : ℕ} (j : Fin (m + 2)) (t : Delta m) :
-    (stdSimplex.map (Fin.succAboveOrderEmb j) t).1 j = 0 := by
-  classical
-  change FunOnFinite.linearMap ℝ ℝ (Fin.succAboveOrderEmb j) t.1 j = 0
-  rw [FunOnFinite.linearMap_apply_apply]
-  have hempty : Finset.univ.filter (fun i : Fin (m + 1) => Fin.succAboveOrderEmb j i = j) = ∅ := by
+private def cubeToSimplex {m : ℕ} : (I^Fin (m + 1)) ≃ₜ Delta (m + 1) where
+  toFun t := toSimplex (psi (toCentered t)) (by rw [rho_psi]; exact norm_toCentered_le_one t)
+  invFun y := fromCentered (psiInv (fromSimplex y)) (by rw [norm_psiInv]; exact rho_fromSimplex_le_one y)
+  left_inv t := by
     ext i
-    simp [Fin.succAbove_ne]
-  rw [hempty, Finset.sum_empty]
-
-private lemma stdSimplex_map_succAbove_eq {m : ℕ} (j : Fin (m + 2)) (s : Delta (m + 1))
-    (hj : s.1 j = 0) (t : Delta m) (ht : ∀ i, t.1 i = s.1 (j.succAbove i)) :
-    stdSimplex.map (Fin.succAboveOrderEmb j) t = s := by
-  classical
-  apply Subtype.ext
-  funext k
-  by_cases hk : k = j
-  · subst hk
-    rw [stdSimplex_map_succAbove_self, hj]
-  · obtain ⟨i0, hi0⟩ := Fin.exists_succAbove_eq hk
-    change FunOnFinite.linearMap ℝ ℝ (Fin.succAboveOrderEmb j) t.1 k = s.1 k
-    rw [FunOnFinite.linearMap_apply_apply]
-    have hfilt : Finset.univ.filter (fun i : Fin (m + 1) => Fin.succAboveOrderEmb j i = k) = {i0} := by
+    change (psiInv (fromSimplex (toSimplex (psi (toCentered t)) _)) i + 1) / 2 = (t i : ℝ)
+    rw [fromSimplex_toSimplex, psiInv_psi]
+    dsimp [toCentered]
+    ring
+  right_inv y := by
+    apply Subtype.ext
+    ext j
+    have hcenter : toCentered (fromCentered (psiInv (fromSimplex y))
+        (by rw [norm_psiInv]; exact rho_fromSimplex_le_one y)) = psiInv (fromSimplex y) := by
       ext i
-      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton,
-        Fin.succAboveOrderEmb_apply]
-      constructor
-      · intro hi
-        exact Fin.succAbove_right_injective (hi.trans hi0.symm)
-      · rintro rfl; exact hi0
-    rw [hfilt, Finset.sum_singleton, ht i0, hi0]
+      simp only [toCentered, fromCentered]
+      ring
+    simp only [toSimplex, hcenter, psi_psiInv]
+    refine Fin.lastCases ?_ (fun i => ?_) j
+    · rw [Fin.snoc_last]
+      dsimp [fromSimplex]
+      have hsum : ∑ i : Fin (m + 1), y.val i.castSucc + y.val (Fin.last (m + 1)) = 1 := by
+        simpa only [Fin.sum_univ_castSucc] using y.property.2
+      have hm2 : (0 : ℝ) < (m + 2 : ℝ) := by positivity
+      rw [Finset.sum_sub_distrib, Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+      have h1 : ((m + 1 : ℕ) : ℝ) * (1 / (m + 2 : ℝ)) + 1 / (m + 2 : ℝ) = 1 := by
+        push_cast; field_simp [hm2.ne']; ring
+      linarith
+    · rw [Fin.snoc_castSucc]
+      dsimp [fromSimplex]
+      ring
+  continuous_toFun := by
+    have hpsi : Continuous fun t : I^Fin (m + 1) => psi (toCentered t) :=
+      continuous_psi.comp (continuous_pi fun i =>
+        (continuous_const.mul (continuous_subtype_val.comp (continuous_apply i))).sub continuous_const)
+    refine Continuous.subtype_mk (continuous_pi fun j => ?_) _
+    refine Fin.lastCases ?_ (fun i => ?_) j
+    · simp only [Fin.snoc_last]
+      exact continuous_const.sub (continuous_finsetSum Finset.univ fun i _ =>
+        (continuous_apply i).comp hpsi)
+    · simp only [Fin.snoc_castSucc]
+      exact ((continuous_apply i).comp hpsi).add continuous_const
+  continuous_invFun := by
+    have hinv : Continuous fun y : Delta (m + 1) => psiInv (fromSimplex y) :=
+      continuous_psiInv.comp (continuous_pi fun i =>
+        ((continuous_apply i.castSucc).comp continuous_subtype_val).sub continuous_const)
+    refine continuous_pi fun i => Continuous.subtype_mk ?_ _
+    exact (((continuous_apply i).comp hinv).add continuous_const).div_const 2
+
+private lemma cubeToSimplex_boundary {m : ℕ} (t : I^Fin (m + 1)) :
+    t ∈ Cube.boundary (Fin (m + 1)) ↔ ∃ j : Fin (m + 2), (cubeToSimplex t).val j = 0 := by
+  rw [mem_boundary_iff_norm_toCentered, ← rho_psi (toCentered t)]
+  exact (toSimplex_zero_iff (psi (toCentered t))
+    (by rw [rho_psi]; exact norm_toCentered_le_one t)).symm
+
+private lemma map_succAbove_apply_self {m : ℕ} (j : Fin (m + 2)) (s : Delta m) :
+    (stdSimplex.map (Fin.succAboveOrderEmb j).toOrderHom s).val j = 0 := by
+  change FunOnFinite.linearMap ℝ ℝ (Fin.succAboveOrderEmb j) s.val j = 0
+  rw [FunOnFinite.linearMap_apply_apply]
+  apply Finset.sum_eq_zero
+  intro k hk
+  simp only [Finset.mem_filter, Finset.mem_univ, true_and, Fin.succAboveOrderEmb_apply] at hk
+  exact absurd hk (j.succAbove_ne k)
+
+private lemma map_succAbove_eq {m : ℕ} (y : Delta (m + 1)) (j : Fin (m + 2)) (hj : y.val j = 0) :
+    ∃ s : Delta m, stdSimplex.map (Fin.succAboveOrderEmb j).toOrderHom s = y := by
+  refine ⟨⟨fun k => y.val (j.succAbove k), fun k => y.property.1 _, ?_⟩, ?_⟩
+  · have hsum := Fin.sum_univ_succAbove y.val j
+    rw [y.property.2, hj, zero_add] at hsum
+    exact hsum.symm
+  · apply Subtype.ext
+    ext i
+    change FunOnFinite.linearMap ℝ ℝ (Fin.succAboveOrderEmb j) (fun k => y.val (j.succAbove k)) i = y.val i
+    rw [FunOnFinite.linearMap_apply_apply]
+    by_cases hij : i = j
+    · subst hij
+      rw [hj]
+      apply Finset.sum_eq_zero
+      intro k hk
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, Fin.succAboveOrderEmb_apply] at hk
+      exact absurd hk (i.succAbove_ne k)
+    · obtain ⟨k, rfl⟩ := Fin.exists_succAbove_eq hij
+      have hfilt : Finset.univ.filter (fun x : Fin (m + 1) => Fin.succAboveOrderEmb j x = j.succAbove k) = {k} := by
+        ext x
+        simp only [Finset.mem_filter, Finset.mem_univ, true_and, Finset.mem_singleton,
+          Fin.succAboveOrderEmb_apply]
+        exact j.succAbove_right_injective.eq_iff
+      rw [hfilt, Finset.sum_singleton]
+
+private lemma map_const_zero {m : ℕ} (s : Delta m) :
+    stdSimplex.map (⟨fun _ : Fin (m + 1) => (0 : Fin 1), fun _ _ _ => le_rfl⟩ : Fin (m + 1) →o Fin 1) s =
+      ⟨fun _ => 1, fun _ => zero_le_one, by simp⟩ := by
+  apply Subtype.ext
+  ext i
+  rw [Fin.eq_zero i]
+  change FunOnFinite.linearMap ℝ ℝ (fun _ : Fin (m + 1) => (0 : Fin 1)) s.val 0 = 1
+  rw [FunOnFinite.linearMap_apply_apply]
+  simpa using s.property.2
 
 end
 
-end OMA.R_mo_106971_R1_H1_R1
+end OMA.P_mo_106971_R1_H1_R1_H2
 
-theorem OMA.solution :
-    OMA.R_mo_106971_R1_H1_R1.H2 := by
-  open OMA.S_mo_106971 OMA.R_mo_106971_R1_H1_R1 in
-  open scoped Topology unitInterval BigOperators in
-  let : TopologicalSpace TOP := OMA.S_mo_106971.instTopologicalSpaceTOP
+theorem OMA.solution : OMA.R_mo_106971_R1_H1_R1.H2 := by
+  classical
+  let _ : TopologicalSpace OMA.S_mo_106971.TOP := OMA.S_mo_106971.instTopologicalSpaceTOP
   unfold OMA.R_mo_106971_R1_H1_R1.H2
   dsimp only
   intro n hn f
   rcases Nat.exists_eq_succ_of_ne_zero (by omega : n ≠ 0) with ⟨m, rfl⟩
-  let r : Cells → Cells → Prop := fun a b =>
-    ∃ (p k : ℕ) (φ : Fin (p + 1) →o Fin (k + 1)) (u : Family k) (t : Delta p),
-      a = ⟨p, ⟨fun s => u (stdSimplex.map φ s), u.continuous.comp (stdSimplex.continuous_map φ)⟩, t⟩ ∧
-      b = ⟨k, u, stdSimplex.map φ t⟩
-  let T := Quot r
-  let ev : C(T, TOP) := ⟨Quot.lift (fun c : Cells => c.2.1 c.2.2) (by
-    rintro _ _ ⟨_, _, _, _, _, rfl, rfl⟩
-    rfl),
-    continuous_quot_lift _ (continuous_sigma fun _ => continuous_sigma fun u => u.continuous)⟩
-  let pt0 : Delta 0 := ⟨fun _ => 1, fun _ => zero_le_one, by simp⟩
-  let u0 : Family 0 := ContinuousMap.const _ (Homeomorph.refl E)
-  let y0 : T := Quot.mk r ⟨0, u0, pt0⟩
-  let e : (Fin (m + 1) → I) ≃ₜ Delta (m + 1) := cubeEquivDelta m
-  let u : Family (m + 1) := f.val.comp ⟨e.symm, e.symm.continuous⟩
-  let gVal : C(Fin (m + 1) → I, T) :=
-    ⟨fun x => Quot.mk r ⟨m + 1, u, e x⟩,
-      continuous_quot_mk.comp (continuous_sigmaMk.comp (continuous_sigmaMk.comp e.continuous))⟩
-  have hg_bdry : ∀ x ∈ Cube.boundary (Fin (m + 1)), gVal x = y0 := by
-    intro x hx
-    obtain ⟨j, hj⟩ := (cubeEquivDelta_boundary_iff x).mp hx
-    let φ : Fin (m + 1) →o Fin (m + 2) := (Fin.succAboveOrderEmb j).toOrderHom
-    let t : Delta m := ⟨fun i => (e x).1 (j.succAbove i),
-      fun i => (e x).2.1 _,
-      by
-        have hsum := Fin.sum_univ_succAbove (fun k : Fin (m + 2) => (e x).1 k) j
-        have htot : ∑ k : Fin (m + 2), (e x).1 k = 1 := (e x).2.2
-        linarith⟩
-    have hmap_t : stdSimplex.map φ t = e x :=
-      stdSimplex_map_succAbove_eq j (e x) hj t (fun _ => rfl)
-    let um : Family m := ⟨fun s => u (stdSimplex.map φ s), u.continuous.comp (stdSimplex.continuous_map φ)⟩
-    have hrel1 : r ⟨m, um, t⟩ ⟨m + 1, u, e x⟩ := by
-      refine ⟨m, m + 1, φ, u, t, rfl, ?_⟩
-      rw [hmap_t]
-    have hum_const : um = ContinuousMap.const (Delta m) (Homeomorph.refl E) := by
+  let φ : (I^Fin (m + 1)) ≃ₜ OMA.S_mo_106971.Delta (m + 1) :=
+    OMA.P_mo_106971_R1_H1_R1_H2.cubeToSimplex
+  let u : OMA.S_mo_106971.Family (m + 1) := f.val.comp ⟨φ.symm, φ.symm.continuous⟩
+  let r : OMA.S_mo_106971.Cells → OMA.S_mo_106971.Cells → Prop := fun a b =>
+    ∃ (m' k : ℕ) (f' : Fin (m' + 1) →o Fin (k + 1)) (u' : OMA.S_mo_106971.Family k)
+      (t : OMA.S_mo_106971.Delta m'),
+      a = ⟨m', ⟨fun s => u' (stdSimplex.map f' s), u'.continuous.comp (stdSimplex.continuous_map f')⟩, t⟩ ∧
+      b = ⟨k, u', stdSimplex.map f' t⟩
+  let y0 : Quot r := Quot.mk r ⟨0, ContinuousMap.const _ (Homeomorph.refl OMA.S_mo_106971.E),
+    ⟨fun _ => 1, fun _ => zero_le_one, by simp⟩⟩
+  let gMap : C(I^Fin (m + 1), Quot r) :=
+    ⟨fun t => Quot.mk r ⟨m + 1, u, φ t⟩,
+      continuous_quot_mk.comp (continuous_sigmaMk.comp
+        ((continuous_sigmaMk (i := u)).comp φ.continuous))⟩
+  have hgBd : ∀ t ∈ Cube.boundary (Fin (m + 1)), gMap t = y0 := by
+    intro t ht
+    obtain ⟨j, hj⟩ := (OMA.P_mo_106971_R1_H1_R1_H2.cubeToSimplex_boundary t).mp ht
+    obtain ⟨s, hs⟩ := OMA.P_mo_106971_R1_H1_R1_H2.map_succAbove_eq (φ t) j hj
+    let face : Fin (m + 1) →o Fin (m + 2) := (Fin.succAboveOrderEmb j).toOrderHom
+    let uFace : OMA.S_mo_106971.Family m :=
+      ⟨fun z => u (stdSimplex.map face z), u.continuous.comp (stdSimplex.continuous_map face)⟩
+    have hstep1 : Quot.mk r ⟨m + 1, u, φ t⟩ = Quot.mk r ⟨m, uFace, s⟩ := by
+      rw [← hs]
+      exact (Quot.sound ⟨m, m + 1, face, u, s, rfl, rfl⟩).symm
+    have huFace : uFace = ContinuousMap.const _ (Homeomorph.refl OMA.S_mo_106971.E) := by
       apply ContinuousMap.ext
-      intro s
-      change f.val (e.symm (stdSimplex.map φ s)) = Homeomorph.refl E
-      have hzero : (stdSimplex.map φ s).1 j = 0 := stdSimplex_map_succAbove_self j s
-      have hbd : e.symm (stdSimplex.map φ s) ∈ Cube.boundary (Fin (m + 1)) := by
-        rw [cubeEquivDelta_boundary_iff]
+      intro z
+      have hz0 : (stdSimplex.map face z).val j = 0 :=
+        OMA.P_mo_106971_R1_H1_R1_H2.map_succAbove_apply_self j z
+      have hbd : φ.symm (stdSimplex.map face z) ∈ Cube.boundary (Fin (m + 1)) := by
+        rw [OMA.P_mo_106971_R1_H1_R1_H2.cubeToSimplex_boundary]
         refine ⟨j, ?_⟩
-        simpa [e] using hzero
-      exact f.property _ hbd
-    let ψ : Fin (m + 1) →o Fin 1 := ⟨fun _ => 0, fun _ _ _ => le_refl _⟩
-    have hmap_pt0 : stdSimplex.map ψ t = pt0 := by
-      apply Subtype.ext
-      funext z
-      have hz : z = 0 := Subsingleton.elim z 0
-      subst hz
-      have hsum : ∑ i : Fin 1, (stdSimplex.map ψ t).1 i = 1 := (stdSimplex.map ψ t).2.2
-      simpa [pt0] using hsum
-    have hrel2 : r ⟨m, um, t⟩ ⟨0, u0, pt0⟩ := by
-      refine ⟨m, 0, ψ, u0, t, ?_, ?_⟩
-      · congr 1
-        rw [hum_const]
-        rfl
-      · rw [hmap_pt0]
-    exact (Quot.sound hrel1).symm.trans (Quot.sound hrel2)
-  refine ⟨⟨gVal, hg_bdry⟩, ?_⟩
-  have heq : ev.comp gVal = f.val := by
-    apply ContinuousMap.ext
-    intro x
-    change f.val (e.symm (e x)) = f.val x
-    rw [e.symm_apply_apply]
+        change (φ (φ.symm (stdSimplex.map face z))).val j = 0
+        simpa only [Homeomorph.apply_symm_apply] using hz0
+      exact GenLoop.boundary f _ hbd
+    let c0 : Fin (m + 1) →o Fin 1 := ⟨fun _ => 0, fun _ _ _ => le_rfl⟩
+    have hstep2 : Quot.mk r ⟨m, uFace, s⟩ = y0 := by
+      rw [huFace]
+      have hrel : r ⟨m, ContinuousMap.const _ (Homeomorph.refl OMA.S_mo_106971.E), s⟩
+          ⟨0, ContinuousMap.const _ (Homeomorph.refl OMA.S_mo_106971.E),
+            ⟨fun _ => 1, fun _ => zero_le_one, by simp⟩⟩ := by
+        refine ⟨m, 0, c0, ContinuousMap.const _ (Homeomorph.refl OMA.S_mo_106971.E), s, ?_, ?_⟩
+        · exact congrArg (fun u' : OMA.S_mo_106971.Family m =>
+            (⟨m, u', s⟩ : OMA.S_mo_106971.Cells)) (ContinuousMap.ext fun _ => rfl)
+        · rw [OMA.P_mo_106971_R1_H1_R1_H2.map_const_zero]
+      exact Quot.sound hrel
+    exact hstep1.trans hstep2
+  refine ⟨⟨gMap, hgBd⟩, ?_⟩
+  have heq :
+      (⟨Quot.lift (fun c : OMA.S_mo_106971.Cells => c.2.1 c.2.2) (by
+        rintro _ _ ⟨_, _, _, _, _, rfl, rfl⟩
+        rfl),
+        continuous_quot_lift _ (continuous_sigma fun _ => continuous_sigma fun u' => u'.continuous)⟩ :
+        C(Quot r, OMA.S_mo_106971.TOP)).comp gMap = f.val :=
+    ContinuousMap.ext fun t => congrArg f.val (φ.symm_apply_apply t)
   rw [heq]
-  exact ContinuousMap.HomotopicRel.refl _
+  exact ContinuousMap.HomotopicRel.refl f.val
