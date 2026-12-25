@@ -1,567 +1,500 @@
 import OMAStatements.S_mo_35616
+import Mathlib
 
-open OMA.S_mo_35616
+open MeasureTheory ProbabilityTheory Filter Topology OMA.S_mo_35616
 
-namespace OMA.P35616
+namespace OMA_Helpers
 
-open MeasureTheory ProbabilityTheory Filter Topology
+lemma levy_exists (μ : ℕ → Measure ℝ) [∀ i, IsProbabilityMeasure (μ i)] (f : ℝ → ℂ)
+    (hf : ContinuousAt f 0) (h : ∀ t, Tendsto (fun n ↦ charFun (μ n) t) atTop (𝓝 (f t))) :
+    ∃ (ν : Measure ℝ) (_ : IsProbabilityMeasure ν), ∀ t, charFun ν t = f t := by
+  have ht := isTightMeasureSet_of_tendsto_charFun hf h
+  let M : ℕ → ProbabilityMeasure ℝ := fun n => ⟨μ n, inferInstance⟩
+  have hc : IsCompact (closure (Set.range M)) := by
+    apply isCompact_closure_of_isTightMeasureSet
+    convert ht using 1
+    ext x
+    constructor
+    · rintro ⟨_, ⟨n, rfl⟩, rfl⟩
+      exact ⟨n, rfl⟩
+    · rintro ⟨n, rfl⟩
+      exact ⟨_, ⟨n, rfl⟩, rfl⟩
+  let U := Filter.hyperfilter ℕ
+  have hU : (U : Filter ℕ) ≤ atTop := Nat.hyperfilter_le_atTop
+  obtain ⟨ν, -, hν⟩ := hc.ultrafilter_le_nhds (U.map M) (by
+    refine le_trans ?_ (monotone_principal subset_closure)
+    simp)
+  have hν' : Tendsto M U (𝓝 ν) := hν
+  refine ⟨ν, inferInstance, fun t => ?_⟩
+  rw [ProbabilityMeasure.tendsto_iff_forall_integral_rclike_tendsto ℂ] at hν'
+  have h2 := hν' (BoundedContinuousFunction.innerProbChar t)
+  simp_rw [← charFun_eq_integral_innerProbChar] at h2
+  exact tendsto_nhds_unique h2 ((h t).mono_left hU)
 
-/-! ### Small deviations of the characteristic function -/
+lemma pow_exists (μ : Measure ℝ) [IsProbabilityMeasure μ] (k : ℕ) :
+    ∃ (ν : Measure ℝ) (_ : IsProbabilityMeasure ν), ∀ t, charFun ν t = charFun μ t ^ k := by
+  induction k with
+  | zero => exact ⟨Measure.dirac 0, inferInstance, fun t => by simp⟩
+  | succ k ih =>
+    obtain ⟨ν, _, h⟩ := ih
+    exact ⟨ν ∗ μ, inferInstance, fun t => by rw [charFun_conv, h, pow_succ]⟩
 
-theorem expo_zero {α : ℝ} (hα : 0 < α) (c : ℂ) : expo α c 0 = 0 := by
-  simp [expo, Real.zero_rpow hα.ne']
+lemma expo_cont (α : ℝ) (hα : 0 < α) (c : ℂ) : ContinuousAt (expo α c) 0 := by
+  have h0 : expo α c 0 = 0 := by simp [expo, Real.zero_rpow hα.ne']
+  rw [ContinuousAt, h0, tendsto_zero_iff_norm_tendsto_zero]
+  have : (fun t => ‖expo α c t‖) = fun t => |t| ^ α * ‖c‖ := by
+    ext t
+    unfold expo
+    split_ifs with h
+    · rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (by positivity), abs_of_nonneg h]
+    · push Not at h
+      have : 0 ≤ -t := by linarith
+      rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (by positivity), abs_of_neg h]
+      simp
+  rw [this]
+  have h1 : ContinuousAt (fun t : ℝ => |t| ^ α * ‖c‖) 0 :=
+    (continuous_abs.continuousAt.rpow_const (Or.inr hα.le)).mul_const _
+  simpa [ContinuousAt, Real.zero_rpow hα.ne'] using h1
 
-theorem expo_neg {α : ℝ} (c : ℂ) {t : ℝ} (ht : 0 < t) : expo α c (-t) = (starRingEnd ℂ) (expo α c t) := by
-  have h : ¬ 0 ≤ -t := by linarith
-  rw [expo, expo, if_neg h, if_pos ht.le, neg_neg, map_mul, Complex.conj_ofReal]
-
-theorem expo_cont {α : ℝ} (hα : 0 < α) (c : ℂ) : ContinuousAt (expo α c) 0 := by
-  have h1 : Tendsto (fun t : ℝ => |t| ^ α * ‖c‖) (𝓝 0) (𝓝 0) := by
-    have h2 : Continuous (fun t : ℝ => |t| ^ α * ‖c‖) :=
-      ((continuous_abs).rpow_const (fun _ => Or.inr hα.le)).mul continuous_const
-    have h3 := h2.tendsto 0
-    simpa [Real.zero_rpow hα.ne'] using h3
-  unfold ContinuousAt
-  rw [expo_zero hα]
-  refine squeeze_zero_norm (fun t => ?_) h1
-  unfold expo
-  split_ifs with h
-  · rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.rpow_nonneg h _), abs_of_nonneg h]
-  · have h0 : 0 ≤ -t := by linarith
-    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (Real.rpow_nonneg h0 _), abs_of_neg (by linarith), RCLike.norm_conj]
-
-theorem scale_pos {α : ℝ} (hα : 0 < α) {a : ℝ} (ha : 0 < a) :
-    Tendsto (fun n : ℕ => (n : ℝ) ^ (-(1 / α)) * a) atTop (𝓝[>] 0) := by
-  rw [tendsto_nhdsWithin_iff]
-  constructor
-  · have h := ((tendsto_rpow_neg_atTop (one_div_pos.2 hα)).comp tendsto_natCast_atTop_atTop).mul_const a
-    rw [zero_mul] at h
-    exact h
-  · filter_upwards [eventually_gt_atTop 0] with n hn
-    have h : (0 : ℝ) < n := by exact_mod_cast hn
-    exact mul_pos (Real.rpow_pos_of_pos h _) ha
-
-theorem scale_rpow {α : ℝ} (hα : 0 < α) {a : ℝ} (ha : 0 < a) {n : ℕ} (hn : 0 < n) :
-    (n : ℝ) * ((n : ℝ) ^ (-(1 / α)) * a) ^ α = a ^ α := by
-  have h : (0 : ℝ) < n := by exact_mod_cast hn
-  rw [Real.mul_rpow (Real.rpow_nonneg h.le _) ha.le, ← Real.rpow_mul h.le]
-  have e : -(1 / α) * α = -1 := by field_simp
-  rw [e, Real.rpow_neg_one, ← mul_assoc, mul_inv_cancel₀ h.ne', one_mul]
-
-theorem dev_pos {α : ℝ} {c : ℂ} {μ : Measure ℝ} (hα : 0 < α) (h : Attracted α c μ) {a : ℝ} (ha : 0 < a) :
-    Tendsto (fun n : ℕ => (n : ℂ) * (1 - charFun μ ((n : ℝ) ^ (-(1 / α)) * a))) atTop (𝓝 (expo α c a)) := by
-  have h1 := (h.comp (scale_pos hα ha)).const_mul (((a ^ α : ℝ) : ℂ))
-  rw [show expo α c a = ((a ^ α : ℝ) : ℂ) * c by rw [expo, if_pos ha.le]]
+lemma key_pos (α : ℝ) (hα : 0 < α) (c : ℂ) (μ : Measure ℝ) (hA : Attracted α c μ)
+    (t : ℝ) (ht : 0 < t) :
+    Tendsto (fun n : ℕ => (n : ℂ) * (charFun μ ((n : ℝ) ^ (-(1 / α)) * t) - 1)) atTop
+      (𝓝 (-(((t ^ α : ℝ) : ℂ) * c))) := by
+  have hu : Tendsto (fun n : ℕ => (n : ℝ) ^ (-(1 / α)) * t) atTop (𝓝[>] 0) := by
+    rw [tendsto_nhdsWithin_iff]
+    constructor
+    · have := ((tendsto_rpow_neg_atTop (y := 1 / α) (by positivity)).comp
+        tendsto_natCast_atTop_atTop).mul_const t
+      simpa using this
+    · filter_upwards [eventually_gt_atTop 0] with n hn
+      have : (0 : ℝ) < n := by exact_mod_cast hn
+      exact mul_pos (Real.rpow_pos_of_pos this _) ht
+  have h1 := ((Tendsto.comp hA hu).const_mul ((t ^ α : ℝ) : ℂ)).neg
   refine h1.congr' ?_
   filter_upwards [eventually_gt_atTop 0] with n hn
-  have h2 := scale_rpow hα ha hn
-  have hp : (0 : ℝ) < n := by exact_mod_cast hn
-  have h3 : (((n : ℝ) ^ (-(1 / α)) * a) ^ α : ℝ) ≠ 0 :=
-    (Real.rpow_pos_of_pos (mul_pos (Real.rpow_pos_of_pos hp _) ha) _).ne'
-  have h4 : ((((n : ℝ) ^ (-(1 / α)) * a) ^ α : ℝ) : ℂ) ≠ 0 := by exact_mod_cast h3
-  rw [← h2]
-  simp only [Function.comp_apply]
-  rw [Complex.ofReal_mul (n : ℝ), Complex.ofReal_natCast]
+  have hn' : (0 : ℝ) < n := by exact_mod_cast hn
+  have e : ((n : ℝ) ^ (-(1 / α)) * t) ^ α = t ^ α / n := by
+    rw [Real.mul_rpow (by positivity) ht.le, ← Real.rpow_mul hn'.le]
+    have : -(1 / α) * α = -1 := by field_simp
+    rw [this, Real.rpow_neg_one]
+    field_simp
+  simp only [Function.comp]
+  rw [e]
+  have h3 : ((t ^ α : ℝ) : ℂ) ≠ 0 := by
+    exact_mod_cast (Real.rpow_pos_of_pos ht α).ne'
+  have h4 : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
+  rw [Complex.ofReal_div, Complex.ofReal_natCast]
   field_simp
+  ring
 
-theorem dev {α : ℝ} {c : ℂ} {μ : Measure ℝ} [IsProbabilityMeasure μ] (hα : 0 < α) (h : Attracted α c μ) (a : ℝ) :
-    Tendsto (fun n : ℕ => (n : ℂ) * (1 - charFun μ ((n : ℝ) ^ (-(1 / α)) * a))) atTop (𝓝 (expo α c a)) := by
-  rcases lt_trichotomy a 0 with ha | ha | ha
-  · have h1 := dev_pos hα h (neg_pos.2 ha)
+lemma key_all (α : ℝ) (hα : 0 < α) (c : ℂ) (μ : Measure ℝ) [IsProbabilityMeasure μ]
+    (hA : Attracted α c μ) (t : ℝ) :
+    Tendsto (fun n : ℕ => (n : ℂ) * (charFun μ ((n : ℝ) ^ (-(1 / α)) * t) - 1)) atTop
+      (𝓝 (-expo α c t)) := by
+  rcases lt_trichotomy t 0 with h | h | h
+  · have h1 := key_pos α hα c μ hA (-t) (by linarith)
     have h2 := (Complex.continuous_conj.tendsto _).comp h1
-    rw [← expo_neg c (neg_pos.2 ha), neg_neg] at h2
-    refine h2.congr (fun n => ?_)
-    simp only [Function.comp_apply]
-    rw [map_mul, map_sub, map_one, Complex.conj_natCast, ← charFun_neg, mul_neg, neg_neg]
-  · subst ha
-    rw [expo_zero hα]
-    have e : ∀ n : ℕ, (n : ℂ) * (1 - charFun μ ((n : ℝ) ^ (-(1 / α)) * 0)) = 0 := by
-      intro n
-      rw [mul_zero, charFun_zero]
-      simp
-    simp only [e]
-    exact tendsto_const_nhds
-  · exact dev_pos hα h ha
+    have e : -expo α c t = (starRingEnd ℂ) (-(((((-t) ^ α : ℝ)) : ℂ) * c)) := by
+      simp only [expo, if_neg (not_le.2 h), map_neg, map_mul, Complex.conj_ofReal]
+    rw [e]
+    refine h2.congr fun n => ?_
+    simp only [Function.comp, map_mul, map_sub, map_one, Complex.conj_natCast]
+    rw [← charFun_neg]
+    simp
+  · subst h
+    simp [expo, Real.zero_rpow hα.ne']
+  · have h1 := key_pos α hα c μ hA t h
+    simpa only [expo, if_pos h.le] using h1
 
-/-- powers of the characteristic function with exponents proportional to n -/
-theorem pow_lim {α : ℝ} {c : ℂ} {μ : Measure ℝ} [IsProbabilityMeasure μ] (hα : 0 < α) (h : Attracted α c μ) (a : ℝ)
-    (k : ℕ → ℕ) {τ : ℝ} (hk : Tendsto (fun n => (k n : ℝ) / n) atTop (𝓝 τ)) :
-    Tendsto (fun n : ℕ => charFun μ ((n : ℝ) ^ (-(1 / α)) * a) ^ k n) atTop
-      (𝓝 (Complex.exp (-((τ : ℂ) * expo α c a)))) := by
-  let g : ℕ → ℂ := fun n => charFun μ ((n : ℝ) ^ (-(1 / α)) * a) - 1
-  have h1 : Tendsto (fun n : ℕ => (n : ℂ) * g n) atTop (𝓝 (-expo α c a)) := by
-    refine (dev hα h a).neg.congr (fun n => ?_)
-    simp only [g]
-    ring
+lemma key_pow (α : ℝ) (hα : 0 < α) (c : ℂ) (μ : Measure ℝ) [IsProbabilityMeasure μ]
+    (hA : Attracted α c μ) (t : ℝ) (N : ℕ → ℕ) (s : ℝ)
+    (hN : Tendsto (fun n : ℕ => (N n : ℝ) / n) atTop (𝓝 s)) :
+    Tendsto (fun n : ℕ => charFun μ ((n : ℝ) ^ (-(1 / α)) * t) ^ N n) atTop
+      (𝓝 (Complex.exp (-((s : ℂ) * expo α c t)))) := by
+  have h1 := key_all α hα c μ hA t
   have h2 := Complex.tendsto_nat_mul_log_one_add_of_tendsto h1
-  have h3 : Tendsto (fun n => (((k n : ℝ) / n : ℝ) : ℂ)) atTop (𝓝 (τ : ℂ)) := (Complex.continuous_ofReal.tendsto _).comp hk
+  have h3 : Tendsto (fun n : ℕ => ((N n / n : ℝ) : ℂ)) atTop (𝓝 (s : ℂ)) :=
+    (Complex.continuous_ofReal.tendsto _).comp hN
   have h4 := (Complex.continuous_exp.tendsto _).comp (h3.mul h2)
-  have h5 : Tendsto g atTop (𝓝 0) := by
-    have h6 : Tendsto (fun n : ℕ => ((n : ℂ))⁻¹) atTop (𝓝 0) := tendsto_inv_atTop_nhds_zero_nat
-    have h7 := h6.mul h1
-    rw [zero_mul] at h7
-    refine h7.congr' ?_
-    filter_upwards [eventually_gt_atTop 0] with n hn
-    have h8 : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
-    rw [← mul_assoc, inv_mul_cancel₀ h8, one_mul]
   rw [mul_neg] at h4
   refine h4.congr' ?_
-  have h9 : ∀ᶠ n in atTop, g n ≠ -1 := h5.eventually_ne (by norm_num)
-  filter_upwards [eventually_gt_atTop 0, h9] with n hn hg
-  have h8 : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
-  have h10 : 1 + g n ≠ 0 := by
-    intro h11
-    apply hg
-    linear_combination h11
-  have h12 : 1 + g n = charFun μ ((n : ℝ) ^ (-(1 / α)) * a) := by
-    simp only [g]
-    ring
-  simp only [Function.comp_apply]
-  rw [← h12]
-  have h13 : (((k n : ℝ) / n : ℝ) : ℂ) * ((n : ℂ) * Complex.log (1 + g n)) = (k n : ℂ) * Complex.log (1 + g n) := by
-    push_cast
+  have h5 : Tendsto (fun n : ℕ => charFun μ ((n : ℝ) ^ (-(1 / α)) * t) - 1) atTop (𝓝 0) := by
+    have h6 := h1.mul (tendsto_inv_atTop_nhds_zero_nat (𝕜 := ℂ))
+    rw [mul_zero] at h6
+    refine h6.congr' ?_
+    filter_upwards [eventually_gt_atTop 0] with n hn
+    have h4 : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
     field_simp
-  rw [h13, Complex.exp_nat_mul, Complex.exp_log h10]
+  filter_upwards [eventually_gt_atTop 0, h5.eventually_ne (show (0 : ℂ) ≠ -1 by simp)] with n hn hne
+  have h4 : (n : ℂ) ≠ 0 := by exact_mod_cast hn.ne'
+  have h7 : charFun μ ((n : ℝ) ^ (-(1 / α)) * t) ≠ 0 := by
+    intro h; apply hne; rw [h]; simp
+  simp only [Function.comp, add_sub_cancel]
+  rw [Complex.ofReal_div, Complex.ofReal_natCast, Complex.ofReal_natCast, ← mul_assoc,
+    div_mul_cancel₀ _ h4, Complex.exp_nat_mul, Complex.exp_log h7]
 
-/-! ### Independent sums -/
+lemma weights (φ : ℝ → ℂ) (h0 : φ 0 = 1) (p : ℕ → ℕ) (hp : Monotone p) (θ : ℕ → ℝ) (m : ℕ) :
+    ∃ w : ℕ → ℝ, (∀ x : ℕ → ℝ, ∑ j ∈ Finset.range m, θ j * ∑ k ∈ Finset.Ico (p j) (p (j + 1)), x k
+      = ∑ k ∈ Finset.range (p m), w k * x k) ∧
+      ∏ k ∈ Finset.range (p m), φ (w k) = ∏ j ∈ Finset.range m, φ (θ j) ^ (p (j + 1) - p j) := by
+  induction m with
+  | zero => exact ⟨0, by simp, by simp [h0]⟩
+  | succ m ih =>
+    obtain ⟨w, h1, h2⟩ := ih
+    refine ⟨fun k => if k < p m then w k else θ m, fun x => ?_, ?_⟩
+    · rw [Finset.sum_range_succ, h1, ← Finset.sum_range_add_sum_Ico _ (hp (Nat.le_succ m)),
+        Finset.mul_sum]
+      congr 1
+      · exact Finset.sum_congr rfl fun k hk => by simp only [if_pos (Finset.mem_range.1 hk)]
+      · exact Finset.sum_congr rfl fun k hk => by
+          simp only [if_neg (not_lt.2 (Finset.mem_Ico.1 hk).1)]
+    · rw [Finset.prod_range_succ, ← h2, ← Finset.prod_range_mul_prod_Ico _ (hp (Nat.le_succ m))]
+      congr 1
+      · exact Finset.prod_congr rfl fun k hk => by simp only [if_pos (Finset.mem_range.1 hk)]
+      · rw [Finset.prod_congr rfl (g := fun _ => φ (θ m)) fun k hk => by
+          simp only [if_neg (not_lt.2 (Finset.mem_Ico.1 hk).1)]]
+        simp
 
-theorem char_sum {Ω : Type} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {X : ℕ → Ω → ℝ} {μ : Measure ℝ}
-    (hX : iIndepFun X P) (hL : ∀ i, HasLaw (X i) μ P) (s : Finset ℕ) (a : ℕ → ℝ) (t : ℝ) :
-    charFun (P.map (fun ω => ∑ k ∈ s, a k * X k ω)) t = ∏ k ∈ s, charFun μ (a k * t) := by
-  have h1 : iIndepFun (fun k ω => a k * X k ω) P := hX.comp (fun k x => a k * x) (fun k => measurable_const_mul (a k))
-  have h2 : ∀ k, AEMeasurable (fun ω => a k * X k ω) P := fun k => (hL k).aemeasurable.const_mul (a k)
-  rw [(h1.restrict _).charFun_map_fun_finsetSum_eq_prod (X := fun k ω => a k * X k ω) (fun k _ => h2 k), Finset.prod_apply]
-  refine Finset.prod_congr rfl (fun k _ => ?_)
-  rw [charFun_map_mul_comp (hL k).aemeasurable, (hL k).map_eq]
+lemma lin_char {Ω : Type} [MeasurableSpace Ω] (P : Measure Ω) [IsProbabilityMeasure P]
+    (X : ℕ → Ω → ℝ) (μ : Measure ℝ) (hX : iIndepFun X P) (hL : ∀ i, HasLaw (X i) μ P)
+    (w : ℕ → ℝ) (s : Finset ℕ) (t : ℝ) :
+    charFun (P.map fun ω => ∑ k ∈ s, w k * X k ω) t = ∏ k ∈ s, charFun μ (w k * t) := by
+  have hm : ∀ i, AEMeasurable (X i) P := fun i => (hL i).aemeasurable
+  have h1 : iIndepFun (fun i ω => w i * X i ω) P :=
+    hX.comp (fun i x => w i * x) (fun i => by fun_prop)
+  rw [(h1.restrict _).charFun_map_fun_finsetSum_eq_prod (fun i _ => (hm i).const_mul _),
+    Finset.prod_apply]
+  refine Finset.prod_congr rfl fun k _ => ?_
+  rw [charFun_map_mul_comp (hm k), (hL k).map_eq]
 
-theorem char_norm {Ω : Type} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {X : ℕ → Ω → ℝ} {μ : Measure ℝ}
-    (hX : iIndepFun X P) (hL : ∀ i, HasLaw (X i) μ P) (r t : ℝ) (n : ℕ) :
-    charFun (P.map (fun ω => r * ∑ k ∈ Finset.range n, X k ω)) t = charFun μ (r * t) ^ n := by
-  have h := char_sum hX hL (Finset.range n) (fun _ => r) t
-  rw [Finset.prod_const, Finset.card_range] at h
-  rw [← h]
-  simp only [Finset.mul_sum]
-
-theorem char_lim {Ω : Type} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {X : ℕ → Ω → ℝ} {μ : Measure ℝ}
-    [IsProbabilityMeasure μ] {α : ℝ} {c : ℂ} (hα : 0 < α) (h : Attracted α c μ)
-    (hX : iIndepFun X P) (hL : ∀ i, HasLaw (X i) μ P) (t : ℝ) :
-    Tendsto (fun n : ℕ => charFun (P.map (fun ω => (n : ℝ) ^ (-(1 / α)) * ∑ k ∈ Finset.range n, X k ω)) t) atTop
-      (𝓝 (Complex.exp (-expo α c t))) := by
-  have h1 : Tendsto (fun n : ℕ => (n : ℝ) / n) atTop (𝓝 1) := by
+lemma part1 (α : ℝ) (c : ℂ) (μ : Measure ℝ) [IsProbabilityMeasure μ] (hα : 0 < α)
+    (hA : Attracted α c μ) :
+      ∃ (ν : Measure ℝ) (_ : IsProbabilityMeasure ν), (∀ t, charFun ν t = Complex.exp (-expo α c t)) ∧
+        ∀ (Ω : Type) [MeasurableSpace Ω] (P : Measure Ω) [IsProbabilityMeasure P] (X : ℕ → Ω → ℝ),
+          iIndepFun X P → (∀ i, HasLaw (X i) μ P) →
+          TendstoInDistribution (fun (n : ℕ) ω => (n : ℝ) ^ (-(1 / α)) * ∑ k ∈ Finset.range n, X k ω) atTop
+            (id : ℝ → ℝ) (fun _ => P) ν ∧
+          ∀ τ : ℕ → ℝ, Monotone τ → 0 ≤ τ 0 → ∀ (θ : ℕ → ℝ) (m : ℕ),
+            Tendsto (fun n : ℕ => ∫ ω, Complex.exp (((∑ j ∈ Finset.range m, θ j * ((n : ℝ) ^ (-(1 / α)) *
+                ∑ k ∈ Finset.Ico ⌊τ j * n⌋₊ ⌊τ (j + 1) * n⌋₊, X k ω) : ℝ) : ℂ) * Complex.I) ∂P) atTop
+              (𝓝 (∏ j ∈ Finset.range m, Complex.exp (-(((τ (j + 1) - τ j : ℝ) : ℂ) * expo α c (θ j))))) := by
+  have hone : Tendsto (fun n : ℕ => (n : ℝ) / n) atTop (𝓝 1) := by
     refine tendsto_const_nhds.congr' ?_
     filter_upwards [eventually_gt_atTop 0] with n hn
-    have h8 : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
-    rw [div_self h8]
-  have h2 := pow_lim hα h t (fun n => n) h1
-  rw [Complex.ofReal_one, one_mul] at h2
-  exact h2.congr (fun n => (char_norm hX hL _ t n).symm)
-
-theorem sum_meas {Ω : Type} [MeasurableSpace Ω] {P : Measure Ω} {X : ℕ → Ω → ℝ} {μ : Measure ℝ}
-    (hL : ∀ i, HasLaw (X i) μ P) (r : ℝ) (n : ℕ) : AEMeasurable (fun ω => r * ∑ k ∈ Finset.range n, X k ω) P :=
-  (Finset.aemeasurable_fun_sum _ (fun k _ => (hL k).aemeasurable)).const_mul r
-
-/-- the stable law exists -/
-theorem exists_stable {μ : Measure ℝ} [IsProbabilityMeasure μ] {α : ℝ} {c : ℂ} (hα : 0 < α) (h : Attracted α c μ) :
-    ∃ (ν : Measure ℝ) (_ : IsProbabilityMeasure ν), ∀ t, charFun ν t = Complex.exp (-expo α c t) := by
-  obtain ⟨Ω, _, P, X, -, hL, hX, hP⟩ := exists_iid ℕ μ
-  let L : ℕ → ProbabilityMeasure ℝ := fun n =>
-    ⟨P.map (fun ω => (n : ℝ) ^ (-(1 / α)) * ∑ k ∈ Finset.range n, X k ω), Measure.isProbabilityMeasure_map (sum_meas hL _ n)⟩
-  have h1 : ∀ t, Tendsto (fun n => charFun (L n : Measure ℝ) t) atTop (𝓝 (Complex.exp (-expo α c t))) :=
-    fun t => char_lim hα h hX hL t
-  have hc : ContinuousAt (fun t => Complex.exp (-expo α c t)) 0 :=
-    Complex.continuous_exp.continuousAt.comp (expo_cont hα c).neg
-  have h2 : IsTightMeasureSet (Set.range fun n => (L n : Measure ℝ)) := isTightMeasureSet_of_tendsto_charFun hc h1
-  have h3 : IsTightMeasureSet {((ρ : ProbabilityMeasure ℝ) : Measure ℝ) | ρ ∈ Set.range L} := by
-    refine h2.subset ?_
-    rintro _ ⟨ρ, ⟨n, rfl⟩, rfl⟩
-    exact ⟨n, rfl⟩
-  have h4 := isCompact_closure_of_isTightMeasureSet h3
-  obtain ⟨ν, -, h5⟩ := h4.exists_mapClusterPt (f := atTop) (u := L)
-    (tendsto_principal.2 (Eventually.of_forall fun n => subset_closure ⟨n, rfl⟩))
-  obtain ⟨U, hU, h6⟩ := mapClusterPt_iff_ultrafilter.1 h5
-  refine ⟨ν, ν.2, fun t => ?_⟩
-  have h7 := (ProbabilityMeasure.tendsto_iff_forall_integral_rclike_tendsto ℂ).1 h6 (BoundedContinuousFunction.innerProbChar t)
-  simp_rw [← charFun_eq_integral_innerProbChar] at h7
-  exact tendsto_nhds_unique h7 ((h1 t).mono_left hU)
-
-/-- a linear combination of block sums is a linear combination of the variables -/
-theorem blocks {N : ℕ → ℕ} (hN : Monotone N) (b : ℕ → ℝ) (m : ℕ) :
-    ∃ a : ℕ → ℝ, (∀ x : ℕ → ℝ, ∑ j ∈ Finset.range m, b j * ∑ k ∈ Finset.Ico (N j) (N (j + 1)), x k =
-        ∑ k ∈ Finset.Ico (N 0) (N m), a k * x k) ∧
-      ∀ g : ℝ → ℂ, ∏ k ∈ Finset.Ico (N 0) (N m), g (a k) = ∏ j ∈ Finset.range m, g (b j) ^ (N (j + 1) - N j) := by
-  induction m with
-  | zero => exact ⟨fun _ => 0, by simp, by simp⟩
-  | succ m ih =>
-    obtain ⟨a, h1, h2⟩ := ih
-    have l1 : ∀ k ∈ Finset.Ico (N 0) (N m), (if k < N m then a k else b m) = a k := fun k hk =>
-      if_pos (Finset.mem_Ico.1 hk).2
-    have l2 : ∀ k ∈ Finset.Ico (N m) (N (m + 1)), (if k < N m then a k else b m) = b m := fun k hk =>
-      if_neg (not_lt.2 (Finset.mem_Ico.1 hk).1)
-    refine ⟨fun k => if k < N m then a k else b m, fun x => ?_, fun g => ?_⟩
-    · rw [Finset.sum_range_succ, h1, ← Finset.sum_Ico_consecutive _ (hN (Nat.zero_le m)) (hN (Nat.le_succ m)), Finset.mul_sum]
+    have : (n : ℝ) ≠ 0 := by exact_mod_cast hn.ne'
+    field_simp
+  have hk : ∀ t, Tendsto (fun n : ℕ => charFun μ ((n : ℝ) ^ (-(1 / α)) * t) ^ n) atTop
+      (𝓝 (Complex.exp (-expo α c t))) := fun t => by
+    simpa using key_pow α hα c μ hA t (fun n => n) 1 hone
+  obtain ⟨ν, hν, hc⟩ : ∃ (ν : Measure ℝ) (_ : IsProbabilityMeasure ν),
+      ∀ t, charFun ν t = Complex.exp (-expo α c t) := by
+    choose ρ hρ hρc using fun n : ℕ => pow_exists μ n
+    have : ∀ n : ℕ, IsProbabilityMeasure ((ρ n).map (fun x => (n : ℝ) ^ (-(1 / α)) * x)) :=
+      fun n => Measure.isProbabilityMeasure_map (by fun_prop)
+    refine levy_exists (fun n : ℕ => (ρ n).map (fun x => (n : ℝ) ^ (-(1 / α)) * x)) _ ?_ ?_
+    · exact Complex.continuous_exp.continuousAt.comp (expo_cont α hα c).neg
+    · intro t
+      simp only [charFun_map_mul, hρc]
+      exact hk t
+  refine ⟨ν, hν, hc, ?_⟩
+  intro Ω _ P _ X hX hL
+  have hm : ∀ i, AEMeasurable (X i) P := fun i => (hL i).aemeasurable
+  refine ⟨⟨fun n => (Finset.aemeasurable_fun_sum _ fun i _ => hm i).const_mul _, by fun_prop, ?_⟩, ?_⟩
+  · refine ProbabilityMeasure.tendsto_iff_tendsto_charFun.2 fun t => ?_
+    simp only [ProbabilityMeasure.coe_mk, Measure.map_id, hc]
+    refine (hk t).congr fun n => ?_
+    have := lin_char P X μ hX hL (fun _ => (n : ℝ) ^ (-(1 / α))) (Finset.range n) t
+    simp only [← Finset.mul_sum, Finset.prod_const, Finset.card_range] at this
+    exact this.symm
+  · intro τ hτ h0 θ m
+    have hτ0 : ∀ j, 0 ≤ τ j := fun j => h0.trans (hτ (Nat.zero_le j))
+    have hp : ∀ n : ℕ, Monotone fun j => ⌊τ j * n⌋₊ := fun n i j hij =>
+      Nat.floor_mono (mul_le_mul_of_nonneg_right (hτ hij) (Nat.cast_nonneg n))
+    have e : ∀ n : ℕ, ∫ ω, Complex.exp (((∑ j ∈ Finset.range m, θ j * ((n : ℝ) ^ (-(1 / α)) *
+                ∑ k ∈ Finset.Ico ⌊τ j * n⌋₊ ⌊τ (j + 1) * n⌋₊, X k ω) : ℝ) : ℂ) * Complex.I) ∂P =
+        ∏ j ∈ Finset.range m, charFun μ ((n : ℝ) ^ (-(1 / α)) * θ j) ^
+          (⌊τ (j + 1) * n⌋₊ - ⌊τ j * n⌋₊) := by
+      intro n
+      obtain ⟨w, h1, h2⟩ := weights (charFun μ) (by simp) _ (hp n)
+        (fun j => (n : ℝ) ^ (-(1 / α)) * θ j) m
+      have h3 := lin_char P X μ hX hL w (Finset.range ⌊τ m * n⌋₊) 1
+      simp only [mul_one] at h3
+      rw [← h2, ← h3, charFun_apply_real, integral_map (by fun_prop) (by fun_prop)]
       congr 1
-      · exact Finset.sum_congr rfl (fun k hk => by beta_reduce; rw [l1 k hk])
-      · exact Finset.sum_congr rfl (fun k hk => by beta_reduce; rw [l2 k hk])
-    · rw [Finset.prod_range_succ, ← h2, ← Finset.prod_Ico_consecutive _ (hN (Nat.zero_le m)) (hN (Nat.le_succ m))]
-      congr 1
-      · exact Finset.prod_congr rfl (fun k hk => by beta_reduce; rw [l1 k hk])
-      · have e : ∀ k ∈ Finset.Ico (N m) (N (m + 1)), g (if k < N m then a k else b m) = g (b m) := fun k hk => by
-          rw [l2 k hk]
-        exact (Finset.prod_congr rfl e).trans (by rw [Finset.prod_const, Nat.card_Ico])
-
-theorem fdd {Ω : Type} [MeasurableSpace Ω] {P : Measure Ω} [IsProbabilityMeasure P] {X : ℕ → Ω → ℝ} {μ : Measure ℝ}
-    [IsProbabilityMeasure μ] {α : ℝ} {c : ℂ} (hα : 0 < α) (h : Attracted α c μ)
-    (hX : iIndepFun X P) (hL : ∀ i, HasLaw (X i) μ P) {τ : ℕ → ℝ} (hτ : Monotone τ) (h0 : 0 ≤ τ 0) (θ : ℕ → ℝ) (m : ℕ) :
-    Tendsto (fun n : ℕ => ∫ ω, Complex.exp (((∑ j ∈ Finset.range m, θ j * ((n : ℝ) ^ (-(1 / α)) *
-        ∑ k ∈ Finset.Ico ⌊τ j * n⌋₊ ⌊τ (j + 1) * n⌋₊, X k ω) : ℝ) : ℂ) * Complex.I) ∂P) atTop
-      (𝓝 (∏ j ∈ Finset.range m, Complex.exp (-(((τ (j + 1) - τ j : ℝ) : ℂ) * expo α c (θ j))))) := by
-  have hpos : ∀ j, 0 ≤ τ j := fun j => h0.trans (hτ (Nat.zero_le j))
-  have hN : ∀ n : ℕ, Monotone fun j => ⌊τ j * n⌋₊ := fun n i j hij =>
-    Nat.floor_mono (mul_le_mul_of_nonneg_right (hτ hij) (Nat.cast_nonneg n))
-  have key : ∀ n : ℕ, ∫ ω, Complex.exp (((∑ j ∈ Finset.range m, θ j * ((n : ℝ) ^ (-(1 / α)) *
-        ∑ k ∈ Finset.Ico ⌊τ j * n⌋₊ ⌊τ (j + 1) * n⌋₊, X k ω) : ℝ) : ℂ) * Complex.I) ∂P =
-      ∏ j ∈ Finset.range m, charFun μ ((n : ℝ) ^ (-(1 / α)) * θ j) ^ (⌊τ (j + 1) * n⌋₊ - ⌊τ j * n⌋₊) := by
-    intro n
-    obtain ⟨a, h1, h2⟩ := blocks (hN n) (fun j => (n : ℝ) ^ (-(1 / α)) * θ j) m
-    have h3 := char_sum hX hL (Finset.Ico ⌊τ 0 * n⌋₊ ⌊τ m * n⌋₊) a 1
-    simp only [mul_one] at h3
-    rw [h2 (charFun μ)] at h3
-    rw [← h3, charFun_apply_real, integral_map]
-    · refine integral_congr_ae (Eventually.of_forall fun ω => ?_)
-      have h4 := h1 (fun k => X k ω)
-      beta_reduce at h4 ⊢
-      rw [← h4]
-      congr 2
-      rw [Complex.ofReal_one, one_mul]
-      congr 1
-      refine Finset.sum_congr rfl (fun j _ => ?_)
+      ext ω
+      rw [← h1]
+      simp only [Complex.ofReal_one, one_mul]
+      congr 4
+      ext j
       ring
-    · exact Finset.aemeasurable_fun_sum _ (fun k _ => (hL k).aemeasurable.const_mul (a k))
-    · exact Continuous.aestronglyMeasurable (by fun_prop)
-  simp only [key]
-  refine tendsto_finsetProd _ (fun j _ => ?_)
-  refine pow_lim hα h (θ j) (fun n => ⌊τ (j + 1) * n⌋₊ - ⌊τ j * n⌋₊) ?_
-  have h5 := ((tendsto_nat_floor_mul_div_atTop (hpos (j + 1))).comp (tendsto_natCast_atTop_atTop (R := ℝ))).sub
-    ((tendsto_nat_floor_mul_div_atTop (hpos j)).comp (tendsto_natCast_atTop_atTop (R := ℝ)))
-  refine h5.congr (fun n => ?_)
-  simp only [Function.comp_apply]
-  rw [Nat.cast_sub (hN n (Nat.le_succ j)), sub_div]
+    simp_rw [e]
+    refine tendsto_finsetProd _ fun j _ => ?_
+    refine key_pow α hα c μ hA (θ j) (fun n => ⌊τ (j + 1) * n⌋₊ - ⌊τ j * n⌋₊) _ ?_
+    have f : ∀ j, Tendsto (fun n : ℕ => (⌊τ j * n⌋₊ : ℝ) / n) atTop (𝓝 (τ j)) := fun j =>
+      (tendsto_nat_floor_mul_div_atTop (hτ0 j)).comp tendsto_natCast_atTop_atTop
+    refine ((f (j + 1)).sub (f j)).congr fun n => ?_
+    rw [Nat.cast_sub (hp n (Nat.le_succ j)), sub_div]
 
-/-! ### Infinite moments -/
-
-theorem no_mean {μ : Measure ℝ} [IsProbabilityMeasure μ] {α : ℝ} {c : ℂ} (h : Attracted α c μ) (h1 : α < 1)
-    (hi : Integrable id μ) : c = 0 := by
-  have h2 : ContDiff ℝ 1 (charFun μ) := by
-    have h3 : MemLp id ((1 : ℕ) : ENNReal) μ := by
-      rw [Nat.cast_one]
-      exact memLp_one_iff_integrable.2 hi
-    exact_mod_cast contDiff_charFun h3
-  have h4 := ((h2.differentiable one_ne_zero).differentiableAt (x := 0)).hasDerivAt.tendsto_slope_zero
-  have h5 := h4.mono_left (nhdsWithin_mono (0 : ℝ) (fun x (hx : 0 < x) => hx.ne'))
-  have h6 : Tendsto (fun t : ℝ => ((t ^ (1 - α) : ℝ) : ℂ)) (𝓝[>] 0) (𝓝 0) := by
-    have h7 : Tendsto (fun t : ℝ => t ^ (1 - α)) (𝓝[>] 0) (𝓝 0) := by
-      have h8 := (Real.continuousAt_rpow_const (0 : ℝ) (1 - α) (Or.inr (by linarith))).tendsto
-      rw [Real.zero_rpow (by linarith)] at h8
-      exact h8.mono_left nhdsWithin_le_nhds
-    have h9 := (Complex.continuous_ofReal.tendsto _).comp h7
-    rw [Complex.ofReal_zero] at h9
-    exact h9
-  have h10 := (h5.mul h6).neg
-  rw [mul_zero, neg_zero] at h10
-  refine tendsto_nhds_unique h (h10.congr' ?_)
+lemma part2a (α : ℝ) (c : ℂ) (μ : Measure ℝ) [IsProbabilityMeasure μ]
+    (hA : Attracted α c μ) (h1 : α < 1) (hc : c ≠ 0) : ¬ Integrable id μ := by
+  intro hi
+  have hd : DifferentiableAt ℝ (charFun μ) 0 := by
+    have := contDiff_charFun (μ := μ) (n := 1) (by simpa using (memLp_one_iff_integrable.2 hi))
+    exact (this.differentiable (by simp)).differentiableAt
+  have h2 := hd.hasDerivAt.tendsto_slope_zero_right
+  have h3 : Tendsto (fun t : ℝ => ((t ^ (1 - α) : ℝ) : ℂ)) (𝓝[>] 0) (𝓝 0) := by
+    have : ContinuousAt (fun t : ℝ => ((t ^ (1 - α) : ℝ) : ℂ)) 0 :=
+      Complex.continuous_ofReal.continuousAt.comp
+        (Real.continuousAt_rpow_const _ _ (Or.inr (by linarith)))
+    have h := this.tendsto
+    simp only [Real.zero_rpow (show 1 - α ≠ 0 by linarith), Complex.ofReal_zero] at h
+    exact h.mono_left nhdsWithin_le_nhds
+  have h4 := (h2.neg).mul h3
+  rw [mul_zero] at h4
+  refine hc (tendsto_nhds_unique hA (h4.congr' ?_))
   filter_upwards [self_mem_nhdsWithin] with t ht
-  have ht0 : (0 : ℝ) < t := ht
-  have e0 : charFun μ 0 = 1 := by
-    rw [charFun_zero]
-    simp
-  rw [zero_add, e0, Real.rpow_sub ht0, Real.rpow_one]
-  have e1 : ((t ^ α : ℝ) : ℂ) ≠ 0 := by exact_mod_cast (Real.rpow_pos_of_pos ht0 α).ne'
-  have e2 : (t : ℂ) ≠ 0 := by exact_mod_cast ht0.ne'
-  rw [Complex.real_smul]
-  push_cast
+  have ht : (0 : ℝ) < t := ht
+  have h5 : ((t ^ α : ℝ) : ℂ) ≠ 0 := by exact_mod_cast (Real.rpow_pos_of_pos ht α).ne'
+  have h6 : (t : ℂ) ≠ 0 := by exact_mod_cast ht.ne'
+  rw [Real.rpow_sub ht, Real.rpow_one, Complex.ofReal_div]
+  simp only [zero_add, charFun_zero, probReal_univ, Complex.real_smul, Complex.ofReal_inv,
+    Complex.ofReal_one]
   field_simp
   ring
 
-theorem no_var {μ : Measure ℝ} [IsProbabilityMeasure μ] {α : ℝ} {c : ℂ} (h : Attracted α c μ) (h1 : α < 2)
-    (hi : MemLp id 2 μ) : c.re = 0 := by
-  have hs : Integrable (fun x : ℝ => x ^ 2) μ := hi.integrable_sq
-  have hre := (Complex.continuous_re.tendsto _).comp h
-  have hint : ∀ t : ℝ, Integrable (fun x : ℝ => Complex.exp (t * x * Complex.I)) μ := by
+lemma part2b (α : ℝ) (c : ℂ) (μ : Measure ℝ) [IsProbabilityMeasure μ]
+    (hA : Attracted α c μ) (h1 : α < 2) (hc : c.re ≠ 0) : ¬ MemLp id 2 μ := by
+  intro hi
+  have hi2 : Integrable (fun x : ℝ => x ^ 2) μ := hi.integrable_sq
+  have hre : ∀ t : ℝ, (1 - charFun μ t).re = ∫ x, (1 - Real.cos (t * x)) ∂μ := by
     intro t
-    refine Integrable.of_bound (Continuous.aestronglyMeasurable (by fun_prop)) 1 (Eventually.of_forall fun x => ?_)
-    rw [← Complex.ofReal_mul, Complex.norm_exp_ofReal_mul_I]
-  have hcos : ∀ t : ℝ, (charFun μ t).re = ∫ x, Real.cos (t * x) ∂μ := by
-    intro t
-    rw [charFun_apply_real]
-    have h2 := integral_re (hint t)
-    simp only [RCLike.re_eq_complex_re] at h2
-    rw [← h2]
-    refine integral_congr_ae (Eventually.of_forall fun x => ?_)
-    simp only
-    rw [← Complex.ofReal_mul, Complex.exp_ofReal_mul_I_re]
-  have hcosi : ∀ t : ℝ, Integrable (fun x : ℝ => Real.cos (t * x)) μ := by
-    intro t
-    refine Integrable.of_bound (Continuous.aestronglyMeasurable (by fun_prop)) 1 (Eventually.of_forall fun x => ?_)
-    exact Real.abs_cos_le_one _
-  have hlow : ∀ t : ℝ, 0 ≤ 1 - (charFun μ t).re := by
-    intro t
-    have h2 : ∫ x, Real.cos (t * x) ∂μ ≤ ∫ _x, (1 : ℝ) ∂μ :=
-      integral_mono (hcosi t) (integrable_const _) (fun x => Real.cos_le_one _)
-    rw [integral_const, probReal_univ, one_smul] at h2
-    rw [hcos]
-    linarith
-  have hup : ∀ t : ℝ, 1 - (charFun μ t).re ≤ t ^ 2 * ((∫ x, x ^ 2 ∂μ) / 2) := by
-    intro t
-    have h2 : ∫ x, (1 - t ^ 2 / 2 * x ^ 2) ∂μ ≤ ∫ x, Real.cos (t * x) ∂μ := by
-      refine integral_mono ((integrable_const _).sub (hs.const_mul _)) (hcosi t) (fun x => ?_)
-      have h3 := Real.one_sub_sq_div_two_le_cos (x := t * x)
+    have hint : Integrable (fun x : ℝ => Complex.exp (t * x * Complex.I)) μ := by
+      refine Integrable.of_bound (by fun_prop) 1 (ae_of_all _ fun x => ?_)
+      rw [← Complex.ofReal_mul, Complex.norm_exp_ofReal_mul_I]
+    have h := integral_re hint
+    rw [charFun_apply_real, Complex.sub_re, Complex.one_re]
+    rw [integral_sub (integrable_const _) (Integrable.of_bound (by fun_prop) 1
+      (ae_of_all _ fun x => by simpa using Real.abs_cos_le_one _))]
+    simp only [integral_const, probReal_univ, smul_eq_mul, mul_one]
+    congr 1
+    refine Eq.trans h.symm ?_
+    congr 1
+    ext x
+    rw [← Complex.ofReal_mul]
+    exact Complex.exp_ofReal_mul_I_re _
+  have h2 : Tendsto (fun t : ℝ => ((1 - charFun μ t) / ((t ^ α : ℝ) : ℂ)).re) (𝓝[>] 0) (𝓝 c.re) :=
+    (Complex.continuous_re.tendsto _).comp hA
+  have h3 : Tendsto (fun t : ℝ => t ^ (2 - α) * ((∫ x, x ^ 2 ∂μ) / 2)) (𝓝[>] 0) (𝓝 0) := by
+    have : ContinuousAt (fun t : ℝ => t ^ (2 - α) * ((∫ x, x ^ 2 ∂μ) / 2)) 0 :=
+        (Real.continuousAt_rpow_const _ _ (Or.inr (by linarith))).mul_const _
+    have h := this.tendsto
+    simp only [Real.zero_rpow (show 2 - α ≠ 0 by linarith), zero_mul] at h
+    exact h.mono_left nhdsWithin_le_nhds
+  refine hc (tendsto_nhds_unique h2 (squeeze_zero' ?_ ?_ h3))
+  · filter_upwards [self_mem_nhdsWithin] with t ht
+    have ht : (0 : ℝ) < t := ht
+    rw [Complex.div_ofReal_re, hre]
+    exact div_nonneg (integral_nonneg fun x => by simpa using Real.cos_le_one _) (by positivity)
+  · filter_upwards [self_mem_nhdsWithin] with t ht
+    have ht : (0 : ℝ) < t := ht
+    rw [Complex.div_ofReal_re, hre, div_le_iff₀ (by positivity)]
+    have e : t ^ (2 - α) * ((∫ x, x ^ 2 ∂μ) / 2) * t ^ α = ∫ x, t ^ 2 / 2 * x ^ 2 ∂μ := by
+      rw [integral_const_mul]
+      have : t ^ (2 - α) * t ^ α = t ^ 2 := by
+        rw [← Real.rpow_add ht]; norm_num
+      linear_combination ((∫ x, x ^ 2 ∂μ) / 2) * this
+    rw [e]
+    refine integral_mono (Integrable.of_bound (by fun_prop) 2 (ae_of_all _ fun x => ?_))
+      (hi2.const_mul _) fun x => ?_
+    · rw [Real.norm_eq_abs, abs_le]
+      constructor <;> linarith [Real.cos_le_one (t * x), Real.neg_one_le_cos (t * x)]
+    · have := Real.one_sub_sq_div_two_le_cos (x := t * x)
       simp only
-      calc 1 - t ^ 2 / 2 * x ^ 2 = 1 - (t * x) ^ 2 / 2 := by ring
-        _ ≤ _ := h3
-    rw [integral_sub (integrable_const _) (hs.const_mul _), integral_const, probReal_univ, one_smul, integral_const_mul] at h2
-    rw [hcos]
-    linarith
-  have h6 : Tendsto (fun t : ℝ => t ^ (2 - α) * ((∫ x, x ^ 2 ∂μ) / 2)) (𝓝[>] 0) (𝓝 0) := by
-    have h8 := (Real.continuousAt_rpow_const (0 : ℝ) (2 - α) (Or.inr (by linarith))).tendsto
-    rw [Real.zero_rpow (by linarith)] at h8
-    have h9 := (h8.mono_left (nhdsWithin_le_nhds (s := Set.Ioi 0))).mul_const ((∫ x, x ^ 2 ∂μ) / 2)
-    rw [zero_mul] at h9
-    exact h9
-  have hval : ∀ t : ℝ, ((1 - charFun μ t) / ((t ^ α : ℝ) : ℂ)).re = (1 - (charFun μ t).re) / t ^ α := by
-    intro t
-    rw [Complex.div_ofReal_re, Complex.sub_re, Complex.one_re]
-  refine tendsto_nhds_unique hre (squeeze_zero' ?_ ?_ h6)
-  · filter_upwards [self_mem_nhdsWithin] with t ht
-    have ht0 : (0 : ℝ) < t := ht
-    simp only [Function.comp_apply]
-    rw [hval]
-    exact div_nonneg (hlow t) (Real.rpow_pos_of_pos ht0 α).le
-  · filter_upwards [self_mem_nhdsWithin] with t ht
-    have ht0 : (0 : ℝ) < t := ht
-    have hp := Real.rpow_pos_of_pos ht0 α
-    simp only [Function.comp_apply]
-    rw [hval, div_le_iff₀ hp]
-    refine (hup t).trans_eq ?_
-    have e : t ^ (2 - α) * t ^ α = t ^ 2 := by
-      rw [← Real.rpow_add ht0, sub_add_cancel]
-      exact Real.rpow_natCast t 2
-    calc t ^ 2 * ((∫ x, x ^ 2 ∂μ) / 2) = (t ^ (2 - α) * t ^ α) * ((∫ x, x ^ 2 ∂μ) / 2) := by rw [e]
-      _ = _ := by ring
+      nlinarith
 
-/-! ### The law of Sibuya -/
+noncomputable def b (α : ℝ) (n : ℕ) : ℝ := (-1) ^ n * Ring.choose α (n + 1)
 
-/-- the probability of a value larger than n -/
-noncomputable def tail (α : ℝ) (n : ℕ) : ℝ := ∏ j ∈ Finset.range n, (1 - α / (j + 1))
-
-/-- the probability of the value n + 1 -/
-noncomputable def mass (α : ℝ) (n : ℕ) : ℝ := tail α n * (α / (n + 1))
-
-theorem factor_nonneg {α : ℝ} (h1 : α < 1) (j : ℕ) : 0 ≤ 1 - α / (j + 1) := by
-  have h : (0 : ℝ) < j + 1 := by positivity
-  have h2 : α / (j + 1) ≤ 1 := by
-    rw [div_le_one h]
-    have : (0 : ℝ) ≤ j := Nat.cast_nonneg j
-    linarith
-  linarith
-
-theorem tail_nonneg {α : ℝ} (h1 : α < 1) (n : ℕ) : 0 ≤ tail α n :=
-  Finset.prod_nonneg (fun j _ => factor_nonneg h1 j)
-
-theorem mass_nonneg {α : ℝ} (h0 : 0 < α) (h1 : α < 1) (n : ℕ) : 0 ≤ mass α n :=
-  mul_nonneg (tail_nonneg h1 n) (by positivity)
-
-theorem tail_succ (α : ℝ) (n : ℕ) : tail α (n + 1) = tail α n * (1 - α / (n + 1)) := Finset.prod_range_succ _ _
-
-theorem mass_eq (α : ℝ) (n : ℕ) : mass α n = tail α n - tail α (n + 1) := by
-  rw [tail_succ, mass]
-  ring
-
-theorem tail_lim {α : ℝ} (h0 : 0 < α) (h1 : α < 1) : Tendsto (tail α) atTop (𝓝 0) := by
-  have h2 : ∀ n, tail α n ≤ Real.exp (-(α * ∑ i ∈ Finset.range n, (1 / (i + 1) : ℝ))) := by
-    intro n
-    rw [Finset.mul_sum, ← Finset.sum_neg_distrib, Real.exp_sum]
-    refine Finset.prod_le_prod (fun j _ => factor_nonneg h1 j) (fun j _ => ?_)
-    have h3 := Real.add_one_le_exp (-(α * (1 / ((j : ℝ) + 1))))
-    calc 1 - α / ((j : ℝ) + 1) = -(α * (1 / ((j : ℝ) + 1))) + 1 := by ring
-      _ ≤ _ := h3
-  have h4 := Real.tendsto_exp_neg_atTop_nhds_zero.comp (Real.tendsto_sum_range_one_div_nat_succ_atTop.const_mul_atTop h0)
-  exact squeeze_zero (tail_nonneg h1) h2 h4
-
-theorem mass_sum {α : ℝ} (h0 : 0 < α) (h1 : α < 1) : HasSum (mass α) 1 := by
-  rw [hasSum_iff_tendsto_nat_of_nonneg (mass_nonneg h0 h1)]
-  have h2 : ∀ n, ∑ i ∈ Finset.range n, mass α i = 1 - tail α n := by
-    intro n
-    simp only [mass_eq]
-    rw [Finset.sum_range_sub']
-    simp [tail]
-  simp only [h2]
-  have h3 := (tail_lim h0 h1).const_sub 1
-  rw [sub_zero] at h3
-  exact h3
-
-theorem choose_step (a : ℂ) (n : ℕ) : ((n : ℂ) + 1) * Ring.choose a (n + 1) = Ring.choose a n * (a - n) := by
-  have h := Ring.choose_smul_choose a (Nat.le_succ n)
-  rw [Nat.succ_eq_add_one, Nat.choose_succ_self_right, Nat.add_sub_cancel_left, Ring.choose_one_right, nsmul_eq_mul] at h
-  push_cast at h
-  exact h
-
-theorem choose_mass (α : ℝ) (n : ℕ) : Ring.choose (α : ℂ) (n + 1) * (-1) ^ (n + 1) = -((mass α n : ℝ) : ℂ) := by
+lemma b_nonneg (α : ℝ) (h0 : 0 < α) (h1 : α < 1) (n : ℕ) : 0 ≤ b α n := by
   induction n with
-  | zero =>
-    rw [zero_add, Ring.choose_one_right]
-    simp [mass, tail]
+  | zero => simpa [b, Ring.choose_one_right] using h0.le
   | succ n ih =>
-    have h := choose_step (α : ℂ) (n + 1)
-    have e1 : ((n : ℂ) + 1 + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero (n + 1)
-    have e2 : ((n : ℂ) + 1) ≠ 0 := by exact_mod_cast Nat.succ_ne_zero n
-    have e3 : ((mass α (n + 1) : ℝ) : ℂ) * ((n : ℂ) + 1 + 1) = ((mass α n : ℝ) : ℂ) * ((n : ℂ) + 1 - α) := by
-      rw [mass, mass, tail_succ]
+    have h := Ring.choose_smul_choose α (Nat.le_succ (n + 1))
+    simp only [Nat.succ_eq_add_one, Nat.choose_succ_self_right, Nat.add_sub_cancel_left,
+      Ring.choose_one_right, nsmul_eq_mul] at h
+    have h2 : ((n + 1 + 1 : ℕ) : ℝ) * b α (n + 1) = b α n * ((n + 1 : ℕ) - α) := by
+      unfold b
+      rw [pow_succ]
+      linear_combination (-(-1) ^ n) * h
+    have h3 : 0 ≤ b α n * ((n + 1 : ℕ) - α) := by
+      refine mul_nonneg ih ?_
       push_cast
-      field_simp
-    apply mul_left_cancel₀ e1
-    push_cast at h
-    have h2 : ((n : ℂ) + 1 + 1) * (Ring.choose (α : ℂ) (n + 1 + 1) * (-1) ^ (n + 1 + 1)) =
-        (Ring.choose (α : ℂ) (n + 1) * (-1) ^ (n + 1)) * (-(α - (n + 1))) := by
-      rw [pow_succ (-1 : ℂ) (n + 1)]
-      linear_combination (-(-1 : ℂ) ^ (n + 1)) * h
-    rw [h2, ih]
-    linear_combination e3
+      have : (0 : ℝ) ≤ n := Nat.cast_nonneg n
+      linarith
+    rw [← h2] at h3
+    exact nonneg_of_mul_nonneg_right h3 (by positivity)
 
-theorem pgf_ball (α : ℝ) {z : ℂ} (hz : ‖z‖ < 1) :
-    HasSum (fun n : ℕ => ((mass α n : ℝ) : ℂ) * z ^ (n + 1)) (1 - (1 - z) ^ (α : ℂ)) := by
-  have h1 := (Complex.one_add_cpow_hasFPowerSeriesOnBall_zero (a := (α : ℂ))).hasSum (y := -z) (by
-    rw [Metric.mem_eball, edist_zero_right, enorm_neg]
-    rw [← ofReal_norm]
-    exact ENNReal.ofReal_lt_one.2 hz)
-  simp only [binomialSeries_apply, List.ofFn_const, List.prod_replicate, smul_eq_mul, zero_add] at h1
-  rw [← hasSum_nat_add_iff' 1] at h1
-  simp only [Finset.range_one, Finset.sum_singleton, Ring.choose_zero_right, pow_zero, mul_one] at h1
-  have h2 := h1.neg
-  have e1 : (fun n : ℕ => -(Ring.choose (α : ℂ) (n + 1) * (-z) ^ (n + 1))) =
-      fun n : ℕ => ((mass α n : ℝ) : ℂ) * z ^ (n + 1) := by
-    funext n
-    have h3 := choose_mass α n
-    rw [neg_pow z (n + 1)]
-    linear_combination (-z ^ (n + 1)) * h3
-  have e2 : -((1 + -z) ^ (α : ℂ) - 1) = 1 - (1 - z) ^ (α : ℂ) := by
-    rw [← sub_eq_add_neg]
+lemma hs1 (α : ℝ) (z : ℂ) (hz : ‖z‖ < 1) :
+    HasSum (fun n => (b α n : ℂ) * z ^ (n + 1)) (1 - (1 - z) ^ (α : ℂ)) := by
+  have h := (Complex.one_add_cpow_hasFPowerSeriesOnBall_zero (a := (α : ℂ))).hasSum (y := -z)
+    (by simpa [← ENNReal.ofReal_one, Metric.eball_ofReal] using hz)
+  rw [← hasSum_nat_add_iff' 1] at h
+  have h2 := h.neg
+  have e1 : ∀ n, (b α n : ℂ) * z ^ (n + 1) =
+      -(binomialSeries ℂ (α : ℂ) (n + 1)) fun _ => -z := by
+    intro n
+    simp only [binomialSeries_apply, List.ofFn_const, List.prod_replicate, smul_eq_mul, b]
+    rw [← Complex.ofReal_choose, neg_pow z]
+    push_cast
     ring
-  rw [e1, e2] at h2
+  have e2 : 1 - (1 - z) ^ (α : ℂ) = -((1 + (0 + -z)) ^ (α : ℂ) -
+      ∑ i ∈ Finset.range 1, (binomialSeries ℂ (α : ℂ) i) fun _ => -z) := by
+    rw [Finset.sum_range_one, binomialSeries_apply, Ring.choose_zero_right]
+    simp [sub_eq_add_neg]
+  rw [funext e1, e2]
   exact h2
 
-theorem pgf {α : ℝ} (h0 : 0 < α) (h1 : α < 1) {z : ℂ} (hz : ‖z‖ ≤ 1) :
-    ∑' n : ℕ, ((mass α n : ℝ) : ℂ) * z ^ (n + 1) = 1 - (1 - z) ^ (α : ℂ) := by
-  have e1 : Set.EqOn (fun z : ℂ => ∑' n : ℕ, ((mass α n : ℝ) : ℂ) * z ^ (n + 1)) (fun z => 1 - (1 - z) ^ (α : ℂ))
-      (Metric.ball 0 1) := by
-    intro w hw
-    exact (pgf_ball α (by simpa using hw)).tsum_eq
-  have c1 : ContinuousOn (fun z : ℂ => ∑' n : ℕ, ((mass α n : ℝ) : ℂ) * z ^ (n + 1)) (Metric.closedBall 0 1) := by
-    refine continuousOn_tsum (fun n => by fun_prop) (mass_sum h0 h1).summable (fun n w hw => ?_)
-    have hw1 : ‖w‖ ≤ 1 := by simpa using hw
-    rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (mass_nonneg h0 h1 n), norm_pow]
-    exact mul_le_of_le_one_right (mass_nonneg h0 h1 n) (pow_le_one₀ (norm_nonneg _) hw1)
-  have c2 : ContinuousOn (fun z : ℂ => 1 - (1 - z) ^ (α : ℂ)) (Metric.closedBall 0 1) := by
-    intro w hw
-    have hw1 : ‖w‖ ≤ 1 := by simpa using hw
-    have hw2 : 0 ≤ (1 - w).re := by
-      have := (Complex.re_le_norm w).trans hw1
-      rw [Complex.sub_re, Complex.one_re]
-      linarith
-    have h3 : ContinuousAt (fun x : ℂ => x ^ (α : ℂ)) (1 - w) :=
-      Complex.continuousAt_cpow_const_of_re_pos (Or.inl hw2) (by simpa using h0)
-    have h4 : ContinuousAt (fun z : ℂ => 1 - z) w := by fun_prop
-    exact (continuousAt_const.sub (ContinuousAt.comp (f := fun z : ℂ => 1 - z) h3 h4)).continuousWithinAt
-  have h5 := e1.of_subset_closure c1 c2 Metric.ball_subset_closedBall (by rw [closure_ball _ one_ne_zero])
-  exact h5 (by simpa using hz)
+lemma G_cont (α : ℝ) (h0 : 0 < α) (z : ℂ) (hz : ‖z‖ ≤ 1) :
+    Tendsto (fun r : ℝ => 1 - (1 - (r : ℂ) * z) ^ (α : ℂ)) (𝓝[<] 1) (𝓝 (1 - (1 - z) ^ (α : ℂ))) := by
+  have h1 : ContinuousAt (fun w : ℂ => w ^ (α : ℂ)) (1 - z) := by
+    refine Complex.continuousAt_cpow_const_of_re_pos (Or.inl ?_) (by simpa using h0)
+    have := (Complex.re_le_norm z).trans hz
+    simpa using this
+  have h2 : Tendsto (fun r : ℝ => 1 - (r : ℂ) * z) (𝓝[<] 1) (𝓝 (1 - z)) := by
+    have : Continuous (fun r : ℝ => 1 - (r : ℂ) * z) := by fun_prop
+    have h := this.tendsto 1
+    simp only [Complex.ofReal_one, one_mul] at h
+    exact h.mono_left nhdsWithin_le_nhds
+  exact (h1.tendsto.comp h2).const_sub 1
 
-/-- the law of Sibuya with parameter α on the positive integers -/
-noncomputable def sib (α : ℝ) : Measure ℝ :=
-  Measure.sum fun n : ℕ => ENNReal.ofReal (mass α n) • Measure.dirac ((n + 1 : ℕ) : ℝ)
-
-theorem sib_prob {α : ℝ} (h0 : 0 < α) (h1 : α < 1) : IsProbabilityMeasure (sib α) := by
-  constructor
-  rw [sib, Measure.sum_apply _ MeasurableSet.univ]
-  simp only [Measure.smul_apply, measure_univ, smul_eq_mul, mul_one]
-  rw [← ENNReal.ofReal_tsum_of_nonneg (mass_nonneg h0 h1) (mass_sum h0 h1).summable, (mass_sum h0 h1).tsum_eq,
-    ENNReal.ofReal_one]
-
-theorem sib_supp (α : ℝ) : sib α (Set.range fun n : ℕ => ((n + 1 : ℕ) : ℝ))ᶜ = 0 := by
-  have hm : MeasurableSet (Set.range fun n : ℕ => ((n + 1 : ℕ) : ℝ))ᶜ := (Set.countable_range _).measurableSet.compl
-  rw [sib, Measure.sum_apply _ hm, ENNReal.tsum_eq_zero]
-  intro n
-  rw [Measure.smul_apply, Measure.dirac_apply' _ hm, Set.indicator_of_notMem, smul_zero]
-  exact fun h => h ⟨n, rfl⟩
-
-theorem sib_char {α : ℝ} (h0 : 0 < α) (h1 : α < 1) (t : ℝ) :
-    charFun (sib α) t = 1 - (1 - Complex.exp (t * Complex.I)) ^ (α : ℂ) := by
-  have hP := sib_prob h0 h1
-  have hi : Integrable (fun x : ℝ => Complex.exp (t * x * Complex.I)) (sib α) := by
-    refine Integrable.of_bound (Continuous.aestronglyMeasurable (by fun_prop)) 1 (Eventually.of_forall fun x => ?_)
-    rw [← Complex.ofReal_mul, Complex.norm_exp_ofReal_mul_I]
-  have h2 := hasSum_integral_measure hi
-  rw [← pgf h0 h1 (z := Complex.exp (t * Complex.I)) (by rw [Complex.norm_exp_ofReal_mul_I]), charFun_apply_real]
-  refine h2.tsum_eq.symm.trans (tsum_congr fun n => ?_)
-  rw [integral_smul_measure, integral_dirac, ENNReal.toReal_ofReal (mass_nonneg h0 h1 n), Complex.real_smul,
-    ← Complex.exp_nat_mul]
-  congr 2
-  push_cast
-  ring
-
-theorem sib_attr {α : ℝ} (h0 : 0 < α) (h1 : α < 1) :
-    Attracted α (Complex.exp (-((Real.pi * α / 2 : ℝ) : ℂ) * Complex.I)) (sib α) := by
-  let w : ℝ → ℂ := fun t => (t⁻¹ : ℝ) • (1 - Complex.exp (t * Complex.I))
-  have hw : Tendsto w (𝓝[>] 0) (𝓝 (-Complex.I)) := by
-    have d1 : HasDerivAt (fun t : ℝ => 1 - Complex.exp (t * Complex.I)) (-Complex.I) 0 := by
-      have d2 : HasDerivAt (fun t : ℝ => (t : ℂ) * Complex.I) (1 * Complex.I) 0 :=
-        (Complex.ofRealCLM.hasDerivAt (x := (0 : ℝ))).mul_const Complex.I
-      have d3 := (d2.cexp).const_sub 1
-      simpa using d3
-    have d4 := d1.tendsto_slope_zero.mono_left (nhdsWithin_mono (0 : ℝ) (fun x (hx : 0 < x) => hx.ne'))
-    refine d4.congr (fun t => ?_)
-    simp [w]
-  have hI : (-Complex.I) ∈ Complex.slitPlane := by
-    rw [Complex.mem_slitPlane_iff]
-    right
+lemma b_summable (α : ℝ) (h0 : 0 < α) (h1 : α < 1) : Summable (b α) := by
+  refine summable_of_sum_range_le (c := 1) (b_nonneg α h0 h1) fun N => ?_
+  have h2 : Tendsto (fun r : ℝ => ∑ n ∈ Finset.range N, b α n * r ^ (n + 1)) (𝓝[<] 1)
+      (𝓝 (∑ n ∈ Finset.range N, b α n)) := by
+    have : Continuous (fun r : ℝ => ∑ n ∈ Finset.range N, b α n * r ^ (n + 1)) := by fun_prop
+    have h := this.tendsto 1
+    simp only [one_pow, mul_one] at h
+    exact h.mono_left nhdsWithin_le_nhds
+  refine le_of_tendsto h2 ?_
+  filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with r hr
+  have h3 := hs1 α (r : ℂ) (by rw [Complex.norm_real, Real.norm_of_nonneg hr.1.le]; exact hr.2)
+  have e : (1 - (1 - (r : ℂ)) ^ (α : ℂ)) = ((1 - (1 - r) ^ α : ℝ) : ℂ) := by
+    rw [Complex.ofReal_sub, Complex.ofReal_cpow (by linarith [hr.2])]
     simp
-  have h2 := (continuousAt_cpow_const (b := (α : ℂ)) hI).tendsto.comp hw
+  rw [e] at h3
+  have h4 : HasSum (fun n => b α n * r ^ (n + 1)) (1 - (1 - r) ^ α) := by
+    rw [← Complex.hasSum_ofReal]
+    simpa using h3
+  refine (sum_le_hasSum _ (fun n _ => mul_nonneg (b_nonneg α h0 h1 n) (pow_nonneg hr.1.le _)) h4).trans ?_
+  have : 0 ≤ (1 - r) ^ α := Real.rpow_nonneg (by linarith [hr.2]) _
+  linarith
+
+lemma b_tsum (α : ℝ) (h0 : 0 < α) (h1 : α < 1) (z : ℂ) (hz : ‖z‖ ≤ 1) :
+    ∑' n, (b α n : ℂ) * z ^ (n + 1) = 1 - (1 - z) ^ (α : ℂ) := by
+  refine tendsto_nhds_unique ?_ (G_cont α h0 z hz)
+  have h2 : Tendsto (fun r : ℝ => ∑' n, (b α n : ℂ) * ((r : ℂ) * z) ^ (n + 1)) (𝓝[<] 1)
+      (𝓝 (∑' n, (b α n : ℂ) * z ^ (n + 1))) := by
+    refine tendsto_tsum_of_dominated_convergence (b_summable α h0 h1) (fun n => ?_) ?_
+    · have : Continuous (fun r : ℝ => (b α n : ℂ) * ((r : ℂ) * z) ^ (n + 1)) := by fun_prop
+      have h := this.tendsto 1
+      simp only [Complex.ofReal_one, one_mul] at h
+      exact h.mono_left nhdsWithin_le_nhds
+    · filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with r hr n
+      rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg (b_nonneg α h0 h1 n), norm_pow, norm_mul,
+        Complex.norm_real, Real.norm_of_nonneg hr.1.le]
+      refine mul_le_of_le_one_right (b_nonneg α h0 h1 n) (pow_le_one₀ ?_ ?_)
+      · exact mul_nonneg hr.1.le (norm_nonneg _)
+      · exact mul_le_one₀ hr.2.le (norm_nonneg _) hz
+  refine h2.congr' ?_
+  filter_upwards [Ioo_mem_nhdsLT (show (0 : ℝ) < 1 by norm_num)] with r hr
+  refine (hs1 α _ ?_).tsum_eq
+  rw [norm_mul, Complex.norm_real, Real.norm_of_nonneg hr.1.le]
+  exact (mul_le_of_le_one_right hr.1.le hz).trans_lt hr.2
+
+lemma b_one (α : ℝ) (h0 : 0 < α) (h1 : α < 1) : HasSum (b α) 1 := by
+  have h := b_tsum α h0 h1 1 (by simp)
+  have h2 : ((∑' n, b α n : ℝ) : ℂ) = 1 := by
+    rw [Complex.ofReal_tsum]
+    simpa [Complex.zero_cpow (show (α : ℂ) ≠ 0 by exact_mod_cast h0.ne')] using h
+  have h3 : ∑' n, b α n = 1 := by exact_mod_cast h2
+  exact h3 ▸ (b_summable α h0 h1).hasSum
+
+lemma asym (α : ℝ) (h0 : 0 < α) :
+    Tendsto (fun t : ℝ => (1 - Complex.exp (t * Complex.I)) ^ (α : ℂ) / ((t ^ α : ℝ) : ℂ)) (𝓝[>] 0)
+      (𝓝 (Complex.exp (-((Real.pi * α / 2 : ℝ) : ℂ) * Complex.I))) := by
+  have hd : HasDerivAt (fun t : ℝ => 1 - Complex.exp (t * Complex.I)) (-Complex.I) 0 := by
+    have h1 : HasDerivAt (fun t : ℝ => (t : ℂ) * Complex.I) Complex.I 0 := by
+      simpa using (Complex.ofRealCLM.hasDerivAt (x := (0 : ℝ))).mul_const Complex.I
+    simpa using (h1.cexp).const_sub 1
+  have h2 := hd.tendsto_slope_zero_right
+  have hI : -Complex.I ∈ Complex.slitPlane := by simp [Complex.mem_slitPlane_iff]
+  have h3 := (continuousAt_cpow_const (b := (α : ℂ)) hI).tendsto.comp h2
   have e : (-Complex.I) ^ (α : ℂ) = Complex.exp (-((Real.pi * α / 2 : ℝ) : ℂ) * Complex.I) := by
-    rw [Complex.cpow_def_of_ne_zero (neg_ne_zero.2 Complex.I_ne_zero), Complex.log_neg_I]
+    rw [Complex.cpow_def_of_ne_zero (by simp), Complex.log_neg_I]
     congr 1
     push_cast
     ring
-  rw [e] at h2
-  refine h2.congr' ?_
-  have h3 : ∀ᶠ t in 𝓝[>] (0 : ℝ), w t ≠ 0 := hw.eventually_ne (neg_ne_zero.2 Complex.I_ne_zero)
-  filter_upwards [self_mem_nhdsWithin, h3] with t ht hwt
-  have ht0 : (0 : ℝ) < t := ht
-  have e2 : (t : ℂ) ≠ 0 := by exact_mod_cast ht0.ne'
-  have e3 : 1 - Complex.exp (t * Complex.I) = (t : ℂ) * w t := by
-    simp only [w]
-    rw [Complex.real_smul, Complex.ofReal_inv, ← mul_assoc, mul_inv_cancel₀ e2, one_mul]
-  have e4 : ((t ^ α : ℝ) : ℂ) ≠ 0 := by exact_mod_cast (Real.rpow_pos_of_pos ht0 α).ne'
-  simp only [Function.comp_apply]
-  rw [sib_char h0 h1, sub_sub_cancel, e3, eq_div_iff e4, Complex.ofReal_cpow ht0.le,
-    Complex.cpow_def_of_ne_zero hwt, Complex.cpow_def_of_ne_zero e2, Complex.cpow_def_of_ne_zero (mul_ne_zero e2 hwt),
-    Complex.log_ofReal_mul ht0 hwt, ← Complex.exp_add, ← Complex.ofReal_log ht0.le]
-  congr 1
-  ring
+  rw [e] at h3
+  refine h3.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with t ht
+  have ht : (0 : ℝ) < t := ht
+  have h6 : (t : ℂ) ≠ 0 := by exact_mod_cast ht.ne'
+  simp only [Function.comp, zero_add, Complex.ofReal_zero, zero_mul, Complex.exp_zero, sub_self,
+    sub_zero, Complex.real_smul]
+  by_cases hw : 1 - Complex.exp (t * Complex.I) = 0
+  · have : (α : ℂ) ≠ 0 := by exact_mod_cast h0.ne'
+    simp [hw, Complex.zero_cpow this]
+  · rw [Complex.cpow_def_of_ne_zero (mul_ne_zero (by simpa using h6) hw),
+      Complex.log_ofReal_mul (inv_pos.2 ht) hw, add_mul, Complex.exp_add,
+      ← Complex.cpow_def_of_ne_zero hw, Real.log_inv, Real.rpow_def_of_pos ht, Complex.ofReal_exp,
+      div_eq_mul_inv, ← Complex.exp_neg, mul_comm]
+    congr 2
+    push_cast
+    ring
 
-end OMA.P35616
+lemma part3 (α : ℝ) (h0 : 0 < α) (h1 : α < 1) : ∃ (μ : Measure ℝ) (_ : IsProbabilityMeasure μ),
+      μ (Set.range fun n : ℕ => ((n + 1 : ℕ) : ℝ))ᶜ = 0 ∧
+        Attracted α (Complex.exp (-((Real.pi * α / 2 : ℝ) : ℂ) * Complex.I)) μ := by
+  let p : PMF ℕ := ⟨fun n => ENNReal.ofReal (b α n), by
+    have := ENNReal.summable.hasSum (f := fun n => ENNReal.ofReal (b α n))
+    rwa [← ENNReal.ofReal_tsum_of_nonneg (b_nonneg α h0 h1) (b_summable α h0 h1),
+      (b_one α h0 h1).tsum_eq, ENNReal.ofReal_one] at this⟩
+  have hp : ∀ n, (p n).toReal = b α n := fun n => ENNReal.toReal_ofReal (b_nonneg α h0 h1 n)
+  have hm : Measurable (fun n : ℕ => ((n + 1 : ℕ) : ℝ)) := measurable_of_countable _
+  refine ⟨p.toMeasure.map (fun n : ℕ => ((n + 1 : ℕ) : ℝ)),
+    Measure.isProbabilityMeasure_map hm.aemeasurable, ?_, ?_⟩
+  · rw [Measure.map_apply hm (Set.countable_range _).measurableSet.compl]
+    convert measure_empty (μ := p.toMeasure)
+    ext n
+    simp
+  · have hc : ∀ t : ℝ, 1 - charFun (p.toMeasure.map (fun n : ℕ => ((n + 1 : ℕ) : ℝ))) t =
+        (1 - Complex.exp (t * Complex.I)) ^ (α : ℂ) := by
+      intro t
+      rw [charFun_apply_real, integral_map hm.aemeasurable (by fun_prop), PMF.integral_eq_tsum]
+      · have h := b_tsum α h0 h1 (Complex.exp (t * Complex.I)) (by simp [Complex.norm_exp_ofReal_mul_I])
+        have e : ∀ n : ℕ, (p n).toReal • Complex.exp (t * ((n + 1 : ℕ) : ℝ) * Complex.I) =
+            (b α n : ℂ) * Complex.exp (t * Complex.I) ^ (n + 1) := by
+          intro n
+          rw [hp, Complex.real_smul, ← Complex.exp_nat_mul]
+          congr 2
+          push_cast
+          ring
+        simp_rw [e]
+        rw [h]
+        ring
+      · refine Integrable.of_bound (measurable_of_countable _).aestronglyMeasurable 1
+          (ae_of_all _ fun x => ?_)
+        rw [← Complex.ofReal_mul, Complex.norm_exp_ofReal_mul_I]
+    unfold Attracted
+    simp_rw [hc]
+    exact asym α h0
 
-open MeasureTheory ProbabilityTheory Filter Topology in
+end OMA_Helpers
+
 theorem OMA.solution : type_of% @OMA.S_mo_35616.main := by
   refine ⟨?_, ?_, ?_⟩
-  · intro α c μ _ hα h
-    obtain ⟨ν, hν, h1⟩ := OMA.P35616.exists_stable hα h
-    refine ⟨ν, hν, h1, ?_⟩
-    intro Ω _ P _ X hX hL
-    refine ⟨?_, fun τ hτ h0 θ m => OMA.P35616.fdd hα h hX hL hτ h0 θ m⟩
-    refine ⟨fun n => OMA.P35616.sum_meas hL _ n, aemeasurable_id, ?_⟩
-    refine ProbabilityMeasure.tendsto_iff_tendsto_charFun.2 (fun t => ?_)
-    have h2 := OMA.P35616.char_lim hα h hX hL t
-    rw [← h1] at h2
-    simpa only [ProbabilityMeasure.coe_mk, Measure.map_id] using h2
-  · intro α c μ _ h
-    exact ⟨fun h1 hc hi => hc (OMA.P35616.no_mean h h1 hi), fun h1 hc hi => hc (OMA.P35616.no_var h h1 hi)⟩
+  · intro α c μ _ hα hA
+    exact OMA_Helpers.part1 α c μ hα hA
+  · intro α c μ _ hA
+    exact ⟨OMA_Helpers.part2a α c μ hA, OMA_Helpers.part2b α c μ hA⟩
   · intro α h0 h1
-    exact ⟨OMA.P35616.sib α, OMA.P35616.sib_prob h0 h1, OMA.P35616.sib_supp α, OMA.P35616.sib_attr h0 h1⟩
+    exact OMA_Helpers.part3 α h0 h1

@@ -1,295 +1,248 @@
 import OMAStatements.S_mo_515218
 import Mathlib
 
-namespace OMA_H_S
 open OMA.S_mo_515218
+namespace OMA
 
-def Van {S : Type} [AddCommMonoid S] : ℕ → (S → ℂ) → Prop
-  | 0, p => ∀ a m, p (m + a) = p m
-  | r + 1, p => ∀ a, Van r (fun m => p (m + a) - p m)
+variable {n d : ℕ} (rho : Fin d → Fin n → ℤ)
 
-lemma back {S : Type} [AddCommMonoid S] (a : S) : ∀ (r : ℕ) (p : S → ℂ), Van r p → ∀ m,
-    (∀ i : ℕ, 1 ≤ i → i ≤ r + 1 → p (m + i • a) = 0) → p m = 0 := by
-  intro r
-  induction r with
-  | zero =>
-    intro p hp m h
-    have := h 1 le_rfl le_rfl
-    rw [one_nsmul, hp] at this
-    exact this
-  | succ r ih =>
-    intro p hp m h
-    have hq : p (m + a) - p m = 0 := by
-      refine ih _ (hp a) m (fun i h1 h2 => ?_)
-      show p (m + i • a + a) - p (m + i • a) = 0
-      rw [add_assoc, ← succ_nsmul, h (i+1) (by omega) (by omega), h i h1 (by omega), sub_zero]
-    have := h 1 le_rfl (by omega)
-    rw [one_nsmul] at this
-    rw [this, zero_sub, neg_eq_zero] at hq
-    exact hq
-
-lemma fwd {S : Type} [AddCommMonoid S] (a : S) : ∀ (r : ℕ) (p : S → ℂ), Van r p → ∀ m,
-    (∀ i : ℕ, i ≤ r → p (m + i • a) = 0) → p (m + (r+1) • a) = 0 := by
-  intro r
-  induction r with
-  | zero =>
-    intro p hp m h
-    have := h 0 le_rfl
-    rw [zero_nsmul, add_zero] at this
-    rw [zero_add, one_nsmul, hp]
-    exact this
-  | succ r ih =>
-    intro p hp m h
-    have hq : p (m + (r+1) • a + a) - p (m + (r+1) • a) = 0 := by
-      refine ih _ (hp a) m (fun i h2 => ?_)
-      show p (m + i • a + a) - p (m + i • a) = 0
-      rw [add_assoc, ← succ_nsmul, h (i+1) (by omega), h i (by omega), sub_zero]
-    rw [h (r+1) le_rfl, sub_zero, add_assoc, ← succ_nsmul] at hq
-    exact hq
-
-variable {n d : ℕ} {rho : Fin d → Fin n → ℤ}
-
-noncomputable def co (f : Coord rho) (z : Fin n → ℤ) : ℂ :=
-  Finsupp.mapDomain Subtype.val f.coeff z
-
-lemma co_add (f g : Coord rho) (z) : co (f+g) z = co f z + co g z := by
-  simp [co, Finsupp.mapDomain_add]
-
-lemma co_sub (f g : Coord rho) (z) : co (f-g) z = co f z - co g z := by
-  have := co_add (f-g) g z
-  rw [sub_add_cancel] at this
-  rw [this]; ring
-
-lemma co_coe (f : Coord rho) (b : dualMonoid rho) : co f b.1 = f.coeff b :=
-  Finsupp.mapDomain_apply Subtype.val_injective _ _
-
-lemma co_mul (a : dualMonoid rho) (f : Coord rho) (z) :
-    co (AddMonoidAlgebra.single a 1 * f) (a.1 + z) = co f z := by
-  classical
-  induction f using AddMonoidAlgebra.induction_linear with
-  | zero => simp [co]
-  | add f g hf hg => rw [mul_add, co_add, co_add, hf, hg]
-  | single b c =>
-    rw [AddMonoidAlgebra.single_mul_single, one_mul]
-    simp only [co, AddMonoidAlgebra.coeff_single, Finsupp.mapDomain_single, Finsupp.single_apply,
-      AddSubmonoid.coe_add, add_right_inj]
-
-noncomputable def pf (P : Coord rho →ₗ[ℂ] Coord rho) (k : Fin n → ℤ) (m : dualMonoid rho) : ℂ :=
-  co (P (AddMonoidAlgebra.single m 1)) (m.1 + k)
-
-lemma van : ∀ (r : ℕ) (P : Coord rho →ₗ[ℂ] Coord rho), IsDiffOp r P → ∀ k, Van r (pf P k) := by
-  intro r
-  induction r with
-  | zero =>
-    intro P hP k a m
-    have h := hP (AddMonoidAlgebra.single a 1) (AddMonoidAlgebra.single m 1)
-    rw [AddMonoidAlgebra.single_mul_single, one_mul] at h
-    unfold pf
-    rw [add_comm m a, h, AddSubmonoid.coe_add, add_assoc, co_mul]
-  | succ r ih =>
-    intro P hP k a
-    have := ih _ (hP (AddMonoidAlgebra.single a 1)) (a.1 + k)
-    have e : (fun m => pf P k (m + a) - pf P k m) = pf (P ∘ₗ LinearMap.mulLeft ℂ (AddMonoidAlgebra.single a 1)
-        - LinearMap.mulLeft ℂ (AddMonoidAlgebra.single a 1) ∘ₗ P) (a.1 + k) := by
-      funext m
-      unfold pf
-      simp only [LinearMap.sub_apply, LinearMap.comp_apply, LinearMap.mulLeft_apply,
-        AddMonoidAlgebra.single_mul_single, one_mul, co_sub]
-      congr 1
-      · rw [add_comm a m, AddSubmonoid.coe_add, add_assoc]
-      · rw [show m.1 + (a.1 + k) = a.1 + (m.1 + k) by abel, co_mul]
-    rw [e]; exact this
-
-lemma pair_add (a b u : Fin n → ℤ) : pair (a+b) u = pair a u + pair b u := by
+theorem pair_add (a b u : Fin n → ℤ) : pair (a + b) u = pair a u + pair b u := by
   simp [pair, add_mul, Finset.sum_add_distrib]
-lemma pair_sm (c : ℤ) (a u : Fin n → ℤ) : pair (c • a) u = c * pair a u := by
-  simp [pair, Finset.mul_sum, mul_assoc]
-lemma pair_nsm (c : ℕ) (a u : Fin n → ℤ) : pair (c • a) u = c * pair a u := by
-  rw [← natCast_zsmul, pair_sm]
-lemma pair_sub (a b u : Fin n → ℤ) : pair (a-b) u = pair a u - pair b u := by
-  simp [pair, sub_mul, Finset.sum_sub_distrib]
 
-lemma bound (psi : Fin n → ℚ) (hc : IsKltCone rho psi) (r : ℕ) (P : Coord rho →ₗ[ℂ] Coord rho)
-    (hP : IsDiffOp r P) (k : Fin n → ℤ) (m0 : dualMonoid rho) (hm : pf P k m0 ≠ 0) (j : Fin d) :
-    -(r:ℤ) ≤ pair k (rho j) := by
-  classical
-  by_contra hcon
-  apply hm
-  have hv := van r P hP k
-  set p := pf P k with hp
-  have small : ∀ m : dualMonoid rho, pair m.1 (rho j) < r + 1 → p m = 0 := by
-    intro m hlt
-    have hnot : m.1 + k ∉ dualMonoid rho := by
-      intro h
-      have := h j
-      rw [pair_add] at this
-      omega
-    show Finsupp.mapDomain Subtype.val _ (m.1 + k) = 0
-    apply Finsupp.mapDomain_notin_range
-    rintro ⟨y, hy⟩
-    exact hnot (hy ▸ y.2)
-  obtain ⟨w, hw0, hwpos⟩ := hc.ray j
-  have hwS : w ∈ dualMonoid rho := by
+theorem pair_smul (c : ℕ) (a u : Fin n → ℤ) : pair (c • a) u = c * pair a u := by
+  simp [pair, Finset.mul_sum, mul_assoc]
+
+/-- Functions vanishing to order at least t along the j-th torus invariant divisor. -/
+def J (j : Fin d) (t : ℤ) : Submodule ℂ (Coord rho) where
+  carrier := {f | ∀ m ∈ f.coeff.support, t ≤ pair m.1 (rho j)}
+  zero_mem' := by intro m hm; simp at hm
+  add_mem' := by
+    intro f g hf hg m hm
+    by_cases h : m ∈ f.coeff.support
+    · exact hf m h
+    · apply hg m
+      rw [Finsupp.mem_support_iff] at hm ⊢
+      rw [Finsupp.notMem_support_iff] at h
+      rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply, h, zero_add] at hm
+      exact hm
+  smul_mem' := by
+    intro c f hf m hm
+    apply hf m
+    rw [Finsupp.mem_support_iff] at hm ⊢
+    intro h0
+    apply hm
+    rw [AddMonoidAlgebra.coeff_smul, Finsupp.smul_apply, h0, smul_zero]
+
+theorem J_single (j : Fin d) (t : ℤ) (m : dualMonoid rho) (c : ℂ) (h : t ≤ pair m.1 (rho j)) :
+    (AddMonoidAlgebra.single m c : Coord rho) ∈ J rho j t := by
+  intro x hx
+  have : x = m := by
+    by_contra hne
+    rw [Finsupp.mem_support_iff] at hx
+    apply hx
+    rw [AddMonoidAlgebra.coeff_single, Finsupp.single_eq_of_ne hne]
+  rw [this]; exact h
+
+theorem J_mono (j : Fin d) {s t : ℤ} (h : s ≤ t) : J rho j t ≤ J rho j s :=
+  fun _ hf m hm => h.trans (hf m hm)
+
+theorem sum_single (f : Coord rho) : f = ∑ m ∈ f.coeff.support, AddMonoidAlgebra.single m (f.coeff m) := by
+  apply AddMonoidAlgebra.coeff_injective
+  rw [AddMonoidAlgebra.coeff_sum]
+  simp only [AddMonoidAlgebra.coeff_single]
+  exact (Finsupp.sum_single f.coeff).symm
+
+theorem J_mul (j : Fin d) (s t : ℤ) (f g : Coord rho) (hf : f ∈ J rho j s) (hg : g ∈ J rho j t) :
+    f * g ∈ J rho j (s + t) := by
+  rw [sum_single rho f, sum_single rho g, Finset.sum_mul_sum]
+  refine Submodule.sum_mem _ fun a ha => Submodule.sum_mem _ fun b hb => ?_
+  rw [AddMonoidAlgebra.single_mul_single]
+  apply J_single
+  rw [AddSubmonoid.coe_add, pair_add]
+  exact add_le_add (hf a ha) (hg b hb)
+
+theorem J_zero (j : Fin d) (f : Coord rho) : f ∈ J rho j 0 := fun m _ => m.2 j
+
+theorem J_cancel (j : Fin d) (t : ℤ) (g : dualMonoid rho) (h0 : pair g.1 (rho j) = 0) (f : Coord rho)
+    (h : AddMonoidAlgebra.single g 1 * f ∈ J rho j t) : f ∈ J rho j t := by
+  intro m hm
+  have := h (g + m) (by
+    rw [Finsupp.mem_support_iff] at hm ⊢
+    rw [AddMonoidAlgebra.coeff_single_mul_eq_mul_coeff (m₂ := m) (fun a _ => by
+      constructor
+      · intro h; exact add_left_cancel h
+      · rintro rfl; rfl)]
+    simpa using hm)
+  rw [AddSubmonoid.coe_add, pair_add, h0, zero_add] at this
+  exact this
+
+/-- Auxiliary characters: x has value one on the ray j, and every m becomes divisible by a power of x
+after adding a character that vanishes on the ray j. -/
+theorem chars (j : Fin d) (h1 : Ideal.span (Set.range (rho j)) = ⊤)
+    (h2 : ∃ m : Fin n → ℤ, pair m (rho j) = 0 ∧ ∀ i, i ≠ j → 0 < pair m (rho i)) :
+    ∃ x : dualMonoid rho, pair x.1 (rho j) = 1 ∧ ∀ m : dualMonoid rho, ∀ k : ℕ,
+      (k : ℤ) ≤ pair m.1 (rho j) → ∃ g h : dualMonoid rho, pair g.1 (rho j) = 0 ∧ g + m = k • x + h := by
+  obtain ⟨e, he0, he⟩ := h2
+  have h3 : (1 : ℤ) ∈ Ideal.span (Set.range (rho j)) := by rw [h1]; trivial
+  obtain ⟨c, hc⟩ := Ideal.mem_span_range_iff_exists_fun.mp h3
+  have hge : ∀ i, 0 ≤ pair e (rho i) := by
     intro i
     by_cases h : i = j
-    · rw [h, hw0]
-    · exact (hwpos i h).le
-  have h1 : (1:ℤ) ∈ Ideal.span (Set.range (rho j)) := by rw [hc.primitive j]; trivial
-  obtain ⟨e, he⟩ := Ideal.mem_span_range_iff_exists_fun.1 h1
-  have he1 : pair e (rho j) = 1 := he
-  have large : ∀ x : Fin n → ℤ, 0 ≤ pair x (rho j) → ∃ N : ℕ, ∀ M : ℕ, N ≤ M → x + M • w ∈ dualMonoid rho := by
-    intro x hx
-    refine ⟨∑ i, (pair x (rho i)).natAbs, fun M hM i => ?_⟩
-    rw [pair_add, pair_nsm]
-    by_cases h : i = j
-    · rw [h, hw0]; simpa using hx
-    · have h2 := hwpos i h
-      have h3 : (pair x (rho i)).natAbs ≤ M :=
-        le_trans (Finset.single_le_sum (f := fun i => (pair x (rho i)).natAbs) (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)) hM
-      have h4 : (M:ℤ) ≤ M * pair w (rho i) := le_mul_of_one_le_right (by positivity) (by omega)
-      omega
-  obtain ⟨N, hN⟩ := large e (by omega)
-  set u : dualMonoid rho := ⟨e + N • w, hN N le_rfl⟩ with hu
-  have hu1 : pair u.1 (rho j) = 1 := by
-    simp only [hu, pair_add, pair_nsm, hw0, he1, mul_zero, add_zero]
-  set W : dualMonoid rho := ⟨w, hwS⟩ with hW
-  have all : ∀ s : ℕ, ∀ m : dualMonoid rho, pair m.1 (rho j) = s → p m = 0 := by
-    intro s
-    induction s using Nat.strong_induction_on with
-    | _ s ih =>
-      intro m hs
-      by_cases hsr : s < r + 1
-      · exact small m (by omega)
-      have hx : 0 ≤ pair (m.1 - (r+1) • u.1) (rho j) := by
-        rw [pair_sub, pair_nsm, hu1, hs]; push_cast; omega
-      obtain ⟨M0, hM0⟩ := large _ hx
-      have far : ∀ M : ℕ, M0 ≤ M → p (m + M • W) = 0 := by
-        intro M hM
-        set b : dualMonoid rho := ⟨_, hM0 M hM⟩ with hb
-        have eb : b + (r+1) • u = m + M • W := by
-          apply Subtype.ext
-          simp only [hb, hW, AddSubmonoid.coe_add, AddSubmonoidClass.coe_nsmul]
-          abel
-        rw [← eb]
-        apply fwd u r p hv b
-        intro i hi
-        have hbi : pair (b + i • u).1 (rho j) = ((s - (r+1) + i : ℕ) : ℤ) := by
-          simp only [hb, AddSubmonoid.coe_add, AddSubmonoidClass.coe_nsmul, pair_add, pair_sub, pair_nsm,
-            hw0, hu1, hs]
-          push_cast [show r + 1 ≤ s by omega]
-          ring
-        exact ih _ (by omega) _ hbi
-      have down : ∀ t M : ℕ, M0 ≤ M + t → p (m + M • W) = 0 := by
-        intro t
-        induction t with
-        | zero => intro M hM; exact far M (by omega)
-        | succ t iht =>
-          intro M hM
-          apply back W r p hv
-          intro i hi _
-          rw [add_assoc, ← add_nsmul]
-          exact iht _ (by omega)
-      have := down M0 0 (by omega)
-      simpa using this
-  have h0 : 0 ≤ pair m0.1 (rho j) := m0.2 j
-  exact all (pair m0.1 (rho j)).toNat m0 (by omega)
+    · rw [h, he0]
+    · exact (he i h).le
+  have big : ∀ y : Fin n → ℤ, ∃ L : ℕ, ∀ i, i ≠ j → 0 ≤ pair (y + L • e) (rho i) := by
+    intro y
+    refine ⟨∑ i, (pair y (rho i)).natAbs, fun i hi => ?_⟩
+    rw [pair_add, pair_smul]
+    have a1 : (pair y (rho i)).natAbs ≤ ∑ i, (pair y (rho i)).natAbs :=
+      Finset.single_le_sum (f := fun i => (pair y (rho i)).natAbs) (fun _ _ => Nat.zero_le _) (Finset.mem_univ i)
+    have a2 := he i hi
+    have a3 : -(pair y (rho i)) ≤ ((pair y (rho i)).natAbs : ℤ) := by omega
+    have a4 : ((pair y (rho i)).natAbs : ℤ) ≤ ((∑ i, (pair y (rho i)).natAbs : ℕ) : ℤ) := by exact_mod_cast a1
+    have a5 : (0 : ℤ) ≤ ((∑ i, (pair y (rho i)).natAbs : ℕ) : ℤ) := by positivity
+    nlinarith
+  obtain ⟨K, hK⟩ := big c
+  have hx1 : pair (c + K • e) (rho j) = 1 := by
+    rw [pair_add, pair_smul, he0, mul_zero, add_zero]; exact hc
+  refine ⟨⟨c + K • e, fun i => ?_⟩, hx1, ?_⟩
+  · by_cases h : i = j
+    · rw [h, hx1]; norm_num
+    · exact hK i h
+  · intro m k hk
+    obtain ⟨L, hL⟩ := big (m.1 - k • (c + K • e))
+    have hneg : ∀ a u : Fin n → ℤ, pair (-a) u = - pair a u := by intro a u; simp [pair]
+    refine ⟨⟨L • e, fun i => ?_⟩, ⟨m.1 - k • (c + K • e) + L • e, fun i => ?_⟩, ?_, ?_⟩
+    · rw [pair_smul]; exact mul_nonneg (by positivity) (hge i)
+    · by_cases h : i = j
+      · rw [h, pair_add, sub_eq_add_neg, pair_add, hneg, pair_smul, pair_smul, he0, hx1]; linarith
+      · exact hL i h
+    · show pair (L • e) _ = 0
+      rw [pair_smul, he0, mul_zero]
+    · apply Subtype.ext
+      show L • e + m.1 = k • (c + K • e) + (m.1 - k • (c + K • e) + L • e)
+      abel
 
-end OMA_H_S
-
-open OMA.S_mo_515218 in
-theorem OMA.solution : type_of% @OMA.S_mo_515218.main := by
-  classical
-  refine ⟨?_, ?_⟩
-  · intro n d rho psi hc r P hP a ha f
-    set v : Fin n → ℝ := fun i => ∑ j, a j * rho j i with hv
-    rcases (P f).coeff.support.eq_empty_or_nonempty with h | h
-    · have : nu rho v (P f) = ⊤ := by unfold nu; rw [h]; rfl
-      rw [this, top_add]; exact le_top
-    obtain ⟨b, hb, hbe⟩ := Finset.exists_mem_eq_inf _ h
-      (fun m : dualMonoid rho => ((∑ i, (m.1 i : ℝ) * v i : ℝ) : WithTop ℝ))
-    have e2 : nu rho v (P f) = ((∑ i, (b.1 i : ℝ) * v i : ℝ) : WithTop ℝ) := hbe
-    have : ∃ m ∈ f.coeff.support, OMA_H_S.co (P (AddMonoidAlgebra.single m 1)) b.1 ≠ 0 := by
-      by_contra hcon
-      push Not at hcon
-      have key : ∀ g : Coord rho, g.coeff.support ⊆ f.coeff.support → OMA_H_S.co (P g) b.1 = 0 := by
-        intro g
-        induction g using AddMonoidAlgebra.induction_linear with
-        | zero => intro _; simp [OMA_H_S.co]
-        | add g1 g2 h1 h2 =>
-          intro _
-          have all : ∀ g : Coord rho, OMA_H_S.co (P g) b.1 = ∑ m ∈ g.coeff.support, g.coeff m * OMA_H_S.co (P (AddMonoidAlgebra.single m 1)) b.1 := by
-            intro g
-            have hlin : ∃ L : Coord rho →ₗ[ℂ] ℂ, ∀ x, L x = OMA_H_S.co (P x) b.1 := by
-              refine ⟨{ toFun := fun x => OMA_H_S.co (P x) b.1, map_add' := ?_, map_smul' := ?_ }, fun x => rfl⟩
-              · intro x y; simp [OMA_H_S.co_add]
-              · intro c x; simp [OMA_H_S.co, Finsupp.mapDomain_smul]
-            obtain ⟨L, hL⟩ := hlin
-            have hg : g = ∑ m ∈ g.coeff.support, g.coeff m • AddMonoidAlgebra.single m (1:ℂ) := by
-              conv_lhs => rw [← AddMonoidAlgebra.sum_coeff_single g]
-              unfold Finsupp.sum
-              refine Finset.sum_congr rfl (fun m _ => ?_)
-              rw [AddMonoidAlgebra.smul_single, smul_eq_mul, mul_one]
-            rw [← hL]
-            conv_lhs => rw [hg]
-            rw [map_sum]
-            refine Finset.sum_congr rfl (fun m _ => ?_)
-            rw [map_smul, hL, smul_eq_mul]
-          rename_i hsub
-          rw [all]
-          exact Finset.sum_eq_zero (fun m hm => by rw [hcon m (hsub hm), mul_zero])
-        | single m c =>
-          intro hs
-          by_cases hc0 : c = 0
-          · simp [hc0, OMA_H_S.co]
-          have hm : m ∈ f.coeff.support := hs (by simp [hc0])
-          have : AddMonoidAlgebra.single m c = c • AddMonoidAlgebra.single m (1:ℂ) := by
-            rw [AddMonoidAlgebra.smul_single, smul_eq_mul, mul_one]
-          have z := hcon m hm
-          rw [this, map_smul]
-          unfold OMA_H_S.co at z ⊢
-          rw [AddMonoidAlgebra.coeff_smul, Finsupp.mapDomain_smul, Finsupp.smul_apply, z, smul_zero]
-      have := key f subset_rfl
-      rw [OMA_H_S.co_coe] at this
-      exact (Finsupp.mem_support_iff.1 hb) this
-    obtain ⟨m, hm, hne⟩ := this
-    have hp : OMA_H_S.pf P (b.1 - m.1) m ≠ 0 := by
-      unfold OMA_H_S.pf; rwa [add_sub_cancel]
-    have hk := OMA_H_S.bound psi hc r P hP _ m hp
-    have sw : ∀ x : Fin n → ℤ, ∑ i, (x i : ℝ) * v i = ∑ j, a j * (pair x (rho j) : ℝ) := by
-      intro x
-      simp only [hv, pair, Int.cast_sum, Int.cast_mul, Finset.mul_sum]
-      rw [Finset.sum_comm]
-      exact Finset.sum_congr rfl (fun _ _ => Finset.sum_congr rfl (fun _ _ => by ring))
-    have ld : logDisc psi v = ∑ j, a j := by
-      unfold logDisc
-      simp only [hv, Finset.mul_sum]
-      rw [Finset.sum_comm]
-      refine Finset.sum_congr rfl (fun j _ => ?_)
-      have g := congrArg (fun q : ℚ => (q:ℝ)) (hc.gorenstein j)
-      simp only [Rat.cast_sum, Rat.cast_mul, Rat.cast_intCast, Rat.cast_one] at g
-      calc ∑ i, (psi i : ℝ) * (a j * rho j i) = a j * ∑ i, (psi i : ℝ) * rho j i := by
-            rw [Finset.mul_sum]; exact Finset.sum_congr rfl (fun _ _ => by ring)
-        _ = a j := by rw [g, mul_one]
-    have ineq : ∑ i, (m.1 i : ℝ) * v i ≤ ∑ i, (b.1 i : ℝ) * v i + r * logDisc psi v := by
-      rw [sw, sw, ld, Finset.mul_sum, ← Finset.sum_add_distrib]
-      refine Finset.sum_le_sum (fun j _ => ?_)
-      have := hk j
-      rw [OMA_H_S.pair_sub] at this
-      have h' : (pair m.1 (rho j) : ℝ) ≤ pair b.1 (rho j) + r := by
-        have : pair m.1 (rho j) ≤ pair b.1 (rho j) + r := by omega
+/-- An operator of order at most r lowers the vanishing order along each invariant divisor by at most r. -/
+theorem key (j : Fin d) (h1 : Ideal.span (Set.range (rho j)) = ⊤)
+    (h2 : ∃ m : Fin n → ℤ, pair m (rho j) = 0 ∧ ∀ i, i ≠ j → 0 < pair m (rho i)) :
+    ∀ (r : ℕ) (P : Coord rho →ₗ[ℂ] Coord rho), IsDiffOp r P → ∀ (t : ℤ) (f), f ∈ J rho j t →
+      P f ∈ J rho j (t - r) := by
+  obtain ⟨x, hx, hdiv⟩ := chars rho j h1 h2
+  intro r
+  induction r with
+  | zero =>
+    intro P hP t f hf
+    have h := hP f 1
+    rw [mul_one] at h
+    rw [h]
+    have := J_mul rho j t 0 f (P 1) hf (J_zero rho j _)
+    simpa using this
+  | succ r ih =>
+    intro P hP t f hf
+    have comm : ∀ a b, P (a * b) = a * P b + (P ∘ₗ LinearMap.mulLeft ℂ a - LinearMap.mulLeft ℂ a ∘ₗ P) b := by
+      intro a b; simp
+    have hX : (AddMonoidAlgebra.single x 1 : Coord rho) ∈ J rho j 1 := J_single rho j 1 x 1 (by rw [hx])
+    have pw : ∀ (k : ℕ) (b : Coord rho), (AddMonoidAlgebra.single x 1 : Coord rho) ^ k * b ∈ J rho j k := by
+      intro k b
+      induction k with
+      | zero => exact J_zero rho j _
+      | succ k ik =>
+        rw [pow_succ', mul_assoc]
+        have := J_mul rho j _ _ _ _ hX ik
+        rw [add_comm] at this
         exact_mod_cast this
-      nlinarith [mul_le_mul_of_nonneg_left h' (ha j)]
-    rw [e2, ← WithTop.coe_add]
-    refine le_trans (Finset.inf_le hm) ?_
-    exact WithTop.coe_le_coe.2 ineq
-  · refine ⟨?_, ?_, ?_⟩
-    · intro j
-      refine Ideal.eq_top_of_isUnit_mem _ (Ideal.subset_span (Set.mem_range_self (2 : Fin 3))) ?_
-      fin_cases j <;> simp
-    · intro j
-      refine ⟨(![![1,1,0], ![-1,1,1], ![1,-1,1], ![-1,-1,2]] : Fin 4 → Fin 3 → ℤ) j, ?_, ?_⟩
-      · fin_cases j <;> simp [pair, Fin.sum_univ_three]
-      · intro i hi
-        fin_cases j <;> fin_cases i <;> simp [pair, Fin.sum_univ_three] at hi ⊢
-    · intro j
-      fin_cases j <;> simp [Fin.sum_univ_three]
+    have a : ∀ (k : ℕ) (b : Coord rho), P ((AddMonoidAlgebra.single x 1 : Coord rho) ^ k * b) ∈
+        J rho j ((k : ℤ) - (r + 1 : ℕ)) := by
+      intro k b
+      induction k with
+      | zero => exact J_mono rho j (by push_cast; linarith) (J_zero rho j _)
+      | succ k ik =>
+        rw [pow_succ', mul_assoc, comm]
+        refine Submodule.add_mem _ ?_ ?_
+        · exact J_mono rho j (by push_cast; linarith) (J_mul rho j _ _ _ _ hX ik)
+        · exact J_mono rho j (by push_cast; linarith) (ih _ (hP _) _ _ (pw k b))
+    rw [sum_single rho f, map_sum]
+    refine Submodule.sum_mem _ fun m hm => ?_
+    have hm' := hf m hm
+    refine J_mono rho j (sub_le_sub_right hm' _) ?_
+    obtain ⟨k, hk⟩ := Int.eq_ofNat_of_zero_le (m.2 j)
+    obtain ⟨g, h, hg, hgm⟩ := hdiv m k hk.ge
+    rw [hk]
+    apply J_cancel rho j _ g hg
+    have e1 : (AddMonoidAlgebra.single g 1 : Coord rho) * AddMonoidAlgebra.single m (f.coeff m) =
+        (AddMonoidAlgebra.single x 1 : Coord rho) ^ k * AddMonoidAlgebra.single h (f.coeff m) := by
+      rw [AddMonoidAlgebra.single_mul_single, AddMonoidAlgebra.single_pow, AddMonoidAlgebra.single_mul_single,
+        hgm]; simp
+    have e2 := comm (AddMonoidAlgebra.single g 1) (AddMonoidAlgebra.single m (f.coeff m))
+    rw [e1] at e2
+    rw [← sub_eq_iff_eq_add.mpr e2]
+    refine Submodule.sub_mem _ (a k _) ?_
+    exact J_mono rho j (by push_cast; linarith) (ih _ (hP _) k _ (J_single rho j _ m _ hk.ge))
+
+theorem toric (psi : Fin n → ℚ) (hk : IsKltCone rho psi) (r : ℕ) (P : Coord rho →ₗ[ℂ] Coord rho)
+    (hP : IsDiffOp r P) (a : Fin d → ℝ) (ha : ∀ j, 0 ≤ a j) (f : Coord rho) :
+    nu rho (fun i => ∑ j, a j * rho j i) f ≤ nu rho (fun i => ∑ j, a j * rho j i) (P f) +
+      ((r * logDisc psi (fun i => ∑ j, a j * rho j i) : ℝ) : WithTop ℝ) := by
+  have hA : logDisc psi (fun i => ∑ j, a j * rho j i) = ∑ j, a j := by
+    simp only [logDisc, Finset.mul_sum]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    have h := congrArg (fun q : ℚ => (q : ℝ)) (hk.gorenstein j)
+    push_cast at h
+    calc ∑ i, (psi i : ℝ) * (a j * rho j i) = a j * ∑ i, (psi i : ℝ) * rho j i := by
+          rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun i _ => by ring
+      _ = a j := by rw [h, mul_one]
+  have hp : ∀ m : Fin n → ℤ, ∑ i, (m i : ℝ) * (∑ j, a j * rho j i) = ∑ j, a j * (pair m (rho j) : ℝ) := by
+    intro m
+    simp only [Finset.mul_sum, pair]
+    rw [Finset.sum_comm]
+    refine Finset.sum_congr rfl fun j _ => ?_
+    push_cast
+    rw [Finset.mul_sum]
+    exact Finset.sum_congr rfl fun i _ => by ring
+  rw [hA]
+  by_cases hz : (P f).coeff.support = ∅
+  · have : nu rho (fun i => ∑ j, a j * rho j i) (P f) = ⊤ := by rw [nu, hz, Finset.inf_empty]
+    rw [this, WithTop.top_add]; exact le_top
+  obtain ⟨m', hm', he⟩ := Finset.exists_mem_eq_inf _ (Finset.nonempty_iff_ne_empty.mpr hz)
+    (fun m : dualMonoid rho => ((∑ i, (m.1 i : ℝ) * (∑ j, a j * rho j i) : ℝ) : WithTop ℝ))
+  have he' : nu rho (fun i => ∑ j, a j * rho j i) (P f) =
+    ((∑ i, (m'.1 i : ℝ) * (∑ j, a j * rho j i) : ℝ) : WithTop ℝ) := he
+  rw [he']
+  have : ∃ m ∈ f.coeff.support, (P (AddMonoidAlgebra.single m (f.coeff m))).coeff m' ≠ 0 := by
+    by_contra hcon
+    push Not at hcon
+    rw [Finsupp.mem_support_iff] at hm'
+    apply hm'
+    conv_lhs => rw [sum_single rho f]
+    rw [map_sum, AddMonoidAlgebra.coeff_sum, Finsupp.finset_sum_apply]
+    exact Finset.sum_eq_zero hcon
+  obtain ⟨m, hm, hne⟩ := this
+  refine (Finset.inf_le hm).trans ?_
+  rw [← WithTop.coe_add, WithTop.coe_le_coe, hp, hp, Finset.mul_sum, ← Finset.sum_add_distrib]
+  refine Finset.sum_le_sum fun j _ => ?_
+  have h := key rho j (hk.primitive j) (hk.ray j) r P hP _ _
+    (J_single rho j (pair m.1 (rho j)) m (f.coeff m) le_rfl) m' (Finsupp.mem_support_iff.mpr hne)
+  have h' : (pair m.1 (rho j) : ℝ) - r ≤ pair m'.1 (rho j) := by exact_mod_cast h
+  nlinarith [ha j]
+
+theorem quadric : IsKltCone ![![0, 0, 1], ![1, 0, 1], ![0, 1, 1], ![1, 1, 1]] ![0, 0, 1] := by
+  refine ⟨?_, ?_, ?_⟩
+  · intro j
+    rw [Ideal.eq_top_iff_one]
+    apply Ideal.subset_span
+    refine ⟨2, ?_⟩
+    fin_cases j <;> rfl
+  · intro j
+    fin_cases j
+    · exact ⟨![1, 1, 0], by decide, by decide⟩
+    · exact ⟨![-1, 1, 1], by decide, by decide⟩
+    · exact ⟨![1, -1, 1], by decide, by decide⟩
+    · exact ⟨![-1, -1, 2], by decide, by decide⟩
+  · intro j
+    fin_cases j <;> simp [Fin.sum_univ_three]
+
+end OMA
+
+theorem OMA.solution : type_of% @OMA.S_mo_515218.main :=
+  ⟨fun _ _ rho psi hk r P hP a ha f => OMA.toric rho psi hk r P hP a ha f, OMA.quadric⟩

@@ -1,191 +1,103 @@
 import OMAStatements.S_mo_85335
+import Mathlib
 
 open OMA.S_mo_85335
 
-namespace OMA.P85335
-
-section genus0
-
-variable {K V : Type} [Field K] [AddCommGroup V] [Module K V]
-
-theorem rigid (b : Module.Basis (Fin 2) K V) (f : V →ₗ[K] V) (u : V)
-    (hf : FixesFramed K (⇑f) (b 0) (b 1)) (hu : ∀ a : K, u ≠ a • b 0)
-    (hfix : ∃ μ : K, f u = μ • u) : ∃ c : K, ∀ x : V, f x = c • x := by
-  obtain ⟨c, t, hc, h0, h1⟩ := hf
-  obtain ⟨μ, hμ⟩ := hfix
-  have key : ∀ x : V, f x = c • x + (b.repr x 1 * t) • b 0 := by
-    intro x
-    have hx : x = b.repr x 0 • b 0 + b.repr x 1 • b 1 := by
-      have h := b.sum_repr x
-      rw [Fin.sum_univ_two] at h
-      exact h.symm
-    generalize b.repr x 0 = α at hx
-    generalize b.repr x 1 = β at hx ⊢
-    subst hx
-    rw [map_add, map_smul, map_smul, h0, h1]
-    module
-  have hu' : b.repr u 1 ≠ 0 := by
-    intro h
-    apply hu (b.repr u 0)
-    have h' := b.sum_repr u
-    rw [Fin.sum_univ_two, h, zero_smul, add_zero] at h'
-    exact h'.symm
-  have e := key u
-  rw [hμ] at e
-  have e1 : μ * b.repr u 1 = c * b.repr u 1 := by
-    have h := congrArg (fun y => b.repr y 1) e
-    simpa [Module.Basis.repr_self, Finsupp.single_apply] using h
-  have e0 : μ * b.repr u 0 = c * b.repr u 0 + b.repr u 1 * t := by
-    have h := congrArg (fun y => b.repr y 0) e
-    simpa [Module.Basis.repr_self, Finsupp.single_apply] using h
-  have hμc : μ = c := mul_right_cancel₀ hu' e1
-  have ht : t = 0 := by
-    rw [hμc] at e0
-    have h : b.repr u 1 * t = 0 := by linear_combination -e0
-    exact (mul_eq_zero.1 h).resolve_left hu'
-  refine ⟨c, fun x => ?_⟩
-  rw [key x, ht, mul_zero, zero_smul, add_zero]
-
-/-- The shear x -> x + t (second coordinate of x) b 0. -/
-noncomputable def shear (b : Module.Basis (Fin 2) K V) (t : K) : V →ₗ[K] V :=
-  LinearMap.id + (b.coord 1).smulRight (t • b 0)
-
-theorem shear_apply (b : Module.Basis (Fin 2) K V) (t : K) (x : V) :
-    shear b t x = x + b.repr x 1 • t • b 0 := by
-  first
-    | rfl
-    | simp [shear, LinearMap.smulRight_apply, Module.Basis.coord_apply]
-
-theorem repr_shear (b : Module.Basis (Fin 2) K V) (t : K) (x : V) :
-    b.repr (shear b t x) 1 = b.repr x 1 := by
-  rw [shear_apply]
-  simp [Module.Basis.repr_self]
-
-theorem shear_shear (b : Module.Basis (Fin 2) K V) (s t : K) (x : V) :
-    shear b s (shear b t x) = shear b (s + t) x := by
-  rw [shear_apply, repr_shear, shear_apply, shear_apply]
-  module
-
-theorem shear_zero (b : Module.Basis (Fin 2) K V) (x : V) : shear b 0 x = x := by
-  rw [shear_apply, zero_smul, smul_zero, add_zero]
-
-theorem nontrivial (b : Module.Basis (Fin 2) K V) :
-    ∃ f : V →ₗ[K] V, Function.Bijective f ∧ FixesFramed K (⇑f) (b 0) (b 1) ∧
-      ¬ ∃ c : K, ∀ x : V, f x = c • x := by
-  refine ⟨shear b 1, ?_, ⟨1, 1, one_ne_zero, ?_, ?_⟩, ?_⟩
-  · refine Function.bijective_iff_has_inverse.2 ⟨shear b (-1), fun x => ?_, fun x => ?_⟩
-    · rw [shear_shear, neg_add_cancel, shear_zero]
-    · rw [shear_shear, add_neg_cancel, shear_zero]
-  · rw [shear_apply]
-    simp [Module.Basis.repr_self]
-  · rw [shear_apply]
-    simp [Module.Basis.repr_self]
-  · rintro ⟨c, hc⟩
-    have h : b.repr (shear b 1 (b 1)) 0 = b.repr (c • b 1) 0 := by rw [hc]
-    rw [shear_apply] at h
-    simp [Module.Basis.repr_self] at h
-
-end genus0
-
-section genus1
-
-variable {K : Type} [Field K]
-
-theorem shift_add (p q : K × K × K) : shift K (p + q) = shift K p + shift K q := by
-  refine Prod.ext ?_ (Prod.ext rfl rfl)
-  show (p.1 + q.1) + (p.2.2 + q.2.2) = (p.1 + p.2.2) + (q.1 + q.2.2)
-  ring
-
-theorem shift_smul (c : K) (p : K × K × K) : shift K (c • p) = c • shift K p := by
-  refine Prod.ext ?_ (Prod.ext rfl rfl)
-  show c * p.1 + c * p.2.2 = c * (p.1 + p.2.2)
-  ring
-
-theorem shift_three (h3 : (3 : K) = 0) (p : K × K × K) : shift K (shift K (shift K p)) = p := by
-  refine Prod.ext ?_ (Prod.ext rfl rfl)
-  show p.1 + p.2.2 + p.2.2 + p.2.2 = p.1
-  linear_combination p.2.2 * h3
-
-theorem cubic_shift (h3 : (3 : K) = 0) (p : K × K × K) : cubic K (shift K p) = cubic K p := by
-  show p.2.1 ^ 2 * p.2.2 - (p.1 + p.2.2) ^ 3 + (p.1 + p.2.2) * p.2.2 ^ 2 =
-    p.2.1 ^ 2 * p.2.2 - p.1 ^ 3 + p.1 * p.2.2 ^ 2
-  linear_combination (-(p.1 ^ 2 * p.2.2 + p.1 * p.2.2 ^ 2)) * h3
-
-theorem smooth (h3 : (3 : K) = 0) (p : K × K × K) (hc : cubic K p = 0) (hg : grad K p = 0) :
-    p = 0 := by
-  have g1 : -3 * p.1 ^ 2 + p.2.2 ^ 2 = 0 := congrArg Prod.fst hg
-  have g3 : p.2.1 ^ 2 + 2 * p.1 * p.2.2 = 0 := congrArg (fun q : K × K × K => q.2.2) hg
-  have hc' : p.2.1 ^ 2 * p.2.2 - p.1 ^ 3 + p.1 * p.2.2 ^ 2 = 0 := hc
-  have hZ : p.2.2 = 0 := by
-    have h : p.2.2 * p.2.2 = 0 := by linear_combination g1 + p.1 ^ 2 * h3
-    exact mul_self_eq_zero.1 h
-  have hY : p.2.1 = 0 := by
-    have h : p.2.1 * p.2.1 = 0 := by linear_combination g3 - 2 * p.1 * hZ
-    exact mul_self_eq_zero.1 h
-  have hX : p.1 = 0 := by
-    have h : p.1 * p.1 * p.1 = 0 := by
-      linear_combination -hc' + (p.2.1 ^ 2 + p.1 * p.2.2) * hZ
-    rcases mul_eq_zero.1 h with h' | h'
-    · exact mul_self_eq_zero.1 h'
-    · exact h'
-  exact Prod.ext hX (Prod.ext hY hZ)
-
-theorem on_curve_O : cubic K (0, 1, 0) = 0 := by
-  show (1 : K) ^ 2 * 0 - 0 ^ 3 + 0 * 0 ^ 2 = 0
-  ring
-
-theorem tangent_O : Tangent K (0, 1, 0) (1, 0, 0) := by
-  show (-3 * (0 : K) ^ 2 + 0 ^ 2) * 1 + (2 * 1 * 0) * 0 + (1 ^ 2 + 2 * 0 * 0) * 0 = 0
-  ring
-
-theorem tangent_ne : ¬ ∃ c : K, ((1, 0, 0) : K × K × K) = c • ((0, 1, 0) : K × K × K) := by
-  rintro ⟨c, hc⟩
-  have h : (1 : K) = c * 0 := congrArg Prod.fst hc
-  rw [mul_zero] at h
-  exact one_ne_zero h
-
-theorem fixes_O : FixesFramed K (shift K) (0, 1, 0) (1, 0, 0) := by
-  refine ⟨1, 0, one_ne_zero, ?_, ?_⟩
-  · refine Prod.ext ?_ (Prod.ext ?_ ?_)
-    · show (0 : K) + 0 = 1 * 0
-      ring
-    · show (1 : K) = 1 * 1
-      ring
-    · show (0 : K) = 1 * 0
-      ring
-  · refine Prod.ext ?_ (Prod.ext ?_ ?_)
-    · show (1 : K) + 0 = 1 * 1 + 0 * 0
-      ring
-    · show (0 : K) = 1 * 0 + 0 * 1
-      ring
-    · show (0 : K) = 1 * 0 + 0 * 0
-      ring
-
-theorem on_curve_P : cubic K (0, 0, 1) = 0 := by
-  show (0 : K) ^ 2 * 1 - 0 ^ 3 + 0 * 1 ^ 2 = 0
-  ring
-
-theorem moves_P : ¬ ∃ c : K, shift K (0, 0, 1) = c • ((0, 0, 1) : K × K × K) := by
-  rintro ⟨c, hc⟩
-  have h : (0 : K) + 1 = c * 0 := congrArg Prod.fst hc
-  rw [mul_zero, zero_add] at h
-  exact one_ne_zero h
-
-end genus1
-
-end OMA.P85335
-
 theorem OMA.solution : type_of% @OMA.S_mo_85335.main := by
   refine ⟨?_, ?_, ?_⟩
-  · intro K V _ _ _ b f u hf hu hfix
-    exact OMA.P85335.rigid b f u hf hu hfix
-  · intro K V _ _ _ b
-    exact OMA.P85335.nontrivial b
-  · intro K _ _
-    have h3 : (3 : K) = 0 := by
-      have h := CharP.cast_eq_zero K 3
-      exact_mod_cast h
-    exact ⟨OMA.P85335.shift_add, OMA.P85335.shift_smul, OMA.P85335.shift_three h3,
-      OMA.P85335.cubic_shift h3, OMA.P85335.smooth h3, OMA.P85335.on_curve_O,
-      OMA.P85335.tangent_O, OMA.P85335.tangent_ne, OMA.P85335.fixes_O, OMA.P85335.on_curve_P,
-      OMA.P85335.moves_P⟩
+  · -- (A1)
+    intro K V _ _ _ b f u ⟨c, t, hc, hf0, hf1⟩ hnu ⟨μ, hfu⟩
+    let α : K := b.repr u 0
+    let β : K := b.repr u 1
+    have hu : u = α • b 0 + β • b 1 := by
+      have := (b.sum_repr u).symm
+      rw [Fin.sum_univ_two] at this
+      exact this
+    have hβ : β ≠ 0 := by
+      intro h0
+      apply hnu α
+      rw [hu, h0, zero_smul, add_zero]
+    have hfu_eq : (α * c + β * t) • b 0 + (β * c) • b 1 = (μ * α) • b 0 + (μ * β) • b 1 := by
+      have h1 : f u = (α * c + β * t) • b 0 + (β * c) • b 1 := by
+        rw [hu, map_add, map_smul, map_smul, hf0, hf1, smul_add, smul_smul, smul_smul, smul_smul]
+        rw [add_smul]; abel
+      have h2 : μ • u = (μ * α) • b 0 + (μ * β) • b 1 := by
+        rw [hu, smul_add, smul_smul, smul_smul]
+      rw [← h1, hfu, h2]
+    have hc0 : α * c + β * t = μ * α := by
+      have := congrArg (fun v => b.repr v 0) hfu_eq
+      simpa [map_add, map_smul] using this
+    have hc1 : β * c = μ * β := by
+      have := congrArg (fun v => b.repr v 1) hfu_eq
+      simpa [map_add, map_smul] using this
+    have hμ : μ = c := mul_left_cancel₀ hβ (by linear_combination -hc1)
+    have ht : t = 0 := by
+      subst hμ
+      have : β * t = 0 := by linear_combination hc0
+      exact (mul_eq_zero.mp this).resolve_left hβ
+    refine ⟨c, fun x => ?_⟩
+    have hx : x = b.repr x 0 • b 0 + b.repr x 1 • b 1 := by
+      have := (b.sum_repr x).symm
+      rw [Fin.sum_univ_two] at this
+      exact this
+    rw [hx, map_add, map_smul, map_smul, hf0, hf1, ht, zero_smul, add_zero,
+      smul_comm, smul_comm (b.repr x 1), smul_add]
+  · -- (A2)
+    intro K V _ _ _ b
+    let f : V →ₗ[K] V :=
+      { toFun := fun x => x + b.repr x 1 • b 0
+        map_add' := fun x y => by simp [map_add, add_smul]; abel
+        map_smul' := fun c x => by simp [map_smul, smul_add, smul_smul] }
+    let g : V → V := fun x => x - b.repr x 1 • b 0
+    have hfg : ∀ x, f (g x) = x := fun x => by
+      simp [f, g, map_sub, map_smul]
+    have hgf : ∀ x, g (f x) = x := fun x => by
+      simp [f, g, map_add, map_smul]
+    refine ⟨f, ⟨Function.LeftInverse.injective hgf, Function.RightInverse.surjective hfg⟩, ?_, ?_⟩
+    · refine ⟨1, 1, one_ne_zero, ?_, ?_⟩
+      · simp [f]
+      · simp [f, add_comm]
+    · rintro ⟨c, hc⟩
+      have h0 : b 0 = c • b 0 := by simpa [f] using hc (b 0)
+      have hc1 : c = 1 := by
+        have := congrArg (fun v => b.repr v 0) h0
+        simp at this
+        exact this.symm
+      have h1 : b 1 + b 0 = b 1 := by simpa [f, hc1] using hc (b 1)
+      have hb0 : b 0 = 0 := by simpa using h1
+      exact b.ne_zero 0 hb0
+  · -- (B)
+    intro K _ _
+    have h3 : (3 : K) = 0 := CharP.cast_eq_zero K 3
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · intro p q; ext <;> simp [shift] <;> ring
+    · intro c p; ext <;> simp [shift] <;> ring
+    · intro p
+      rcases p with ⟨x, y, z⟩
+      simp only [shift, Prod.mk.injEq, and_true]
+      linear_combination z * h3
+    · intro p
+      rcases p with ⟨x, y, z⟩
+      simp only [cubic, shift]
+      linear_combination -(x ^ 2 * z + x * z ^ 2) * h3
+    · rintro ⟨x, y, z⟩ hcub hgrad
+      have hg1 : -3 * x ^ 2 + z ^ 2 = 0 := congrArg Prod.fst hgrad
+      have hg3 : y ^ 2 + 2 * x * z = 0 := congrArg (fun q => q.2.2) hgrad
+      have hz2 : z ^ 2 = 0 := by linear_combination hg1 + x ^ 2 * h3
+      have hz : z = 0 := sq_eq_zero_iff.mp hz2
+      subst hz
+      have hy2 : y ^ 2 = 0 := by simpa using hg3
+      have hy : y = 0 := sq_eq_zero_iff.mp hy2
+      subst hy
+      simp [cubic] at hcub
+      simp [hcub]
+    · simp [cubic]
+    · simp [Tangent, grad]
+    · rintro ⟨c, hc⟩
+      have := congrArg Prod.fst hc
+      simp at this
+    · refine ⟨1, 0, one_ne_zero, ?_, ?_⟩ <;> simp [shift]
+    · simp [cubic]
+    · rintro ⟨c, hc⟩
+      have := congrArg Prod.fst hc
+      simp [shift] at this

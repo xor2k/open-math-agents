@@ -25297,6 +25297,19 @@
     "jswiergo"
    ],
    "issue": 197422
+  },
+  "oeis-a198016": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/197595"
+   ],
+   "reason": "Community review (issue 197595): **Lean (`main`):** `main : (∀ n, 0 n → Finite (Classes (boundary n))) ∧ series * (X^12 - ...) = (...) * X^2` with `boundary n = side n ++ side (n+1) ++ side (n+1) ++ side (n+1)`, `IsPatch` requiring exactly 4 pentagons; proof lemma `no_patch (n) (M) : ¬ IsPatch (boundary n) M` (boundary word has 2*count2 = length+4, Euler for 4 pentagons needs excess 2). **Source:** OEIS A198016 data \"2,9,32,89,204,420,786,1376,2272,3589,5450,8021,11474,16032,21928\" (offset 2); the conjectured g.f. reproduces these terms exactly. **Why:** The Lean encoding has no patch for any n, so `series` is 0 and the claim fails against the listed data (a(2)=2); the refutation exposes an inconsistent boundary-word/IsPatch encoding, not a failure of McNeil's conjecture. Checked on upstream main: the accepted disproof `proofs/oeis-a198016.lean` proves `no_patch (n) (M) : ¬ IsPatch (boundary n) M` for every n (the prescribed boundary word has four more degree-two than degree-three vertices, while Euler's formula gives a difference of two for a patch with four pentagons), hence `series_eq_zero : series = 0`, and then compares coefficient 2. So under the statement's encoding there is no patch at all for any n, while…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197595
   }
  },
  "known": {
@@ -47406,6 +47419,264 @@
     "mradon1337"
    ],
    "issue": 197456
+  },
+  "mo-330255": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://arxiv.org/abs/2403.09785",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197477"
+   ],
+   "reason": "Community review (issue 197477): **Lean (`main`):** `∀ A : Set (ℕ → unitInterval), ProjectivelyCountable A → A.Countable` **Source:** Lipin, \"Relatively functionally countable subsets of products\", https://arxiv.org/abs/2403.09785 (2024-03-14, v4 2024-11-08): \"all RFC subsets of a product ∏ X_n are countable ... In particular, in a metrizable space every RFC subset is countable.\" (RFC = projectively countable.) PR #171322 created 2026-12-01. The proof file header itself cites Thm 4.1/Cor 4.2. **Why:** the exact claim is settled in ZFC by a paper two years before the PR; the MO page (2019) lists it only as open, so the paper is not linked there. mo-306974: FAITHFUL mo-473857: FAITHFUL mo-264281: FAITHFUL oeis-a138317: FAITHFUL oeis-a372485: FAITHFUL Checked on arXiv: arXiv:2403.09785 (published 2024-03-14), abstract: \"A subset $A$ of a topological space $X$ is called relatively functionally countable (RFC) in $X$, if for each continuous function $f : X \\to \\mathbb{R}$ the set $f[A]$ is countable. We prove that all RFC subsets of a product $\\prod_{n\\in\\omega}X_n$ are countable, assuming that spaces $X_n$ are Tychonoff and all RFC subsets of every $X_n$ are countable. In particular, in a metrizable space every RFC su…",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197477
+  },
+  "mo-302001": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://math.stackexchange.com/questions/2796299;",
+    "https://math.stackexchange.com/questions/2796299",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197478"
+   ],
+   "reason": "Community review (issue 197478): **Lean (`main`):** `closure {X | rho (M - N * X) 1} = {X | rho (M - N * X) ≤ 1}` **Source:** MO question links its MSE copy https://math.stackexchange.com/questions/2796299; answer posted 2018-12-06 (score 2): \"Claim: The closure of E is equal to F. Proof: ...\" (normalises N = [[I_r,0],[0,0]], full proof). PR #169861 created 2026-12-01. **Why:** the linked MSE twin of the question carries a written proof of exactly the formal claim eight years before the PR (MO page itself shows 0 answers; I did not verify the MSE proof's correctness, but the Lean proof confirms the claim). mo-201900: FAITHFUL mo-324203: FAITHFUL oeis-a284049: FAITHFUL Checked via the Stack Exchange API: the answer on https://math.stackexchange.com/questions/2796299 (posted 2018-12-06, score 2) begins \"Claim: The closure of $E$ is equal to $F.$ Proof: In a first step, we normalise the problem. We can assume that $N$ is a block matrix $N = (I_r, 0; 0, 0)$ ...\" and gives a full proof. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197478
+  },
+  "oeis-a401905": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://oeis.org/A401905",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197479"
+   ],
+   "reason": "Community review (issue 197479): **Lean (`main`):** `theorem main : IsLeast {x : ℚ | Fusible x ∧ 5 / 2 x} (5 / 2 + 1 / 2 ^ 51)` **Source:** \"The least fusible number greater than 5/2 is 5/2 + 2^(-51), since a(52) = 5*2^51 + 2 gives x(52) = 5/2 ... See the Ferudun link for proofs.\" https://oeis.org/A401905 (entry dated Nov 09 2026; PR #169342 created 2026-12-01) **Why:** The entry itself states the claim, derives it from b-file value a(52), and links proofs; also matches Xu's survey Table 1. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197479
+  },
+  "SquarePacking.least_fifteen_circle_packing_in_circle": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://nor-blog.pages.dev/posts/2026-10-11-circle-in-circle-packing-15-20/",
+    "https://nor-git.pages.dev/circle-packing/.",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197495"
+   ],
+   "reason": "Community review (issue 197495): **Statement (faithful).** `FormalConjectures/Wikipedia/SquarePacking.lean`: [code] with `Circle r` the open disk `{p | p 0 ^ 2 + p 1 ^ 2 r ^ 2}`, `UnitCircle = Circle 1`, and `Packing` = 15 isometric images, pairwise disjoint and inside the container. With open disks, tangencies are allowed and a unit disk with centre `c` fits iff `‖c‖ + 1 ≤ r`, so the least radius is attained and equals the classical optimum. The proof's `OMA.answer` is `1 + √(6 + 2/√5 + 4√(1 + 2/√5)) ≈ 4.5214`, the radius of Pirl's configuration (Graham–Lubachevsky–Nurmela–Östergård, Discrete Math. 181 (1998)), and `OMA.solution` is the usual `answer = OMA.answer → statement` form. I see no degenerate reading; the Lean proof (6,226 lines, `isLeast_packing_15` via `no_packing_lt_rho15`) is kernel-checked by the batch checker. **Prior art.** Optimality for N = 15 was claimed in public two months before this PR (merged 2026-12-05): nor, *Optimal packings of 15–20 equal circles in a circle*, 2026-10-11, https://nor-blog.pages.dev/posts/2026-10-11-circle-in-circle-packing-15-20/ — TL;DR: \"We prove that the classical packings of 15, 16, 17, 18 and 20 equal circles in a circle are optimal\". Code and certificates: https:…",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197495
+  },
+  "mo-304470": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/304470",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197506"
+   ],
+   "reason": "Community review (issue 197506): **Lean (`main`):** `∀ X [PartialOrder X], Infinite X → (∀ x y, x ≠ y → ¬ x ≤ y) → ¬ @T2Space X (orderTop X)` **Source:** \"Proposition. Let $X$ be consist of infinitely many incomparable points. Then $X$ is not Hausdorff under the above topology.\" (with proof) https://mathoverflow.net/questions/304470 (2018-07-07) **Why:** The question itself states and proves the proposition (its proof has a slip at z = x, but the claim is the same). _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197506
+  },
+  "mo-220160": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/220160",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197507"
+   ],
+   "reason": "Community review (issue 197507): **Lean (`main`):** `∑ v ∈ diffs n, A n v ^ 2 ≤ N ^ 3` **Source:** \"trivially ∑ A_N(v)^2 ≤ N^3 by the fact that all n_k's are different\" https://mathoverflow.net/questions/220160 (2015-10-06) **Why:** A side remark of the question, stated with its one-line reason; the actual question (arithmetic structure) is not formalized. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197507
+  },
+  "mo-226852": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/226852,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197508"
+   ],
+   "reason": "Community review (issue 197508): **Lean (`main`):** `(derivative (derivative (∏ j, (X - C (x j))))).eval (x k) = 2 * (derivative (∏ j, (X - C (x j)))).eval (x k) * ∑ j ∈ Finset.univ.erase k, 1 / (x k - x j)` **Source:** \"a paper by Campos and Calderón and a related item mentioned in a paper by Grünbaum which states that for polynomials with simple roots ... then at any root $x_k$ of $P$ we have $P''(x_k) = 2P'(x_k)\\sum_{j \\neq k}\\frac{1}{x_k-x_j}$\" (https://mathoverflow.net/questions/226852, asked 2015-12-23) **Why:** The identity is the classical Stieltjes root identity, quoted in the question as an established literature result (it is used, not asked); the formal claim is exactly that identity. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197508
+  },
+  "mo-293064": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/293064,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197510"
+   ],
+   "reason": "Community review (issue 197510): **Lean (`main`):** `⌊(2^(k-1)+1) * logb 2 (2^(k-1)+1) / 2⌋ ≥ ⌊(2^(k-1)+1)*(k-1)/2⌋ ∧ ... = ((k:ℤ)-1)*2^(k-2) + ((k:ℤ)-2)/2` **Source:** \"⌊(2^{k-1}+1)log_2(2^{k-1}+1)/2⌋ ≥ ⌊(2^{k-1}+1)(k-1)/2⌋ = ((2^{k-1}+1)(k-1)-1)/2 = (k-1)2^{k-2}+(k-2)/2\" (https://mathoverflow.net/questions/293064, 2018-02-15) **Why:** The formal claim is exactly the asker's own displayed chain of (elementary) inequalities/equalities; the actual question (tightness of the bound) is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197510
+  },
+  "mo-300975": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/300975",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197511"
+   ],
+   "reason": "Community review (issue 197511): **Lean (`main`):** `theorem main : Function.Bijective (WeakBilin.eval pairing)` **Source:** Wengenroth comment 2018-05-24: \"on that space tau is a weak topology tau=sigma(M_2, L) for the space L of continuous functions of quadratic growth so that (M,tau)^*=L\"; asker reply: \"for any dual pair (X,Y), (X,sigma(X,Y))^*=Y\" (https://mathoverflow.net/questions/300975) **Why:** The finite-second-moment dual is exactly the cited standard duality fact, posted long before the PR. Checked via the Stack Exchange API (2018-05-24): Jochen Wengenroth: \"... It does exist for $\\mu\\in \\mathcal M_2$ and on that space $\\tau$ is a weak topology $\\tau=\\sigma(\\mathcal M_2, L)$ for the space $L$ of continuous function[s of quadratic growth] ...\"; the asker the same day: \"Thanks a lot. I overlook the obvious fact that for any dual pair $(X,Y)$, it always holds that $(X,\\sigma(X,Y))^*=Y$.\" _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197511
+  },
+  "mo-325462": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/325462,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197512"
+   ],
+   "reason": "Community review (issue 197512): **Lean (`main`):** `∀ f bounded Borel, ∀ μ_1..μ_n finite, ∀ ε0, ∃ g continuous, ∀ i, |∫g dμ_i - ∫f dμ_i| ε` **Source:** asker's update: \"for any finite set of measures mu_1,...,mu_n from M we know that C[0,1] is dense in L^1([0,1], |mu_1|+...+|mu_n|)\" (https://mathoverflow.net/questions/325462, 2019-03-14) **Why:** The formal claim is the density statement the asker already asserts; the sequential question itself is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197512
+  },
+  "mo-468427": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/468427",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197513"
+   ],
+   "reason": "Community review (issue 197513): **Lean (`main`):** `riemannZeta s * riemannZeta (s - 1) = ∑' m : ℕ, ((ArithmeticFunction.sigma 1 m : ℕ) : ℂ) / (m : ℂ) ^ s` **Source:** \"Since ζ(s)ζ(s - 1) = Σ_{m≥1} σ_1(m)/m^s, I have been wondering ...\" https://mathoverflow.net/questions/468427 (2024-04-05) **Why:** The classical identity is used as a given in the question; the real question (error term) is not addressed. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197513
+  },
+  "mo-82448": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/82448",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197543"
+   ],
+   "reason": "Community review (issue 197543): **Lean (`main`):** `∀ h ≠ 0, ¬ ∃ g, ∀ s t, s ≠ 0 → t ≠ 0 → h(s,t) ≠ 0 → g (φ s t) = (s, t)` (proof: φ(-s,-t) = φ(s,t)) **Source:** https://mathoverflow.net/questions/82448 answer 104550 (2012-08-12): \"Your second \"parametrization\" is not birational. ... which is clearly not birational ((s,t) and (s,-t) have the same image).\" **Why:** The source answer already shows the second parameterization is not birational by a 2-to-1 argument (same non-injectivity as the Lean proof, in other coordinates); PR 176953 is later. mo-312671: FAITHFUL mo-418417: FAITHFUL mo-40994: FAITHFUL mo-288894: FAITHFUL mo-208110: FAITHFUL mo-92533: FAITHFUL mo-334520: FAITHFUL _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197543
+  },
+  "mo-254235": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/254235",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197545"
+   ],
+   "reason": "Community review (issue 197545): **Lean (`main`):** `∀ t, ¬ ((X t).IsDiag ∧ (Y t).IsDiag)` with nonconstant periodic solution of X'=Y-(X^3-X), Y'=-X. **Source:** https://mathoverflow.net/questions/254235 answer 254273 (2016-11-08): \"invariant manifolds x_21 = a x_12, y_21 = a y_12, x_11 = x_22 = y_11 = y_22 = 0 on which the system becomes ... similar to the van der Pol system if a 0 ... In particular the answer to (2) is Yes.\" **Why:** the answer already gives the van der Pol sub-system (off-diagonal entries x_12, y_12 nonzero) carrying the periodic orbit, i.e. exactly question 2. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197545
+  },
+  "mo-321583": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/321583",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197546"
+   ],
+   "reason": "Community review (issue 197546): **Lean (`main`):** `¬ Summable (fun n : ℕ+ = (n:ℝ)^a / (1 - q^(n:ℕ)))` (0q1) and `∑' ... = -(∑' σ_a(n) q⁻¹^n)` (q1) **Source:** https://mathoverflow.net/questions/321583 answer 321777 (2019-01-26): \"for the case of q in (0,1) the sum diverges, since sum x^a/(1-q^x) = sum sum x^a q^{lx} sum x^a = infinity\"; answer 321745 (2019-01-26): \"This is a Lambert series ... Dirichlet convolution ... 1/(1-q^k) = sum (q^k)^m\" giving sum_m b_m q^m with b_m = sum_{k|m} a_k. **Why:** divergence is proved verbatim and the Lambert/divisor-sum expansion (sigma_a coefficients) is the answer's method; the remaining conjuncts are the textbook geometric-series rewriting. The question itself wanted partial-sum formulas, which the Lean does not give. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197546
+  },
+  "mo-188290": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/188290,",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197547"
+   ],
+   "reason": "Community review (issue 197547): **Lean (`main`):** `heq : inputOf _ hz hw hw = inputOf _ hz hz hz` (1+i vs 1-i, same minimal polynomial) **Source:** \"(As noted in my comment above, one cannot pin down the question by merely specifying the minimal polynomials of these three elements over $\\mathbf{Q}$.)\" (https://mathoverflow.net/questions/188290, answer 188349, 2014-11-29) **Why:** The disproof only exploits that minimal polynomials do not determine the numbers, already observed in the source answer before the PR. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197547
+  },
+  "Erdos910.erdos_910.parts.ii": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://www.math.uh.edu/~hjm/Vol30-3.html",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197586"
+   ],
+   "reason": "Community review (issue 197586): **Statement** (`FormalConjectures/ErdosProblems/910.lean`, tagged `research open`): [code] The docstring explains that the dimension hypothesis is added so that Rudin's CH example (dimension ≤ 1) does not answer it, and the formal question is \"does every connected set of dimension 1 have more than 𝔠 nontrivial connected subsets?\". **The merged disproof** (PR #160317) works in `Space := ℝ × Plane` ≅ `EuclideanSpace ℝ (Fin 3)` (`euclideanThree`): `X` is the graph of a function `f : ℝ → ℝ²` that meets every suitable closed set (`Hits f`), shown to be connected, of small inductive dimension 1 (`plane_in_G` plus `plane_dimension : ¬ HasSmallInductiveDimensionLE ℂ 1`), and with at most 𝔠 nontrivial connected subsets (a connected subset of a graph over ℝ is the part of the graph over an interval). This is a correct ZFC counterexample, in ℝ³. (In ℝ² none can exist: a 2-dimensional subset of the plane has interior, so it has 2^𝔠 connected subsets.) **Prior art.** The file's own header says: \"Tymchatyn and Yang, Houston J. Math. 30 (2004), Example 5.1, provide an earlier witness.\" I checked the reference: E. D. Tymchatyn and C.-C. Yang, *Characterizing spaces by disconnection properties*, Ho…",
+   "reporter": "asefal",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197586
+  },
+  "arxiv-2311.18050": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://arxiv.org/abs/2311.18050",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2311.18050.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2311.18050.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197594"
+   ],
+   "reason": "Community review (issue 197594): This formalization targets Lemma 5.2.17 from Section 5.2 of Ibanez Nunez's paper on refined Harder-Narasimhan filtrations, rather than the paper's conjecture that the iterated balanced filtration describes Kempf-Ness flow asymptotics. Lemma 5.2.17 is a convex-geometry equivalence explicitly stated and invoked in the proof of Theorem 5.2.16. Source: https://arxiv.org/abs/2311.18050 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/arxiv-2311.18050.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/arxiv-2311.18050.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 197594
+  },
+  "mo-365086": {
+   "date": "2026-12-25",
+   "evidence": [
+    "https://mathoverflow.net/questions/365086",
+    "https://github.com/lefttosolve2/open-math-agents/issues/197596"
+   ],
+   "reason": "Community review (issue 197596): **Lean (`main`):** `theorem main : ∀ n : ℕ, ∃ c : ℕ, ∀ (I J : Type) ... Fintype.card I = Fintype.card J + n → ... A.index ≤ c ...` (disproved via G = (ℂˣ)^m ⋊ S_m, Q = S_m) **Source:** https://mathoverflow.net/questions/365086 , asker's own comment (2020-07-09): \"Also, I think the statement is false, it suffices to take $T_1$ acting on the first variables as $(t_1x_1,\\dots,t_{N-n}x_{N-n},x_{N-n+1},\\dots,x_N)$, and then take $G_1$ to be an extension of $T$ adding elements of $S_{N-n}$ permuting the first $N-n$ variables.\" **Why:** The comment already gives the counterexample (torus extended by a symmetric group, quotient S_{N-n} with no bounded abelian subgroup); the Lean statement has no extra condition on G. The PR proof is the n = 0 instance of the same construction. _AI-assisted review (Claude); the quoted Lean lines and source text were checked against the repository and the source before filing._",
+   "reporter": "Tachy",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 197596
   }
  },
  "checked": {
