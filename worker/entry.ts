@@ -171,6 +171,23 @@ function eligible(req: Request, url: URL): boolean {
   return true;
 }
 
+// A link followed from another site often carries a tag for that site's own statistics: ?utm_source=chatgpt.com on every link an
+// assistant quotes, ?fbclid=<one per click> from Facebook, ?gclid= from an advertisement. No page of the site reads them (its pages
+// are made the same with and without: vinext answers such an address with its copy of the page itself, canonical link included), but
+// each was a stored copy of its own, so nearly every such visitor waited for a full render (25 Dec 2026: /?utm_source=chatgpt.com
+// 0.60 s to the first byte, the stored home page 0.10 s). Such a request is now answered as the address without the tags: the same
+// stored copy, and the same render when there is none. The visitor's address bar keeps them (nothing is redirected). Only these
+// names, written this way; any other query (?page=, ?q=, ?window=…) is part of the key as before.
+const TAG = /^(?:utm_[a-z_]{1,24}|fbclid|gclid|gbraid|wbraid|dclid|msclkid|twclid|ttclid|igshid|li_fat_id|mc_cid|mc_eid|yclid|srsltid|_hsenc|_hsmi)$/;
+function untagged(url: URL): URL | null {
+  if (url.search.length < 2) return null;
+  const pairs = url.search.slice(1).split("&"), kept = pairs.filter((p) => !TAG.test(p.split("=", 1)[0]));
+  if (kept.length === pairs.length) return null;
+  const to = new URL(url.toString());
+  to.search = kept.length ? `?${kept.join("&")}` : "";
+  return to;
+}
+
 // Client navigations (a click on a link: GET <path>?_rsc=..., header RSC: 1) are stored too, under the path alone. For a
 // plain navigation vinext drops the router-state headers before it renders (canonicalizePrewarmableRscRequestHeaders in
 // vinext's app-rsc-handler), so the payload is the same whichever page the click came from (checked byte for byte on 21
@@ -812,13 +829,14 @@ async function apiLive(env: unknown, ctx: ExecutionContext, cache: Cache): Promi
 
 async function route(req: Request, env: unknown, ctx: ExecutionContext): Promise<Response> {
   {
-    const url = new URL(req.url);
+    let url = new URL(req.url);
     const cache = (globalThis as unknown as { caches?: { default?: Cache } }).caches?.default;
     if (cache && req.method === "GET" && url.pathname === "/api/live") return apiLive(env, ctx, cache);
     if (cache && req.method === "GET" && API_PROBLEM.test(url.pathname) && !NO_CACHE_HEADERS.some((k) => req.headers.has(k))) {
       return apiProblem(req, url, env, ctx, cache);
     }
-    if (req.method === "GET" && API_PROBLEM.test(url.pathname)) {
+    if ((req.method === "GET" || req.method === "HEAD") && API_PROBLEM.test(url.pathname)) {
+      // HEAD as GET: it reaches the application the same way, and the stored copy above answers GET only.
       const limited = await problemLimited(req, env);
       if (limited) return limited;
     }
@@ -832,6 +850,12 @@ async function route(req: Request, env: unknown, ctx: ExecutionContext): Promise
     }
     const marked = readsLang(req);
     if (!cache || !eligible(req, url)) return render(req, env, ctx, marked);
+    // (a page that may be stored only: an API answer, a click's data, /account or a request with a credential never comes here)
+    const plain = untagged(url);
+    if (plain) {
+      url = plain;
+      req = new Request(plain.toString(), req);
+    }
     const bot = CRAWLER.test(req.headers.get("user-agent") ?? "");
     const key = new Request(`${ORIGIN}/${bot ? "__html_bot" : marked ? "__html_lang" : "__html"}/${BUILD}${rankKey(url)}${url.pathname}${url.search}`);
     const hit = await cachedPage(cache, key, url.pathname) ?? await sharedCopy(env, url, bot || marked, cache) ?? await lateCopy(cache, key, url.pathname);

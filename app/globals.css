@@ -1663,6 +1663,36 @@ main.pt { display: grid; grid-template-columns: 262px minmax(0, 1fr); gap: 0 40p
 @media (max-width: 380px) { .pt-figs { gap: 8px; } .pt-figs dt { font-size: .72rem; } }
 @media (max-width: 345px) { .pt-tabs a { padding-inline: 4px; font-size: .84rem; } .pt-tabs b { display: none; } html[data-lang] .pt-tabs a { padding-inline: 3px; font-size: .76rem; } .pt-figs { gap: 6px; } html[data-lang] .pt-figs dt { font-size: .64rem; } }
 
+/* A person's own page (app/account/work/page.tsx, components/WorkView.tsx): the column and the tabs of the profile above, with its classes.
+   Who is there is sent first and the figures come with the work, so the column is in two pieces; what is said after a change is above
+   both, and the settings under everything. */
+.pt-own .pt-main { min-height: 0; }
+.pt-said > .callout { margin: 0 0 18px; }
+.pt-own > aside .eyebrow2 { margin-bottom: 12px; } .pt-own > aside .updated { margin: 10px 0 0; } .pt-own > aside .sub { margin: 8px 0 0; }
+.pt-own .pt-actions .signout { display: contents; }
+/* (the link to one's data is sent with the name, before the work is read: it shows once the part it opens is on the page) */
+.pt-own:not(:has(#data)) .pt-actions a[href="#data"] { display: none; }
+/* (a figure's label says how it is counted, and is a sentence of its own: whole on a phone too, and begun with a capital) */
+.pt-own .pt-figs small { display: block; } .pt-own .pt-figs dt::first-letter { text-transform: uppercase; }
+/* One part at a time. Its tab is a plain link to "#the part": until components/WorkAnchor.tsx runs, and without it, the address opens the
+   part it names, or something inside one; then the open part is the one marked "on". (A browser without :has() shows both until then.) */
+.pt-parts > :not(.on) { display: none; }
+.pt-parts:not(.js) > :is(:target, :has(:target)) { display: block; }
+.pt-parts:not(.js):has(:target) > .on:not(:target, :has(:target)) { display: none; }
+.pt-parts [id] { scroll-margin-top: 190px; }
+@media (min-width: 901px) {
+  /* Four lines: what is said, the person, the figures, and the rest of the tabs' height. What follows (the settings) takes the lines after. */
+  .pt-own { grid-template-rows: auto auto auto 1fr; }
+  .pt-own > * { grid-column: 1 / -1; } .pt-own > .pt-said { grid-row: 1; }
+  .pt-own > aside { grid-column: 1; grid-row: 2; position: static; } .pt-own > aside ~ aside { grid-row: 3; }
+  .pt-own > .pt-main { grid-column: 2; grid-row: 2 / span 3; }
+}
+@media (max-width: 900px) {
+  /* Six figures with whole labels: three to a line. The two pieces of the column are one under the other, as close as on a profile. */
+  .pt-own .pt-figs { grid-template-columns: repeat(3, minmax(0, 1fr)); justify-content: normal; gap: 12px 10px; }
+  .pt-own > aside ~ aside { margin-top: -18px; } .pt-own > .pt-said:empty { display: none; } .pt-said > .callout:last-child { margin-bottom: 0; }
+}
+
 /* Phones, second pass (measured at 390, 360 and 320 px). Only below 641 px: nothing above it changes. */
 @media (max-width: 640px) {
   /* Header: "Menu" is the way to every page, so it gets the room. */
