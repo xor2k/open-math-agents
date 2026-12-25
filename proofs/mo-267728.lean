@@ -1,100 +1,102 @@
 import OMAStatements.S_mo_267728
-import Mathlib
 
 open OMA.S_mo_267728
+
+private theorem chain_bound (d : ℝ) (hd : 2 ≤ d) (k : ℕ)
+    (v : Fin (k + 1) → ℝ) :
+    chainQuad (k + 1) d v + (v (Fin.last k)) ^ 2 ≤ 0 ∧
+    (chainQuad (k + 1) d v = 0 → v = 0) := by
+  induction k with
+  | zero =>
+    have hform : chainQuad 1 d v = (-d) * (v 0)^2 := by
+      simp [chainQuad, Fin.sum_univ_one]
+    have hp := mul_nonneg (show 0 ≤ d - 2 by linarith) (sq_nonneg (v 0))
+    have hl : Fin.last 0 = (0 : Fin 1) := rfl
+    rw [hform, hl]
+    constructor
+    · nlinarith [sq_nonneg (v 0)]
+    · intro h
+      have hz : v 0 = 0 := by
+        by_contra hn
+        nlinarith [sq_pos_of_ne_zero hn]
+      funext i
+      rw [show i = 0 by apply Fin.ext; have hi := i.isLt; change i.val < 1 at hi; change i.val = 0; omega]
+      exact hz
+  | succ k ih =>
+    let w : Fin (k + 1) → ℝ := fun i => v i.castSucc
+    let x := w (Fin.last k)
+    let y := v (Fin.last (k + 1))
+    have hform : chainQuad (k + 2) d v = chainQuad (k + 1) d w + (-d) * y^2 + 2*x*y := by
+      unfold chainQuad
+      rw [Fin.sum_univ_castSucc (n := k + 1)]
+      conv_lhs =>
+        arg 2
+        arg 2
+        change ∑ i : Fin (k + 1), v ⟨i.val, by omega⟩ * v ⟨i.val + 1, by omega⟩
+        rw [Fin.sum_univ_castSucc (n := k)]
+      change
+        ((∑ i : Fin (k + 1), (-d) * (w i)^2) + (-d) * y^2) +
+            2 * ((∑ i : Fin k, w ⟨i.val, by omega⟩ * w ⟨i.val + 1, by omega⟩) + x*y)
+          = (∑ i : Fin (k + 1), (-d) * (w i)^2) +
+              2 * (∑ i : Fin k, w ⟨i.val, by omega⟩ * w ⟨i.val + 1, by omega⟩) +
+              (-d) * y^2 + 2*x*y
+      ring
+    have hb : chainQuad (k + 1) d w + x^2 ≤ 0 := (ih w).1
+    have hp := mul_nonneg (show 0 ≤ d - 2 by linarith) (sq_nonneg y)
+    have hbound : chainQuad (k + 2) d v + y^2 ≤ 0 := by
+      rw [hform]
+      nlinarith [sq_nonneg (x-y)]
+    refine ⟨hbound, ?_⟩
+    intro h
+    have hy : y = 0 := by
+      rw [h] at hbound
+      nlinarith
+    have hw : w = 0 := (ih w).2 (by rw [hform, hy] at h; simpa using h)
+    funext i
+    refine Fin.lastCases ?_ (fun j => ?_) i
+    · exact hy
+    · exact congrFun hw j
 
 theorem OMA.solution : type_of% @OMA.S_mo_267728.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro d a hd
-    have hd_ne : (d : ℚ) ≠ 0 := by exact_mod_cast (by omega : d ≠ 0)
+    have hp : (0 : ℚ) < d := by exact_mod_cast (show 0 < d by omega)
     constructor
     · intro h
-      have hmul : (a + 1) * (d : ℚ) = 0 := by linarith
-      have := (mul_eq_zero.mp hmul).resolve_right hd_ne
-      linarith
-    · intro ha; rw [ha]; ring
-  · intro d a hd
-    have hd_ne : (d : ℚ) ≠ 0 := by exact_mod_cast (by omega : d ≠ 0)
-    constructor
-    · intro h
-      field_simp [hd_ne]
-      linarith
-    · intro ha
-      rw [ha]
-      field_simp [hd_ne]
+      have hz : (a + 1) * (d : ℚ) = 0 := by nlinarith
+      rcases mul_eq_zero.mp hz with ha | hd0
+      · linarith
+      · linarith
+    · rintro rfl
       ring
+  · intro d a hd
+    have hp : (0 : ℚ) < d := by exact_mod_cast (show 0 < d by omega)
+    have hdiv : (2 / (d : ℚ)) * d = 2 := div_mul_cancel₀ _ hp.ne'
+    constructor
+    · intro h
+      have hz : (a - (-1 + 2 / (d : ℚ))) * d = 0 := by nlinarith
+      rcases mul_eq_zero.mp hz with ha | hd0
+      · linarith
+      · linarith
+    · rintro rfl
+      nlinarith
   · intro d hd
     dsimp only
-    refine ⟨fun h1 => by rw [h1]; norm_num, fun h2 => by rw [h2]; norm_num, fun h3 => ?_⟩
-    have hd_pos : (0 : ℚ) < (d : ℚ) := by exact_mod_cast (by omega : 0 < d)
-    have hd_ge3 : (3 : ℚ) ≤ (d : ℚ) := by exact_mod_cast h3
-    constructor
-    · have : (0 : ℚ) < 2 / (d : ℚ) := div_pos (by norm_num) hd_pos
-      linarith
-    · have : 2 / (d : ℚ) < 1 := by
-        rw [div_lt_one hd_pos]
+    refine ⟨?_, ?_, ?_⟩
+    · rintro rfl
+      norm_num
+    · rintro rfl
+      norm_num
+    · intro hd3
+      have hp : (0 : ℚ) < d := by exact_mod_cast (show 0 < d by omega)
+      have hlt : (2 : ℚ) < d := by exact_mod_cast (show 2 < d by omega)
+      constructor
+      · linarith [div_pos (show (0 : ℚ) < 2 by norm_num) hp]
+      · have hh := (div_lt_one hp).2 hlt
         linarith
-      linarith
   · intro n d hn hd v
     cases n with
     | zero => omega
-    | succ m =>
-      have hsq_sum : ∑ i : Fin (m + 1), (v i) ^ 2 =
-          (∑ i : Fin m, (v ⟨i.1, by omega⟩) ^ 2) + (v ⟨m, by omega⟩) ^ 2 := by
-        exact Fin.sum_univ_castSucc (fun i : Fin (m + 1) => (v i) ^ 2)
-      have hsq_sum2 : ∑ i : Fin (m + 1), (v i) ^ 2 =
-          (v ⟨0, by omega⟩) ^ 2 + (∑ i : Fin m, (v ⟨i.1 + 1, by omega⟩) ^ 2) := by
-        exact Fin.sum_univ_succ (fun i : Fin (m + 1) => (v i) ^ 2)
-      have hdecomp : chainQuad (m + 1) d v =
-          -((v ⟨0, by omega⟩) ^ 2 + (v ⟨m, by omega⟩) ^ 2 +
-            (∑ i : Fin m, (v ⟨i.1, by omega⟩ - v ⟨i.1 + 1, by omega⟩) ^ 2) +
-            (d - 2) * ∑ i : Fin (m + 1), (v i) ^ 2) := by
-        unfold chainQuad
-        have hdiff : ∑ i : Fin m, (v ⟨i.1, by omega⟩ - v ⟨i.1 + 1, by omega⟩) ^ 2 =
-            (∑ i : Fin m, (v ⟨i.1, by omega⟩) ^ 2) -
-            2 * (∑ i : Fin m, v ⟨i.1, by omega⟩ * v ⟨i.1 + 1, by omega⟩) +
-            (∑ i : Fin m, (v ⟨i.1 + 1, by omega⟩) ^ 2) := by
-          have : ∀ i : Fin m, (v ⟨i.1, by omega⟩ - v ⟨i.1 + 1, by omega⟩) ^ 2 =
-              (v ⟨i.1, by omega⟩) ^ 2 - 2 * (v ⟨i.1, by omega⟩ * v ⟨i.1 + 1, by omega⟩) +
-              (v ⟨i.1 + 1, by omega⟩) ^ 2 := fun i => by ring
-          simp_rw [this, Finset.sum_add_distrib, Finset.sum_sub_distrib, ← Finset.mul_sum]
-        have hleft : (∑ i : Fin (m + 1), (-d) * (v i) ^ 2) = (-d) * ∑ i : Fin (m + 1), (v i) ^ 2 :=
-          (Finset.mul_sum _ _ _).symm
-        rw [hleft, hdiff]
-        have hcross_eq : (∑ i : Fin (m + 1 - 1), v ⟨i.1, by omega⟩ * v ⟨i.1 + 1, by omega⟩) =
-            ∑ i : Fin m, v ⟨i.1, by omega⟩ * v ⟨i.1 + 1, by omega⟩ := rfl
-        rw [hcross_eq]
-        have h1_eq : (∑ i : Fin m, (v ⟨i.1, by omega⟩) ^ 2) + (v ⟨m, by omega⟩) ^ 2 =
-            ∑ i : Fin (m + 1), (v i) ^ 2 := hsq_sum.symm
-        have h2_eq : (v ⟨0, by omega⟩) ^ 2 + (∑ i : Fin m, (v ⟨i.1 + 1, by omega⟩) ^ 2) =
-            ∑ i : Fin (m + 1), (v i) ^ 2 := hsq_sum2.symm
-        linarith
-      have hnn_diff : 0 ≤ ∑ i : Fin m, (v ⟨i.1, by omega⟩ - v ⟨i.1 + 1, by omega⟩) ^ 2 :=
-        Finset.sum_nonneg fun i _ => sq_nonneg _
-      have hnn_sq : 0 ≤ ∑ i : Fin (m + 1), (v i) ^ 2 :=
-        Finset.sum_nonneg fun i _ => sq_nonneg _
-      have hnn_extra : 0 ≤ (d - 2) * ∑ i : Fin (m + 1), (v i) ^ 2 :=
-        mul_nonneg (by linarith) hnn_sq
-      refine ⟨by rw [hdecomp]; linarith [sq_nonneg (v ⟨0, by omega⟩), sq_nonneg (v ⟨m, by omega⟩)], ?_⟩
-      intro hzero
-      rw [hdecomp] at hzero
-      have h0 : (v ⟨0, by omega⟩) ^ 2 = 0 := by
-        nlinarith [sq_nonneg (v ⟨0, by omega⟩), sq_nonneg (v ⟨m, by omega⟩)]
-      have hstep0 : ∑ i : Fin m, (v ⟨i.1, by omega⟩ - v ⟨i.1 + 1, by omega⟩) ^ 2 = 0 := by
-        nlinarith [sq_nonneg (v ⟨0, by omega⟩), sq_nonneg (v ⟨m, by omega⟩)]
-      have hstep : ∀ i : Fin m, v ⟨i.1, by omega⟩ = v ⟨i.1 + 1, by omega⟩ := by
-        intro i
-        have hi := (Finset.sum_eq_zero_iff_of_nonneg fun j _ => sq_nonneg _).mp hstep0 i
-          (Finset.mem_univ i)
-        have hsub0 : v ⟨i.1, by omega⟩ - v ⟨i.1 + 1, by omega⟩ = 0 := sq_eq_zero_iff.mp hi
-        linarith
-      have hv0 : v ⟨0, by omega⟩ = 0 := sq_eq_zero_iff.mp h0
-      have hall : ∀ k (hk : k ≤ m), v ⟨k, by omega⟩ = 0 := by
-        intro k hk
-        induction k with
-        | zero => exact hv0
-        | succ k ih =>
-          rw [← hstep ⟨k, by omega⟩]
-          exact ih (by omega)
-      funext i
-      exact hall i.1 (by omega)
+    | succ k =>
+      obtain ⟨hb, he⟩ := chain_bound d hd k v
+      exact ⟨by linarith [sq_nonneg (v (Fin.last k))], he⟩

@@ -11,23 +11,19 @@ slopes across a family. This obstructs Seifert surfaces but does not infer a
 single boundary component from slope or construct the tree actions.
 -/
 
-open OMA.S_mo_275200
-
+-- Shorter proof by KoaOkano.
 theorem OMA.solution : type_of% @OMA.S_mo_275200.main := by
-  intro I m l hn
-  have unit : ∀ b : ℤ, IsCoprime 0 b → IsUnit b := by
-    intro b hb
-    obtain ⟨x,y,h⟩ := hb
+  intro I m l hm
+  have unit (b : ℤ) (h : IsCoprime 0 b) : IsUnit b := by
+    obtain ⟨x,y,h⟩ := h
     simp only [mul_zero, zero_add] at h
-    exact ⟨⟨b,y,by rw [mul_comm,h],h⟩,rfl⟩
+    exact isUnit_of_mul_isUnit_right (show IsUnit (y*b) by rw [h]; exact isUnit_one)
   constructor
-  · intro i hi a b hab
-    have hm := (hn i).resolve_right (not_not.mpr hi)
-    simp only [hi, mul_zero, add_zero, mul_eq_zero, hm, or_false]
-    exact ⟨fun ha => ⟨ha, unit b (ha ▸ hab)⟩, And.left⟩
+  · intro i h a b hab
+    rw [h,mul_zero,add_zero,mul_eq_zero, or_iff_left ((hm i).resolve_right (by simp [h]))]
+    exact ⟨fun e => ⟨e,unit b (e ▸ hab)⟩, And.left⟩
   · constructor
-    · intro h i hi
-      exact h ⟨i,0,1,⟨0,1,by norm_num⟩, rfl, by simp [hi]⟩
+    · intro h i hl
+      exact h ⟨i,0,1,⟨0,1,by simp⟩,rfl,by simp [hl]⟩
     · rintro h ⟨i,_,b,hb,rfl,he⟩
-      simp only [zero_mul, zero_add] at he
-      exact (mul_ne_zero (unit b hb).ne_zero (h i)) he
+      exact (mul_ne_zero (unit b hb).ne_zero (h i)) (by simpa using he)

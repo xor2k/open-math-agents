@@ -1,288 +1,147 @@
--- Credit: @GusEllerm
 import OMAReductions.R_Erdos821_erdos_821_variants_lichtman_R3
-import Mathlib
+
+-- Credit: @GusEllerm
+
+/-! Credit: @bigdegenenergy. -/
 
 open Nat Finset
 open scoped BigOperators
 
-namespace OMA.P_Erdos821_erdos_821_variants_lichtman_R3_H2
-
-/-- For every odd positive integer `m`, `m ≤ (totient m) ^ 2`. -/
-private lemma le_totient_sq_of_odd : ∀ m : ℕ, 0 < m → Odd m → m ≤ (totient m) ^ 2 := by
-  intro m
-  induction m using Nat.strong_induction_on with
-  | h m ih =>
-    intro hm hodd
-    by_cases hm1 : m = 1
-    · subst hm1; norm_num
-    · let p := m.minFac
-      have hp : p.Prime := Nat.minFac_prime hm1
-      have hp_dvd : p ∣ m := Nat.minFac_dvd m
-      have hp_odd : Odd p := hodd.of_dvd_nat hp_dvd
-      have hp3 : 3 ≤ p := by
-        have h2 := hp.two_le
-        obtain ⟨k, hk⟩ := hp_odd
-        omega
-      let a := m.factorization p
-      have ha : 1 ≤ a := by
-        have hpos : 0 < m.factorization p :=
-          hp.factorization_pos_of_dvd hm.ne' hp_dvd
-        exact hpos
-      have hpa_dvd : p ^ a ∣ m := Nat.ordProj_dvd m p
-      let r := m / p ^ a
-      have hm_eq : m = p ^ a * r := (Nat.mul_div_cancel' hpa_dvd).symm
-      have hr_pos : 0 < r := by
-        by_contra h
-        have hr0 : r = 0 := Nat.eq_zero_of_not_pos h
-        rw [hr0, mul_zero] at hm_eq
-        omega
-      have hr_odd : Odd r := hodd.of_dvd_nat ⟨p ^ a, by rw [mul_comm]; exact hm_eq⟩
-      have hcop : Nat.Coprime (p ^ a) r := by
-        refine Nat.Coprime.pow_left a ?_
-        rw [hp.coprime_iff_not_dvd]
-        intro hdvd
-        have hmul_dvd : p ^ (a + 1) ∣ m := by
-          rw [pow_succ, hm_eq]
-          exact Nat.mul_dvd_mul_left (p ^ a) hdvd
-        have hle : a + 1 ≤ m.factorization p :=
-          (hp.pow_dvd_iff_le_factorization hm.ne').mp hmul_dvd
-        omega
-      have hr_lt : r < m := by
-        have hpa_gt : 1 < p ^ a := one_lt_pow₀ hp.one_lt (by omega)
-        calc r = 1 * r := (one_mul r).symm
-          _ < p ^ a * r := Nat.mul_lt_mul_of_pos_right hpa_gt hr_pos
-          _ = m := hm_eq.symm
-      have ihr : r ≤ (totient r) ^ 2 := ih r hr_lt hr_pos hr_odd
-      have hpa_le : p ^ a ≤ (totient (p ^ a)) ^ 2 := by
-        rw [Nat.totient_prime_pow hp (by omega)]
-        have hpow_le : p ^ (a - 1) ≤ (p ^ (a - 1)) ^ 2 := by
-          have h1 : 1 ≤ p ^ (a - 1) := Nat.one_le_pow _ _ hp.pos
-          nlinarith
-        have hp_sq : p ≤ (p - 1) ^ 2 := by
-          have : (p - 1) * (p - 1) = (p - 1) ^ 2 := (sq (p - 1)).symm
-          zify [show 1 ≤ p by omega]
-          nlinarith
-        calc p ^ a = p ^ (a - 1) * p := by
-              rw [← pow_succ, Nat.sub_add_cancel ha]
-          _ ≤ (p ^ (a - 1)) ^ 2 * (p - 1) ^ 2 := Nat.mul_le_mul hpow_le hp_sq
-          _ = (p ^ (a - 1) * (p - 1)) ^ 2 := (mul_pow ..).symm
-      calc m = p ^ a * r := hm_eq
-        _ ≤ (totient (p ^ a)) ^ 2 * (totient r) ^ 2 := Nat.mul_le_mul hpa_le ihr
-        _ = (totient (p ^ a) * totient r) ^ 2 := (mul_pow ..).symm
-        _ = (totient m) ^ 2 := by rw [← Nat.totient_mul hcop, ← hm_eq]
-
-/-- For every positive integer `m`, `m ≤ 2 * (totient m) ^ 2`. -/
-private lemma le_two_mul_totient_sq (m : ℕ) (hm : 0 < m) : m ≤ 2 * (totient m) ^ 2 := by
-  let a := m.factorization 2
-  have h2a_dvd : 2 ^ a ∣ m := Nat.ordProj_dvd m 2
-  let r := m / 2 ^ a
-  have hm_eq : m = 2 ^ a * r := (Nat.mul_div_cancel' h2a_dvd).symm
-  have hr_pos : 0 < r := by
-    by_contra h
-    have hr0 : r = 0 := Nat.eq_zero_of_not_pos h
-    rw [hr0, mul_zero] at hm_eq
-    omega
-  have hr_not_even : ¬ 2 ∣ r := by
-    intro hdvd
-    have hmul_dvd : 2 ^ (a + 1) ∣ m := by
-      rw [pow_succ, hm_eq]
-      exact Nat.mul_dvd_mul_left (2 ^ a) hdvd
-    have hle : a + 1 ≤ m.factorization 2 :=
-      (Nat.prime_two.pow_dvd_iff_le_factorization hm.ne').mp hmul_dvd
-    omega
-  have hr_odd : Odd r := Nat.odd_iff.mpr (by omega)
-  have hcop : Nat.Coprime (2 ^ a) r := by
-    refine Nat.Coprime.pow_left a ?_
-    exact Nat.prime_two.coprime_iff_not_dvd.mpr hr_not_even
-  have ihr : r ≤ (totient r) ^ 2 := le_totient_sq_of_odd r hr_pos hr_odd
-  have h2a_le : 2 ^ a ≤ 2 * (totient (2 ^ a)) ^ 2 := by
-    rcases Nat.eq_zero_or_pos a with ha0 | ha_pos
-    · simp [ha0]
-    · rw [Nat.totient_prime_pow Nat.prime_two ha_pos]
-      have h1 : 1 ≤ 2 ^ (a - 1) := Nat.one_le_pow _ _ (by decide)
-      have hsq : 2 ^ (a - 1) ≤ (2 ^ (a - 1)) ^ 2 := by nlinarith
-      calc 2 ^ a = 2 * 2 ^ (a - 1) := by
-            rw [mul_comm, ← pow_succ, Nat.sub_add_cancel ha_pos]
-        _ ≤ 2 * (2 ^ (a - 1) * (2 - 1)) ^ 2 := by simpa using Nat.mul_le_mul_left 2 hsq
-  calc m = 2 ^ a * r := hm_eq
-    _ ≤ (2 * (totient (2 ^ a)) ^ 2) * (totient r) ^ 2 := Nat.mul_le_mul h2a_le ihr
-    _ = 2 * (totient (2 ^ a) * totient r) ^ 2 := by ring
-    _ = 2 * (totient m) ^ 2 := by rw [← Nat.totient_mul hcop, ← hm_eq]
-
-/-- Every positive totient fiber `{m | totient m = n}` is finite. -/
-private lemma finite_totient_fiber {n : ℕ} (hn : 0 < n) :
-    {m : ℕ | totient m = n}.Finite := by
-  refine (Set.finite_le_nat (2 * n ^ 2)).subset ?_
-  intro m (hm : totient m = n)
-  have hm_pos : 0 < m := by
-    by_contra h
-    have hm0 : m = 0 := by omega
-    rw [hm0, Nat.totient_zero] at hm
-    omega
-  have := le_two_mul_totient_sq m hm_pos
-  rw [hm] at this
-  exact this
-
-/-- Totient of a product of distinct primes equals the product of `p - 1`. -/
-private lemma totient_prod_primes (t : Finset ℕ) (ht : ∀ p ∈ t, p.Prime) :
-    totient (∏ p ∈ t, p) = ∏ p ∈ t, (p - 1) := by
-  classical
+private theorem shifted_prod_totient (t : Finset ℕ) (ht : ∀ p ∈ t, p.Prime) :
+    (∏ p ∈ t, p).totient = ∏ p ∈ t, (p - 1) := by
   induction t using Finset.induction_on with
   | empty => simp
-  | insert p s hps ih =>
-    have hp : p.Prime := ht p (mem_insert_self p s)
-    have hs : ∀ q ∈ s, q.Prime := fun q hq => ht q (mem_insert_of_mem hq)
-    have hcop : Nat.Coprime p (∏ q ∈ s, q) :=
-      Nat.Coprime.prod_right fun q hq =>
-        (Nat.coprime_primes hp (hs q hq)).mpr fun h => hps (h ▸ hq)
-    rw [prod_insert hps, prod_insert hps, Nat.totient_mul hcop, Nat.totient_prime hp, ih hs]
+  | @insert p t hp ih =>
+    have hp' := ht p (mem_insert_self _ _)
+    have ht' : ∀ q ∈ t, q.Prime := fun q hq => ht q (mem_insert_of_mem hq)
+    have h0 : (∏ q ∈ t, q) ≠ 0 := Finset.prod_ne_zero_iff.mpr fun q hq => (ht' q hq).ne_zero
+    have hnd : ¬p ∣ ∏ q ∈ t, q := by
+      intro hd
+      have hm := (Nat.mem_primeFactors_of_ne_zero h0).2 ⟨hp', hd⟩
+      rw [Nat.primeFactors_prod ht'] at hm
+      exact hp hm
+    rw [Finset.prod_insert hp, Finset.prod_insert hp, Nat.totient_mul_of_prime_of_not_dvd hp' hnd, ih ht']
 
-/-- Products of distinct primes uniquely determine the finite set of primes. -/
-private lemma prod_primes_inj {t₁ t₂ : Finset ℕ}
-    (h₁ : ∀ p ∈ t₁, p.Prime) (h₂ : ∀ p ∈ t₂, p.Prime)
-    (heq : ∏ p ∈ t₁, p = ∏ p ∈ t₂, p) : t₁ = t₂ := by
-  have hsub : ∀ {a b : Finset ℕ}, (∀ p ∈ a, p.Prime) → (∀ p ∈ b, p.Prime) →
-      ∏ p ∈ a, p = ∏ p ∈ b, p → a ⊆ b := by
-    intro a b ha hb hprod p hp
-    have hprime : p.Prime := ha p hp
-    have hdvd : p ∣ ∏ q ∈ b, q := hprod ▸ dvd_prod_of_mem _ hp
-    obtain ⟨q, hqb, hpq⟩ := hprime.prime.dvd_finsetProd_iff _ |>.mp hdvd
-    have hEq : p = q := (Nat.prime_dvd_prime_iff_eq hprime (hb q hqb)).mp hpq
-    rwa [hEq]
-  exact Subset.antisymm (hsub h₁ h₂ heq) (hsub h₂ h₁ heq.symm)
+private theorem finite_totient_fiber (n : ℕ) : {m : ℕ | m.totient = n}.Finite := by
+  refine (Set.finite_Iic (a := n * (n + 1) ^ (n + 2))).subset ?_
+  intro m hm
+  change m.totient = n at hm
+  change m ≤ n * (n + 1) ^ (n + 2)
+  by_cases h0 : m = 0
+  · simp [h0]
+  have hn : 0 < n := hm ▸ Nat.totient_pos.mpr (Nat.pos_of_ne_zero h0)
+  have hpbound : ∀ p ∈ m.primeFactors, p ≤ n + 1 := by
+    intro p hp
+    have hpp := Nat.prime_of_mem_primeFactors hp
+    have hd := Nat.totient_dvd_of_dvd (Nat.dvd_of_mem_primeFactors hp)
+    rw [Nat.totient_prime hpp, hm] at hd
+    have := Nat.le_of_dvd hn hd
+    omega
+  have hcard : m.primeFactors.card ≤ n + 2 := by
+    simpa using Finset.card_le_card (t := Finset.range (n + 2))
+      (fun p hp => Finset.mem_range.mpr (by have := hpbound p hp; omega))
+  calc
+    m ≤ m * (∏ p ∈ m.primeFactors, (p - 1)) := by
+      simpa using Nat.mul_le_mul_left m (Finset.one_le_prod' fun p hp => by
+        have := (Nat.prime_of_mem_primeFactors hp).two_le
+        omega)
+    _ = n * (∏ p ∈ m.primeFactors, p) := hm ▸ (Nat.totient_mul_prod_primeFactors m).symm
+    _ ≤ n * (n + 1) ^ (n + 2) := by
+      apply Nat.mul_le_mul_left
+      calc
+        (∏ p ∈ m.primeFactors, p) ≤ ∏ _p ∈ m.primeFactors, (n + 1) := Finset.prod_le_prod' hpbound
+        _ = (n + 1) ^ m.primeFactors.card := by rw [Finset.prod_const]
+        _ ≤ (n + 1) ^ (n + 2) := Nat.pow_le_pow_right (by omega) hcard
 
-private theorem h2_proof : OMA.R_Erdos821_erdos_821_variants_lichtman_R3.H2 := by
+private theorem card_of_bounded_factorizations (u : Finset ℕ) (b y : ℕ)
+    (h : ∀ n ∈ u, n ≠ 0 ∧ (∀ q, n.factorization q ≤ b) ∧ ∀ q ∈ n.primeFactors, q ≤ y) :
+    u.card ≤ (b + 1) ^ (y + 1) := by
+  let f : u → Fin (y + 1) → Fin (b + 1) := fun n q =>
+    ⟨(n : ℕ).factorization q, Nat.lt_succ_of_le ((h n n.property).2.1 q)⟩
+  have hf : Function.Injective f := by
+    intro a d had
+    apply Subtype.ext
+    have he : (a : ℕ).factorization = (d : ℕ).factorization := by
+      ext q
+      by_cases hq : q < y + 1
+      · exact congrArg Fin.val (congrFun had ⟨q, hq⟩)
+      · have hz (n : u) : (n : ℕ).factorization q = 0 := by
+          apply Finsupp.notMem_support_iff.mp
+          intro hmem
+          have := (h n n.property).2.2 q (by simpa using hmem)
+          omega
+        rw [hz a, hz d]
+    rw [← Nat.prod_factorization_pow_eq_self (h a a.property).1, he,
+      Nat.prod_factorization_pow_eq_self (h d d.property).1]
+  simpa [f, Fintype.card_pi_const] using Fintype.card_le_of_injective f hf
+
+ theorem OMA.solution : OMA.R_Erdos821_erdos_821_variants_lichtman_R3.H2 := by
   classical
   intro s x y k hk hs
-  let P : Finset (Finset ℕ) := s.powersetCard k
-  have hP_card : P.card = s.card.choose k := Finset.card_powersetCard k s
-  have hP_pos : 0 < P.card := by
-    rw [hP_card]
-    exact Nat.choose_pos hk
-  have hP_ne : P.Nonempty := Finset.card_pos.mp hP_pos
-  let phiVal : Finset ℕ → ℕ := fun t => ∏ p ∈ t, (p - 1)
-  let prodVal : Finset ℕ → ℕ := fun t => ∏ p ∈ t, p
-  have ht_props : ∀ t ∈ P, (∀ p ∈ t, p.Prime ∧ 3 ≤ p ∧ p ≤ x ∧
-      ∀ q ∈ (p - 1).primeFactors, q ≤ y) ∧ t.card = k := by
-    intro t ht
-    rw [Finset.mem_powersetCard] at ht
-    exact ⟨fun p hp => hs p (ht.1 hp), ht.2⟩
-  have hphi_bounds : ∀ t ∈ P, 2 ^ k ≤ phiVal t ∧ phiVal t ≤ x ^ k := by
-    intro t ht
-    obtain ⟨htp, htcard⟩ := ht_props t ht
-    constructor
-    · calc 2 ^ k = ∏ _p ∈ t, 2 := by rw [Finset.prod_const, htcard]
-        _ ≤ ∏ p ∈ t, (p - 1) := Finset.prod_le_prod' fun p hp => by have := (htp p hp).2.1; omega
-    · calc ∏ p ∈ t, (p - 1) ≤ ∏ _p ∈ t, x :=
-            Finset.prod_le_prod' fun p hp => by have := (htp p hp).2.2.1; omega
-        _ = x ^ k := by rw [Finset.prod_const, htcard]
-  have hphi_pos : ∀ t ∈ P, 0 < phiVal t := fun t ht =>
-    lt_of_lt_of_le (pow_pos (by decide : 0 < 2) k) (hphi_bounds t ht).1
-  have hphi_pf : ∀ t ∈ P, ∀ q ∈ (phiVal t).primeFactors, q ≤ y := by
-    intro t ht q hq
-    obtain ⟨htp, _⟩ := ht_props t ht
-    have hq_prime : q.Prime := Nat.prime_of_mem_primeFactors hq
-    have hq_dvd : q ∣ ∏ p ∈ t, (p - 1) := Nat.dvd_of_mem_primeFactors hq
-    obtain ⟨p, hpt, hqp⟩ := (hq_prime.prime.dvd_finsetProd_iff _).mp hq_dvd
-    have hp_ne : p - 1 ≠ 0 := by have := (htp p hpt).2.1; omega
-    exact (htp p hpt).2.2.2 q (Nat.mem_primeFactors.mpr ⟨hq_prime, hqp, hp_ne⟩)
-  have hphi_fac_lt : ∀ t ∈ P, ∀ q : ℕ, (phiVal t).factorization q < k * x + 1 := by
-    intro t ht q
-    obtain ⟨htp, htcard⟩ := ht_props t ht
-    have hnz : ∀ p ∈ t, p - 1 ≠ 0 := fun p hp => by have := (htp p hp).2.1; omega
-    have hfac_eq : (phiVal t).factorization q = ∑ p ∈ t, (p - 1).factorization q := by
-      dsimp [phiVal]
-      rw [Nat.factorization_prod hnz, Finsupp.finsetSum_apply]
-    rw [hfac_eq]
-    have hterm : ∀ p ∈ t, (p - 1).factorization q ≤ x := by
-      intro p hp
-      have hpx : p ≤ x := (htp p hp).2.2.1
-      have hp_pos : 0 < p - 1 := by have := (htp p hp).2.1; omega
-      by_cases hq : q.Prime
-      · have hdvd : q ^ ((p - 1).factorization q) ∣ p - 1 := Nat.ordProj_dvd (p - 1) q
-        have hle1 : q ^ ((p - 1).factorization q) ≤ p - 1 := Nat.le_of_dvd hp_pos hdvd
-        have hle2 : (p - 1).factorization q < 2 ^ ((p - 1).factorization q) :=
-          Nat.lt_two_pow_self
-        have hle3 : 2 ^ ((p - 1).factorization q) ≤ q ^ ((p - 1).factorization q) :=
-          Nat.pow_le_pow_left hq.two_le _
-        omega
-      · rw [Nat.factorization_eq_zero_of_not_prime _ hq]
-        exact Nat.zero_le x
-    have hsum_le : ∑ p ∈ t, (p - 1).factorization q ≤ k * x := by
-      calc ∑ p ∈ t, (p - 1).factorization q ≤ ∑ _p ∈ t, x := Finset.sum_le_sum hterm
-        _ = t.card * x := by simp
-        _ = k * x := by rw [htcard]
+  let T := s.powersetCard k
+  let P : Finset ℕ → ℕ := fun t => ∏ p ∈ t, p
+  let F : Finset ℕ → ℕ := fun t => ∏ p ∈ t, (p - 1)
+  have ht {t : Finset ℕ} (ht : t ∈ T) : t ⊆ s ∧ t.card = k := Finset.mem_powersetCard.mp ht
+  have hne : T.Nonempty := Finset.powersetCard_nonempty.mpr hk
+  have hpos {t : Finset ℕ} (ht' : t ∈ T) {p : ℕ} (hp : p ∈ t) : p - 1 ≠ 0 := by
+    have := (hs p ((ht ht').1 hp)).2.1
     omega
-  -- Image `V = P.image phiVal` has cardinality `≤ (k * x + 1) ^ (y + 1)`
-  let V : Finset ℕ := P.image phiVal
-  have hV_ne : V.Nonempty := hP_ne.image phiVal
-  have hV_card : V.card ≤ (k * x + 1) ^ (y + 1) := by
-    let enc : ℕ → (Fin (y + 1) → Fin (k * x + 1)) := fun n i =>
-      if h : n.factorization i.val < k * x + 1 then ⟨n.factorization i.val, h⟩
-      else ⟨0, Nat.succ_pos _⟩
-    have hinj : Set.InjOn enc (V : Set ℕ) := by
-      intro n₁ hn₁ n₂ hn₂ heq
-      obtain ⟨t₁, ht₁, rfl⟩ := Finset.mem_image.mp hn₁
-      obtain ⟨t₂, ht₂, rfl⟩ := Finset.mem_image.mp hn₂
-      refine Nat.eq_of_factorization_eq (hphi_pos t₁ ht₁).ne' (hphi_pos t₂ ht₂).ne' fun q => ?_
-      by_cases hqy : q ≤ y
-      · let iq : Fin (y + 1) := ⟨q, by omega⟩
-        have hval := congrArg (fun f : Fin (y + 1) → Fin (k * x + 1) => (f iq).val) heq
-        simp only [enc, iq, hphi_fac_lt t₁ ht₁ q, hphi_fac_lt t₂ ht₂ q, ↓reduceDIte] at hval
-        exact hval
-      · have h1 : q ∉ (phiVal t₁).factorization.support := by
-          rw [Nat.support_factorization]; exact fun h => hqy (hphi_pf t₁ ht₁ q h)
-        have h2 : q ∉ (phiVal t₂).factorization.support := by
-          rw [Nat.support_factorization]; exact fun h => hqy (hphi_pf t₂ ht₂ q h)
-        rw [Finsupp.notMem_support_iff.mp h1, Finsupp.notMem_support_iff.mp h2]
-    have hcard_img : V.card = (V.image enc).card := (Finset.card_image_of_injOn hinj).symm
-    rw [hcard_img]
-    calc (V.image enc).card ≤ Fintype.card (Fin (y + 1) → Fin (k * x + 1)) :=
-          Finset.card_le_univ _
-      _ = (k * x + 1) ^ (y + 1) := by simp
-  -- Pick `n ∈ V` maximizing fiber cardinality
-  obtain ⟨n, hnV, hmax⟩ := Finset.exists_max_image V (fun n => (P.filter fun t => phiVal t = n).card) hV_ne
-  obtain ⟨t₀, ht₀, rfl⟩ := Finset.mem_image.mp hnV
-  set n := phiVal t₀
-  have hP_le : P.card ≤ V.card * (P.filter fun t => phiVal t = n).card := by
-    have hsum : ∑ m ∈ V, (P.filter fun t => phiVal t = m).card = P.card := by
-      have h := Finset.sum_card_fiberwise_eq_card_filter P V phiVal
-      have hfilt : P.filter (fun t => phiVal t ∈ V) = P :=
-        Finset.filter_true_of_mem fun t ht => Finset.mem_image_of_mem phiVal ht
-      rw [hfilt] at h
-      exact h
-    calc P.card = ∑ m ∈ V, (P.filter fun t => phiVal t = m).card := hsum.symm
-      _ ≤ ∑ _m ∈ V, (P.filter fun t => phiVal t = n).card :=
-          Finset.sum_le_sum fun m hm => hmax m hm
-      _ = V.card * (P.filter fun t => phiVal t = n).card := by simp
-  -- Fiber cardinality is `≤ Erdos821.g n`
-  let F : Finset (Finset ℕ) := P.filter fun t => phiVal t = n
-  have hF_inj : Set.InjOn prodVal (F : Set (Finset ℕ)) := by
-    intro t₁ ht₁ t₂ ht₂ heq
-    have h1 := (Finset.mem_filter.mp ht₁).1
-    have h2 := (Finset.mem_filter.mp ht₂).1
-    exact prod_primes_inj (fun p hp => (ht_props t₁ h1).1 p hp |>.1)
-      (fun p hp => (ht_props t₂ h2).1 p hp |>.1) heq
-  have hF_sub : ((F.image prodVal : Finset ℕ) : Set ℕ) ⊆ {m : ℕ | totient m = n} := by
-    intro m hm
-    rw [Finset.mem_coe, Finset.mem_image] at hm
-    obtain ⟨t, htF, rfl⟩ := hm
-    have htP : t ∈ P := (Finset.mem_filter.mp htF).1
-    have htphi : phiVal t = n := (Finset.mem_filter.mp htF).2
-    show totient (prodVal t) = n
-    rw [← htphi]
-    exact totient_prod_primes t (fun p hp => (ht_props t htP).1 p hp |>.1)
-  have hF_le_g : F.card ≤ Erdos821.g n := by
-    dsimp [Erdos821.g]
-    have h1 : F.card = (F.image prodVal).card := (Finset.card_image_of_injOn hF_inj).symm
-    rw [h1, ← Set.ncard_coe_finset]
-    exact Set.ncard_le_ncard hF_sub (finite_totient_fiber (hphi_pos t₀ ht₀))
-  refine ⟨n, (hphi_bounds t₀ ht₀).1, (hphi_bounds t₀ ht₀).2, ?_⟩
-  rw [← hP_card]
-  calc P.card ≤ V.card * F.card := hP_le
-    _ ≤ (k * x + 1) ^ (y + 1) * Erdos821.g n := Nat.mul_le_mul hV_card hF_le_g
-
-end OMA.P_Erdos821_erdos_821_variants_lichtman_R3_H2
-
-theorem OMA.solution : OMA.R_Erdos821_erdos_821_variants_lichtman_R3.H2 :=
-  OMA.P_Erdos821_erdos_821_variants_lichtman_R3_H2.h2_proof
+  have hbounds {t : Finset ℕ} (ht' : t ∈ T) : 2 ^ k ≤ F t ∧ F t ≤ x ^ k := by
+    have hconst (a : ℕ) : (∏ _p ∈ t, a) = a ^ k := by rw [Finset.prod_const, (ht ht').2]
+    constructor
+    · rw [← hconst 2]
+      exact Finset.prod_le_prod' fun p hp => by have := (hs p ((ht ht').1 hp)).2.1; omega
+    · rw [← hconst x]
+      exact Finset.prod_le_prod' fun p hp => (Nat.sub_le _ _).trans (hs p ((ht ht').1 hp)).2.2.1
+  have hcard : (T.image F).card ≤ (k * x + 1) ^ (y + 1) := by
+    apply card_of_bounded_factorizations
+    intro n hn
+    obtain ⟨t, ht', rfl⟩ := Finset.mem_image.mp hn
+    have hfact (q : ℕ) : (F t).factorization q = ∑ p ∈ t, (p - 1).factorization q :=
+      Nat.factorization_prod_apply (fun _ hp => hpos ht' hp)
+    refine ⟨Finset.prod_ne_zero_iff.mpr (fun _ hp => hpos ht' hp), ?_, ?_⟩
+    · intro q
+      rw [hfact]
+      calc
+        _ ≤ ∑ _p ∈ t, x := Finset.sum_le_sum fun p hp =>
+          (Nat.factorization_lt q (hpos ht' hp)).le.trans ((Nat.sub_le _ _).trans (hs p ((ht ht').1 hp)).2.2.1)
+        _ = k * x := by simp [Finset.sum_const, (ht ht').2, nsmul_eq_mul]
+    · intro q hq
+      by_contra! hh
+      have hz : (F t).factorization q = 0 := by
+        rw [hfact]
+        apply Finset.sum_eq_zero
+        intro p hp
+        apply Finsupp.notMem_support_iff.mp
+        intro hm
+        exact (not_le_of_gt hh) ((hs p ((ht ht').1 hp)).2.2.2 q (by simpa using hm))
+      exact (Finsupp.mem_support_iff.mp (show q ∈ (F t).factorization.support from hq)) hz
+  have hP : Set.InjOn P (T : Set (Finset ℕ)) := by
+    intro t ht' u hu' he
+    change t ∈ T at ht'
+    change u ∈ T at hu'
+    have hprime {v : Finset ℕ} (hv : v ∈ T) : (P v).primeFactors = v :=
+      Nat.primeFactors_prod fun p hp => (hs p ((ht hv).1 hp)).1
+    rw [← hprime ht', he, hprime hu']
+  have hfiber (n : ℕ) : (T.filter (fun t => F t = n)).card ≤ Erdos821.g n := by
+    let U := T.filter (fun t => F t = n)
+    have hsub : (U : Set (Finset ℕ)) ⊆ T := fun _ hu => (Finset.mem_filter.mp hu).1
+    have hi := hP.mono hsub
+    have hmap : (U.image P : Set ℕ) ⊆ {m : ℕ | m.totient = n} := by
+      intro m hm
+      obtain ⟨t, ht', rfl⟩ := Finset.mem_image.mp (show m ∈ U.image P from hm)
+      obtain ⟨htT, htn⟩ := Finset.mem_filter.mp ht'
+      change (P t).totient = n
+      exact (shifted_prod_totient t fun p hp => (hs p ((ht htT).1 hp)).1).trans htn
+    have hle := Set.ncard_le_ncard hmap (finite_totient_fiber n)
+    rwa [Set.ncard_coe_finset, Finset.card_image_of_injOn hi] at hle
+  obtain ⟨n, hn, hnmax⟩ := Finset.exists_max_image (T.image F) Erdos821.g (hne.image F)
+  obtain ⟨t, ht', rfl⟩ := Finset.mem_image.mp hn
+  refine ⟨F t, (hbounds ht').1, (hbounds ht').2, ?_⟩
+  calc
+    s.card.choose k = T.card := (Finset.card_powersetCard k s).symm
+    _ ≤ Erdos821.g (F t) * (T.image F).card :=
+      Finset.card_le_mul_card_image T _ fun a ha => (hfiber a).trans (hnmax a ha)
+    _ ≤ (k * x + 1) ^ (y + 1) * Erdos821.g (F t) := by
+      rw [mul_comm ((k * x + 1) ^ (y + 1))]
+      exact Nat.mul_le_mul_left _ hcard

@@ -1,37 +1,23 @@
 import OMAStatements.S_mo_469932
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_469932.main := by
-  intro K H ι _ _ _ L _ _ loc Sf Sg hle
-  dsimp only
-  let Self : Submodule K H := ⨅ v : ι, (Sf v).comap (loc v)
-  let Selg : Submodule K H := ⨅ v : ι, (Sg v).comap (loc v)
-  let q : H →ₗ[K] (∀ v : ι, L v ⧸ Sg v) :=
-    { toFun := fun h v ↦ Submodule.Quotient.mk (loc v h)
-      map_add' := fun x y ↦ by funext v; simp
-      map_smul' := fun c x ↦ by funext v; simp }
-  have hsub : Self ≤ Selg :=
-    iInf_mono fun v ↦ Submodule.comap_mono (hle v)
-  have hker : Selg = LinearMap.ker q := by
-    ext h
-    simp only [Selg, Submodule.mem_iInf, Submodule.mem_comap, LinearMap.mem_ker, funext_iff,
-      Pi.zero_apply, q, LinearMap.coe_mk, AddHom.coe_mk, Submodule.Quotient.mk_eq_zero]
-  refine ⟨hsub, fun heq ↦ ?_, hker, ?_⟩
-  · simp only [heq]
+  intro K H I _ _ _ L _ _ loc Sf Sg h A B q
+  have eq : B = LinearMap.ker q := by
+    apply SetLike.ext
+    intro x
+    rw [LinearMap.mem_ker, funext_iff]
+    simp [B,Submodule.mem_iInf, q,Submodule.Quotient.mk_eq_zero]
+  refine ⟨iInf_mono fun i => Submodule.comap_mono (h i), ?_, eq, ?_⟩
+  · intro e
+    unfold A B
+    rw [funext e]
   · intro _ _ _
-    have hrk : Module.finrank K (LinearMap.range q) + Module.finrank K (LinearMap.ker q) =
-        Module.finrank K H := LinearMap.finrank_range_add_finrank_ker q
-    have hrk' : Module.finrank K Selg + Module.finrank K (LinearMap.range q) =
-        Module.finrank K H := by rw [hker, add_comm]; exact hrk
-    refine ⟨hrk', ?_⟩
-    have hrange_le : Module.finrank K (LinearMap.range q) ≤
-        Module.finrank K (∀ v : ι, L v ⧸ Sg v) := Submodule.finrank_le _
-    have hprod : Module.finrank K (∀ v : ι, L v ⧸ Sg v) =
-        ∑ v : ι, Module.finrank K (L v ⧸ Sg v) := Module.finrank_pi_fintype K
-    have hquot : ∑ v : ι, Module.finrank K (L v ⧸ Sg v) =
-        ∑ v : ι, (Module.finrank K (L v) - Module.finrank K (Sg v)) := by
-      refine Finset.sum_congr rfl fun v _ ↦ ?_
-      have hq := Submodule.finrank_quotient_add_finrank (Sg v)
+    have a := q.finrank_range_add_finrank_ker
+    rw [eq]
+    have b := Submodule.finrank_le (LinearMap.range q)
+    rw [Module.finrank_pi_fintype] at b
+    have e (i : I) : Module.finrank K (L i ⧸ Sg i) = Module.finrank K (L i) - Module.finrank K (Sg i) := by
+      have := Submodule.finrank_quotient_add_finrank (Sg i)
       omega
-    change Module.finrank K H ≤ Module.finrank K Selg + ∑ v : ι, (Module.finrank K (L v) - Module.finrank K (Sg v))
-    omega
+    simp_rw [e] at b
+    constructor <;> omega

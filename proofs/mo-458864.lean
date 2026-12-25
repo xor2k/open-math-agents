@@ -1,136 +1,110 @@
 import OMAStatements.S_mo_458864
 import Mathlib
 
-open OMA.S_mo_458864
+open Filter Topology
+
+namespace OMA_Helpers
+
+lemma coeff_zero (r : ℕ) : ∀ c : ℕ → ℝ,
+    Tendsto (fun t : ℝ => (∑ k ∈ Finset.range (r + 1), c k * t ^ k) / t ^ r) (𝓝[>] 0) (𝓝 0) →
+    ∀ k ≤ r, c k = 0 := by
+  have key : ∀ (r : ℕ) (c : ℕ → ℝ),
+      Tendsto (fun t : ℝ => (∑ k ∈ Finset.range (r + 1), c k * t ^ k) / t ^ r) (𝓝[>] 0) (𝓝 0) →
+      c 0 = 0 := by
+    intro r c h
+    have h1 : Tendsto (fun t : ℝ => t ^ r) (𝓝[>] 0) (𝓝 ((0:ℝ) ^ r)) :=
+      ((continuous_pow r).tendsto 0).mono_left nhdsWithin_le_nhds
+    have h2 := h.mul h1
+    rw [zero_mul] at h2
+    have h3 : Tendsto (fun t : ℝ => ∑ k ∈ Finset.range (r + 1), c k * t ^ k) (𝓝[>] 0)
+        (𝓝 (∑ k ∈ Finset.range (r + 1), c k * (0:ℝ) ^ k)) := by
+      have hc : Continuous (fun t : ℝ => ∑ k ∈ Finset.range (r + 1), c k * t ^ k) := by
+        fun_prop
+      exact (hc.tendsto 0).mono_left nhdsWithin_le_nhds
+    have h4 : ∑ k ∈ Finset.range (r + 1), c k * (0:ℝ) ^ k = c 0 := by
+      rw [Finset.sum_range_succ']
+      simp
+    rw [h4] at h3
+    refine tendsto_nhds_unique h3 (h2.congr' ?_)
+    filter_upwards [self_mem_nhdsWithin] with t ht
+    have ht' : t ≠ 0 := ne_of_gt ht
+    exact div_mul_cancel₀ _ (pow_ne_zero r ht')
+  induction r with
+  | zero =>
+    intro c h k hk
+    obtain rfl : k = 0 := by omega
+    exact key 0 c h
+  | succ r ih =>
+    intro c h k hk
+    have h0 := key _ c h
+    cases k with
+    | zero => exact h0
+    | succ k =>
+      refine ih (fun j => c (j + 1)) (h.congr' ?_) k (by omega)
+      filter_upwards [self_mem_nhdsWithin] with t ht
+      have ht' : t ≠ 0 := ne_of_gt ht
+      have e : ∑ k ∈ Finset.range (r + 1 + 1), c k * t ^ k
+          = (∑ k ∈ Finset.range (r + 1), c (k + 1) * t ^ k) * t := by
+        rw [Finset.sum_range_succ', h0, Finset.sum_mul]
+        simp [pow_succ, mul_assoc]
+      rw [e, pow_succ, mul_div_mul_right _ _ ht']
+
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_458864.main := by
-  refine ⟨?_, ?_, ?_, ?_⟩
-  · -- (1) Equivalence relation axioms for jetEquiv r
-    intro r
-    refine ⟨fun H => ?_, fun {H1 H2} h => ?_, fun {H1 H2 H3} h1 h2 => ?_⟩
-    · unfold jetEquiv; simp only [sub_self, zero_div]; exact tendsto_const_nhds
-    · unfold jetEquiv at *
-      have hneg := h.neg
-      rw [neg_zero] at hneg
-      exact hneg.congr fun t => by ring
-    · unfold jetEquiv at *
-      have hadd := h1.add h2
-      rw [add_zero] at hadd
-      exact hadd.congr fun t => by ring
-  · -- (2) Uniqueness of degree-r Taylor polynomial representatives mod o(t^r)
-    intro r a b
+  refine ⟨fun r => ⟨fun H => ?_, fun {H K} h => ?_, fun {H K L} h1 h2 => ?_⟩, ?_, ?_, ?_⟩
+  · simp [OMA.S_mo_458864.jetEquiv]
+  · unfold OMA.S_mo_458864.jetEquiv at *
+    have := h.neg
+    rw [neg_zero] at this
+    exact this.congr fun t => by ring
+  · unfold OMA.S_mo_458864.jetEquiv at *
+    have := h1.add h2
+    rw [add_zero] at this
+    exact this.congr fun t => by ring
+  · intro r a b
+    unfold OMA.S_mo_458864.jetEquiv
     constructor
-    · intro hje
-      have hdiff : ∀ k : ℕ, k ≤ r → a k - b k = 0 := by
-        intro k hk
-        induction k using Nat.strong_induction_on with
-        | _ k ih =>
-          have hsub_eq : ∀ t : ℝ, 0 < t →
-              ((∑ j ∈ Finset.range (r + 1), a j * t ^ j) -
-               (∑ j ∈ Finset.range (r + 1), b j * t ^ j)) / t ^ k =
-              (a k - b k) + ∑ j ∈ Finset.Ico (k + 1) (r + 1), (a j - b j) * t ^ (j - k) :=
-            fun t ht => by
-              rw [← Finset.sum_sub_distrib]
-              have hsplit : ∑ j ∈ Finset.range (r + 1), (a j * t ^ j - b j * t ^ j) =
-                  ∑ j ∈ Finset.Ico k (r + 1), (a j - b j) * t ^ j := by
-                have h1 : ∑ j ∈ Finset.range (r + 1), (a j * t ^ j - b j * t ^ j) =
-                    ∑ j ∈ Finset.range (r + 1), (a j - b j) * t ^ j :=
-                  Finset.sum_congr rfl fun j _ => by ring
-                rw [h1]
-                symm
-                exact Finset.sum_subset (fun j hj => by
-                  rw [Finset.mem_Ico] at hj; exact Finset.mem_range.mpr hj.2) fun j hj hnj => by
-                  rw [Finset.mem_range] at hj
-                  rw [Finset.mem_Ico] at hnj
-                  have hlt : j < k := by omega
-                  rw [ih j hlt (by omega), zero_mul]
-              have hico : Finset.Ico k (r + 1) = insert k (Finset.Ico (k + 1) (r + 1)) := by
-                ext j; simp only [Finset.mem_Ico, Finset.mem_insert]; omega
-              have hnotmem : k ∉ Finset.Ico (k + 1) (r + 1) := by
-                simp only [Finset.mem_Ico]; omega
-              rw [hsplit, hico, Finset.sum_insert hnotmem, add_div, Finset.sum_div]
-              congr 1
-              · field_simp [pow_ne_zero k ht.ne']
-              · exact Finset.sum_congr rfl fun j hj => by
-                  rw [Finset.mem_Ico] at hj
-                  have hpow : t ^ j = t ^ (j - k) * t ^ k := by rw [← pow_add]; congr 1; omega
-                  rw [hpow]; field_simp [pow_ne_zero k ht.ne']
-          have hlim_k : Filter.Tendsto
-              (fun t : ℝ => ((∑ j ∈ Finset.range (r + 1), a j * t ^ j) -
-                (∑ j ∈ Finset.range (r + 1), b j * t ^ j)) / t ^ k)
-              (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-            have htp : Filter.Tendsto (fun t : ℝ => t ^ (r - k)) (nhdsWithin 0 (Set.Ioi 0))
-                (nhds ((0 : ℝ) ^ (r - k))) :=
-              (continuous_pow (r - k)).continuousAt.tendsto.mono_left nhdsWithin_le_nhds
-            have hm := hje.mul htp
-            rw [zero_mul] at hm
-            refine hm.congr' ?_
-            filter_upwards [self_mem_nhdsWithin] with t ht
-            have hp : t ^ r = t ^ k * t ^ (r - k) := by rw [← pow_add]; congr 1; omega
-            have ht0 : 0 < t := ht
-            rw [hp]; field_simp [pow_ne_zero k ht0.ne', pow_ne_zero (r - k) ht0.ne']
-          have hlim_tail : Filter.Tendsto
-              (fun t : ℝ => ∑ j ∈ Finset.Ico (k + 1) (r + 1), (a j - b j) * t ^ (j - k))
-              (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-            have hsum := tendsto_finsetSum (Finset.Ico (k + 1) (r + 1)) fun j hj => by
-              rw [Finset.mem_Ico] at hj
-              have hne : j - k ≠ 0 := by omega
-              have ht0 : Filter.Tendsto (fun t : ℝ => t ^ (j - k))
-                  (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-                simpa [zero_pow hne] using
-                  ((continuous_pow (j - k)).continuousAt (x := (0 : ℝ))).tendsto.mono_left nhdsWithin_le_nhds
-              simpa using ht0.const_mul (a j - b j)
-            simpa using hsum
-          have hlim_rhs : Filter.Tendsto
-              (fun t : ℝ => (a k - b k) + ∑ j ∈ Finset.Ico (k + 1) (r + 1), (a j - b j) * t ^ (j - k))
-              (nhdsWithin 0 (Set.Ioi 0)) (nhds (a k - b k)) := by
-            simpa using hlim_tail.const_add (a k - b k)
-          have hlim_rhs' : Filter.Tendsto
-              (fun t : ℝ => (a k - b k) + ∑ j ∈ Finset.Ico (k + 1) (r + 1), (a j - b j) * t ^ (j - k))
-              (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) :=
-            hlim_k.congr' (by filter_upwards [self_mem_nhdsWithin] with t ht; exact hsub_eq t ht)
-          exact tendsto_nhds_unique hlim_rhs hlim_rhs'
-      intro k hk; linarith [hdiff k hk]
-    · intro hab
-      have heq : (fun t : ℝ => ∑ k ∈ Finset.range (r + 1), a k * t ^ k) =
-          fun t : ℝ => ∑ k ∈ Finset.range (r + 1), b k * t ^ k :=
-        funext fun t => Finset.sum_congr rfl fun k hk => by
-          rw [Finset.mem_range] at hk; rw [hab k (by omega)]
-      rw [heq]; unfold jetEquiv; simp only [sub_self, zero_div]; exact tendsto_const_nhds
-  · -- (3) Reparametrization scaling t |-> c * t
-    intro f η c a hc hlim
-    have hct : Filter.Tendsto (fun t : ℝ => c * t)
-        (nhdsWithin 0 (Set.Ioi 0)) (nhdsWithin 0 (Set.Ioi 0)) := by
-      rw [tendsto_nhdsWithin_iff]
-      refine ⟨?_, ?_⟩
-      · simpa using ((continuous_id.const_mul c).continuousAt (x := 0)).tendsto.mono_left nhdsWithin_le_nhds
+    · intro h k hk
+      refine sub_eq_zero.mp (OMA_Helpers.coeff_zero r (fun j => a j - b j) (h.congr fun t => ?_) k hk)
+      simp only [sub_mul, Finset.sum_sub_distrib]
+    · intro h
+      refine tendsto_const_nhds.congr fun t => ?_
+      have e : ∑ k ∈ Finset.range (r + 1), a k * t ^ k
+          = ∑ k ∈ Finset.range (r + 1), b k * t ^ k :=
+        Finset.sum_congr rfl fun k hk => by
+          rw [h k (Nat.lt_succ_iff.mp (Finset.mem_range.mp hk))]
+      simp only [e, sub_self, zero_div]
+  · intro f η c a hc h
+    have hm : Tendsto (fun t : ℝ => c * t) (𝓝[>] 0) (𝓝[>] 0) := by
+      refine tendsto_nhdsWithin_iff.mpr ⟨?_, ?_⟩
+      · have : Tendsto (fun t : ℝ => c * t) (𝓝 0) (𝓝 (c * 0)) :=
+          (continuous_const_mul c).tendsto 0
+        rw [mul_zero] at this
+        exact this.mono_left nhdsWithin_le_nhds
       · filter_upwards [self_mem_nhdsWithin] with t ht
-        exact mul_pos hc (show 0 < t from ht)
-    have hm := (hlim.comp hct).const_mul (c ^ (-η))
-    refine hm.congr' ?_
+        exact mul_pos hc ht
+    refine ((h.comp hm).const_mul (c ^ (-η))).congr' ?_
     filter_upwards [self_mem_nhdsWithin] with t ht
-    have ht0 : 0 < t := ht
-    dsimp only [Function.comp_def]
-    rw [Real.mul_rpow hc.le ht0.le, ← mul_assoc, ← mul_assoc, ← Real.rpow_add hc,
-      neg_add_cancel, Real.rpow_zero, one_mul]
-  · -- (4) Order-of-singularity product and dominant-sum laws
-    intro f g η1 η2 a b ha hb hf hg
-    have hprod : Filter.Tendsto (fun t : ℝ => t ^ (η1 + η2) * (f t * g t))
-        (nhdsWithin 0 (Set.Ioi 0)) (nhds (a * b)) := by
-      have hm := hf.mul hg
-      refine hm.congr' ?_
+    have ht' : (0:ℝ) < t := ht
+    have hcc : c ^ (-η) * c ^ η = 1 := by
+      rw [← Real.rpow_add hc]; simp
+    simp only [Function.comp]
+    rw [Real.mul_rpow hc.le ht'.le]
+    linear_combination (t ^ η * f (c * t)) * hcc
+  · intro f g η1 η2 a b ha hb hf hg
+    refine ⟨(hf.mul hg).congr' ?_, mul_ne_zero ha hb, fun hlt => ?_⟩
+    · filter_upwards [self_mem_nhdsWithin] with t ht
+      rw [Real.rpow_add ht]; ring
+    · have hp : 0 < η1 - η2 := sub_pos.mpr hlt
+      have h0 : Tendsto (fun t : ℝ => t ^ (η1 - η2)) (𝓝[>] 0) (𝓝 0) := by
+        have := (Real.continuousAt_rpow_const 0 (η1 - η2) (Or.inr hp.le)).tendsto
+        rw [Real.zero_rpow hp.ne'] at this
+        exact this.mono_left nhdsWithin_le_nhds
+      have h1 := hf.add (h0.mul hg)
+      rw [zero_mul, add_zero] at h1
+      refine h1.congr' ?_
       filter_upwards [self_mem_nhdsWithin] with t ht
-      rw [Real.rpow_add (show 0 < t from ht)]; ring
-    refine ⟨hprod, mul_ne_zero ha hb, fun hlt => ?_⟩
-    have hgap : Filter.Tendsto (fun t : ℝ => t ^ (η1 - η2)) (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-      have hpos : 0 < η1 - η2 := by linarith
-      simpa [Real.zero_rpow hpos.ne'] using
-        (Real.continuousAt_rpow_const 0 (η1 - η2) (Or.inr hpos.le)).tendsto.mono_left nhdsWithin_le_nhds
-    have htail : Filter.Tendsto (fun t : ℝ => t ^ (η1 - η2) * (t ^ η2 * g t))
-        (nhdsWithin 0 (Set.Ioi 0)) (nhds 0) := by
-      simpa using hgap.mul hg
-    have hsum := hf.add htail
-    rw [add_zero] at hsum
-    refine hsum.congr' ?_
-    filter_upwards [self_mem_nhdsWithin] with t ht
-    rw [mul_add, ← mul_assoc, ← Real.rpow_add (show 0 < t from ht), sub_add_cancel]
+      have e : t ^ η1 = t ^ (η1 - η2) * t ^ η2 := by
+        rw [← Real.rpow_add ht]; simp
+      linear_combination (-g t) * e

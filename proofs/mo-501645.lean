@@ -7,23 +7,22 @@ Credit: @Kay0k1
 Cofinality for preorder diagrams of sets when each upper comma preorder is nonempty and directed. Restriction gives unique extension of cocones to any set. This sufficient condition does not cover general higher categories.
 -/
 
-open OMA.S_mo_501645
-
+-- Shorter proof by KoaOkano.
 theorem OMA.solution : type_of% @OMA.S_mo_501645.main := by
-  intro C D _ _ f hf cover dir X T u unit comp v nat
-  choose s hs using cover
-  let w := fun d (x : X d) => v (s d) (u (hs d) x)
-  have ind (d : D) (i : C) (h : d ≤ f i) (x : X d) : w d x = v i (u h x) := by
-    obtain ⟨k, a, b⟩ := dir d (s d) i (hs d) h
+  intro C D _ _ f hf hco hdir X T u hu hcomp v hv
+  choose i hi using hco
+  let w (d : D) (x : X d) := v (i d) (u (hi d) x)
+  have well (d : D) (j : C) (h : d ≤ f j) (x : X d) : w d x = v j (u h x) := by
+    obtain ⟨k, h₁, h₂⟩ := hdir d (i d) j (hi d) h
     unfold w
-    rw [← nat _ _ a, ← nat i k b, comp, comp]
-  refine ⟨w, ⟨?_, ?_⟩, ?_⟩
+    rw [← hv _ _ h₁, ← hv j _ h₂,hcomp,hcomp]
+  refine ⟨w,⟨?_,?_⟩,?_⟩
   · intro a b h x
-    exact (congrArg (v (s b)) (comp h (hs b) x)).trans (ind a (s b) (h.trans (hs b)) x).symm
-  · intro i
+    rw [well b (i b) (hi b),hcomp, well a (i b) (h.trans (hi b))]
+  · intro j
     funext x
-    rw [ind (f i) i le_rfl, unit]
-  · rintro z ⟨hz, eq⟩
+    rw [well _ j (le_refl _),hu]
+  · intro t ht
     funext d x
-    rw [← hz d _ (hs d), eq]
+    rw [← ht.1 d _ (hi d),ht.2]
 
