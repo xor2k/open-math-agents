@@ -92,6 +92,9 @@ export default defineConfig({
       EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["notifications@mail.lefttosolve.com"] }),
       MAIL_ENABLED: bindings.text("1"),
       MAIL_ACCEPTED: bindings.text("1"),
+      // "1": also one email a week at most about what was sent over 14 days ago and is not decided, to those who ticked its own box (owner's go, 24 Dec 2026).
+      // Needs 051_mail_waiting.sql: without it nobody sees the box and nothing is sent. /privacy says it. To stop: "0".
+      MAIL_WAITING: bindings.text("1"),
       MAIL_FROM: bindings.text("notifications@mail.lefttosolve.com"),
       MAIL_REPLY_TO: bindings.text(""),
       MAIL_DAILY_MAX: bindings.text("500"),

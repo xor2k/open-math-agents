@@ -12,7 +12,9 @@ const sql = (s) => execFileSync("psql", ["-XqAt", "-v", "ON_ERROR_STOP=1", "-d",
 const api = async (fn, args) => JSON.parse((await run("psql", ["-XqAt", "-v", "ON_ERROR_STOP=1", "-d", DB, "-c", `select coalesce(oma_api('${KEY}', ${lit(fn)}, ${lit(JSON.stringify(args))}::json), 'null'::json)`])).stdout);
 sql(`insert into oma_private.config (key, value) values ('api_secret', '${KEY}') on conflict (key) do update set value = excluded.value`);
 
-let people = 0;
+/** Where the made-up names start: a second pass in the same database needs others (tests/test_mail_sql.sh). */
+const FROM = Number(process.env.MAIL_TEST_FROM ?? 0);
+let people = FROM;
 const link = (mode, session, next, provider, subject, handle) => api("auth_link", { mode, session, new_session: next, ttl: 604800, provider, subject, handle, name: null, avatar: null });
 const ask = (session, provider, hash = null) => api("auth_link_ask", { session, provider, hash });
 const add = (session, next, provider, subject, handle, day_max = 500) => api("auth_link_add", { session, new_session: next, ttl: 604800, provider, subject, handle, name: null, avatar: null, day_max });
@@ -20,7 +22,7 @@ const HASH = (c) => `scrypt$ln=14,r=8,p=5$${c.repeat(22)}$${c.repeat(43)}`;
 const out = (session, provider, hash = null, day_max = 500, passwords = true) => api("auth_link_remove", { session, hash, provider, passwords, day_max, from: null });
 /** The same call, its transaction kept open for a moment before it ends. */
 const held = (fn, args) => run("psql", ["-XqAt", "-v", "ON_ERROR_STOP=1", "-d", DB, "-c", `begin; select oma_api('${KEY}', ${lit(fn)}, ${lit(JSON.stringify(args))}::json); select pg_sleep(0.8); commit`]);
-let sessions = 0, places = 0;
+let sessions = FROM, places = FROM;
 /** The same person asking from a place of their own. */
 const elsewhere = async (p) => ({ ...p.who, from: await sha256Hex(`place ${++places}`) });
 const newSession = () => sha256Hex(`session ${++sessions}`);
@@ -38,7 +40,7 @@ async function withPassword(name = `pw.user${++people}`) {
 }
 /** An account made eight days ago. */
 const grown = (p) => sql(`update oma_accounts set created_at = created_at - interval '8 days' where id = '${p.id}'; update oma_identities set linked_at = linked_at - interval '8 days' where account_id = '${p.id}'`);
-const reset = () => sql("truncate oma_mails, oma_mail_items, oma_mail_addresses");
+const reset = () => sql("truncate oma_mails, oma_mail_items, oma_mail_addresses cascade");
 const later = (time) => sql(`update oma_mails set created_at = created_at - interval '${time}'; update oma_mail_addresses set next_at = next_at - interval '${time}', leased_until = leased_until - interval '${time}', pending_until = pending_until - interval '${time}'`);
 const LINK = resetLink("https://lefttosolve.com", newToken());
 

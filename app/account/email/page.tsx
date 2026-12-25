@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import Link from "@/components/Link";
 import LinkToken from "@/components/LinkToken";
-import { mailLinksOpen } from "@/lib/accountmail";
+import { mailLinksOpen, mailSettings } from "@/lib/accountmail";
 import { authSettings } from "@/lib/auth";
 import { TOKEN } from "@/lib/mailcore";
 import { N, texts, tx } from "@/lib/i18n";
@@ -19,6 +19,10 @@ const DONE: Record<string, [string, string]> = {
   invalid: [N("This link does not work"), N("It was used already, is too old, or was replaced by a newer one. You can ask for another in your account settings.")],
   unavailable: [N("Please try again"), N("The site could not do this just now. The link still works: open it again in a minute.")],
 };
+/** The same once the emails about a long wait are on (MAIL_WAITING): the link turns both kinds off. */
+const BOTH: Record<string, string> = {
+  stopped: N("You will get no more emails about your pull requests and proofs. You can turn them on again in your account settings."),
+};
 /** The same where accounts can have a password (AUTH_PASSWORDS): without one there is nothing to reset. */
 const WITH_PASSWORDS: Record<string, string> = {
   confirmed: N("It can now be used to reset your password. In your account settings, a box says whether we email you when your pull requests and proofs are accepted."),
@@ -30,7 +34,8 @@ export default async function Email({ searchParams }: { searchParams: Promise<Re
   const q = await searchParams;
   const token = (v: unknown) => (typeof v === "string" && TOKEN.test(v) ? v : null);
   const stop = token(q.stop), done = typeof q.done === "string" && Object.hasOwn(DONE, q.done) ? q.done : null;
-  const said = done && [DONE[done][0], (authSettings().passwords && WITH_PASSWORDS[done]) || DONE[done][1]];
+  const both = mailSettings().waiting;
+  const said = done && [DONE[done][0], (authSettings().passwords && WITH_PASSWORDS[done]) || (both && BOTH[done]) || DONE[done][1]];
   const cut = texts(["This link is incomplete. Open it again from the message, or ask for another in"]);
   if (!stop && !done) return (
     <main className="wrap prose" style={{ maxWidth: 720 }}>
@@ -42,7 +47,8 @@ export default async function Email({ searchParams }: { searchParams: Promise<Re
       </LinkToken>
     </main>
   );
-  const [title, text] = stop ? [N("Stop these emails?"), N("You will get no more emails about accepted pull requests and proofs. Your proofs and points do not change.")]
+  const [title, text] = stop ? [N("Stop these emails?"), both ? N("You will get no more emails about your pull requests and proofs. Your proofs and points do not change.")
+    : N("You will get no more emails about accepted pull requests and proofs. Your proofs and points do not change.")]
     : said ?? DONE.invalid;
   return (
     <main className="wrap prose" style={{ maxWidth: 720 }}>

@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # The rules of the site's emails (supabase/migrations/041_account_mail.sql, 046_mail_pull_requests.sql) on a scratch PostgreSQL database: 001 to 029, 030
 # and 038 first, 041 twice (idempotent), then tests/mail-sql.mjs: lib/mailcore.ts with a fake sender against that database.
+# Then 051_mail_waiting.sql twice and tests/mail-waiting-sql.mjs, and its undo twice.
 # Needs what tests/test_auth_sql.sh needs, and Node 22.6+. Run: bash tests/test_mail_sql.sh
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -16,3 +17,11 @@ for m in 038_password_login 041_account_mail 041_account_mail 046_mail_pull_requ
 n=$(q -At -c "select count(*) from regexp_matches(pg_get_functiondef('public.oma_api(text,text,json)'::regprocedure), 'when ''(mail_[a-z]+|auth_session)'' then', 'g')")
 [ "$n" = 14 ] || { echo "FAIL: oma_api has $n mail and session branches after applying 041 and 046 twice, not 14"; exit 1; }
 MAIL_TEST_DB="$db" node --experimental-strip-types --no-warnings --test --test-concurrency=1 tests/mail-sql.mjs
+api() { q -At -c "select md5(pg_get_functiondef('public.oma_api(text,text,json)'::regprocedure) || pg_get_functiondef('public.oma_mail_new(text,uuid,text,integer,text,text,boolean)'::regprocedure))"; }
+before=$(api)
+for i in 1 2; do q -f supabase/migrations/051_mail_waiting.sql 2> >(grep -v 'NOTICE:.*\(already exists\|will be created\)' >&2 || true); done
+MAIL_TEST_DB="$db" node --experimental-strip-types --no-warnings --test --test-concurrency=1 tests/mail-waiting-sql.mjs
+# (the shares and the limits of the other emails are as they were)
+MAIL_TEST_FROM=1000 MAIL_TEST_DB="$db" node --experimental-strip-types --no-warnings --test --test-concurrency=1 --test-name-pattern="share|room|once per|limit|unsubscribe" tests/mail-sql.mjs
+for i in 1 2; do q -f supabase/operations/051_mail_waiting_rollback.sql 2> >(grep -v 'NOTICE:.*does not exist' >&2 || true); done
+[ "$(api)" = "$before" ] || { echo "FAIL: oma_api or oma_mail_new is not as before after the undo of 051"; exit 1; }

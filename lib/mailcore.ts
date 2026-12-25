@@ -2,18 +2,20 @@
  * The site's emails (docs/account-mail.md): the pure part, no Workers imports, so tests/mail.test.mjs runs it as is with
  * node --test and a fake sender. lib/accountmail.ts gives it the binding, the database and the settings.
  *
- * Four messages: confirm your address, your address is being changed (to the old one), reset your password, your proof is
- * accepted. The limits, the single use of the
+ * Five messages: confirm your address, your address is being changed (to the old one), reset your password, your proof is
+ * accepted, your files have been waiting for a long time (051_mail_waiting.sql, lib/latecore.ts). The limits, the single use of the
  * tokens and "once per proof" are the database's (supabase/migrations/041_account_mail.sql), inside its transactions.
  *
  * The links that open something (confirm, reset) carry their token after a "#": a browser never sends that part, so no
  * request, log or Referer holds it. The page's own script hands it to the form (components/LinkToken.tsx).
  */
 
+import type { Late, LateState } from "@/lib/latecore";
+
 // ---------------------------------------------------------------------------------------------------------------------
 // Settings. Off unless MAIL_ENABLED is "1", MAIL_FROM is an address and the EMAIL binding is there.
 
-export type MailConfig = { base: string; from: string; replyTo: string | null; dailyMax: number; on: boolean; accepted: boolean; links: boolean };
+export type MailConfig = { base: string; from: string; replyTo: string | null; dailyMax: number; on: boolean; accepted: boolean; waiting: boolean; links: boolean };
 export const FROM_NAME = "Left to Solve";
 export const DAILY_MAX_DEFAULT = 500;
 
@@ -27,6 +29,8 @@ export function mailConfig(env: Record<string, unknown>): MailConfig {
     from, replyTo: cleanEmail(s("MAIL_REPLY_TO")),
     dailyMax: Number.isSafeInteger(max) && max > 0 ? Math.min(max, 1_000_000) : DAILY_MAX_DEFAULT,
     on, accepted: on && s("MAIL_ACCEPTED") === "1",
+    // the same box and the same stop link as "accepted": never on without it
+    waiting: on && s("MAIL_ACCEPTED") === "1" && s("MAIL_WAITING") === "1",
     // "links": nothing is sent any more, but the links of messages already sent still work (unsubscribe above all)
     links: on || s("MAIL_ENABLED") === "links",
   };
@@ -120,11 +124,17 @@ export type Who = { session: string; hash?: string | null; from?: string | null 
 export type Refused = "unavailable" | "rate_limited" | "login_again" | "bad_password";
 export type SaveResult = { ok: true } | { error: "bad_email" | Refused };
 export type RemoveResult = { ok: true } | { error: Refused };
+export type WaitReport = { looked: number; sent: number; items: number; failed: number };
 export type RunReport = { accounts: number; sent: number; proofs: number; waiting: number; failed: number };
 
 /** Accounts looked at per run of the cron (every minute), and the time after which a run starts nothing new. */
 export const RUN_ACCOUNTS = 25;
 export const RUN_MS = 25_000;
+/** The "waiting for a long time" emails: people looked at per run (four runs an hour), and the most messages an hour. The database counts
+ * them (oma_mail_wait_room); with MAIL_DAILY_MAX they are also at most a tenth of a day's messages. */
+export const WAIT_LOOK = 40, WAIT_HOUR = 50, WAIT_PER_RUN = 12;
+/** A run starts nothing new after this: what follows an answer has 30 seconds in all. */
+export const WAIT_MS = 15_000;
 /** The cursor stays this far behind the clock: a credit is dated when its request began and written a little later. */
 export const CURSOR_LAG_MS = 15 * 60_000;
 
@@ -144,7 +154,7 @@ export function mailer(d: Deps) {
       log({ event: "mail_send_failed", kind: m.kind, outcome, code: code ?? "none" });
     }
     // (lost: the row stays 'sending' and is closed as 'unknown' later; it is never sent again)
-    try { await d.db("mail_done", { mail, outcome, code }); } catch { log({ event: "mail_done_lost", kind: m.kind, outcome }); }
+    try { await d.db(m.kind === "waiting" ? "mail_wait_done" : "mail_done", { mail, outcome, code }); } catch { log({ event: "mail_done_lost", kind: m.kind, outcome }); }
     return outcome;
   }
 
@@ -276,6 +286,41 @@ export function mailer(d: Deps) {
       }
       return out;
     },
+
+    /**
+     * One run of "your files have been waiting for a long time" (lib/waitmail.ts). `late` gives, for GitHub names in lower case, what of
+     * theirs has waited more than `days` days. The database lends an account to one run only, and opens a message only for
+     * something never told in that state, at most one in 7 days (oma_mail_wait_take).
+     */
+    async runWaiting(days: number, late: (handles: string[]) => Promise<Map<string, Late[]>>): Promise<WaitReport> {
+      const out: WaitReport = { looked: 0, sent: 0, items: 0, failed: 0 };
+      if (!d.cfg.waiting) return out;
+      const started = now(), room = { hour: WAIT_HOUR, day_max: d.cfg.dailyMax };
+      const due = await d.db<{ account: string; handle: string }[]>("mail_wait_due", { limit: WAIT_LOOK, ...room });
+      if (!Array.isArray(due) || !due.length) return out;
+      out.looked = due.length;
+      const found = await late(due.map((a) => a.handle.toLowerCase())), of = (a: { handle: string }) => found.get(a.handle.toLowerCase()) ?? [];
+      const none = due.filter((a) => !of(a).length);
+      if (none.length) await d.db("mail_wait_none", { accounts: none.map((a) => a.account) });
+      for (const a of due.filter((x) => of(x).length)) {
+        if (out.sent + out.failed >= WAIT_PER_RUN || now() - started > WAIT_MS) break; // the loan ends by itself: another run
+        try {
+          const items = of(a), token = newToken();
+          const t = await d.db<{ mail?: string; email?: string; fresh?: string[] }>("mail_wait_take", {
+            account: a.account, items: items.map((i) => ({ key: i.key, state: i.state })), unsub: await sha256Hex(token), ...room,
+          });
+          if (!t?.mail || !t.email) continue;
+          const fresh = new Set(t.fresh ?? []), told = items.filter((i) => fresh.has(i.key));
+          const o = await deliver(t.mail, t.email, waitingMessage({ base: d.cfg.base, days, items: told, before: items.length - told.length, token, now: now() }));
+          if (o === "sent") { out.sent++; out.items += told.length; } else out.failed++;
+          if (o === "not_sent") break;
+        } catch {
+          out.failed++;
+          log({ event: "mail_error", at: "waiting" });
+        }
+      }
+      return out;
+    },
   };
 }
 
@@ -312,7 +357,7 @@ const REDUCTION = /^reductions\//;
 // The words and the look: plain text and html, the site's colours (app/globals.css) written inline, light only. No
 // picture, script, web font or counted link: opening or clicking a message tells the site nothing.
 
-export type Message = { kind: "confirm" | "reset" | "notice" | "accepted" | "alert"; subject: string; text: string; html: string; headers: Record<string, string> };
+export type Message = { kind: "confirm" | "reset" | "notice" | "accepted" | "waiting" | "alert"; subject: string; text: string; html: string; headers: Record<string, string> };
 export type AcceptedItem = { id: string; onMain: boolean; reduction?: boolean };
 
 export const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
@@ -323,7 +368,7 @@ const SMALL = `margin:0 0 8px;font:400 13px/1.5 ${SANS};color:#6b6b6b`;
 const p = (html: string) => `<p style="${P}">${html}</p>`;
 export const button = (href: string, label: string) =>
   `<p style="margin:24px 0"><a href="${esc(href)}" style="display:inline-block;background:#1452b8;color:#ffffff;font:600 16px/1.2 ${SANS};text-decoration:none;padding:13px 20px;border-radius:10px">${esc(label)}</a></p>`;
-const link = (href: string, label = href) => `<a href="${esc(href)}" style="color:#1452b8;text-decoration:underline;word-break:break-all">${esc(label)}</a>`;
+const link = (href: string, label = href) => `<a href="${esc(href)}" style="color:#1452b8;text-decoration:underline;word-break:break-word">${esc(label)}</a>`;
 
 export function page(title: string, preview: string, body: string, foot: string, lang = "en"): string {
   return `<!doctype html>
@@ -432,6 +477,79 @@ export function acceptedMessage(o: { base: string; handle: string; total: number
       `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border:1px solid #e5e5e5;border-radius:14px">${items.map((i, k) =>
         `<tr><td style="padding:11px 16px;${k ? "border-top:1px solid #e5e5e5;" : ""}font:400 14px/1.45 ${MONO};word-break:break-all"><a href="${esc(pageOf(i))}" style="color:#1452b8;text-decoration:underline">${esc(i.id)}</a></td></tr>`).join("")}${more ? `<tr><td style="padding:11px 16px;border-top:1px solid #e5e5e5;font:400 14px/1.45 ${SANS};color:#333333">${more}</td></tr>` : ""}</table>`
       + p(esc(where)) + p(esc(points)) + button(profile, "See your profile"),
+      `<p style="${SMALL}">${why} ${link(stop, "Stop these emails")}</p>`),
+  };
+}
+
+const REPO_PULLS = "https://github.com/lefttosolve2/open-math-agents/pull/";
+/** For each state, in the order of the message: what it means, what to do, and when. `pr`: some of these are pull requests. */
+const WAITS: Record<LateState, (o: { one: boolean; pr: boolean; site: boolean; proofs: boolean; note?: string }) => { why: string; todo: string; when: string }> = {
+  main: ({ one, pr, proofs }) => ({
+    why: `A file for the same ${one ? "problem" : "problems"} is already in the public repository.${proofs ? " A second proof is taken only if it is at least 5% shorter." : ""}`,
+    todo: pr ? "Nothing. If yours was opened before the other one was merged, leave it open." : "Nothing.", when: `No merge is expected${proofs ? ", unless yours is shorter" : ""}.`,
+  }),
+  needs: ({ one, pr }) => ({
+    why: `${one ? "It needs" : "Each needs"} another file in the public repository first: its statement or its reduction.`,
+    todo: `If nobody has sent that file, you can.${pr ? " Once it is there, update your pull request from main: it is then checked again." : ""}`, when: "Once that file is there. No date is known.",
+  }),
+  earlier: ({ one, proofs, note }) => ({
+    why: `${note ? `Pull request ${note}` : "An earlier one"} has the same file${note || one ? " and was opened first, so it is" : " for each and is"} decided first.${proofs ? " If it is merged, yours is taken only if it is at least 5% shorter." : ""}`,
+    todo: "Nothing.", when: "After that one. No date is known.",
+  }),
+  review: ({ one }) => ({ why: `${one ? "It is" : "They are"} marked for a person to read before ${one ? "it" : "they"} can be merged.`, todo: "Nothing.", when: "No date is set." }),
+  held: ({ one }) => ({
+    why: `The statement of ${one ? "its problem" : "these problems"} is flagged: it may not say what the problem means. Proofs of it are held until it is corrected or cleared.`,
+    todo: "Nothing.", when: "No date is set.",
+  }),
+  aside: ({ one }) => ({
+    why: `Our checking machine stopped on ${one ? "it" : "them"} several times without an answer, so ${one ? "it is" : "they are"} set aside. That says nothing about the ${one ? "file" : "files"}.`,
+    todo: "Nothing.", when: "Once somebody here has put it back in line. No date is known.",
+  }),
+  turn: ({ one, pr, site }) => ({
+    why: `Waiting for ${one ? "its" : "their"} turn: ${one ? "it has" : "they have"} no result yet. That says nothing about the ${one ? "file" : "files"}.`,
+    todo: !pr ? "Nothing." : `Nothing, unless GitHub shows a conflict on ${site || !one ? "a pull request" : "it"}: then update it from main.`, when: `No date is known.${pr ? "" : ` Your page shows ${one ? "its place" : "their places"} in line.`}`,
+  }),
+};
+const ORDER: LateState[] = ["turn", "earlier", "needs", "review", "held", "aside", "main"];
+/** Lines shown for each reason; the page has them all. */
+export const WAIT_SHOWN = 5;
+const dayOf = (iso: string) => new Date(iso).toLocaleDateString("en-GB", { day: "numeric", month: "long", timeZone: "UTC" });
+
+/**
+ * What of somebody's has waited more than `days` days, by reason: since when, why, what they can do and when it should end, or that this is not known.
+ * `before`: how many more an earlier message told them of. No promise, and nothing written by anybody else is quoted.
+ */
+export function waitingMessage(o: { base: string; days: number; items: Late[]; before: number; token: string; now: number }): Message {
+  const total = o.items.length, one = total === 1, n = (x: number) => x.toLocaleString("en-US");
+  const name = (i: Late) => i.path.replace(/^(proofs|statements|reductions)\//, "").replace(/\.lean$/, "");
+  const isPr = (i: Late) => i.key.startsWith("pr:"), num = (i: Late) => i.key.replace(/^\w+:/, "");
+  const href = (i: Late) => (isPr(i) ? REPO_PULLS + num(i) : `${o.base}/r/${num(i)}`);
+  const days = (i: Late) => Math.floor((o.now - Date.parse(i.since)) / 86_400_000);
+  const line = (i: Late) => `${isPr(i) ? `Pull request #${num(i)}, opened` : `Receipt ${num(i)}, received`} on ${dayOf(i.since)}, ${days(i)} days ago`;
+  const what = o.items.every((i) => i.path.startsWith("proofs/")) ? "proof" : "file", title = one ? `Your ${what} has waited over ${o.days} days` : `${n(total)} of your ${what}s have waited over ${o.days} days`;
+  const lead = `${one ? "It is" : "They are"} not merged. Here is why, and what you can do.`;
+  const groups = ORDER.flatMap((state) => {
+    const all = o.items.filter((i) => i.state === state);
+    if (!all.length) return [];
+    // (one of them: its own reason; several: a reason only when it is the same for all)
+    const note = all.every((i) => i.note === all[0].note) ? all[0].note : undefined;
+    const say = WAITS[state]({ one: all.length === 1, pr: all.some(isPr), site: all.some((i) => !isPr(i)), proofs: all.every((i) => i.path.startsWith("proofs/")), note });
+    return [{ say, shown: all.slice(0, WAIT_SHOWN), rest: Math.max(0, all.length - WAIT_SHOWN) }];
+  });
+  const more = o.before > 0 ? `${n(o.before)} more that we already told you about ${o.before === 1 ? "is" : "are"} still waiting.` : "";
+  const leave = o.items.some((i) => isPr(i) && i.state !== "main") ? "If you no longer want a pull request merged, you can close it on GitHub." : "";
+  const mine = `${o.base}/account/work`, stop = `${o.base}/account/email?stop=${o.token}`;
+  const why = "You get this because you ticked the box about long waits in your account settings. At most one like this a week, and never twice for the same file unless its state changes.";
+  const rest = (k: number) => `and ${n(k)} more, on your page`;
+  const row = (label: string, text: string) => `<p style="margin:0 0 6px;font:400 15px/1.5 ${SANS};color:#333333"><b style="color:#000000">${label}</b> ${esc(text)}</p>`;
+  return {
+    kind: "waiting", subject: one && name(o.items[0]).length <= 80 ? `${title}: ${name(o.items[0])}` : title,
+    headers: { "List-Unsubscribe": `<${o.base}/api/mail/unsubscribe?t=${o.token}>`, "List-Unsubscribe-Post": "List-Unsubscribe=One-Click" },
+    text: `${title}\n\n${lead}\n\n${groups.map((g) => `${g.shown.map((i) => `- ${name(i)}\n  ${line(i)}\n  ${href(i)}`).join("\n")}${g.rest ? `\n- ${rest(g.rest)}` : ""}\n\n  Why: ${g.say.why}\n  What you can do: ${g.say.todo}\n  When: ${g.say.when}`).join("\n\n")}\n\n${[more, leave].filter(Boolean).map((x) => `${x}\n\n`).join("")}Your page: ${mine}\n\n--\n${why}\nStop these emails: ${stop}\n`,
+    html: page(title, lead, p(esc(lead)) + groups.map((g) =>
+      `<table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="margin:0 0 20px;border:1px solid #e5e5e5;border-radius:14px">${g.shown.map((i, k) =>
+        `<tr><td style="padding:11px 16px;${k ? "border-top:1px solid #e5e5e5;" : ""}font:400 14px/1.45 ${MONO};word-break:break-word"><a href="${esc(href(i))}" style="color:#1452b8;text-decoration:underline">${esc(name(i))}</a><br><span style="font:400 13px/1.5 ${SANS};color:#6b6b6b">${esc(line(i))}</span></td></tr>`).join("")}${g.rest ? `<tr><td style="padding:11px 16px;border-top:1px solid #e5e5e5;font:400 14px/1.45 ${SANS};color:#333333">${rest(g.rest)}</td></tr>` : ""}<tr><td style="padding:13px 16px 9px;border-top:1px solid #e5e5e5;background:#fafafa;border-radius:0 0 14px 14px">${row("Why.", g.say.why)}${row("What you can do.", g.say.todo)}${row("When.", g.say.when)}</td></tr></table>`).join("")
+      + (more ? p(esc(more)) : "") + (leave ? p(esc(leave)) : "") + button(mine, "See your page"),
       `<p style="${SMALL}">${why} ${link(stop, "Stop these emails")}</p>`),
   };
 }

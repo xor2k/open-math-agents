@@ -57,6 +57,7 @@ export default async function AccountMail({ session, github, query }: { session:
     {s?.email && mailSettings().accepted && (github ? (
       <form method="post" action="/api/account/mail" style={{ marginTop: 18 }}>
         <TellMe on={s.accepted} />
+        {s.waiting !== undefined && <AlsoLate on={s.waiting} />}
         <button type="submit" name="do" value="prefs" className="btn" {...tx("Save")} />
       </form>
     ) : <p className="sub" {...tx("Link GitHub to be told when your pull requests and proofs are accepted: they are credited to GitHub accounts.")} />)}
@@ -69,6 +70,18 @@ function TellMe({ on }: { on: boolean }) {
     <label style={{ display: "flex", gap: 10, alignItems: "flex-start", maxWidth: 520, margin: "0 0 14px" }}>
       <input type="checkbox" name="accepted" value="1" defaultChecked={on} style={{ marginTop: 5 }} />
       <span><span {...tx("Email me when my pull requests and proofs are accepted.")} />{" "}<span className="sub" {...tx("The first at once, then at most one email every 6 hours. Every email has a link to stop them.")} /></span>
+    </label>
+  );
+}
+
+/** The box of the emails about a long wait (lib/waitmail.ts), shown once they are switched on: never ticked for anybody, since the box above was
+ * ticked for accepted work only. It counts only with that one: the stop link turns both off. */
+function AlsoLate({ on }: { on: boolean }) {
+  return (
+    <label style={{ display: "flex", gap: 10, alignItems: "flex-start", maxWidth: 520, margin: "0 0 14px 24px" }}>
+      <input type="hidden" name="waits" value="1" />
+      <input type="checkbox" name="waiting" value="1" defaultChecked={on} style={{ marginTop: 5 }} />
+      <span {...tx("Also at most one email a week when something you sent over 14 days ago still waits.")} />
     </label>
   );
 }

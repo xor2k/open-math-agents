@@ -1,6 +1,6 @@
 # The emails of accounts
 
-Six messages, all but the last to people who gave their address themselves on `/account/settings` (or while creating an account):
+Seven messages, all but the last to people who gave their address themselves on `/account/settings` (or while creating an account):
 
 | Message | When | Limits |
 |---|---|---|
@@ -9,9 +9,10 @@ Six messages, all but the last to people who gave their address themselves on `/
 | A new way to log in to your account (or: a way was removed) | after a login is linked or unlinked or a password added, to the confirmed address | cannot be turned off |
 | Reset your password | asked for on the login page, only to a **confirmed** address | link: once, 30 minutes (the login's own token) |
 | Your proof (or reduction) is accepted, pull requests included | the box on `/account/settings` is ticked; it is not by default | the first at once, then at most one message every 6 hours with all the others |
+| Your files have been waiting for a long time | a second box, shown once `MAIL_WAITING` is `1`, is ticked too; it is not by default: something was sent over 14 days ago and is not decided | one message a week with all of it, never twice for the same file unless its state changes |
 | Most of today's emails are used | 80% of one of the four shares below is used; to `MAIL_REPLY_TO`, if set | once in 24 hours; a line `mail_room_low` in the log in any case |
 
-A seventh, the operations notice, is not for accounts: it goes to one person only, under rules of its own (`docs/ops-notice.md`).
+An eighth, the operations notice, is not for accounts: it goes to one person only, under rules of its own (`docs/ops-notice.md`).
 
 Code: `lib/mailcore.ts` (rules and texts, no Workers imports), `lib/accountmail.ts` (binding, database, queue),
 `supabase/migrations/041_account_mail.sql` (addresses, limits, once per proof), `046_mail_pull_requests.sql` (pull requests, the box ticked with a new address), `components/AccountMail.tsx`,
@@ -24,9 +25,10 @@ Code: `lib/mailcore.ts` (rules and texts, no Workers imports), `lib/accountmail.
 | `MAIL_ENABLED` | `1` since 24 Dec 2026 | `1`: confirmations and resets. `links`: nothing is sent, but links already sent still work |
 | `EMAIL`, a binding | since 24 Dec 2026 | sends from `MAIL_FROM` only. The domain must exist first: a deploy could be refused before. Without it nothing is sent, whatever the settings |
 | `MAIL_ACCEPTED` | `1` since 24 Dec 2026 | `1`: also the accepted emails (needs `MAIL_ENABLED` `1`) |
+| `MAIL_WAITING` | `1` since 25 Dec 2026 | `1`: also the emails about a long wait (needs `MAIL_ACCEPTED` `1`, and 051 applied) |
 | `MAIL_FROM` | `notifications@mail.lefttosolve.com` | must equal the binding's `allowedSenderAddresses` and be on a domain set up in Email Sending |
 | `MAIL_REPLY_TO` | empty | where answers go |
-| `MAIL_DAILY_MAX` | `500` | messages in 24 hours, all together. Each kind has its own share and uses no other: 30% the messages about a change of address or login, 25% confirmations, 25% resets, 20% accepted emails |
+| `MAIL_DAILY_MAX` | `500` | messages in 24 hours, all together. Each kind has its own share and uses no other: 30% the messages about a change of address or login, 25% confirmations, 25% resets, 20% accepted emails together with those about a long wait |
 
 With `MAIL_ENABLED` `0` the pages and routes are 404, `/account/settings` shows no address field, the cron's step returns at once.
 To switch on (done on 24 Dec 2026; again for another domain): apply 030, 038, 041 and 046 in that order, set up the domain and turn its "Email preview" off (below), add `EMAIL: bindings.sendEmail({ allowedSenderAddresses: ["notifications@mail.lefttosolve.com"] })` and set `MAIL_ENABLED` to `1` in one change, with
@@ -54,6 +56,36 @@ refused or closed is not told either: GitHub does that.
 Ticked and saved, the emails start from that moment; nothing older is told. It can also be ticked while adding the address:
 it is then remembered (`oma_mail_want`) and counts from the confirmation. Not ticked, or a click on "stop" in any of these
 emails, and none is sent.
+
+## Waiting for a long time
+
+`lib/latecore.ts` says what is late and why, `lib/waitmail.ts` reads it, `lib/mailcore.ts` `runWaiting` and `waitingMessage` send it, `051_mail_waiting.sql`
+keeps who asked for it and who was told of what (undo: `supabase/operations/051_mail_waiting_rollback.sql`).
+
+Late is 14 days after it was sent (owner's choice; 21 at first), for a pull request and for a file sent through the site. Of 910 pull requests merged up to 21 Dec 2026, nine in ten
+had been open under 10.4 days and 99 in 100 under 17.5; of the site's files, nine in ten were decided within about 18 days in past queues. If the usual
+wait changes, change `LATE_DAYS`. A pull request being checked or in line for its verdict is left out: it is decided within the hour. So are those whose title is no
+problem id, such as [batch] ones: the merger's list does not describe them.
+
+The message groups everything by reason (its turn, an earlier one goes first, a file it needs is missing, a person has to read it, its statement is
+flagged, set aside, another one is in the repository), five of each at most, and says since when, what the person can do, and when it should end or that this
+is not known. A refused pull request is not late (it was decided, and its author told
+there), unless it was only sent before the file it needs. The merger's own text is never quoted.
+
+Who: those who ticked the box of these emails (`oma_mail_waits`), and no one else. The box of the accepted emails is for accepted work, so it is no yes to
+these. The stop link turns both off, and ticking the first again does not bring the second back.
+
+It is not a step of the cron, whose memory is nearly used up. The merger posts its list every 15 minutes (`app/api/pending/route.ts`); after the answer to
+that post, with the list already in memory, a run takes up to 40 people who are due and sends up to 12 messages. Nobody due, or no room: one database call.
+If the merger stops, these emails stop too, so none is written from an old list.
+
+Limits, counted in the database: one message in 7 days for an account and for a mailbox, 50 an hour, a tenth of `MAIL_DAILY_MAX` in 24 hours (50 today), and
+none once half of `MAIL_DAILY_MAX` is used by all the messages together. They and the accepted emails
+fit in the 20% of the accepted ones together, both ways, so a day never has more than `MAIL_DAILY_MAX` and the shares of confirmations, resets and warnings
+are never touched: an accepted email without room leaves later. Everybody is looked at once a day, those never looked at first: that spreads the first sending.
+
+The privacy page says what the box is for when, and only when, `MAIL_WAITING` is `1` (a test compares them). Online before 051 is applied: no box is shown and
+nothing is sent; one database call fails and is logged at each post of the merger. 051 applied before: nothing changes until the site is online. To stop: `MAIL_WAITING` `0`, and the privacy page back.
 
 ## Once per proof
 
@@ -116,4 +148,4 @@ program (RFC 8058) and no login.
 
 ## Tests
 
-`tests/mail.test.mjs`, and `tests/test_mail_sql.sh` on a scratch PostgreSQL. Nothing is sent.
+`tests/mail.test.mjs`, `tests/late.test.mjs`, and `tests/test_mail_sql.sh` (with `tests/mail-waiting-sql.mjs`) on a scratch PostgreSQL. Nothing is sent.
