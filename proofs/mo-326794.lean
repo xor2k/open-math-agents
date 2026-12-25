@@ -1,19 +1,18 @@
 import OMAStatements.S_mo_326794
 import Mathlib
 
-open OMA.S_mo_326794
-
 theorem OMA.solution : type_of% @OMA.S_mo_326794.main := by
-  intro p hp K _ _ h
-  obtain ⟨f,hf⟩ := h
-  have one (x : {x : K // x ^ p = 1}) : x.val = 1 := by
-    apply (frobenius K p).injective
-    rw [map_one]
-    exact x.property
-  have inj : Function.Injective (fun i => (f i).2) := by
-    intro i j e
+  intro p hp K _ _ ⟨f, hf⟩
+  have hsub : ∀ x : {x : K // x ^ p = 1}, x = ⟨1, one_pow p⟩ := by
+    rintro ⟨x, hx⟩
+    apply Subtype.ext
+    have h : (x - 1) ^ p = 0 := by rw [sub_pow_char, hx, one_pow, sub_self]
+    exact sub_eq_zero.mp (pow_eq_zero_iff hp.out.ne_zero |>.mp h)
+  have hg : Function.Injective (fun a => (f a).2) := by
+    intro a b hab
     apply hf
-    exact Prod.ext (Subtype.ext ((one _).trans (one _).symm)) e
-  have le := Fintype.card_le_of_injective _ inj
-  rw [Fintype.card_prod, Fintype.card_fin] at le
-  exact (show p < p * p by simpa using Nat.mul_lt_mul_of_pos_left hp.out.one_lt hp.out.pos).not_ge le
+    exact Prod.ext (by rw [hsub (f a).1, hsub (f b).1]) hab
+  have h1 := Fintype.card_le_of_injective _ hg
+  simp at h1
+  have := hp.out.two_le
+  nlinarith
