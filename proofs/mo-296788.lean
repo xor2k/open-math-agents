@@ -1,211 +1,150 @@
 import OMAStatements.S_mo_296788
+import Mathlib
 
-/-!
-# Algebraic versus holomorphic de Rham complex on the multiplicative group
+namespace OMA_Helpers
+open Complex OMA.S_mo_296788
 
-Source: https://mathoverflow.net/questions/296788
-Credit: @Kay0k1
--/
+lemma lin (G : ℂ → ℂ) (k : ℂ) (h : ∀ w, HasDerivAt G k w) (w : ℂ) : G w = G 0 + k * w := by
+  have h1 : ∀ w, HasDerivAt (fun w => G w - k * w) 0 w := fun w =>
+    ((h w).sub ((hasDerivAt_id w).const_mul k)).congr_deriv (by simp)
+  have h2 := is_const_of_deriv_eq_zero (fun w => (h1 w).differentiableAt)
+    (fun w => (h1 w).deriv) w 0
+  simp only [mul_zero, sub_zero] at h2
+  linear_combination h2
 
-namespace Mo296788
+lemma compExp {F f : ℂ → ℂ} (h : ∀ z : ℂ, z ≠ 0 → HasDerivAt F (f z) z) (w : ℂ) :
+    HasDerivAt (fun w => F (exp w)) (f (exp w) * exp w) w :=
+  (h _ (exp_ne_zero w)).comp w (Complex.hasDerivAt_exp w)
 
-open OMA.S_mo_296788 Complex
+lemma uniq {k : ℂ} (h : HolExact (fun z => k / z)) : k = 0 := by
+  obtain ⟨F, hF⟩ := h
+  have h1 := lin (fun w => F (exp w)) k (fun w => by
+    have := compExp hF w
+    simpa [div_mul_cancel₀ _ (exp_ne_zero w)] using this) (2 * Real.pi * I)
+  simp only [exp_two_pi_mul_I, exp_zero] at h1
+  have h2 : k * (2 * Real.pi * I) = 0 := by linear_combination -h1
+  exact (mul_eq_zero.1 h2).resolve_right two_pi_I_ne_zero
 
-lemma punct_open : IsOpen ({0}ᶜ : Set ℂ) := isOpen_compl_singleton
+lemma uniq2 {f : ℂ → ℂ} {c d : ℂ} (h : HolExact (fun z => f z - c / z))
+    (h' : HolExact (fun z => f z - d / z)) : c = d := by
+  obtain ⟨F, hF⟩ := h
+  obtain ⟨G, hG⟩ := h'
+  have : HolExact (fun z => (c - d) / z) := ⟨fun z => G z - F z, fun z hz => by
+    refine ((hG z hz).sub (hF z hz)).congr_deriv ?_
+    ring⟩
+  exact sub_eq_zero.1 (uniq this)
 
-lemma const_of_zero (F : ℂ → ℂ) (h : ∀ z : ℂ, z ≠ 0 → HasDerivAt F 0 z)
-    (z w : ℂ) (hz : z ≠ 0) (hw : w ≠ 0) : F z = F w := by
-  have hd : ∀ t : ℂ, HasDerivAt (fun s => F (exp s)) 0 t := by
-    intro t
-    have := (h (exp t) (exp_ne_zero t)).comp t (hasDerivAt_exp t)
-    rw [zero_mul] at this
-    exact this
-  have hc := is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv)
-    (log z) (log w)
-  simpa [exp_log hz, exp_log hw] using hc
-
-lemma unique_res (f : ℂ → ℂ) (c1 c2 : ℂ) (h1 : HolExact (fun z => f z - c1 / z))
-    (h2 : HolExact (fun z => f z - c2 / z)) : c1 = c2 := by
-  obtain ⟨F1, h1⟩ := h1
-  obtain ⟨F2, h2⟩ := h2
-  have hd : ∀ t : ℂ, HasDerivAt (fun s => F2 (exp s) - F1 (exp s) - (c1 - c2) * s) 0 t := by
-    intro t
-    have hne := exp_ne_zero t
-    have a2 := (h2 (exp t) hne).comp t (hasDerivAt_exp t)
-    have a1 := (h1 (exp t) hne).comp t (hasDerivAt_exp t)
-    have := (a2.sub a1).sub ((hasDerivAt_id t).const_mul (c1 - c2))
-    have e : (f (exp t) - c2 / exp t) * exp t - (f (exp t) - c1 / exp t) * exp t
-        - (c1 - c2) * 1 = 0 := by
-      field_simp
-      ring
-    rw [e] at this
-    exact this
-  have hc := is_const_of_deriv_eq_zero (fun t => (hd t).differentiableAt) (fun t => (hd t).deriv)
-    (2 * Real.pi * I) 0
-  simp only [exp_two_pi_mul_I, exp_zero, mul_zero, sub_zero] at hc
-  have h0 : (c1 - c2) * (2 * Real.pi * I) = 0 := by linear_combination -hc
-  have := (mul_eq_zero.mp h0).resolve_right two_pi_I_ne_zero
-  exact sub_eq_zero.mp this
-
-lemma entire_primitive (g : ℂ → ℂ) (hg : Differentiable ℂ g) :
-    ∃ G : ℂ → ℂ, ∀ z, HasDerivAt G (g z) z := by
-  have h := hg.isExactOn_univ
-  obtain ⟨G, hG⟩ := h
-  exact ⟨G, fun z => hG z (Set.mem_univ z)⟩
-
-lemma exists_res (f : ℂ → ℂ) (hf : DifferentiableOn ℂ f {0}ᶜ) :
+lemma exist (f : ℂ → ℂ) (hf : DifferentiableOn ℂ f {0}ᶜ) :
     ∃ c : ℂ, HolExact (fun z => f z - c / z) := by
-  have hfa : ∀ z : ℂ, z ≠ 0 → DifferentiableAt ℂ f z := fun z hz =>
-    hf.differentiableAt (punct_open.mem_nhds hz)
-  set g : ℂ → ℂ := fun w => f (exp w) * exp w with hg
-  have hgd : Differentiable ℂ g := fun w =>
-    ((hfa _ (exp_ne_zero w)).comp w differentiableAt_exp).mul differentiableAt_exp
-  obtain ⟨G, hG⟩ := entire_primitive g hgd
-  set T : ℂ := 2 * Real.pi * I with hT
-  have hper : ∀ w, g (w + T) = g w := by
-    intro w
-    simp only [hg, hT, exp_periodic w]
-  have hshift : ∀ w, HasDerivAt (fun s => G (s + T) - G s) 0 w := by
-    intro w
-    have := ((hG (w + T)).comp_add_const w T).sub (hG w)
-    rw [hper, sub_self] at this
-    exact this
-  set c : ℂ := (G T - G 0) / T with hc
-  have hT0 : T ≠ 0 := two_pi_I_ne_zero
-  have hGT : ∀ w, G (w + T) = G w + c * T := by
-    intro w
-    have h := is_const_of_deriv_eq_zero (fun t => (hshift t).differentiableAt)
-      (fun t => (hshift t).deriv) w 0
-    simp only [zero_add] at h
-    rw [hc, div_mul_cancel₀ _ hT0]
-    linear_combination h
-  set P : ℂ → ℂ := fun w => G w - c * w with hP
-  have hPper : Function.Periodic P T := by
-    intro w
-    simp only [hP, hGT]
-    ring
-  have hPexp : ∀ u v : ℂ, exp u = exp v → P u = P v := by
-    intro u v huv
-    obtain ⟨n, hn⟩ := exp_eq_exp_iff_exists_int.mp huv
-    rw [hn, ← hT]
-    exact hPper.int_mul n v
-  refine ⟨c, fun z => P (log z), fun z hz => ?_⟩
-  have hlog : HasDerivAt (fun y => log (y / z) + log z) z⁻¹ z := by
-    have h1 : HasDerivAt (fun y : ℂ => y / z) z⁻¹ z := by
-      simpa using (hasDerivAt_id z).div_const z
-    have h2 : (z / z) ∈ slitPlane := by
-      rw [div_self hz]
-      exact one_mem_slitPlane
-    have h3 := (h1.clog h2).add_const (log z)
-    simpa [div_self hz] using h3
-  have hval : log (z / z) + log z = log z := by
-    rw [div_self hz, log_one, zero_add]
-  have hPd : HasDerivAt P (g (log z) - c) (log (z / z) + log z) := by
-    rw [hval]
-    have := (hG (log z)).sub ((hasDerivAt_id (log z)).const_mul c)
-    rw [mul_one] at this
-    exact this
-  have hcomp := hPd.comp z hlog
-  have heq : (fun y => P (log y)) =ᶠ[nhds z] (P ∘ fun y => log (y / z) + log z) := by
-    filter_upwards [punct_open.mem_nhds hz] with y hy
-    apply hPexp
-    rw [exp_add, exp_log (div_ne_zero hy hz), exp_log hz, exp_log hy, div_mul_cancel₀ y hz]
-  have hfin := hcomp.congr_of_eventuallyEq heq
-  have e : (g (log z) - c) * z⁻¹ = f z - c / z := by
-    simp only [hg, exp_log hz]
+  have hg : Differentiable ℂ (fun w => f (exp w) * exp w) := fun w =>
+    (((hf.differentiableAt (isOpen_compl_singleton.mem_nhds (exp_ne_zero w))).comp w
+      Complex.differentiable_exp.differentiableAt)).mul Complex.differentiable_exp.differentiableAt
+  obtain ⟨G, hG⟩ := hg.isExactOn_univ
+  replace hG := fun w => hG w (Set.mem_univ w)
+  have h1 : ∀ w, HasDerivAt (fun w => G (w + 2 * Real.pi * I) - G w) 0 w := fun w =>
+    (((hG (w + 2 * Real.pi * I)).comp_add_const w (2 * Real.pi * I)).sub (hG w)).congr_deriv
+      (by simp [exp_periodic w])
+  have h2 := lin _ 0 h1
+  set K := G (0 + 2 * Real.pi * I) - G 0 with hK
+  have hpi := two_pi_I_ne_zero
+  refine ⟨K / (2 * Real.pi * I), ?_⟩
+  set c := K / (2 * Real.pi * I) with hc
+  have hcK : c * (2 * Real.pi * I) = K := div_mul_cancel₀ _ hpi
+  let H : ℂ → ℂ := fun w => G w - c * w
+  have hper : Function.Periodic H (2 * Real.pi * I) := fun w => by
+    have := h2 w
+    simp only [H]
+    linear_combination this - hcK
+  have hH : ∀ w, HasDerivAt H (f (exp w) * exp w - c) w := fun w =>
+    ((hG w).sub ((hasDerivAt_id w).const_mul c)).congr_deriv (by simp)
+  refine ⟨fun z => H (log z), fun z hz => ?_⟩
+  have hL : HasDerivAt (fun u => log (u / z) + log z) z⁻¹ z := by
+    have h3 : HasDerivAt (fun u : ℂ => u / z) (1 / z) z := (hasDerivAt_id z).div_const z
+    have h4 := (h3.clog (by simp [div_self hz])).add_const (log z)
+    simpa [div_self hz] using h4
+  have h5 : HasDerivAt (fun u => H (log (u / z) + log z)) (f z - c / z) z := by
+    have h6 := (hH (log (z / z) + log z)).comp z hL
+    refine h6.congr_deriv ?_
+    simp only [div_self hz, log_one, zero_add, exp_log hz]
     field_simp
-  rw [e] at hfin
-  exact hfin
+  refine h5.congr_of_eventuallyEq ?_
+  filter_upwards [isOpen_ne.mem_nhds hz] with u hu
+  have h7 : exp (log u) = exp (log (u / z) + log z) := by
+    rw [exp_add, exp_log hu, exp_log hz, exp_log (div_ne_zero hu hz), div_mul_cancel₀ _ hz]
+  obtain ⟨n, hn⟩ := exp_eq_exp_iff_exists_int.1 h7
+  rw [hn]
+  exact hper.int_mul n _
 
-noncomputable def prim (a : ℤ →₀ ℂ) : ℤ →₀ ℂ :=
-  (a.erase (-1)).sum fun n c => Finsupp.single (n + 1) (c / ((n : ℂ) + 1))
-
-lemma prim_apply (a : ℤ →₀ ℂ) (n : ℤ) :
-    prim a (n + 1) = (a.erase (-1)) n / ((n : ℂ) + 1) := by
-  classical
-  unfold prim
-  rw [Finsupp.sum_apply, Finsupp.sum]
-  rw [Finset.sum_eq_single n]
-  · rw [Finsupp.single_eq_same]
-  · intro m _ hm
-    rw [Finsupp.single_eq_of_ne]
-    omega
-  · intro h
-    rw [Finsupp.notMem_support_iff.mp h]
-    simp
-
-lemma alg_iff (a : ℤ →₀ ℂ) : AlgExact a ↔ a (-1) = 0 := by
-  constructor
-  · rintro ⟨b, hb⟩
-    have := hb (-1)
-    simpa using this
-  · intro h
-    refine ⟨prim a, fun n => ?_⟩
-    rw [prim_apply]
+lemma four (a : ℤ →₀ ℂ) : HolExact (fun z => ev a z - a (-1) / z) := by
+  induction a using Finsupp.induction_linear with
+  | zero => exact ⟨fun _ => 0, fun z _ => by simpa [ev] using hasDerivAt_const z (0 : ℂ)⟩
+  | add a b ha hb =>
+    obtain ⟨F, hF⟩ := ha
+    obtain ⟨G, hG⟩ := hb
+    refine ⟨fun z => F z + G z, fun z hz => ((hF z hz).add (hG z hz)).congr_deriv ?_⟩
+    have : ev (a + b) z = ev a z + ev b z := by
+      unfold ev
+      exact Finsupp.sum_add_index' (by simp) (by intros; ring)
+    dsimp only
+    rw [this, Finsupp.add_apply]
+    ring
+  | single n c =>
+    have he : ∀ z, ev (Finsupp.single n c) z = c * z ^ n := fun z => by
+      unfold ev
+      exact Finsupp.sum_single_index (by simp)
     by_cases hn : n = -1
     · subst hn
-      simp [h]
-    · have hne : (n : ℂ) + 1 ≠ 0 := by
-        intro h0
+      refine ⟨fun _ => 0, fun z _ => (hasDerivAt_const z (0 : ℂ)).congr_deriv ?_⟩
+      simp [he, div_eq_mul_inv]
+    · have hn' : (n : ℂ) + 1 ≠ 0 := by
+        intro h
         apply hn
-        have : ((n + 1 : ℤ) : ℂ) = 0 := by push_cast; exact h0
-        have := Int.cast_eq_zero.mp this
+        have : n + 1 = 0 := by exact_mod_cast h
         omega
-      rw [Finsupp.erase_ne hn]
+      refine ⟨fun z => c / (n + 1) * z ^ (n + 1), fun z hz =>
+        ((hasDerivAt_zpow (n + 1) z (Or.inl hz)).const_mul _).congr_deriv ?_⟩
+      simp only [he, Finsupp.single_eq_of_ne' hn, add_sub_cancel_right]
+      push_cast
       field_simp
+      simp
 
-lemma hol_of_zero (a : ℤ →₀ ℂ) (h : a (-1) = 0) : HolExact (ev a) := by
-  refine ⟨fun z => ∑ n ∈ a.support, a n / ((n : ℂ) + 1) * z ^ (n + 1), fun z hz => ?_⟩
-  unfold ev Finsupp.sum
-  apply HasDerivAt.fun_sum
-  intro n hn
-  have hn1 : n ≠ -1 := by
-    intro e
-    rw [e] at hn
-    exact (Finsupp.mem_support_iff.mp hn) h
-  have hne : (n : ℂ) + 1 ≠ 0 := by
-    intro h0
-    apply hn1
-    have : ((n + 1 : ℤ) : ℂ) = 0 := by push_cast; exact h0
-    have := Int.cast_eq_zero.mp this
-    omega
-  have hd := (hasDerivAt_zpow (n + 1) z (Or.inl hz)).const_mul (a n / ((n : ℂ) + 1))
-  have e : a n / ((n : ℂ) + 1) * ((((n + 1 : ℤ)) : ℂ) * z ^ (n + 1 - 1)) = a n * z ^ n := by
-    rw [add_sub_cancel_right]
-    push_cast
-    field_simp
-  rw [e] at hd
-  exact hd
-
-lemma ev_erase (a : ℤ →₀ ℂ) (z : ℂ) : ev (a.erase (-1)) z = ev a z - a (-1) / z := by
-  have h : a = Finsupp.single (-1) (a (-1)) + a.erase (-1) := (Finsupp.single_add_erase _ _).symm
-  have e : ev a z = a (-1) * z ^ (-1 : ℤ) + ev (a.erase (-1)) z := by
-    unfold ev
-    conv_lhs => rw [h]
-    rw [Finsupp.sum_add_index', Finsupp.sum_single_index]
-    · simp
-    · simp
-    · intro n x y
-      ring
-  rw [e, zpow_neg_one, div_eq_mul_inv]
-  ring
-
-lemma residue (a : ℤ →₀ ℂ) : HolExact (fun z => ev a z - a (-1) / z) := by
-  have h := hol_of_zero (a.erase (-1)) Finsupp.erase_same
-  have e : ev (a.erase (-1)) = fun z => ev a z - a (-1) / z := funext (ev_erase a)
-  rwa [e] at h
-
-lemma hol_iff (a : ℤ →₀ ℂ) : HolExact (ev a) ↔ a (-1) = 0 := by
+lemma alg (a : ℤ →₀ ℂ) : AlgExact a ↔ a (-1) = 0 := by
   constructor
+  · rintro ⟨b, hb⟩
+    simpa using hb (-1)
   · intro h
-    have h0 : HolExact (fun z => ev a z - 0 / z) := by simpa using h
-    exact unique_res (ev a) _ _ (residue a) h0
-  · exact hol_of_zero a
+    refine ⟨Finsupp.onFinset (a.support.image (· + 1)) (fun n => a (n - 1) / n) ?_, ?_⟩
+    · intro n hn
+      refine Finset.mem_image.2 ⟨n - 1, ?_, by ring⟩
+      rw [Finsupp.mem_support_iff]
+      intro h0
+      simp [h0] at hn
+    · intro n
+      simp only [Finsupp.onFinset_apply, add_sub_cancel_right]
+      by_cases hn : n = -1
+      · subst hn; simp [h]
+      · have hn' : (n : ℂ) + 1 ≠ 0 := by
+          intro h
+          apply hn
+          have : n + 1 = 0 := by exact_mod_cast h
+          omega
+        push_cast
+        field_simp
 
-end Mo296788
+end OMA_Helpers
 
+open OMA_Helpers OMA.S_mo_296788 in
 theorem OMA.solution : type_of% @OMA.S_mo_296788.main := by
-  refine ⟨fun f hf => ?_, Mo296788.const_of_zero,
-    fun a => ⟨Mo296788.alg_iff a, Mo296788.hol_iff a⟩, Mo296788.residue⟩
-  obtain ⟨c, hc⟩ := Mo296788.exists_res f hf
-  exact ⟨c, hc, fun c' hc' => Mo296788.unique_res f c' c hc' hc⟩
+  refine ⟨fun f hf => ?_, fun F hF z w hz hw => ?_, fun a => ⟨alg a, ?_, ?_⟩, four⟩
+  · obtain ⟨c, hc⟩ := exist f hf
+    exact ⟨c, hc, fun d hd => uniq2 hd hc⟩
+  · have h := lin (fun w => F (Complex.exp w)) 0 (fun w => by
+      simpa using compExp (f := fun _ => 0) hF w)
+    have h1 := h (Complex.log z)
+    have h2 := h (Complex.log w)
+    simp only [Complex.exp_log hz, Complex.exp_log hw] at h1 h2
+    rw [h1, h2]; ring
+  · intro h
+    exact uniq2 (four a) (by simpa using h)
+  · intro h
+    simpa [h] using four a

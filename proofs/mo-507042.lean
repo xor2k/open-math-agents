@@ -1,62 +1,44 @@
 import OMAStatements.S_mo_507042
 
-open OMA.S_mo_507042 Polynomial
+namespace OMA.S_mo_507042.Sol3
+open Polynomial
 
+theorem p1 (n : ℕ) : (X - 1) * OMA.S_mo_507042.qInt n = (X : ℤ[X]) ^ n - 1 := by
+  rw [mul_comm]; exact geom_sum_mul X n
+
+theorem xne : (X - 1 : ℤ[X]) ≠ 0 := by
+  have := X_sub_C_ne_zero (1 : ℤ); simpa using this
+
+end OMA.S_mo_507042.Sol3
+
+open Polynomial OMA.S_mo_507042.Sol3 in
 theorem OMA.solution : type_of% @OMA.S_mo_507042.main := by
-  have hdef : ∀ n : ℕ, (X - 1) * qInt n = X ^ n - 1 := by
-    intro n
-    unfold qInt
-    induction n with
-    | zero => simp
-    | succ n ih =>
-      rw [Finset.sum_range_succ, mul_add, ih]
-      ring
-  refine ⟨hdef, ?_, ?_, ?_, ?_⟩
-  · intro n
-    unfold qInt
-    rw [eval_finsetSum]
-    simp
+  refine ⟨p1, ?_, ?_, ?_, ?_⟩
+  · intro n; simp [OMA.S_mo_507042.qInt, eval_finsetSum]
   · intro m n
-    unfold qInt
-    induction n with
-    | zero => simp
-    | succ n ih =>
-      rw [Nat.mul_succ, Finset.sum_range_add, Finset.sum_range_succ, add_comp, mul_add, ih]
-      congr 1
-      rw [pow_comp, X_comp, ← pow_mul, Finset.sum_mul]
-      apply Finset.sum_congr rfl
-      intro i _
-      rw [← pow_add, add_comm]
+    apply mul_left_cancel₀ xne
+    rw [p1, ← mul_assoc, p1]
+    have h : (X ^ m - 1 : ℤ[X]) = ((X : ℤ[X]) - 1).comp (X ^ m) := by simp
+    rw [h, ← mul_comp, p1]; simp [← pow_mul]
   · intro p hp f
-    have : Fact p.Prime := ⟨hp⟩
-    have hmap : (f.comp (X ^ p) - f ^ p).map (Int.castRingHom (ZMod p)) = 0 := by
-      rw [Polynomial.map_sub, Polynomial.map_comp, Polynomial.map_pow, Polynomial.map_pow,
-        Polynomial.map_X]
-      set g : Polynomial (ZMod p) := f.map (Int.castRingHom (ZMod p))
-      have hfrob : g ^ p = g.comp (X ^ p) := by
-        induction g using Polynomial.induction_on' with
-        | add a b ha hb =>
-          rw [add_pow_char, ha, hb, add_comp]
-        | monomial k a =>
-          rw [← C_mul_X_pow_eq_monomial, mul_pow, ← map_pow, ZMod.pow_card,
-            mul_comp, C_comp, pow_comp, X_comp, ← pow_mul, mul_comm k p, pow_mul]
-      rw [hfrob, sub_self]
-    rw [Polynomial.C_dvd_iff_dvd_coeff]
+    have := Fact.mk hp
+    rw [C_dvd_iff_dvd_coeff]
     intro i
-    have hi : ((f.comp (X ^ p) - f ^ p).coeff i : ZMod p) = 0 := by
-      have := congrArg (fun q => q.coeff i) hmap
-      rw [Polynomial.coeff_map, Polynomial.coeff_zero] at this
-      exact this
-    exact (ZMod.intCast_zmod_eq_zero_iff_dvd _ p).mp hi
+    rw [← ZMod.intCast_zmod_eq_zero_iff_dvd]
+    have : (f.comp (X ^ p) - f ^ p).map (Int.castRingHom (ZMod p)) = 0 := by
+      rw [Polynomial.map_sub, Polynomial.map_pow, map_comp]
+      simp only [Polynomial.map_pow, map_X]
+      rw [← ZMod.expand_card (f.map (Int.castRingHom (ZMod p))), expand_eq_comp_X_pow]
+      simp
+    have h2 := congrArg (fun g => g.coeff i) this
+    beta_reduce at h2
+    rw [coeff_map] at h2
+    simpa using h2
   · intro p hp
-    have : Fact p.Prime := ⟨hp⟩
-    have hmul : (X - 1 : Polynomial (ZMod p)) * (qInt p).map (Int.castRingHom (ZMod p)) =
-        (X - 1 : Polynomial (ZMod p)) * (X - 1 : Polynomial (ZMod p)) ^ (p - 1) := by
-      have h1 := congrArg (Polynomial.map (Int.castRingHom (ZMod p))) (hdef p)
-      simp only [Polynomial.map_mul, Polynomial.map_sub, Polynomial.map_X,
-        Polynomial.map_one, Polynomial.map_pow] at h1
-      rw [h1]
-      have hpow : (X - 1 : Polynomial (ZMod p)) * (X - 1) ^ (p - 1) = (X - 1) ^ p := by
-        rw [← pow_succ', Nat.sub_add_cancel hp.pos]
-      rw [hpow, sub_pow_char, one_pow]
-    exact mul_left_cancel₀ (Polynomial.X_sub_C_ne_zero (1 : ZMod p)) hmul
+    have := Fact.mk hp
+    have hne : (X - 1 : (ZMod p)[X]) ≠ 0 := by
+      have := X_sub_C_ne_zero (1 : ZMod p); simpa using this
+    apply mul_left_cancel₀ hne
+    have h1 := congrArg (Polynomial.map (Int.castRingHom (ZMod p))) (p1 p)
+    simp only [Polynomial.map_mul, Polynomial.map_sub, Polynomial.map_pow, map_X, Polynomial.map_one] at h1
+    rw [h1, ← pow_succ', Nat.sub_add_cancel hp.one_le, sub_pow_char, one_pow]

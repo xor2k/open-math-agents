@@ -1,115 +1,112 @@
 import OMAStatements.S_mo_84959
 import Mathlib
-
-open OMA.S_mo_84959
-open CategoryTheory Limits
+namespace OMA_H_O
+open CategoryTheory Limits OMA.S_mo_84959
 open scoped TensorProduct
-
 universe v u
 
-namespace Aux84959
-
-section conn
-variable {k : Type} [Field k] {H : Type u} [Category.{v} H] (C : Cohesion H) (R : Realization k H)
-
-theorem specMap_comp {A B D : Type} [CommRing A] [Algebra k A] [Module.Finite k A] [CommRing B] [Algebra k B] [Module.Finite k B]
-    [CommRing D] [Algebra k D] [Module.Finite k D] (f : A →ₐ[k] B) (g : B →ₐ[k] D) : specMap g ≫ specMap f = specMap (g.comp f) := rfl
-theorem specMap_id {A : Type} [CommRing A] [Algebra k A] [Module.Finite k A] : specMap (AlgHom.id k A) = 𝟙 (spec k A) := rfl
-
-/-- the pieces of the space of A -/
-abbrev S (A : Type) [CommRing A] [Algebra k A] [Module.Finite k A] : Type := C.shape.obj (R.j.obj (spec k A))
-
-theorem S_ne (h : ∀ (K : Type) [Field K] [Algebra k K] [Module.Finite k K], Nonempty (Unique (S C R K)))
-    (A : Type) [CommRing A] [Algebra k A] [Module.Finite k A] [Nontrivial A] : Nonempty (S C R A) := by
-  obtain ⟨m, hm⟩ := Ideal.exists_maximal A
-  letI : Field (A ⧸ m) := Ideal.Quotient.field m
-  obtain ⟨u⟩ := h (A ⧸ m)
-  exact ⟨C.shape.map (R.j.map (specMap (Ideal.Quotient.mkₐ k m))) u.default⟩
-
-theorem S_prod (A B : Type) [CommRing A] [Algebra k A] [Module.Finite k A] [CommRing B] [Algebra k B] [Module.Finite k B]
-    (hA : Subsingleton (S C R A)) (hB : Subsingleton (S C R B)) : Subsingleton (S C R (A ⊗[k] B)) := by
-  obtain ⟨l⟩ := R.prod A B
-  have := C.shape_prod
-  have l' := mapIsLimitOfPreservesOfIsLimit C.shape _ _ l
-  constructor
-  intro x y
-  have : (↾fun _ : Unit => x : (Unit : Type) ⟶ S C R (A ⊗[k] B)) = ↾fun _ : Unit => y := by
-    apply BinaryFan.IsLimit.hom_ext l'
-    · ext; exact hA.elim _ _
-    · ext; exact hB.elim _ _
-  exact ConcreteCategory.congr_hom this ()
-
-theorem S_coprod (A B : Type) [CommRing A] [Algebra k A] [Module.Finite k A] [CommRing B] [Algebra k B] [Module.Finite k B]
-    (hA : Nonempty (S C R A)) (hB : Nonempty (S C R B)) : ¬ Subsingleton (S C R (A × B)) := by
-  intro hs
-  obtain ⟨l⟩ := R.coprod A B
-  have := C.adj₁.leftAdjoint_preservesColimits
-  have l' := mapIsColimitOfPreservesOfIsColimit C.shape _ _ l
-  obtain ⟨-, -, h⟩ := (Types.binaryCofan_isColimit_iff _).1 ⟨l'⟩
-  obtain ⟨a⟩ := hA
-  obtain ⟨b⟩ := hB
-  refine Set.disjoint_left.1 h.disjoint ⟨a, rfl⟩ ⟨b, ?_⟩
-  exact hs.elim _ _
-
-theorem S_iso {A B : Type} [CommRing A] [Algebra k A] [Module.Finite k A] [CommRing B] [Algebra k B] [Module.Finite k B] (e : A ≃ₐ[k] B)
-    (hA : Subsingleton (S C R A)) : Subsingleton (S C R B) := by
-  refine ⟨fun x y => ?_⟩
-  have key : ∀ x : S C R B, C.shape.map (R.j.map (specMap (e.symm : B →ₐ[k] A))) (C.shape.map (R.j.map (specMap (e : A →ₐ[k] B))) x) = x := by
+theorem idem (k K : Type) [Field k] [Field K] [Algebra k K] [Module.Finite k K] [Algebra.IsSeparable k K]
+    (h : ∀ e : K ⊗[k] K, IsIdempotentElem e → e = 0 ∨ e = 1) : Module.finrank k K = 1 := by
+  have hu : Algebra.FormallyUnramified k K := Algebra.FormallyUnramified.of_isSeparable k K
+  obtain ⟨t, h1, h2⟩ := Algebra.FormallyUnramified.iff_exists_tensorProduct.mp hu
+  have key : ∀ x : K ⊗[k] K, x * t = (Algebra.TensorProduct.lmul' k x) ⊗ₜ[k] 1 * t := by
     intro x
-    have h : C.shape.map (R.j.map (specMap (e : A →ₐ[k] B))) ≫ C.shape.map (R.j.map (specMap (e.symm : B →ₐ[k] A))) = 𝟙 _ := by
-      rw [← C.shape.map_comp, ← R.j.map_comp, specMap_comp, AlgEquiv.comp_symm, specMap_id, R.j.map_id, C.shape.map_id]
-    exact ConcreteCategory.congr_hom h x
-  rw [← key x, ← key y, hA.elim (C.shape.map (R.j.map (specMap (e : A →ₐ[k] B))) x)]
-
-theorem surj (h : ∀ (K : Type) [Field K] [Algebra k K] [Module.Finite k K], Nonempty (Unique (S C R K)))
-    (K : Type) [Field K] [Algebra k K] [Module.Finite k K] [Algebra.IsSeparable k K] : Function.Surjective (algebraMap k K) := by
-  have hu := Algebra.FormallyUnramified.of_isSeparable k K
-  obtain ⟨t, ht, ht1⟩ := Algebra.FormallyUnramified.iff_exists_tensorProduct.1 hu
-  have hmul : ∀ z : K ⊗[k] K, z * t = (Algebra.TensorProduct.lmul' k z ⊗ₜ[k] (1 : K)) * t := by
-    intro z
-    induction z using TensorProduct.induction_on with
+    induction x with
     | zero => simp
     | add x y hx hy => rw [add_mul, hx, hy, map_add, TensorProduct.add_tmul, add_mul]
     | tmul a b =>
-      have h1 : ((1 : K) ⊗ₜ[k] b) * t = (b ⊗ₜ[k] (1 : K)) * t := by have := ht b; rwa [sub_mul, sub_eq_zero] at this
-      have h2 : a ⊗ₜ[k] b = (a ⊗ₜ[k] (1 : K)) * ((1 : K) ⊗ₜ[k] b) := by simp
-      rw [h2, mul_assoc, h1, ← mul_assoc]
-      simp
-  have hid : IsIdempotentElem t := by
-    have := hmul t
-    rwa [ht1, ← Algebra.TensorProduct.one_def, one_mul] at this
-  rw [← Algebra.isEpi_iff_surjective_algebraMap_of_finite, Algebra.isEpi_iff_forall_one_tmul_eq]
-  by_contra hne
-  have t1 : t ≠ 1 := by
-    rintro rfl
-    exact hne fun a => by have := ht a; rwa [mul_one, sub_eq_zero] at this
-  have t0 : t ≠ 0 := by rintro rfl; simp at ht1
-  have hA : Nontrivial ((K ⊗[k] K) ⧸ Ideal.span {t}) := by
-    rw [Ideal.Quotient.nontrivial_iff, Ne, Ideal.span_singleton_eq_top]
-    exact fun h => t1 ((IsIdempotentElem.iff_eq_one_of_isUnit h).1 hid)
-  have hB : Nontrivial ((K ⊗[k] K) ⧸ Ideal.span {1 - t}) := by
-    rw [Ideal.Quotient.nontrivial_iff, Ne, Ideal.span_singleton_eq_top]
-    exact fun h => t0 (by simpa using (IsIdempotentElem.iff_eq_one_of_isUnit h).1 hid.one_sub)
-  let e := AlgEquiv.prodQuotientOfIsIdempotentElem k hid hid.one_sub (by simp) (by rw [mul_sub, mul_one, hid.eq, sub_self])
-  have hK : Subsingleton (S C R K) := by obtain ⟨u⟩ := h K; infer_instance
-  exact S_coprod C R _ _ (S_ne C R h _) (S_ne C R h _) (S_iso C R e (S_prod C R K K hK hK))
+      have hb := h1 b
+      rw [sub_mul, sub_eq_zero] at hb
+      have e1 : a ⊗ₜ[k] b = (a ⊗ₜ[k] (1:K)) * ((1:K) ⊗ₜ[k] b) := by simp
+      have e2 : (Algebra.TensorProduct.lmul' k (a ⊗ₜ[k] b)) ⊗ₜ[k] (1:K) = (a ⊗ₜ[k] (1:K)) * (b ⊗ₜ[k] (1:K)) := by simp
+      rw [e2, e1, mul_assoc, mul_assoc, hb]
+  have h2' : Algebra.TensorProduct.lmul' k t = 1 := h2
+  have ht : IsIdempotentElem t := by
+    have := key t
+    rw [h2', ← Algebra.TensorProduct.one_def, one_mul] at this
+    exact this
+  rcases h t ht with h0 | h0
+  · rw [h0, map_zero] at h2'; exact absurd h2' zero_ne_one
+  · subst h0
+    have inj : Function.Injective (Algebra.TensorProduct.lmul' k (S := K)).toLinearMap := by
+      intro x y hxy
+      have hx := key x
+      have hy := key y
+      have hxy' : Algebra.TensorProduct.lmul' k x = Algebra.TensorProduct.lmul' k y := hxy
+      rw [mul_one, mul_one] at hx hy
+      rw [hx, hy, hxy']
+    have := LinearMap.finrank_le_finrank_of_injective inj
+    rw [Module.finrank_tensorProduct] at this
+    have hp : 0 < Module.finrank k K := Module.finrank_pos
+    nlinarith
 
-theorem part1 (h : ∀ (K : Type) [Field K] [Algebra k K] [Module.Finite k K], Nonempty (Unique (S C R K))) : IsSepClosed k := by
-  refine IsSepClosed.of_exists_root k fun p hm hp hs => ?_
-  obtain ⟨x, hx⟩ := IsAlgClosed.exists_aeval_eq_zero (AlgebraicClosure k) p (Polynomial.degree_pos_of_irreducible hp).ne'
-  have hxs : IsSeparable k x := hs.of_dvd (minpoly.dvd _ _ hx)
-  have : Algebra.IsSeparable k (IntermediateField.adjoin k {x}) := (IntermediateField.isSeparable_adjoin_simple_iff_isSeparable _ _).2 hxs
-  have : Module.Finite k (IntermediateField.adjoin k {x}) := IntermediateField.adjoin.finiteDimensional hxs.isIntegral
-  obtain ⟨a, ha⟩ := surj C R h (IntermediateField.adjoin k {x}) ⟨x, IntermediateField.mem_adjoin_simple_self k x⟩
-  refine ⟨a, ?_⟩
-  have hax : algebraMap k (AlgebraicClosure k) a = x := congrArg Subtype.val ha
-  rw [← hax, Polynomial.aeval_algebraMap_apply] at hx
-  exact (map_eq_zero _).1 hx
-end conn
+theorem p1 (k : Type) [Field k] (H : Type u) [Category.{v} H] (C : Cohesion H) (R : Realization k H)
+    (h : ∀ (K : Type) [Field K] [Algebra k K] [Module.Finite k K], Nonempty (Unique (C.shape.obj (R.j.obj (spec k K))))) :
+    IsSepClosed k := by
+  have ne : ∀ (A : Type) [CommRing A] [Algebra k A] [Module.Finite k A] [Nontrivial A],
+      Nonempty (C.shape.obj (R.j.obj (spec k A))) := by
+    intro A _ _ _ _
+    obtain ⟨m, hm⟩ := Ideal.exists_maximal A
+    letI : Field (A ⧸ m) := Ideal.Quotient.field m
+    obtain ⟨q⟩ := h (A ⧸ m)
+    exact ⟨C.shape.map (R.j.map (specMap (Ideal.Quotient.mkₐ k m))) q.default⟩
+  have conn : ∀ (K : Type) [Field K] [Algebra k K] [Module.Finite k K] (e : K ⊗[k] K),
+      IsIdempotentElem e → e = 0 ∨ e = 1 := by
+    intro K _ _ _ e he
+    by_contra hcon
+    push Not at hcon
+    obtain ⟨q⟩ := h K
+    have ss : Subsingleton (C.shape.obj (R.j.obj (spec k K))) := @Unique.instSubsingleton _ q
+    haveI := C.shape_prod
+    obtain ⟨l⟩ := R.prod K K
+    have l' := mapIsLimitOfPreservesOfIsLimit C.shape _ _ l
+    have sub : ∀ x y : C.shape.obj (R.j.obj (spec k (K ⊗[k] K))), x = y := by
+      intro x y
+      have := BinaryFan.IsLimit.hom_ext l' (f := (↾(fun _ : PUnit => x))) (g := (↾(fun _ : PUnit => y)))
+        (by ext; exact ss.elim _ _) (by ext; exact ss.elim _ _)
+      exact ConcreteCategory.congr_hom this PUnit.unit
+    let E := AlgEquiv.prodQuotientOfIsIdempotentElem k he he.one_sub (by simp) (by rw [mul_sub, mul_one, he.eq, sub_self])
+    haveI : Nontrivial ((K ⊗[k] K) ⧸ Ideal.span {e}) := by
+      rw [Ideal.Quotient.nontrivial_iff, Ne, Ideal.span_singleton_eq_top]
+      intro hu
+      exact hcon.2 ((IsIdempotentElem.iff_eq_one_of_isUnit hu).mp he)
+    haveI : Nontrivial ((K ⊗[k] K) ⧸ Ideal.span {1 - e}) := by
+      rw [Ideal.Quotient.nontrivial_iff, Ne, Ideal.span_singleton_eq_top]
+      intro hu
+      have := (IsIdempotentElem.iff_eq_one_of_isUnit hu).mp he.one_sub
+      exact hcon.1 (by simpa using this)
+    obtain ⟨a⟩ := ne ((K ⊗[k] K) ⧸ Ideal.span {e})
+    obtain ⟨b⟩ := ne ((K ⊗[k] K) ⧸ Ideal.span {1 - e})
+    obtain ⟨c⟩ := R.coprod ((K ⊗[k] K) ⧸ Ideal.span {e}) ((K ⊗[k] K) ⧸ Ideal.span {1 - e})
+    haveI := C.adj₁.leftAdjoint_preservesColimits
+    have c' := mapIsColimitOfPreservesOfIsColimit C.shape _ _ c
+    obtain ⟨d, d1, d2⟩ := BinaryCofan.IsColimit.desc' c' (↾(fun _ => true)) (↾(fun _ => false))
+    have hid : specMap E.toAlgHom ≫ specMap E.symm.toAlgHom = 𝟙 _ := by
+      apply Quiver.Hom.unop_inj
+      ext x
+      exact E.apply_symm_apply x
+    have sub2 : ∀ x y : C.shape.obj (R.j.obj (spec k (((K ⊗[k] K) ⧸ Ideal.span {e}) × ((K ⊗[k] K) ⧸ Ideal.span {1 - e})))), x = y := by
+      have hh : ∀ x, C.shape.map (R.j.map (specMap E.symm.toAlgHom)) (C.shape.map (R.j.map (specMap E.toAlgHom)) x) = x := by
+        intro x
+        have h0 := congrArg (fun f => C.shape.map (R.j.map f)) hid
+        simp only [Functor.map_comp] at h0
+        have this := h0.trans ((congrArg (fun f => C.shape.map f) (R.j.map_id _)).trans (C.shape.map_id _))
+        exact ConcreteCategory.congr_hom this x
+      intro x y
+      rw [← hh x, ← hh y, sub (C.shape.map (R.j.map (specMap E.toAlgHom)) x)]
+    have d1' := ConcreteCategory.congr_hom d1 a
+    have d2' := ConcreteCategory.congr_hom d2 b
+    have := congrArg d (sub2 (C.shape.map (R.j.map (specMap (AlgHom.fst k _ _))) a) (C.shape.map (R.j.map (specMap (AlgHom.snd k _ _))) b))
+    exact Bool.noConfusion (d1'.symm.trans (this.trans d2'))
+  refine (isSepClosed_iff_isPurelyInseparable_algebraicClosure k (AlgebraicClosure k)).mpr ⟨inferInstance, fun x hx => ?_⟩
+  have hx' : IsSeparable k x := hx
+  haveI := (IntermediateField.isSeparable_adjoin_simple_iff_isSeparable k (AlgebraicClosure k)).mpr hx'
+  haveI : Module.Finite k (IntermediateField.adjoin k {x}) := IntermediateField.adjoin.finiteDimensional hx'.isIntegral
+  have := idem k (IntermediateField.adjoin k {x}) (conn _)
+  rw [IntermediateField.finrank_eq_one_iff, IntermediateField.adjoin_simple_eq_bot_iff] at this
+  exact IntermediateField.mem_bot.mp this
 
-section triv
-/-- sets are cohesive over sets -/
-def C0 : Cohesion Type where
+def CT : Cohesion Type where
   shape := 𝟭 _
   disc := 𝟭 _
   points := 𝟭 _
@@ -121,120 +118,110 @@ def C0 : Cohesion Type where
   faithful := inferInstance
   shape_prod := inferInstance
 
-theorem C0p : C0.PiecesHavePoints := fun X x => ⟨x, rfl⟩
-
 variable (k : Type) [Field k]
-
-/-- geometric points -/
 noncomputable def J : (FinAlg k)ᵒᵖ ⥤ Type where
-  obj A := A.unop.obj →ₐ[k] AlgebraicClosure k
-  map f := ↾fun x => x.comp f.unop.hom.hom
+  obj A := (A.unop.obj →ₐ[k] AlgebraicClosure k)
+  map f := ↾(fun φ => φ.comp f.unop.hom.hom)
 
-section alg
-variable {k} {A B : Type} [CommRing A] [Algebra k A] [CommRing B] [Algebra k B] {Ω : Type} [Field Ω] [Algebra k Ω]
+theorem lft {A B : Type} [CommRing A] [Algebra k A] [CommRing B] [Algebra k B] (φ : A × B →ₐ[k] AlgebraicClosure k)
+    (h : φ (1, 0) = 1) : ∃ ψ : A →ₐ[k] AlgebraicClosure k, ψ.comp (AlgHom.fst k A B) = φ := by
+  refine ⟨AlgHom.ofLinearMap (φ.toLinearMap ∘ₗ LinearMap.inl k A B) h (fun x y => ?_), ?_⟩
+  · change φ (x * y, 0) = φ (x, 0) * φ (y, 0)
+    rw [← map_mul]; simp
+  · ext x
+    change φ (x.1, 0) = φ x
+    have : φ (x * (1, 0)) = φ x := by rw [map_mul, h, mul_one]
+    rw [← this]; congr 1; ext <;> simp
 
-theorem fst_inj {f g : A →ₐ[k] Ω} (h : f.comp (AlgHom.fst k A B) = g.comp (AlgHom.fst k A B)) : f = g :=
-  AlgHom.ext fun a => DFunLike.congr_fun h ((a, 0) : A × B)
-theorem snd_inj {f g : B →ₐ[k] Ω} (h : f.comp (AlgHom.snd k A B) = g.comp (AlgHom.snd k A B)) : f = g :=
-  AlgHom.ext fun a => DFunLike.congr_fun h ((0, a) : A × B)
-theorem disj {f : A →ₐ[k] Ω} {g : B →ₐ[k] Ω} (h : f.comp (AlgHom.fst k A B) = g.comp (AlgHom.snd k A B)) : False := by
-  have e : f 1 = g 0 := DFunLike.congr_fun h ((1, 0) : A × B)
-  rw [map_one, map_zero] at e
-  exact one_ne_zero e
-theorem cover (φ : A × B →ₐ[k] Ω) : (∃ f : A →ₐ[k] Ω, f.comp (AlgHom.fst k A B) = φ) ∨ ∃ g : B →ₐ[k] Ω, g.comp (AlgHom.snd k A B) = φ := by
-  have h1 : φ (1, 0) + φ (0, 1) = 1 := by
-    rw [← map_add, show ((1, 0) + (0, 1) : A × B) = 1 by ext <;> simp, map_one]
-  have h2 : φ (1, 0) * φ (0, 1) = 0 := by
-    rw [← map_mul, show ((1, 0) * (0, 1) : A × B) = 0 by ext <;> simp, map_zero]
-  rcases mul_eq_zero.1 h2 with h | h
-  · right
-    rw [h, zero_add] at h1
-    refine ⟨AlgHom.ofLinearMap (φ.toLinearMap ∘ₗ LinearMap.inr k A B) h1 fun x y => ?_, ?_⟩
-    · change φ (0, x * y) = φ (0, x) * φ (0, y)
-      rw [← map_mul]; congr 1; ext <;> simp
-    · refine AlgHom.ext fun z => ?_
-      change φ (0, z.2) = φ z
-      have : z = (1, 0) * z + (0, z.2) := by ext <;> simp
-      conv_rhs => rw [this, map_add, map_mul, h, zero_mul, zero_add]
-  · left
-    rw [h, add_zero] at h1
-    refine ⟨AlgHom.ofLinearMap (φ.toLinearMap ∘ₗ LinearMap.inl k A B) h1 fun x y => ?_, ?_⟩
-    · change φ (x * y, 0) = φ (x, 0) * φ (y, 0)
-      rw [← map_mul]; congr 1; ext <;> simp
-    · refine AlgHom.ext fun z => ?_
-      change φ (z.1, 0) = φ z
-      have : z = (0, 1) * z + (z.1, 0) := by ext <;> simp
-      conv_rhs => rw [this, map_add, map_mul, h, zero_mul, zero_add]
+theorem rgt {A B : Type} [CommRing A] [Algebra k A] [CommRing B] [Algebra k B] (φ : A × B →ₐ[k] AlgebraicClosure k)
+    (h : φ (0, 1) = 1) : ∃ ψ : B →ₐ[k] AlgebraicClosure k, ψ.comp (AlgHom.snd k A B) = φ := by
+  refine ⟨AlgHom.ofLinearMap (φ.toLinearMap ∘ₗ LinearMap.inr k A B) h (fun x y => ?_), ?_⟩
+  · change φ (0, x * y) = φ (0, x) * φ (0, y)
+    rw [← map_mul]; simp
+  · ext x
+    change φ (0, x.2) = φ x
+    have : φ (x * (0, 1)) = φ x := by rw [map_mul, h, mul_one]
+    rw [← this]; congr 1; ext <;> simp
 
-def lft (f : A →ₐ[k] Ω) (g : B →ₐ[k] Ω) : A ⊗[k] B →ₐ[k] Ω := Algebra.TensorProduct.lift f g fun _ _ => Commute.all _ _
-theorem lft1 (f : A →ₐ[k] Ω) (g : B →ₐ[k] Ω) : (lft f g).comp Algebra.TensorProduct.includeLeft = f := by ext a; simp [lft]
-theorem lft2 (f : A →ₐ[k] Ω) (g : B →ₐ[k] Ω) : (lft f g).comp Algebra.TensorProduct.includeRight = g := by ext a; simp [lft]
-theorem lftu {f : A →ₐ[k] Ω} {g : B →ₐ[k] Ω} {m : A ⊗[k] B →ₐ[k] Ω} (h1 : m.comp Algebra.TensorProduct.includeLeft = f)
-    (h2 : m.comp Algebra.TensorProduct.includeRight = g) : m = lft f g := by
-  subst h1 h2
-  refine Algebra.TensorProduct.ext' fun a b => ?_
-  simp [lft, ← map_mul]
-end alg
+theorem liftL {A B : Type} [CommRing A] [Algebra k A] [CommRing B] [Algebra k B] (f : A →ₐ[k] AlgebraicClosure k)
+    (g : B →ₐ[k] AlgebraicClosure k) : (Algebra.TensorProduct.lift f g (fun _ _ => Commute.all _ _) : A ⊗[k] B →ₐ[k] _).comp
+      (Algebra.TensorProduct.includeLeft : A →ₐ[k] A ⊗[k] B) = f := by
+  apply AlgHom.ext; intro a; simp
+theorem liftR {A B : Type} [CommRing A] [Algebra k A] [CommRing B] [Algebra k B] (f : A →ₐ[k] AlgebraicClosure k)
+    (g : B →ₐ[k] AlgebraicClosure k) : (Algebra.TensorProduct.lift f g (fun _ _ => Commute.all _ _) : A ⊗[k] B →ₐ[k] _).comp
+      (Algebra.TensorProduct.includeRight : B →ₐ[k] A ⊗[k] B) = g := by
+  apply AlgHom.ext; intro a; simp
+theorem liftU {A B : Type} [CommRing A] [Algebra k A] [CommRing B] [Algebra k B] (m : A ⊗[k] B →ₐ[k] AlgebraicClosure k) :
+    m = Algebra.TensorProduct.lift (m.comp (Algebra.TensorProduct.includeLeft : A →ₐ[k] A ⊗[k] B))
+      (m.comp (Algebra.TensorProduct.includeRight : B →ₐ[k] A ⊗[k] B)) (fun _ _ => Commute.all _ _) := by
+  apply AlgHom.ext; intro x
+  induction x with
+  | zero => simp
+  | add x y hx hy => rw [map_add, map_add, hx, hy]
+  | tmul a b => simp [← map_mul]
 
-section
-variable (A B : Type) [CommRing A] [Algebra k A] [Module.Finite k A] [CommRing B] [Algebra k B] [Module.Finite k B]
-theorem R0p : Nonempty (IsLimit (BinaryFan.mk ((J k).map (specMap (Algebra.TensorProduct.includeLeft : A →ₐ[k] A ⊗[k] B)))
-      ((J k).map (specMap (Algebra.TensorProduct.includeRight : B →ₐ[k] A ⊗[k] B))))) := by
-  refine ⟨BinaryFan.isLimitMk (fun s => ↾fun x => (lft (s.fst x : A →ₐ[k] AlgebraicClosure k) (s.snd x : B →ₐ[k] AlgebraicClosure k) :
-    A ⊗[k] B →ₐ[k] AlgebraicClosure k)) ?_ ?_ ?_⟩
-  · intro s; exact ConcreteCategory.hom_ext _ _ fun x => lft1 (s.fst x : A →ₐ[k] AlgebraicClosure k) (s.snd x : B →ₐ[k] AlgebraicClosure k)
-  · intro s; exact ConcreteCategory.hom_ext _ _ fun x => lft2 (s.fst x : A →ₐ[k] AlgebraicClosure k) (s.snd x : B →ₐ[k] AlgebraicClosure k)
-  · intro s m h1 h2
-    refine ConcreteCategory.hom_ext _ _ fun x => ?_
-    have e1 : (m x : A ⊗[k] B →ₐ[k] AlgebraicClosure k).comp Algebra.TensorProduct.includeLeft = s.fst x := ConcreteCategory.congr_hom h1 x
-    have e2 : (m x : A ⊗[k] B →ₐ[k] AlgebraicClosure k).comp Algebra.TensorProduct.includeRight = s.snd x := ConcreteCategory.congr_hom h2 x
-    exact lftu e1 e2
-theorem R0c : Nonempty (IsColimit (BinaryCofan.mk ((J k).map (specMap (AlgHom.fst k A B))) ((J k).map (specMap (AlgHom.snd k A B))))) := by
-  rw [Types.binaryCofan_isColimit_iff]
-  refine ⟨fun (f g : A →ₐ[k] AlgebraicClosure k) h => fst_inj (B := B) h, fun (f g : B →ₐ[k] AlgebraicClosure k) h => snd_inj (A := A) h, ?_, ?_⟩
-  · rw [Set.disjoint_left]
-    rintro φ ⟨f, hf⟩ ⟨g, hg⟩
-    exact disj (f := (f : A →ₐ[k] AlgebraicClosure k)) (g := (g : B →ₐ[k] AlgebraicClosure k)) (hf.trans hg.symm)
-  · rw [codisjoint_iff_le_sup]
-    intro φ _
-    exact cover (φ : A × B →ₐ[k] AlgebraicClosure k)
-end
-
-noncomputable def R0 : Realization k Type where
+noncomputable def RT : Realization k Type where
   j := J k
-  prod A B := R0p k A B
-  coprod A B := R0c k A B
-end triv
+  prod A B _ _ _ _ _ _ := ⟨BinaryFan.IsLimit.mk _
+    (fun f g => ↾(fun t => (Algebra.TensorProduct.lift (f t) (g t) (fun _ _ => Commute.all _ _) : A ⊗[k] B →ₐ[k] AlgebraicClosure k)))
+    (fun f g => by ext t; exact liftL k (f t) (g t))
+    (fun f g => by ext t; exact liftR k (f t) (g t))
+    (fun f g m h1 h2 => by
+      subst h1 h2
+      ext t
+      exact liftU k (m t))⟩
+  coprod A B _ _ _ _ _ _ := by
+    rw [Types.binaryCofan_isColimit_iff]
+    refine ⟨?_, ?_, ?_, ?_⟩
+    · intro (φ : A →ₐ[k] _) (ψ : A →ₐ[k] _) h
+      have h' : φ.comp (AlgHom.fst k A B) = ψ.comp (AlgHom.fst k A B) := h
+      exact AlgHom.ext fun a => DFunLike.congr_fun h' (a, 0)
+    · intro (φ : B →ₐ[k] _) (ψ : B →ₐ[k] _) h
+      have h' : φ.comp (AlgHom.snd k A B) = ψ.comp (AlgHom.snd k A B) := h
+      exact AlgHom.ext fun a => DFunLike.congr_fun h' (0, a)
+    · rw [Set.disjoint_iff_forall_ne]
+      rintro _ ⟨(φ : A →ₐ[k] _), rfl⟩ _ ⟨(ψ : B →ₐ[k] _), rfl⟩ h
+      have h' : φ.comp (AlgHom.fst k A B) = ψ.comp (AlgHom.snd k A B) := h
+      have := DFunLike.congr_fun h' (1, 0)
+      simp at this
+    · refine codisjoint_iff.mpr (Set.eq_univ_iff_forall.mpr ?_)
+      intro (φ : A × B →ₐ[k] AlgebraicClosure k)
+      have hi : IsIdempotentElem (φ (1, 0)) := by
+        change _ * _ = _
+        rw [← map_mul]; simp
+      rcases IsIdempotentElem.iff_eq_zero_or_one.mp hi with h | h
+      · refine Or.inr ?_
+        have h1 : φ (1, 0) + φ (0, 1) = 1 := by
+          rw [← map_add, Prod.mk_add_mk, add_zero, zero_add]
+          exact map_one φ
+        rw [h, zero_add] at h1
+        exact rgt k φ h1
+      · refine Or.inl ?_
+        exact lft k φ h
 
-section ann
-theorem gauss (k : Type) [NormedField k] [IsUltrametricDist k] (r : ℝ) (hr : 0 < r) :
+theorem p2 : ∃ (C : Cohesion Type) (R : Realization k Type), C.PiecesHavePoints ∧
+      (∀ (A : Type) [CommRing A] [Algebra k A] [Module.Finite k A], Nonempty (C.shape.obj (R.j.obj (spec k A)) ≃ (A →ₐ[k] AlgebraicClosure k))) ∧
+      (IsSepClosed k → ∀ (K : Type) [Field K] [Algebra k K] [Module.Finite k K], Nonempty (Unique (C.shape.obj (R.j.obj (spec k K))))) := by
+  refine ⟨CT, RT k, fun X x => ⟨x, rfl⟩, fun A _ _ _ => ⟨Equiv.refl _⟩, fun _ K _ _ _ => ?_⟩
+  haveI : Subsingleton (K →ₐ[k] AlgebraicClosure k) := inferInstance
+  exact ⟨(uniqueOfSubsingleton (IsAlgClosed.lift : K →ₐ[k] AlgebraicClosure k) : Unique (K →ₐ[k] AlgebraicClosure k))⟩
+
+theorem p3 (k : Type) [NormedField k] [IsUltrametricDist k] (r : ℝ) (hr : 0 < r) :
     ∃ w : AbsoluteValue (Polynomial k) ℝ, IsNonarchimedean w ∧ (∀ a, w (Polynomial.C a) = ‖a‖) ∧ w Polynomial.X = r := by
   let v : AbsoluteValue k ℝ := NormedField.toAbsoluteValue k
-  have hna : IsNonarchimedean v := fun x y => IsUltrametricDist.norm_add_le_max x y
-  have ha := Polynomial.gaussNorm_isAbsoluteValue (v := v) hna hr
-  refine ⟨@IsAbsoluteValue.toAbsoluteValue _ _ _ _ _ _ ha, ?_, ?_, ?_⟩
-  · exact Polynomial.isNonarchimedean_gaussNorm v hna hr.le
-  · intro a; exact Polynomial.gaussNorm_C v r a
-  · have := Polynomial.gaussNorm_monomial v r 1 (1 : k)
-    rw [Polynomial.monomial_one_one_eq_X] at this
-    refine this.trans ?_
-    rw [map_one, one_mul, pow_one]
-end ann
-end Aux84959
+  have hv : IsNonarchimedean v := fun x y => IsUltrametricDist.norm_add_le_max x y
+  haveI := Polynomial.gaussNorm_isAbsoluteValue hv hr
+  refine ⟨IsAbsoluteValue.toAbsoluteValue (Polynomial.gaussNorm v r), Polynomial.isNonarchimedean_gaussNorm v hv hr.le,
+    fun a => Polynomial.gaussNorm_C v r a, ?_⟩
+  change Polynomial.gaussNorm v r Polynomial.X = r
+  rw [← Polynomial.monomial_one_one_eq_X, Polynomial.gaussNorm_monomial]
+  simp
+end OMA_H_O
 
 theorem OMA.solution : type_of% @OMA.S_mo_84959.main := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro k _ H _ C R h
-    exact Aux84959.part1 C R h
-  · intro k _
-    refine ⟨Aux84959.C0, Aux84959.R0 k, Aux84959.C0p, fun A _ _ _ => ⟨Equiv.refl (A →ₐ[k] AlgebraicClosure k)⟩, fun _ K _ _ _ => ?_⟩
-    letI : Algebra K (AlgebraicClosure k) := (IsAlgClosed.lift : K →ₐ[k] AlgebraicClosure k).toRingHom.toAlgebra
-    haveI : IsScalarTower k K (AlgebraicClosure k) := IsScalarTower.of_algHom (IsAlgClosed.lift : K →ₐ[k] AlgebraicClosure k)
-    exact ⟨(inferInstance : Unique (K →ₐ[k] AlgebraicClosure k))⟩
-  · intro k _ _ r hr hne
-    refine ⟨Aux84959.gauss k r hr, fun H _ C hC X ⟨e⟩ => ⟨fun x => ?_⟩⟩
-    obtain ⟨y, -⟩ := hC X x
-    have h0 : IsEmpty (C.points.obj X) := ⟨fun p => hne _ (e p).2⟩
-    -- the pieces of an empty discrete object
-    have h1 : C.points.obj X ⟶ PEmpty := ↾fun p => (h0.false p).elim
-    exact ((C.adj₁.homEquiv _ PEmpty).symm (C.disc.map h1) y).elim
+  refine ⟨fun k _ H _ C R h => OMA_H_O.p1 k H C R h, fun k _ => OMA_H_O.p2 k, fun k _ _ r hr hn => ⟨OMA_H_O.p3 k r hr, ?_⟩⟩
+  intro H _ C hC X ⟨e⟩
+  refine ⟨fun x => ?_⟩
+  obtain ⟨y, -⟩ := hC X x
+  have z := C.adj₁.counit.app _ y
+  exact hn _ (e z).2
