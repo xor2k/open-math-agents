@@ -1,287 +1,210 @@
 import OMAStatements.S_mo_378709
-import Mathlib
 
-open LaurentPolynomial OMA.S_mo_378709
+open OMA.S_mo_378709 LaurentPolynomial
+open scoped BigOperators
 
-private lemma coeff_T_mul (m k : ℤ) (p : LaurentPolynomial ℤ) :
-    (T m * p).coeff k = p.coeff (k - m) := by
-  rw [LaurentPolynomial.T, AddMonoidAlgebra.coeff_single_mul_apply, one_mul, neg_add_eq_sub]
+private theorem monomial_coeff (a : ℤ) (j k : ℤ) :
+    (C a * T j : LaurentPolynomial ℤ).coeff k = if j = k then a else 0 := by
+  rw [← LaurentPolynomial.single_eq_C_mul_T, AddMonoidAlgebra.coeff_single]
+  exact Finsupp.single_apply
 
-private lemma coeff_C_mul (c : ℤ) (p : LaurentPolynomial ℤ) (k : ℤ) :
-    (C c * p).coeff k = c * p.coeff k := by
-  rw [← LaurentPolynomial.smul_eq_C_mul, AddMonoidAlgebra.coeff_smul_apply, smul_eq_mul]
+private theorem shift_coeff (f : LaurentPolynomial ℤ) (j k : ℤ) :
+    (T j * f).coeff k = f.coeff (k - j) := by
+  rw [LaurentPolynomial.T, AddMonoidAlgebra.coeff_single_mul_apply, one_mul,
+    show -j + k = k - j by omega]
 
-private lemma coeff_add_at (p q : LaurentPolynomial ℤ) (k : ℤ) :
-    (p + q).coeff k = p.coeff k + q.coeff k := by
-  rw [AddMonoidAlgebra.coeff_add, Finsupp.add_apply]
+private theorem scale_coeff (a : ℤ) (f : LaurentPolynomial ℤ) (k : ℤ) :
+    (C a * f).coeff k = a * f.coeff k := by
+  rw [← single_eq_C, AddMonoidAlgebra.coeff_single_mul_apply, neg_zero, zero_add]
 
-private lemma coeff_sub_at (p q : LaurentPolynomial ℤ) (k : ℤ) :
-    (p - q).coeff k = p.coeff k - q.coeff k := by
-  have h : p - q = p + (-q) := sub_eq_add_neg p q
-  rw [h, coeff_add_at]
-  have hneg : (-q).coeff k = -(q.coeff k) := by
-    rw [show -q = (-1 : ℤ) • q by simp, AddMonoidAlgebra.coeff_smul_apply]; simp
-  rw [hneg]; ring
+private theorem gv_step (g : ℕ) (k : ℤ) :
+    (gvElem (g + 1)).coeff k =
+      (gvElem g).coeff (k - 1) - 2 * (gvElem g).coeff k +
+        (gvElem g).coeff (k + 1) := by
+  have h : (2 : LaurentPolynomial ℤ) = C 2 := by norm_num
+  rw [show gvElem (g + 1) = (T 1 - 2 + T (-1)) * gvElem g by
+    exact pow_succ' _ _]
+  rw [add_mul, sub_mul, h]
+  simp only [AddMonoidAlgebra.coeff_add, AddMonoidAlgebra.coeff_sub, Finsupp.add_apply,
+    Finsupp.sub_apply, shift_coeff, scale_coeff, sub_neg_eq_add]
 
-private lemma coeff_zero_at (k : ℤ) : (0 : LaurentPolynomial ℤ).coeff k = 0 := by
-  rw [AddMonoidAlgebra.coeff_zero, Finsupp.zero_apply]
-
-private lemma coeff_sum_at {ι : Type} (s : Finset ι)
-    (f : ι → LaurentPolynomial ℤ) (k : ℤ) :
-    (∑ i ∈ s, f i).coeff k = ∑ i ∈ s, (f i).coeff k := by
-  induction s using Finset.cons_induction with
-  | empty => exact coeff_zero_at k
-  | cons a s ha ih =>
-    rw [Finset.sum_cons, Finset.sum_cons, coeff_add_at, ih]
-
-private lemma coeff_gvElem_props : ∀ g : ℕ,
+private theorem gv_data (g : ℕ) :
     (∀ k : ℤ, g < k.natAbs → (gvElem g).coeff k = 0) ∧
     (gvElem g).coeff (g : ℤ) = 1 ∧
     (∀ k : ℤ, (gvElem g).coeff (-k) = (gvElem g).coeff k) := by
-  intro g
   induction g with
   | zero =>
-    refine ⟨fun k hk => ?_, ?_, fun k => ?_⟩
-    · have hk0 : k ≠ 0 := by omega
-      change (1 : LaurentPolynomial ℤ).coeff k = 0
-      rw [show (1 : LaurentPolynomial ℤ) = T 0 by simp [T_zero],
-        LaurentPolynomial.T_apply, if_neg hk0.symm]
-    · change (1 : LaurentPolynomial ℤ).coeff 0 = 1
-      rw [show (1 : LaurentPolynomial ℤ) = T 0 by simp [T_zero],
-        LaurentPolynomial.T_apply, if_pos rfl]
-    · change (1 : LaurentPolynomial ℤ).coeff (-k) = (1 : LaurentPolynomial ℤ).coeff k
-      rw [show (1 : LaurentPolynomial ℤ) = T 0 by simp [T_zero],
-        LaurentPolynomial.T_apply, LaurentPolynomial.T_apply]
-      by_cases h : k = 0
-      · subst h; simp
-      · rw [if_neg (by omega), if_neg (by omega)]
+    have h (k : ℤ) : (gvElem 0).coeff k = if 0 = k then 1 else 0 := by
+      simpa [gvElem] using monomial_coeff 1 0 k
+    refine ⟨?_, by simp [h], ?_⟩
+    · intro k hk
+      rw [h, if_neg (by omega)]
+    · intro k
+      simp [h, eq_comm]
   | succ g ih =>
-    have hstep : ∀ k : ℤ, (gvElem (g + 1)).coeff k =
-        (gvElem g).coeff (k - 1) - 2 * (gvElem g).coeff k + (gvElem g).coeff (k + 1) := by
-      intro k
-      unfold gvElem
-      rw [pow_succ']
-      change ((T 1 - 2 + T (-1)) * gvElem g).coeff k = _
-      rw [add_mul, sub_mul, coeff_add_at, coeff_sub_at]
-      rw [coeff_T_mul, coeff_T_mul, show k - (-1) = k + 1 by ring]
-      have h2 : (2 * gvElem g).coeff k = 2 * (gvElem g).coeff k := by
-        rw [show (2 : LaurentPolynomial ℤ) = C 2 by simp, coeff_C_mul]
-      rw [h2]; rfl
-    refine ⟨fun k hk => ?_, ?_, fun k => ?_⟩
-    · rw [hstep k, ih.1 (k - 1) (by omega), ih.1 k (by omega), ih.1 (k + 1) (by omega)]
-      ring
-    · rw [hstep (g + 1 : ℕ)]
-      rw [show ((g + 1 : ℕ) : ℤ) - 1 = (g : ℤ) by omega, ih.2.1,
-        ih.1 ((g + 1 : ℕ) : ℤ) (by omega), ih.1 (((g + 1 : ℕ) : ℤ) + 1) (by omega)]
-      ring
-    · rw [hstep (-k), hstep k]
-      have h1 : (gvElem g).coeff (-k - 1) = (gvElem g).coeff (k + 1) := by
-        rw [show -k - 1 = -(k + 1) by ring, ih.2.2]
-      have h2 : (gvElem g).coeff (-k) = (gvElem g).coeff k := ih.2.2 k
-      have h3 : (gvElem g).coeff (-k + 1) = (gvElem g).coeff (k - 1) := by
-        rw [show -k + 1 = -(k - 1) by ring, ih.2.2]
-      rw [h1, h2, h3]; ring
-
-private lemma sym_eq_symLaurent (p : LaurentPolynomial ℤ) (d : ℕ)
-    (hbd : ∀ k : ℤ, d < k.natAbs → p.coeff k = 0)
-    (hsym : ∀ k : ℤ, p.coeff (-k) = p.coeff k) :
-    p = symLaurent d (fun k => p.coeff (k : ℤ)) := by
-  ext k
-  unfold symLaurent
-  rw [coeff_add_at, coeff_sum_at]
-  by_cases hgt : d < k.natAbs
-  · rw [hbd k hgt, LaurentPolynomial.C_apply, if_neg (by omega), zero_add]
-    symm
-    refine Finset.sum_eq_zero fun j hj => ?_
-    have hj' := Finset.mem_Icc.mp hj
-    rw [coeff_C_mul, coeff_add_at, LaurentPolynomial.T_apply, LaurentPolynomial.T_apply,
-      if_neg (by omega), if_neg (by omega), add_zero, mul_zero]
-  · by_cases hk0 : k = 0
-    · subst hk0
-      rw [LaurentPolynomial.C_apply, if_pos rfl]
-      have hrest : ∑ j ∈ Finset.Icc 1 d, (C (p.coeff (j : ℤ)) * (T (j : ℤ) + T (-(j : ℤ)))).coeff 0 = 0 := by
-        refine Finset.sum_eq_zero fun j hj => ?_
-        have hj' := Finset.mem_Icc.mp hj
-        rw [coeff_C_mul, coeff_add_at, LaurentPolynomial.T_apply, LaurentPolynomial.T_apply,
-          if_neg (by omega), if_neg (by omega), add_zero, mul_zero]
-      rw [hrest, add_zero]; rfl
-    · rw [LaurentPolynomial.C_apply, if_neg hk0, zero_add, Finset.sum_eq_single k.natAbs]
-      · rw [coeff_C_mul, coeff_add_at, LaurentPolynomial.T_apply, LaurentPolynomial.T_apply]
-        dsimp only
-        by_cases hpos : 0 < k
-        · rw [if_pos (by omega), if_neg (by omega), add_zero, mul_one,
-            show ((k.natAbs : ℤ)) = k by omega]
-        · rw [if_neg (by omega), if_pos (by omega), zero_add, mul_one,
-            show ((k.natAbs : ℤ)) = -k by omega, hsym k]
-      · intro j hj hne
-        have hj' := Finset.mem_Icc.mp hj
-        rw [coeff_C_mul, coeff_add_at, LaurentPolynomial.T_apply, LaurentPolynomial.T_apply,
-          if_neg (by omega), if_neg (by omega), add_zero, mul_zero]
-      · intro h
-        exact absurd (Finset.mem_Icc.mpr ⟨by omega, by omega⟩) h
-
-theorem OMA.solution : type_of% @OMA.S_mo_378709.main := by
-  refine ⟨coeff_gvElem_props, ?_, ?_, ?_, ?_⟩
-  · intro d
-    induction d with
-    | zero =>
-      intro c
-      refine ⟨fun _ => c 0, ?_, rfl⟩
-      unfold symLaurent gvElem
-      simp
-    | succ d ih =>
-      intro c
-      let rem : LaurentPolynomial ℤ := symLaurent (d + 1) c - C (c (d + 1)) * gvElem (d + 1)
-      have hsym_c : ∀ k : ℤ, (symLaurent (d + 1) c).coeff (-k) = (symLaurent (d + 1) c).coeff k ∧
-          (d + 1 < k.natAbs → (symLaurent (d + 1) c).coeff k = 0) := by
-        intro k
-        unfold symLaurent
-        constructor
-        · rw [coeff_add_at, coeff_add_at, coeff_sum_at, coeff_sum_at]
-          congr 1
-          · rw [LaurentPolynomial.C_apply, LaurentPolynomial.C_apply]
-            by_cases h : k = 0
-            · subst h; simp
-            · rw [if_neg (by omega), if_neg (by omega)]
-          · refine Finset.sum_congr rfl fun j hj => ?_
-            have hj1 : 1 ≤ j := (Finset.mem_Icc.mp hj).1
-            rw [coeff_C_mul, coeff_C_mul, coeff_add_at, coeff_add_at,
-              LaurentPolynomial.T_apply, LaurentPolynomial.T_apply,
-              LaurentPolynomial.T_apply, LaurentPolynomial.T_apply]
-            congr 1
-            by_cases h1 : (j : ℤ) = k
-            · rw [if_neg (by omega), if_pos (by omega), if_pos h1, if_neg (by omega), zero_add, add_zero]
-            · by_cases h2 : -(j : ℤ) = k
-              · rw [if_pos (by omega), if_neg (by omega), if_neg h1, if_pos h2, add_zero, zero_add]
-              · rw [if_neg (by omega), if_neg (by omega), if_neg h1, if_neg h2]
-        · intro hgt
-          rw [coeff_add_at, coeff_sum_at, LaurentPolynomial.C_apply, if_neg (by omega), zero_add]
-          refine Finset.sum_eq_zero fun j hj => ?_
-          have hj' := Finset.mem_Icc.mp hj
-          rw [coeff_C_mul, coeff_add_at, LaurentPolynomial.T_apply, LaurentPolynomial.T_apply,
-            if_neg (by omega), if_neg (by omega), add_zero, mul_zero]
-      have htop_c : (symLaurent (d + 1) c).coeff ((d + 1 : ℕ) : ℤ) = c (d + 1) := by
-        unfold symLaurent
-        rw [coeff_add_at, coeff_sum_at, LaurentPolynomial.C_apply, if_neg (by omega), zero_add,
-          Finset.sum_eq_single (d + 1)]
-        · rw [coeff_C_mul, coeff_add_at, LaurentPolynomial.T_apply, LaurentPolynomial.T_apply,
-            if_pos rfl, if_neg (by omega), add_zero, mul_one]
-        · intro j hj hne
-          have hj' := Finset.mem_Icc.mp hj
-          rw [coeff_C_mul, coeff_add_at, LaurentPolynomial.T_apply, LaurentPolynomial.T_apply,
-            if_neg (by omega), if_neg (by omega), add_zero, mul_zero]
-        · intro h; exact absurd (Finset.mem_Icc.mpr ⟨by omega, le_rfl⟩) h
-      have hrem_sym : ∀ k : ℤ, rem.coeff (-k) = rem.coeff k := fun k => by
-        dsimp only [rem]
-        rw [coeff_sub_at, coeff_sub_at, (hsym_c k).1,
-          coeff_C_mul, coeff_C_mul, (coeff_gvElem_props (d + 1)).2.2]
-      have hrem_bd : ∀ k : ℤ, d < k.natAbs → rem.coeff k = 0 := fun k hk => by
-        by_cases hgt : d + 1 < k.natAbs
-        · dsimp only [rem]
-          rw [coeff_sub_at, (hsym_c k).2 hgt, coeff_C_mul,
-            (coeff_gvElem_props (d + 1)).1 k hgt, mul_zero, sub_self]
-        · have habs : k.natAbs = d + 1 := by omega
-          by_cases hpos : 0 ≤ k
-          · have hk_eq : k = ((d + 1 : ℕ) : ℤ) := by omega
-            subst hk_eq; dsimp only [rem]
-            rw [coeff_sub_at, htop_c, coeff_C_mul,
-              (coeff_gvElem_props (d + 1)).2.1, mul_one, sub_self]
-          · have hk_eq : k = -((d + 1 : ℕ) : ℤ) := by omega
-            rw [hk_eq, hrem_sym]
-            dsimp only [rem]
-            rw [coeff_sub_at, htop_c, coeff_C_mul,
-              (coeff_gvElem_props (d + 1)).2.1, mul_one, sub_self]
-      have hrem_eq := sym_eq_symLaurent rem d hrem_bd hrem_sym
-      obtain ⟨n', hn', _⟩ := ih (fun k => rem.coeff (k : ℤ))
-      refine ⟨Fin.snoc n' (c (d + 1)), ?_, by
-        rw [show (⟨d + 1, by omega⟩ : Fin (d + 2)) = Fin.last (d + 1) from rfl, Fin.snoc_last]⟩
-      rw [Fin.sum_univ_castSucc]
-      simp only [Fin.snoc_castSucc, Fin.snoc_last, Fin.val_castSucc, Fin.val_last]
-      rw [← hn', ← hrem_eq]
-      dsimp only [rem]; ring
-  · intro d n1 n2 heq
-    have hdiff : ∀ (m : ℕ) (a : Fin (m + 1) → ℤ),
-        (∑ g : Fin (m + 1), C (a g) * gvElem g.val) = 0 → ∀ g, a g = 0 := by
-      intro m
-      induction m with
-      | zero =>
-        intro a ha g
-        have hg : g = 0 := Fin.eq_zero g
-        subst hg
-        have hc := congrArg (fun p : LaurentPolynomial ℤ => p.coeff 0) ha
-        rw [Fin.sum_univ_one] at hc
-        change (C (a 0) * gvElem 0).coeff 0 = (0 : LaurentPolynomial ℤ).coeff 0 at hc
-        rw [coeff_C_mul, show (0 : ℤ) = ((0 : ℕ) : ℤ) from rfl,
-          (coeff_gvElem_props 0).2.1, mul_one, coeff_zero_at] at hc
-        exact hc
-      | succ m ih =>
-        intro a ha
-        have htop : a (Fin.last (m + 1)) = 0 := by
-          have hc := congrArg (fun p : LaurentPolynomial ℤ => p.coeff ((m + 1 : ℕ) : ℤ)) ha
-          rw [coeff_sum_at, coeff_zero_at, Fin.sum_univ_castSucc] at hc
-          simp only [Fin.val_castSucc] at hc
-          have hinit : ∑ i : Fin (m + 1), (C (a i.castSucc) * gvElem i.val).coeff ((m + 1 : ℕ) : ℤ) = 0 := by
-            refine Finset.sum_eq_zero fun i _ => ?_
-            rw [coeff_C_mul, (coeff_gvElem_props i.val).1 ((m + 1 : ℕ) : ℤ) (by omega),
-              mul_zero]
-          rw [hinit, zero_add, coeff_C_mul,
-            show (Fin.last (m + 1)).val = m + 1 from rfl, (coeff_gvElem_props (m + 1)).2.1,
-            mul_one] at hc
-          exact hc
-        have hrest : (∑ i : Fin (m + 1), C (a i.castSucc) * gvElem i.val) = 0 := by
-          rw [Fin.sum_univ_castSucc, htop, map_zero, zero_mul, add_zero] at ha
-          exact ha
-        intro g
-        refine Fin.lastCases htop (fun i => ih (fun j => a j.castSucc) hrest i) g
-    have hz : (∑ g : Fin (d + 1), C (n1 g - n2 g) * gvElem g.val) = 0 := by
-      have : (∑ g : Fin (d + 1), C (n1 g - n2 g) * gvElem g.val) =
-          (∑ g : Fin (d + 1), C (n1 g) * gvElem g.val) -
-          (∑ g : Fin (d + 1), C (n2 g) * gvElem g.val) := by
-        rw [← Finset.sum_sub_distrib]
-        refine Finset.sum_congr rfl fun g _ => ?_; rw [map_sub, sub_mul]
-      rw [this, heq, sub_self]
-    funext g; exact sub_eq_zero.mp (hdiff d (fun g => n1 g - n2 g) hz g)
-  · intro d n
-    rw [map_sum]
-    have hev : ∀ a b : ℤ, evalOne (AddMonoidAlgebra.single a b) = b := fun a b => by
-      change (AddMonoidAlgebra.lift ℤ ℤ ℤ (1 : Multiplicative ℤ →* ℤ)) (AddMonoidAlgebra.single a b) = b
-      rw [AddMonoidAlgebra.lift_single]
-      simp
-    have hgv1 : ∀ g : ℕ, evalOne (gvElem g) = if g = 0 then 1 else 0 := by
-      intro g
-      unfold gvElem
-      rw [map_pow]
-      have hbase : evalOne (T 1 - 2 + T (-1)) = 0 := by
-        rw [map_add, map_sub, map_ofNat, LaurentPolynomial.T, LaurentPolynomial.T, hev, hev]
-        norm_num
-      rw [hbase]
-      by_cases hg : g = 0
-      · subst hg; simp
-      · simp [hg, zero_pow hg]
-    rw [Finset.sum_eq_single (⟨0, by omega⟩ : Fin (d + 1))]
-    · rw [map_mul, hgv1 0, if_pos rfl, mul_one, ← LaurentPolynomial.single_eq_C, hev]
-    · intro g _ hne
-      have hg0 : g.val ≠ 0 := fun h => hne (Fin.ext h)
-      rw [map_mul, hgv1 g.val, if_neg hg0, mul_zero]
-    · intro h; exact absurd (Finset.mem_univ _) h
-  · intro c0 c1 c2
+    obtain ⟨hb, ht, hs⟩ := ih
     refine ⟨?_, ?_, ?_⟩
-    · unfold symLaurent gvElem; simp
-    · unfold symLaurent gvElem
-      rw [show Finset.Icc 1 1 = {1} by decide, Finset.sum_singleton]
-      simp only [Nat.cast_one, pow_zero, pow_one, mul_one, ↓reduceIte,
-        show (0 : ℕ) ≠ 1 by decide, map_add, map_mul, map_ofNat]
+    · intro k hk
+      rw [gv_step, hb (k - 1) (by omega), hb k (by omega), hb (k + 1) (by omega)]
       ring
-    · unfold symLaurent gvElem
-      rw [show Finset.Icc 1 2 = {1, 2} by decide, Finset.sum_pair (by decide)]
-      simp only [Nat.cast_one, Nat.cast_ofNat, pow_zero, pow_one, mul_one, ↓reduceIte,
-        show (1 : ℕ) ≠ 0 by decide, show (2 : ℕ) ≠ 0 by decide, show (2 : ℕ) ≠ 1 by decide,
-        map_add, map_mul, map_ofNat]
-      have hT2 : (T (2 : ℤ) : LaurentPolynomial ℤ) = T 1 * T 1 := by
-        rw [← T_add]; norm_num
-      have hTm2 : (T (-2 : ℤ) : LaurentPolynomial ℤ) = T (-1) * T (-1) := by
-        rw [← T_add]; norm_num
-      have hT1m1 : (T (1 : ℤ) : LaurentPolynomial ℤ) * T (-1) = 1 := by
-        rw [← T_add]; simp [T_zero]
-      rw [hT2, hTm2]
-      linear_combination (-2 * C c2) * hT1m1
+    · rw [gv_step, show ((g + 1 : ℕ) : ℤ) - 1 = g by omega, ht,
+        hb _ (by omega), hb _ (by omega)]
+      ring
+    · intro k
+      rw [gv_step, gv_step, show -k - 1 = -(k + 1) by omega,
+        show -k + 1 = -(k - 1) by omega, hs, hs, hs]
+      ring
+
+private theorem sym_coeff (d : ℕ) (c : ℕ → ℤ) (k : ℤ) :
+    (symLaurent d c).coeff k = if k.natAbs ≤ d then c k.natAbs else 0 := by
+  rw [symLaurent]
+  have hC : (C (c 0) : LaurentPolynomial ℤ).coeff k = if 0 = k then c 0 else 0 := by
+    simpa using monomial_coeff (c 0) 0 k
+  simp only [mul_add, AddMonoidAlgebra.coeff_add, AddMonoidAlgebra.coeff_sum, Finsupp.add_apply,
+    Finsupp.finsetSum_apply, hC,
+    monomial_coeff]
+  by_cases hz : k = 0
+  · subst k
+    simp only [Int.natAbs_zero, Nat.zero_le, if_true]
+    rw [Finset.sum_eq_zero]
+    · simp
+    · intro i hi
+      have := (Finset.mem_Icc.mp hi).1
+      rw [if_neg (by omega), if_neg (by omega)]
+      ring
+  · rw [if_neg (Ne.symm hz), zero_add]
+    by_cases hd : k.natAbs ≤ d
+    · rw [if_pos hd, Finset.sum_eq_single k.natAbs]
+      · by_cases hk : 0 < k
+        · rw [if_pos (by omega), if_neg (by omega), add_zero]
+        · rw [if_neg (by omega), if_pos (by omega), zero_add]
+      · intro i hi hne
+        rw [if_neg (by omega), if_neg (by omega)]
+        ring
+      · intro hn
+        exact (hn (Finset.mem_Icc.mpr ⟨by omega, hd⟩)).elim
+    · rw [if_neg hd, Finset.sum_eq_zero]
+      intro i hi
+      have := (Finset.mem_Icc.mp hi).2
+      rw [if_neg (by omega), if_neg (by omega)]
+      ring
+
+private theorem expansion (d : ℕ) (c : ℕ → ℤ) :
+    ∃ n : Fin (d + 1) → ℤ, symLaurent d c = ∑ g, C (n g) * gvElem g.val ∧
+      n ⟨d, by omega⟩ = c d := by
+  induction d generalizing c with
+  | zero =>
+    refine ⟨fun _ => c 0, ?_, rfl⟩
+    simp [symLaurent, gvElem]
+  | succ d ih =>
+    let f := symLaurent (d + 1) c - C (c (d + 1)) * gvElem (d + 1)
+    let b : ℕ → ℤ := fun i => f.coeff i
+    obtain ⟨n, hn, _⟩ := ih b
+    refine ⟨Fin.snoc n (c (d + 1)), ?_, Fin.snoc_last _ _⟩
+    rw [Fin.sum_univ_castSucc]
+    simp only [Fin.snoc_castSucc, Fin.snoc_last, Fin.val_castSucc, Fin.val_last]
+    rw [← hn]
+    have hf : symLaurent d b = f := by
+      ext k
+      rw [sym_coeff]
+      have hs (k : ℤ) : f.coeff (-k) = f.coeff k := by
+        simp only [f, AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply, sym_coeff, scale_coeff,
+          Int.natAbs_neg, (gv_data (d + 1)).2.2]
+      have hb (k : ℤ) (hk : d < k.natAbs) : f.coeff k = 0 := by
+        by_cases h : k.natAbs ≤ d + 1
+        · have he : k.natAbs = d + 1 := by omega
+          have hh : (gvElem (d + 1)).coeff k = 1 := by
+            rcases (show k = (d + 1 : ℕ) ∨ k = -((d + 1 : ℕ) : ℤ) by omega) with h | h
+            · rw [h, (gv_data (d + 1)).2.1]
+            · rw [h, (gv_data (d + 1)).2.2, (gv_data (d + 1)).2.1]
+          simp only [f, AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply, sym_coeff, scale_coeff,
+            he, if_pos le_rfl, hh, mul_one, sub_self]
+        · simp only [f, AddMonoidAlgebra.coeff_sub, Finsupp.sub_apply, sym_coeff, scale_coeff,
+            if_neg h, (gv_data (d + 1)).1 k (by omega), mul_zero, sub_zero]
+      split_ifs with h
+      · change f.coeff (k.natAbs : ℤ) = f.coeff k
+        rcases (show (k.natAbs : ℤ) = k ∨ (k.natAbs : ℤ) = -k by omega) with he | he
+        · rw [he]
+        · rw [he, hs]
+      · symm
+        exact hb k (by omega)
+    rw [hf]
+    exact (sub_add_cancel _ _).symm
+
+private theorem expansion_inj (d : ℕ) (n1 n2 : Fin (d + 1) → ℤ)
+    (h : (∑ g, C (n1 g) * gvElem g.val) = ∑ g, C (n2 g) * gvElem g.val) :
+    n1 = n2 := by
+  have top (d : ℕ) (n : Fin (d + 1) → ℤ) :
+      (∑ g, C (n g) * gvElem g.val : LaurentPolynomial ℤ).coeff (d : ℤ) =
+        n (Fin.last d) := by
+    rw [AddMonoidAlgebra.coeff_sum, Finsupp.finsetSum_apply, Finset.sum_eq_single (Fin.last d)]
+    · simp only [scale_coeff, Fin.val_last, (gv_data d).2.1, mul_one]
+    · intro i _ hi
+      rw [scale_coeff, (gv_data i.val).1 _ (by
+        have := i.isLt
+        have : i.val ≠ d := fun e => hi (Fin.ext e)
+        omega), mul_zero]
+    · simp
+  have topEq (d : ℕ) (n1 n2 : Fin (d + 1) → ℤ)
+      (h : (∑ g, C (n1 g) * gvElem g.val) = ∑ g, C (n2 g) * gvElem g.val) :
+      n1 (Fin.last d) = n2 (Fin.last d) :=
+    (top d n1).symm.trans ((congrArg (fun f : LaurentPolynomial ℤ => f.coeff (d : ℤ)) h).trans
+      (top d n2))
+  induction d with
+  | zero =>
+    funext i
+    have : i = Fin.last 0 := Fin.ext (by have := i.isLt; omega)
+    simpa [this] using topEq 0 n1 n2 h
+  | succ d ih =>
+    have he := topEq (d + 1) n1 n2 h
+    have split (n : Fin (d + 1 + 1) → ℤ) :
+        (∑ g, C (n g) * gvElem g.val) =
+          (∑ g : Fin (d + 1), C (n g.castSucc) * gvElem g.val) +
+            C (n (Fin.last (d + 1))) * gvElem (d + 1) :=
+      Fin.sum_univ_castSucc (fun g => C (n g) * gvElem g.val)
+    rw [split n1, split n2, he] at h
+    have h' := ih (fun i => n1 i.castSucc) (fun i => n2 i.castSucc) (add_right_cancel h)
+    funext i
+    refine Fin.lastCases he (fun j => congrFun h' j) i
+
+private theorem eval_gv (d : ℕ) (n : Fin (d + 1) → ℤ) :
+    evalOne (∑ g, C (n g) * gvElem g.val) = n ⟨0, by omega⟩ := by
+  have hs (j a : ℤ) : evalOne (.single j a) = a := by
+    unfold evalOne
+    change AddMonoidAlgebra.lift ℤ ℤ ℤ (1 : Multiplicative ℤ →* ℤ)
+      (.single j a) = a
+    rw [AddMonoidAlgebra.lift_single]
+    simp
+  have hc (a : ℤ) : evalOne (C a) = a := hs 0 a
+  have ht (j : ℤ) : evalOne (T j) = 1 := hs j 1
+  have hw : evalOne (T 1 - 2 + T (-1)) = 0 := by
+    rw [map_add, map_sub, ht, ht, show (2 : LaurentPolynomial ℤ) = C 2 by norm_num, hc]
+    decide
+  rw [map_sum, Finset.sum_eq_single (0 : Fin (d + 1))]
+  · simp [hc, gvElem]
+  · intro g _ hg
+    have hp : g.val ≠ 0 := fun h => hg (Fin.ext h)
+    rw [map_mul, gvElem, map_pow, hw, zero_pow hp, mul_zero]
+  · simp
+
+private theorem low_cases (c0 c1 c2 : ℤ) :
+    symLaurent 0 (fun _ => c0) = C c0 * gvElem 0 ∧
+    symLaurent 1 (fun k => if k = 1 then c1 else c0) =
+      C (c0 + 2 * c1) * gvElem 0 + C c1 * gvElem 1 ∧
+    symLaurent 2 (fun k => if k = 0 then c0 else if k = 1 then c1 else c2) =
+      C (c0 + 2 * c1 + 2 * c2) * gvElem 0 +
+          C (c1 + 4 * c2) * gvElem 1 + C c2 * gvElem 2 := by
+  have h1 : Finset.Icc 1 1 = ({1} : Finset ℕ) := by decide
+  have h2 : Finset.Icc 1 2 = ({1, 2} : Finset ℕ) := by decide
+  have htp : (T 1 : LaurentPolynomial ℤ) ^ 2 = T 2 := by rw [pow_two, ← T_add]; rfl
+  have htn : (T (-1) : LaurentPolynomial ℤ) ^ 2 = T (-2) := by rw [pow_two, ← T_add]; rfl
+  have htm : (T 1 : LaurentPolynomial ℤ) * T (-1) = 1 := by rw [← T_add]; simp
+  refine ⟨by simp [symLaurent, gvElem], ?_, ?_⟩
+  · norm_num [symLaurent, gvElem, h1, map_add, map_mul]
+    ring
+  · norm_num [symLaurent, gvElem, h2, map_add, map_mul]
+    rw [← htp, ← htn]
+    linear_combination -(c2 : LaurentPolynomial ℤ) * htm * 2
+
+theorem OMA.solution : type_of% @OMA.S_mo_378709.main :=
+  ⟨gv_data, expansion, expansion_inj, eval_gv, low_cases⟩

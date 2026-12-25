@@ -1,83 +1,84 @@
 import OMAStatements.S_mo_396847
-import Mathlib
 
 open OMA.S_mo_396847
+open Filter
 
 theorem OMA.solution : type_of% @OMA.S_mo_396847.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) Nonvanishing, L-periodicity, modulus
-    intro L τ t hL
-    have hne : cylMap L τ t ≠ 0 := Complex.exp_ne_zero _
-    have hper : cylMap L τ (t + L) = cylMap L τ t := by
-      unfold cylMap
-      have harg : ((2 * Real.pi / L : ℝ) : ℂ) * ((τ : ℂ) + Complex.I * ((t + L : ℝ) : ℂ)) =
-          ((2 * Real.pi / L : ℝ) : ℂ) * ((τ : ℂ) + Complex.I * (t : ℂ)) + 2 * Real.pi * Complex.I := by
-        push_cast; field_simp [show (L : ℂ) ≠ 0 by exact_mod_cast hL.ne']; ring
-      rw [harg, Complex.exp_add, Complex.exp_two_pi_mul_I, mul_one]
-    have hnorm : ‖cylMap L τ t‖ = Real.exp (2 * Real.pi / L * τ) := by
-      unfold cylMap; rw [Complex.norm_exp]
-      congr 1; simp [Complex.mul_re, Complex.mul_im]
-    exact ⟨hne, hper, hnorm⟩
-  · -- (2) Injectivity modulo L ℤ
-    intro L τ₁ t₁ τ₂ t₂ hL
-    unfold cylMap
-    rw [Complex.exp_eq_exp_iff_exists_int]
-    have hc_ne : ((2 * Real.pi / L : ℝ) : ℂ) ≠ 0 := by
-      exact_mod_cast (by positivity : (2 * Real.pi / L : ℝ) ≠ 0)
+  have scale (L : ℝ) (hL : 0 < L) : 0 < 2 * Real.pi / L :=
+    div_pos (by positivity) hL
+  have cancel (L : ℝ) (hL : 0 < L) : (2 * Real.pi / L) * L = 2 * Real.pi :=
+    div_mul_cancel₀ _ hL.ne'
+  have rexpArg (L τ t : ℝ) :
+      ((((2 * Real.pi / L : ℝ) : ℂ) * ((τ : ℂ) + Complex.I * (t : ℂ)))).re =
+        (2 * Real.pi / L) * τ := by
+    simp [Complex.mul_re, Complex.add_re]
+  have iexpArg (L τ t : ℝ) :
+      ((((2 * Real.pi / L : ℝ) : ℂ) * ((τ : ℂ) + Complex.I * (t : ℂ)))).im =
+        (2 * Real.pi / L) * t := by
+    simp [Complex.mul_im, Complex.add_im]
+  have normMap (L τ t : ℝ) : ‖cylMap L τ t‖ = Real.exp (2 * Real.pi / L * τ) := by
+    rw [cylMap, Complex.norm_exp, rexpArg]
+  have period (L τ₁ t₁ τ₂ t₂ : ℝ) (hL : 0 < L) :
+      cylMap L τ₁ t₁ = cylMap L τ₂ t₂ ↔
+        τ₁ = τ₂ ∧ ∃ m : ℤ, t₁ - t₂ = (m : ℝ) * L := by
+    let a := 2 * Real.pi / L
+    have ha : a ≠ 0 := (scale L hL).ne'
+    have haL : a * L = 2 * Real.pi := cancel L hL
+    rw [cylMap, cylMap, Complex.exp_eq_exp_iff_exists_int]
     constructor
     · rintro ⟨m, hm⟩
-      have hre := congr_arg Complex.re hm
-      have him := congr_arg Complex.im hm
-      simp only [Complex.mul_re, Complex.mul_im, Complex.add_re, Complex.add_im,
-        Complex.ofReal_re, Complex.ofReal_im, Complex.I_re, Complex.I_im,
-        Complex.intCast_re, Complex.intCast_im, Complex.re_ofNat, Complex.im_ofNat] at hre him
-      have hrate : 0 < 2 * Real.pi / L := by positivity
-      have hτ : τ₁ = τ₂ := by nlinarith
-      have ht : t₁ - t₂ = (m : ℝ) * L := by
-        have : 2 * Real.pi / L * (t₁ - t₂) = (m : ℝ) * (2 * Real.pi) := by linarith
-        field_simp [hL.ne'] at this
-        have : t₁ - t₂ = (m : ℝ) * L := by nlinarith [Real.pi_pos]
-        exact this
-      exact ⟨hτ, m, ht⟩
+      have hr := congrArg Complex.re hm
+      have hi := congrArg Complex.im hm
+      simp [Complex.sub_re, Complex.mul_re, rexpArg, ← Complex.ofReal_mul, hL.ne'] at hr
+      simp [Complex.sub_im, Complex.mul_im, iexpArg, ← Complex.ofReal_mul] at hi
+      constructor
+      · exact hr
+      · refine ⟨m, mul_left_cancel₀ ha ?_⟩
+        calc
+          a * (t₁ - t₂) = a * t₁ - a * t₂ := by ring
+          _ = (m : ℝ) * (2 * Real.pi) := by
+            dsimp [a]
+            linarith
+          _ = a * ((m : ℝ) * L) := by rw [← haL]; ring
     · rintro ⟨rfl, m, hm⟩
-      refine ⟨m, ?_⟩
-      have ht : (t₁ : ℂ) = (t₂ : ℂ) + (m : ℂ) * (L : ℂ) := by
-        have : t₁ = t₂ + (m : ℝ) * L := by linarith
-        exact_mod_cast this
-      rw [ht]; push_cast
-      field_simp [show (L : ℂ) ≠ 0 by exact_mod_cast hL.ne']; ring
-  · -- (3) Holomorphic nonvanishing derivative
-    intro L z hL
-    have hin : HasDerivAt (fun w : ℂ => ((2 * Real.pi / L : ℝ) : ℂ) * w)
-        ((2 * Real.pi / L : ℝ) : ℂ) z := by
-      simpa using (hasDerivAt_id' z).const_mul ((2 * Real.pi / L : ℝ) : ℂ)
-    have h := hin.cexp
-    have hmul : Complex.exp (((2 * Real.pi / L : ℝ) : ℂ) * z) * ((2 * Real.pi / L : ℝ) : ℂ) =
-        ((2 * Real.pi / L : ℝ) : ℂ) * Complex.exp (((2 * Real.pi / L : ℝ) : ℂ) * z) := mul_comm _ _
-    have hne : ((2 * Real.pi / L : ℝ) : ℂ) * Complex.exp (((2 * Real.pi / L : ℝ) : ℂ) * z) ≠ 0 :=
-      mul_ne_zero (by exact_mod_cast (by positivity : (2 * Real.pi / L : ℝ) ≠ 0))
-        (Complex.exp_ne_zero _)
-    exact ⟨hmul ▸ h, hne⟩
-  · -- (4) Puncture limits at τ → ±∞
-    intro L t hL
-    have hnorm : ∀ τ : ℝ, ‖cylMap L τ t‖ = Real.exp (2 * Real.pi / L * τ) := fun τ => by
-      unfold cylMap; rw [Complex.norm_exp]; congr 1; simp [Complex.mul_re, Complex.mul_im]
-    simp_rw [hnorm]
-    have hrate : 0 < 2 * Real.pi / L := by positivity
-    exact ⟨Real.tendsto_exp_atBot.comp (Filter.Tendsto.const_mul_atBot hrate Filter.tendsto_id),
-      Real.tendsto_exp_atTop.comp (Filter.Tendsto.const_mul_atTop hrate Filter.tendsto_id)⟩
-  · -- (5) Conformal Dirichlet energy Jacobian cancellation
-    intro w c hc
-    rw [map_mul]
-    exact mul_div_cancel_right₀ _ (Complex.normSq_pos.mpr hc).ne'
-  · -- (6) Punctured-disk decomposition under inversion w = z⁻¹
-    intro z hz
-    have hpos : 0 < ‖z‖ := norm_pos_iff.mpr hz
+      refine ⟨m, Complex.ext ?_ ?_⟩
+      · simp [Complex.sub_re, Complex.mul_re, rexpArg, ← Complex.ofReal_mul]
+      · simp [Complex.sub_im, Complex.mul_im, iexpArg, ← Complex.ofReal_mul]
+        change a * t₁ = a * t₂ + (m : ℝ) * (2 * Real.pi)
+        have he : a * (t₁ - t₂) = (m : ℝ) * (2 * Real.pi) := by
+          rw [hm, ← haL]
+          ring
+        linarith
+  refine ⟨?_, period, ?_, ?_, ?_, ?_⟩
+  · intro L τ t hL
+    refine ⟨Complex.exp_ne_zero _, (period L τ (t + L) τ t hL).2 ?_, normMap L τ t⟩
+    exact ⟨rfl, 1, by push_cast; ring⟩
+  · intro L z hL
+    let c : ℂ := ((2 * Real.pi / L : ℝ) : ℂ)
+    have hc : c ≠ 0 := by
+      dsimp only [c]
+      exact_mod_cast (scale L hL).ne'
+    have hm : HasDerivAt (fun w : ℂ => c * w) c z := by
+      simpa only [id_eq, mul_one] using (hasDerivAt_id z).const_mul c
+    have hd := hm.cexp
+    refine ⟨?_, mul_ne_zero hc (Complex.exp_ne_zero _)⟩
+    change HasDerivAt (fun w : ℂ => Complex.exp (c * w)) (c * Complex.exp (c * z)) z
+    rw [mul_comm c]
+    exact hd
+  · intro L t hL
+    simp only [normMap]
+    exact ⟨Real.tendsto_exp_atBot.comp (tendsto_id.const_mul_atBot (scale L hL)),
+      Real.tendsto_exp_atTop.comp (tendsto_id.const_mul_atTop (scale L hL))⟩
+  · intro w c hc
+    rw [Complex.normSq_mul, mul_div_cancel_right₀]
+    exact fun h => hc (Complex.normSq_eq_zero.mp h)
+  · intro z hz
+    have hp : 0 < ‖z‖ := norm_pos_iff.mpr hz
     refine ⟨?_, ?_⟩
     · rcases lt_trichotomy ‖z‖ 1 with h | h | h
-      · exact Or.inl ⟨hpos, h⟩
+      · exact Or.inl ⟨hp, h⟩
       · exact Or.inr (Or.inl h)
       · exact Or.inr (Or.inr h)
     · rw [norm_inv]
-      exact ⟨fun h => ⟨inv_pos.mpr hpos, inv_lt_one_of_one_lt₀ h⟩,
-        fun ⟨_, h⟩ => (inv_lt_one_iff₀.mp h).resolve_left (by linarith)⟩
+      exact ⟨fun h => ⟨inv_pos.mpr hp, inv_lt_one_of_one_lt₀ h⟩,
+        fun h => (inv_lt_one₀ hp).mp h.2⟩

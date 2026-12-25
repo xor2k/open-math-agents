@@ -1,32 +1,34 @@
 import OMAStatements.S_mo_162405
-import Mathlib
 
 theorem OMA.solution : type_of% @OMA.S_mo_162405.main := by
-  refine ⟨?_, by norm_num, ?_⟩
-  · intro a b D hD ha hlt
-    dsimp only
-    have hD0 : (0 : ℝ) ≤ (D : ℝ) := by exact_mod_cast hD.le
-    have ha0 : (0 : ℝ) < (a : ℝ) := by exact_mod_cast ha
-    have hsqD : Real.sqrt (D : ℝ) ^ 2 = (D : ℝ) := Real.sq_sqrt hD0
-    have hltR : (b : ℝ) ^ 2 * (D : ℝ) < (a : ℝ) ^ 2 := by exact_mod_cast hlt
-    have habs : |(b : ℝ) * Real.sqrt (D : ℝ)| < (a : ℝ) := by
-      have hsq : ((b : ℝ) * Real.sqrt (D : ℝ)) ^ 2 < (a : ℝ) ^ 2 := by
-        rw [mul_pow, hsqD]; exact hltR
-      exact abs_lt_of_sq_lt_sq hsq ha0.le
-    have h1 : -(a : ℝ) + (b : ℝ) * Real.sqrt (D : ℝ) < 0 := by linarith [(abs_lt.mp habs).2]
-    have h2 : -(a : ℝ) - (b : ℝ) * Real.sqrt (D : ℝ) < 0 := by linarith [(abs_lt.mp habs).1]
-    have hprod : (-(a : ℝ) + (b : ℝ) * Real.sqrt (D : ℝ)) * (-(a : ℝ) - (b : ℝ) * Real.sqrt (D : ℝ)) =
-        (a : ℝ) ^ 2 - (b : ℝ) ^ 2 * (D : ℝ) := by nlinarith [hsqD]
-    exact ⟨h1, h2, by ring, hprod, by linarith⟩
+  refine ⟨?_, by decide, ?_⟩
+  · intro a b D hD ha hab
+    dsimp
+    have hD' : 0 ≤ (D : ℝ) := by exact_mod_cast hD.le
+    have ha' : 0 < (a : ℝ) := by exact_mod_cast ha
+    have hab' : (b : ℝ) ^ 2 * (D : ℝ) < (a : ℝ) ^ 2 := by
+      exact_mod_cast hab
+    have hs := Real.sq_sqrt hD'
+    have hsq : ((b : ℝ) * Real.sqrt D) ^ 2 = (b : ℝ) ^ 2 * (D : ℝ) := by
+      rw [mul_pow, hs]
+    have hprod :
+        (-(a : ℝ) + (b : ℝ) * Real.sqrt D) *
+          (-(a : ℝ) - (b : ℝ) * Real.sqrt D) =
+            (a : ℝ) ^ 2 - (b : ℝ) ^ 2 * (D : ℝ) := by
+      rw [← hsq]
+      ring
+    refine ⟨?_, ?_, by ring, hprod, ?_⟩
+    · by_contra! h
+      nlinarith [mul_nonneg h (show 0 ≤ (b : ℝ) * Real.sqrt D + a by linarith)]
+    · by_contra! h
+      nlinarith [mul_nonneg h (show 0 ≤ -(b : ℝ) * Real.sqrt D + a by linarith)]
+    · rw [hprod]
+      exact sub_pos.mpr hab'
   · intro p α hp hα
-    refine ⟨?_, ?_⟩
-    · calc ‖∑ i : Fin 4, α i‖
-          ≤ ∑ i : Fin 4, ‖α i‖ := norm_sum_le _ _
-        _ = ∑ _i : Fin 4, Real.sqrt p := Finset.sum_congr rfl fun i _ ↦ hα i
-        _ = 4 * Real.sqrt p := by simp [Finset.sum_const, nsmul_eq_mul]
-    · calc ‖∏ i : Fin 4, α i‖
-          = ∏ i : Fin 4, ‖α i‖ := norm_prod _ _
-        _ = ∏ _i : Fin 4, Real.sqrt p := Finset.prod_congr rfl fun i _ ↦ hα i
-        _ = Real.sqrt p ^ 4 := by simp [Finset.prod_const]
-        _ = (Real.sqrt p ^ 2) ^ 2 := by ring
-        _ = p ^ 2 := by rw [Real.sq_sqrt hp]
+    constructor
+    · calc
+        ‖∑ i, α i‖ ≤ ∑ i, ‖α i‖ := norm_sum_le _ _
+        _ = 4 * Real.sqrt p := by simp [hα]
+    · rw [norm_prod]
+      simp only [hα, Finset.prod_const, Finset.card_univ, Fintype.card_fin]
+      rw [show Real.sqrt p ^ 4 = (Real.sqrt p ^ 2) ^ 2 by ring, Real.sq_sqrt hp]

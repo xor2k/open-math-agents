@@ -1,162 +1,126 @@
 import OMAStatements.S_mo_424218
-import Mathlib
 
 open OMA.S_mo_424218
 
-namespace OMA424218
 
-lemma part1 (R H1X0 H1Xe H2X0 H2Xe : Type u) [CommRing R]
-    [AddCommGroup H1X0] [Module R H1X0]
-    [AddCommGroup H1Xe] [Module R H1Xe]
-    [AddCommGroup H2X0] [Module R H2X0]
-    [AddCommGroup H2Xe] [Module R H2Xe]
-    (i1 : H1X0 →ₗ[R] H1Xe) (α : H1Xe →ₗ[R] R)
-    (δ : R →ₗ[R] H2X0) (i2 : H2X0 →ₗ[R] H2Xe)
-    (hi1 : Function.Injective i1)
-    (hex1 : LinearMap.ker α = LinearMap.range i1)
-    (hex2 : LinearMap.ker δ = LinearMap.range α)
-    (hex3 : LinearMap.ker i2 = LinearMap.range δ)
-    (hi2 : Function.Surjective i2) :
-    (Function.Surjective α → δ = 0 ∧ Function.Bijective i2) ∧
-    (α = 0 → Function.Bijective i1 ∧ Function.Injective δ) := by
-  constructor
-  · intro hα
-    have hδ : δ = 0 := by
-      apply LinearMap.ext; intro r
-      obtain ⟨x, rfl⟩ := hα r
-      exact LinearMap.mem_ker.mp (hex2.symm ▸ ⟨x, rfl⟩)
-    have hinj : Function.Injective i2 := by
-      rw [← LinearMap.ker_eq_bot, hex3, hδ, LinearMap.range_zero]
-    exact ⟨hδ, hinj, hi2⟩
-  · intro hα
-    have hsurj : Function.Surjective i1 := by
-      intro x
-      have hx : x ∈ LinearMap.ker α := by rw [hα]; simp
-      rw [hex1] at hx
-      exact hx
-    have hinjδ : Function.Injective δ := by
-      rw [← LinearMap.ker_eq_bot, hex2, hα, LinearMap.range_zero]
-    exact ⟨⟨hi1, hsurj⟩, hinjδ⟩
-
-lemma part2 (k H1X0 H1Xe H2X0 H2Xe : Type u) [Field k]
-    [AddCommGroup H1X0] [Module k H1X0]
-    [AddCommGroup H1Xe] [Module k H1Xe]
-    [AddCommGroup H2X0] [Module k H2X0]
-    [AddCommGroup H2Xe] [Module k H2Xe]
-    [FiniteDimensional k H1X0] [FiniteDimensional k H1Xe]
-    [FiniteDimensional k H2X0] [FiniteDimensional k H2Xe]
-    (i1 : H1X0 →ₗ[k] H1Xe) (α : H1Xe →ₗ[k] k)
-    (δ : k →ₗ[k] H2X0) (i2 : H2X0 →ₗ[k] H2Xe)
-    (hi1 : Function.Injective i1)
-    (hex1 : LinearMap.ker α = LinearMap.range i1)
-    (hex2 : LinearMap.ker δ = LinearMap.range α)
-    (hex3 : LinearMap.ker i2 = LinearMap.range δ)
-    (hi2 : Function.Surjective i2) :
-    (α ≠ 0 → δ = 0 ∧ Function.Bijective i2 ∧
-      Module.finrank k H1Xe = Module.finrank k H1X0 + 1 ∧
-      Module.finrank k H2X0 = Module.finrank k H2Xe) ∧
-    (α = 0 → Function.Bijective i1 ∧ Function.Injective δ ∧
-      Module.finrank k H1X0 = Module.finrank k H1Xe ∧
-      Module.finrank k H2X0 = Module.finrank k H2Xe + 1) := by
-  have hp1 := part1 k H1X0 H1Xe H2X0 H2Xe i1 α δ i2 hi1 hex1 hex2 hex3 hi2
-  constructor
-  · intro hne
-    have hsurj : Function.Surjective α := by
-      have : ∃ x, α x ≠ 0 := by
-        by_contra hall; push_neg at hall
-        exact hne (LinearMap.ext hall)
-      obtain ⟨x, hx⟩ := this
-      intro r
-      refine ⟨(r * (α x)⁻¹) • x, ?_⟩
-      rw [map_smul, smul_eq_mul, mul_assoc, inv_mul_cancel₀ hx, mul_one]
-    obtain ⟨hδ, hbij2⟩ := hp1.1 hsurj
-    have hdim1 : Module.finrank k H1Xe = Module.finrank k H1X0 + 1 := by
-      have hrn := LinearMap.finrank_range_add_finrank_ker α
-      rw [LinearMap.range_eq_top.mpr hsurj, finrank_top, Module.finrank_self,
-        hex1, LinearMap.finrank_range_of_inj hi1] at hrn
-      omega
-    have hdim2 : Module.finrank k H2X0 = Module.finrank k H2Xe :=
-      (LinearEquiv.ofBijective i2 hbij2).finrank_eq
-    exact ⟨hδ, hbij2, hdim1, hdim2⟩
-  · intro h0
-    obtain ⟨hbij1, hinjδ⟩ := hp1.2 h0
-    have hdim1 : Module.finrank k H1X0 = Module.finrank k H1Xe :=
-      (LinearEquiv.ofBijective i1 hbij1).finrank_eq
-    have hdim2 : Module.finrank k H2X0 = Module.finrank k H2Xe + 1 := by
-      have hrn := LinearMap.finrank_range_add_finrank_ker i2
-      rw [LinearMap.range_eq_top.mpr hi2, finrank_top, hex3,
-        LinearMap.finrank_range_of_inj hinjδ, Module.finrank_self] at hrn
-      omega
-    exact ⟨hbij1, hinjδ, hdim1, hdim2⟩
-
-lemma part3 (R H : Type u) [CommRing R] [AddCommGroup H] [Module R H]
-    (ω : H →ₗ[R] H →ₗ[R] R) (γ : H)
-    (halt : ∀ x : H, ω x x = 0)
-    (hskew : ∀ x y : H, ω x y = -ω y x) :
-    (plMonodromy ω γ).comp (plMonodromyInv ω γ) = LinearMap.id ∧
-    (plMonodromyInv ω γ).comp (plMonodromy ω γ) = LinearMap.id ∧
-    plMonodromy ω γ γ = γ ∧
-    (plMonodromy ω γ - LinearMap.id).comp (plMonodromy ω γ - LinearMap.id) = 0 ∧
-    (∀ x y : H, ω (plMonodromy ω γ x) (plMonodromy ω γ y) = ω x y) ∧
-    ((∀ r : R, r • γ = 0 → r = 0) → ∀ x : H, plMonodromy ω γ x = x ↔ ω x γ = 0) := by
-  have h1 : (plMonodromy ω γ).comp (plMonodromyInv ω γ) = LinearMap.id := by
-    apply LinearMap.ext; intro x
-    simp [plMonodromy, plMonodromyInv, LinearMap.smulRight_apply, map_sub, map_smul, halt γ]
-  have h2 : (plMonodromyInv ω γ).comp (plMonodromy ω γ) = LinearMap.id := by
-    apply LinearMap.ext; intro x
-    simp [plMonodromy, plMonodromyInv, LinearMap.smulRight_apply, map_add, map_smul, halt γ]
-  have hfix : plMonodromy ω γ γ = γ := by
-    simp [plMonodromy, halt γ]
-  have hunip : (plMonodromy ω γ - LinearMap.id).comp (plMonodromy ω γ - LinearMap.id) = 0 := by
-    apply LinearMap.ext; intro x
-    simp [plMonodromy, LinearMap.smulRight_apply, halt γ]
-  have hpres : ∀ x y : H, ω (plMonodromy ω γ x) (plMonodromy ω γ y) = ω x y := by
-    intro x y
-    change ω (x + ω x γ • γ) (y + ω y γ • γ) = ω x y
-    simp only [map_add, LinearMap.add_apply, map_smul, LinearMap.smul_apply, smul_eq_mul,
-      halt γ, mul_zero, add_zero]
-    rw [hskew γ y]; ring
-  have hinv : (∀ r : R, r • γ = 0 → r = 0) → ∀ x : H, plMonodromy ω γ x = x ↔ ω x γ = 0 := by
-    intro htf x
+theorem OMA.solution : type_of% @OMA.S_mo_424218.main := by
+  classical
+  have split (R A B C D : Type _) [CommRing R] [AddCommGroup A] [Module R A]
+      [AddCommGroup B] [Module R B] [AddCommGroup C] [Module R C]
+      [AddCommGroup D] [Module R D] (i : A →ₗ[R] B) (a : B →ₗ[R] R)
+      (d : R →ₗ[R] C) (j : C →ₗ[R] D) (hi : Function.Injective i)
+      (hia : LinearMap.ker a = LinearMap.range i)
+      (had : LinearMap.ker d = LinearMap.range a)
+      (hdj : LinearMap.ker j = LinearMap.range d) (hj : Function.Surjective j) :
+      (Function.Surjective a → d = 0 ∧ Function.Bijective j) ∧
+      (a = 0 → Function.Bijective i ∧ Function.Injective d) := by
     constructor
-    · intro h
-      have h0 : ω x γ • γ = 0 := by
-        change x + ω x γ • γ = x at h
-        exact add_left_cancel (a := x) (by simpa using h)
-      exact htf _ h0
-    · intro h
-      change x + ω x γ • γ = x
-      rw [h, zero_smul, add_zero]
-  exact ⟨h1, h2, hfix, hunip, hpres, hinv⟩
-
-lemma part4 :
-    Function.Surjective (stdSymp.flip ((1 : ℤ), (0 : ℤ))) ∧
-    (∀ p : ℤ × ℤ, stdSymp.flip ((1 : ℤ), (0 : ℤ)) p = 0 ↔ ∃ n : ℤ, p = n • ((1 : ℤ), (0 : ℤ))) ∧
-    (∀ (n : ℕ) (a b : ℤ), ((plMonodromy stdSymp ((1 : ℤ), (0 : ℤ))) ^ n) (a, b) =
-      (a - (n : ℤ) * b, b)) := by
-  refine ⟨?_, ?_, ?_⟩
-  · intro r
-    refine ⟨(0, -r), ?_⟩
-    change stdSymp (0, -r) (1, 0) = r
-    simp [stdSymp]
-  · intro ⟨a, b⟩
+    · intro ha
+      have hd : d = 0 := by
+        apply LinearMap.ext
+        intro x
+        change d x = 0
+        have hx : x ∈ LinearMap.ker d := by
+          rw [had]
+          exact ha x
+        exact LinearMap.mem_ker.mp hx
+      refine ⟨hd, ⟨LinearMap.ker_eq_bot.mp ?_, hj⟩⟩
+      rw [hdj, hd, LinearMap.range_zero]
+    · intro ha
+      refine ⟨⟨hi, LinearMap.range_eq_top.mp ?_⟩, LinearMap.ker_eq_bot.mp ?_⟩
+      · rw [← hia, ha, LinearMap.ker_zero]
+      · rw [had, ha, LinearMap.range_zero]
+  refine ⟨split, ?_, ?_, ?_⟩
+  · intro k A B C D _ _ _ _ _ _ _ _ _ _ _ _ _ i a d j hi hia had hdj hj
+    have hs := split k A B C D i a d j hi hia had hdj hj
+    have dim (V W : Type _) [AddCommGroup V] [Module k V]
+        [AddCommGroup W] [Module k W] [FiniteDimensional k V]
+        (f : V →ₗ[k] W) :
+        Module.finrank k (LinearMap.range f) + Module.finrank k (LinearMap.ker f) =
+          Module.finrank k V := LinearMap.finrank_range_add_finrank_ker f
     constructor
-    · intro h
-      change stdSymp (a, b) (1, 0) = 0 at h
-      have hb : b = 0 := by simp [stdSymp] at h; omega
-      exact ⟨a, by simp [hb]⟩
-    · rintro ⟨n, hn⟩
-      cases hn
-      simp [stdSymp]
-  · intro n a b
-    induction n generalizing a b with
-    | zero => simp
-    | succ k ih =>
-      rw [pow_succ', Module.End.mul_apply, ih]
-      change (a - (k : ℤ) * b, b) + stdSymp (a - (k : ℤ) * b, b) (1, 0) • (1, 0) = _
-      ext <;> simp [stdSymp]; ring
-
-end OMA424218
-
-theorem OMA.solution : type_of% @OMA.S_mo_424218.main :=
-  ⟨OMA424218.part1, OMA424218.part2, OMA424218.part3, OMA424218.part4⟩
+    · intro ha
+      have hsur : Function.Surjective a := by
+        have hex : ∃ x, a x ≠ 0 := by
+          by_contra! hn
+          exact ha (LinearMap.ext fun x => hn x)
+        obtain ⟨x, hx⟩ := hex
+        intro y
+        refine ⟨(y / a x) • x, ?_⟩
+        rw [map_smul, smul_eq_mul, div_mul_cancel₀ _ hx]
+      obtain ⟨hd, hjb⟩ := hs.1 hsur
+      have hr : Module.finrank k (LinearMap.range i) = Module.finrank k A :=
+        (LinearEquiv.ofInjective i hi).finrank_eq.symm
+      have hdim := dim B k a
+      rw [LinearMap.range_eq_top.mpr hsur, finrank_top,
+        CommSemiring.finrank_self, hia, hr] at hdim
+      exact ⟨hd, hjb, by omega, (LinearEquiv.ofBijective j hjb).finrank_eq⟩
+    · intro ha
+      obtain ⟨hib, hd⟩ := hs.2 ha
+      have hr : Module.finrank k (LinearMap.range d) = 1 := by
+        rw [← (LinearEquiv.ofInjective d hd).finrank_eq, CommSemiring.finrank_self]
+      have hdim := dim C D j
+      rw [LinearMap.range_eq_top.mpr hj, finrank_top, hdj, hr] at hdim
+      exact ⟨hib, hd, (LinearEquiv.ofBijective i hib).finrank_eq, hdim.symm⟩
+  · intro R H _ _ _ w g ha hs
+    let f : H →ₗ[R] R := w.flip g
+    have hfg : f g = 0 := ha g
+    have hp (x : H) : plMonodromy w g x = x + f x • g := rfl
+    have hm (x : H) : plMonodromyInv w g x = x - f x • g := rfl
+    have hnil (x : H) : f (f x • g) = 0 := by simp [hfg]
+    refine ⟨?_, ?_, ?_, ?_, ?_, ?_⟩
+    · ext x
+      change plMonodromy w g (plMonodromyInv w g x) = x
+      simp [hp, hm, hnil]
+    · ext x
+      change plMonodromyInv w g (plMonodromy w g x) = x
+      simp [hp, hm, hnil]
+    · simp [hp, hfg]
+    · have h (x : H) : (plMonodromy w g - (LinearMap.id : H →ₗ[R] H)) x = f x • g := by
+        change plMonodromy w g x - x = _
+        rw [hp, add_comm, add_sub_cancel_right]
+      ext x
+      change (plMonodromy w g - (LinearMap.id : H →ₗ[R] H)) ((plMonodromy w g - (LinearMap.id : H →ₗ[R] H)) x) = 0
+      rw [h, h, hnil, zero_smul]
+    · intro x y
+      change w (x + w x g • g) (y + w y g • g) = _
+      simp only [map_add, map_smul, LinearMap.add_apply, LinearMap.smul_apply,
+        smul_eq_mul, ha, mul_zero, add_zero]
+      rw [hs g y]
+      ring
+    · intro ht x
+      rw [hp]
+      constructor
+      · intro hx
+        apply ht
+        exact add_left_cancel (hx.trans (add_zero x).symm)
+      · intro hx
+        change f x = 0 at hx
+        simp [hx]
+  · have hv (p : ℤ × ℤ) : stdSymp.flip ((1 : ℤ), (0 : ℤ)) p = -p.2 := by
+      change p.1 * 0 - p.2 * 1 = _
+      ring
+    have hp (a b : ℤ) : plMonodromy stdSymp ((1 : ℤ), (0 : ℤ)) (a, b) = (a - b, b) := by
+      change (a, b) + stdSymp.flip ((1 : ℤ), (0 : ℤ)) (a, b) • ((1 : ℤ), (0 : ℤ)) = _
+      rw [hv]
+      ext <;> simp [sub_eq_add_neg]
+    refine ⟨?_, ?_, ?_⟩
+    · intro y
+      exact ⟨(0, -y), by rw [hv]; exact neg_neg y⟩
+    · rintro ⟨a, b⟩
+      rw [hv]
+      constructor
+      · intro hb
+        have : b = 0 := neg_eq_zero.mp hb
+        subst b
+        exact ⟨a, by ext <;> simp⟩
+      · rintro ⟨n, hn⟩
+        rw [hn]
+        simp
+    · intro n a b
+      induction n with
+      | zero => simp
+      | succ n ih =>
+        rw [pow_succ', Module.End.mul_apply, ih, hp, Nat.cast_succ]
+        congr 1
+        ring
