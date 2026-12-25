@@ -1,92 +1,81 @@
 import OMAStatements.S_mo_365403
-import Mathlib
 
 open OMA.S_mo_365403
 
+private theorem dec_dual (n : ℕ) (μ : ℝ) (S : Fin n → ℝ) :
+    isDEC μ S ↔ ∀ (v0 : ℝ) (v : Fin n → ℝ), 0 < v0 →
+      (∑ i, v i ^ 2) < v0 ^ 2 → -μ * v0 + ∑ i, S i * v i ≤ 0 := by
+  constructor
+  · rintro ⟨hμ, hS⟩ v0 v hv0 hv
+    have hvn : 0 ≤ ∑ i, v i ^ 2 := Finset.sum_nonneg fun i _ => sq_nonneg (v i)
+    have hcs := Finset.sum_mul_sq_le_sq_mul_sq Finset.univ S v
+    have hbound : (∑ i, S i * v i) ^ 2 ≤ (μ * v0) ^ 2 := by
+      rw [mul_pow]
+      exact hcs.trans (mul_le_mul hS hv.le hvn (sq_nonneg μ))
+    have hp : 0 ≤ μ * v0 := mul_nonneg hμ hv0.le
+    by_contra! h
+    have hgt : μ * v0 < ∑ i, S i * v i := by linarith
+    exact (not_lt_of_ge hbound) (pow_lt_pow_left₀ hgt hp (by decide))
+  · intro h
+    have hμ : 0 ≤ μ := by
+      have hz := h 1 (fun _ => 0) (by norm_num) (by simp)
+      simpa using hz
+    refine ⟨hμ, ?_⟩
+    let A : ℝ := ∑ i, S i ^ 2
+    change A ≤ μ ^ 2
+    have hA : 0 ≤ A := Finset.sum_nonneg fun i _ => sq_nonneg (S i)
+    let r := Real.sqrt A
+    have hr : 0 ≤ r := Real.sqrt_nonneg _
+    have hr2 : r ^ 2 = A := Real.sq_sqrt hA
+    by_contra! hbad
+    have hgt : μ < r := by
+      by_contra! hle
+      have := pow_le_pow_left₀ hr hle (2 : ℕ)
+      linarith
+    have ht : r < 2 * r - μ := by linarith
+    have hsq : r ^ 2 < (2 * r - μ) ^ 2 :=
+      pow_lt_pow_left₀ ht hr (by decide)
+    have hv : A < (2 * r - μ) ^ 2 := hr2 ▸ hsq
+    have hh := h (2 * r - μ) S (hr.trans_lt ht) hv
+    have hsum : (∑ i, S i * S i) = A := by simp [A, pow_two]
+    rw [hsum, ← hr2] at hh
+    nlinarith [sq_pos_of_ne_zero (sub_ne_zero.mpr hgt.ne)]
+
 theorem OMA.solution : type_of% @OMA.S_mo_365403.main := by
-  refine ⟨?_, ?_, ?_, ?_, ?_⟩
-  · -- (1) Dual characterization of DEC against future-directed timelike vectors
-    intro n μ S
-    set SS : ℝ := ∑ i : Fin n, S i ^ 2
-    have hSS_nn : 0 ≤ SS := Finset.sum_nonneg fun i _ => sq_nonneg _
+  refine ⟨dec_dual, ?_, ?_, ?_, ?_⟩
+  · intro n μ1 μ2 c S1 S2 hc h1 h2
+    have d1 := (dec_dual n μ1 S1).mp h1
+    have d2 := (dec_dual n μ2 S2).mp h2
     constructor
-    · rintro ⟨hμ, hle⟩ v0 v hv0 hvv
-      have hcs : (∑ i : Fin n, S i * v i) ^ 2 ≤ SS * (∑ i : Fin n, v i ^ 2) :=
-        Finset.sum_mul_sq_le_sq_mul_sq Finset.univ S v
-      have hprod : (∑ i : Fin n, S i * v i) ^ 2 ≤ (μ * v0) ^ 2 := by
-        calc (∑ i : Fin n, S i * v i) ^ 2 ≤ SS * ∑ i : Fin n, v i ^ 2 := hcs
-          _ ≤ μ ^ 2 * v0 ^ 2 := mul_le_mul hle hvv.le (Finset.sum_nonneg fun i _ => sq_nonneg _) (sq_nonneg μ)
-          _ = (μ * v0) ^ 2 := by ring
-      nlinarith [mul_nonneg hμ hv0.le]
-    · intro hdual
-      have hμ_nn : 0 ≤ μ := by
-        have := hdual 1 0 one_pos (by simp)
-        simp at this; exact this
-      refine ⟨hμ_nn, ?_⟩
-      by_cases hSS0 : SS = 0
-      · rw [show ∑ i : Fin n, S i ^ 2 = SS from rfl, hSS0]; exact sq_nonneg μ
-      · have hSS_pos : 0 < SS := lt_of_le_of_ne hSS_nn (Ne.symm hSS0)
-        have hbd : ∀ ε : ℝ, 0 < ε → SS ≤ μ * (Real.sqrt SS + ε) := fun ε hε => by
-          have hv0 : 0 < Real.sqrt SS + ε := by linarith [Real.sqrt_nonneg SS]
-          have hvv : (∑ i : Fin n, S i ^ 2) < (Real.sqrt SS + ε) ^ 2 := by
-            change SS < _
-            nlinarith [Real.sq_sqrt hSS_nn, Real.sqrt_nonneg SS]
-          have h := hdual (Real.sqrt SS + ε) S hv0 hvv
-          have : ∑ i : Fin n, S i * S i = SS := Finset.sum_congr rfl fun i _ => (sq (S i)).symm
-          rw [this] at h; linarith
-        have hle_sqrt : SS ≤ μ * Real.sqrt SS := by
-          by_contra hlt
-          push Not at hlt
-          have hε : 0 < (SS - μ * Real.sqrt SS) / (2 * (μ + 1)) := by
-            exact div_pos (by linarith) (by linarith)
-          have hb := hbd _ hε
-          have h1 : μ * ((SS - μ * Real.sqrt SS) / (2 * (μ + 1))) < SS - μ * Real.sqrt SS := by
-            rw [mul_div_assoc', div_lt_iff₀ (by linarith : (0 : ℝ) < 2 * (μ + 1))]
-            nlinarith
-          linarith
-        have hsq_pos : 0 < Real.sqrt SS := Real.sqrt_pos.mpr hSS_pos
-        have hrt : Real.sqrt SS ≤ μ := by
-          nlinarith [Real.sq_sqrt hSS_nn]
-        nlinarith [Real.sq_sqrt hSS_nn]
-  · -- (2) Convex cone closure of DEC
-    intro n μ1 μ2 c S1 S2 hc ⟨hμ1, hle1⟩ ⟨hμ2, hle2⟩
-    refine ⟨⟨by linarith, ?_⟩, ⟨mul_nonneg hc hμ1, ?_⟩⟩
-    · have hexp : ∑ i : Fin n, (S1 i + S2 i) ^ 2 =
-          (∑ i : Fin n, S1 i ^ 2) + 2 * (∑ i : Fin n, S1 i * S2 i) + ∑ i : Fin n, S2 i ^ 2 := by
-        rw [Finset.mul_sum, ← Finset.sum_add_distrib, ← Finset.sum_add_distrib]
-        exact Finset.sum_congr rfl fun i _ => by ring
-      have hcs : (∑ i : Fin n, S1 i * S2 i) ^ 2 ≤ (∑ i : Fin n, S1 i ^ 2) * (∑ i : Fin n, S2 i ^ 2) :=
-        Finset.sum_mul_sq_le_sq_mul_sq Finset.univ S1 S2
-      have hprod : (∑ i : Fin n, S1 i * S2 i) ^ 2 ≤ (μ1 * μ2) ^ 2 := by
-        calc (∑ i : Fin n, S1 i * S2 i) ^ 2
-            ≤ (∑ i : Fin n, S1 i ^ 2) * (∑ i : Fin n, S2 i ^ 2) := hcs
-          _ ≤ μ1 ^ 2 * μ2 ^ 2 := mul_le_mul hle1 hle2 (Finset.sum_nonneg fun i _ => sq_nonneg _) (sq_nonneg μ1)
-          _ = (μ1 * μ2) ^ 2 := by ring
-      have hcross : ∑ i : Fin n, S1 i * S2 i ≤ μ1 * μ2 := by nlinarith [mul_nonneg hμ1 hμ2]
-      rw [hexp]; nlinarith
-    · have hexp : ∑ i : Fin n, (c * S1 i) ^ 2 = c ^ 2 * ∑ i : Fin n, S1 i ^ 2 := by
-        rw [Finset.mul_sum]; exact Finset.sum_congr rfl fun i _ => by ring
-      rw [hexp, mul_pow]
-      exact mul_le_mul_of_nonneg_left hle1 (sq_nonneg c)
-  · -- (3) Hamiltonian constraint for umbilical k = lam * g
-    intro n lam
-    have hsum : (∑ _i : Fin n, lam ^ 2) = (n : ℝ) * lam ^ 2 := by simp
-    have heq : ((n : ℝ) * lam) ^ 2 - (∑ _i : Fin n, lam ^ 2) = (n : ℝ) * ((n : ℝ) - 1) * lam ^ 2 := by
-      rw [hsum]; ring
-    have hnn : 0 ≤ (n : ℝ) * ((n : ℝ) - 1) * lam ^ 2 := by
-      by_cases hn : n = 0
-      · subst hn; simp
-      · have h1 : (1 : ℝ) ≤ (n : ℝ) := by exact_mod_cast Nat.one_le_iff_ne_zero.mpr hn
-        have h2 : 0 ≤ (n : ℝ) * ((n : ℝ) - 1) := mul_nonneg (Nat.cast_nonneg n) (by linarith)
-        exact mul_nonneg h2 (sq_nonneg lam)
-    exact ⟨heq, hnn⟩
-  · -- (4) Time-symmetric constraint 16 pi mu = R
-    intro R μ h
-    have hpi : 0 < 16 * Real.pi := by positivity
-    rw [← h]; exact ⟨fun hμ => mul_nonneg hpi.le hμ, fun hR => by nlinarith⟩
-  · -- (5) Unique intersection of maximal timelike line with constant-time Cauchy slices
-    intro n p0 c1 c2 u0 u hu0 _
-    refine ⟨⟨(c1 - p0) / u0, by field_simp [hu0.ne']; ring, fun t ht => ?_⟩,
-            ⟨(c2 - p0) / u0, by field_simp [hu0.ne']; ring, fun t ht => ?_⟩⟩
-    · field_simp [hu0.ne']; linarith
-    · field_simp [hu0.ne']; linarith
+    · apply (dec_dual n _ _).mpr
+      intro v0 v hv0 hv
+      simp only [add_mul, Finset.sum_add_distrib]
+      linarith [d1 v0 v hv0 hv, d2 v0 v hv0 hv]
+    · apply (dec_dual n _ _).mpr
+      intro v0 v hv0 hv
+      have hh := mul_nonpos_of_nonneg_of_nonpos hc (d1 v0 v hv0 hv)
+      simp only [mul_add] at hh
+      simp only [mul_assoc, ← Finset.mul_sum, neg_mul]
+      linarith
+  · intro n lam
+    constructor
+    · simp only [Finset.sum_const, Finset.card_univ, Fintype.card_fin, nsmul_eq_mul]
+      ring
+    · cases n with
+      | zero => simp
+      | succ n =>
+        have hn : (1 : ℝ) ≤ ((n + 1 : ℕ) : ℝ) := by exact_mod_cast Nat.succ_pos n
+        exact mul_nonneg (mul_nonneg (by positivity) (sub_nonneg.mpr hn)) (sq_nonneg lam)
+  · intro R μ h
+    rw [← h]
+    exact (mul_nonneg_iff_of_pos_left (by positivity)).symm
+  · intro n p0 c1 c2 u0 u hu0 _
+    have meet (c : ℝ) : ∃! t : ℝ, p0 + t * u0 = c := by
+      refine ⟨(c - p0) / u0, ?_, ?_⟩
+      · change p0 + ((c - p0) / u0) * u0 = c
+        rw [div_mul_cancel₀ _ hu0.ne']
+        ring
+      · intro t ht
+        apply (eq_div_iff hu0.ne').mpr
+        linarith
+    exact ⟨meet c1, meet c2⟩
