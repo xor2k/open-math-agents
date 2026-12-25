@@ -1,151 +1,114 @@
 import OMAStatements.S_mo_490004
+import Mathlib
 
-/-!
-Source: https://mathoverflow.net/questions/490004
-Credit: @Kay0k1
+namespace OMA_Helpers
+open Cardinal
 
-Gap-two Chang reflection implies the gap-one reflections at both adjacent levels.
-From (mu++, mu) reflecting to (nu++, nu) the reflecting set can be taken with exactly nu+ points below mu+,
-giving (mu++, mu+) to (nu++, nu+) and (mu+, mu) to (nu+, nu).
--/
-
-open Cardinal OMA.S_mo_490004
-
-namespace OMA.P490004
-
-lemma card_le_succ (Y : Type) [LinearOrder Y] [WellFoundedLT Y] (θ : Cardinal.{0})
-    (h : ∀ y : Y, Cardinal.mk (Set.Iio y) ≤ θ) : Cardinal.mk Y ≤ Order.succ θ := by
+lemma step {K : Type} [LinearOrder K] [WellFoundedLT K] (S T : Set K) (c : Cardinal.{0})
+    (g : K → K → K) (hT : Cardinal.mk T ≤ c)
+    (h : ∀ b ∈ S, ∀ x ∈ S, x < b → g b x ∈ T)
+    (inj : ∀ b ∈ S, ∀ x y, x < b → y < b → g b x = g b y → x = y) :
+    Cardinal.mk S ≤ Order.succ c := by
   by_contra hc
   rw [not_le] at hc
-  have h1 : (Order.succ θ).ord < Ordinal.type (α := Y) (· < ·) := by
-    refine lt_of_lt_of_le (Cardinal.ord_lt_ord.2 hc) ?_
-    exact Cardinal.ord_le_type _
-  obtain ⟨y, hy⟩ := Ordinal.typein_surj (α := Y) (· < ·) h1
-  have h2 : Cardinal.mk (Set.Iio y) = Order.succ θ := by
-    have := Ordinal.card_typein (α := Y) (r := (· < ·)) y
-    rw [hy, Cardinal.card_ord] at this
-    exact this.symm
-  have h3 := h y
+  have h1 : (Order.succ c).ord < Ordinal.type (fun x y : S => x < y) :=
+    (Cardinal.ord_lt_ord.2 hc).trans_le (Cardinal.ord_le_type (fun x y : S => x < y))
+  obtain ⟨b, hb⟩ := Ordinal.typein_surj (fun x y : S => x < y) h1
+  have h2 : Cardinal.mk {x : S // x < b} = Order.succ c := by
+    have := congrArg Ordinal.card hb
+    rw [Cardinal.card_ord] at this
+    rw [← this]
+    rfl
+  have h3 : Cardinal.mk {x : S // x < b} ≤ Cardinal.mk T := by
+    refine Cardinal.mk_le_of_injective
+      (f := fun x => (⟨g b.1 x.1.1, h _ b.2 _ x.1.2 x.2⟩ : T)) ?_
+    intro x y hxy
+    exact Subtype.ext (Subtype.ext (inj _ b.2 _ _ x.2 y.2 (congrArg Subtype.val hxy)))
   rw [h2] at h3
-  exact absurd h3 (not_le.2 (Order.lt_succ θ))
+  exact absurd (Order.lt_succ c) (not_lt.mpr (h3.trans hT))
 
-lemma cover {K : Type} [LinearOrder K] (M : Set K) (hM : M.Nonempty) (b : K)
-    (h : Cardinal.mk (Set.Iio b) ≤ Cardinal.mk M) :
-    ∃ p : K → K, (∀ x, p x ∈ M) ∧ Set.InjOn p (Set.Iio b) := by
+lemma emb {K : Type} [LinearOrder K] (S T : Set K) 
+    (h : ∀ b ∈ S, Cardinal.mk (Set.Iio b) ≤ Cardinal.mk T) :
+    ∃ g : K → K → K, (∀ b ∈ S, ∀ x, x < b → g b x ∈ T) ∧
+      (∀ b ∈ S, ∀ x y, x < b → y < b → g b x = g b y → x = y) := by
   classical
-  obtain ⟨e⟩ := (Cardinal.le_def _ _).1 h
-  obtain ⟨m, hm⟩ := hM
-  refine ⟨fun x => if hx : x < b then (e ⟨x, hx⟩).1 else m, ?_, ?_⟩
-  · intro x
-    dsimp only
-    split
-    · exact (e _).2
-    · exact hm
-  · intro x hx y hy hxy
-    have hx' : x < b := hx
-    have hy' : y < b := hy
-    simp only [dif_pos hx', dif_pos hy'] at hxy
-    have := e.injective (Subtype.ext hxy)
-    exact Subtype.ext_iff.1 this
-
-lemma bound {K : Type} [LinearOrder K] [WellFoundedLT K] (Y Z : Set K) (θ : Cardinal.{0})
-    (hZ : Cardinal.mk Z ≤ θ)
-    (h : ∀ b ∈ Y, ∃ p : K → K, Set.InjOn p (Set.Iio b) ∧ ∀ x ∈ Y, x < b → p x ∈ Z) :
-    Cardinal.mk Y ≤ Order.succ θ := by
-  apply card_le_succ
-  rintro ⟨b, hb⟩
-  obtain ⟨p, hp, hpZ⟩ := h b hb
-  refine le_trans ?_ hZ
-  refine Cardinal.mk_le_of_injective (f := fun x : Set.Iio (⟨b, hb⟩ : Y) =>
-    (⟨p x.1.1, hpZ _ x.1.2 x.2⟩ : Z)) ?_
-  intro x y hxy
-  have := hp (show x.1.1 < b from x.2) (show y.1.1 < b from y.2) (Subtype.ext_iff.1 hxy)
-  exact Subtype.ext (Subtype.ext this)
-
-end OMA.P490004
-
-theorem OMA.solution : type_of% @OMA.S_mo_490004.main := by
-  intro K _ _ M0 M1 μ ν _ hM1 hM0 hμ hsub hI hI1 hC
-  classical
-  have hne0 : M0.Nonempty := by
-    rw [← Set.nonempty_coe_sort, ← Cardinal.mk_ne_zero_iff, hM0]
-    exact (lt_of_lt_of_le aleph0_pos hμ).ne'
-  have hne1 : M1.Nonempty := hne0.mono hsub
-  have c1 : ∀ b : K, ∃ p : K → K, (∀ x, p x ∈ M1) ∧ Set.InjOn p (Set.Iio b) :=
-    fun b => OMA.P490004.cover M1 hne1 b (by rw [hM1]; exact hI b)
-  have c0 : ∀ b : K, ∃ p : K → K, (∀ x, p x ∈ M0) ∧ (b ∈ M1 → Set.InjOn p (Set.Iio b)) := by
+  have h' : ∀ b : K, ∃ g : K → K, b ∈ S → (∀ x, x < b → g x ∈ T) ∧
+      (∀ x y, x < b → y < b → g x = g y → x = y) := by
     intro b
-    by_cases hb : b ∈ M1
-    · obtain ⟨p, h1, h2⟩ := OMA.P490004.cover M0 hne0 b (by rw [hM0]; exact hI1 b hb)
-      exact ⟨p, h1, fun _ => h2⟩
-    · obtain ⟨m, hm⟩ := hne0
-      exact ⟨fun _ => m, fun _ => hm, fun h => absurd h hb⟩
-  choose p1 p1M p1i using c1
-  choose p0 p0M p0i using c0
-  have main3 : ∀ (a : ℕ → ℕ) (f : ∀ i, (Fin (a i) → K) → K), ∃ X : Set K, Closed a f X ∧
-      Cardinal.mk X = Order.succ (Order.succ ν) ∧
-      Cardinal.mk (X ∩ M1 : Set K) = Order.succ ν ∧
-      Cardinal.mk (X ∩ M0 : Set K) = ν := by
+    by_cases hb : b ∈ S
+    · obtain ⟨e⟩ := (Cardinal.le_def _ _).1 (h b hb)
+      refine ⟨fun x => if hx : x < b then (e ⟨x, hx⟩).1 else x, fun _ => ⟨?_, ?_⟩⟩
+      · intro x hx
+        simp only [hx, dif_pos]
+        exact (e ⟨x, hx⟩).2
+      · intro x y hx hy hxy
+        simp only [hx, hy, dif_pos] at hxy
+        exact congrArg Subtype.val (e.injective (Subtype.ext hxy))
+    · exact ⟨id, fun h => absurd h hb⟩
+  choose g hg using h'
+  exact ⟨g, fun b hb => (hg b hb).1, fun b hb => (hg b hb).2⟩
+
+def ar (a : ℕ → ℕ) : ℕ → ℕ
+  | 0 => 2
+  | 1 => 2
+  | n + 2 => a n
+
+def fn {K : Type} (a : ℕ → ℕ) (f : ∀ i, (Fin (a i) → K) → K) (g e : K → K → K) :
+    ∀ i, (Fin (ar a i) → K) → K
+  | 0 => fun v => g (v (0 : Fin 2)) (v (1 : Fin 2))
+  | 1 => fun v => e (v (0 : Fin 2)) (v (1 : Fin 2))
+  | n + 2 => f n
+
+end OMA_Helpers
+
+open OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_490004.main := by
+  classical
+  intro K _ _ M0 M1 μ ν hK hM1 hM0 hμ hsub hI1 hI0 hC
+  have key : ∀ (a : ℕ → ℕ) (f : ∀ i, (Fin (a i) → K) → K), ∃ X : Set K,
+      OMA.S_mo_490004.Closed a f X ∧
+        Cardinal.mk X = Order.succ (Order.succ ν) ∧
+        Cardinal.mk (X ∩ M1 : Set K) = Order.succ ν ∧
+        Cardinal.mk (X ∩ M0 : Set K) = ν := by
     intro a f
-    let a' : ℕ → ℕ := fun n => match n with
-      | 0 => 2
-      | 1 => 2
-      | k + 2 => a k
-    let f' : ∀ i, (Fin (a' i) → K) → K := fun i => match i with
-      | 0 => fun v : Fin 2 → K => p1 (v 0) (v 1)
-      | 1 => fun v : Fin 2 → K => p0 (v 0) (v 1)
-      | k + 2 => f k
-    obtain ⟨X, hX, hXc, hX0⟩ := hC a' f'
-    have cl1 : ∀ b ∈ X, ∀ x ∈ X, p1 b x ∈ X := by
-      intro b hb x hx
-      have : ∀ j : Fin 2, ![b, x] j ∈ X := by
-        intro j
-        fin_cases j
-        · exact hb
-        · exact hx
-      exact hX 0 ![b, x] this
-    have cl0 : ∀ b ∈ X, ∀ x ∈ X, p0 b x ∈ X := by
-      intro b hb x hx
-      have : ∀ j : Fin 2, ![b, x] j ∈ X := by
-        intro j
-        fin_cases j
-        · exact hb
-        · exact hx
-      exact hX 1 ![b, x] this
-    have up : Cardinal.mk (X ∩ M1 : Set K) ≤ Order.succ ν := by
-      refine OMA.P490004.bound _ (X ∩ M0) ν hX0.le ?_
-      intro b hb
-      exact ⟨p0 b, p0i b hb.2, fun x hx _ => ⟨cl0 b hb.1 x hx.1, p0M b x⟩⟩
-    have low : Cardinal.mk X ≤ Order.succ (Cardinal.mk (X ∩ M1 : Set K)) := by
-      refine OMA.P490004.bound _ (X ∩ M1) _ le_rfl ?_
-      intro b hb
-      exact ⟨p1 b, p1i b, fun x hx _ => ⟨cl1 b hb x hx, p1M b x⟩⟩
-    rw [hXc, Order.succ_le_succ_iff] at low
-    exact ⟨X, fun i v hv => hX (i + 2) v hv, hXc, le_antisymm up low, hX0⟩
-  refine ⟨main3, ?_, ?_⟩
+    obtain ⟨g, hg, hg'⟩ := emb (Set.univ : Set K) M1 (fun b _ => by rw [hM1]; exact hI1 b)
+    obtain ⟨e, he, he'⟩ := emb M1 M0 (fun b hb => by rw [hM0]; exact hI0 b hb)
+    obtain ⟨X, hX, hX2, hX0⟩ := hC (ar a) (fn a f g e)
+    have cg : ∀ b ∈ X, ∀ x ∈ X, g b x ∈ X := fun b hb x hx =>
+      hX 0 (![b, x] : Fin 2 → K) (fun j : Fin 2 => by fin_cases j <;> simpa)
+    have ce : ∀ b ∈ X, ∀ x ∈ X, e b x ∈ X := fun b hb x hx =>
+      hX 1 (![b, x] : Fin 2 → K) (fun j : Fin 2 => by fin_cases j <;> simpa)
+    refine ⟨X, fun i v hv => hX (i + 2) v hv, hX2, le_antisymm ?_ ?_, hX0⟩
+    · exact step (X ∩ M1) (X ∩ M0) ν e hX0.le
+        (fun b hb x hx hxb => ⟨ce b hb.1 x hx.1, he b hb.2 x hxb⟩)
+        (fun b hb => he' b hb.2)
+    · by_contra hc
+      rw [not_le, Order.lt_succ_iff] at hc
+      have := step X (X ∩ M1) ν g hc
+        (fun b hb x hx hxb => ⟨cg b hb x hx, hg b trivial x hxb⟩)
+        (fun b _ => hg' b trivial)
+      rw [hX2] at this
+      exact absurd (Order.lt_succ (Order.succ ν)) (not_lt.mpr this)
+  refine ⟨key, ?_, ?_⟩
   · intro a f
-    obtain ⟨X, h1, h2, h3, _⟩ := main3 a f
+    obtain ⟨X, h1, h2, h3, _⟩ := key a f
     exact ⟨X, h1, h2, h3⟩
   · intro a f
-    let F : ∀ i, (Fin (a i) → K) → K := fun i v =>
-      if h : ∀ j, v j ∈ M1 then (f i (fun j => ⟨v j, h j⟩)).1
-      else v (Classical.choose (not_forall.1 h))
-    obtain ⟨X, hX, _, h3, h4⟩ := main3 a F
-    refine ⟨{y : M1 | y.1 ∈ X}, ?_, ?_, ?_⟩
+    have hne : Nonempty M1 := by
+      rw [← Cardinal.mk_ne_zero_iff, hM1]
+      exact ((zero_le (a := μ)).trans_lt (Order.lt_succ μ)).ne'
+    obtain ⟨d⟩ := hne
+    obtain ⟨X, h1, h2, h3, h4⟩ := key a (fun i v =>
+      if h : ∀ j, v j ∈ M1 then (f i (fun j => ⟨v j, h j⟩)).1 else d.1)
+    refine ⟨{x : M1 | x.1 ∈ X}, ?_, ?_, ?_⟩
     · intro i v hv
-      have h := hX i (fun j => (v j).1) hv
-      have hall : ∀ j, (v j).1 ∈ M1 := fun j => (v j).2
-      simp only [F, dif_pos hall] at h
-      exact h
+      have := h1 i (fun j => (v j).1) hv
+      have h : ∀ j, (v j).1 ∈ M1 := fun j => (v j).2
+      simpa [h] using this
     · rw [← h3]
       exact Cardinal.mk_congr
-        { toFun := fun y => ⟨y.1.1, y.2, y.1.2⟩
-          invFun := fun x => ⟨⟨x.1, x.2.2⟩, x.2.1⟩
-          left_inv := fun _ => rfl
-          right_inv := fun _ => rfl }
+        ⟨fun x => ⟨x.1.1, x.2, x.1.2⟩, fun x => ⟨⟨x.1, x.2.2⟩, x.2.1⟩, fun _ => rfl, fun _ => rfl⟩
     · rw [← h4]
       exact Cardinal.mk_congr
-        { toFun := fun y => ⟨y.1.1, y.2.1, y.2.2⟩
-          invFun := fun x => ⟨⟨x.1, hsub x.2.2⟩, x.2.1, x.2.2⟩
-          left_inv := fun _ => rfl
-          right_inv := fun _ => rfl }
+        ⟨fun x => ⟨x.1.1, x.2.1, x.2.2⟩, fun x => ⟨⟨x.1, hsub x.2.2⟩, x.2.1, x.2.2⟩,
+          fun _ => rfl, fun _ => rfl⟩

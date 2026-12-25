@@ -1,460 +1,304 @@
 import OMAStatements.S_mo_381274
+import Mathlib
 
-namespace OMA.S_mo_381274
-
+namespace OMA_Helpers
 open MvPolynomial CategoryTheory
 
-section general
+theorem step {A : Type} [CommRing A] {F : Type} [AddCommGroup F] [Module A F] [Module.Projective A F]
+    (φ ψ : F →ₗ[A] F) (h1 : LinearMap.ker φ = LinearMap.range ψ) (n : ℕ)
+    (h : HasProjectiveDimensionLT (ModuleCat.of A (LinearMap.range φ)) (n + 2)) :
+    HasProjectiveDimensionLT (ModuleCat.of A (LinearMap.range ψ)) (n + 1) := by
+  let S : ShortComplex (ModuleCat A) :=
+    ShortComplex.mk (ModuleCat.ofHom (LinearMap.range ψ).subtype)
+      (ModuleCat.ofHom φ.rangeRestrict) (by
+        ext ⟨x, hx⟩
+        rw [← h1] at hx
+        simpa using hx)
+  have hS : S.ShortExact := by
+    refine ShortComplex.ShortExact.mk' ?_ ?_ ?_
+    · rw [ShortComplex.moduleCat_exact_iff]
+      intro x hx
+      have : x ∈ LinearMap.range ψ := by
+        rw [← h1]
+        exact congrArg Subtype.val hx
+      exact ⟨⟨x, this⟩, rfl⟩
+    · rw [ModuleCat.mono_iff_injective]
+      exact Subtype.val_injective
+    · rw [ModuleCat.epi_iff_surjective]
+      exact φ.surjective_rangeRestrict
+  have : Projective S.X₂ := (IsProjective.iff_projective (R := A) F).1 inferInstance
+  have h2 : HasProjectiveDimensionLT S.X₂ (n + 1) :=
+    hasProjectiveDimensionLT_of_ge S.X₂ 1 (n + 1) (by omega)
+  exact hS.hasProjectiveDimensionLT_X₁ (n + 1) h2 h
 
-variable {R : Type} [CommRing R] {F : Type} [AddCommGroup F] [Module R F]
+theorem core {A : Type} [CommRing A] {F : Type} [AddCommGroup F] [Module A F] [Module.Projective A F]
+    (n : ℕ) : ∀ (φ ψ : F →ₗ[A] F) (_ : LinearMap.ker φ = LinearMap.range ψ)
+    (_ : LinearMap.ker ψ = LinearMap.range φ)
+    (_ : HasProjectiveDimensionLT (ModuleCat.of A (LinearMap.range φ)) (n + 1)),
+    HasProjectiveDimensionLT (ModuleCat.of A (LinearMap.range φ)) 1 ∧
+    HasProjectiveDimensionLT (ModuleCat.of A (LinearMap.range ψ)) 1 := by
+  induction n with
+  | zero =>
+    intro φ ψ h1 h2 h
+    exact ⟨h, step φ ψ h1 0 (hasProjectiveDimensionLT_of_ge _ 1 2 (by omega))⟩
+  | succ n ih =>
+    intro φ ψ h1 h2 h
+    exact (ih ψ φ h2 h1 (step φ ψ h1 n h)).symm
 
-lemma ses (f g : F →ₗ[R] F) (h : LinearMap.ker f = LinearMap.range g)
-    (hF : Module.Projective R F) (hF' : Projective (ModuleCat.of R F)) (n : ℕ)
-    (hn : HasProjectiveDimensionLT (ModuleCat.of R (LinearMap.range f)) (n + 2)) :
-    HasProjectiveDimensionLT (ModuleCat.of R (LinearMap.range g)) (n + 1) := by
-  have hz : ModuleCat.ofHom (LinearMap.range g).subtype ≫ ModuleCat.ofHom f.rangeRestrict = 0 := by
-    ext ⟨x, hx⟩
-    rw [← h] at hx
-    exact hx
-  let S := ShortComplex.mk _ _ hz
-  have hS : S.ShortExact :=
-    { exact := by
-        rw [ShortComplex.moduleCat_exact_iff]
-        intro x hx
-        have hx' : x ∈ LinearMap.ker f := congrArg Subtype.val hx
-        rw [h] at hx'
-        exact ⟨⟨x, hx'⟩, rfl⟩
-      mono_f := (ModuleCat.mono_iff_injective _).2 (Submodule.injective_subtype _)
-      epi_g := (ModuleCat.epi_iff_surjective _).2 f.surjective_rangeRestrict }
-  exact (hS.hasProjectiveDimensionLT_X₃_iff n hF').1 hn
+theorem split {A : Type} [CommRing A] {F : Type} [AddCommGroup F] [Module A F] [Module.Projective A F]
+    (φ ψ : F →ₗ[A] F) (h1 : LinearMap.ker φ = LinearMap.range ψ)
+    (h2 : LinearMap.ker ψ = LinearMap.range φ) (n : ℕ)
+    (h : HasProjectiveDimensionLT (ModuleCat.of A (LinearMap.range φ)) n) :
+    ∃ N : F →ₗ[A] F, (∀ x, φ (N x) = φ x) ∧ ∀ x, N (ψ x) = 0 := by
+  have h' := (core n φ ψ h1 h2 (hasProjectiveDimensionLT_of_ge _ n (n + 1) (by omega))).1
+  have h3 : Projective (ModuleCat.of A (LinearMap.range φ)) :=
+    projective_iff_hasProjectiveDimensionLT_one.2 h'
+  have h4 : Module.Projective A (LinearMap.range φ) := (IsProjective.iff_projective _).2 h3
+  obtain ⟨s, hs⟩ := Module.projective_lifting_property φ.rangeRestrict LinearMap.id
+    φ.surjective_rangeRestrict
+  refine ⟨s ∘ₗ φ.rangeRestrict, fun x => ?_, fun x => ?_⟩
+  · exact congrArg Subtype.val (LinearMap.congr_fun hs (φ.rangeRestrict x))
+  · have : φ.rangeRestrict (ψ x) = 0 := by
+      apply Subtype.ext
+      have : ψ x ∈ LinearMap.ker φ := h1 ▸ ⟨x, rfl⟩
+      exact this
+    rw [LinearMap.comp_apply, this, map_zero]
 
-lemma infinite_pd (f g : F →ₗ[R] F) (hfg : LinearMap.ker f = LinearMap.range g)
-    (hgf : LinearMap.ker g = LinearMap.range f)
-    (hF : Module.Projective R F) (hF' : Projective (ModuleCat.of R F))
-    (hf : ¬ Projective (ModuleCat.of R (LinearMap.range f)))
-    (hg : ¬ Projective (ModuleCat.of R (LinearMap.range g))) (n : ℕ) :
-    ¬ HasProjectiveDimensionLT (ModuleCat.of R (LinearMap.range f)) n := by
-  have key : ∀ m : ℕ,
-      ¬ HasProjectiveDimensionLT (ModuleCat.of R (LinearMap.range f)) (m + 1) ∧
-      ¬ HasProjectiveDimensionLT (ModuleCat.of R (LinearMap.range g)) (m + 1) := by
-    intro m
-    induction m with
-    | zero =>
-      exact ⟨fun h => hf ((projective_iff_hasProjectiveDimensionLT_one).2 h),
-        fun h => hg ((projective_iff_hasProjectiveDimensionLT_one).2 h)⟩
-    | succ m ih =>
-      exact ⟨fun h => ih.2 (ses f g hfg hF hF' m h), fun h => ih.1 (ses g f hgf hF hF' m h)⟩
-  intro h
-  have : HasProjectiveDimensionLT (ModuleCat.of R (LinearMap.range f)) (n + 1) :=
-    hasProjectiveDimensionLT_of_ge _ n (n + 1) (by omega)
-  exact (key n).1 this
+theorem fat (k : Type) [Field k] (r : ℕ) (hr : 2 ≤ r) :
+    ∃ I : Ideal (OMA.S_mo_381274.Fat k r), I.FG ∧
+        ∀ n : ℕ, ¬ HasProjectiveDimensionLT (ModuleCat.of (OMA.S_mo_381274.Fat k r) I) n := by
+  obtain ⟨s, rfl⟩ : ∃ s, r = s + 2 := ⟨r - 2, by omega⟩
+  let A := OMA.S_mo_381274.Fat k (s + 2)
+  let q : Polynomial k := Polynomial.X ^ (s + 2)
+  let u : A := AdjoinRoot.mk q Polynomial.X
+  have hz : u ^ (s + 2) = 0 := by
+    change (AdjoinRoot.mk q Polynomial.X) ^ (s + 2) = 0
+    rw [← map_pow]
+    exact AdjoinRoot.mk_self
+  have key : ∀ (i j : ℕ), i + j = s + 2 → LinearMap.ker (LinearMap.mulLeft A (u ^ i)) =
+      LinearMap.range (LinearMap.mulLeft A (u ^ j)) := by
+    intro i j hij
+    ext a
+    simp only [LinearMap.mem_ker, LinearMap.mem_range, LinearMap.mulLeft_apply]
+    constructor
+    · intro h
+      obtain ⟨p, rfl⟩ := AdjoinRoot.mk_surjective a
+      change (AdjoinRoot.mk q Polynomial.X) ^ i * _ = 0 at h
+      rw [← map_pow, ← map_mul, AdjoinRoot.mk_eq_zero] at h
+      obtain ⟨c, hc⟩ := h
+      refine ⟨AdjoinRoot.mk q c, ?_⟩
+      change (AdjoinRoot.mk q Polynomial.X) ^ j * _ = _
+      rw [← map_pow, ← map_mul]
+      congr 1
+      apply mul_left_cancel₀ (pow_ne_zero i (Polynomial.X_ne_zero (R := k)))
+      rw [hc, ← mul_assoc, ← pow_add, hij]
+    · rintro ⟨y, rfl⟩
+      rw [← mul_assoc, ← pow_add, hij, hz, zero_mul]
+  refine ⟨LinearMap.range (LinearMap.mulLeft A (u ^ (s + 1))), ?_, fun n hn => ?_⟩
+  · rw [LinearMap.range_eq_map]
+    exact Submodule.FG.map _ Module.Finite.fg_top
+  · obtain ⟨N, h1, h2⟩ := split (LinearMap.mulLeft A (u ^ (s + 1))) (LinearMap.mulLeft A (u ^ 1))
+      (key _ _ rfl) (key _ _ (by omega)) n hn
+    have h3 := h2 1
+    have h4 := h1 1
+    simp only [LinearMap.mulLeft_apply, mul_one, pow_one] at h3 h4
+    have h5 : u * N 1 = 0 := by
+      rw [← smul_eq_mul, ← map_smul, smul_eq_mul, mul_one, h3]
+    have h7 : u ^ (s + 1) = 0 := by
+      calc u ^ (s + 1) = u ^ (s + 1) * N 1 := h4.symm
+        _ = u ^ s * (u * N 1) := by ring
+        _ = 0 := by rw [h5, mul_zero]
+    have h6 : AdjoinRoot.mk q (Polynomial.X ^ (s + 1)) = 0 := by
+      rw [map_pow]; exact h7
+    rw [AdjoinRoot.mk_eq_zero] at h6
+    have := (pow_dvd_pow_iff (Polynomial.X_ne_zero (R := k)) Polynomial.not_isUnit_X).1 h6
+    omega
 
-/-- If the image of `f` is projective, the kernel of `f` is a retract of the free module. -/
-lemma retraction (f : F →ₗ[R] F) (hF : Module.Projective R F)
-    (h : Projective (ModuleCat.of R (LinearMap.range f))) :
-    ∃ P : F →ₗ[R] F, (∀ v, f (P v) = 0) ∧ (∀ v, f v = 0 → P v = v) := by
-  have : Module.Projective R (LinearMap.range f) :=
-    (IsProjective.iff_projective (LinearMap.range f)).2 h
-  obtain ⟨s, hs⟩ := Module.projective_lifting_property f.rangeRestrict LinearMap.id
-    f.surjective_rangeRestrict
-  refine ⟨LinearMap.id - s.comp f.rangeRestrict, ?_, ?_⟩
-  · intro v
-    have h1 := congrArg Subtype.val (LinearMap.congr_fun hs (f.rangeRestrict v))
-    simp only [LinearMap.comp_apply, LinearMap.id_apply, LinearMap.codRestrict_apply] at h1
-    simp only [LinearMap.sub_apply, LinearMap.id_apply, LinearMap.comp_apply, map_sub]
-    rw [h1, sub_self]
-  · intro v hv
-    have h1 : f.rangeRestrict v = 0 := Subtype.ext hv
-    simp only [LinearMap.sub_apply, LinearMap.id_apply, LinearMap.comp_apply, h1, map_zero,
-      sub_zero]
+/-- The matrix with rows (z, c x), (c y, z). -/
+noncomputable def mat (k : Type) [Field k] (c : MvPolynomial (Fin 2) k) :
+    (Fin 2 → OMA.S_mo_381274.Cone k) →ₗ[OMA.S_mo_381274.Cone k]
+      (Fin 2 → OMA.S_mo_381274.Cone k) :=
+  Matrix.toLin' !![⟨0, 1⟩, ⟨c * X 0, 0⟩; ⟨c * X 1, 0⟩, ⟨0, 1⟩]
 
-end general
+theorem mat0 (k : Type) [Field k] (c : MvPolynomial (Fin 2) k) (v) :
+    mat k c v 0 = ⟨0, 1⟩ * v 0 + ⟨c * X 0, 0⟩ * v 1 := by
+  simp [mat, Matrix.toLin'_apply, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
 
-section cone
+theorem mat1 (k : Type) [Field k] (c : MvPolynomial (Fin 2) k) (v) :
+    mat k c v 1 = ⟨c * X 1, 0⟩ * v 0 + ⟨0, 1⟩ * v 1 := by
+  simp [mat, Matrix.toLin'_apply, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
 
-variable (k : Type) [Field k]
-
-noncomputable def xx : Cone k := ⟨X 0, 0⟩
-noncomputable def yy : Cone k := ⟨X 1, 0⟩
-noncomputable def zz : Cone k := ⟨0, 1⟩
-
-noncomputable def mA : (Fin 2 → Cone k) →ₗ[Cone k] (Fin 2 → Cone k) :=
-  Matrix.mulVecLin !![xx k, zz k; zz k, yy k]
-
-noncomputable def mB : (Fin 2 → Cone k) →ₗ[Cone k] (Fin 2 → Cone k) :=
-  Matrix.mulVecLin !![yy k, -zz k; -zz k, xx k]
-
-lemma mA_apply (v : Fin 2 → Cone k) :
-    mA k v = ![xx k * v 0 + zz k * v 1, zz k * v 0 + yy k * v 1] := by
-  ext i : 1
-  fin_cases i <;> simp [mA, Matrix.mulVec, dotProduct, Fin.sum_univ_two]
-
-lemma mB_apply (v : Fin 2 → Cone k) :
-    mB k v = ![yy k * v 0 - zz k * v 1, -(zz k * v 0) + xx k * v 1] := by
-  ext i : 1
-  fin_cases i <;> simp [mB, Matrix.mulVec, dotProduct, Fin.sum_univ_two, sub_eq_add_neg]
-
-lemma zz_sq : zz k * zz k = xx k * yy k := by
-  apply QuadraticAlgebra.ext <;> simp [zz, xx, yy]
-
-lemma two_eq (w : Fin 2 → Cone k) : w = 0 ↔ w 0 = 0 ∧ w 1 = 0 := by
+theorem matker (k : Type) [Field k] (c : MvPolynomial (Fin 2) k) (hc : c * c = 1) :
+    LinearMap.ker (mat k c) = LinearMap.range (mat k (-c)) := by
+  ext v
+  rw [LinearMap.mem_ker, LinearMap.mem_range]
   constructor
-  · rintro rfl; simp
-  · rintro ⟨h0, h1⟩
-    ext i : 1
-    fin_cases i <;> simpa
+  · intro h
+    have h0 := congrFun h 0
+    rw [mat0] at h0
+    have e1 := congrArg QuadraticAlgebra.re h0
+    have e2 := congrArg QuadraticAlgebra.im h0
+    simp at e1 e2
+    have e3 : X 1 * (v 0).im + c * (v 1).re = 0 := by
+      apply mul_left_cancel₀ (X_ne_zero (R := k) (0 : Fin 2))
+      linear_combination e1
+    refine ⟨![⟨(v 0).im, 0⟩, ⟨(v 1).im, 0⟩], ?_⟩
+    funext i
+    fin_cases i
+    · change mat k (-c) _ 0 = v 0
+      rw [mat0]
+      ext1
+      · simp; linear_combination -e2
+      · simp
+    · change mat k (-c) _ 1 = v 1
+      rw [mat1]
+      ext1
+      · simp; linear_combination (-c) * e3 + (v 1).re * hc
+      · simp
+  · rintro ⟨w, rfl⟩
+    funext i
+    fin_cases i
+    · change mat k c _ 0 = 0
+      rw [mat0, mat0, mat1]
+      ext1
+      · simp; linear_combination (-(X 0 * X 1 * (w 0).re)) * hc
+      · simp; linear_combination (-(X 0 * X 1 * (w 0).im)) * hc
+    · change mat k c _ 1 = 0
+      rw [mat1, mat0, mat1]
+      ext1
+      · simp; linear_combination (-(X 0 * X 1 * (w 1).re)) * hc
+      · simp; linear_combination (-(X 0 * X 1 * (w 1).im)) * hc
 
-lemma AB (v : Fin 2 → Cone k) : mA k (mB k v) = 0 := by
-  rw [two_eq]
-  simp only [mA_apply, mB_apply, Matrix.cons_val_zero, Matrix.cons_val_one]
-  constructor
-  · linear_combination (-(v 0)) * zz_sq k
-  · linear_combination (-(v 1)) * zz_sq k
+theorem cone (k : Type) [Field k] :
+    ∃ M : Submodule (OMA.S_mo_381274.Cone k) (Fin 2 → OMA.S_mo_381274.Cone k), M.FG ∧
+        ∀ n : ℕ, ¬ HasProjectiveDimensionLT (ModuleCat.of (OMA.S_mo_381274.Cone k) M) n := by
+  refine ⟨LinearMap.range (mat k 1), ?_, fun n hn => ?_⟩
+  · rw [LinearMap.range_eq_map]
+    exact Submodule.FG.map _ Module.Finite.fg_top
+  · obtain ⟨N, h1, h2⟩ := split (mat k 1) (mat k (-1)) (matker k 1 (by ring))
+      (by simpa using matker k (-1) (by ring)) n hn
+    have h3 := congrFun (h1 (Pi.single 0 1)) 0
+    have h4 := congrFun (h2 (Pi.single 0 1)) 0
+    have h5 : mat k (-1) (Pi.single 0 1) = (⟨0, 1⟩ : OMA.S_mo_381274.Cone k) • Pi.single 0 1
+        + (⟨-X 1, 0⟩ : OMA.S_mo_381274.Cone k) • Pi.single 1 1 := by
+      funext i
+      fin_cases i
+      · change mat k (-1) _ 0 = _
+        rw [mat0]; simp
+      · change mat k (-1) _ 1 = _
+        rw [mat1]; simp
+    rw [h5, map_add, map_smul, map_smul] at h4
+    rw [mat0, mat0] at h3
+    have e3 := congrArg QuadraticAlgebra.im h3
+    have e4 := congrArg QuadraticAlgebra.im h4
+    simp at e3 e4
+    have e3' := congrArg (MvPolynomial.eval (fun _ => (0 : k))) e3
+    have e4' := congrArg (MvPolynomial.eval (fun _ => (0 : k))) e4
+    simp only [map_add, map_mul, map_neg, map_one, map_zero, eval_X, zero_mul, neg_zero,
+      add_zero] at e3' e4'
+    rw [e4'] at e3'
+    exact zero_ne_one e3'
 
-lemma BA (v : Fin 2 → Cone k) : mB k (mA k v) = 0 := by
-  rw [two_eq]
-  simp only [mA_apply, mB_apply, Matrix.cons_val_zero, Matrix.cons_val_one]
-  constructor
-  · linear_combination (-(v 0)) * zz_sq k
-  · linear_combination (-(v 1)) * zz_sq k
+theorem cX {k : Type} [Field k] (p : MvPolynomial (Fin 2) k) (m) :
+    coeff m (p * (X 0 * X 1)) = if Finsupp.single 0 1 + Finsupp.single 1 1 ≤ m then
+      coeff (m - (Finsupp.single 0 1 + Finsupp.single 1 1)) p else 0 := by
+  have : (X 0 * X 1 : MvPolynomial (Fin 2) k) =
+      monomial (Finsupp.single 0 1 + Finsupp.single 1 1) 1 := by
+    simp [X, monomial_mul]
+  rw [this, coeff_mul_monomial']
+  simp
 
-lemma key_solve (a b : Cone k) (h1 : xx k * a + zz k * b = 0) :
-    a.re = -(X 1 * b.im) ∧ b.re = -(X 0 * a.im) := by
-  have hr := congrArg QuadraticAlgebra.re h1
-  have hi := congrArg QuadraticAlgebra.im h1
-  simp [xx, zz] at hr hi
-  have hX : (X 0 : MvPolynomial (Fin 2) k) ≠ 0 := X_ne_zero 0
-  constructor
-  · have : X 0 * (a.re + X 1 * b.im) = 0 := by linear_combination hr
-    exact eq_neg_of_add_eq_zero_left ((mul_eq_zero.1 this).resolve_left hX)
-  · linear_combination hi
-
-lemma kerA : LinearMap.ker (mA k) = LinearMap.range (mB k) := by
-  apply le_antisymm
-  · intro v hv
-    rw [LinearMap.mem_ker, two_eq] at hv
-    simp only [mA_apply, Matrix.cons_val_zero, Matrix.cons_val_one] at hv
-    obtain ⟨ha, hb⟩ := key_solve k _ _ hv.1
-    refine ⟨![⟨-(v 1).im, 0⟩, ⟨-(v 0).im, 0⟩], ?_⟩
-    rw [mB_apply]
-    ext i : 1
-    fin_cases i <;> apply QuadraticAlgebra.ext <;>
-      simp [xx, yy, zz, ha, hb]
-  · rintro _ ⟨v, rfl⟩
-    exact AB k v
-
-lemma kerB : LinearMap.ker (mB k) = LinearMap.range (mA k) := by
-  apply le_antisymm
-  · intro v hv
-    rw [LinearMap.mem_ker, two_eq] at hv
-    simp only [mB_apply, Matrix.cons_val_zero, Matrix.cons_val_one] at hv
-    have h2 : xx k * v 1 + zz k * (-(v 0)) = 0 := by linear_combination hv.2
-    obtain ⟨ha, hb⟩ := key_solve k _ _ h2
-    have hb' : (v 0).re = X 0 * (v 1).im := by
-      have := congrArg Neg.neg hb
-      simpa using this
-    have ha' : (v 1).re = X 1 * (v 0).im := by simpa using ha
-    refine ⟨![⟨(v 1).im, 0⟩, ⟨(v 0).im, 0⟩], ?_⟩
-    rw [mA_apply]
-    ext i : 1
-    fin_cases i <;> apply QuadraticAlgebra.ext <;>
-      simp [xx, yy, zz, ha', hb']
-  · rintro _ ⟨v, rfl⟩
-    exact BA k v
-
-/-- The test map to the dual numbers: x, z to 0 and y to eps. -/
-noncomputable def ev : MvPolynomial (Fin 2) k →ₐ[k] DualNumber k :=
-  aeval ![0, DualNumber.eps]
-
-noncomputable def phi : Cone k →+* DualNumber k where
-  toFun c := ev k c.re
+noncomputable def emb (k : Type) [Field k] :
+    OMA.S_mo_381274.Cone k →+* MvPolynomial (Fin 2) k where
+  toFun a := expand 2 a.re + expand 2 a.im * (X 0 * X 1)
   map_one' := by
-    change ev k 1 = 1
-    exact map_one _
-  map_mul' a b := by
-    have h : ev k (X 0 * X 1) = 0 := by simp [ev]
-    simp only [QuadraticAlgebra.re_mul]
-    rw [map_add, map_mul, mul_assoc, map_mul (ev k) (X 0 * X 1), h, zero_mul, add_zero]
-  map_zero' := by
-    change ev k 0 = 0
-    exact map_zero _
-  map_add' a b := by
-    change ev k (a.re + b.re) = ev k a.re + ev k b.re
-    exact map_add _ _ _
-
-lemma phi_x : phi k (xx k) = 0 := by simp [phi, xx, ev]
-lemma phi_y : phi k (yy k) = DualNumber.eps := by simp [phi, yy, ev]
-lemma phi_z : phi k (zz k) = 0 := by simp [phi, zz]
-
-lemma eps_ne : (DualNumber.eps : DualNumber k) ≠ 0 := by
-  intro h
-  have := congrArg TrivSqZeroExt.snd h
-  simp at this
-
-lemma phi_mB (w : Fin 2 → Cone k) (i : Fin 2) :
-    ∃ c, phi k (mB k w i) = DualNumber.eps * c := by
-  rw [mB_apply]
-  fin_cases i
-  · exact ⟨phi k (w 0), by simp [phi_y, phi_z]⟩
-  · exact ⟨0, by simp [phi_x, phi_z]⟩
-
-lemma phi_mA (w : Fin 2 → Cone k) (i : Fin 2) :
-    ∃ c, phi k (mA k w i) = DualNumber.eps * c := by
-  rw [mA_apply]
-  fin_cases i
-  · exact ⟨0, by simp [phi_x, phi_z]⟩
-  · exact ⟨phi k (w 1), by simp [phi_y, phi_z]⟩
-
-lemma not_proj (f g : (Fin 2 → Cone k) →ₗ[Cone k] (Fin 2 → Cone k))
-    (hfg : LinearMap.ker f = LinearMap.range g)
-    (hg : ∀ w i, ∃ c, phi k (g w i) = DualNumber.eps * c)
-    (w : Fin 2 → Cone k) (j : Fin 2) (hw : phi k (g w j) = DualNumber.eps) :
-    ¬ Projective (ModuleCat.of (Cone k) (LinearMap.range f)) := by
-  intro hp
-  obtain ⟨P, hP0, hPid⟩ := retraction f inferInstance hp
-  have hPm : ∀ u i, ∃ c, phi k (P u i) = DualNumber.eps * c := by
-    intro u i
-    have : P u ∈ LinearMap.range g := by rw [← hfg]; exact hP0 u
-    obtain ⟨t, ht⟩ := this
-    rw [← ht]; exact hg t i
-  have hv : f (g w) = 0 := by
-    have : g w ∈ LinearMap.ker f := by rw [hfg]; exact ⟨w, rfl⟩
-    exact this
-  have hdec : g w = ∑ i, g w i • Pi.single i (1 : Cone k) := by
-    conv_lhs => rw [pi_eq_sum_univ' (g w)]
-  have h1 : P (g w) j = ∑ i, g w i * P (Pi.single i 1) j := by
-    conv_lhs => rw [hdec]
-    simp [map_sum, map_smul, Finset.sum_apply]
-  rw [hPid _ hv] at h1
-  have h2 := congrArg (phi k) h1
-  rw [hw, map_sum] at h2
-  have h3 : ∑ i, phi k (g w i * P (Pi.single i 1) j) = 0 := by
-    apply Finset.sum_eq_zero
-    intro i _
-    obtain ⟨c, hc⟩ := hg w i
-    obtain ⟨c', hc'⟩ := hPm (Pi.single i 1) j
-    rw [map_mul, hc, hc', mul_mul_mul_comm, DualNumber.eps_mul_eps, zero_mul]
-  exact eps_ne k (h2.trans h3)
-
-lemma cone_infinite (n : ℕ) :
-    ¬ HasProjectiveDimensionLT (ModuleCat.of (Cone k) (LinearMap.range (mA k))) n := by
-  refine infinite_pd (mA k) (mB k) (kerA k) (kerB k) inferInstance
-    (ModuleCat.projective_of_free (Pi.basisFun (Cone k) (Fin 2))) ?_ ?_ n
-  · refine not_proj k (mA k) (mB k) (kerA k) (phi_mB k) (Pi.single 0 1) 0 ?_
-    rw [mB_apply]; simp [phi_y]
-  · refine not_proj k (mB k) (mA k) (kerB k) (phi_mA k) (Pi.single 1 1) 1 ?_
-    rw [mA_apply]; simp [phi_y]
-
-/-- The inclusion into k[s,t]: x to s^2, y to t^2, z to s t. -/
-noncomputable def emb : Cone k →+* MvPolynomial (Fin 2) k where
-  toFun c := expand 2 c.re + expand 2 c.im * (X 0 * X 1)
-  map_one' := by
-    change expand 2 (1 : MvPolynomial (Fin 2) k) + expand 2 0 * (X 0 * X 1) = 1
+    change expand 2 (1 : MvPolynomial (Fin 2) k) + expand 2 0 * _ = 1
     simp
-  map_mul' a b := by
-    simp only [QuadraticAlgebra.re_mul, QuadraticAlgebra.im_mul, map_add, map_mul,
-      expand_X, zero_mul, add_zero]
-    ring
   map_zero' := by
-    change expand 2 (0 : MvPolynomial (Fin 2) k) + expand 2 0 * (X 0 * X 1) = 0
+    change expand 2 (0 : MvPolynomial (Fin 2) k) + expand 2 0 * _ = 0
     simp
-  map_add' a b := by
-    change expand 2 (a.re + b.re) + expand 2 (a.im + b.im) * (X 0 * X 1) =
-      (expand 2 a.re + expand 2 a.im * (X 0 * X 1)) +
-      (expand 2 b.re + expand 2 b.im * (X 0 * X 1))
-    rw [map_add, map_add]; ring
+  map_add' a b := by simp; ring
+  map_mul' a b := by simp; ring
 
-lemma st_eq : (X 0 * X 1 : MvPolynomial (Fin 2) k) =
-    monomial (Finsupp.single 0 1 + Finsupp.single 1 1) 1 := by
-  rw [X, X, monomial_mul, mul_one]
+theorem emb_apply (k : Type) [Field k] (a : OMA.S_mo_381274.Cone k) :
+  emb k a = expand 2 a.re + expand 2 a.im * (X 0 * X 1) := rfl
 
-lemma coeff_even (p q : MvPolynomial (Fin 2) k) (m : Fin 2 →₀ ℕ) :
-    coeff (2 • m) (expand 2 p + expand 2 q * (X 0 * X 1)) = coeff m p := by
-  rw [coeff_add, coeff_expand_smul 2 two_ne_zero p m, st_eq, coeff_mul_monomial']
-  split
-  · rename_i h
-    have hd : ¬ 2 ∣ (2 • m - (Finsupp.single 0 1 + Finsupp.single 1 1) : Fin 2 →₀ ℕ) 0 := by
-      have h0 := h 0
-      simp [Finsupp.single_apply] at h0 ⊢
-      omega
-    rw [coeff_expand_of_not_dvd q (i := 0) hd, zero_mul, add_zero]
-  · rw [add_zero]
+theorem dv {k : Type} [Field k] (p : MvPolynomial (Fin 2) k) (m) (h : coeff m (expand 2 p) ≠ 0) (i) :
+    2 ∣ m i := by
+  by_contra hi
+  exact h (coeff_expand_of_not_dvd _ hi)
 
-lemma coeff_odd (p q : MvPolynomial (Fin 2) k) (m : Fin 2 →₀ ℕ) :
-    coeff (2 • m + (Finsupp.single 0 1 + Finsupp.single 1 1))
-      (expand 2 p + expand 2 q * (X 0 * X 1)) = coeff m q := by
-  rw [coeff_add, st_eq, coeff_mul_monomial, coeff_expand_smul 2 two_ne_zero q m, mul_one,
-    add_eq_right]
-  refine coeff_expand_of_not_dvd p (i := 0) ?_
-  simp [Finsupp.single_apply]
-
-lemma emb_inj : Function.Injective (emb k) := by
+theorem emb_inj (k : Type) [Field k] : Function.Injective (emb k) := by
   rw [injective_iff_map_eq_zero]
-  intro c hc
-  change expand 2 c.re + expand 2 c.im * (X 0 * X 1) = 0 at hc
-  apply QuadraticAlgebra.ext
-  · apply MvPolynomial.ext
-    intro m
-    have := congrArg (coeff (2 • m)) hc
-    rw [coeff_even, coeff_zero] at this
-    simpa using this
-  · apply MvPolynomial.ext
-    intro m
-    have := congrArg (coeff (2 • m + (Finsupp.single 0 1 + Finsupp.single 1 1))) hc
-    rw [coeff_odd, coeff_zero] at this
-    simpa using this
+  intro a h
+  rw [emb_apply] at h
+  have h1 : a.re = 0 := by
+    ext m
+    have h2 := congrArg (coeff (2 • m)) h
+    rw [coeff_add, coeff_expand_smul _ (by norm_num), cX] at h2
+    split_ifs at h2 with hle
+    · have : coeff (2 • m - (Finsupp.single 0 1 + Finsupp.single 1 1)) (expand 2 a.im) = 0 := by
+        by_contra hne
+        have h3 := dv _ _ hne 0
+        have h4 := hle 0
+        simp at h3 h4
+        omega
+      rw [this] at h2
+      simpa using h2
+    · simpa using h2
+  rw [h1, map_zero, zero_add] at h
+  have h5 := (mul_eq_zero.1 h).resolve_right (mul_ne_zero (X_ne_zero _) (X_ne_zero _))
+  have h6 : a.im = 0 := by
+    ext m
+    have h2 := congrArg (coeff (2 • m)) h5
+    rwa [coeff_expand_smul _ (by norm_num)] at h2
+  ext1
+  · exact h1
+  · exact h6
 
-lemma emb_C (a : k) : emb k ⟨C a, 0⟩ = C a := by simp [emb]
-
-lemma emb_xx : emb k (xx k) = X 0 ^ 2 := by simp [emb, xx]
-lemma emb_yy : emb k (yy k) = X 1 ^ 2 := by simp [emb, yy]
-lemma emb_zz : emb k (zz k) = X 0 * X 1 := by simp [emb, zz]
-
-lemma mono2 (m : Fin 2 →₀ ℕ) (a : k) : monomial m a = C a * X 0 ^ (m 0) * X 1 ^ (m 1) := by
-  rw [monomial_eq, Finsupp.prod_fintype _ _ (fun i => pow_zero _), Fin.prod_univ_two, mul_assoc]
-
-lemma emb_range (p : MvPolynomial (Fin 2) k) :
+theorem emb_range (k : Type) [Field k] (p : MvPolynomial (Fin 2) k) :
     p ∈ Set.range (emb k) ↔ ∀ m ∈ p.support, Even (m 0 + m 1) := by
   constructor
-  · rintro ⟨c, rfl⟩ m hm
-    change m ∈ (expand 2 c.re + expand 2 c.im * (X 0 * X 1)).support at hm
-    generalize c.re = p at hm
-    generalize c.im = q at hm
-    rcases Finset.mem_union.1 (MvPolynomial.support_add hm) with h | h
-    · have hd : ∀ i, 2 ∣ m i := by
-        intro i
-        by_contra hn
-        exact MvPolynomial.mem_support_iff.1 h (coeff_expand_of_not_dvd _ hn)
-      obtain ⟨a, ha⟩ := hd 0
-      obtain ⟨b, hb⟩ := hd 1
-      exact ⟨a + b, by omega⟩
-    · rw [MvPolynomial.mem_support_iff, st_eq, coeff_mul_monomial'] at h
-      split at h
-      · rename_i hle
-        have hd : ∀ i, 2 ∣ (m - (Finsupp.single 0 1 + Finsupp.single 1 1) : Fin 2 →₀ ℕ) i := by
-          intro i
-          by_contra hn
-          exact h (by rw [coeff_expand_of_not_dvd _ hn, zero_mul])
-        have h0 := hle 0
-        have h1 := hle 1
-        obtain ⟨a, ha⟩ := hd 0
-        obtain ⟨b, hb⟩ := hd 1
-        simp [Finsupp.single_apply] at h0 h1 ha hb
-        exact ⟨a + b + 1, by omega⟩
-      · exact absurd rfl h
+  · rintro ⟨a, rfl⟩ m hm
+    rw [mem_support_iff, emb_apply, coeff_add, cX] at hm
+    by_cases h : coeff m (expand 2 a.re) = 0
+    · rw [h, zero_add] at hm
+      split_ifs at hm with hle
+      · have h0 := dv _ _ hm 0
+        have h1 := dv _ _ hm 1
+        have h2 := hle 0
+        have h3 := hle 1
+        simp at h0 h1 h2 h3
+        rw [Nat.even_iff]
+        omega
+      · exact absurd rfl hm
+    · have h0 := dv _ _ h 0
+      have h1 := dv _ _ h 1
+      rw [Nat.even_iff]
+      omega
   · intro h
-    have : p ∈ (emb k).range := by
-      rw [p.as_sum]
-      refine Subring.sum_mem _ (fun m hm => ?_)
-      have hx : (X 0 : MvPolynomial (Fin 2) k) ^ 2 ∈ (emb k).range := ⟨_, emb_xx k⟩
-      have hy : (X 1 : MvPolynomial (Fin 2) k) ^ 2 ∈ (emb k).range := ⟨_, emb_yy k⟩
-      have hz : (X 0 * X 1 : MvPolynomial (Fin 2) k) ∈ (emb k).range := ⟨_, emb_zz k⟩
-      have hc : (C (coeff m p) : MvPolynomial (Fin 2) k) ∈ (emb k).range := ⟨_, emb_C k _⟩
-      rw [mono2]
-      have he := h m hm
-      rcases Nat.even_or_odd (m 0) with ⟨a, ha⟩ | ⟨a, ha⟩
-      · obtain ⟨b, hb⟩ : Even (m 1) := by
-          rw [Nat.even_add] at he; exact he.1 ⟨a, ha⟩
-        have : (C (coeff m p) * X 0 ^ (m 0) * X 1 ^ (m 1) : MvPolynomial (Fin 2) k) =
-            C (coeff m p) * (X 0 ^ 2) ^ a * (X 1 ^ 2) ^ b := by
-          rw [ha, hb, ← pow_mul, ← pow_mul, two_mul, two_mul]
-        rw [this]
-        exact mul_mem (mul_mem hc (pow_mem hx _)) (pow_mem hy _)
-      · obtain ⟨b, hb⟩ : Odd (m 1) := by
-          rw [← Nat.not_even_iff_odd]
-          intro h1
-          rw [Nat.even_add] at he
-          exact (Nat.not_even_iff_odd.2 ⟨a, ha⟩) (he.2 h1)
-        have : (C (coeff m p) * X 0 ^ (m 0) * X 1 ^ (m 1) : MvPolynomial (Fin 2) k) =
-            C (coeff m p) * (X 0 ^ 2) ^ a * (X 1 ^ 2) ^ b * (X 0 * X 1) := by
-          rw [ha, hb, ← pow_mul, ← pow_mul, pow_succ, pow_succ]; ring
-        rw [this]
-        exact mul_mem (mul_mem (mul_mem hc (pow_mem hx _)) (pow_mem hy _)) hz
-    exact this
+    change p ∈ (emb k).range
+    rw [p.as_sum]
+    refine Subring.sum_mem _ fun m hm => ?_
+    have he := h m hm
+    rw [Nat.even_iff] at he
+    let d : Fin 2 →₀ ℕ := Finsupp.equivFunOnFinite.symm (fun i => m i / 2)
+    rcases Nat.mod_two_eq_zero_or_one (m 0) with h0 | h0
+    · refine ⟨⟨monomial d (coeff m p), 0⟩, ?_⟩
+      rw [emb_apply]
+      have : 2 • d = m := by
+        ext i
+        fin_cases i <;> simp [d] <;> omega
+      simp [expand_monomial, this]
+    · refine ⟨⟨0, monomial d (coeff m p)⟩, ?_⟩
+      rw [emb_apply]
+      have : 2 • d + (Finsupp.single 0 1 + Finsupp.single 1 1) = m := by
+        ext i
+        fin_cases i <;> simp [d] <;> omega
+      simp [expand_monomial, X, monomial_mul, this]
 
-end cone
-
-section fat
-
-variable (k : Type) [Field k] (r : ℕ)
-
-noncomputable def uu : Fat k r := AdjoinRoot.root _
-
-lemma uu_pow : uu k r ^ r = 0 := by
-  have h := AdjoinRoot.eval₂_root (Polynomial.X ^ r : Polynomial k)
-  simpa [uu] using h
-
-lemma uu_pow_ne (hr : 2 ≤ r) : uu k r ^ (r - 1) ≠ 0 := by
-  have h : uu k r ^ (r - 1) = AdjoinRoot.mk (Polynomial.X ^ r : Polynomial k)
-      (Polynomial.X ^ (r - 1)) := by
-    rw [map_pow, AdjoinRoot.mk_X, uu]
-  rw [h, Ne, AdjoinRoot.mk_eq_zero, pow_dvd_pow_iff Polynomial.X_ne_zero Polynomial.not_isUnit_X]
-  omega
-
-lemma ker_mul (a b : ℕ) (hab : a + b = r) :
-    LinearMap.ker (LinearMap.mulLeft (Fat k r) (uu k r ^ a)) =
-      LinearMap.range (LinearMap.mulLeft (Fat k r) (uu k r ^ b)) := by
-  apply le_antisymm
-  · intro v hv
-    obtain ⟨p, rfl⟩ := AdjoinRoot.mk_surjective v
-    have h : AdjoinRoot.mk (Polynomial.X ^ r : Polynomial k) (Polynomial.X ^ a * p) = 0 := by
-      rw [map_mul, map_pow, AdjoinRoot.mk_X]
-      exact hv
-    rw [AdjoinRoot.mk_eq_zero, ← hab, pow_add,
-      mul_dvd_mul_iff_left (pow_ne_zero a Polynomial.X_ne_zero)] at h
-    obtain ⟨q, hq⟩ := h
-    refine ⟨AdjoinRoot.mk _ q, ?_⟩
-    rw [hq, map_mul, map_pow, AdjoinRoot.mk_X, LinearMap.mulLeft_apply, uu]
-  · rintro _ ⟨v, rfl⟩
-    rw [LinearMap.mem_ker, LinearMap.mulLeft_apply, LinearMap.mulLeft_apply, ← mul_assoc,
-      ← pow_add, hab, uu_pow, zero_mul]
-
-lemma fat_not_proj (a b : ℕ) (hab : a + b = r) (ha : 1 ≤ a) (hb : 1 ≤ b) (hr : 2 ≤ r) :
-    ¬ Projective (ModuleCat.of (Fat k r)
-      (LinearMap.range (LinearMap.mulLeft (Fat k r) (uu k r ^ a)))) := by
-  intro hp
-  obtain ⟨P, hP0, hPid⟩ := retraction _ inferInstance hp
-  have h1 : P 1 ∈ LinearMap.range (LinearMap.mulLeft (Fat k r) (uu k r ^ b)) := by
-    rw [← ker_mul k r a b hab]; exact hP0 1
-  obtain ⟨c, hc⟩ := h1
-  rw [LinearMap.mulLeft_apply] at hc
-  have h2 : LinearMap.mulLeft (Fat k r) (uu k r ^ a) (uu k r ^ b) = 0 := by
-    rw [LinearMap.mulLeft_apply, ← pow_add, hab, uu_pow]
-  have h3 := hPid _ h2
-  have h4 : P (uu k r ^ b) = uu k r ^ b * P 1 := by
-    rw [← smul_eq_mul, ← map_smul, smul_eq_mul, mul_one]
-  rw [h4, ← hc] at h3
-  have hnil : IsNilpotent (uu k r ^ b * c) :=
-    Commute.isNilpotent_mul_right (Commute.all _ _)
-      (IsNilpotent.pow_of_pos ⟨r, uu_pow k r⟩ (by omega))
-  have hunit : IsUnit (1 - uu k r ^ b * c) := hnil.isUnit_one_sub
-  have h5 : uu k r ^ b * (1 - uu k r ^ b * c) = 0 := by
-    rw [mul_sub, mul_one, h3, sub_self]
-  have h6 : uu k r ^ b = 0 := (hunit.mul_left_eq_zero).1 h5
-  apply uu_pow_ne k r hr
-  have : r - 1 = b + (r - 1 - b) := by omega
-  rw [this, pow_add, h6, zero_mul]
-
-lemma fat_infinite (hr : 2 ≤ r) (n : ℕ) :
-    ¬ HasProjectiveDimensionLT (ModuleCat.of (Fat k r)
-      (LinearMap.range (LinearMap.mulLeft (Fat k r) (uu k r ^ 1)))) n :=
-  infinite_pd _ (LinearMap.mulLeft (Fat k r) (uu k r ^ (r - 1)))
-    (ker_mul k r 1 (r - 1) (by omega)) (ker_mul k r (r - 1) 1 (by omega)) inferInstance
-    (ModuleCat.projective_of_free (Module.Basis.singleton Unit (Fat k r)))
-    (fat_not_proj k r 1 (r - 1) (by omega) le_rfl (by omega) hr)
-    (fat_not_proj k r (r - 1) 1 (by omega) (by omega) le_rfl hr) n
-
-end fat
-
-end OMA.S_mo_381274
+end OMA_Helpers
 
 theorem OMA.solution : type_of% @OMA.S_mo_381274.main := by
-  refine ⟨fun k _ => ⟨⟨OMA.S_mo_381274.emb k, OMA.S_mo_381274.emb_inj k,
-      OMA.S_mo_381274.emb_range k⟩,
-    LinearMap.range (OMA.S_mo_381274.mA k), ?_, OMA.S_mo_381274.cone_infinite k⟩,
-    fun k _ r hr => ⟨LinearMap.range (LinearMap.mulLeft (OMA.S_mo_381274.Fat k r)
-      (OMA.S_mo_381274.uu k r ^ 1)), ?_, OMA.S_mo_381274.fat_infinite k r hr⟩⟩
-  · rw [LinearMap.range_eq_map]
-    exact Submodule.FG.map _ Module.Finite.fg_top
-  · rw [LinearMap.range_eq_map]
-    exact Submodule.FG.map _ Module.Finite.fg_top
+  exact ⟨fun k _ => ⟨⟨OMA_Helpers.emb k, OMA_Helpers.emb_inj k, OMA_Helpers.emb_range k⟩,
+    OMA_Helpers.cone k⟩, fun k _ r hr => OMA_Helpers.fat k r hr⟩

@@ -1,256 +1,203 @@
 import OMAStatements.S_mo_514007
+import Mathlib
 
-/-!
-# Proof: the tree coding of hereditarily countable sets
-
-Source: https://mathoverflow.net/questions/514007
-Credit: @Kay0k1
--/
-
+namespace OMA_Helpers
 open OMA.S_mo_514007
 
-private def sub (T : Set (List ℕ)) (σ : List ℕ) : Set (List ℕ) := {ρ | σ ++ ρ ∈ T}
+lemma range_map_succ (f : ℕ → ℕ) (n : ℕ) :
+    (List.range (n+1)).map f = f 0 :: (List.range n).map (fun k => f (k+1)) := by
+  rw [List.range_succ_eq_map]
+  simp [Function.comp_def]
 
-private lemma sub_nil (T : Set (List ℕ)) : sub T [] = T := by ext; simp [sub]
-
-private lemma child_sub (T : Set (List ℕ)) (σ : List ℕ) (a : ℕ) :
-    child (sub T σ) a = sub T (σ ++ [a]) := by
-  ext; simp [sub, child]
-
-private lemma sub_wf {T : Set (List ℕ)} (h : IsWfTree T) {σ : List ℕ} (hσ : σ ∈ T) :
-    IsWfTree (sub T σ) := by
-  obtain ⟨_, hpre, hnb⟩ := h
-  refine ⟨by simpa [sub] using hσ, ?_, ?_⟩
-  · intro τ a ha
-    simp only [sub, Set.mem_ofPred_eq, ← List.append_assoc] at ha ⊢
-    exact hpre _ _ ha
-  · rintro ⟨f, hf⟩
-    apply hnb
-    let g : ℕ → ℕ := fun n => if h : n < σ.length then σ[n] else f (n - σ.length)
-    refine ⟨g, fun n => ?_⟩
-    have hg : (List.range (σ.length + n)).map g = σ ++ (List.range n).map f := by
-      rw [List.range_add, List.map_append, List.map_map]
-      congr 1
-      · apply List.ext_getElem (by simp)
-        intro i h1 h2
-        simp [g, h2]
-      · apply List.map_congr_left
-        intro i _
-        simp [g]
-    have big : ∀ k, (List.range (n + k)).map g ∈ T → (List.range n).map g ∈ T := by
-      intro k
-      induction k with
-      | zero => exact id
-      | succ k ih =>
-        intro hk
-        rw [← add_assoc, List.range_succ, List.map_append] at hk
-        exact ih (hpre _ _ hk)
-    refine big σ.length ?_
-    rw [add_comm, hg]
-    exact hf n
-
-private def Sm (S T : Set (List ℕ)) : Prop := IsWfTree T ∧ ∃ a, [a] ∈ T ∧ S = child T a
-
-private lemma rel_wf : WellFounded Sm := by
-  rw [wellFounded_iff_isEmpty_descending_chain]
-  refine ⟨fun ⟨f, hf⟩ => ?_⟩
-  choose hw a ha he using hf
-  have key : ∀ n, f n = sub (f 0) ((List.range n).map a) := by
-    intro n
-    induction n with
-    | zero => simp [sub_nil]
-    | succ n ih =>
-      rw [he n, List.range_succ, List.map_append, List.map_singleton, ← child_sub, ← ih]
-  refine (hw 0).2.2 ⟨a, fun n => ?_⟩
-  cases n with
-  | zero => simpa using (hw 0).1
-  | succ n =>
-    have := ha n
-    rw [key n] at this
-    simpa [sub, List.range_succ] using this
-
-private noncomputable def code : Set (List ℕ) → ZFSet.{0} :=
-  rel_wf.fix fun T ih =>
-    ZFSet.range (fun a : {a : ℕ // IsWfTree T ∧ [a] ∈ T} =>
-      ih (child T a.1) ⟨a.2.1, a.1, a.2.2, rfl⟩)
-
-private lemma code_eq (T : Set (List ℕ)) :
-    code T = ZFSet.range (fun a : {a : ℕ // IsWfTree T ∧ [a] ∈ T} => code (child T a.1)) := by
-  conv_lhs => rw [code, WellFounded.fix_eq]
-  rfl
-
-private lemma code_coding : IsCoding code := by
-  intro T hT y
-  rw [code_eq, ZFSet.mem_range]
-  constructor
-  · rintro ⟨⟨a, _, ha⟩, h⟩; exact ⟨a, ha, h⟩
-  · rintro ⟨a, ha, h⟩; exact ⟨⟨a, hT, ha⟩, h⟩
-
-private lemma child_wf {T : Set (List ℕ)} (h : IsWfTree T) {a : ℕ} (ha : [a] ∈ T) :
+lemma child_wf {T : Set (List ℕ)} (h : IsWfTree T) {a : ℕ} (ha : [a] ∈ T) :
     IsWfTree (child T a) := by
-  have := sub_wf h ha
-  have e : child T a = sub T [a] := by
-    conv_lhs => rw [← sub_nil T]
-    rw [child_sub, List.nil_append]
-  rwa [e]
+  refine ⟨ha, fun σ b hb => h.2.1 (a :: σ) b hb, ?_⟩
+  rintro ⟨f, hf⟩
+  refine h.2.2 ⟨fun n => Nat.casesOn n a f, fun n => ?_⟩
+  cases n with
+  | zero => simpa using h.1
+  | succ n => rw [range_map_succ]; exact hf n
 
-private lemma unique (v w : Set (List ℕ) → ZFSet.{0}) (hv : IsCoding v) (hw : IsCoding w) :
-    ∀ T, IsWfTree T → v T = w T := by
+def rel (S T : Set (List ℕ)) : Prop := IsWfTree T ∧ ∃ a, [a] ∈ T ∧ S = child T a
+
+lemma chain_mem (g : ℕ → Set (List ℕ)) (f : ℕ → ℕ) (h0 : ∀ n, [] ∈ g n)
+    (hg : ∀ n, g (n+1) = child (g n) (f n)) :
+    ∀ n k, (List.range n).map (fun i => f (k + i)) ∈ g k := by
+  intro n
+  induction n with
+  | zero => intro k; simpa using h0 k
+  | succ n ih =>
+    intro k
+    rw [range_map_succ]
+    have := ih (k+1)
+    rw [hg k] at this
+    have e : (fun i => f (k + 1 + i)) = (fun i => f (k + (i + 1))) := by
+      funext i; congr 1; omega
+    rw [e] at this
+    exact this
+
+lemma rel_wf : WellFounded rel := by
+  rw [wellFounded_iff_isEmpty_descending_chain]
+  refine ⟨fun ⟨g, hg⟩ => ?_⟩
+  choose hw f hf hc using hg
+  refine (hw 0).2.2 ⟨f, fun n => ?_⟩
+  simpa using chain_mem g f (fun n => (hw n).1) hc n 0
+
+lemma tree_ind {P : Set (List ℕ) → Prop}
+    (h : ∀ T, IsWfTree T → (∀ a, [a] ∈ T → P (child T a)) → P T) :
+    ∀ T, IsWfTree T → P T := by
   intro T
   induction T using rel_wf.induction with
-  | _ T ih =>
-    intro hT
-    ext y
-    rw [hv T hT, hw T hT]
-    refine exists_congr fun a => and_congr_right fun ha => ?_
-    rw [ih (child T a) ⟨hT, a, ha, rfl⟩ (child_wf hT ha)]
+  | _ T ih => exact fun hT => h T hT fun a ha => ih _ ⟨hT, a, ha, rfl⟩ (child_wf hT ha)
 
-private lemma mem_sub (v : Set (List ℕ) → ZFSet.{0}) (hv : IsCoding v) {T : Set (List ℕ)}
-    (hT : IsWfTree T) {σ : List ℕ} (hσ : σ ∈ T) (y : ZFSet.{0}) :
-    y ∈ v (sub T σ) ↔ ∃ a, σ ++ [a] ∈ T ∧ v (sub T (σ ++ [a])) = y := by
-  rw [hv _ (sub_wf hT hσ)]
-  refine exists_congr fun a => ?_
-  rw [child_sub]
-  rfl
+lemma exists_coding : ∃ v, IsCoding v := by
+  refine ⟨rel_wf.fix fun T v => ZFSet.range
+    (fun a : {a : ℕ // IsWfTree T ∧ [a] ∈ T} => v (child T a.1) ⟨a.2.1, a.1, a.2.2, rfl⟩), ?_⟩
+  intro T hT y
+  rw [WellFounded.fix_eq, ZFSet.mem_range]
+  constructor
+  · rintro ⟨⟨a, h1, h2⟩, rfl⟩
+    exact ⟨a, h2, rfl⟩
+  · rintro ⟨a, h2, rfl⟩
+    exact ⟨⟨a, hT, h2⟩, rfl⟩
 
-private lemma surj (v : Set (List ℕ) → ZFSet.{0}) (hv : IsCoding v) (x : ZFSet.{0}) :
+lemma coding_unique {v w} (hv : IsCoding v) (hw : IsCoding w) :
+    ∀ T, IsWfTree T → v T = w T := by
+  refine tree_ind fun T hT ih => ?_
+  ext y
+  rw [hv T hT, hw T hT]
+  exact exists_congr fun a => and_congr_right fun ha => by rw [ih a ha]
+
+def glue (P : Set ℕ) (U : ℕ → Set (List ℕ)) : Set (List ℕ) :=
+  {σ | σ = [] ∨ ∃ a ∈ P, ∃ τ ∈ U a, σ = a :: τ}
+
+lemma cons_mem_glue {P U a τ} : a :: τ ∈ glue P U ↔ a ∈ P ∧ τ ∈ U a := by
+  simp [glue]
+
+lemma glue_wf {P : Set ℕ} {U : ℕ → Set (List ℕ)} (h : ∀ a ∈ P, IsWfTree (U a)) :
+    IsWfTree (glue P U) := by
+  refine ⟨Or.inl rfl, ?_, ?_⟩
+  · intro σ b hb
+    cases σ with
+    | nil => exact Or.inl rfl
+    | cons a σ =>
+      rw [List.cons_append, cons_mem_glue] at hb
+      exact cons_mem_glue.2 ⟨hb.1, (h a hb.1).2.1 σ b hb.2⟩
+  · rintro ⟨f, hf⟩
+    have h1 : ∀ n, f 0 ∈ P ∧ (List.range n).map (fun k => f (k+1)) ∈ U (f 0) := by
+      intro n
+      have := hf (n+1)
+      rwa [range_map_succ, cons_mem_glue] at this
+    exact (h _ (h1 0).1).2.2 ⟨_, fun n => (h1 n).2⟩
+
+lemma child_glue {P : Set ℕ} {U : ℕ → Set (List ℕ)} {a} (ha : a ∈ P) :
+    child (glue P U) a = U a := by
+  ext σ
+  exact cons_mem_glue.trans (and_iff_right ha)
+
+lemma hc_of_tree {v} (hv : IsCoding v) {T} (hT : IsWfTree T) :
+    HereditarilyCountable (v T) := by
+  intro y hy
+  have : ∃ S, IsWfTree S ∧ v S = y := by
+    induction hy using Relation.ReflTransGen.head_induction_on with
+    | refl => exact ⟨T, hT, rfl⟩
+    | head hab _ ih =>
+      obtain ⟨S, hS, rfl⟩ := ih
+      obtain ⟨a, ha, rfl⟩ := (hv S hS _).1 hab
+      exact ⟨_, child_wf hS ha, rfl⟩
+  obtain ⟨S, hS, rfl⟩ := this
+  refine (Set.countable_range fun a => v (child S a)).mono ?_
+  intro z hz
+  obtain ⟨a, _, rfl⟩ := (hv S hS _).1 hz
+  exact ⟨a, rfl⟩
+
+lemma tree_of_hc {v} (hv : IsCoding v) (x : ZFSet.{0}) :
     HereditarilyCountable x → ∃ T, IsWfTree T ∧ v T = x := by
   induction x using ZFSet.inductionOn with
   | _ x ih =>
     intro hx
-    have hc : {z : ZFSet.{0} | z ∈ x}.Countable := hx x .refl
-    by_cases hne : {z : ZFSet.{0} | z ∈ x}.Nonempty
-    · obtain ⟨e, he⟩ := hc.exists_eq_range hne
-      have hmem : ∀ n, e n ∈ x := by
-        intro n
-        have : e n ∈ Set.range e := ⟨n, rfl⟩
-        rw [← he] at this
-        exact this
-      have hsub : ∀ n, ∃ T, IsWfTree T ∧ v T = e n := fun n =>
-        ih (e n) (hmem n) fun y hy => hx y (hy.tail (hmem n))
-      choose S hS hSv using hsub
-      let T : Set (List ℕ) := {σ | σ = [] ∨ ∃ n ρ, σ = n :: ρ ∧ ρ ∈ S n}
-      have hcons : ∀ n ρ, n :: ρ ∈ T ↔ ρ ∈ S n := by
-        intro n ρ
-        constructor
-        · rintro (h | ⟨m, τ, h, hτ⟩)
-          · exact absurd h (by simp)
-          · obtain ⟨rfl, rfl⟩ := List.cons.inj h
-            exact hτ
-        · intro h; exact Or.inr ⟨n, ρ, rfl, h⟩
-      have hT : IsWfTree T := by
-        refine ⟨Or.inl rfl, ?_, ?_⟩
-        · intro σ a h
-          cases σ with
-          | nil => exact Or.inl rfl
-          | cons n σ =>
-            rw [List.cons_append, hcons] at h
-            exact (hcons n σ).2 ((hS n).2.1 _ _ h)
-        · rintro ⟨f, hf⟩
-          refine (hS (f 0)).2.2 ⟨fun n => f (n + 1), fun n => ?_⟩
-          have := hf (n + 1)
-          rw [List.range_succ_eq_map, List.map_cons, List.map_map, hcons] at this
-          exact this
-      have hchild : ∀ n, child T n = S n := by
-        intro n; ext ρ; exact hcons n ρ
-      have hsing : ∀ n, [n] ∈ T := fun n => (hcons n []).2 (hS n).1
-      refine ⟨T, hT, ?_⟩
-      ext y
-      rw [hv T hT]
-      constructor
-      · rintro ⟨a, _, h⟩
-        rw [hchild, hSv] at h
-        exact h ▸ hmem a
-      · intro hy
-        have : y ∈ Set.range e := by rw [← he]; exact hy
-        obtain ⟨n, hn⟩ := this
-        exact ⟨n, hsing n, by rw [hchild, hSv, hn]⟩
-    · let T : Set (List ℕ) := {[]}
-      have hT : IsWfTree T := by
-        refine ⟨rfl, ?_, ?_⟩
-        · intro σ a h
-          exact absurd (show σ ++ [a] = [] from h) (by simp)
-        · rintro ⟨f, hf⟩
-          have : (List.range 1).map f = [] := hf 1
-          simp at this
-      refine ⟨T, hT, ?_⟩
-      ext y
-      rw [hv T hT]
-      constructor
-      · rintro ⟨a, ha, _⟩
-        exact absurd (show [a] = [] from ha) (by simp)
-      · intro hy
-        exact absurd ⟨y, hy⟩ hne
-
-theorem OMA.solution : type_of% @OMA.S_mo_514007.main := by
-  refine ⟨?_, ⟨code, code_coding⟩, unique, fun v hv => ⟨?_, ?_, ?_⟩⟩
-  · rintro ⟨v, hv⟩
-    have hnb : NoBranch ∅ := by
-      rintro ⟨f, hf⟩
-      exact hf 0
-    have h := hv ∅ hnb
-    have e : ∀ a, child ∅ a = ∅ := by intro a; ext; simp [child]
-    simp only [e] at h
-    have : v ∅ ∈ ZFSet.range (fun _ : ℕ => v ∅) := ZFSet.mem_range.2 ⟨0, rfl⟩
-    rw [← h] at this
-    exact ZFSet.mem_irrefl _ this
-  · intro x
-    refine ⟨surj v hv x, ?_⟩
-    rintro ⟨T, hT, rfl⟩ y hy
-    have rep : ∃ σ ∈ T, y = v (sub T σ) := by
-      induction hy using Relation.ReflTransGen.head_induction_on with
-      | refl => exact ⟨[], hT.1, by rw [sub_nil]⟩
-      | head h _ ih =>
-        obtain ⟨σ, hσ, rfl⟩ := ih
-        obtain ⟨a, ha, rfl⟩ := (mem_sub v hv hT hσ _).1 h
-        exact ⟨_, ha, rfl⟩
-    obtain ⟨σ, hσ, rfl⟩ := rep
-    refine (Set.countable_range (fun a : ℕ => v (sub T (σ ++ [a])))).mono fun z hz => ?_
-    obtain ⟨a, _, h⟩ := (mem_sub v hv hT hσ z).1 hz
-    exact ⟨a, h⟩
-  · intro T S hT hS
+    have h1 : ∀ y ∈ x, ∃ T, IsWfTree T ∧ v T = y := fun y hy =>
+      ih y hy fun z hz => hx z (hz.tail hy)
+    choose! t ht htv using h1
+    obtain ⟨e, he⟩ := Set.countable_iff_exists_injOn.1 (hx x .refl)
+    let P : Set ℕ := e '' {z | z ∈ x}
+    let g : ℕ → ZFSet.{0} := Function.invFunOn e {z | z ∈ x}
+    have hg : ∀ a ∈ P, g a ∈ x := fun a ha => Function.invFunOn_mem ha
+    have hw : IsWfTree (glue P fun a => t (g a)) := glue_wf fun a ha => ht _ (hg a ha)
+    refine ⟨_, hw, ?_⟩
+    ext y
+    rw [hv _ hw]
     constructor
-    · intro h
-      refine ⟨fun σ τ => σ ∈ T ∧ τ ∈ S ∧ v (sub T σ) = v (sub S τ),
-        ⟨hT.1, hS.1, by rwa [sub_nil, sub_nil]⟩, ?_⟩
-      rintro σ τ ⟨hσ, hτ, he⟩
-      constructor
-      · intro a ha
-        have : v (sub T (σ ++ [a])) ∈ v (sub S τ) := by
-          rw [← he]; exact (mem_sub v hv hT hσ _).2 ⟨a, ha, rfl⟩
-        obtain ⟨b, hb, e⟩ := (mem_sub v hv hS hτ _).1 this
-        exact ⟨b, hb, ha, hb, e.symm⟩
-      · intro b hb
-        have : v (sub S (τ ++ [b])) ∈ v (sub T σ) := by
-          rw [he]; exact (mem_sub v hv hS hτ _).2 ⟨b, hb, rfl⟩
-        obtain ⟨a, ha, e⟩ := (mem_sub v hv hT hσ _).1 this
-        exact ⟨a, ha, ha, hb, e⟩
-    · rintro ⟨R, h0, hR⟩
-      have preT := hT.2.1
-      have key : ∀ U, IsWfTree U → ∀ σ τ, σ ∈ T → τ ∈ S → U = sub T σ → R σ τ →
-          v (sub T σ) = v (sub S τ) := by
-        intro U
-        induction U using rel_wf.induction with
-        | _ U ih =>
-          intro _ σ τ hσ hτ hU hr
-          have step : ∀ a b, σ ++ [a] ∈ T → τ ++ [b] ∈ S → R (σ ++ [a]) (τ ++ [b]) →
-              v (sub T (σ ++ [a])) = v (sub S (τ ++ [b])) := by
-            intro a b ha hb hr'
-            refine ih (sub T (σ ++ [a])) ?_ (sub_wf hT ha) _ _ ha hb rfl hr'
-            subst hU
-            refine ⟨sub_wf hT hσ, a, ?_, (child_sub _ _ _).symm⟩
-            exact ha
-          ext y
-          rw [mem_sub v hv hT hσ, mem_sub v hv hS hτ]
-          constructor
-          · rintro ⟨a, ha, rfl⟩
-            obtain ⟨b, hb, hr'⟩ := (hR σ τ hr).1 a ha
-            exact ⟨b, hb, (step a b ha hb hr').symm⟩
-          · rintro ⟨b, hb, rfl⟩
-            obtain ⟨a, ha, hr'⟩ := (hR σ τ hr).2 b hb
-            exact ⟨a, ha, step a b ha hb hr'⟩
-      have := key _ (sub_wf hT hT.1) [] [] hT.1 hS.1 rfl h0
-      rwa [sub_nil, sub_nil] at this
-  · rintro A hA hcl x ⟨T, hTA, rfl⟩ y hy
-    obtain ⟨a, ha, h⟩ := (hv T (hA T hTA) y).1 hy
-    exact ⟨child T a, hcl T hTA a ha, h⟩
+    · rintro ⟨a, ha, rfl⟩
+      have ha' := (cons_mem_glue.1 ha).1
+      rw [child_glue ha', htv _ (hg a ha')]
+      exact hg a ha'
+    · intro hy
+      have ha : e y ∈ P := ⟨y, hy, rfl⟩
+      have hgy : g (e y) = y := he (hg _ ha) hy (Function.invFunOn_eq ha)
+      refine ⟨e y, cons_mem_glue.2 ⟨ha, (ht _ (hg _ ha)).1⟩, ?_⟩
+      rw [child_glue ha, htv _ (hg _ ha), hgy]
+
+def sub (T : Set (List ℕ)) (σ : List ℕ) : Set (List ℕ) := {ρ | σ ++ ρ ∈ T}
+
+lemma child_sub (T σ a) : child (sub T σ) a = sub T (σ ++ [a]) := by
+  ext ρ
+  simp [child, sub]
+
+lemma sub_wf {T} (hT : IsWfTree T) (σ : List ℕ) : σ ∈ T → IsWfTree (sub T σ) := by
+  induction σ using List.reverseRecOn with
+  | nil => exact fun _ => hT
+  | append_singleton σ a ih =>
+    intro h
+    rw [← child_sub]
+    exact child_wf (ih (hT.2.1 _ _ h)) h
+
+lemma bisim_of_eq {v} (hv : IsCoding v) {T S} (hT : IsWfTree T) (hS : IsWfTree S)
+    (h : v T = v S) : Bisimilar T S := by
+  refine ⟨fun σ τ => σ ∈ T ∧ τ ∈ S ∧ v (sub T σ) = v (sub S τ), ⟨hT.1, hS.1, h⟩, ?_⟩
+  rintro σ τ ⟨h1, h2, h3⟩
+  constructor
+  · intro a ha
+    have := (hv _ (sub_wf hT σ h1) (v (sub T (σ ++ [a])))).2 ⟨a, ha, by rw [child_sub]⟩
+    rw [h3, hv _ (sub_wf hS τ h2)] at this
+    obtain ⟨b, hb, e⟩ := this
+    exact ⟨b, hb, ha, hb, by rw [← e, child_sub]⟩
+  · intro b hb
+    have := (hv _ (sub_wf hS τ h2) (v (sub S (τ ++ [b])))).2 ⟨b, hb, by rw [child_sub]⟩
+    rw [← h3, hv _ (sub_wf hT σ h1)] at this
+    obtain ⟨a, ha, e⟩ := this
+    exact ⟨a, ha, ha, hb, by rw [← e, child_sub]⟩
+
+lemma eq_of_bisim {v} (hv : IsCoding v) :
+    ∀ T, IsWfTree T → ∀ S, IsWfTree S → Bisimilar T S → v T = v S := by
+  refine tree_ind fun T hT ih S hS => ?_
+  rintro ⟨R, h0, hR⟩
+  have key : ∀ a b, [a] ∈ T → [b] ∈ S → R [a] [b] → v (child T a) = v (child S b) :=
+    fun a b ha hb hab => ih a ha _ (child_wf hS hb)
+      ⟨fun σ τ => R (a :: σ) (b :: τ), hab, fun σ τ h => hR _ _ h⟩
+  ext y
+  rw [hv T hT, hv S hS]
+  constructor
+  · rintro ⟨a, ha, rfl⟩
+    obtain ⟨b, hb, hab⟩ := (hR _ _ h0).1 a ha
+    exact ⟨b, hb, (key a b ha hb hab).symm⟩
+  · rintro ⟨b, hb, rfl⟩
+    obtain ⟨a, ha, hab⟩ := (hR _ _ h0).2 b hb
+    exact ⟨a, ha, key a b ha hb hab⟩
+
+end OMA_Helpers
+
+open OMA.S_mo_514007 OMA_Helpers in
+theorem OMA.solution : type_of% @OMA.S_mo_514007.main := by
+  refine ⟨?_, exists_coding, fun v w hv hw => coding_unique hv hw, fun v hv => ⟨?_, ?_, ?_⟩⟩
+  · rintro ⟨v, hv⟩
+    have h := hv ∅ (fun ⟨f, hf⟩ => hf 0)
+    have h2 : v (child ∅ 0) ∈ ZFSet.range (fun a : ℕ => v (child ∅ a)) :=
+      ZFSet.mem_range.2 ⟨0, rfl⟩
+    rw [← h] at h2
+    exact ZFSet.mem_irrefl _ h2
+  · exact fun x => ⟨tree_of_hc hv x, fun ⟨T, hT, e⟩ => e ▸ hc_of_tree hv hT⟩
+  · exact fun T S hT hS => ⟨bisim_of_eq hv hT hS, eq_of_bisim hv T hT S hS⟩
+  · rintro A hA hc _ ⟨T, hT, rfl⟩ y hy
+    obtain ⟨a, ha, rfl⟩ := (hv T (hA T hT) y).1 hy
+    exact ⟨_, hc T hT a ha, rfl⟩
