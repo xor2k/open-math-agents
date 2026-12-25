@@ -1,69 +1,54 @@
 import OMAStatements.S_mo_140650
 
-/-!
-# Continuity of the constructible derived category over a finite field: the point case
+namespace OMA.S_mo_140650.Sol8
 
-For X_0 = Spec F_q the category D^b_c(X_n, F_l) is controlled by finite modules with a Frobenius
-automorphism s, base change to F_{q^(n m)} replaces s by s^m, and Ext^1 classes are cocycle values c
-modulo s c - c, restricted by c -> c + s c + ... + s^(k-1) c.
+theorem iter_ord {M : Type} [AddCommGroup M] [Finite M] (s : M ≃+ M) (j : ℕ) (x : M) :
+    (⇑s)^[orderOf s.toEquiv * j] x = x := by
+  have h : (⇑s.toEquiv)^[orderOf s.toEquiv * j] = ⇑(s.toEquiv ^ (orderOf s.toEquiv * j)) :=
+    Equiv.Perm.iterate_eq_pow _ _
+  have h2 : (⇑s) = ⇑s.toEquiv := rfl
+  rw [h2, h, pow_mul, pow_orderOf_eq_one, one_pow]
+  rfl
 
-Source: https://mathoverflow.net/questions/140650
-Credit: @Kay0k1
--/
+theorem ord_pos {M : Type} [AddCommGroup M] [Finite M] (s : M ≃+ M) :
+    0 < orderOf s.toEquiv := orderOf_pos _
 
-private lemma fin_order (M : Type) [Finite M] (s : M → M) (hs : Function.Injective s) :
-    ∃ k : ℕ, 0 < k ∧ ∀ x : M, s^[k] x = x := by
-  classical
-  have := Fintype.ofFinite M
-  let e : Equiv.Perm M := Equiv.ofBijective s (Finite.injective_iff_bijective.mp hs)
-  refine ⟨orderOf e, orderOf_pos e, fun x => ?_⟩
-  have h : (e ^ orderOf e) x = x := by rw [pow_orderOf_eq_one]; rfl
-  rwa [Equiv.Perm.coe_pow] at h
-
-private lemma fix_mul {M : Type} (s : M → M) (k : ℕ) (h : ∀ x : M, s^[k] x = x) (j : ℕ) (x : M) :
-    s^[k * j] x = x := by
-  rw [Function.iterate_mul]
-  exact Function.iterate_fixed (h x) j
-
-private lemma sum_periodic {M : Type} [AddCommMonoid M] (f : ℕ → M) (k : ℕ)
-    (h : ∀ i, f (k + i) = f i) (j : ℕ) :
-    ∑ i ∈ Finset.range (k * j), f i = j • ∑ i ∈ Finset.range k, f i := by
-  induction j with
+theorem per_mul {M : Type} (f : ℕ → M) (n : ℕ)
+    (hf : ∀ i, f (n + i) = f i) (q i : ℕ) : f (n * q + i) = f i := by
+  induction q with
   | zero => simp
-  | succ j ih =>
-    have hp : ∀ a i, f (k * a + i) = f i := by
-      intro a
-      induction a with
-      | zero => simp
-      | succ a iha =>
-        intro i
-        rw [Nat.mul_succ, add_comm (k * a), add_assoc, h, iha]
-    rw [Nat.mul_succ, Finset.sum_range_add, ih, succ_nsmul]
-    simp only [hp]
+  | succ q ih =>
+    have e : n * (q + 1) + i = n + (n * q + i) := by ring
+    rw [e, hf, ih]
 
+theorem sum_periodic {M : Type} [AddCommGroup M] (f : ℕ → M) (n : ℕ)
+    (hf : ∀ i, f (n + i) = f i) (q : ℕ) :
+    ∑ i ∈ Finset.range (n * q), f i = q • ∑ i ∈ Finset.range n, f i := by
+  induction q with
+  | zero => simp
+  | succ q ih =>
+    rw [Nat.mul_succ, Finset.sum_range_add, ih, succ_nsmul]
+    simp only [per_mul f n hf]
+
+end OMA.S_mo_140650.Sol8
+
+open OMA.S_mo_140650.Sol8 in
 theorem OMA.solution : type_of% @OMA.S_mo_140650.main := by
   refine ⟨?_, ?_, ?_, ?_⟩
   · intro M _ _ s
-    exact fin_order M s s.injective
+    refine ⟨orderOf s.toEquiv, ord_pos s, fun x => ?_⟩
+    simpa using iter_ord s 1 x
   · intro M N _ _ _ _ s t
-    obtain ⟨a, ha, hsa⟩ := fin_order M s s.injective
-    obtain ⟨b, hb, htb⟩ := fin_order N t t.injective
-    refine ⟨a * b, Nat.mul_pos ha hb, fun f j x => ?_⟩
-    have h1 : (⇑s)^[a * b * j] x = x := by
-      rw [mul_assoc]; exact fix_mul _ a hsa _ x
-    have h2 : (⇑t)^[a * b * j] (f x) = f x := by
-      rw [mul_comm a b, mul_assoc]; exact fix_mul _ b htb _ (f x)
-    rw [h1, h2]
-  · intro M _ _ s m _
-    have := Fintype.ofFinite M
-    obtain ⟨a, ha, hsa⟩ := fin_order M s s.injective
-    refine ⟨a * Fintype.card M, Nat.mul_pos ha Fintype.card_pos, fun c => ?_⟩
-    rw [sum_periodic (fun i => (⇑s)^[m * i] c) a ?_ (Fintype.card M), card_nsmul_eq_zero]
-    intro i
-    rw [Nat.mul_add, Function.iterate_add_apply, mul_comm m a]
-    exact fix_mul _ a hsa _ _
+    refine ⟨orderOf s.toEquiv * orderOf t.toEquiv, Nat.mul_pos (ord_pos s) (ord_pos t), ?_⟩
+    intro f j x
+    rw [Nat.mul_assoc, iter_ord s, Nat.mul_comm (orderOf s.toEquiv), Nat.mul_assoc, iter_ord t]
+  · intro M _ _ s m hm
+    refine ⟨orderOf s.toEquiv * Nat.card M, Nat.mul_pos (ord_pos s) Nat.card_pos, ?_⟩
+    intro c
+    rw [sum_periodic (fun i => (⇑s)^[m * i] c) (orderOf s.toEquiv) ?_ (Nat.card M)]
+    · exact card_nsmul_eq_zero'
+    · intro i
+      rw [Nat.mul_add, Function.iterate_add_apply, Nat.mul_comm m, iter_ord]
   · intro m k hk c hc
-    have h : ∀ n : ℕ, (⇑(AddEquiv.refl ℚ))^[n] c = c :=
-      fun n => Function.iterate_fixed rfl n
-    simp only [h, Finset.sum_const, Finset.card_range]
-    exact smul_ne_zero hk.ne' hc
+    simp only [AddEquiv.coe_refl, Function.iterate_id, id, Finset.sum_const, Finset.card_range]
+    simp [hk.ne', hc]

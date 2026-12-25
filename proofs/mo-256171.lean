@@ -1,288 +1,255 @@
 import OMAStatements.S_mo_256171
+import Mathlib
 
-open OMA.S_mo_256171
+namespace OMA_H_S
+open OMA.S_mo_256171 Polynomial
 
-namespace P256171
+lemma smoothCore {G : Type*} [Group G] [Finite G] {A B : Type*} [CommRing A] [CommRing B]
+    (ρ : G →* (A ≃+* A)) (σ : G →* (B ≃+* B)) (f : A →+* B)
+    (h : ∀ g a, f (ρ g a) = σ g (f a)) (hf : Function.Surjective f) (b : inv σ) :
+    ∃ a : inv ρ, invMap ρ σ f h a = b ^ Nat.card G := by
+  classical
+  have := Fintype.ofFinite G
+  obtain ⟨a, ha⟩ := hf (b : B)
+  refine ⟨⟨∏ g : G, ρ g a, fun g => ?_⟩, ?_⟩
+  · rw [map_prod]
+    refine Fintype.prod_equiv (Equiv.mulLeft g) _ _ (fun x => ?_)
+    simp [map_mul]
+  · apply Subtype.ext
+    change f (∏ g : G, ρ g a) = (b : B) ^ Nat.card G
+    rw [map_prod, Nat.card_eq_fintype_card]
+    have : ∀ g : G, f (ρ g a) = b := fun g => by rw [h, ha]; exact b.2 g
+    simp [this]
 
-open Polynomial
-
-universe u v w
-
-lemma notunr {R S T : Type*} [CommRing R] [CommRing S] [CommRing T] (φ : R →+* S)
-    (hφ : φ.FormallyUnramified) (I : Ideal T) (hI : I ^ 2 = ⊥) (g₁ g₂ : S →+* T)
-    (h : ∀ r, g₁ (φ r) = g₂ (φ r)) (hs : ∀ s, g₁ s - g₂ s ∈ I) (s : S) : g₁ s = g₂ s := by
-  letI := φ.toAlgebra
-  letI := (g₁.comp φ).toAlgebra
-  haveI : Algebra.FormallyUnramified R S := hφ
-  let G₁ : S →ₐ[R] T := { g₁ with commutes' := fun r => rfl }
-  let G₂ : S →ₐ[R] T := { g₂ with commutes' := fun r => (h r).symm }
-  have : G₁ = G₂ := Algebra.FormallyUnramified.ext (I := I) ⟨2, hI⟩
-    (fun x => Ideal.Quotient.eq.2 (hs x))
-  exact congrArg (fun F : S →ₐ[R] T => F s) this
-
-/-- `q ↦ q + q' ε`. -/
-noncomputable def tay (k : Type u) [Field k] : k[X] →+* TrivSqZeroExt k[X] k[X] where
-  toFun q := TrivSqZeroExt.inl q + TrivSqZeroExt.inr (derivative q)
-  map_one' := by ext <;> simp
-  map_zero' := by ext <;> simp
-  map_add' p q := by ext <;> simp
-  map_mul' p q := by
-    ext1
-    · simp
-    · simp [derivative_mul]; ring
-
-lemma card_ne (G : Type w) [Group G] [Finite G] : Nat.card G ≠ 0 := Nat.card_pos.ne'
-
-lemma tame {G : Type w} [Group G] [Finite G] {A : Type u} {B : Type v} [CommRing A] [CommRing B]
+lemma surj {G : Type*} [Group G] [Finite G] {A B : Type*} [CommRing A] [CommRing B]
     (ρ : G →* (A ≃+* A)) (σ : G →* (B ≃+* B)) (f : A →+* B)
     (h : ∀ g a, f (ρ g a) = σ g (f a)) (hf : Function.Surjective f)
     (hu : IsUnit (Nat.card G : B)) : Function.Surjective (invMap ρ σ f h) := by
   classical
   have := Fintype.ofFinite G
   intro b
-  obtain ⟨c, hc⟩ := hu.exists_right_inv
-  have hcinv : ∀ g, σ g c = c := by
-    intro g
-    have h1 : (Nat.card G : B) * σ g c = 1 := by
-      have := congrArg (σ g) hc
-      rwa [map_mul, map_natCast, map_one] at this
-    calc σ g c = ((Nat.card G : B) * c) * σ g c := by rw [hc, one_mul]
-      _ = c * ((Nat.card G : B) * σ g c) := by ring
-      _ = c := by rw [h1, mul_one]
-  obtain ⟨a, ha⟩ := hf (c * b)
-  refine ⟨⟨∑ g, ρ g a, fun g => ?_⟩, Subtype.ext ?_⟩
+  obtain ⟨u, hu'⟩ := hu
+  obtain ⟨a, ha⟩ := hf ((↑u⁻¹ : B) * b)
+  refine ⟨⟨∑ g : G, ρ g a, fun g => ?_⟩, ?_⟩
   · rw [map_sum]
-    refine Fintype.sum_equiv (Equiv.mulLeft g) _ _ fun x => ?_
-    simp
-  · change f (∑ g, ρ g a) = b
-    have hb : ∀ g, σ g (b : B) = b := b.2
-    simp only [map_sum, h, ha, map_mul, hcinv, hb]
-    rw [Finset.sum_const, Finset.card_univ, ← Nat.card_eq_fintype_card, nsmul_eq_mul, ← mul_assoc,
-      hc, one_mul]
+    refine Fintype.sum_equiv (Equiv.mulLeft g) _ _ (fun x => ?_)
+    simp [map_mul]
+  · apply Subtype.ext
+    change f (∑ g : G, ρ g a) = (b : B)
+    rw [map_sum]
+    have hfix : ∀ g : G, σ g (↑u⁻¹ : B) = ↑u⁻¹ := by
+      intro g
+      have h1 : (u : B) * σ g (↑u⁻¹ : B) = 1 := by
+        have : σ g (u : B) = u := by rw [hu', map_natCast]
+        rw [← this, ← map_mul, Units.mul_inv, map_one]
+      exact (Units.inv_eq_of_mul_eq_one_right h1).symm
+    have : ∀ g : G, f (ρ g a) = (↑u⁻¹ : B) * b := fun g => by
+      rw [h, ha, map_mul, hfix, b.2 g]
+    simp only [this, Finset.sum_const, Finset.card_univ, nsmul_eq_mul]
+    rw [← Nat.card_eq_fintype_card, ← hu', ← mul_assoc, Units.mul_inv, one_mul]
 
-lemma power {G : Type w} [Group G] [Finite G] {A : Type u} {B : Type v} [CommRing A] [CommRing B]
-    (ρ : G →* (A ≃+* A)) (σ : G →* (B ≃+* B)) (f : A →+* B)
-    (h : ∀ g a, f (ρ g a) = σ g (f a)) (hf : Function.Surjective f) (b : inv σ) :
-    ∃ a : inv ρ, invMap ρ σ f h a = b ^ Nat.card G := by
-  classical
-  have := Fintype.ofFinite G
-  obtain ⟨a, ha⟩ := hf b
-  refine ⟨⟨∏ g, ρ g a, fun g => ?_⟩, Subtype.ext ?_⟩
-  · rw [map_prod]
-    refine Fintype.prod_equiv (Equiv.mulLeft g) _ _ fun x => ?_
-    simp
-  · change f (∏ g, ρ g a) = ((b ^ Nat.card G : inv σ) : B)
-    have hb : ∀ g, σ g (b : B) = b := b.2
-    simp only [map_prod, h, ha, hb]
-    simp
+lemma fu_of_surj {R S : Type*} [CommRing R] [CommRing S] (f : R →+* S) (hf : Function.Surjective f) :
+    f.FormallyUnramified := by
+  algebraize [f]
+  change Algebra.FormallyUnramified R S
+  exact Algebra.FormallyUnramified.of_surjective (Algebra.ofId R S) hf
 
-section wild
-variable (p : ℕ) [Fact p.Prime] (k : Type u) [Field k] [CharP k p]
+lemma notFU {R S T : Type*} [CommRing R] [CommRing S] [CommRing T] (f : R →+* S) (ψ : S →+* T)
+    (D : S →+ T) (hm : ∀ x y, D (x * y) = ψ x * D y + ψ y * D x)
+    (h0 : ∀ r, D (f r) = 0) (s : S) (hs : D s ≠ 0) : ¬ f.FormallyUnramified := by
+  intro hfu
+  algebraize [f]
+  have hfu' : Algebra.FormallyUnramified R S := hfu
+  letI : Algebra S T := ψ.toAlgebra
+  letI : Algebra R T := (ψ.comp f).toAlgebra
+  haveI : IsScalarTower R S T := IsScalarTower.of_algebraMap_eq (fun _ => rfl)
+  let L : S →ₗ[R] T :=
+    { toFun := D
+      map_add' := map_add D
+      map_smul' := fun r x => by
+        simp only [RingHom.id_apply, Algebra.smul_def]
+        change D (f r * x) = ψ (f r) * D x
+        rw [hm, h0, mul_zero, add_zero] }
+  let d : Derivation R S T := Derivation.mk' L (fun a b => hm a b)
+  have e := Derivation.liftKaehlerDifferential_comp_D d s
+  have z : KaehlerDifferential.D R S s = 0 := Subsingleton.elim _ _
+  rw [z, map_zero] at e
+  exact hs e.symm
 
-noncomputable def cyc : Multiplicative (ZMod p) →*
-    (MvPolynomial (ZMod p) k ≃+* MvPolynomial (ZMod p) k) where
-  toFun g := (MvPolynomial.renameEquiv k (Equiv.addLeft g.toAdd)).toRingEquiv
-  map_one' := by
-    refine RingEquiv.ext fun a => ?_
-    change MvPolynomial.rename _ a = a
-    have : ((Equiv.addLeft (Multiplicative.toAdd (1 : Multiplicative (ZMod p)))) :
-      ZMod p → ZMod p) = id := by ext x; simp
-    rw [this, MvPolynomial.rename_id_apply]
-  map_mul' g g' := by
-    refine RingEquiv.ext fun a => ?_
-    change MvPolynomial.rename _ a = MvPolynomial.rename _ (MvPolynomial.rename _ a)
-    rw [MvPolynomial.rename_rename]
-    congr 2
-    ext x
-    simp [add_assoc]
+end OMA_H_S
 
-noncomputable def dg : MvPolynomial (ZMod p) k →+* k[X] :=
-  (MvPolynomial.aeval (fun _ : ZMod p => (X : k[X]))).toRingHom
+open Polynomial
 
-lemma dg_X (i : ZMod p) : dg p k (MvPolynomial.X i) = X := by simp [dg]
-lemma dg_C (c : k) : dg p k (MvPolynomial.C c) = C c := by simp [dg]
-
-lemma dg_cyc (g : Multiplicative (ZMod p)) (a : MvPolynomial (ZMod p) k) :
-    dg p k (cyc p k g a) = dg p k a := by
-  change MvPolynomial.aeval _ (MvPolynomial.rename _ a) = MvPolynomial.aeval _ a
-  rw [MvPolynomial.aeval_rename]
-  rfl
-
-lemma chain (a : MvPolynomial (ZMod p) k) :
-    derivative (dg p k a) = ∑ i, dg p k (MvPolynomial.pderiv i a) := by
-  classical
-  induction a using MvPolynomial.induction_on with
-  | C c => simp [dg_C]
-  | add a b ha hb => simp [ha, hb, Finset.sum_add_distrib]
-  | mul_X a j ha =>
-    simp only [map_mul, dg_X, derivative_mul, ha, derivative_X, mul_one, MvPolynomial.pderiv_mul,
-      map_add, Finset.sum_add_distrib, Finset.sum_mul]
-    congr 1
-    rw [Finset.sum_eq_single j]
-    · simp
-    · intro i _ hij
-      rw [MvPolynomial.pderiv_X_of_ne hij.symm]; simp
-    · simp
-
-lemma pderiv_cyc (g : Multiplicative (ZMod p)) (i : ZMod p) (a : MvPolynomial (ZMod p) k) :
-    MvPolynomial.pderiv (g.toAdd + i) (cyc p k g a) = cyc p k g (MvPolynomial.pderiv i a) := by
-  change MvPolynomial.pderiv (g.toAdd + i) (MvPolynomial.rename (Equiv.addLeft g.toAdd) a) =
-    MvPolynomial.rename (Equiv.addLeft g.toAdd) (MvPolynomial.pderiv i a)
-  exact MvPolynomial.pderiv_rename (Equiv.addLeft g.toAdd).injective i a
-
-lemma deriv_inv (a : MvPolynomial (ZMod p) k) (ha : ∀ g, cyc p k g a = a) :
-    derivative (dg p k a) = 0 := by
-  rw [chain]
-  have h1 : ∀ i, dg p k (MvPolynomial.pderiv i a) = dg p k (MvPolynomial.pderiv 0 a) := by
-    intro i
-    have := pderiv_cyc p k (Multiplicative.ofAdd i) 0 a
-    rw [ha] at this
-    simp only [toAdd_ofAdd, add_zero] at this
-    rw [this, dg_cyc]
-  rw [Finset.sum_congr rfl fun i _ => h1 i, Finset.sum_const, Finset.card_univ, ZMod.card,
-    nsmul_eq_mul]
-  have : (p : k[X]) = 0 := CharP.cast_eq_zero _ _
-  rw [this, zero_mul]
-
-end wild
-
-section et
-variable (k : Type u) [Field k]
-
-noncomputable def sg : ℤˣ →* (k[X] ≃+* k[X]) where
-  toFun u := if u = 1 then 1 else (algEquivAevalNegX (R := k)).toRingEquiv
-  map_one' := by simp
-  map_mul' u v := by
-    have hn : ((-1 : ℤˣ) = 1) = False := by simp
-    have hsq : (algEquivAevalNegX (R := k)).toRingEquiv * (algEquivAevalNegX (R := k)).toRingEquiv
-        = 1 := by
-      ext1 a
-      change algEquivAevalNegX (algEquivAevalNegX a) = a
-      have := AlgHom.congr_fun (algHom_ext (f := ((algEquivAevalNegX (R := k)).toAlgHom.comp
-        (algEquivAevalNegX (R := k)).toAlgHom)) (g := AlgHom.id k k[X]) (by simp)) a
-      simpa using this
-    rcases Int.units_eq_one_or u with rfl | rfl <;> rcases Int.units_eq_one_or v with rfl | rfl <;>
-      simp [hn, hsq]
-
-lemma sg_C (g : ℤˣ) (c : k) : sg k g (C c) = C c := by
-  rcases Int.units_eq_one_or g with rfl | rfl
-  · simp
-  · change algEquivAevalNegX (C c) = C c
-    simp
-
-lemma sg_neg (a : k[X]) : sg k (-1) a = a.comp (-X) := by
-  change algEquivAevalNegX a = _
-  rw [comp_eq_aeval]
-  simp
-
-/-- the coinduced action. -/
-def coind {G : Type*} [Group G] {A : Type*} [CommRing A] (ρ : G →* (A ≃+* A)) :
-    G →* ((G → A) ≃+* (G → A)) where
-  toFun g :=
-    { toFun := fun F h => ρ g (F (g⁻¹ * h))
-      invFun := fun F h => ρ g⁻¹ (F (g * h))
-      left_inv := fun F => by
-        ext h
-        change (ρ g⁻¹ * ρ g) _ = _
-        rw [← map_mul]; simp
-      right_inv := fun F => by
-        ext h
-        change (ρ g * ρ g⁻¹) _ = _
-        rw [← map_mul]; simp
-      map_mul' := fun F F' => by ext h; simp
-      map_add' := fun F F' => by ext h; simp }
-  map_one' := by
-    ext F h
-    change ρ 1 (F (1⁻¹ * h)) = F h
-    simp
-  map_mul' g g' := by
-    ext F h
-    change ρ (g * g') (F ((g * g')⁻¹ * h)) = ρ g (ρ g' (F (g'⁻¹ * (g⁻¹ * h))))
-    rw [map_mul, mul_inv_rev, mul_assoc]; rfl
-
-end et
-
-end P256171
-
-open Polynomial P256171 in
 theorem OMA.solution : type_of% @OMA.S_mo_256171.main := by
   refine ⟨?_, ?_, ?_⟩
   · intro G _ _ A B _ _ ρ σ f h hf
-    exact ⟨fun hu => ⟨tame ρ σ f h hf hu,
-      RingHom.FormallyUnramified.of_surjective (tame ρ σ f h hf hu)⟩, power ρ σ f h hf⟩
+    refine ⟨fun hu => ?_, OMA_H_S.smoothCore ρ σ f h hf⟩
+    have := OMA_H_S.surj ρ σ f h hf hu
+    exact ⟨this, OMA_H_S.fu_of_surj _ this⟩
   · intro p _ k _ _
-    have h : ∀ g a, dg p k (cyc p k g a) =
-        (1 : Multiplicative (ZMod p) →* (k[X] ≃+* k[X])) g (dg p k a) := fun g a => dg_cyc p k g a
-    refine ⟨cyc p k, dg p k, h, ?_, ?_, dg_X p k, dg_C p k, ?_, ?_⟩
+    have hp : p.Prime := Fact.out
+    let ρ : Multiplicative (ZMod p) →* (MvPolynomial (ZMod p) k ≃+* MvPolynomial (ZMod p) k) :=
+      { toFun := fun g => (MvPolynomial.renameEquiv k (Equiv.addLeft g.toAdd)).toRingEquiv
+        map_one' := by
+          refine RingEquiv.ext (fun a => ?_)
+          change MvPolynomial.rename (Equiv.addLeft (0 : ZMod p)) a = a
+          have : (Equiv.addLeft (0 : ZMod p) : ZMod p → ZMod p) = id := by
+            funext i; simp
+          rw [this, MvPolynomial.rename_id]; rfl
+        map_mul' := fun g g' => by
+          refine RingEquiv.ext (fun a => ?_)
+          change MvPolynomial.rename (Equiv.addLeft (g.toAdd + g'.toAdd)) a =
+            MvPolynomial.rename (Equiv.addLeft g.toAdd) (MvPolynomial.rename (Equiv.addLeft g'.toAdd) a)
+          rw [MvPolynomial.rename_rename]
+          congr 2
+          funext i; simp [add_assoc] }
+    let f : MvPolynomial (ZMod p) k →+* k[X] :=
+      (MvPolynomial.aeval (fun _ : ZMod p => (X : k[X]))).toRingHom
+    have hX : ∀ i, f (MvPolynomial.X i) = X := fun i => by simp [f]
+    have hC : ∀ c, f (MvPolynomial.C c) = C c := fun c => by simp [f]
+    have h : ∀ g a, f (ρ g a) = (1 : Multiplicative (ZMod p) →* (k[X] ≃+* k[X])) g (f a) := by
+      intro g a
+      change MvPolynomial.aeval (fun _ : ZMod p => (X : k[X]))
+        (MvPolynomial.rename (Equiv.addLeft g.toAdd) a) = f a
+      rw [MvPolynomial.aeval_rename]
+      rfl
+    have hder : ∀ a : MvPolynomial (ZMod p) k, derivative (f a) =
+        ∑ i : ZMod p, f (MvPolynomial.pderiv i a) := by
+      intro a
+      induction a using MvPolynomial.induction_on with
+      | C c => simp [hC]
+      | add a b ha hb => simp [ha, hb, Finset.sum_add_distrib]
+      | mul_X a n ha =>
+        simp only [map_mul, derivative_mul, ha, hX, derivative_X, mul_one,
+          MvPolynomial.pderiv_mul, map_add, Finset.sum_add_distrib, Finset.sum_mul]
+        congr 1
+        rw [Finset.sum_eq_single n]
+        · simp
+        · intro i _ hi
+          rw [MvPolynomial.pderiv_X_of_ne (Ne.symm hi)]
+          simp
+        · simp
+    have hsurj : Function.Surjective f := by
+      intro q
+      refine ⟨Polynomial.aeval (MvPolynomial.X 0) q, ?_⟩
+      change MvPolynomial.aeval (fun _ : ZMod p => (X : k[X])) (Polynomial.aeval (MvPolynomial.X 0) q) = q
+      rw [← Polynomial.aeval_algHom_apply, MvPolynomial.aeval_X, Polynomial.aeval_X_left_apply]
+    refine ⟨ρ, f, h, ?_, ?_, hX, hC, hsurj, ?_⟩
     · intro g i
       change MvPolynomial.rename _ (MvPolynomial.X i) = _
       simp
     · intro g c
       change MvPolynomial.rename _ (MvPolynomial.C c) = _
       simp
-    · intro q
-      refine ⟨aeval (MvPolynomial.X 0) q, ?_⟩
-      have := AlgHom.congr_fun (algHom_ext (f := ((MvPolynomial.aeval
-        (fun _ : ZMod p => (X : k[X]))).comp (aeval (R := k) (MvPolynomial.X (0 : ZMod p)))))
-        (g := AlgHom.id k k[X]) (by simp)) q
-      exact this
-    · intro hu
-      let s : inv (1 : Multiplicative (ZMod p) →* (k[X] ≃+* k[X])) := ⟨X, fun g => rfl⟩
-      have := notunr _ hu (TrivSqZeroExt.kerIdeal k[X] k[X]) (TrivSqZeroExt.kerIdeal_sq _ _)
-        ((TrivSqZeroExt.inlHom k[X] k[X]).comp (Subring.subtype _))
-        ((tay k).comp (Subring.subtype _)) (fun r => by
-          change TrivSqZeroExt.inl (dg p k r) =
-            TrivSqZeroExt.inl (dg p k r) + TrivSqZeroExt.inr (derivative (dg p k r))
-          rw [deriv_inv p k r r.2]; simp) (fun s => by
-          change TrivSqZeroExt.inl (s : k[X]) -
-            (TrivSqZeroExt.inl (s : k[X]) + TrivSqZeroExt.inr (derivative (s : k[X]))) ∈ _
-          rw [TrivSqZeroExt.mem_kerIdeal_iff_inr]
-          ext <;> simp) s
-      have h2 := congrArg TrivSqZeroExt.snd this
-      change (0 : k[X]) = 0 + derivative (X : k[X]) at h2
-      simp at h2
-  · intro k _ h2
-    let f : k[X] →+* (ℤˣ → k[X]) := algebraMap _ _
-    have h : ∀ g a, f (sg k g a) = coind (sg k) g (f a) := fun g a => rfl
-    refine ⟨sg k, coind (sg k), f, h, ?_, sg_C k, fun a u => rfl, ?_, ?_⟩
-    · rw [sg_neg]; simp
-    · have : Algebra.Etale k[X] (ℤˣ → k[X]) := inferInstance
-      exact (RingHom.etale_algebraMap).2 this
-    · intro hu
-      let ev : (ℤˣ → k[X]) →+* k[X] := Pi.evalRingHom _ 1
-      let e0 : TrivSqZeroExt k[X] k[X] →+* TrivSqZeroExt k k := RingHom.id _ |>.comp
-        { toFun := fun x => TrivSqZeroExt.inl (eval 0 x.fst) + TrivSqZeroExt.inr (eval 0 x.snd)
-          map_one' := by ext <;> simp
-          map_zero' := by ext <;> simp
-          map_add' := fun x y => by ext <;> simp
-          map_mul' := fun x y => by ext <;> simp }
-      let s : inv (coind (sg k)) := ⟨fun u => sg k u X, fun g => by
-        ext1 u
-        change sg k g (sg k (g⁻¹ * u) X) = sg k u X
-        change (sg k g * sg k (g⁻¹ * u)) X = _
-        rw [← map_mul, mul_inv_cancel_left]⟩
-      have := notunr _ hu (TrivSqZeroExt.kerIdeal k k) (TrivSqZeroExt.kerIdeal_sq _ _)
-        (((e0.comp (TrivSqZeroExt.inlHom k[X] k[X])).comp ev).comp (Subring.subtype _))
-        (((e0.comp (tay k)).comp ev).comp (Subring.subtype _)) (fun r => by
-          have h3 : derivative (r : k[X]) = 0 + derivative (r : k[X]) := by simp
-          have h4 : eval 0 (derivative (r : k[X])) = 0 := by
-            have h5 : sg k (-1) (r : k[X]) = r := r.2 (-1)
-            rw [sg_neg] at h5
-            have h6 := congrArg (fun q => eval 0 (derivative q)) h5
-            simp only [derivative_comp, eval_mul, eval_comp] at h6
-            simp only [derivative_neg, derivative_X, eval_neg, eval_one, eval_X, neg_zero] at h6
-            have h7 : (2 : k) * eval 0 (derivative (r : k[X])) = 0 := by linear_combination -h6
-            exact (mul_eq_zero.1 h7).resolve_left h2
-          change TrivSqZeroExt.inl (eval 0 (r : k[X])) + TrivSqZeroExt.inr (eval 0 0) =
-            TrivSqZeroExt.inl (eval 0 ((r : k[X]) + 0)) +
-              TrivSqZeroExt.inr (eval 0 (0 + derivative (r : k[X])))
-          rw [← h3, h4]; simp) (fun s => by
-          rw [TrivSqZeroExt.mem_kerIdeal_iff_inr]
-          ext <;> simp [e0, tay]) s
-      have h8 := congrArg TrivSqZeroExt.snd this
-      have h9 : ((s : ℤˣ → k[X]) 1) = X := by
-        change sg k 1 X = X
+    · refine OMA_H_S.notFU _ (OMA.S_mo_256171.inv
+          (1 : Multiplicative (ZMod p) →* (k[X] ≃+* k[X]))).subtype
+        ((derivative : k[X] →ₗ[k] k[X]).toAddMonoidHom.comp
+          (OMA.S_mo_256171.inv (1 : Multiplicative (ZMod p) →* (k[X] ≃+* k[X]))).subtype.toAddMonoidHom)
+        ?_ ?_ ⟨X, fun _ => rfl⟩ ?_
+      · intro x y
+        change derivative ((x : k[X]) * (y : k[X])) =
+          (x : k[X]) * derivative (y : k[X]) + (y : k[X]) * derivative (x : k[X])
+        rw [derivative_mul]; ring
+      · intro a
+        change derivative (f a.1) = 0
+        have key : ∀ i : ZMod p, f (MvPolynomial.pderiv i a.1) = f (MvPolynomial.pderiv 0 a.1) := by
+          intro i
+          have ha : MvPolynomial.rename (Equiv.addLeft i) a.1 = a.1 := a.2 (Multiplicative.ofAdd i)
+          have e := MvPolynomial.pderiv_rename (Equiv.addLeft i).injective 0 a.1
+          rw [ha] at e
+          have e0 : (Equiv.addLeft i) 0 = i := by simp
+          rw [e0] at e
+          rw [e]
+          exact h (Multiplicative.ofAdd i) _
+        rw [hder, Finset.sum_congr rfl (fun i _ => key i), Finset.sum_const, Finset.card_univ,
+          ZMod.card, nsmul_eq_mul, ← map_natCast (C : k →+* k[X]), CharP.cast_eq_zero, map_zero,
+          zero_mul]
+      · change derivative (X : k[X]) ≠ 0
         simp
-      change (0 : k) + eval 0 (0 : k[X]) = 0 + eval 0 (0 + derivative ((s : ℤˣ → k[X]) 1)) at h8
-      rw [h9] at h8
-      simp at h8
+  · intro k _ h2
+    let τ : k[X] ≃ₐ[k] k[X] := algEquivOfCompEqX (-X) (-X) (by simp) (by simp)
+    have hτX : τ X = -X := by
+      change aeval (-X : k[X]) X = -X
+      simp
+    have hττ : ∀ a, τ (τ a) = a := by
+      have : (τ.toAlgHom.comp τ.toAlgHom) = AlgHom.id k k[X] := by
+        apply Polynomial.algHom_ext
+        change τ (τ X) = X
+        rw [hτX, map_neg, hτX, neg_neg]
+      exact fun a => AlgHom.congr_fun this a
+    let r : ℤˣ →* (k[X] ≃+* k[X]) :=
+      { toFun := fun g => if g = 1 then RingEquiv.refl _ else τ.toRingEquiv
+        map_one' := by simp; rfl
+        map_mul' := fun g g' => by
+          rcases Int.units_eq_one_or g with rfl | rfl <;>
+            rcases Int.units_eq_one_or g' with rfl | rfl
+          all_goals refine RingEquiv.ext (fun a => ?_)
+          all_goals simp [show (-1 : ℤˣ) ≠ 1 by decide, RingAut.mul_apply, hττ] }
+    have hr : r (-1) = τ.toRingEquiv := by simp [r, show (-1 : ℤˣ) ≠ 1 by decide]
+    let σ : ℤˣ →* ((ℤˣ → k[X]) ≃+* (ℤˣ → k[X])) :=
+      { toFun := fun g =>
+          { toFun := fun F u => r g (F (g * u))
+            invFun := fun F u => r g⁻¹ (F (g⁻¹ * u))
+            left_inv := fun F => by
+              funext u
+              change r g⁻¹ (r g (F (g * (g⁻¹ * u)))) = F u
+              rw [← RingAut.mul_apply, ← map_mul, inv_mul_cancel, map_one, mul_inv_cancel_left]; rfl
+            right_inv := fun F => by
+              funext u
+              change r g (r g⁻¹ (F (g⁻¹ * (g * u)))) = F u
+              rw [← RingAut.mul_apply, ← map_mul, mul_inv_cancel, map_one, inv_mul_cancel_left]; rfl
+            map_mul' := fun a b => by funext u; simp
+            map_add' := fun a b => by funext u; simp }
+        map_one' := by
+          refine RingEquiv.ext (fun F => ?_)
+          funext u
+          change r 1 (F (1 * u)) = F u
+          rw [map_one, one_mul]; rfl
+        map_mul' := fun g g' => by
+          refine RingEquiv.ext (fun F => ?_)
+          funext u
+          change r (g * g') (F (g * g' * u)) = r g (r g' (F (g' * (g * u))))
+          rw [map_mul, mul_comm g g', mul_assoc]; rfl }
+    let f : k[X] →+* (ℤˣ → k[X]) := algebraMap k[X] (ℤˣ → k[X])
+    have h : ∀ g a, f (r g a) = σ g (f a) := fun g a => rfl
+    refine ⟨r, σ, f, h, ?_, ?_, fun _ _ => rfl, ?_, ?_⟩
+    · rw [hr]; exact hτX
+    · intro g c
+      rcases Int.units_eq_one_or g with rfl | rfl
+      · rw [map_one]; rfl
+      · rw [hr]; exact τ.commutes c
+    · change (algebraMap k[X] (ℤˣ → k[X])).Etale
+      rw [RingHom.etale_algebraMap]
+      infer_instance
+    · let ev : OMA.S_mo_256171.inv σ →+* k[X] :=
+        (Pi.evalRingHom (fun _ : ℤˣ => k[X]) 1).comp (OMA.S_mo_256171.inv σ).subtype
+      let F0 : ℤˣ → k[X] := fun u => r u X
+      have hF0 : F0 ∈ OMA.S_mo_256171.inv σ := by
+        intro g
+        funext u
+        change r g (r (g * u) X) = r u X
+        rw [← RingAut.mul_apply, ← map_mul, ← mul_assoc, Int.units_mul_self, one_mul]
+      refine OMA_H_S.notFU _ ((evalRingHom (0 : k)).comp ev)
+        ((evalRingHom (0 : k)).toAddMonoidHom.comp
+          ((derivative : k[X] →ₗ[k] k[X]).toAddMonoidHom.comp ev.toAddMonoidHom))
+        ?_ ?_ ⟨F0, hF0⟩ ?_
+      · intro x y
+        change (derivative (ev (x * y))).eval 0 = (ev x).eval 0 * (derivative (ev y)).eval 0
+          + (ev y).eval 0 * (derivative (ev x)).eval 0
+        rw [map_mul, derivative_mul, eval_add, eval_mul, eval_mul]; ring
+      · intro a
+        change (derivative (a.1 : k[X])).eval 0 = 0
+        have ha : τ a.1 = a.1 := by
+          have := a.2 (-1)
+          rw [hr] at this
+          exact this
+        have hc : (a.1 : k[X]).comp (-X) = a.1 := by
+          rw [comp_eq_aeval]; exact ha
+        have e := congrArg (fun q : k[X] => (derivative q).eval 0) hc
+        simp [derivative_comp] at e
+        have : (2 : k) * (derivative (a.1 : k[X])).eval 0 = 0 := by linear_combination -e
+        exact (mul_eq_zero.1 this).resolve_left h2
+      · change (derivative (r 1 X)).eval 0 ≠ 0
+        rw [map_one]
+        change (derivative (X : k[X])).eval 0 ≠ 0
+        simp
