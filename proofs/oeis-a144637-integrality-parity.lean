@@ -1,320 +1,266 @@
 import OMAStatements.S_oeis_a144637_integrality_parity
-import Mathlib
 
-namespace OMA.OEISA144637INTEGRALITYPARITY
+-- Problem: Integrality and odd-coefficient characterization of the scaled e.g.f. of OEIS A144637
+-- Upstream: statements/oeis-a144637-integrality-parity.lean (declaration OMA.S_oeis_a144637_integrality_parity.main)
+-- Credit: @heitorefernandes
 
-open OMA.S_oeis_a144637_integrality_parity
+/-! $Y(x) = A(6x)/18$ satisfies $Y = x^2 - 6xY - 3Y^2 - 36Y^3$ with $Y(0) = 0$. Comparing coefficients,
+$[x^{n+1}]Y$ is $[n+1 = 2] - 6[x^n]Y$ minus integer combinations of products of lower coefficients, so the
+recursion `q` below determines every coefficient, all of them integers; the same recursion builds a
+solution, which gives the series $A$. Modulo 2 the recursion reads $q(n+1) \equiv [n+1 = 2] + \sum_{i<n}
+q(i+1)q(n-i)$; the sum is symmetric, so only its middle term $q((n+1)/2)^2 \equiv q((n+1)/2)$ survives,
+and for $n + 1$ odd there is none. Hence $q(m)$ is odd exactly when $m = 2^k$ with $k \ge 1$. -/
 
-open OMA.S_oeis_a144637_integrality_parity
+namespace A144637
+open PowerSeries OMA.S_oeis_a144637_integrality_parity
 
-open PowerSeries
-
-noncomputable def Phi {R : Type} [CommRing R] (B : PowerSeries R) : PowerSeries R :=
-  X ^ 2 - 6 * X * B - 3 * B ^ 2 - 36 * B ^ 3
-
-theorem phi_const {R : Type} [CommRing R] (B : PowerSeries R) (hB : constantCoeff B = 0) :
-    constantCoeff (Phi B) = 0 := by
-  simp [Phi, hB]
-
-theorem phi_sub {R : Type} [CommRing R] (B B' : PowerSeries R) :
-    Phi B - Phi B' = (B - B') * (X * (-6) - 3 * (B + B') - 36 * (B ^ 2 + B * B' + B' ^ 2)) := by
-  unfold Phi; ring
-
-theorem phi_dvd {R : Type} [CommRing R] (B B' : PowerSeries R) (hB : constantCoeff B = 0)
-    (hB' : constantCoeff B' = 0) (k : ℕ) (h : X ^ k ∣ B - B') : X ^ (k + 1) ∣ Phi B - Phi B' := by
-  rw [phi_sub, pow_succ]
-  refine mul_dvd_mul h ?_
-  rw [X_dvd_iff]
-  simp [hB, hB']
-
-noncomputable def itr (R : Type) [CommRing R] : ℕ → PowerSeries R
+/-- The coefficients of $Y(x) = A(6x)/18$, from $Y = x^2 - 6xY - 3Y^2 - 36Y^3$. -/
+def q : ℕ → ℤ
   | 0 => 0
-  | k + 1 => Phi (itr R k)
+  | n + 1 =>
+    (if n + 1 = 2 then 1 else 0) - 6 * q n
+      - 3 * ∑ i ∈ Finset.range n, (if h : i < n then q (i + 1) * q (n - i) else 0)
+      - 36 * ∑ i ∈ Finset.range n, (if h : i < n then q (i + 1) *
+          ∑ j ∈ Finset.range (n - i - 1),
+            (if h' : j < n - i - 1 then q (j + 1) * q (n - i - 1 - j) else 0) else 0)
+termination_by n => n
+decreasing_by all_goals omega
 
-theorem itr_const (R : Type) [CommRing R] (k : ℕ) : constantCoeff (itr R k) = 0 := by
-  induction k with
-  | zero => simp [itr]
-  | succ k ih => exact phi_const _ ih
+lemma q_zero : q 0 = 0 := by rw [q]
 
-theorem itr_step (R : Type) [CommRing R] (k : ℕ) :
-    (X : PowerSeries R) ^ k ∣ itr R (k + 1) - itr R k := by
-  induction k with
-  | zero => simp
-  | succ k ih => exact phi_dvd _ _ (itr_const R (k + 1)) (itr_const R k) k ih
+lemma q_succ (n : ℕ) : q (n + 1) =
+    (if n + 1 = 2 then 1 else 0) - 6 * q n
+      - 3 * ∑ i ∈ Finset.range n, q (i + 1) * q (n - i)
+      - 36 * ∑ i ∈ Finset.range n, q (i + 1) *
+          ∑ j ∈ Finset.range (n - i - 1), q (j + 1) * q (n - i - 1 - j) := by
+  rw [q]
+  have h1 : ∑ i ∈ Finset.range n, (if h : i < n then q (i + 1) * q (n - i) else 0) =
+      ∑ i ∈ Finset.range n, q (i + 1) * q (n - i) :=
+    Finset.sum_congr rfl (fun i hi => dif_pos (Finset.mem_range.1 hi))
+  have h2 : ∑ i ∈ Finset.range n, (if h : i < n then q (i + 1) *
+        ∑ j ∈ Finset.range (n - i - 1),
+          (if h' : j < n - i - 1 then q (j + 1) * q (n - i - 1 - j) else 0) else 0) =
+      ∑ i ∈ Finset.range n, q (i + 1) *
+        ∑ j ∈ Finset.range (n - i - 1), q (j + 1) * q (n - i - 1 - j) := by
+    refine Finset.sum_congr rfl (fun i hi => ?_)
+    rw [dif_pos (Finset.mem_range.1 hi)]
+    congr 1
+    exact Finset.sum_congr rfl (fun j hj => dif_pos (Finset.mem_range.1 hj))
+  rw [h1, h2]
 
-theorem itr_far (R : Type) [CommRing R] (k j : ℕ) :
-    (X : PowerSeries R) ^ k ∣ itr R (k + j) - itr R k := by
-  induction j with
-  | zero => simp
-  | succ j ih =>
-    have h1 : (X : PowerSeries R) ^ k ∣ itr R (k + j + 1) - itr R (k + j) :=
-      dvd_trans (pow_dvd_pow (X : PowerSeries R) (Nat.le_add_right k j)) (itr_step R (k + j))
-    have h2 := dvd_add h1 ih
-    have e : itr R (k + (j + 1)) - itr R k
-        = (itr R (k + j + 1) - itr R (k + j)) + (itr R (k + j) - itr R k) := by
-      rw [← Nat.add_assoc]; ring
-    rw [e]; exact h2
+lemma sq_coeff (Z : ℚ⟦X⟧) (h0 : coeff 0 Z = 0) (m : ℕ) :
+    coeff (m + 1) (Z * Z) = ∑ j ∈ Finset.range m, coeff (j + 1) Z * coeff (m - j) Z := by
+  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ,
+    Finset.sum_range_succ']
+  simp only [h0, zero_mul, mul_zero, add_zero, Nat.sub_zero, Nat.sub_self]
+  refine Finset.sum_congr rfl (fun j hj => ?_)
+  first | rfl | rw [Nat.add_sub_add_right]
 
-noncomputable def fx (R : Type) [CommRing R] : PowerSeries R :=
-  PowerSeries.mk (fun n => coeff n (itr R (n + 1)))
+lemma cube_coeff (Z : ℚ⟦X⟧) (h0 : coeff 0 Z = 0) (n : ℕ) :
+    coeff (n + 1) (Z * (Z * Z)) = ∑ i ∈ Finset.range n, coeff (i + 1) Z *
+      ∑ j ∈ Finset.range (n - i - 1), coeff (j + 1) Z * coeff (n - i - 1 - j) Z := by
+  rw [coeff_mul, Finset.Nat.sum_antidiagonal_eq_sum_range_succ_mk, Finset.sum_range_succ,
+    Finset.sum_range_succ']
+  have hzz : coeff 0 (Z * Z) = 0 := by
+    rw [coeff_zero_eq_constantCoeff_apply, map_mul, ← coeff_zero_eq_constantCoeff_apply, h0, zero_mul]
+  simp only [h0, zero_mul, mul_zero, add_zero, Nat.sub_self, hzz]
+  refine Finset.sum_congr rfl (fun i hi => ?_)
+  have hi := Finset.mem_range.1 hi
+  have e : n + 1 - (i + 1) = (n - i - 1) + 1 := by omega
+  simp only [e, sq_coeff Z h0]
 
-theorem fx_dvd (R : Type) [CommRing R] (k : ℕ) : (X : PowerSeries R) ^ k ∣ fx R - itr R k := by
-  rw [X_pow_dvd_iff]
-  intro m hm
-  obtain ⟨j, rfl⟩ : ∃ j, k = m + 1 + j := ⟨k - (m + 1), by omega⟩
-  have h := (X_pow_dvd_iff.mp (itr_far R (m + 1) j)) m (Nat.lt_succ_self m)
-  rw [map_sub] at h
-  rw [map_sub, fx, coeff_mk]
-  linear_combination -h
+/-- The fixed-point equation of $Y$, with the products written out. -/
+def Fix (Z : ℚ⟦X⟧) : Prop :=
+  Z = X ^ 2 - 6 * (X * Z) - 3 * (Z * Z) - 36 * (Z * (Z * Z))
 
-theorem fx_const (R : Type) [CommRing R] : constantCoeff (fx R) = 0 := by
-  rw [← coeff_zero_eq_constantCoeff_apply, fx, coeff_mk, coeff_zero_eq_constantCoeff_apply]
-  exact itr_const R 1
+lemma rhs_coeff (Z : ℚ⟦X⟧) (h0 : coeff 0 Z = 0) (n : ℕ) :
+    coeff (n + 1) (X ^ 2 - 6 * (X * Z) - 3 * (Z * Z) - 36 * (Z * (Z * Z))) =
+      (if n + 1 = 2 then 1 else 0) - 6 * coeff n Z
+        - 3 * ∑ i ∈ Finset.range n, coeff (i + 1) Z * coeff (n - i) Z
+        - 36 * ∑ i ∈ Finset.range n, coeff (i + 1) Z *
+            ∑ j ∈ Finset.range (n - i - 1), coeff (j + 1) Z * coeff (n - i - 1 - j) Z := by
+  rw [← map_ofNat (C (R := ℚ)) 6, ← map_ofNat (C (R := ℚ)) 3, ← map_ofNat (C (R := ℚ)) 36]
+  simp only [map_sub, coeff_X_pow, coeff_C_mul, coeff_succ_X_mul, sq_coeff Z h0, cube_coeff Z h0]
 
-theorem zero_of_dvd {R : Type} [CommRing R] (D : PowerSeries R)
-    (h : ∀ k : ℕ, (X : PowerSeries R) ^ k ∣ D) : D = 0 := by
-  ext m
-  have := (X_pow_dvd_iff.mp (h (m + 1))) m (Nat.lt_succ_self m)
-  simpa using this
-
-theorem fx_eq (R : Type) [CommRing R] : Phi (fx R) = fx R := by
-  apply sub_eq_zero.mp
-  apply zero_of_dvd
-  intro k
-  have h1 : (X : PowerSeries R) ^ k ∣ Phi (fx R) - Phi (itr R k) :=
-    dvd_trans (pow_dvd_pow (X : PowerSeries R) (Nat.le_succ k))
-      (phi_dvd _ _ (fx_const R) (itr_const R k) k (fx_dvd R k))
-  have h2 : (X : PowerSeries R) ^ k ∣ Phi (itr R k) - fx R := by
-    have h3 := dvd_trans (pow_dvd_pow (X : PowerSeries R) (Nat.le_succ k)) (fx_dvd R (k + 1))
-    have e : Phi (itr R k) - fx R = -(fx R - itr R (k + 1)) := by
-      show Phi (itr R k) - fx R = -(fx R - Phi (itr R k))
-      ring
-    rw [e]; exact (dvd_neg).mpr h3
-  have e : Phi (fx R) - fx R = (Phi (fx R) - Phi (itr R k)) + (Phi (itr R k) - fx R) := by ring
-  rw [e]; exact dvd_add h1 h2
-
-theorem phi_unique {R : Type} [CommRing R] (B B' : PowerSeries R) (hB : constantCoeff B = 0)
-    (hB' : constantCoeff B' = 0) (h : Phi B = B) (h' : Phi B' = B') : B = B' := by
-  apply sub_eq_zero.mp
-  apply zero_of_dvd
-  intro k
-  induction k with
-  | zero => simp
-  | succ k ih =>
-    have h3 := phi_dvd B B' hB hB' k ih
-    rwa [h, h'] at h3
-
-theorem phi_map {R S : Type} [CommRing R] [CommRing S] (f : R →+* S) (B : PowerSeries R) :
-    PowerSeries.map f (Phi B) = Phi (PowerSeries.map f B) := by
-  have h6 : PowerSeries.map f (6 : PowerSeries R) = 6 := map_ofNat _ 6
-  have h3 : PowerSeries.map f (3 : PowerSeries R) = 3 := map_ofNat _ 3
-  have h36 : PowerSeries.map f (36 : PowerSeries R) = 36 := map_ofNat _ 36
-  simp [Phi, h6, h3, h36]
-
-theorem alg1 {S : Type} [CommRing S] (x u c d : S) (hc : c * 18 = 1) (hd : d * 324 = 1)
-    (E : 2 * u ^ 3 + 3 * u ^ 2 + 18 * (1 + 6 * x) * u = 9 * (6 * x) ^ 2) :
-    x ^ 2 - 6 * x * (c * u) - 3 * (c * u) ^ 2 - 36 * (c * u) ^ 3 = c * u := by
-  have hu : u = 18 * (c * u) := by linear_combination (-u) * hc
-  obtain ⟨y, hy⟩ : ∃ y, y = c * u := ⟨_, rfl⟩
-  rw [← hy] at hu ⊢
-  subst hu
-  linear_combination (-d) * E + (-(x ^ 2 - 6 * x * y - 3 * y ^ 2 - 36 * y ^ 3 - y)) * hd
-
-theorem alg2 {S : Type} [CommRing S] (x v e : S) (he : e * 6 = 1)
-    (E : (e * x) ^ 2 - 6 * (e * x) * v - 3 * v ^ 2 - 36 * v ^ 3 = v) :
-    2 * (18 * v) ^ 3 + 3 * (18 * v) ^ 2 + 18 * (1 + x) * (18 * v) = 9 * x ^ 2 := by
-  linear_combination (-324) * E + (-324 * x * v + 9 * x ^ 2 * (6 * e + 1)) * he
-
-theorem c18 : (PowerSeries.C (1 / 18 : ℚ)) * 18 = (1 : PowerSeries ℚ) := by
-  rw [← map_ofNat (PowerSeries.C (R := ℚ)) 18, ← map_mul]
-  norm_num
-
-theorem c324 : (PowerSeries.C (1 / 324 : ℚ)) * 324 = (1 : PowerSeries ℚ) := by
-  rw [← map_ofNat (PowerSeries.C (R := ℚ)) 324, ← map_mul]
-  norm_num
-
-theorem c6 : (PowerSeries.C (1 / 6 : ℚ)) * 6 = (1 : PowerSeries ℚ) := by
-  rw [← map_ofNat (PowerSeries.C (R := ℚ)) 6, ← map_mul]
-  norm_num
-
-theorem ya_fix (A : PowerSeries ℚ)
-    (hA : 2 * A ^ 3 + 3 * A ^ 2 + 18 * (1 + X) * A = 9 * X ^ 2) :
-    Phi (PowerSeries.C (1 / 18 : ℚ) * rescale (6 : ℚ) A)
-      = PowerSeries.C (1 / 18 : ℚ) * rescale (6 : ℚ) A := by
-  have E := congrArg (rescale (6 : ℚ)) hA
-  simp only [map_add, map_mul, map_pow, map_ofNat, rescale_X, map_one] at E
-  unfold Phi
-  exact alg1 X (rescale (6 : ℚ) A) (PowerSeries.C (1 / 18 : ℚ)) (PowerSeries.C (1 / 324 : ℚ))
-    c18 c324 E
-
-theorem ya_const (A : PowerSeries ℚ) (h0 : constantCoeff A = 0) :
-    constantCoeff (PowerSeries.C (1 / 18 : ℚ) * rescale (6 : ℚ) A) = 0 := by
-  rw [← coeff_zero_eq_constantCoeff_apply, coeff_C_mul, coeff_rescale,
-    coeff_zero_eq_constantCoeff_apply, h0]
-  simp
-
-theorem sq_coeff (V : PowerSeries (ZMod 2)) (n : ℕ) :
-    coeff n (V * V) = if Even n then coeff (n / 2) V else 0 := by
-  classical
-  rw [coeff_mul]
-  have hx : ∀ x : ZMod 2, x + x = 0 := by decide
-  have hxx : ∀ x : ZMod 2, x * x = x := by decide
-  split_ifs with he
-  · obtain ⟨k, rfl⟩ := he
-    have hk : (k + k) / 2 = k := by omega
-    rw [hk]
-    have hmem : (k, k) ∈ Finset.HasAntidiagonal.antidiagonal (k + k) :=
-      Finset.HasAntidiagonal.mem_antidiagonal.mpr rfl
-    rw [← Finset.add_sum_erase _ _ hmem]
-    have hz : ∑ p ∈ (Finset.HasAntidiagonal.antidiagonal (k + k)).erase (k, k), coeff p.1 V * coeff p.2 V = 0 := by
-      refine Finset.sum_involution (fun p _ => p.swap) ?_ ?_ ?_ ?_
-      · intro p _
-        show coeff p.1 V * coeff p.2 V + coeff p.2 V * coeff p.1 V = 0
-        rw [mul_comm (coeff p.2 V)]; exact hx _
-      · intro p hp _ hsw
-        have h1 := (Finset.mem_erase.mp hp).1
-        have h2 := Finset.HasAntidiagonal.mem_antidiagonal.mp (Finset.mem_erase.mp hp).2
-        have h3 : p.2 = p.1 := congrArg Prod.fst hsw
-        exact h1 (Prod.ext (by show p.1 = k; omega) (by show p.2 = k; omega))
-      · intro p hp
-        have h1 := (Finset.mem_erase.mp hp).1
-        have h2 := Finset.HasAntidiagonal.mem_antidiagonal.mp (Finset.mem_erase.mp hp).2
-        rw [Finset.mem_erase, Finset.HasAntidiagonal.mem_antidiagonal]
-        refine ⟨?_, ?_⟩
-        · intro hsw
-          have h3 : p.2 = k := congrArg Prod.fst hsw
-          have h4 : p.1 = k := congrArg Prod.snd hsw
-          exact h1 (Prod.ext h4 h3)
-        · show p.2 + p.1 = k + k
-          omega
-      · intro p _; exact Prod.swap_swap p
-    rw [hz, add_zero]
-    exact hxx _
-  · refine Finset.sum_involution (fun p _ => p.swap) ?_ ?_ ?_ ?_
-    · intro p _
-      show coeff p.1 V * coeff p.2 V + coeff p.2 V * coeff p.1 V = 0
-      rw [mul_comm (coeff p.2 V)]; exact hx _
-    · intro p hp _ hsw
-      have h2 := Finset.HasAntidiagonal.mem_antidiagonal.mp hp
-      have h3 : p.2 = p.1 := congrArg Prod.fst hsw
-      exact he ⟨p.1, by omega⟩
-    · intro p hp
-      have h2 := Finset.HasAntidiagonal.mem_antidiagonal.mp hp
-      rw [Finset.HasAntidiagonal.mem_antidiagonal]
-      show p.2 + p.1 = n
-      omega
-    · intro p _; exact Prod.swap_swap p
-
-theorem w_rec (W : PowerSeries (ZMod 2)) (hW : Phi W = W) (n : ℕ) :
-    coeff n W = (if n = 2 then 1 else 0) + (if Even n then coeff (n / 2) W else 0) := by
-  have h2 : (2 : PowerSeries (ZMod 2)) = 0 := by
-    have h : (2 : ZMod 2) = 0 := by decide
-    rw [← map_ofNat (PowerSeries.C (R := ZMod 2)) 2, h, map_zero]
-  have h3 : Phi W = X ^ 2 + W * W := by
-    unfold Phi
-    linear_combination (-(3 * X * W) - 2 * W ^ 2 - 18 * W ^ 3) * h2
-  have hc := congrArg (coeff n) (h3.symm.trans hW)
-  rw [map_add, coeff_X_pow, sq_coeff] at hc
-  exact hc.symm
-
-theorem w_par (W : PowerSeries (ZMod 2)) (hW : Phi W = W) (h0 : constantCoeff W = 0) :
-    ∀ n : ℕ, coeff n W = 1 ↔ ∃ k : ℕ, 1 ≤ k ∧ n = 2 ^ k := by
+lemma uniq (Z : ℚ⟦X⟧) (h0 : coeff 0 Z = 0) (hZ : Fix Z) : ∀ n, coeff n Z = q n := by
   intro n
   induction n using Nat.strong_induction_on with
   | _ n ih =>
-    have hr := w_rec W hW n
-    by_cases hn0 : n = 0
-    · subst hn0
-      have c0 : coeff 0 W = 0 := by rw [coeff_zero_eq_constantCoeff_apply]; exact h0
-      rw [c0]
-      constructor
-      · intro h; exact absurd h (by decide)
-      · rintro ⟨k, _, hk2⟩
-        have := Nat.two_pow_pos k
-        omega
-    by_cases hn2 : n = 2
-    · subst hn2
-      have h1 : coeff 1 W = 0 := by
-        have := w_rec W hW 1
-        simpa using this
-      have h2 : coeff 2 W = 1 := by
-        have := w_rec W hW 2
-        simpa [h1] using this
-      rw [h2]
-      exact ⟨fun _ => ⟨1, le_refl 1, by norm_num⟩, fun _ => rfl⟩
-    rw [if_neg hn2, zero_add] at hr
-    by_cases he : Even n
-    · rw [if_pos he] at hr
-      obtain ⟨m, hm⟩ := he
-      have hm2 : n / 2 = m := by omega
-      rw [hm2] at hr
-      rw [hr, ih m (by omega)]
-      constructor
-      · rintro ⟨k, hk, hk2⟩
-        exact ⟨k + 1, by omega, by rw [pow_succ]; omega⟩
-      · rintro ⟨k, hk, hk2⟩
-        obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-        rw [pow_succ] at hk2
-        refine ⟨j, ?_, by omega⟩
-        rcases Nat.eq_zero_or_pos j with rfl | hj
-        · exact absurd (by simpa using hk2) hn2
-        · exact hj
-    · rw [if_neg he] at hr
-      rw [hr]
-      constructor
-      · intro h; exact absurd h (by decide)
-      · rintro ⟨k, hk, hk2⟩
-        exfalso; apply he
-        obtain ⟨j, rfl⟩ : ∃ j, k = j + 1 := ⟨k - 1, by omega⟩
-        rw [pow_succ] at hk2
-        exact ⟨2 ^ j, by omega⟩
+    cases n with
+    | zero => simp [h0, q_zero]
+    | succ n =>
+      have e := congrArg (coeff (n + 1)) hZ
+      rw [rhs_coeff Z h0] at e
+      have hc : ∀ k, k ≤ n → coeff k Z = q k := fun k hk => ih k (by omega)
+      have s1 : ∑ i ∈ Finset.range n, coeff (i + 1) Z * coeff (n - i) Z =
+          ∑ i ∈ Finset.range n, ((q (i + 1) : ℚ) * (q (n - i) : ℚ)) :=
+        Finset.sum_congr rfl (fun i hi => by
+          have := Finset.mem_range.1 hi; rw [hc (i + 1) (by omega), hc (n - i) (by omega)])
+      have s2 : ∑ i ∈ Finset.range n, coeff (i + 1) Z *
+            ∑ j ∈ Finset.range (n - i - 1), coeff (j + 1) Z * coeff (n - i - 1 - j) Z =
+          ∑ i ∈ Finset.range n, ((q (i + 1) : ℚ) *
+            ∑ j ∈ Finset.range (n - i - 1), ((q (j + 1) : ℚ) * (q (n - i - 1 - j) : ℚ))) :=
+        Finset.sum_congr rfl (fun i hi => by
+          have := Finset.mem_range.1 hi
+          rw [hc (i + 1) (by omega)]
+          congr 1
+          exact Finset.sum_congr rfl (fun j hj => by
+            have := Finset.mem_range.1 hj
+            rw [hc (j + 1) (by omega), hc (n - i - 1 - j) (by omega)]))
+      rw [e, q_succ, hc n le_rfl, s1, s2]
+      push_cast
+      rfl
 
-theorem main' : 
-    (∃ A : PowerSeries ℚ, IsEgf A) ∧
-      ∀ A : PowerSeries ℚ, IsEgf A →
-        ∀ n : ℕ, 1 ≤ n →
-          ∃ z : ℤ, (6 : ℚ) ^ n * coeff n A / 18 = z ∧ (Odd z ↔ ∃ k : ℕ, 1 ≤ k ∧ n = 2 ^ k)
-    := by
-  have hfixZ := fx_eq ℤ
-  have hcZ := fx_const ℤ
-  have hY : Phi (PowerSeries.map (Int.castRingHom ℚ) (fx ℤ))
-      = PowerSeries.map (Int.castRingHom ℚ) (fx ℤ) := by
-    rw [← phi_map, hfixZ]
-  have hY0 : constantCoeff (PowerSeries.map (Int.castRingHom ℚ) (fx ℤ)) = 0 := by
-    rw [← coeff_zero_eq_constantCoeff_apply, coeff_map, coeff_zero_eq_constantCoeff_apply, hcZ,
-      map_zero]
-  have hW : Phi (PowerSeries.map (Int.castRingHom (ZMod 2)) (fx ℤ))
-      = PowerSeries.map (Int.castRingHom (ZMod 2)) (fx ℤ) := by
-    rw [← phi_map, hfixZ]
-  have hW0 : constantCoeff (PowerSeries.map (Int.castRingHom (ZMod 2)) (fx ℤ)) = 0 := by
-    rw [← coeff_zero_eq_constantCoeff_apply, coeff_map, coeff_zero_eq_constantCoeff_apply, hcZ,
-      map_zero]
-  constructor
-  · refine ⟨18 * rescale (1 / 6 : ℚ) (PowerSeries.map (Int.castRingHom ℚ) (fx ℤ)), ?_⟩
-    unfold IsEgf
-    constructor
-    · have h1 : constantCoeff (rescale (1 / 6 : ℚ) (PowerSeries.map (Int.castRingHom ℚ) (fx ℤ)))
-          = 0 := by
-        rw [← coeff_zero_eq_constantCoeff_apply, coeff_rescale, coeff_zero_eq_constantCoeff_apply,
-          hY0, mul_zero]
-      rw [map_mul, h1, mul_zero]
-    · have E := congrArg (rescale (1 / 6 : ℚ)) hY
-      unfold Phi at E
-      simp only [map_sub, map_mul, map_pow, map_ofNat, rescale_X] at E
-      exact alg2 X _ (PowerSeries.C (1 / 6 : ℚ)) c6 E
-  · intro A hA n _
-    obtain ⟨hA0, hAE⟩ := hA
-    have hu := phi_unique _ _ (ya_const A hA0) hY0 (ya_fix A hAE) hY
-    have hc := congrArg (coeff n) hu
-    rw [coeff_C_mul, coeff_rescale, coeff_map, eq_intCast] at hc
-    refine ⟨coeff n (fx ℤ), ?_, ?_⟩
-    · rw [← hc]; ring
-    · rw [← ZMod.intCast_eq_one_iff_odd]
-      have hp := w_par _ hW hW0 n
-      rw [coeff_map, eq_intCast] at hp
-      exact hp
+/-- The series with coefficients `q`. -/
+noncomputable def Yq : ℚ⟦X⟧ := mk (fun n => (q n : ℚ))
 
-end OMA.OEISA144637INTEGRALITYPARITY
+lemma Yq_coeff (k : ℕ) : coeff k Yq = q k := coeff_mk _ _
 
+lemma Yq_fix : Fix Yq := by
+  have h0 : coeff 0 Yq = 0 := by simp [Yq, q_zero]
+  unfold Fix
+  ext n
+  cases n with
+  | zero =>
+    have hm : ∀ U V : ℚ⟦X⟧, coeff 0 U = 0 → coeff 0 (U * V) = 0 := by
+      intro U V hU
+      rw [coeff_zero_eq_constantCoeff_apply, map_mul, ← coeff_zero_eq_constantCoeff_apply, hU, zero_mul]
+    rw [← map_ofNat (C (R := ℚ)) 6, ← map_ofNat (C (R := ℚ)) 3, ← map_ofNat (C (R := ℚ)) 36]
+    simp only [map_sub, coeff_X_pow, coeff_C_mul, coeff_zero_X_mul, hm Yq _ h0, h0]
+    norm_num
+  | succ n =>
+    rw [rhs_coeff Yq h0]
+    simp only [Yq_coeff]
+    rw [q_succ]
+    push_cast
+    rfl
+
+lemma exists_egf : ∃ A : ℚ⟦X⟧, IsEgf A := by
+  have h0' : coeff 0 Yq = 0 := by simp [Yq, q_zero]
+  set W := rescale (6⁻¹ : ℚ) Yq with hWdef
+  have hW : W = (C (6⁻¹ : ℚ) * X) ^ 2 - 6 * ((C (6⁻¹ : ℚ) * X) * W) - 3 * (W * W)
+      - 36 * (W * (W * W)) := by
+    have := congrArg (rescale (6⁻¹ : ℚ)) Yq_fix
+    simpa [map_sub, map_mul, map_pow, map_ofNat, rescale_X] using this
+  have hc : (6 : ℚ⟦X⟧) * C (6⁻¹ : ℚ) = 1 := by
+    rw [← map_ofNat (C (R := ℚ)) 6, ← map_mul]; norm_num
+  refine ⟨18 * W, ?_, ?_⟩
+  · rw [map_mul, ← coeff_zero_eq_constantCoeff_apply (φ := W), hWdef, coeff_rescale, h0', mul_zero, mul_zero]
+  · linear_combination 324 * hW + (-324 * X * W + 9 * X ^ 2 * (6 * C (6⁻¹ : ℚ) + 1)) * hc
+
+lemma fix_of (V Y : ℚ⟦X⟧) (hV : V = 18 * Y)
+    (he : 2 * V ^ 3 + 3 * V ^ 2 + 18 * (1 + 6 * X) * V = 9 * (6 * X) ^ 2) : Fix Y := by
+  rw [hV] at he
+  have h324 : (324 : ℚ⟦X⟧) * (Y - (X ^ 2 - 6 * (X * Y) - 3 * (Y * Y) - 36 * (Y * (Y * Y)))) = 0 := by
+    linear_combination he
+  have hne : (324 : ℚ⟦X⟧) ≠ 0 := by
+    intro h
+    have := congrArg (constantCoeff (R := ℚ)) h
+    rw [map_ofNat, map_zero] at this
+    norm_num at this
+  exact sub_eq_zero.1 ((mul_eq_zero.1 h324).resolve_left hne)
+
+lemma fix_of_egf (A : ℚ⟦X⟧) (hA : IsEgf A) :
+    coeff 0 (C (18⁻¹ : ℚ) * rescale 6 A) = 0 ∧ Fix (C (18⁻¹ : ℚ) * rescale 6 A) := by
+  obtain ⟨hA0, hAe⟩ := hA
+  refine ⟨?_, fix_of (rescale 6 A) _ ?_ ?_⟩
+  · rw [coeff_C_mul, coeff_rescale, coeff_zero_eq_constantCoeff_apply, hA0]; simp
+  · rw [← mul_assoc, ← map_ofNat (C (R := ℚ)) 18, ← map_mul]; norm_num
+  · have := congrArg (rescale (6 : ℚ)) hAe
+    simp only [map_add, map_mul, map_pow, map_ofNat, map_one, rescale_X] at this
+    exact this
+
+lemma sym_mod2 (N : ℕ) : ∀ g : ℕ → ℤ, (∀ i, i < N → g i = g (N - 1 - i)) →
+    (∑ i ∈ Finset.range N, g i) % 2 = (if N % 2 = 1 then g ((N - 1) / 2) else 0) % 2 := by
+  induction N using Nat.strong_induction_on with
+  | _ N ih =>
+    intro g hg
+    rcases N with _ | _ | N
+    · simp
+    · simp
+    · have h0 : g 0 = g (N + 1) := by have := hg 0 (by omega); simpa using this
+      have hh : ∀ i, i < N → g (i + 1) = g (N - 1 - i + 1) := by
+        intro i hi
+        have := hg (i + 1) (by omega)
+        rw [this]; congr 1; omega
+      have := ih N (by omega) (fun i => g (i + 1)) hh
+      rw [Finset.sum_range_succ, Finset.sum_range_succ']
+      have e1 : (N + 2) % 2 = N % 2 := by omega
+      have e2 : (N + 2 - 1) / 2 = (N - 1) / 2 + 1 ∨ N % 2 = 0 := by omega
+      split_ifs at this ⊢ with h1 h2 h2
+      · have e3 : (N + 2 - 1) / 2 = (N - 1) / 2 + 1 := by omega
+        rw [e3]; omega
+      · omega
+      · omega
+      · omega
+
+lemma sq_mod2 (x : ℤ) : (x * x) % 2 = x % 2 := by
+  rcases Int.emod_two_eq_zero_or_one x with h | h <;> simp [Int.mul_emod, h]
+
+lemma q_one : q 1 = 0 := by rw [q_succ]; simp [q_zero]
+
+lemma q_mod (n : ℕ) : q (n + 1) % 2 =
+    ((if n + 1 = 2 then 1 else 0) + (if n % 2 = 1 then q ((n + 1) / 2) else 0)) % 2 := by
+  have hS := sym_mod2 n (fun i => q (i + 1) * q (n - i)) (by
+    intro i hi
+    show q (i + 1) * q (n - i) = q (n - 1 - i + 1) * q (n - (n - 1 - i))
+    rw [show n - 1 - i + 1 = n - i by omega, show n - (n - 1 - i) = i + 1 by omega, mul_comm])
+  rw [q_succ]
+  split_ifs at hS ⊢ with h1 h2 h2
+  · rw [show (n - 1) / 2 + 1 = (n + 1) / 2 by omega, show n - (n - 1) / 2 = (n + 1) / 2 by omega,
+      sq_mod2] at hS
+    omega
+  · omega
+  · rw [show (n - 1) / 2 + 1 = (n + 1) / 2 by omega, show n - (n - 1) / 2 = (n + 1) / 2 by omega,
+      sq_mod2] at hS
+    omega
+  · omega
+
+lemma q_parity (m : ℕ) (hm : 1 ≤ m) : Odd (q m) ↔ ∃ k : ℕ, 1 ≤ k ∧ m = 2 ^ k := by
+  induction m using Nat.strong_induction_on with
+  | _ m ih =>
+    obtain ⟨n, rfl⟩ : ∃ n, m = n + 1 := ⟨m - 1, by omega⟩
+    have hq := q_mod n
+    rw [Int.odd_iff]
+    by_cases h2 : n + 1 = 2
+    · have hn : n = 1 := by omega
+      subst hn
+      simp [q_one] at hq
+      constructor
+      · intro _; exact ⟨1, le_rfl, by norm_num⟩
+      · intro _; omega
+    · by_cases hodd : n % 2 = 1
+      · rw [if_neg h2, if_pos hodd, zero_add] at hq
+        have hlt : (n + 1) / 2 < n + 1 := by omega
+        have hpos : 1 ≤ (n + 1) / 2 := by omega
+        have := ih _ hlt hpos
+        rw [Int.odd_iff] at this
+        rw [hq, this]
+        constructor
+        · rintro ⟨k, hk, hk'⟩
+          exact ⟨k + 1, by omega, by rw [pow_succ]; omega⟩
+        · rintro ⟨k, hk, hk'⟩
+          refine ⟨k - 1, ?_, ?_⟩
+          · by_contra hc
+            have : k = 1 := by omega
+            subst this; omega
+          · have : 2 ^ k = 2 ^ (k - 1) * 2 := by rw [← pow_succ]; congr 1; omega
+            omega
+      · rw [if_neg h2, if_neg hodd] at hq
+        simp only [add_zero, Int.zero_emod] at hq
+        constructor
+        · intro h; omega
+        · rintro ⟨k, hk, hk'⟩
+          have : 2 ^ k = 2 ^ (k - 1) * 2 := by rw [← pow_succ]; congr 1; omega
+          omega
+
+end A144637
+
+open PowerSeries OMA.S_oeis_a144637_integrality_parity A144637 in
 theorem OMA.solution : type_of% @OMA.S_oeis_a144637_integrality_parity.main := by
-  exact OMA.OEISA144637INTEGRALITYPARITY.main'
+  refine ⟨exists_egf, fun A hA n hn => ⟨q n, ?_, q_parity n hn⟩⟩
+  obtain ⟨h0, hfix⟩ := fix_of_egf A hA
+  have := uniq _ h0 hfix n
+  rw [coeff_C_mul, coeff_rescale] at this
+  rw [← this]
+  ring
