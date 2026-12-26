@@ -758,6 +758,26 @@ class ListingModeTest(unittest.TestCase):
         self.assertEqual(self.store.pages, [])
         self.assertIn('#2: no file list, and the REST read failed', out.getvalue())   # the log names the PR
 
+    def test_a_closed_pr_whose_files_github_does_not_give_does_not_stop_the_catch_up(self):
+        # 26 Dec, #184590 again, closed by then: HTTP 500 where it had been 422 diff not_available
+        self.gh.add(2, T0 - timedelta(hours=1), [], no_list=True)
+
+        def read(errors):
+            left = list(errors)
+            self.gh.fail = lambda v: left.pop() if left and 'page' in v else None
+            with redirect_stdout(io.StringIO()):
+                return ledger.by_number('o/r', 2, self.gh.node(2), self.root, ledger.LedgerBudget(), self.gh, T0,
+                                        no_sleep)
+        failed = [RuntimeError('GitHub REST read failed')] * ledger.READ_TRIES
+        with self.assertRaises(RuntimeError):   # open: still a read error
+            read(failed)
+        self.gh.prs[2].update(open=False, updated=T0)
+        row = read(failed)
+        self.assertEqual((row['reason'], row['files'], row['gone']['state']), ('diff-unavailable', [], 'CLOSED'))
+        for stop in (ledger.Deadline('x'), ledger.ingest.Throttled('x'), ledger.ingest.OverBudget('x')):
+            with self.assertRaises(type(stop)):   # the run stops: nothing is recorded
+                read([stop])
+
     def test_only_githubs_own_diff_error_counts_as_no_diff(self):
         real = ('{"message":"Server Error: Sorry, this diff is taking too long to generate.","errors":[{"resource":'
                 '"PullRequest","field":"diff","code":"not_available"}],"status":"422"}')
@@ -943,6 +963,20 @@ class ListingModeTest(unittest.TestCase):
         self.assertEqual(got, (now - timedelta(seconds=ledger.MARGIN), list(range(1, 451))))
         claims = [c['through_at'] for c in self.store.catchups[before:]]
         self.assertEqual(claims, [None] * (len(claims) - 1) + [ledger.iso_ms(got[0])])   # the claim goes last
+        self.assertEqual(self.store.state['caught_up_sweep'], 1)
+
+    def test_only_the_bootstrap_catch_up_has_the_runs_whole_request_budget(self):
+        # 26 Dec: 22,565 PRs to list: 400 requests a catch-up left too few for the reads by number
+        for n in range(1, 451):
+            self.gh.add(n, T0 - timedelta(hours=2), [(f'proofs/p{n}.lean', 'ADDED')],
+                        updated=T0 - timedelta(minutes=30))
+        self.assertEqual(ledger.BOOTSTRAP_REQUESTS, ledger.REQUESTS)
+        with patch.object(ledger, 'CATCHUP_REQUESTS', 20):
+            self.store.state.update(complete_sweep=1, caught_up_sweep=1, through_at=z(T0 - timedelta(hours=1)))
+            self.assertIsNone(self.catch_up())   # a later catch-up: the small bound
+            self.assertEqual(self.store.catchups, [])
+            self.store.state.update(caught_up_sweep=0)
+            self.assertIsNotNone(self.catch_up())   # the bootstrap: past it, to the end
         self.assertEqual(self.store.state['caught_up_sweep'], 1)
 
     def test_a_steady_catch_up_over_its_bound_writes_nothing(self):
