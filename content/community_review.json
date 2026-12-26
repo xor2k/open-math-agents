@@ -26240,6 +26240,214 @@
     "mradon1337"
    ],
    "issue": 198622
+  },
+  "mo-429595": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/429595",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-429595.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-429595.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198650"
+   ],
+   "reason": "Community review (issue 198650): MO 429595 (https://mathoverflow.net/questions/429595) explicitly states the inclusion is already proved via Brouwer ('For continuous functions however the result is true, I just want to know whether there is an easy proof that avoids Brouwer'). `statements/mo-429595.lean` omits the Brouwer-free requirement and `proofs/mo-429595.lean` proves `OMA.S_mo_429595.main` using `brouwer_fixed_point` (via cubical Sperner's lemma), explicitly marking the first inclusion `-- the inclusion that needs Brouwer's theorem`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-429595.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-429595.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198650
+  },
+  "mo-439336": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/439336",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-439336.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-439336.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198726"
+   ],
+   "reason": "Community review (issue 198726): statements/mo-439336.lean formalizes only the elementary introductory implications comparing subgraph containment, the homomorphism-count partial order, and graph homomorphism existence (plus a two-vertex vs one-vertex counterexample to the second reverse implication). It omits the actual MathOverflow question asking whether this partial order has been studied in the literature and what properties it satisfies. Source: https://mathoverflow.net/questions/439336 Source quote: \"I am curious if this partial order has ever been considered in the literature before, and if so what is known about it.\" Lean (`statements/mo-439336.lean`): `((∃ f : G →g H, Function.Injective f) → HomLE G H) ∧ (HomLE G H → Nonempty (G →g H)) ∧ (∃ (G : SimpleGraph (Fin 2)) (H : SimpleGraph (Fin 1)), Nonempty (G →g H) ∧ ¬ HomLE G H)` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-439336.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-439336.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198726
+  },
+  "mo-272369": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/272369",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-272369.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-272369.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198733"
+   ],
+   "reason": "Community review (issue 198733): https://mathoverflow.net/questions/272369 asks for the cardinality `#B_n^{(k)}` of deflected permutations `pi in S_{n+k}` satisfying `-k = pi(j) - j = n` in terms of `n` and `k`. Instead, statements/mo-272369.lean formalizes only `∀ n k : ℕ, (B n k).card = (B k n).card`, which the source post explicitly relegates to a 'cute (but simple) property' side note and proofs/mo-272369.lean proves by taking permutation inverses. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-272369.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-272369.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198733
+  },
+  "mo-448792": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/448792",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-448792.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-448792.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198737"
+   ],
+   "reason": "Community review (issue 198737): statements/mo-448792.lean only checks by finite enumeration (`decide +kernel`) that the specific map z - (z^3 + x + 1)/(z^3 + 1) over GF(9) has cycle type [1, 3, 6] while no element of PGL(2, 9) does. That concrete 10-point calculation is only a parenthetical illustration in the MathOverflow post, which asks for results on the conjugacy classes of PGammaL(2, q) for prime powers q and a conceptual explanation. Source: https://mathoverflow.net/questions/448792 Source question: \"May I know whether there are any developments made on the conjugacy classes of $\\PGaL(2,q)$ where $q$ is a prime power but not a prime? ... Is there a tangible reason as to how it behave in this manner?\" Lean (`statements/mo-448792.lean`): `theorem main : HasType136 f0 ∧ ∀ a b c d : GF9, mul9 a d - mul9 b c ≠ 0 → ¬ HasType136 (mob a b c d)` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-448792.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-448792.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198737
+  },
+  "mo-480418": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/480418",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-480418.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-480418.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198742"
+   ],
+   "reason": "Community review (issue 198742): `statements/mo-480418.lean` formalizes only the background facts that `D_n` is distributive and has the same cardinality as `T_n`—restricting the cardinality equality to `n ≤ 5`—while omitting the MathOverflow post's actual question asking for a natural transformation from Tamari lattices to distributive lattices. Source: https://mathoverflow.net/questions/480418 - **Source quote:** \"The lattice $D_n$ of all inflationary order preserving maps ... has the same number of elements as $T_n$ but looks entirely different. For example, it is always distributive, while $T_n$ is not even modular for $n2$.\" (followed by the question asking whether one can naturally transform `T_n` into a distributive lattice of the same size). - **Lean (`statements/mo-480418.lean`):** `theorem main : (∀ n ≤ 5, (Tset n).card = (Dset n).card) ∧ ∀ n : ℕ, ∃ L : DistribLattice {f : Fin n → Fin n // f ∈ Dset n}, ∀ f g : {f : Fin n → Fin n // f ∈ Dset n}, L.le f g ↔ ∀ i, f.1 i ≤ g.1 i` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-480418.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-480418.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198742
+  },
+  "mo-471521": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/471521",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-471521.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-471521.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198746"
+   ],
+   "reason": "Community review (issue 198746): The MathOverflow post states that the coefficient of `z^{p-1}` in `{}_2F_1(1/12, 5/12; 1; z)^{24} - {}_2F_1(1/12, 7/12; 1; z)^{24}` is divisible by `p` for all primes `p ≥ 5`, whereas `statements/mo-471521.lean` restricts `main` to `p 50`, reducing the universal prime statement to 13 finite checks. **Lean (`statements/mo-471521.lean`):** `theorem main : ∀ p : ℕ, p.Prime → 5 ≤ p → p 50 → (p : ℤ) ∣ (PowerSeries.coeff (p - 1) (F (1 / 12) (5 / 12) ^ 24 - F (1 / 12) (7 / 12) ^ 24)).num` Source URL: https://mathoverflow.net/questions/471521 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-471521.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-471521.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198746
+  },
+  "mo-472734": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/472734",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-472734.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-472734.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198747"
+   ],
+   "reason": "Community review (issue 198747): https://mathoverflow.net/questions/472734 recalls the Hermite-Minkowski lower bound `F(n) = (n^n / n!) * (pi / 4)^(n/2)` as known background and asks about other studies or conjectured asymptotic formulas for the smallest degree-`n` discriminant `F(n)`. Instead, statements/mo-472734.lean formalizes only the classical Hermite-Minkowski discriminant bound (`∀ (K : Type) [Field K] [NumberField K], ... ≤ |((NumberField.discr K : ℤ) : ℝ)|`), omitting the posed asymptotic question. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-472734.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-472734.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198747
+  },
+  "mo-481641": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/481641",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-481641.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-481641.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198749"
+   ],
+   "reason": "Community review (issue 198749): https://mathoverflow.net/questions/481641 calculates the edge-length extremes of barycentric subdivision merely as background motivation and asks whether symmetric-group-invariant schemes exist that subdivide `Delta^k` into nearly congruent `k`-simplices. statements/mo-481641.lean omits that question entirely and formalizes only the barycentric edge-length bounds `1 / Real.sqrt (k * (k + 1)) = edgeLen F G = Real.sqrt (k / (k + 1))`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-481641.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-481641.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198749
+  },
+  "mo-484099": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/484099",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-484099.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-484099.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198751"
+   ],
+   "reason": "Community review (issue 198751): https://mathoverflow.net/questions/484099 dismisses the large-norm regime (`(1/2)||x||_inf = F(x) = ||x||_inf` for `||x||_inf = 2 E||z||_inf`) as an easy observation and asks for a dimension-independent sharp approximation when `||x||_inf E||z||_inf`. statements/mo-484099.lean formalizes only that easy large-norm preamble (`2 * (∫ z, ‖z‖ ∂(gauss n)) ≤ ‖x‖ → ‖x‖ / 2 ≤ F n x ∧ F n x ≤ ‖x‖`), omitting the asked small-norm problem. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-484099.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-484099.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198751
+  },
+  "mo-439233": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/439233",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-439233.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-439233.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198753"
+   ],
+   "reason": "Community review (issue 198753): The formal statement in `statements/mo-439233.lean` skips the MathOverflow post's questions about approximate versions of Segre's theorem and instead specializes the elementary introductory bound `|A| = p + 1` to the single finite plane `PG(2, 3)`. Source: https://mathoverflow.net/questions/439233 Verbatim source excerpts: - Elementary background specialized: \"It isn't hard to see an arc has size at most $p+1$.\" - Question asked: \"My question is how much more robust can one get in terms of approximate versions. Here are some specific questions: What is the best known lower bound on the constant in Voloch's theorem.\" Formal target in `statements/mo-439233.lean`: [code] Neither Voloch's theorem nor approximate Segre structure is addressed. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-439233.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-439233.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198753
+  },
+  "mo-441200": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/441200",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-441200.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-441200.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198754"
+   ],
+   "reason": "Community review (issue 198754): The formal statement in `statements/mo-441200.lean` formalizes only the motivating `so_6(ℂ)` 15-element basis example already stated in the MathOverflow post, omitting the actual question about whether arbitrary simple Lie algebras over `ℂ` admit combinatorial bases. Source: https://mathoverflow.net/questions/441200 Verbatim source excerpt for the formalized example: - \"It turns out that the algebra $\\mathfrak{so}_6(\\mathbb C)\\cong\\mathfrak{sl}_4(\\mathbb C)$ also has a basis $x_1$, ..., $x_{15}$ with the following property: there are $20$ ordered triples of numbers $1$, ..., $15$\" Web verification confirms the thread asks generally whether other simple Lie algebras over `ℂ` admit bases where each bracket `[x_i, x_j]` is `±x_k` or `0`, which `statements/mo-441200.lean` does not address. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-441200.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-441200.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198754
+  },
+  "mo-445428": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/445428",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-445428.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-445428.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198756"
+   ],
+   "reason": "Community review (issue 198756): The formal statement in `statements/mo-445428.lean` formalizes only the algebraic identity `V_s B^+_s = V_{1-s} B^+_{1-s}` already derived in the MathOverflow post by substituting unit-ball volumes and negative-order Bernoulli numbers into the Riemann zeta functional equation, rather than any open mathematical question. Source: https://mathoverflow.net/questions/445428 Verbatim source excerpts: - Already derived in post: \"Combining the two equalities and replacing the Zeta function with Bernoulli numbers (generalized to negative orders), using the formula $B^+_n=-n\\zeta(1-n)$ we get: $V_n B^+_n=V_{1-n}B^+_{1-n}.$\" - Question asked: \"But what does this intuitively mean? We have expressions of volumes of n-balls with radius of Bernoulli umbra (plus 1). What could it even mean intuitively?\" Formal target in `statements/mo-445428.lean`: [code] This merely formalizes the asker's own rearrangement of the Riemann zeta functional equation. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-445428.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-445428.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198756
+  },
+  "mo-446985": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/446985",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-446985.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-446985.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198758"
+   ],
+   "reason": "Community review (issue 198758): The statement in statements/mo-446985.lean omits the open question asked on MathOverflow 446985 and states only known small examples. Verified verbatim against the full post, the question asks 'Is there an upper limit to the size of a PMM?' and notes under 'Source & progress' that `2,4,6,8`-PMMs are already known to exist, whereas `main` asserts only the existence of `M`-PMMs for `M in {2, 4, 6, 8}`. Source: https://mathoverflow.net/questions/446985 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-446985.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-446985.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198758
   }
  },
  "known": {
@@ -50258,6 +50466,290 @@
     "mradon1337"
    ],
    "issue": 198628
+  },
+  "oeis-a064496": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://oeis.org/A064496",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a064496.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a064496.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198632"
+   ],
+   "reason": "Community review (issue 198632): The verbatim Source Text states: 'For example, A007519(1)=17, 4j=17p+1 implies k is 7 and j is 30. The values that give 7 form the basis for solutions for the Erdos-Straus conjecture: 4/n=1/a+1/b+1/c for n = 2, a,b,c0 and integers.' (Note: live oeis.org/A064496 was not indexed in search_web.) statements/oeis-a064496.lean formalizes only p.Prime - p % 8 = 1 - IsLeast {k | 0 k ∧ (k * p + 1) % 12 = 0} 7 - hasExpansion p, i.e. p = 24*t + 17 (p ≡ 2 mod 3). Web search verifies from Erdos-Straus literature (Mordell, 1967) that n ≡ 17 (mod 24) is covered by n ≡ 2 (mod 3) via the elementary identity 4/n = 1/n + 1/((n+1)/3) + 1/(n(n+1)/3), matching the 6-line polynomial proof in proofs/oeis-a064496.lean. Source: https://oeis.org/A064496 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/oeis-a064496.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/oeis-a064496.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 198632
+  },
+  "mo-470925": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/470925",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-470925.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-470925.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198639"
+   ],
+   "reason": "Community review (issue 198639): Untruncated MO 470925 asks what F~ is for G = GL_2(\\overline{F}_p) in FKP (arXiv:1904.02374). While search_web did not index MO 470925 directly, statements/mo-470925.lean explicitly records 'LSpice and naf explained the answer in the MathOverflow comments' and proves IsLeast ... ⊥ solely from GL_2 being connected (glOpen k open in irreducible Spec Coord k). Source: https://mathoverflow.net/questions/470925 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-470925.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-470925.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198639
+  },
+  "mo-339538": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/339538",
+    "https://mathoverflow.net/questions/336203",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339538.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-339538.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198640"
+   ],
+   "reason": "Community review (issue 198640): The source at https://mathoverflow.net/questions/339538 asks 'How to prove the following claim?' and cites Cowling, Haagerup, and Howe (1988, 'Almost L^2 matrix coefficients', J. Reine Angew. Math. 387, pp. 97-110). Search_web confirms pp. 104-105 of that paper state and establish the exact Proposition via intertwining onto a left ideal J_ξ ⊆ L^2(K) ('Consideration of the left ideal J_ξ in L^2(K) shows that there exists a unique function e_ξ in C(K) with the properties that e_ξ * e_ξ = e_ξ and e_ξ * C(K) = J_ξ' and dim(H_ξ) = dim(J_ξ) = ||e_ξ||_2^2), and Venkataramana commented on https://mathoverflow.net/questions/339538 : 'The answer of Speyer to the following question also answers your question: mathoverflow.net/questions/336203/idempotent-functions-on-sp1' (https://mathoverflow.net/questions/336203). Both statements/mo-339538.lean and full proofs/mo-339538.lean (322 lines) formalize this settled 1988 result faithfully. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-339538.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-339538.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198640
+  },
+  "mo-139918": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/139918",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-139918.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-139918.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198643"
+   ],
+   "reason": "Community review (issue 198643): MO 139918 (https://mathoverflow.net/questions/139918) asks \"given a packing, what are some of the most useful (avoiding exhaustive search) techniques available to show that packing is NOT optimal?\" Live answers on MO 139918 explicitly mention checking against lower bounds like the Gilbert–Varshamov bound. `statements/mo-139918.lean` formalizes the classical 1952/1957 finite greedy covering bound `S.card * B Fintype.card X → ∃ T : Finset X, S ⊆ T ∧ IsPacking R T ∧ S.card T.card`, which is settled textbook combinatorics/coding theory. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-139918.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-139918.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 198643
+  },
+  "mo-491277": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/491277",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-491277.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-491277.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198647"
+   ],
+   "reason": "Community review (issue 198647): https://mathoverflow.net/questions/491277 asks for clarification of a proof in the textbook *Multidimensional Analysis*. `statements/mo-491277.lean` states the classical textbook theorem itself (`volume (frontier A) = 0` implies Riemann integrability of `1_A`), proved directly in `proofs/mo-491277.lean` via Mathlib's `BoxIntegral.integrable_of_bounded_and_ae_continuous`. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-491277.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-491277.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198647
+  },
+  "mo-471211": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/471211",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-471211.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-471211.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198649"
+   ],
+   "reason": "Community review (issue 198649): Live search of https://mathoverflow.net/questions/471211 confirms the full question (asking how arbitrary `C` in `e^{Cs^2}` avoids the `C 4π` Moser-Trudinger threshold), Giorgio Metafune's verbatim comment citing Moser (1971) Theorem 1.1 (exponential integrability holds for any constant per function, while `4π` governs uniform bounds on the unit ball), and the OP's reply '@Giorgio Metafune Yes, I understand, thank you very much for the tip.' `statements/mo-471211.lean` and `proofs/mo-471211.lean` directly formalize this classical corollary. Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-471211.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-471211.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198649
+  },
+  "mo-374511": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/374511",
+    "https://dlmf.nist.gov/13.2",
+    "https://dlmf.nist.gov/13.7",
+    "https://dlmf.nist.gov/13.6",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-374511.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-374511.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198655"
+   ],
+   "reason": "Community review (issue 198655): At https://mathoverflow.net/questions/374511 , the poster asks whether DLMF §13.2(iv) implies `M(a;b;z) ~ e^z z^{a-b} Γ(b)/Γ(a)` as `|z| → ∞`, for references, and about real uniformity. Verbatim DLMF entries (verified via search_web) settle all parts: https://dlmf.nist.gov/13.2 (13.2.23, valid in `|arg z| π/2`), https://dlmf.nist.gov/13.7 (13.7.1–13.7.2, two-term asymptotic on `-π/2 + δ ≤ ±ph z ≤ 3π/2 - δ`, refuting `x → -∞`), and https://dlmf.nist.gov/13.6 (13.6.2, `M(1,2,2z) = e^z sinh(z)/z`, giving the exact `M 1 2 x = (exp x - 1)/x` identity proved in `proofs/mo-374511.lean`). Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-374511.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-374511.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "jwiedeman"
+   ],
+   "issue": 198655
+  },
+  "oeis-a248108": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://nyjm.albany.edu/j/1998/4-1.pdf",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198657"
+   ],
+   "reason": "Community review (issue 198657): **Finding, in detail.** The statement is faithful and the proof is correct as far as I can see. But the conjecture (2014) already followed from a published 1998 theorem. David J. Rusin, \"Rational Triangles with Equal Area\", New York J. Math. 4 (1998) 1–15, proves that every possible area is the area of infinitely many rational triangles, and gives an explicit infinite family (Theorem 1, equation (3)). Scaling those triangles gives infinitely many primitive Heronian triangles with square area. The accepted proof says so itself: it is Rusin's equation (3) at C = -1 with the denominators cleared. I am confident about this. **Pull request.** #98017 (FelixGraeber, merged 2026-12-01 16:45:38 UTC). Statement added in commit 28fe3b1ba0 (Sudharsan Rajendiran, 2026-11-29). **Source.** OEIS A248108 (Frank M Jackson, Oct 01 2014), \"Areas of primitive Heronian triangles K which are perfect squares.\", offset 1. The conjecture is the last sentence of the entry's comment: It is conjectured that this sequence is infinite. The same comment already gives the scaling argument for one such triangle: It is known that every positive integer is the area of some rational triangle. Hence for every n 0 there…",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "mradon1337"
+   ],
+   "issue": 198657
+  },
+  "mo-501265": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198661"
+   ],
+   "reason": "Community review (issue 198661): The question asks whether, for every monadic adjunction with a symmetric monoidal $\\mathrm C$, there is a symmetric monoidal structure on $\\mathrm D$ making the free functor symmetric monoidal. `statements/mo-501265.lean` asserts that no such structure need exist: [code] The page already answers it in the negative (Adrien): \"It's definitely not true, unless I misunderstand something, eg $C=Vect$, $D=A-mod$ for any non commutative algebra $A$ is a counterexample.\" and the reason is in the same thread (comment 3): in the presentable case the monoidal structure on $\\mathrm D$ must come from a commutative structure on $A=UF(1_C)$, and for $\\mathrm C=Vect$ this is ordinary commutativity (arXiv:1606.04769, Thm 4.1). So the answer and its argument are already in the comments; the file itself says \"The answer and argument follow Adrien's comments\".",
+   "reporter": "geoffreybyers",
+   "confirmed_by": [
+    "CydeWeys",
+    "jwiedeman",
+    "mradon1337"
+   ],
+   "issue": 198661
+  },
+  "mo-200503": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/200503,",
+    "https://userpages.cs.umbc.edu/lomonaco/f08/643/hwk643/Hoeffding.pdf",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198716"
+   ],
+   "reason": "Community review (issue 198716): **To be clear up front:** the formal statement is correct and not vacuous, and the proof is fine. This report only says that the result is not new. The bound it proves is a direct specialisation of Hoeffding's 1963 inequality. **Source** (https://mathoverflow.net/questions/200503, 2015, no answers). The question is open-ended: Are there any bounds or convergence rates for the difference $|Y_t - \\mathbb{E}[X]|$ for any $t$ when the $X_1,X_2,\\dotsc$ are bounded? Here $Y_t=\\sum_{i=1}^p a_i X_{t-i}$, with the $X_i$ i.i.d. and the $a_i$ real. **Lean** (`statements/mo-200503.lean`). The hypotheses are iid, `X j ω ∈ Set.Icc l u` a.s., and `Y := ∑ i, a i * X (t - i - 1)`. The conclusion is: [code] **Prior art:** W. Hoeffding, \"Probability Inequalities for Sums of Bounded Random Variables\", JASA 58 (1963), 13–30. The relevant passage is Theorem 2, eq. (2.6), on p. 16: Theorem 2. If $X_1, X_2, \\dots, X_n$ are independent and $a_i \\le X_i \\le b_i$ $(i = 1, 2, \\dots, n)$, then for $t 0$ $\\Pr\\{\\bar X - \\mu \\ge t\\} \\le e^{-2n^2t^2/\\sum_{i=1}^n (b_i-a_i)^2}$. Here $\\bar X = S/n$ and $\\mu = E\\bar X$ (p. 13). **How the Lean statement follows from (2.6):** 1. Set $W_i = a_i X_{t-i-1}$. These are ind…",
+   "reporter": "jwiedeman",
+   "confirmed_by": [
+    "CydeWeys",
+    "drdedge",
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198716
+  },
+  "mo-381907": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/381907",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-381907.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-381907.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198728"
+   ],
+   "reason": "Community review (issue 198728): `statements/mo-381907.lean` formalizes only the elementary observation that wheel graphs with `n ≥ 7` rim vertices have no equitable 4-coloring, which the MathOverflow post explicitly mentions as \"relatively easy\" background while asking for structural properties that guarantee equitable 4-colorings of planar triangulations. The formal proof is a 26-line pigeonhole count showing at most `1 + 3 * 2 = 7` vertices can be equitably 4-colored when the hub is universal. Source: https://mathoverflow.net/questions/381907 - **Source quotes:** \"Q. Are there structural properties for planar trianguations that guarantee the existence of an equitable $4$-coloring?\" and \"It is relatively easy to identify classes of triangulations that cannot be equitably colored, e.g., wheel graphs\" - **Lean (`statements/mo-381907.lean`):** `theorem main : ∀ n : ℕ, 7 ≤ n → ¬ ∃ c : Fin (n + 1) → Fin 4, IsEquitable4 n c` Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-381907.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-381907.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198728
+  },
+  "mo-39514": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/39514",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-39514.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-39514.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198730"
+   ],
+   "reason": "Community review (issue 198730): This entry formalizes only the textbook background formula `det L_ω = (1 - ω)^n` and the resulting necessary condition `|ω - 1| 1` stated in the setup of the MathOverflow post, rather than the post's question asking to characterize all matrices `A` for which the relaxation method converges for every `ω` in the open disk `D(1; 1)`. The determinant identity and spectral-radius implication are standard numerical linear algebra already quoted as known in the post. **Lean (`statements/mo-39514.lean`):** `(Lrel ω A).det = (1 - ω) ^ n ∧ (1 ≤ n → (∀ μ ∈ (Lrel ω A).charpoly.roots, ‖μ‖ 1) → ‖ω - 1‖ 1)` **Source:** \"Because of the formula $\\det L_\\omega=(1-\\omega)^n$, a necessary condition for the convergence of the relaxation method is that $\\omega\\in D(1;1)$ (the open disk of radius $1$, with center $1$).\" Source URL: https://mathoverflow.net/questions/39514 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-39514.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-39514.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198730
+  },
+  "oeis-a349823": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198731"
+   ],
+   "reason": "Community review (issue 198731): **Finding, in detail.** The statement is faithful, and the proof is correct as far as I can see. But the result follows in a few lines from a published theorem. Tianxin Cai, \"On k-self-numbers and universal generated numbers\", Fibonacci Quarterly 34 (1996), no. 2, 144–146, Theorem 3 and its proof in Section 4, shows that every positive term m of A230624 satisfies m + 2 = 2^(s-1)(2n+1) with n ≤ 2^(s-2). So v_2(m+2) is roughly at least log_2(sqrt(m)), and every 2^e eventually divides consecutive differences. That paper is already linked from A230624, the sequence whose differences A349823 lists. The Lean proof uses the same base (k = 2n, from the odd part of m+2) and the same two-digit argument as Cai's Theorem 1. I am confident in this finding. **Pull request.** #84598 (DanielZagaynov, merged 2026-12-01T15:08:16Z). The statement file was added in commit 64e6e9234a (Sudharsan Rajendiran, 2026-11-29). **Source.** OEIS A349823 (N. J. A. Sloane, Dec 31 2021), \"First differences of A230624.\", offset 1. The conjecture is the entry comment (entry author N. J. A. Sloane, Dec 31 2021): it appears that, for any power of 2, from a certain point on, the sequence is divisible by that power of 2.…",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198731
+  },
+  "oeis-a357990": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198738"
+   ],
+   "reason": "Community review (issue 198738): **Finding, in detail.** The statement faithfully formalizes Mikhail Kurkov's conjecture T(n, 1) = A329369(n), and the bijective Lean proof is fine as far as I can see. But the conjecture follows in a few lines from a published theorem. If you unroll the two-term recurrence that defines T (an induction on the number of 1-bits of n), T(n, 1) becomes exactly the alternating sum of R. Ehrenborg and E. Steingrímsson, \"The excedance set of a permutation\", Adv. Appl. Math. 24 (2000), 284–299, Theorem 6.3, for the excedance word that A329369 attaches to n. That paper is linked from both A329369 and A152884, and an unsigned formula line of A329369 (an entry by Kurkov) says that one formula there is \"equivalent to theorem 6.3\". I am confident in the identification and checked it numerically. **Pull request.** #103645 (xor2k, merged 2026-12-01T14:42:39Z). The statement file was added in commit 671c4b2127 (romechenko, 2026-11-29). **Source.** OEIS A357990 (Mikhail Kurkov, Nov 20 2022): \"Square array T(n, k), n = 0, k 0, read by antidiagonals, where T(n, k) = R(n, k+1) - R(n, k) for n 0, k 0 with T(0, k) = 1 for k 0 and where R(n, k) = T(A053645(n), k)*k^(A290255(n) + 1).\", offset 0. The formul…",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198738
+  },
+  "mo-471711": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/471711",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-471711.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-471711.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198739"
+   ],
+   "reason": "Community review (issue 198739): This entry formalizes only the elementary division-based elimination formula `(dagger)` already presented in the MathOverflow post's setup—as noted in `statements/mo-471711.lean` itself—rather than the post's actual question asking whether a universal division-free polynomial formula exists in the free algebra `ℤ⟨x_1, y_1, z_1, x_2, y_2, z_2⟩`. Verifying `(dagger)` over a division ring is standard Gaussian elimination. **Lean (`statements/mo-471711.lean`):** `let u := -((y₂⁻¹ * x₂ - y₁⁻¹ * x₁)⁻¹ * (y₂⁻¹ * z₂ - y₁⁻¹ * z₁))` `let v := -((x₂⁻¹ * y₂ - x₁⁻¹ * y₁)⁻¹ * (x₂⁻¹ * z₂ - x₁⁻¹ * z₁))` `let w : K := 1` `x₁ * u + y₁ * v + z₁ * w = 0 ∧ x₂ * u + y₂ * v + z₂ * w = 0` Source URL: https://mathoverflow.net/questions/471711 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-471711.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-471711.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198739
+  },
+  "mo-472713": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/472713",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-472713.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-472713.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198740"
+   ],
+   "reason": "Community review (issue 198740): This entry formalizes only the elementary degree-matching lemma recalled from Jean-François Mestre's paper in the background of the MathOverflow post, rather than the post's actual question asking whether the elliptic curve in Mestre's paper is isomorphic to `y^2 = x^3 - 16D` or `y^2 = x^3 + 16D`. Matching the coefficients of `X^5` and `X^4` in `p - g^3` immediately determines the unique monic quadratic `g`. **Lean (`statements/mo-472713.lean`):** `theorem main : ∀ (K : Type) [Field K] [CharZero K] (p : K[X]), p.Monic → p.natDegree = 6 → ∃! g : K[X], g.Monic ∧ g.natDegree = 2 ∧ (p - g ^ 3).natDegree ≤ 3` **Source:** \"Reference of the paper: Mestre - Rang de courbes elliptiques d'invariant donne. My question: Is the curve isomorphic to the curve $y^2 = x^3 - 16D$ or it should be the curve $y^2 = x^3 + 16D$ ?\" Source URL: https://mathoverflow.net/questions/472713 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-472713.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-472713.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198740
+  },
+  "mo-464332": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/464332",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-464332.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-464332.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198744"
+   ],
+   "reason": "Community review (issue 198744): This entry formalizes only the finite-group background remark from the preamble of the MathOverflow post—that any finite group whose automorphism group acts transitively on non-identity elements is abelian of prime exponent `p`—rather than Question 1 on classifying infinite 2-orbit groups. That finite classification is standard group theory explicitly stated as known in the post. **Lean (`statements/mo-464332.lean`):** `∀ (G : Type) [Group G] [Fintype G], Nontrivial G → (∀ g h : G, g ≠ 1 → h ≠ 1 → ∃ φ : G ≃* G, φ g = h) → ∃ p : ℕ, p.Prime ∧ (∀ g : G, g ^ p = 1) ∧ ∀ a b : G, a * b = b * a` **Source:** \"The only finite 2-orbit groups are the elementary abelian groups $(C_p)^n$ where $p$ is prime and $n\\geqslant1$. Question 1: Is it hopeless to classify the infinite 2-orbit groups?\" Source URL: https://mathoverflow.net/questions/464332 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-464332.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-464332.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198744
+  },
+  "mo-468423": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://mathoverflow.net/questions/468423",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-468423.lean",
+    "https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-468423.lean",
+    "https://github.com/lefttosolve2/open-math-agents/issues/198745"
+   ],
+   "reason": "Community review (issue 198745): This entry formalizes only the introductory Remark already proved in the MathOverflow post—that multiplication and `x ↦ 1 - x` uniquely determine addition on a division ring—rather than Question 1 asking what axioms on `(F, ·, i)` guarantee a field structure. **Lean (`statements/mo-468423.lean`):** `∀ (F G : Type) [DivisionRing F] [DivisionRing G] (e : F ≃ G), (∀ x y, e (x * y) = e x * e y) → (∀ x, e (1 - x) = 1 - e x) → ∀ x y, e (x + y) = e x + e y` **Source:** \"Remark. The operations of multiplication and involution uniquely determine the operation of addition because $x-y=x\\cdot(1-x^{-1}y)=x\\cdot i(x^{-1}y)$ for every $x,y\\in F$ with $x\\ne 0$.\" Source URL: https://mathoverflow.net/questions/468423 Statement: https://github.com/lefttosolve2/open-math-agents/blob/main/statements/mo-468423.lean Proof: https://github.com/lefttosolve2/open-math-agents/blob/main/proofs/mo-468423.lean",
+   "reporter": "CydeWeys",
+   "confirmed_by": [
+    "jswiergo",
+    "mradon1337"
+   ],
+   "issue": 198745
   }
  },
  "checked": {
@@ -53364,6 +53856,46 @@
     "mradon1337"
    ],
    "issue": 198627
+  },
+  "oeis-a246073": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198646"
+   ],
+   "reason": "Community review (issue 198646): **Finding, in detail.** The statement captures Kotesovec's liminf conjecture faithfully. The proof shows the liminf is exactly 2/sqrt(pi) = 1.128379..., which lies in [1.128, 1.129). The argument is short and I re-derived it: - The permutations made of two n-cycles give a lower bound for every n. - At prime n, a classification of the remaining permutations gives an upper bound with an exponentially small error. - Wallis' formula gives the limit. I found no earlier proof. I am fairly confident. **Pull request.** #97248 (Mapika, merged 2026-12-01 16:45:31 UTC). Statement added in commit 5904df9917 (Sudharsan Rajendiran, 2026-11-29). **Source.** OEIS A246073 (Alois P. Heinz, Aug 12 2014), \"Number of permutations p on [2n] satisfying p^n(i) = i for all i in [n].\", offset 0. The conjecture line: Conjecture: Lim inf n-infinity a(n) / (((n-1)!)^2 * 4^(n-1) / sqrt(n)) = 1.128... . - _Vaclav Kotesovec_, Aug 14 2014 **Statement.** [code] [2n] is Fin (2n) and [n] is its first n points, the same up to relabelling. The two filter conditions together say exactly that liminf ratio = L and that L is finite. The truncated constant \"1.128...\" becomes 1.128 ≤ L 1.129. The value n = 0 (sqrt 0 = 0) pla…",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "CydeWeys",
+    "mradon1337"
+   ],
+   "issue": 198646
+  },
+  "oeis-a320494": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198665"
+   ],
+   "reason": "Community review (issue 198665): **Finding, in detail.** The statement encodes the packing graph exactly as Rémy Sigrist's PARI program (linked from the entry) builds it, with the same base point B. It asserts both of Colin Barker's 2018 conjectures, the rational generating function and the order-8 recurrence for n 9. I rebuilt the graph from the Lean definitions. Breadth-first search reproduces all 56 data terms and satisfies the generating function exactly through n = 1200. I found no earlier proof. Since the formal object is Sigrist's graph, faithfulness to the geometric packing rests on that program, which produced the entry's data and b-file. **Pull request.** #170262 (CydeWeys, merged 2026-12-01 16:50:12 UTC). The statement file was added in commit 69ff658860 (romechenko, 2026-11-29, \"proof: oeis-a320494\"). **Source.** OEIS A320494 (N. J. A. Sloane, Oct 21 2018), \"Coordination sequence of thinnest 5-neighbor packing of the plane with congruent triangles with respect to a tetravalent point.\", offset 0. The formula section reads: Conjectures from _Colin Barker_, Oct 23 2018: (Start) G.f.: (1 + 4*x + 11*x^2 + 14*x^3 + 18*x^4 + 16*x^5 + 13*x^6 + 6*x^7 + 3*x^8 - 2*x^9) / ((1 - x)^2*(1 + x + x^2)*(1 + x + x^2 + x^…",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 198665
+  },
+  "oeis-a358452": {
+   "date": "2026-12-26",
+   "evidence": [
+    "https://github.com/lefttosolve2/open-math-agents/issues/198682"
+   ],
+   "reason": "Community review (issue 198682): **Finding, in detail.** The statement captures Peter Luschny's conjecture from A358452 exactly: the sign of a(n) is -(-1)^n for every n = 3. That includes a(n) != 0. The definitions reproduce the data terms a(1..41). The proof checks n = 67 by finite computation and handles n = 68 analytically, using a real root of (1-x)B(x) in [-0.60255, -0.60253]. I recomputed the key numbers and found no earlier proof. I am fairly confident in this confirmation, but the analytic part rests on the kernel check, not on my own compile. **Pull request.** #170262 (CydeWeys, merged 2026-12-01 16:50:12 UTC, \"[batch] 98 proofs for already-merged statements\"). The proof file was later rewritten in commit a18ad713c3 (Hafidh Soekma Ardiansyah, 2026-12-01 17:21 UTC, \"[batch] 2 files\"). I read the version now on upstream/main. The statement came in through commit d6f1d0baea (max-otc, 2026-11-28). **Source.** OEIS A358452 (Peter Luschny, Nov 21 2022), \"The inverse Euler transform of p(n) = n if n is prime, otherwise 1.\", offset 0. The only comment is: Conjecture: signum(a(n)) + (-1)^n = 0 for n = 3. (entry author Peter Luschny, Nov 21 2022; the entry has not been edited since it was created.) **Statement.** […",
+   "reporter": "dnsll0507",
+   "confirmed_by": [
+    "Cameron-Lyons",
+    "mradon1337"
+   ],
+   "issue": 198682
   }
  }
 }
