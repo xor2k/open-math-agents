@@ -2495,6 +2495,9 @@
   "one": "{n} मर्ज हुई, श्रेय अस्वीकृत",
   "other": "{n} मर्ज हुईं, श्रेय अस्वीकृत"
  },
+ "{n} sent, no verdict yet": null,
+ "{n} passed, waiting to be merged": null,
+ "Not points. Each one leaves this count once it is merged, credited or refused.": null,
  "Your last {n} merged files took {dur} from sending to merge (half of them less).": "आपकी पिछली {n} मर्ज हुई फ़ाइलों को भेजने से मर्ज तक {dur} लगे (आधी को इससे कम)।",
  "of {n} by date received": "{n} में से, मिलने की तारीख़ के अनुसार",
  "Place unavailable": "स्थान उपलब्ध नहीं",

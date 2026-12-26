@@ -2579,6 +2579,15 @@
   "one": "{n} fusionné, crédit refusé",
   "other": "{n} fusionnés, crédit refusé"
  },
+ "{n} sent, no verdict yet": {
+  "one": "{n} envoyé, pas encore de verdict",
+  "other": "{n} envoyés, pas encore de verdict"
+ },
+ "{n} passed, waiting to be merged": {
+  "one": "{n} validé, en attente de fusion",
+  "other": "{n} validés, en attente de fusion"
+ },
+ "Not points. Each one leaves this count once it is merged, credited or refused.": "Ce ne sont pas des points. Chacun quitte ce décompte une fois fusionné, crédité ou refusé.",
  "Your last {n} merged files took {dur} from sending to merge (half of them less).": "Vos {n} derniers fichiers fusionnés ont mis {dur} de l'envoi à la fusion (la moitié d'entre eux moins).",
  "of {n} by date received": "sur {n}, par date de réception",
  "Place unavailable": "Place indisponible",

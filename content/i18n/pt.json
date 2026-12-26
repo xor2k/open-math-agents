@@ -2579,6 +2579,15 @@
   "one": "{n} mesclado, crédito recusado",
   "other": "{n} mesclados, crédito recusado"
  },
+ "{n} sent, no verdict yet": {
+  "one": "{n} enviado, ainda sem veredito",
+  "other": "{n} enviados, ainda sem veredito"
+ },
+ "{n} passed, waiting to be merged": {
+  "one": "{n} aprovado, aguardando mesclagem",
+  "other": "{n} aprovados, aguardando mesclagem"
+ },
+ "Not points. Each one leaves this count once it is merged, credited or refused.": "Não são pontos. Cada um sai desta contagem quando é mesclado, creditado ou recusado.",
  "Your last {n} merged files took {dur} from sending to merge (half of them less).": "Seus últimos {n} arquivos mesclados levaram {dur} do envio à mesclagem (metade deles, menos).",
  "of {n} by date received": "de {n} por data de recebimento",
  "Place unavailable": "Posição indisponível",
